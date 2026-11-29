@@ -125,6 +125,7 @@ Stripes are a `row` inside a `turn` or a `skew`.
 - **Positions stay x/y.** `at` is still given in x and y, so motifs that should stay upright (a sunrise, waves) stay upright.
 - **Lengths are fractions of the cell's short side.**
 - **Strips tile patterns that don't repeat.** In a region more than three times longer than it is wide, a pattern that doesn't repeat by itself (`disc`, `target`, `split`) is tiled in square cells. Patterns that repeat (rows, lattices, stripes, subdivisions) just carry on.
+- **Strips are one cell deep.** In a region more than five times longer than it is wide (a border, a divider), the outermost lattice puts one cell across the strip's thickness, so the pattern reads as a motif rather than texture.
 
 So one pattern fills a square, a tall panel, a wide band or a 16-unit border strip and stays recognisably the same. There are no separate strip versions of patterns. The sketch checks this on all twelve starter recipes.
 

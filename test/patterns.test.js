@@ -154,7 +154,12 @@ test('strips tile patterns that do not repeat by themselves', () => {
   assert.equal(fit(disc, 400, 20).n, 'repeat');
   assert.equal(fit(disc, 100, 80), disc);
   const dots = repeat({ lattice: 'square', across: 2 }, shape('circle', { colour: 'a' }));
-  assert.equal(fit(dots, 400, 20), dots);
+  assert.deepEqual(fit(dots, 400, 20), { n: 'strip', kid: dots });
+  assert.equal(fit(dots, 50, 160), dots);   // a tall panel is not a strip
+  // in a strip the lattice is one cell deep, whatever `across` says
+  const circles = (svg) => [...svg.matchAll(/A(\d+(\.\d+)?) /g)].map((m) => +m[1]);
+  const r = circles(draw(fit(dots, 400, 20), 400, 20, { reuse: false }));
+  assert.ok(r.length && r.every((x) => Math.abs(x - 10) < .01), `radii ${[...new Set(r)]}`);
 });
 
 test('every node kind draws', () => {

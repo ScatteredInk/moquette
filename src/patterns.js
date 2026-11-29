@@ -73,7 +73,9 @@ function* latticeCells(node, kind, cell, ctx) {
   // Lattices are centred, so opposite edges are cut alike. The outermost lattice runs one cell past every edge of the region
   // (plus `bleed` more rows above and below), so shapes that overhang their cell show from beyond each edge too; the region's
   // clip trims them. A lattice nested in another's cell just fills that cell.
-  const across = v('across', 2), sh = short(cell), bleed = node.bleed ?? 0, W = cell.w, H = cell.h, X = ctx.inLattice ? 0 : 1;
+  // in a strip, the outermost lattice puts one cell across the strip's thickness, so the pattern reads at the strip's scale
+  const across = ctx.strip && !ctx.inLattice ? 1 : v('across', 2);
+  const sh = short(cell), bleed = node.bleed ?? 0, W = cell.w, H = cell.h, X = ctx.inLattice ? 0 : 1;
   if (!(across > 0)) throw new Error('a lattice needs "across" above 0');
   const guard = (cw, ch) => { if ((W / cw + 4) * (H / ch + 4 + 2 * bleed) > MAX_CELLS) throw new Error('a lattice would draw more than 20000 cells'); };
   const leftover = (len, pitch) => (len - Math.floor(len / pitch + 1e-9) * pitch) / 2;   // half the space a whole number of cells leaves
@@ -283,6 +285,7 @@ function draw(node, cell, ctx) {
       };
       return go(cell, 0, '|');
     }
+    case 'strip': return draw(node.kid, cell, { ...ctx, strip: true });
     case 'ref': {
       const target = ctx.recipes[node.name];
       if (!target) throw new Error(`"${node.name}" is not a recipe`);
@@ -308,8 +311,15 @@ export function flows(node) {
   if (node.n === 'layers') return node.kids.some(flows);
   return false;
 }
-/** the pattern as it should be drawn in a w×h region: tiled in square cells when the region is a strip and the pattern doesn't repeat */
-export const fit = (pattern, w, h) => (Math.max(w, h) / Math.min(w, h) > 3 && !flows(pattern) ? row({ size: 1 }, pattern) : pattern);
+/**
+ * The pattern as it should be drawn in a w×h region. In a region more than 3:1, a pattern that doesn't repeat by itself is tiled
+ * in square cells. In a strip (more than 5:1), one that does is drawn with one lattice cell across the strip's thickness.
+ */
+export const fit = (pattern, w, h) => {
+  const aspect = Math.max(w, h) / Math.min(w, h);
+  if (!flows(pattern)) return aspect > 3 ? row({ size: 1 }, pattern) : pattern;
+  return aspect > 5 ? { n: 'strip', kid: pattern } : pattern;
+};
 
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
