@@ -103,6 +103,8 @@ Randomness is keyed by the value's position in the pattern and the cell's index,
 | `cN` | the child is drawn N times, rotated by 360°/N about the cell's centre (a triangle's centroid on `tri`) |
 | `dN` | as `cN`, plus a mirror image of each copy. The child is drawn in one wedge of the cell |
 
+`lattice` and `symmetry` accept values, so `lattice: once(pick('rect', 'brick'))` chooses one per look.
+
 Copies made by a symmetry share the cell's random values, so a symmetric cell stays symmetric. `group` names a wallpaper group as shorthand: `p4m` (square + d4), `p4` (square + c4), `p6m` (hex + d6), `p6` (hex + c6), `p3m1` (tri + d3), `p3` (tri + c3).
 
 **Placement:**
@@ -179,7 +181,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Recursion
 
-- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, leaf)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `leaf` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut.
+- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, leaf)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `leaf` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut. Inside `leaf`, `d` is the depth and `i` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
 - `ref(name, { depth, else })` draws the named recipe in the current cell. A recipe that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn.
 
 <div class="example">
@@ -232,6 +234,6 @@ createGenerator({
 ## Output
 
 - Coordinates are rounded to two decimal places, and right-angle rotations use exact values.
-- Filled shapes carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.
+- Filled shapes, and grounds inside `subdivide`, carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.
 - Within the outermost lattice, identical cells are written once and repeated with `<use>`, and cells drawn wholly outside the region are omitted.
 - Every built-in recipe stays under 100 KB at 1200 × 300.

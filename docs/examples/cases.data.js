@@ -7,7 +7,7 @@ const CODE = {
 import { createGenerator, loadFont } from 'moquette';
 
 const config = JSON.parse(await readFile('examples/label.json', 'utf8'));
-config.fonts.groove = loadFont(await readFile('examples/fonts/Shrikhand-Regular.ttf'));
+config.fonts.anton = loadFont(await readFile('examples/fonts/Anton-Regular.ttf'));
 const gen = createGenerator(config);
 
 const releases = [['Heat Wave', 'The Sundown Players'], ['Night Bus to Peckham', 'Unit Five'] /* … */];

@@ -8,16 +8,164 @@
       "avocado": "#7b8a2a",
       "teal": "#1f6f6b",
       "plum": "#6b2d4a",
-      "tan": "#c99a6b"
+      "tan": "#c99a6b",
+      "denim": "#2f5d8a",
+      "sky": "#9cc3cf",
+      "pink": "#e59a8c",
+      "brick": "#a8322a",
+      "forest": "#2e4a2c"
     },
-    "loud": ["burnt", "mustard", "teal"],
+    "loud": ["burnt", "mustard", "teal", "denim", "brick"],
     "ink": "#2a1a12",
     "fixed": { "vinyl": "#161412", "groove": "#2c2926", "paper": "#f4ecd8" }
   },
-  "fonts": { "groove": "fonts/Shrikhand-Regular.ttf" },
-  "patterns": ["sunrise", "target", "burst", "scales", "stripes", "truchet", "grooves"],
-  "roles": { "grooves": ["grooves"], "primary": ["sunrise", "target", "burst", "scales", "stripes", "truchet"] },
+  "fonts": { "anton": "fonts/Anton-Regular.ttf" },
+  "patterns": ["rainbow", "fan", "arches", "wave", "petals", "field", "grille", "grooves"],
+  "roles": {
+    "primary": ["rainbow", "fan", "arches", "wave", "petals", "field"],
+    "secondary": ["grille"],
+    "grooves": ["grooves"]
+  },
   "recipes": {
+    "rainbow": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "concentric",
+          "at": [
+            {
+              "$": "once",
+              "value": { "$": "pick", "values": [0, 0.5, 1] }
+            },
+            1
+          ],
+          "from": "cover",
+          "step": { "$": "once", "value": { "$": "range", "lo": 0.1, "hi": 0.18 } },
+          "kid": {
+            "n": "shape",
+            "kind": "circle",
+            "colour": { "$": "cycle", "by": "i", "values": ["a", "b", "c", "base"] }
+          }
+        }
+      ]
+    },
+    "fan": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "rays",
+          "at": [
+            {
+              "$": "once",
+              "value": { "$": "pick", "values": [0, 1] }
+            },
+            1
+          ],
+          "count": {
+            "$": "once",
+            "value": { "$": "pick", "values": [28, 36, 44] }
+          },
+          "from": { "$": "once", "value": { "$": "range", "lo": 0, "hi": 10 } },
+          "colour": { "$": "cycle", "by": "i", "values": ["a", "b", "c"] }
+        }
+      ]
+    },
+    "arches": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": {
+            "$": "once",
+            "value": { "$": "pick", "values": ["rect", "brick"] }
+          },
+          "across": {
+            "$": "once",
+            "value": { "$": "pick", "values": [2, 3] }
+          },
+          "aspect": 1.1,
+          "kid": {
+            "n": "shape",
+            "kind": "arch",
+            "colour": { "$": "cycle", "by": "j", "values": ["a", "b", "c"] }
+          }
+        }
+      ]
+    },
+    "wave": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "a" },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "across": {
+            "$": "once",
+            "value": { "$": "pick", "values": [2, 3] }
+          },
+          "aspect": 0.5,
+          "kid": {
+            "n": "shape",
+            "kind": "semi",
+            "stretch": true,
+            "rotate": { "$": "cycle", "by": "i+j", "values": [0, 180] },
+            "colour": { "$": "cycle", "by": "j", "values": ["b", "c"] }
+          }
+        }
+      ]
+    },
+    "petals": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "square",
+          "across": {
+            "$": "once",
+            "value": { "$": "pick", "values": [2, 3] }
+          },
+          "kid": {
+            "n": "shape",
+            "kind": "quarter",
+            "rotate": { "$": "cycle", "by": "i+j", "values": [0, 90, 180, 270] },
+            "colour": { "$": "cycle", "by": "i", "values": ["a", "b", "c"] }
+          }
+        }
+      ]
+    },
+    "field": {
+      "n": "subdivide",
+      "depth": 2,
+      "min": 1,
+      "ratio": { "$": "once", "value": { "$": "range", "lo": 0.3, "hi": 0.7 } },
+      "stop": { "$": "chance", "p": 0.25 },
+      "leaf": {
+        "n": "ground",
+        "colour": { "$": "cycle", "by": "i", "values": ["a", "b", "c", "base"] }
+      }
+    },
+    "grille": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "b" },
+        {
+          "n": "repeat",
+          "lattice": "row",
+          "size": {
+            "$": "once",
+            "value": { "$": "pick", "values": [0.1, 0.14] }
+          },
+          "kid": {
+            "n": "ground",
+            "colour": { "$": "cycle", "by": "i", "values": [null, "a"] }
+          }
+        }
+      ]
+    },
     "grooves": {
       "n": "layers",
       "kids": [
@@ -33,55 +181,134 @@
   },
   "layouts": {
     "sleeve": {
-      "l": "over",
-      "kids": [
-        { "l": "fill", "role": "primary" },
-        {
-          "l": "box",
-          "at": [0.5, 0.05],
-          "size": [0.45, 0.3],
-          "kid": {
-            "l": "over",
-            "kids": [
-              { "l": "solid", "colour": "paper" },
-              {
-                "l": "split",
-                "axis": "y",
-                "parts": [
-                  [
-                    0.68,
-                    {
-                      "l": "text",
-                      "field": "title",
-                      "font": "groove",
-                      "size": 0.42,
-                      "lines": 2,
-                      "align": "right",
-                      "valign": "bottom",
-                      "pad": 0.09,
-                      "colour": "ink"
-                    }
-                  ],
-                  [
-                    "*",
-                    {
-                      "l": "text",
-                      "field": "artist",
-                      "font": "groove",
-                      "size": 0.3,
-                      "lines": 1,
-                      "align": "right",
-                      "valign": "top",
-                      "pad": 0.09,
-                      "colour": "ink"
-                    }
-                  ]
+      "right": {
+        "l": "split",
+        "axis": "x",
+        "parts": [
+          [0.6, { "l": "fill", "role": "primary" }],
+          [
+            "*",
+            {
+              "l": "split",
+              "axis": "y",
+              "parts": [
+                [0.4, { "l": "fill", "role": "secondary" }],
+                [
+                  "*",
+                  {
+                    "l": "over",
+                    "kids": [
+                      { "l": "solid", "colour": "paper" },
+                      {
+                        "l": "box",
+                        "at": [0.1, 0.08],
+                        "size": [0.8, 0.84],
+                        "kid": {
+                          "l": "split",
+                          "axis": "y",
+                          "parts": [
+                            [
+                              "*",
+                              {
+                                "l": "text",
+                                "field": "title",
+                                "font": "anton",
+                                "size": 0.2,
+                                "lines": 4,
+                                "valign": "bottom",
+                                "case": "upper"
+                              }
+                            ],
+                            [
+                              0.3,
+                              {
+                                "l": "text",
+                                "field": "artist",
+                                "font": "anton",
+                                "size": 0.3,
+                                "lines": 2,
+                                "leading": 1.05,
+                                "valign": "bottom",
+                                "case": "upper"
+                              }
+                            ]
+                          ]
+                        }
+                      }
+                    ]
+                  }
                 ]
-              }
-            ]
-          }
-        }
-      ]
+              ],
+              "rules": 6
+            }
+          ]
+        ],
+        "rules": 6
+      },
+      "left": {
+        "l": "split",
+        "axis": "x",
+        "parts": [
+          [
+            0.4,
+            {
+              "l": "split",
+              "axis": "y",
+              "parts": [
+                [0.4, { "l": "fill", "role": "secondary" }],
+                [
+                  "*",
+                  {
+                    "l": "over",
+                    "kids": [
+                      { "l": "solid", "colour": "paper" },
+                      {
+                        "l": "box",
+                        "at": [0.1, 0.08],
+                        "size": [0.8, 0.84],
+                        "kid": {
+                          "l": "split",
+                          "axis": "y",
+                          "parts": [
+                            [
+                              "*",
+                              {
+                                "l": "text",
+                                "field": "title",
+                                "font": "anton",
+                                "size": 0.2,
+                                "lines": 4,
+                                "valign": "bottom",
+                                "case": "upper"
+                              }
+                            ],
+                            [
+                              0.3,
+                              {
+                                "l": "text",
+                                "field": "artist",
+                                "font": "anton",
+                                "size": 0.3,
+                                "lines": 2,
+                                "leading": 1.05,
+                                "valign": "bottom",
+                                "case": "upper"
+                              }
+                            ]
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              ],
+              "rules": 6
+            }
+          ],
+          ["*", { "l": "fill", "role": "primary" }]
+        ],
+        "rules": 6
+      }
     },
     "disc": {
       "l": "over",
@@ -92,31 +319,31 @@
         { "l": "cutout", "shape": "circle", "size": 0.27, "colour": "paper" },
         {
           "l": "box",
-          "at": [0.385, 0.385],
-          "size": [0.23, 0.095],
+          "at": [0.4, 0.405],
+          "size": [0.2, 0.08],
           "kid": {
             "l": "text",
             "field": "title",
-            "font": "groove",
-            "size": 0.42,
+            "font": "anton",
+            "size": 0.4,
             "lines": 2,
             "align": "centre",
             "valign": "bottom",
-            "colour": "ink"
+            "case": "upper"
           }
         },
         {
           "l": "box",
-          "at": [0.405, 0.535],
-          "size": [0.19, 0.05],
+          "at": [0.41, 0.525],
+          "size": [0.18, 0.045],
           "kid": {
             "l": "text",
             "field": "artist",
-            "font": "groove",
-            "size": 0.5,
-            "lines": 1,
+            "font": "anton",
+            "size": 0.45,
+            "lines": 2,
             "align": "centre",
-            "colour": "ink"
+            "case": "upper"
           }
         },
         { "l": "cutout", "shape": "circle", "size": 0.022, "colour": "vinyl" }

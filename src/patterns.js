@@ -196,7 +196,8 @@ function draw(node, cell, ctx) {
   switch (node.n) {
     case 'ground': {
       const c = colourOf(node, 'colour', ctx);
-      return c ? `<path d="${boxPath(cell)}" fill="${c}"/>` : '';
+      // inside subdivide, blocks of one colour meet edge to edge: the same hairline as shapes closes the seam
+      return c ? `<path d="${boxPath(cell)}" fill="${c}"${ctx.seams ? ` stroke="${c}" stroke-width=".5"` : ''}/>` : '';
     }
     // a layer's randomness is keyed by its position, or by its own `key` if it has one, so layers can be added without repainting others
     case 'layers': return node.kids.map((k, n) => draw(k, cell, nested(ctx, `.${k && k.key !== undefined ? k.key : n}`))).join('');
@@ -223,7 +224,7 @@ function draw(node, cell, ctx) {
         : `<path d="${pathData(cmds, m)}" fill="${c}" stroke="${c}" stroke-width=".5"/>`;
     }
     case 'repeat': {
-      let lattice = node.lattice || 'square', symmetry = node.symmetry;
+      let lattice = resolve(node.lattice, ctx, 'lattice') || 'square', symmetry = node.symmetry;
       if (node.group) {
         if (!WALLPAPER[node.group]) throw new Error(`"${node.group}" is not a wallpaper group here; use one of ${Object.keys(WALLPAPER).join(', ')}`);
         [lattice, symmetry] = WALLPAPER[node.group];
@@ -314,10 +315,12 @@ function draw(node, cell, ctx) {
       const lw = node.rule ? node.rule * short(cell) : 0, ink = lw ? ctx.colours[node.ruleColour || 'ink'] : '';
       if (lw && !ink) throw new Error(`"${node.ruleColour || 'ink'}" is not a colour role here`);
       const bar = (c, x, y, w, h) => (lw ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>` : '');
+      let leaf = 0;
       const go = (c, d, path) => {
-        const cc = { ...ctx, key: ctx.key + path, idx: { d } };
+        const cc = { ...ctx, key: ctx.key + path, idx: { d }, seams: true };
         const tiny = short(c) * scaleOf(c.m) < ctx.minCell * 2;
-        if (d >= node.depth || tiny || (d >= (node.min ?? 1) && resolve(node.stop, cc, 'stop'))) return draw(node.leaf, c, cc);
+        // each block is numbered `i` in drawing order, so `cycle` gives neighbouring blocks different values
+        if (d >= node.depth || tiny || (d >= (node.min ?? 1) && resolve(node.stop, cc, 'stop'))) return draw(node.leaf, c, { ...cc, idx: { d, i: leaf++ } });
         const r = resolve(node.ratio ?? .5, cc, 'ratio');
         return c.w >= c.h
           ? go(sub(c, 0, 0, c.w * r, c.h), d + 1, path + 'a') + go(sub(c, c.w * r, 0, c.w * (1 - r), c.h), d + 1, path + 'b') + bar(c, c.w * r - lw / 2, 0, lw, c.h)

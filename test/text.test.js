@@ -83,3 +83,13 @@ test('the CLI loads fonts named by path in a config, relative to the config file
   assert.equal(code, 0, err);
   assert.equal(out.trim(), draw(over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })), { title: 'Heat Wave' }));
 });
+
+test('a font whose substitutions opentype.js cannot apply is set one character at a time', async () => {
+  const { default: opentype } = await import('opentype.js');
+  const original = opentype.Font.prototype.stringToGlyphs;
+  opentype.Font.prototype.stringToGlyphs = () => { throw new Error('substitutionType : 61 lookupType: 6 - substFormat: 1 is not yet supported'); };
+  try {
+    const f = loadFont(readFileSync(FONT));
+    assert.equal(f.layout('AV', 100).advance, font.layout('AV', 100).advance);
+  } finally { opentype.Font.prototype.stringToGlyphs = original; }
+});

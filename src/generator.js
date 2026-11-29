@@ -7,10 +7,14 @@ import { RECIPES, RECIPE_SHAPES, recipe, isOpen } from './recipes.js';
 import { SHAPES, checkShape, shapeCommands } from './geometry.js';
 import { renderLayout, rolesOf } from './layouts.js';
 
-const pickFrom = (R, list, avoid) => {
-  const pool = list.length > 1 && avoid !== undefined ? list.filter((x) => x !== avoid) : list;
+// an item never repeats its predecessor's choice when there is another; with `counts` (config.spread, the default) it also
+// picks among the options used least so far, so choices are spread evenly over a sequence; one random draw breaks the tie
+const pickFrom = (R, list, avoid, counts) => {
+  let pool = list.length > 1 && avoid !== undefined ? list.filter((x) => x !== avoid) : list;
+  if (counts) { const least = Math.min(...pool.map((x) => counts.get(x) || 0)); pool = pool.filter((x) => (counts.get(x) || 0) === least); }
   return pool[Math.floor(R() * pool.length)];
 };
+const tally = (counts, key, value) => { const m = counts.get(key) || counts.set(key, new Map()).get(key); m.set(value, (m.get(value) || 0) + 1); return m; };
 const isLayout = (x) => x && typeof x === 'object' && typeof x.l === 'string';
 
 /**
@@ -20,7 +24,7 @@ const isLayout = (x) => x && typeof x === 'object' && typeof x.l === 'string';
  * @throws {Error} if the palette has fewer than accents + 3 colours, or the config names an unknown pattern, shape or layout
  */
 export function createGenerator(config) {
-  const { palette, layouts, accents = 3, rules } = config;
+  const { palette, layouts, accents = 3, rules, spread = true } = config;
   const scheme = colourScheme(palette, accents, rules);
 
   const userShapes = Object.fromEntries(Object.entries(config.userShapes || {}).map(([k, v]) => [k, checkShape(k, v)]));
@@ -70,25 +74,28 @@ export function createGenerator(config) {
    * @returns {import('./types.js').Look[]}
    */
   function compose(items) {
-    const used = new Set(), out = [];
+    const used = new Set(), out = [], counts = new Map(), seen = (key) => (spread ? counts.get(key) || counts.set(key, new Map()).get(key) : undefined);
     items.forEach(({ seed, pinned = {} }, n) => {
       const R = rng(hash(String(seed))), prev = out[n - 1];
       const { base, accents: acc } = scheme.choose(R, n, used, prev, pinned);
       used.add(base);
       const pats = {};
-      for (const role of [...roles.patterns].sort()) pats[role] = pickFrom(R, roleChoices[role] || choices, prev?.patterns[role]);
+      for (const role of [...roles.patterns].sort()) pats[role] = pickFrom(R, roleChoices[role] || choices, prev?.patterns[role], seen(`p:${role}`));
       Object.assign(pats, pinned.patterns);
       const shp = {};
-      for (const role of [...roles.shapes].sort()) shp[role] = pickFrom(R, outlines, prev?.shapes[role]);
+      for (const role of [...roles.shapes].sort()) shp[role] = pickFrom(R, outlines, prev?.shapes[role], seen(`s:${role}`));
       Object.assign(shp, pinned.shapes);
       const lay = {};
-      for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R, alts);
+      for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R, alts, undefined, seen(`l:${name}`));
       Object.assign(lay, pinned.layouts);
       const variant = pinned.variant ?? Math.floor(R() * 1e6);
       const look = { base, accents: acc, patterns: pats, shapes: shp, variant };
       if (Object.keys(lay).length) look.layouts = lay;
       if (pinned.contrast) look.contrast = pinned.contrast;
       check(look);
+      for (const [role, p] of Object.entries(pats)) tally(counts, `p:${role}`, p);
+      for (const [role, p] of Object.entries(shp)) tally(counts, `s:${role}`, p);
+      for (const [name, a] of Object.entries(lay)) tally(counts, `l:${name}`, a);
       out.push(look);
     });
     return out;

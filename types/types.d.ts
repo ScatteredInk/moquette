@@ -118,6 +118,10 @@ export type GeneratorConfig = {
      * colour rules
      */
     rules?: ColourRules;
+    /**
+     * give each item the patterns, shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
+     */
+    spread?: boolean;
 };
 /**
  * The choices for one item. JSON-serialisable; drawing the same look again gives identical output.

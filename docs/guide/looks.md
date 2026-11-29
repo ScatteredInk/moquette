@@ -34,12 +34,18 @@ The output doesn't depend on the JavaScript engine, the time, or what else has b
 
 The test suite pins an SVG hash for every recipe at four sizes, and a snapshot of composed looks. It runs under Node, Bun and Deno, and all three must produce the same hashes.
 
+## Spread
+
+By default, for each pattern role, shape role and layout with alternatives, `compose` picks among the options used least by the earlier items, never repeating the previous item's choice when another exists. The look's random draw breaks ties. Over a sequence, every option is used before any is used again: a role with six patterns gives six different patterns to the first six items.
+
+`spread` is on by default. With `spread: false` in the config, `compose` picks at random among all options except the previous item's choice.
+
 ## Stability of a sequence
 
 `compose(items)` processes items in order. The look for item `n` depends only on items `0…n`, so:
 
 - appending an item never changes earlier looks;
-- changing or pinning item `n` can change looks after `n`, because each look avoids the colours of the one before it;
+- changing or pinning item `n` can change looks after `n`, because each look avoids the colours of the one before it and is spread against the choices before it;
 - to keep a look fixed whatever happens to earlier items, pin all of its fields.
 
 ## Changes between versions

@@ -39,7 +39,6 @@ const tab = ref('records')
       <figure v-for="b in data.books.filter((b) => !b.onShelfOnly)" :key="b.title" class="book" tabindex="0" :aria-label="b.title">
         <div class="book-3d"><div class="book-spine" v-html="b.spine"></div><div class="book-cover" v-html="b.cover"></div></div>
       </figure>
-      <div class="shelf-row"><div v-for="b in data.books" :key="b.title" class="spine" v-html="b.spine"></div></div>
     </div>
   </div>
   <div v-show="tab === 'socials'" id="panel-socials" role="tabpanel" aria-labelledby="tab-socials" class="panel">

@@ -11,7 +11,7 @@ import { hash, rng } from './util.js';
  */
 export const cycle = (...values) => ({ $: 'cycle', by: 'i', values });
 /**
- * Values in turn by another index: 'i' column, 'j' row, 'k' copy number, 'd' recursion depth, 'p' triangle parity, 'i+j' checkerboard parity.
+ * Values in turn by another index: 'i' column (inside subdivide, the block number), 'j' row, 'k' copy number, 'd' recursion depth, 'p' triangle parity, 'i+j' checkerboard parity.
  * @param {'i'|'j'|'k'|'d'|'p'|'i+j'} by
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}

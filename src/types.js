@@ -62,6 +62,7 @@
  * @property {Record<string, ShapeCommands>} [userShapes]  additional shapes, by name
  * @property {number} [accents]  accent colours per look (default 3; the palette needs at least accents + 3 colours)
  * @property {ColourRules} [rules]  colour rules
+ * @property {boolean} [spread]  give each item the patterns, shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
  */
 
 /**

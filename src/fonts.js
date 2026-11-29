@@ -15,6 +15,15 @@ export function loadFont(bytes) {
   try { f = opentype.parse(buffer); } catch (e) { throw new Error(`not a font file opentype.js can read: ${e.message}`); }
   const unitsPerEm = f.unitsPerEm, capHeight = f.tables.os2?.sCapHeight || Math.round(f.ascender * .7);
   const kerning = (a, b) => (b ? f.getKerningValue(a, b) : 0);
+  // opentype.js throws on some substitution lookups (e.g. GSUB type 6, formats 1 and 2) instead of skipping them;
+  // such fonts are set one character at a time, without ligatures or contextual forms
+  let substitutes = true;
+  const glyphsOf = (text) => {
+    if (substitutes) {
+      try { return f.stringToGlyphs(text); } catch { substitutes = false; }
+    }
+    return Array.from(text, (ch) => f.charToGlyph(ch));
+  };
   return {
     kind: 'moquette-font',
     name: f.names?.fullName?.en || f.names?.fontFamily?.en || 'font',
@@ -24,7 +33,7 @@ export function loadFont(bytes) {
      * `tracking` is extra space between letters, as a fraction of the font size.
      */
     layout(text, size, { tracking = 0 } = {}) {
-      const glyphs = f.stringToGlyphs(text), scale = size / unitsPerEm, commands = [];
+      const glyphs = glyphsOf(text), scale = size / unitsPerEm, commands = [];
       let x = 0;
       glyphs.forEach((g, i) => {
         for (const c of g.getPath(x, 0, size).commands) {

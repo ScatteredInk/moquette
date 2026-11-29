@@ -213,3 +213,15 @@ test('a Hankin line ends on the ray to the vertex between its two edges', () => 
 test('a pattern stays within the cell budget', () => {
   assert.throws(() => draw(repeat({ lattice: 'square', across: 2000 }, ground('a')), 120, 120), /more than 20000 cells/);
 });
+
+test('a lattice can be chosen per seed', () => {
+  const p = repeat({ lattice: once(pick('rect', 'brick')), across: 3 }, shape('circle', { colour: 'a' }));
+  const seeds = Array.from({ length: 12 }, (_, i) => paint(p, region(0, 0, 120, 120), { colours, seed: `s${i}`, id: 'x' }));
+  assert.equal(new Set(seeds).size, 2);
+});
+
+test('blocks of one colour inside subdivide close their seams; other grounds carry no stroke', () => {
+  const svg = paint(subdivide({ depth: 2 }, ground('a')), region(0, 0, 120, 120), { colours, seed: 's', id: 'x' });
+  assert.match(svg, /fill="[^"]+" stroke="[^"]+" stroke-width="\.5"/);
+  assert.doesNotMatch(paint(ground('a'), region(0, 0, 120, 120), { colours, seed: 's', id: 'x' }), /stroke=/);
+});

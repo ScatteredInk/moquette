@@ -145,9 +145,24 @@ test('looks match a fixed snapshot', () => {
 const SNAPSHOT = [
   ["coolgrey","blue","navy","red","tiles(diamond)","arch",232264],
   ["orange","white","violet","lemon","tiles(triangle)","triangle",247111],
-  ["lilac","blue","red","navy","zigzag","arch",454841],
-  ["lemon","warmgrey","coolgrey","pink","tiles(diamond)","circle",791764],
+  ["lilac","blue","red","navy","zigzag","circle",454841],
+  ["lemon","warmgrey","coolgrey","pink","tiles(circle)","diamond",791764],
 ];
+
+test('choices are spread evenly over a sequence', () => {
+  const g = createGenerator({ ...config, roles: { primary: ['dots', 'checker', 'zigzag'] } });
+  const looks = g.compose(items(9));
+  const count = (pick) => looks.reduce((m, L) => m.set(pick(L), (m.get(pick(L)) || 0) + 1), new Map());
+  assert.deepEqual([...count((L) => L.patterns.primary).values()], [3, 3, 3]);
+  assert.ok([...count((L) => L.shapes.window).values()].every((n) => n >= 1 && n <= 2));
+  looks.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, looks[i].patterns.primary));
+  // a new item still never changes an earlier look
+  assert.deepEqual(g.compose(items(10)).slice(0, 9), looks);
+  // spread: false picks at random, avoiding only the previous item's choice
+  const loose = createGenerator({ ...config, roles: { primary: ['dots', 'checker', 'zigzag'] }, spread: false }).compose(items(9));
+  assert.notDeepEqual(loose.map((L) => L.patterns.primary), looks.map((L) => L.patterns.primary));
+  loose.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, loose[i].patterns.primary));
+});
 
 test('a role can be limited to some of the patterns', () => {
   const g = createGenerator({ ...config, roles: { trim: ['dots', 'zigzag'] } });
