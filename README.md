@@ -43,6 +43,18 @@ shapes: { window: hexagon }
 variant: 412093
 ```
 
+## From the command line
+
+```sh
+npx cover-composer init                                   # a starter config to edit: cover-composer.json
+npx cover-composer gallery cover-composer.json -o gallery.html
+npx cover-composer compose cover-composer.json first-post second-post > looks.json
+npx cover-composer draw cover-composer.json --seed first-post --layout card -o card.svg
+npx cover-composer render cover-composer.json --items posts.json -o covers/
+```
+
+A config is the same plain data `createGenerator` takes, as JSON (or a JS module), plus optional `sizes: { layout: [width, height] }`. `examples/indigo.json` and `examples/geometric.json` are complete ones. Run `cover-composer --help` for every option.
+
 ## The parts
 
 - **Palette:** always yours. The library only decides how colours are used: one base, a few accents, a derived contrast colour, how many loud colours a look carries, and what neighbouring looks may share.

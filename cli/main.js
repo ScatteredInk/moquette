@@ -1,0 +1,241 @@
+// The command line. Each command reads a generator config (JSON, or a JS module whose default export is the config),
+// builds the generator, and composes or draws. Errors are the library's own messages.
+
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { resolve as resolvePath, extname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { createGenerator, split, fill, solid, over, cutout, panels, border } from '../src/index.js';
+import { compact } from './json.js';
+import { galleryPage } from './gallery.js';
+
+const HELP = {
+  main: `cover-composer: one consistent style across many layouts, as SVG.
+
+Usage: cover-composer <command> [options]
+
+Commands:
+  init [file]                 write a starter generator config to edit (default cover-composer.json)
+  vocabulary <config>         list the generator's colours, patterns, shapes, outlines, layouts and roles
+  compose <config> [seed…]    compose looks for items and print them as JSON
+  draw <config>               draw one look into one layout as SVG
+  render <config>             draw every item into every layout, as files in a folder
+  gallery <config>            write an HTML page of looks across all the layouts
+
+A config is a JSON file (or a JS module exporting one) with palette, patterns, shapes, outlines, layouts,
+and optionally sizes: { layout: [width, height] }.
+
+Run cover-composer <command> --help for a command's options.`,
+  init: `Usage: cover-composer init [file] [--force]
+
+Writes a starter generator config: a palette, some patterns and shapes, and four layouts with sizes.
+  --force   overwrite the file if it exists`,
+  vocabulary: `Usage: cover-composer vocabulary <config> [--json]
+
+Lists what the generator can use: colours, patterns, shapes, outlines, layouts and roles.
+  --json    print as JSON`,
+  compose: `Usage: cover-composer compose <config> [seed…] [--items file.json | --items -]
+
+Composes looks, oldest first, and prints them as a JSON array. Items are seeds given as arguments, or a JSON file
+(or stdin with -) holding an array of seeds or of { "seed": …, "pinned": { … } }.`,
+  draw: `Usage: cover-composer draw <config> --layout <name> (--look <file|json|-> | --seed <seed>) [options]
+
+Draws one look into one layout and prints the SVG (or writes it with -o).
+  --layout <name>        the layout to draw
+  --look <file|json|->   a look, as a file, inline JSON, or - for stdin
+  --seed <seed>          compose a look from this seed instead
+  --size <WxH>           the surface size (default: the config's sizes for the layout)
+  --content <role=url>   put an image in a cutout's role; repeatable
+  --param <name=value>   a value for param() in the layout; repeatable
+  --id <prefix>          id prefix, to keep two copies on one page apart
+  -o, --out <file>       write to a file instead of stdout`,
+  render: `Usage: cover-composer render <config> (--items <file|-> | seed…) -o <folder> [--layouts a,b]
+
+Composes the items, then writes <seed>-<layout>.svg for every item and layout, plus looks.json.
+  --items <file|->     items as in compose
+  --layouts <a,b>      only these layouts (default: all with a size)
+  -o, --out <folder>   where to write`,
+  gallery: `Usage: cover-composer gallery <config> [--items <file|-> | seed…] [--count n] [-o page.html]
+
+Writes an HTML page with every look drawn into every layout that has a size, one row per look.
+  --items <file|->   items as in compose (default: n generated seeds)
+  --count <n>        how many looks when no items are given (default 6)
+  -o, --out <file>   write to a file instead of stdout`,
+};
+
+class UsageError extends Error {}
+
+/** a starter config, built with the library's own constructors and written out as plain data */
+function starter() {
+  return {
+    palette: {
+      colours: { navy: '#1d2a6b', cream: '#f6efe1', tomato: '#e8402a', mustard: '#e0a526', teal: '#0fa3a3', pink: '#ff8fb1', sky: '#7fa7c9', charcoal: '#25262b' },
+      loud: ['tomato', 'mustard', 'teal'],
+      ink: '#111111',
+    },
+    patterns: ['dots', 'checker', 'zigzag', 'stripes', 'tiles', 'seigaiha'],
+    shapes: ['triangle', 'quarter', 'circle'],
+    outlines: ['circle', 'arch'],
+    layouts: {
+      card: over(split('y', [[.4, fill('primary')], ['*', solid('base', { anchor: 'text' })]], { rules: 4 }),
+        cutout({ at: [.5, .4], size: .5, outline: 'ink', width: 6 }, fill('secondary'))),
+      banner: panels({ roles: ['primary', 'secondary', 'trim'], count: { 0: 3, 1000: 4 }, jitter: .2, rules: 5 }),
+      edge: border({ t: 18, role: 'trim' }),
+      divider: fill('trim'),
+    },
+    sizes: { card: [300, 420], banner: [1200, 300], edge: [420, 594], divider: [800, 18] },
+  };
+}
+
+async function readText(source, io) {
+  if (source === '-') { let s = ''; for await (const chunk of io.stdin) s += chunk; return s; }
+  return readFileSync(resolvePath(io.cwd, source), 'utf8');
+}
+const parseJSON = (text, what) => { try { return JSON.parse(text); } catch (e) { throw new UsageError(`${what} isn't valid JSON: ${e.message}`); } };
+
+async function loadConfig(file, io) {
+  if (!file) throw new UsageError('give a config file');
+  const path = resolvePath(io.cwd, file);
+  if (!existsSync(path)) throw new UsageError(`no config at ${file}`);
+  const config = ['.js', '.mjs'].includes(extname(path)) ? (await import(pathToFileURL(path).href)).default : parseJSON(readFileSync(path, 'utf8'), file);
+  if (!config || typeof config !== 'object') throw new UsageError(`${file} doesn't hold a config object`);
+  return config;
+}
+
+async function loadItems(values, positionals, io) {
+  let items;
+  if (values.items) {
+    items = parseJSON(await readText(values.items, io), values.items === '-' ? 'stdin' : values.items);
+    if (!Array.isArray(items)) throw new UsageError('items must be a JSON array');
+  } else items = positionals;
+  return items.map((it, i) => {
+    if (typeof it === 'string' || typeof it === 'number') return { seed: String(it) };
+    if (it && typeof it === 'object' && it.seed !== undefined) return it;
+    throw new UsageError(`item ${i + 1} needs a seed`);
+  });
+}
+
+const sizeOf = (config, layout, given) => {
+  if (!config.layouts || !(layout in config.layouts)) throw new UsageError(`"${layout}" is not one of this config's layouts: ${Object.keys(config.layouts || {}).join(', ')}`);
+  if (given) {
+    const m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(given);
+    if (!m) throw new UsageError(`--size must look like 300x420, not "${given}"`);
+    return [Number(m[1]), Number(m[2])];
+  }
+  const s = config.sizes?.[layout];
+  if (!s) throw new UsageError(`no size for layout "${layout}": pass --size WxH or add it to the config's sizes`);
+  return s;
+};
+const pairs = (list = [], what) => Object.fromEntries(list.map((kv) => {
+  const i = kv.indexOf('=');
+  if (i < 1) throw new UsageError(`${what} must look like name=value, not "${kv}"`);
+  const v = kv.slice(i + 1);
+  return [kv.slice(0, i), /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v === 'true' ? true : v === 'false' ? false : v];
+}));
+const fileSafe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^-|-$/g, '') || 'item';
+
+function write(io, out, text) {
+  if (out) writeFileSync(resolvePath(io.cwd, out), text);
+  else io.stdout.write(text.endsWith('\n') ? text : text + '\n');
+}
+
+const COMMANDS = {
+  async init(args, io) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { force: { type: 'boolean' } } });
+    const file = positionals[0] || 'cover-composer.json', path = resolvePath(io.cwd, file);
+    if (existsSync(path) && !values.force) throw new UsageError(`${file} already exists; pass --force to overwrite it`);
+    writeFileSync(path, compact(JSON.parse(JSON.stringify(starter()))) + '\n');
+    io.stdout.write(`wrote ${file}\nnext: cover-composer gallery ${file} -o gallery.html\n`);
+  },
+  async vocabulary(args, io) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { json: { type: 'boolean' } } });
+    const v = createGenerator(await loadConfig(positionals[0], io)).vocabulary;
+    if (values.json) return write(io, null, compact(v));
+    const line = (k, list) => `${k.padEnd(10)} ${list.join(', ')}`;
+    write(io, null, [line('colours', v.colours), line('patterns', v.patterns), line('shapes', v.shapes), line('outlines', v.outlines),
+      line('layouts', v.layouts), line('roles', [...v.roles.patterns, ...v.roles.shapes.map((s) => `${s} (shape)`)])].join('\n'));
+  },
+  async compose(args, io) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { items: { type: 'string' } } });
+    const [file, ...seeds] = positionals;
+    const gen = createGenerator(await loadConfig(file, io));
+    const items = await loadItems(values, seeds, io);
+    if (!items.length) throw new UsageError('give some seeds, or --items');
+    write(io, null, compact(gen.compose(items)));
+  },
+  async draw(args, io) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
+      layout: { type: 'string' }, look: { type: 'string' }, seed: { type: 'string' }, size: { type: 'string' },
+      content: { type: 'string', multiple: true }, param: { type: 'string', multiple: true }, id: { type: 'string' }, out: { type: 'string', short: 'o' },
+    } });
+    const config = await loadConfig(positionals[0], io), gen = createGenerator(config);
+    if (!values.layout) throw new UsageError('give --layout');
+    if (!values.look === !values.seed) throw new UsageError('give either --look or --seed');
+    let look;
+    if (values.seed) [look] = gen.compose([{ seed: values.seed }]);
+    else {
+      const src = values.look.trim().startsWith('{') ? values.look : await readText(values.look, io);
+      look = parseJSON(src, 'the look');
+      if (Array.isArray(look)) throw new UsageError('--look takes one look; compose prints an array, so pick one');
+    }
+    const [w, h] = sizeOf(config, values.layout, values.size);
+    const { svg } = gen.draw(look, values.layout, w, h, { id: values.id, content: pairs(values.content, '--content'), params: pairs(values.param, '--param') });
+    write(io, values.out, svg);
+  },
+  async render(args, io) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { items: { type: 'string' }, layouts: { type: 'string' }, out: { type: 'string', short: 'o' } } });
+    const [file, ...seeds] = positionals;
+    const config = await loadConfig(file, io), gen = createGenerator(config);
+    if (!values.out) throw new UsageError('give a folder with -o');
+    const items = await loadItems(values, seeds, io);
+    if (!items.length) throw new UsageError('give some seeds, or --items');
+    const names = values.layouts ? values.layouts.split(',').map((s) => s.trim()) : Object.keys(config.sizes || {});
+    if (!names.length) throw new UsageError('no layouts to draw: give --layouts, or sizes in the config');
+    const looks = gen.compose(items), dir = resolvePath(io.cwd, values.out);
+    mkdirSync(dir, { recursive: true });
+    let n = 0;
+    looks.forEach((look, i) => {
+      for (const name of names) {
+        const [w, h] = sizeOf(config, name);
+        writeFileSync(join(dir, `${fileSafe(items[i].seed)}-${name}.svg`), gen.draw(look, name, w, h).svg + '\n');
+        n++;
+      }
+    });
+    writeFileSync(join(dir, 'looks.json'), compact(looks) + '\n');
+    io.stdout.write(`wrote ${n} SVG files and looks.json to ${values.out}\n`);
+  },
+  async gallery(args, io) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { items: { type: 'string' }, count: { type: 'string' }, out: { type: 'string', short: 'o' } } });
+    const [file, ...seeds] = positionals;
+    const config = await loadConfig(file, io), gen = createGenerator(config);
+    if (!config.sizes || !Object.keys(config.sizes).length) throw new UsageError('a gallery needs sizes: { layout: [width, height] } in the config');
+    let items = await loadItems(values, seeds, io);
+    if (!items.length) {
+      const count = values.count ? Number(values.count) : 6;
+      if (!(Number.isInteger(count) && count > 0)) throw new UsageError('--count must be a whole number above 0');
+      items = Array.from({ length: count }, (_, i) => ({ seed: `item-${i + 1}` }));
+    }
+    write(io, values.out, galleryPage(gen, gen.compose(items), config.sizes, file));
+  },
+};
+
+/** run the CLI; returns the exit code */
+export async function main(argv, io) {
+  const [command, ...args] = argv;
+  if (!command || command === '--help' || command === '-h' || command === 'help') { io.stdout.write(HELP.main + '\n'); return command ? 0 : 1; }
+  if (command === '--version' || command === '-v') {
+    io.stdout.write(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version + '\n');
+    return 0;
+  }
+  const run = COMMANDS[command];
+  if (!run) { io.stderr.write(`"${command}" is not a command\n\n${HELP.main}\n`); return 1; }
+  if (args.includes('--help') || args.includes('-h')) { io.stdout.write(HELP[command] + '\n'); return 0; }
+  try {
+    await run(args, io);
+    return 0;
+  } catch (e) {
+    const usage = e instanceof UsageError || e.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION' || e.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' || e.code === 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL';
+    io.stderr.write(`cover-composer ${command}: ${e.message}\n${usage ? `\n${HELP[command]}\n` : ''}`);
+    return 1;
+  }
+}

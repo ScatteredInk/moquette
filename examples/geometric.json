@@ -1,0 +1,135 @@
+{
+  "palette": {
+    "colours": {
+      "cobalt": "#1f3fa6",
+      "saffron": "#f2a71b",
+      "terracotta": "#c4552f",
+      "cream": "#f6efe1",
+      "teal": "#13807a",
+      "plum": "#5b2a5e",
+      "sand": "#d8c3a0",
+      "charcoal": "#25262b"
+    },
+    "loud": ["cobalt", "saffron", "terracotta", "teal"],
+    "ink": "#111111"
+  },
+  "shapes": ["triangle", "chevron", "star(8,2)", "band"],
+  "outlines": ["polygon(8)", "star(8,2)", "diamond", "arch"],
+  "patterns": [
+    "hankin-8",
+    "hankin-6",
+    "star-and-cross",
+    "rosette-12",
+    "herringbone",
+    "zigzag",
+    "mondrian",
+    "tiles",
+    "mirrored"
+  ],
+  "layouts": {
+    "poster": {
+      "l": "split",
+      "axis": "y",
+      "parts": [
+        [
+          0.62,
+          {
+            "l": "over",
+            "kids": [
+              { "l": "fill", "role": "primary" },
+              {
+                "l": "cutout",
+                "at": [0.5, 0.5],
+                "size": 0.62,
+                "outline": "ink",
+                "width": 8,
+                "kid": { "l": "fill", "role": "secondary" }
+              }
+            ]
+          }
+        ],
+        ["*", { "l": "solid", "colour": "base", "anchor": "text" }]
+      ],
+      "rules": 6
+    },
+    "card-front": {
+      "l": "split",
+      "axis": "x",
+      "parts": [
+        [0.36, { "l": "fill", "role": "primary" }],
+        [
+          "*",
+          {
+            "l": "split",
+            "axis": "y",
+            "parts": [
+              ["*", { "l": "solid", "colour": "base", "anchor": "text" }],
+              [0.22, { "l": "fill", "role": "trim" }]
+            ],
+            "rules": 3
+          }
+        ]
+      ],
+      "rules": 3
+    },
+    "card-back": {
+      "l": "panels",
+      "roles": ["secondary", "primary", "trim"],
+      "count": { "0": 3 },
+      "jitter": 0.3,
+      "rules": 3
+    },
+    "badge": {
+      "l": "over",
+      "kids": [
+        { "l": "cutout", "shape": "circle", "size": 1, "kid": { "l": "fill", "role": "trim" } },
+        {
+          "l": "cutout",
+          "shape": "circle",
+          "size": 0.74,
+          "outline": "ink",
+          "width": 6,
+          "kid": { "l": "fill", "role": "primary" }
+        }
+      ]
+    },
+    "banner": {
+      "l": "panels",
+      "roles": ["primary", "secondary", "trim"],
+      "count": { "0": 3, "900": 4, "1400": 5 },
+      "jitter": 0.2,
+      "rules": 5
+    },
+    "tile": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "secondary" },
+        {
+          "l": "cutout",
+          "at": [0.5, 0.5],
+          "size": 0.7,
+          "outline": "contrast",
+          "width": 10,
+          "kid": { "l": "fill", "role": "primary" }
+        }
+      ]
+    },
+    "favicon": {
+      "l": "over",
+      "kids": [{ "l": "solid", "colour": "base" }, { "l": "cutout", "size": 0.82, "colour": "a" }]
+    },
+    "divider": { "l": "fill", "role": "trim" },
+    "page-edge": { "l": "border", "t": 24, "role": "trim" }
+  },
+  "sizes": {
+    "poster": [420, 594],
+    "card-front": [340, 200],
+    "card-back": [340, 200],
+    "badge": [240, 240],
+    "banner": [1500, 300],
+    "tile": [400, 400],
+    "favicon": [32, 32],
+    "divider": [800, 18],
+    "page-edge": [420, 594]
+  }
+}

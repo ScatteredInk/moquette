@@ -8,11 +8,13 @@
     "./legacy": "./src/legacy/index.js"
   },
   "files": [
-    "src"
+    "src",
+    "bin",
+    "cli"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
-    "test:engines": "node --test test/*.test.js && bun test && deno test --allow-read test/",
+    "test:engines": "node --test test/*.test.js && bun test && deno test --allow-read --allow-write --allow-env --allow-run test/",
     "snapshot": "node test/recipes-render.js --refresh",
     "gallery": "node examples/review.mjs"
   },
@@ -20,5 +22,8 @@
     "node": ">=20"
   },
   "license": "MIT",
-  "private": true
+  "private": true,
+  "bin": {
+    "cover-composer": "bin/cover-composer.js"
+  }
 }

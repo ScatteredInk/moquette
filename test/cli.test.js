@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { spawnSync } from 'node:child_process';
+import { main } from '../cli/main.js';
+import { createGenerator } from '../src/index.js';
+
+const EXAMPLE = new URL('../examples/indigo.json', import.meta.url).pathname;
+const config = JSON.parse(readFileSync(EXAMPLE, 'utf8'));
+const gen = createGenerator(config);
+
+/** run the CLI in-process; returns { code, out, err } */
+async function cli(args, { cwd = mkdtempSync(join(tmpdir(), 'cc-')), stdin = '' } = {}) {
+  let out = '', err = '';
+  const code = await main(args, { cwd, stdin: Readable.from([stdin]), stdout: { write: (s) => { out += s; } }, stderr: { write: (s) => { err += s; } } });
+  return { code, out, err, cwd };
+}
+
+test('init writes a starter config that the other commands accept, and will not overwrite it', async () => {
+  const a = await cli(['init']);
+  assert.equal(a.code, 0);
+  const file = join(a.cwd, 'cover-composer.json');
+  assert.ok(createGenerator(JSON.parse(readFileSync(file, 'utf8'))).vocabulary.layouts.length >= 4);
+  const again = await cli(['init'], { cwd: a.cwd });
+  assert.equal(again.code, 1);
+  assert.match(again.err, /already exists; pass --force/);
+  assert.equal((await cli(['init', '--force'], { cwd: a.cwd })).code, 0);
+});
+
+test('vocabulary lists what the generator can use', async () => {
+  const text = await cli(['vocabulary', EXAMPLE]);
+  assert.equal(text.code, 0);
+  assert.match(text.out, /^colours +indigo, sumi/m);
+  assert.match(text.out, /^layouts +poster, card-front/m);
+  const json = await cli(['vocabulary', EXAMPLE, '--json']);
+  assert.deepEqual(JSON.parse(json.out), gen.vocabulary);
+});
+
+test('compose matches the library, from seeds, an items file or stdin', async () => {
+  const expected = gen.compose([{ seed: 'a' }, { seed: 'b' }, { seed: 'c', pinned: { base: 'indigo' } }]);
+  const fromSeeds = await cli(['compose', EXAMPLE, 'a', 'b']);
+  assert.deepEqual(JSON.parse(fromSeeds.out), expected.slice(0, 2));
+  const items = JSON.stringify(['a', 'b', { seed: 'c', pinned: { base: 'indigo' } }]);
+  const dir = mkdtempSync(join(tmpdir(), 'cc-'));
+  writeFileSync(join(dir, 'items.json'), items);
+  assert.deepEqual(JSON.parse((await cli(['compose', EXAMPLE, '--items', 'items.json'], { cwd: dir })).out), expected);
+  assert.deepEqual(JSON.parse((await cli(['compose', EXAMPLE, '--items', '-'], { stdin: items })).out), expected);
+});
+
+test('draw gives exactly the library\'s SVG, from a look or a seed', async () => {
+  const [look] = gen.compose([{ seed: 'post-1' }]);
+  const expected = gen.draw(look, 'poster', 420, 594).svg;
+  assert.equal((await cli(['draw', EXAMPLE, '--seed', 'post-1', '--layout', 'poster'])).out.trim(), expected);
+  assert.equal((await cli(['draw', EXAMPLE, '--look', JSON.stringify(look), '--layout', 'poster'])).out.trim(), expected);
+  assert.equal((await cli(['draw', EXAMPLE, '--look', '-', '--layout', 'poster'], { stdin: JSON.stringify(look) })).out.trim(), expected);
+  const sized = await cli(['draw', EXAMPLE, '--seed', 'post-1', '--layout', 'tile', '--size', '100x100', '--id', 'x', '-o', 'tile.svg']);
+  assert.equal(readFileSync(join(sized.cwd, 'tile.svg'), 'utf8'), gen.draw(look, 'tile', 100, 100, { id: 'x' }).svg);
+  const withImage = await cli(['draw', EXAMPLE, '--seed', 'post-1', '--layout', 'tile', '--content', 'primary=/photo.jpg']);
+  assert.match(withImage.out, /<image href="\/photo\.jpg"/);
+});
+
+test('render writes every item in every layout, plus the looks', async () => {
+  const r = await cli(['render', EXAMPLE, 'one', 'two', '--layouts', 'poster,divider', '-o', 'out']);
+  assert.equal(r.code, 0);
+  const files = readdirSync(join(r.cwd, 'out')).sort();
+  assert.deepEqual(files, ['looks.json', 'one-divider.svg', 'one-poster.svg', 'two-divider.svg', 'two-poster.svg']);
+  const looks = JSON.parse(readFileSync(join(r.cwd, 'out', 'looks.json'), 'utf8'));
+  assert.equal(readFileSync(join(r.cwd, 'out', 'two-poster.svg'), 'utf8').trim(), gen.draw(looks[1], 'poster', 420, 594).svg);
+});
+
+test('gallery writes a page with every look in every sized layout', async () => {
+  const g = await cli(['gallery', EXAMPLE, '--count', '3', '-o', 'page.html']);
+  const html = readFileSync(join(g.cwd, 'page.html'), 'utf8');
+  assert.equal((html.match(/<section>/g) || []).length, 3);
+  assert.equal((html.match(/<svg /g) || []).length, 3 * Object.keys(config.sizes).length);
+});
+
+test('a JS config gives the same output as its JSON', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cc-'));
+  writeFileSync(join(dir, 'gen.mjs'), `export default ${JSON.stringify(config)};\n`);
+  const fromJs = await cli(['draw', 'gen.mjs', '--seed', 's', '--layout', 'badge'], { cwd: dir });
+  assert.equal(fromJs.out, (await cli(['draw', EXAMPLE, '--seed', 's', '--layout', 'badge'])).out);
+});
+
+test('mistakes give a readable message and exit code 1', async () => {
+  const cases = [
+    [['draw', EXAMPLE, '--seed', 's', '--layout', 'nope'], /"nope" is not one of this config's layouts/],
+    [['draw', EXAMPLE, '--layout', 'poster'], /give either --look or --seed/],
+    [['draw', EXAMPLE, '--seed', 's', '--layout', 'poster', '--size', 'big'], /--size must look like 300x420/],
+    [['draw', EXAMPLE, '--look', '{"base":"teel"}', '--layout', 'poster'], /"teel" is not a colour/],
+    [['compose', 'missing.json', 'a'], /no config at missing.json/],
+    [['compose', EXAMPLE], /give some seeds, or --items/],
+    [['draw', EXAMPLE, '--bogus'], /Unknown option '--bogus'/],
+    [['frobnicate'], /"frobnicate" is not a command/],
+  ];
+  for (const [args, message] of cases) {
+    const r = await cli(args);
+    assert.equal(r.code, 1, args.join(' '));
+    assert.match(r.err, message);
+  }
+});
+
+test('help is there for the CLI and each command', async () => {
+  assert.match((await cli(['--help'])).out, /^Usage: cover-composer <command>/m);
+  for (const c of ['init', 'vocabulary', 'compose', 'draw', 'render', 'gallery']) assert.match((await cli([c, '--help'])).out, new RegExp(`Usage: cover-composer ${c}`));
+});
+
+// the installed command itself: its shebang, its exit code, its output (Node only; other engines run the in-process tests above)
+test('the cover-composer executable runs', { skip: !!(globalThis.Bun || globalThis.Deno) }, () => {
+  const bin = new URL('../bin/cover-composer.js', import.meta.url).pathname;
+  const ok = spawnSync(bin, ['draw', EXAMPLE, '--seed', 's', '--layout', 'favicon'], { encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /^<svg /);
+  const bad = spawnSync(bin, ['draw', EXAMPLE], { encoding: 'utf8' });
+  assert.equal(bad.status, 1);
+  assert.ok(existsSync(bin));
+});
