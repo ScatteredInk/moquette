@@ -8,7 +8,7 @@ import { data } from './cases.data.js'
 
 # Social cards
 
-Images for sharing the posts of a bouldering magazine: [`examples/social.json`](https://github.com/ScatteredInk/cover-composer/blob/main/examples/social.json).
+Images for sharing the posts of a bouldering magazine: [`examples/social.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/social.json).
 
 Every post is drawn from one look in four layouts:
 - **`card`:** 1200 × 630, for Open Graph link previews.

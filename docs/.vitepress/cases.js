@@ -26,7 +26,7 @@ export const POSTS = [
   ['Should the grades go on the wall at all?', null, post('green', ['violet', 'stone', 'lime'], 'route', 78977)],
 ];
 export const SITE = 'Problems';
-const BASE = process.env.DOCS_BASE || '/cover-composer/';
+const BASE = process.env.DOCS_BASE || '/moquette/';
 
 let n = 0;
 const id = (p) => `${p}${(n++).toString(36)}`;

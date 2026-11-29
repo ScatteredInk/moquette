@@ -2,6 +2,14 @@
   "name": "moquette",
   "version": "0.1.0",
   "description": "One look, endless patterns: deterministic SVG artwork for every item on a site, in your own style.",
+  "homepage": "https://scatteredink.github.io/moquette/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ScatteredInk/moquette.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ScatteredInk/moquette/issues"
+  },
   "type": "module",
   "exports": {
     ".": {

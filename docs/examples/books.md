@@ -8,7 +8,7 @@ import { data } from './cases.data.js'
 
 # Books
 
-A press publishing books about networks and systems: [`examples/press.json`](https://github.com/ScatteredInk/cover-composer/blob/main/examples/press.json).
+A press publishing books about networks and systems: [`examples/press.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/press.json).
 
 The two layouts are:
 - **`cover`:** the book's pattern, full bleed, with a paper disc. The title is centred in the disc at one size on every book, and the author sits on a fixed line below it.

@@ -8,7 +8,7 @@ import { data } from './cases.data.js'
 
 # Records
 
-A series of rare groove bootlegs: [`examples/label.json`](https://github.com/ScatteredInk/cover-composer/blob/main/examples/label.json).
+A series of rare groove bootlegs: [`examples/label.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/label.json).
 
 Each release has two layouts drawn from the same look:
 - **`sleeve`:** the pattern beside a label panel: stripes above, the title and artist below, ruled in ink. The panel sits on the left or the right (two alternatives, `left` and `right`).

@@ -8,7 +8,7 @@ A generator is built from a palette plus a selection of shapes, patterns and lay
 - The library is ES modules with no dependencies. It runs in Node 20+, Bun, Deno and browsers.
 - The CLI requires Node 20+.
 
-**Install:** `npm install github:ScatteredInk/cover-composer`
+**Install:** `npm install github:ScatteredInk/moquette`
 
 ## Usage
 

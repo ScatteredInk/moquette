@@ -8,7 +8,7 @@ const apiSidebar = existsSync(new URL('../reference/api/typedoc-sidebar.json', i
 export default defineConfig({
   title: 'moquette',
   description: "One look. Endless patterns. For whatever you make.",
-  base: process.env.DOCS_BASE || '/cover-composer/',
+  base: process.env.DOCS_BASE || '/moquette/',
   cleanUrls: false,
   lastUpdated: false,
   appearance: false,
@@ -45,7 +45,7 @@ export default defineConfig({
         { text: 'Design notes', link: '/design' },
       ] },
     ],
-    socialLinks: [{ icon: 'github', link: 'https://github.com/ScatteredInk/cover-composer' }],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/ScatteredInk/moquette' }],
     outline: { level: [2, 3] },
     search: { provider: 'local' },
   },

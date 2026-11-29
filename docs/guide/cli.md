@@ -9,7 +9,7 @@ The CLI requires Node 20+. Every command except `init` reads a **config file**:
 - the config is the object passed to `createGenerator`;
 - it may also contain `sizes: { <layout>: [width, height] }`, which `draw`, `render` and `gallery` use when no size is given.
 
-[`examples/indigo.json`](https://github.com/ScatteredInk/cover-composer/blob/main/examples/indigo.json) and [`examples/geometric.json`](https://github.com/ScatteredInk/cover-composer/blob/main/examples/geometric.json) are complete configs.
+[`examples/indigo.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/indigo.json) and [`examples/geometric.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/geometric.json) are complete configs.
 
 **Errors:** a command that fails prints the error to stderr and exits with status 1. Usage errors also print the command's help.
 

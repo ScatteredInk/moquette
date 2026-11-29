@@ -3,7 +3,7 @@
 ## Install
 
 ```sh
-npm install github:ScatteredInk/cover-composer
+npm install github:ScatteredInk/moquette
 ```
 
 - **Library:** ES modules with no dependencies. It runs in Node 20+, Bun, Deno and browsers.
