@@ -46,7 +46,8 @@ export const RECIPES = {
   brick: layers(ground('c'), repeat({ lattice: 'brick', across: once(pick(2, 3)), aspect: .5 }, shape($, { stretch: true, colour: cycleBy('j', 'a', 'base') }))),
   steps: layers(ground('base'), repeat({ lattice: 'square', across: once(pick(3, 4)) }, shape($, { size: cycleBy('i', .3, .5, .7, .9), colour: cycleBy('j', 'a', 'b', 'c') }))),
   mirrored: layers(ground('a'), repeat({ lattice: 'square', across: once(pick(2, 3)) }, shape($, { mirror: cycleBy('j', null, 'y'), colour: cycleBy('i', 'b', 'base') }))),
-  nested: layers(ground('b'), concentric({ at: [.5, once(range(.35, .65))], from: 'cover', ratio: .72 }, shape($, { rotate: step(0, 15, 'k'), colour: ring4 }))),
+  // centred: the turn from copy to copy is what varies it (off-centre rings are `target`'s job)
+  nested: layers(ground('b'), concentric({ at: [.5, .5], from: 'cover', ratio: .72 }, shape($, { rotate: step(0, 15, 'k'), colour: ring4 }))),
   // one ring per lattice cell: the symmetric shapes and the centre circle travel together
   ring: layers(ground('c'), repeat({ lattice: 'square', across: 1 }, layers(
     repeat({ lattice: 'square', across: 1, symmetry: once(pick('c6', 'c8', 'c10')) }, shape($, { at: [.5, .2], size: .22, colour: 'a' })),
