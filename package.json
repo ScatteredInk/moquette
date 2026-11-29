@@ -10,8 +10,10 @@
     "src"
   ],
   "scripts": {
-    "test": "node --test",
-    "test:engines": "node --test && bun test && deno test --allow-read test/"
+    "test": "node --test test/*.test.js",
+    "test:engines": "node --test test/*.test.js && bun test && deno test --allow-read test/",
+    "snapshot": "node test/recipes-render.js --refresh",
+    "gallery": "node examples/gallery.mjs"
   },
   "engines": {
     "node": ">=20"

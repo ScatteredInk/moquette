@@ -41,6 +41,8 @@ export const SHAPES = {
   diamond: polygonPath([0, -.5], [.5, 0], [0, .5], [-.5, 0]),
   chevron: polygonPath([-.5, -.5], [0, 0], [.5, -.5], [.5, 0], [0, .5], [-.5, 0]),
   bar: polygonPath([-.5, -.15], [.5, -.15], [.5, .15], [-.5, .15]),
+  // a band from corner to corner, its ends cut flush with the cell's edges, so bands in neighbouring cells join without gaps
+  band: polygonPath([-.5, -.5], [-.2, -.5], [.5, .2], [.5, .5], [.2, .5], [-.5, -.2]),
   // Truchet tile: quarter rings in opposite corners, each meeting the cell edges at their midpoints
   arc: [['M', .15, -.5], ['A', .65, 0, 1, -.5, .15], ['L', -.5, -.15], ['A', .35, 0, 0, -.15, -.5], ['Z'],
         ['M', -.15, .5], ['A', .65, 0, 1, .5, -.15], ['L', .5, .15], ['A', .35, 0, 0, .15, .5], ['Z']],
@@ -48,11 +50,11 @@ export const SHAPES = {
   arch: [['M', -.45, .5], ['L', -.45, 0], ['A', .45, 0, 1, .45, 0], ['L', .45, .5], ['Z']],
 };
 
-/** the outline of the star polygon {n/k}: tips on a circle of diameter 1, the first pointing right */
+/** the outline of the star polygon {n/k}: tips on a circle of diameter 1, the first pointing up */
 export function star(n, k) {
   if (!(n >= 5 && k >= 2 && k < n / 2)) throw new Error(`star(${n},${k}) is not a star polygon: needs n ≥ 5 and 2 ≤ k < n/2`);
   const R = .5, r = R * Math.cos(Math.PI * k / n) / Math.cos(Math.PI * (k - 1) / n);
-  return polygonPath(...Array.from({ length: 2 * n }, (_, i) => { const a = Math.PI * i / n, rr = i % 2 ? r : R; return [rr * Math.cos(a), rr * Math.sin(a)]; }));
+  return polygonPath(...Array.from({ length: 2 * n }, (_, i) => { const a = Math.PI * i / n - Math.PI / 2, rr = i % 2 ? r : R; return [rr * Math.cos(a), rr * Math.sin(a)]; }));
 }
 /** a regular n-gon inscribed in the unit circle of diameter 1, a vertex at the top */
 export function polygon(n) {
@@ -79,6 +81,8 @@ export function shapeCommands(kind, user = {}) {
   return c;
 }
 export const isCurved = (cmds) => cmds.some((c) => c[0] === 'A');
+/** shapes that keep their proportions when a pattern stretches them: anything curved or with rotational symmetry */
+export const isRigid = (kind, cmds) => isCurved(cmds) || /^(star|polygon)\(/.test(kind) || kind === 'hexagon';
 
 /** SVG path data for commands under a matrix; arcs need a similarity (uniform scale), which callers guarantee */
 export function pathData(cmds, m) {

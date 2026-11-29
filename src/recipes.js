@@ -1,0 +1,102 @@
+// Recipes: named patterns, written as plain data with the grammar's constructors.
+// Colour roles: base, a, b, c (accents), ink. An open pattern uses the shape '$shape', which a look fills in: "tiles(triangle)".
+
+import { cycle, cycleBy, pick, range, step, chance, once } from './values.js';
+import { hankin, checkShape } from './geometry.js';
+import { ground, shape, line, layers, repeat, row, concentric, rays, skew, subdivide, ref } from './patterns.js';
+
+const ring4 = cycle('a', 'b', 'c', 'base');
+const $ = '$shape';
+
+/** shapes the recipes need beyond the built-in set */
+export const RECIPE_SHAPES = {
+  // where two circles of a shippō lattice overlap: two arcs of radius √2/2 between the cell's corners
+  lens: checkShape('lens', [['M', 0, -.5], ['A', .7071, 0, 1, 0, .5], ['A', .7071, 0, 1, 0, -.5], ['Z']]),
+};
+
+const triangleEdge = (a) => [[0, -a], [a * Math.sin(2 * Math.PI / 3), -a * Math.cos(2 * Math.PI / 3)]].map((p) => p.map((x) => Math.round(x * 1e6) / 1e6));
+
+export const RECIPES = {
+  /* starter set */
+  bands: row({ of: 'along', size: range(.08, .34), overlap: true }, ground(ring4)),
+  disc: layers(ground(once(pick('base', 'b'))),
+    concentric({ at: [once(range(0, 1)), once(range(.3, .7))], from: once(range(.55, 1)), ratio: .45, count: 2 },
+      shape('circle', { colour: cycleBy('k', 'a', 'c'), when: cycleBy('k', true, once(chance(.6))) }))),
+  target: concentric({ at: [once(pick(.5, range(0, 1))), once(range(.2, .8))], from: 'cover', step: range(.12, .24) }, shape('circle', { colour: ring4 })),
+  zigzag: layers(ground('b'), repeat({ lattice: 'rect', across: once(pick(2, 3, 4)), aspect: once(range(.6, 1.3)) }, shape('triangle', { stretch: true, colour: cycleBy('j', 'c', 'a') }))),
+  checker: layers(ground('base'), repeat({ lattice: 'square', across: once(pick(2, 3, 4)) }, shape('square', { colour: cycleBy('i+j', null, 'a') }))),
+  sunrise: layers(ground('c'), concentric({ at: [.5, 1], from: 'cover', step: range(.14, .24) }, shape('circle', { colour: ring4 }))),
+  stripes: layers(ground('b'), skew(once(pick(45, -45)), row({ size: once(range(.16, .36)) }, ground(cycle(null, 'a'))))),
+  quarters: layers(ground('base'), repeat({ lattice: 'square', across: once(pick(1, 2, 3)) }, shape('quarter', { rotate: pick(0, 90, 180, 270), colour: pick('a', 'b') }))),
+  dots: layers(ground('b'), repeat({ lattice: 'square', across: once(pick(2, 3)) }, shape('circle', { size: .64, colour: 'a' }))),
+  split: layers(ground('a'), shape('half', { stretch: true, rotate: once(pick(0, 180)), colour: 'b' }),
+    shape('circle', { at: [once(range(.3, .7)), once(range(.3, .7))], size: .44, colour: 'c' })),
+  burst: layers(ground('b'),
+    rays({ at: [once(pick(0, .5, 1), 'bx'), once(range(.6, 1), 'by')], count: once(pick(12, 16, 20)), from: once(range(0, 20)), colour: cycle('a', null) }),
+    shape('circle', { at: [once(pick(0, .5, 1), 'bx'), once(range(.6, 1), 'by')], size: .5, colour: 'c' })),
+  truchet: layers(ground('b'), repeat({ lattice: 'square', across: once(pick(3, 4)) }, shape('arc', { rotate: pick(0, 90), colour: 'a' }))),
+  herringbone: layers(ground('base'), repeat({ lattice: 'square', across: once(pick(3, 4)) }, shape('band', { rotate: cycleBy('i+j', 0, 90), colour: cycleBy('j', 'a', 'c') }))),
+  // fish scales: circles a cell wide, each row drawn over the lower half of the row above
+  scales: layers(ground('a'), repeat({ lattice: 'brick', across: once(pick(3, 4)), aspect: .5, bleed: 2 }, shape('circle', { at: [.5, 1], size: 2, colour: cycleBy('j', 'b', 'c', 'base') }))),
+  progression: layers(ground('a'), row({ of: 'along', size: step(.04, .03), overlap: true }, ground(cycle('b', 'c')))),
+
+  /* open patterns: the generator's shapes fill $shape */
+  tiles: layers(ground('base'), repeat({ lattice: 'square', across: once(pick(2, 3, 4)) }, shape($, { rotate: pick(0, 90, 180, 270), colour: pick('a', 'b', null) }))),
+  scatter: layers(ground('b'), repeat({ lattice: 'brick', across: once(pick(3, 4)) }, shape($, { size: range(.3, .8), rotate: pick(0, 90, 180, 270), colour: pick('a', 'c') }))),
+  brick: layers(ground('c'), repeat({ lattice: 'brick', across: once(pick(2, 3)), aspect: .5 }, shape($, { stretch: true, colour: cycleBy('j', 'a', 'base') }))),
+  steps: layers(ground('base'), repeat({ lattice: 'square', across: once(pick(3, 4)) }, shape($, { size: cycleBy('i', .3, .5, .7, .9), colour: cycleBy('j', 'a', 'b', 'c') }))),
+  mirrored: layers(ground('a'), repeat({ lattice: 'square', across: once(pick(2, 3)) }, shape($, { mirror: cycleBy('j', null, 'y'), colour: cycleBy('i', 'b', 'base') }))),
+  nested: layers(ground('b'), concentric({ at: [.5, once(range(.35, .65))], from: 'cover', ratio: .72 }, shape($, { rotate: step(0, 15, 'k'), colour: ring4 }))),
+  // one ring per lattice cell: the symmetric shapes and the centre circle travel together
+  ring: layers(ground('c'), repeat({ lattice: 'square', across: 1 }, layers(
+    repeat({ lattice: 'square', across: 1, symmetry: once(pick('c6', 'c8', 'c10')) }, shape($, { at: [.5, .2], size: .22, colour: 'a' })),
+    shape('circle', { size: .3, colour: 'base' })))),
+
+  /* geometric traditions */
+  // 8-point stars {8/2} with every tip on the cell's inscribed circle: the diagonal tips (90°) sit in the crosses' inner corners,
+  // so the crosses are simply the ground showing between the stars
+  'star-and-cross': layers(ground('b'), repeat({ lattice: 'square', across: 3 }, layers(
+    shape('star(8,2)', { colour: 'a' }), shape('star(8,2)', { colour: 'ink', outline: .02 }), shape('star(8,2)', { colour: 'c', size: .42 })))),
+  'hankin-8': layers(ground('base'), repeat({ group: 'p4m', across: 3 }, line(hankin(4, 67.5), { width: .07, colour: 'a', cap: 'square' }))),
+  'hankin-6': layers(ground('a'), repeat({ group: 'p6m', across: 3 }, line(hankin(6, 60), { width: .06, colour: 'b', cap: 'square' }))),
+  'rosette-12': layers(ground('base'),
+    repeat({ lattice: 'hex', across: 3 }, layers(shape('star(12,5)', { colour: 'a' }), shape('star(12,5)', { colour: 'ink', outline: .02 }), shape('polygon(12)', { size: .42, colour: 'c' }))),
+    repeat({ lattice: 'hex', across: 3, symmetry: 'c6' }, shape('star(6,2)', { at: [.5, 0], size: .3, colour: 'b' }))),
+  seigaiha: layers(ground('base'), repeat({ lattice: 'brick', across: 3, aspect: .25, bleed: 4 },
+    concentric({ at: [.5, 1], from: 2, step: .45, count: 4 }, shape('circle', { colour: cycleBy('k', 'b', 'base', 'a', 'base') })))),
+  asanoha: layers(ground('base'), repeat({ lattice: 'tri', across: 3, symmetry: 'c3' },
+    layers(line([[0, 0], [0, -.667]], { width: .035, colour: 'b' }), line(triangleEdge(.667), { width: .035, colour: 'b' })))),
+  shippo: layers(ground('base'), repeat({ lattice: 'square', across: 3 }, layers(
+    shape('lens', { at: [0, .5], colour: 'a' }), shape('lens', { at: [.5, 0], rotate: 90, colour: 'c' }),
+    shape('circle', { size: 1.414, outline: .03, colour: 'b' })))),
+  mondrian: subdivide({ depth: 5, min: 2, ratio: range(.28, .72), stop: chance(.4), rule: .03 }, ground(pick('b', 'b', 'b', 'a', 'c', 'base'))),
+  carpet: repeat({ lattice: 'square', across: 3 }, layers(
+    ref('carpet', { depth: 3, else: ground('b'), when: cycleBy('i', true, cycleBy('j', true, false, true), true) }),
+    ground(cycleBy('i', null, cycleBy('j', null, 'a', null), null)))),
+};
+
+const usesSlot = (node) => JSON.stringify(node).includes('"$shape"');
+
+/** replace the shape slot throughout a pattern */
+function fillSlot(node, kind) {
+  if (Array.isArray(node)) return node.map((n) => fillSlot(n, kind));
+  if (node && typeof node === 'object') return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, v === $ ? kind : fillSlot(v, kind)]));
+  return node;
+}
+
+/**
+ * Look a pattern up by the name a look stores: "dots", or "tiles(triangle)" for an open pattern.
+ * recipes: the generator's recipe set (built-in plus the user's); shapes: shape names allowed to fill a slot (optional).
+ */
+export function recipe(name, recipes = RECIPES, shapes) {
+  const m = /^([\w-]+)\(([\w(),]+)\)$/.exec(name);
+  const base = m ? m[1] : name, pattern = recipes[base];
+  if (!pattern) throw new Error(`"${base}" is not a pattern here`);
+  const open = usesSlot(pattern);
+  if (open && !m) throw new Error(`"${base}" needs a shape, like "${base}(circle)"`);
+  if (!open && m) throw new Error(`"${base}" doesn't take a shape`);
+  if (!m) return pattern;
+  if (shapes && !shapes.includes(m[2])) throw new Error(`"${m[2]}" is not one of this generator's shapes`);
+  return fillSlot(pattern, m[2]);
+}
+export const isOpen = (name, recipes = RECIPES) => !!recipes[name] && usesSlot(recipes[name]);

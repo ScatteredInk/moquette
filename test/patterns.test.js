@@ -4,6 +4,7 @@ import { cycle, cycleBy, pick, range, chance, once, param } from '../src/values.
 import { hankin, star, checkShape, apply } from '../src/geometry.js';
 import { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref, paint, region, cellsOf, fit, flows } from '../src/patterns.js';
 
+const MAX = 20000 * 4;
 const colours = { base: '#111111', a: '#aa0000', b: '#00aa00', c: '#0000aa', ink: '#000000' };
 const draw = (pattern, w = 120, h = 120, more = {}) => paint(pattern, region(0, 0, w, h), { colours, seed: 's', id: 'x', ...more });
 const paths = (svg) => [...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]).slice(1); // drop the clip path
@@ -53,11 +54,33 @@ test('every lattice covers its region', () => {
   }
 });
 
+test('lattices are centred, so opposite edges are cut alike', () => {
+  for (const kind of ['square', 'brick', 'hex']) {
+    const xs = cellsOf({ lattice: kind, across: 3 }, 170, 100).map((c) => [c.cell.m[4], c.cell.m[4] + c.cell.w]).flat();
+    const left = Math.min(...xs.filter((x) => x > 0.01)), right = 170 - Math.max(...xs.filter((x) => x < 169.99));
+    assert.ok(Math.abs(left - right) < .01, `${kind}: ${left.toFixed(2)} vs ${right.toFixed(2)}`);
+  }
+});
+
+test('lattices draw a cell beyond every edge', () => {
+  for (const kind of ['square', 'brick', 'hex', 'tri']) {
+    // a cell lying wholly beyond each edge, so whatever it overhangs back into the region is drawn
+    const boxes = cellsOf({ lattice: kind, across: 3 }, 120, 120).map(({ cell: c }) => {
+      const xs = [0, c.w].map((x) => apply(c.m, x, 0)[0]), ys = [0, c.h].map((y) => apply(c.m, 0, y)[1]);
+      return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    });
+    assert.ok(boxes.some(([, x1]) => x1 <= 0.01), `${kind}: nothing wholly beyond the left edge`);
+    assert.ok(boxes.some(([x0]) => x0 >= 119.99), `${kind}: nothing wholly beyond the right edge`);
+    assert.ok(boxes.some(([, , , y1]) => y1 <= 0.01), `${kind}: nothing wholly beyond the top edge`);
+    assert.ok(boxes.some(([, , y0]) => y0 >= 119.99), `${kind}: nothing wholly beyond the bottom edge`);
+  }
+});
+
 test('lattice cells are drawn row by row, top to bottom', () => {
   const cells = cellsOf({ lattice: 'brick', across: 4, aspect: .25, bleed: 2 }, 200, 200);
   const rows = cells.map((c) => c.idx.j);
   assert.deepEqual(rows, [...rows].sort((a, b) => a - b));
-  assert.equal(rows[0], -2);
+  assert.ok(rows[0] <= -2);
 });
 
 test('dN symmetry draws a mirror-symmetric cell', () => {
@@ -74,26 +97,47 @@ test('dN symmetry draws a mirror-symmetric cell', () => {
   }
 });
 
+test('identical cells are written once and placed with <use>, landing where they would have been drawn', () => {
+  const rosette = layers(ground('base'), repeat({ lattice: 'hex', across: 4 }, layers(shape('star(12,5)', { colour: 'a' }), shape('polygon(12)', { size: .4, colour: 'c' }))));
+  const plain = draw(rosette, 300, 200, { reuse: false }), reused = draw(rosette, 300, 200);
+  assert.ok(reused.length < plain.length / 3, `${reused.length} vs ${plain.length}`);
+  // expand: each <g id> body at its translate, each <use> at the referenced g's position plus its offset; compare path start points
+  const starts = (svg) => {
+    const defs = {}, out = [];
+    const start = (d) => d.match(/^M(-?[\d.]+) (-?[\d.]+)/).slice(1).map(Number);
+    for (const m of svg.matchAll(/<g id="([^"]+)" transform="translate\((-?[\d.]+) (-?[\d.]+)\)">(.*?)<\/g>|<use href="#([^"]+)" x="(-?[\d.]+)" y="(-?[\d.]+)"\/>|<path d="([^"]+)" fill/g)) {
+      if (m[1]) { const body = [...m[4].matchAll(/<path d="([^"]+)"/g)].map((p) => start(p[1])); defs[m[1]] = { e: +m[2], f: +m[3], body }; out.push(...body.map(([x, y]) => [x + +m[2], y + +m[3]])); }
+      else if (m[5]) { const g = defs[m[5]]; out.push(...g.body.map(([x, y]) => [x + g.e + +m[6], y + g.f + +m[7]])); }
+      else if (m[8]) out.push(start(m[8]));
+    }
+    return out.slice(1).map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  };
+  const a = starts(plain), b = starts(reused);
+  assert.equal(b.length, a.length);
+  a.forEach((p, i) => assert.ok(Math.abs(p[0] - b[i][0]) <= .1 && Math.abs(p[1] - b[i][1]) <= .1, `${p} vs ${b[i]}`));
+});
+
 test('symmetric copies share randomness', () => {
-  const svg = draw(repeat({ lattice: 'square', across: 1, symmetry: 'c4' }, shape('circle', { at: [.5, .2], size: range(.1, .3), colour: pick('a', 'b', 'c') })));
+  const svg = draw(repeat({ lattice: 'square', across: 1, symmetry: 'c4' }, shape('circle', { at: [.5, .2], size: range(.1, .3), colour: pick('a', 'b', 'c') })), 120, 120, { reuse: false });
   const fills = [...svg.matchAll(/fill="(#\w+)"/g)].map((m) => m[1]);
-  assert.equal(new Set(fills).size, 1);
+  assert.equal(fills.length % 4, 0);
+  for (let n = 0; n < fills.length; n += 4) assert.equal(new Set(fills.slice(n, n + 4)).size, 1, 'the four copies in a cell differ');
+  assert.ok(new Set(fills).size > 1, 'every cell came out the same');
 });
 
 test('subdivide stops at its depth', () => {
-  const leaves = (depth) => paths(draw(subdivide({ depth, stop: false }, ground('a')))).length;
+  const leaves = (depth) => paths(draw(subdivide({ depth, stop: false }, ground('a')), 120, 120, { reuse: false })).length;
   assert.equal(leaves(1), 2);
   assert.equal(leaves(3), 8);
 });
 
 test('ref recursion stops at its depth, and at the pixel floor', () => {
-  const recipes = {};
-  recipes.carpet = repeat({ lattice: 'square', across: 3 }, layers(ref('carpet', { depth: 1, else: ground('b'), when: cycleBy('i', true, cycleBy('j', true, false, true), true) }), ground(cycleBy('i', null, cycleBy('j', null, 'a', null), null))));
-  const svg = draw(recipes.carpet, 90, 90, { recipes });
-  assert.equal(paths(svg).length, 1 + 8 * (1 + 8));   // depth 1: the centre, then 8 nested carpets, each a centre and 8 leaves
+  const recipes = { nest: layers(shape('square', { size: .8, colour: cycleBy('d', 'a', 'b') }), ref('nest', { depth: 4, else: shape('circle', { size: .5, colour: 'c' }) })) };
+  const svg = draw(recipes.nest, 90, 90, { recipes, reuse: false });
+  assert.equal(paths(svg).length, 5 + 1);   // the square at depths 0 to 4, then the else
   recipes.deep = repeat({ lattice: 'square', across: 3 }, ref('deep', { depth: 50, else: ground('a') }));
-  const deep = paths(draw(recipes.deep, 81, 81, { recipes, minCell: 3 })).length;
-  assert.ok(deep > 0 && deep <= 3 ** 8, `${deep} cells`);
+  const deep = paths(draw(recipes.deep, 81, 81, { recipes, minCell: 3, reuse: false })).length;
+  assert.ok(deep > 0 && deep < MAX, `${deep} cells`);
 });
 
 test('once() decides a value once per pattern, and a key shares it between nodes', () => {
@@ -132,6 +176,21 @@ test('names that are not in the grammar are refused', () => {
   assert.throws(() => draw(ref('nowhere', { depth: 1 })), /"nowhere" is not a recipe/);
   assert.throws(() => star(8, 4), /not a star polygon/);
   assert.throws(() => checkShape('bad', [['L', 0, 0]]), /shape "bad"/);
+});
+
+test('stretching keeps rigid shapes in proportion and stretches the rest', () => {
+  const aspect = (kind) => {
+    const n = paths(draw(shape(kind, { stretch: true, colour: 'a' }), 200, 100))[0].match(/-?[\d.]+/g).map(Number);
+    const xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);
+    return (Math.max(...xs) - Math.min(...xs)) / (Math.max(...ys) - Math.min(...ys));
+  };
+  for (const kind of ['star(5,2)', 'star(8,3)', 'polygon(6)', 'hexagon']) assert.ok(aspect(kind) < 1.2, `${kind} stretched to ${aspect(kind).toFixed(2)}`);
+  for (const kind of ['square', 'triangle', 'diamond']) assert.ok(Math.abs(aspect(kind) - 2) < .01, `${kind} not stretched`);
+});
+
+test('stars point up', () => {
+  const n = paths(draw(shape('star(5,2)', { colour: 'a' }), 100, 100))[0].match(/^M(-?[\d.]+) (-?[\d.]+)/).slice(1).map(Number);
+  assert.deepEqual(n, [50, 0]);
 });
 
 test('user shapes draw', () => {

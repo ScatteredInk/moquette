@@ -94,6 +94,8 @@ Two other repetitions don't fit this model and stay as their own nodes:
 
 Checker, dots, Truchet, scales and the radial ring are all `repeat` with particular settings.
 
+**Placement**: lattices are centred, so opposite edges are cut alike. The outermost lattice runs at least one cell past every edge of the region, so shapes that overhang their cell show from beyond each edge as well; the region's clip trims them. Cells too far outside to show are skipped. A lattice nested inside another's cell just fills that cell.
+
 **Draw order**: cells are drawn in lattice order: rows top to bottom, then left to right along each row. Overlap is therefore predictable; in seigaiha, for example, each row of waves sits over the row above.
 
 **Recursion**:
