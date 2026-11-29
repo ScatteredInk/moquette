@@ -1,0 +1,243 @@
+# Composer design
+
+Agreed 2026-11-29. A scratchpad sketch proved the grammar against the acceptance targets before building.
+
+## What it is for
+
+The library draws **one consistent style across many layouts**. A **look** is a style identity: colours plus patterns. A **layout** is one way of dividing a surface. Drawing the same look into any layout, at any size, gives output that is clearly the same thing.
+
+The library defines no surfaces or region names of its own. Book spines, cover faces, banners, borders and dividers are all layouts a user writes or chooses.
+
+## The model
+
+- **Generator** = a palette + a chosen subset of shapes, patterns and layouts + colour rules.
+- **Look** = colour choices, a pattern for each **role**, and a `variant` number. Every other number comes from the variant, so the look alone redraws any layout.
+- **Role** = a name the user picks, such as `primary` or `trim`. Layouts fill regions by role, and the look says which pattern plays each role. The generator's roles are the union of the roles its layouts use.
+
+```
+palette ──┐                               ┌─ draw(look, 'spine',  60, 300)
+shapes ───┤                               ├─ draw(look, 'banner', 1200, 300)
+patterns ─┼─ createGenerator(...) ─ look ─┼─ draw(look, 'border', 400, 300, { t: 14 })
+layouts ──┤          │                    └─ … any layout the generator has
+rules ────┘    compose(items) → looks
+```
+
+`draw` returns the SVG plus any **anchors** the layout names, such as the box text can go in.
+
+## Shapes
+
+Each shape is a closed path in the unit box `[-.5, .5]²`, made of lines and circular arcs only. Because of that, any rotation, mirror or uniform scale keeps it exact.
+
+| shape | notes |
+|---|---|
+| `square` `circle` `triangle` `diamond` `hexagon` | |
+| `half` | a half-square triangle |
+| `quarter` | a quarter circle centred on a corner |
+| `semi` | a semicircle on one edge |
+| `chevron` `bar` | |
+| `arc` | a Truchet tile: quarter rings in opposite corners, meeting each edge at its midpoint |
+| `arch` | |
+
+**User shapes** can be supplied as data: a closed path of lines and arcs in the unit box. There are also parametric shapes, starting with `star(n, k)` for star polygons and `polygon(n)`.
+
+**Lines**: `line(points, { width })` is a band of fixed width along an open path. Its ends are cut square at cell edges, so lines placed on a lattice join up across cells (strapwork, Truchet bands). Lines that weave over and under each other are out of scope for now.
+
+**Outlines**: any shape can be drawn as an outline instead of a fill (`outline: width`). Overlapping outlined circles give shippō, for example.
+
+Shapes are used in two ways:
+- **Inside patterns**, where the shape node takes `at`, `size`, `rotate`, `mirror`, `stretch` and `colour`. Each of these can be a varying value (see below).
+- **As outlines of layout regions**: a cutout is shaped by a shape.
+
+## Patterns
+
+A pattern is a tree of plain objects, so it can be written as JSON for the CLI or with builder functions in JS. It has three kinds of node and one kind of value.
+
+**Paint**
+- `ground(colour)`: fill the cell.
+- `shape(kind, opts)`: draw one shape in the cell.
+- `layers(...)`: stack nodes in z-order.
+
+**Repetition** is a **lattice** combined with a **symmetry**:
+- the lattice says where the cells go;
+- the symmetry says how one drawn piece becomes the whole cell.
+
+```js
+repeat({ lattice: 'hex', across: 3, symmetry: 'd6' }, wedge)
+```
+
+| lattice | cells | index |
+|---|---|---|
+| `row` | along the long axis; `size` can vary per cell | `i` |
+| `square` / `rect` | `across` columns over the short side | `i`, `j` |
+| `brick` | rows offset by half a cell | `i`, `j` |
+| `hex` | hexagonal cells | `i`, `j` |
+| `tri` | triangular cells, alternating point up and point down | `i`, `j`, parity |
+
+| symmetry | what it does |
+|---|---|
+| `none` | the child fills the cell as it is |
+| `cN` | rotate the child N times about the cell's centre (a triangle's centroid on `tri`) |
+| `dN` | rotate N times and mirror. The child is drawn in one wedge (the fundamental region) and that wedge is reflected and rotated to fill the cell |
+
+Copies made by a symmetry share the cell's random values, so a symmetric cell stays symmetric. Shapes and lines are placed relative to the symmetry centre.
+
+A helper, `hankin(n, angle)`, gives the wedge line for Hankin's construction, which is how many Islamic patterns are drawn. Rotated and mirrored with `dn`, that one line makes the whole star.
+
+`dN` on a `hex` or `square` lattice gives the classic Islamic star families. A user writes one wedge, and the lattice and symmetry make the rest. A full wallpaper group is just a lattice paired with a symmetry, so a pattern can name one directly as shorthand (`p6m` = `hex` + `d6`, `p4m` = `square` + `d4`).
+
+Two other repetitions don't fit this model and stay as their own nodes:
+
+| node | what it does | index |
+|---|---|---|
+| `concentric({at, from, step \| ratio})` | nested copies, largest first | `k` |
+| `rays({at, count, colour})` | wedges from a point (`c`N symmetry around a point rather than a lattice) | |
+
+Checker, dots, Truchet, scales and the radial ring are all `repeat` with particular settings.
+
+**Draw order**: cells are drawn in lattice order: rows top to bottom, then left to right along each row. Overlap is therefore predictable; in seigaiha, for example, each row of waves sits over the row above.
+
+**Recursion**:
+- `subdivide({ ratio, axis, depth, stop }, leaf)` splits a cell in two and recurses into each half. By default the axis alternates between along and across. `stop` is a value, usually `chance(p)`, deciding whether a cell splits further, and the leaf node fills the cells that end up undivided. Mondrian-style blocks come from this.
+- More generally, a named recipe can refer to itself with `ref(name)` inside any repetition, which gives Sierpiński-like patterns. `depth` is required; recursion stops there whatever `stop` says.
+
+Substitution tilings whose cells aren't rectangles (Penrose) are out of scope for now.
+
+**Frame transforms**: change the coordinates every child below them is drawn in.
+- `turn(angle)`: rotate, growing the frame to cover the cell.
+- `skew(angle)`: shear.
+
+Stripes are a `row` inside a `turn` or a `skew`.
+
+**Values**: any option takes a constant or one of these.
+
+| value | gives | so it expresses |
+|---|---|---|
+| `cycle(…)` / `cycleBy('j' \| 'k' \| 'i+j', …)` | values in turn by index | alternation and parity, e.g. a checkerboard |
+| `step(from, by)` | a linear change by index | progression: sizes that grow, rotation that turns |
+| `pick(…)` / `range(lo, hi)` / `chance(p)` | a seeded random choice per cell | controlled randomness |
+| `once(v, key?)` | the value decided once per pattern rather than per cell; a key shares it between nodes | |
+| `param(name)` | a value supplied by the layout or look | |
+
+**Orientation and units**: these are what keep a pattern consistent across layouts.
+- **Along and across, not x and y.** `row` and `skew` run along the cell's long axis. A lattice's `across` counts cells over the short side.
+- **Positions stay x/y.** `at` is still given in x and y, so motifs that should stay upright (a sunrise, waves) stay upright.
+- **Lengths are fractions of the cell's short side.**
+- **Strips tile patterns that don't repeat.** In a region more than three times longer than it is wide, a pattern that doesn't repeat by itself (`disc`, `target`, `split`) is tiled in square cells. Patterns that repeat (rows, lattices, stripes, subdivisions) just carry on.
+
+So one pattern fills a square, a tall panel, a wide band or a 16-unit border strip and stays recognisably the same. There are no separate strip versions of patterns. The sketch checks this on all twelve starter recipes.
+
+**Open patterns** have a shape slot that the generator's shape set fills. The look records the pattern with its shape filled in, for example `tiles(triangle)`. The same pattern therefore looks different in a generator whose shapes differ, which is where most of each generator's uniqueness comes from.
+
+**Recipes** are named patterns. The library ships a starter set:
+- `bands`, `disc`, `target`, `zigzag`, `checker`, `sunrise`, `stripes`, `quarters`, `dots` and `split`;
+- `burst`, `truchet`, `herringbone`, `scales` and `progression`;
+- the open patterns `tiles`, `scatter`, `brick`, `steps`, `mirrored`, `nested` and `ring`.
+
+Users can add their own recipes as data.
+
+### Worked example: `target`
+
+```js
+concentric({ at: [once(pick(.5, range(0, 1))), once(range(.2, .8))], from: of('diag', 1), step: range(.12, .24) },
+  shape('circle', { colour: cycle('a', 'b', 'c', 'base') }))
+```
+
+## Layouts
+
+A layout divides a surface into regions. Each region is filled by a role (`fill('primary')`) or a colour.
+
+| node | what it does |
+|---|---|
+| `split(axis, [[size, kid], …, ['*', kid]], {rules})` | cut the surface; `rules` draws ink lines on the cuts |
+| `fill(role)` / `solid(colour)` / `over(...)` | fill a region with a role's pattern or a colour, or stack layout nodes |
+| `edge({side, size, colour})` | a stripe along one side |
+| `cutout({shape, at, size, outline}, kid)` | a region outlined by a shape. Content passed in for that region, such as an image, replaces its pattern |
+| `panels({count, roles, jitter})` | a run of panels; the count can depend on width |
+| `border({t, role})` | strips round all four sides with corner pieces. Each strip starts from one corner, so a larger border shows more of the same pattern |
+| `anchor(name)` | name a box to return with the SVG, such as where text can go |
+
+Layout settings take the same values as patterns: `range`, `pick`, `param` and so on. They draw from the look's variant, so a look always gets the same proportions in the same layout.
+
+The cutout's shape is either fixed in the layout or a role-like choice in the look (`shapes: { window: 'arch' }`), so a look can carry its outline across every layout that has a cutout.
+
+## Colour
+
+Patterns never name colours. They use roles:
+- `base`;
+- the accents `a`, `b`, `c` …, whose count the generator sets (default 3);
+- `contrast`: derived, the palette colour furthest from all the others;
+- `ink`: rules and outlines;
+- `null`: draw nothing.
+
+The look maps these roles to palette names.
+
+**Palette size**: a generator needs at least `accents + 3` colours: base, the accents, contrast, and one spare, so that neighbours can differ. With 3 accents that is 6. `createGenerator` refuses a smaller palette and says how many colours it needs.
+
+Colour **rules** are generator config:
+
+```js
+rules: { rhythm: [0,1,0,0,1,0,1,0], maxLoudAccents: 2, minContrast: 1.5, neighboursShare: false }
+```
+
+`compose(items)` builds a sequence of looks. Each depends only on the items before it, pinned fields win, and a pinned look still counts as a neighbour.
+
+## Saved look
+
+```yaml
+base: orange
+accents: [violet, white, lemon]
+patterns: { primary: disc, secondary: split, trim: tiles(quarter) }
+shapes: { window: circle }
+variant: 993049
+```
+
+## Generator config and API
+
+```js
+const gen = createGenerator({
+  palette:  { colours, loud, ink },
+  shapes:   ['triangle', 'chevron', 'square'],
+  patterns: ['zigzag', 'tiles', 'mirrored', 'stripes', myRecipe],
+  layouts:  { spine: mySpine, banner: myBanner, border: 'border' },
+  rules:    { ... },
+});
+gen.compose(items) → looks
+gen.draw(look, layoutName, w, h, { id, content, ...params }) → { svg, anchors }
+gen.vocabulary → { colours, patterns, shapes, layouts, roles }
+```
+
+The side-projects site is one user of this library. Its spine, face, header, frame and rule become layouts defined in the site, with a thin adapter that keeps its current calls (`spine(look, w, h)` and so on). Its saved covers are migrated at switch-over. This repo keeps a copy of that generator as an example and test fixture, not as library definitions.
+
+## Determinism and stability
+
+- **Randomness is keyed by path, not by draw order.** Each value draws from `hash(variant/layout/region/node-path/cell-index/option)`. Adding a node never shifts another node's numbers.
+- **Output coordinates are rounded to 2 dp.** Right-angle rotations come from a table rather than `Math.cos`. Together these keep tiny differences in floating point between engines out of the SVG.
+- **Output size has a budget.** In the sketch, most patterns come to 2–60 KB per surface. A border of a fine pattern reached 240 KB, and a Sierpiński carpet 4 levels deep reached 360 KB. The fix is to write lattice cells whose contents don't vary once, as a `<symbol>`, and place them with `<use>`. Recursion depth is also capped by the size of the cell in pixels, not just by `depth`.
+- Ids are stable for each call, and the `id` option keeps two copies on a page apart.
+- **Tests:**
+  - snapshot the composed looks;
+  - add a hash of the SVG for each example generator and layout, so any change to drawing has to be deliberate.
+
+## Acceptance targets
+
+The grammar is judged by whether it can write these as recipes:
+
+| target | what it exercises |
+|---|---|
+| Islamic star patterns (8- and 12-fold) | `hex` and `square` lattices, `dN` symmetry, `star`, lines |
+| Seigaiha (waves) | `brick` lattice, `concentric` semicircles, draw order |
+| Asanoha (hemp leaf) | `tri` and `hex` lattices, lines |
+| Shippō (seven treasures) | `square` lattice, outlined circles, a lens as a user shape |
+| Mondrian blocks | `subdivide` |
+| A Sierpiński-like pattern | `ref` recursion, `depth` |
+| The ten starter recipes | everything already there |
+
+## Decisions so far
+
+- **Migration:** looks move to the new format. Pattern details may change.
+- **User-written recipes and layouts:** accepted as data, alongside choosing from the built-in sets.
+- **Field names:** `base` and `accents` stay.
+- **Islamic geometry is a target:** hexagonal and triangular lattices, symmetry operators, user and parametric shapes, and lines. Weaving lines over and under each other is deferred.
+- **Japanese patterns and recursion are targets.** Op art, scatter, tartan, guilloche and Penrose are not.
+- **Palette:** a minimum size, enforced; no special handling for very small palettes.
+- **Strip forms:** none. Patterns are written along/across, in units of the cell's short side, so they work in strips unchanged.
