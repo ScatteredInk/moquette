@@ -1,0 +1,84 @@
+{
+  "palette": {
+    "colours": {
+      "blue": "#2b4cff",
+      "pink": "#ff3d8b",
+      "lime": "#c6f432",
+      "tangerine": "#ff7a1a",
+      "violet": "#7a3cff",
+      "cyan": "#2fd3f0",
+      "night": "#14141f",
+      "white": "#ffffff"
+    },
+    "loud": ["blue", "pink", "tangerine", "violet"],
+    "ink": "#14141f"
+  },
+  "fonts": { "archivo": "fonts/ArchivoBlack-Regular.ttf" },
+  "shapes": ["triangle", "chevron", "circle", "diamond"],
+  "patterns": ["burst", "zigzag", "tiles", "mirrored", "stripes", "dots", "herringbone", "progression"],
+  "layouts": {
+    "card": {
+      "l": "split",
+      "axis": "x",
+      "parts": [
+        [0.4, { "l": "fill", "role": "primary" }],
+        [
+          "*",
+          {
+            "l": "split",
+            "axis": "y",
+            "parts": [
+              [
+                "*",
+                {
+                  "l": "over",
+                  "kids": [
+                    { "l": "solid", "colour": "base" },
+                    {
+                      "l": "text",
+                      "field": "title",
+                      "font": "archivo",
+                      "size": 0.2,
+                      "lines": 3,
+                      "pad": 0.1,
+                      "colour": "a"
+                    }
+                  ]
+                }
+              ],
+              [
+                0.16,
+                {
+                  "l": "over",
+                  "kids": [
+                    { "l": "solid", "colour": "base" },
+                    {
+                      "l": "box",
+                      "at": [0.075, 0],
+                      "size": [0.85, 1],
+                      "kid": {
+                        "l": "text",
+                        "field": "site",
+                        "font": "archivo",
+                        "size": 0.38,
+                        "lines": 1,
+                        "valign": "middle",
+                        "colour": "b",
+                        "case": "upper",
+                        "tracking": 0.06
+                      }
+                    }
+                  ]
+                }
+              ],
+              [0.07, { "l": "fill", "role": "trim" }]
+            ]
+          }
+        ]
+      ],
+      "rules": 6
+    },
+    "avatar": { "l": "cutout", "shape": "circle", "size": 1, "kid": { "l": "fill", "role": "primary" } }
+  },
+  "sizes": { "card": [1200, 630], "avatar": [200, 200] }
+}

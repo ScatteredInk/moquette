@@ -1,0 +1,25 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createGenerator, loadFont } from '../src/index.js';
+
+// the use-case examples: each config draws every one of its layouts, with text, for a run of items
+const load = (name) => {
+  const config = JSON.parse(readFileSync(new URL(`../examples/${name}.json`, import.meta.url), 'utf8'));
+  for (const [k, path] of Object.entries(config.fonts || {})) config.fonts[k] = loadFont(readFileSync(new URL(`../examples/${path}`, import.meta.url)));
+  return config;
+};
+const TEXT = { title: 'Brother, Can You Spare a Groove', artist: 'Lorraine & the Loose Ends', author: 'Ruth Okafor', site: 'field notes' };
+
+for (const name of ['label', 'press', 'social', 'indigo', 'geometric']) {
+  test(`examples/${name}.json draws every layout`, () => {
+    const config = load(name), gen = createGenerator(config);
+    for (const look of gen.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `${name}-${i}` })))) {
+      for (const [layout, [w, h]] of Object.entries(config.sizes)) {
+        const { svg } = gen.draw(look, layout, w, h, { text: TEXT });
+        assert.ok(svg.length > 200, `${name} ${layout}`);
+        assert.doesNotMatch(svg, /NaN|undefined/, `${name} ${layout}`);
+      }
+    }
+  });
+}

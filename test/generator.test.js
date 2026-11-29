@@ -167,3 +167,12 @@ test('a border\'s strips can meet mitred, butted or at corner squares', () => {
   assert.match(svgs[2], new RegExp(`<rect x="0" y="0" width="14" height="14" fill="${palette.colours[L.accents[0]]}"`));
   assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ role: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a border join/);
 });
+
+test('fixed colours are roles for patterns and layouts, and are never given to a look', () => {
+  const g = createGenerator({ ...config, palette: { ...palette, fixed: { vinyl: '#1a1a1a', paper: '#f4f1ea' } }, layouts: { ...layouts, plate: solid('paper') } });
+  for (const L of g.compose(items(12))) assert.ok(![L.base, ...L.accents].some((c) => ['vinyl', 'paper'].includes(c)));
+  const [L] = g.compose(items(1));
+  assert.match(g.draw(L, 'plate', 10, 10).svg, /fill="#f4f1ea"/);
+  assert.throws(() => createGenerator({ ...config, palette: { ...palette, fixed: { base: '#000000' } } }), /uses the name of a colour role/);
+  assert.throws(() => createGenerator({ ...config, palette: { ...palette, fixed: { vinyl: 'black' } } }), /must be a hex colour/);
+});

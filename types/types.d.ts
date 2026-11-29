@@ -14,6 +14,11 @@ export type Palette = {
      * hex colour for rules and outlines (default #000000)
      */
     ink?: string;
+    /**
+     * role → hex: colours of the style itself (e.g. vinyl black, paper white), usable as
+     * colour roles in patterns and layouts but never chosen as a look's base or accents
+     */
+    fixed?: Record<string, string>;
 };
 /**
  * Rules for assigning palette colours to a look's colour roles.

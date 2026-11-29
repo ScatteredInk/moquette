@@ -1,0 +1,107 @@
+{
+  "palette": {
+    "colours": {
+      "oxblood": "#7a2430",
+      "forest": "#2f5a3e",
+      "ochre": "#c58b2b",
+      "slate": "#4b5a6b",
+      "rose": "#d99a8f",
+      "sand": "#d8c7a1",
+      "ink": "#23262e",
+      "sage": "#9aae8f"
+    },
+    "loud": ["oxblood", "ochre"],
+    "ink": "#1d1d1f",
+    "fixed": { "paper": "#f6f1e6" }
+  },
+  "fonts": { "caslon": "fonts/LibreCaslonDisplay-Regular.ttf" },
+  "shapes": ["quarter", "semi", "diamond"],
+  "patterns": ["stripes", "checker", "dots", "scales", "herringbone", "asanoha", "shippo", "seigaiha", "tiles", "truchet"],
+  "layouts": {
+    "cover": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "box",
+          "at": [0.1, 0.36],
+          "size": [0.8, 0.34],
+          "kid": {
+            "l": "over",
+            "kids": [
+              { "l": "solid", "colour": "paper" },
+              { "l": "box", "at": [0, 0.07], "size": [1, 0.02], "kid": { "l": "solid", "colour": "ink" } },
+              { "l": "box", "at": [0, 0.91], "size": [1, 0.02], "kid": { "l": "solid", "colour": "ink" } },
+              {
+                "l": "split",
+                "axis": "y",
+                "parts": [
+                  [
+                    0.66,
+                    {
+                      "l": "text",
+                      "field": "title",
+                      "font": "caslon",
+                      "size": 0.34,
+                      "lines": 2,
+                      "align": "centre",
+                      "valign": "bottom",
+                      "pad": 0.06,
+                      "colour": "ink"
+                    }
+                  ],
+                  [
+                    "*",
+                    {
+                      "l": "text",
+                      "field": "author",
+                      "font": "caslon",
+                      "size": 0.3,
+                      "lines": 1,
+                      "align": "centre",
+                      "valign": "top",
+                      "pad": 0.05,
+                      "colour": "ink",
+                      "case": "upper",
+                      "tracking": 0.08
+                    }
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "spine": {
+      "l": "split",
+      "axis": "y",
+      "parts": [
+        [0.13, { "l": "fill", "role": "primary" }],
+        [
+          "*",
+          {
+            "l": "over",
+            "kids": [
+              { "l": "solid", "colour": "paper" },
+              {
+                "l": "text",
+                "field": "title",
+                "font": "caslon",
+                "size": 0.5,
+                "lines": 1,
+                "rotate": 90,
+                "valign": "middle",
+                "pad": 0.14,
+                "colour": "ink"
+              }
+            ]
+          }
+        ],
+        [0.1, { "l": "fill", "role": "primary" }]
+      ],
+      "rules": 2
+    }
+  },
+  "sizes": { "cover": [400, 600], "spine": [44, 600] }
+}

@@ -7,6 +7,8 @@
  * @property {Record<string, string>} colours  colour name → hex (#rrggbb). Looks store names, not hex values.
  * @property {string[]} [loud]  names of loud colours, limited by ColourRules.rhythm and ColourRules.maxLoudAccents
  * @property {string} [ink]  hex colour for rules and outlines (default #000000)
+ * @property {Record<string, string>} [fixed]  role → hex: colours of the style itself (e.g. vinyl black, paper white), usable as
+ *   colour roles in patterns and layouts but never chosen as a look's base or accents
  */
 
 /**

@@ -15,10 +15,7 @@ export function colourScheme(palette: any, accents?: number, rules?: {}): {
         accents: any;
     };
     /** the role → hex map a look draws with */
-    roles(look: any): {
-        base: any;
-        ink: any;
-    };
+    roles(look: any): any;
 };
 export namespace DEFAULT_RULES {
     let rhythm: number[];

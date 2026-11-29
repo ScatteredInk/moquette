@@ -27,6 +27,13 @@ export function colourScheme(palette, accents = 3, rules = {}) {
   for (const n of palette.loud || []) hex(n);
   const ink = palette.ink || '#000000';
   if (!/^#[0-9a-f]{6}$/i.test(ink)) throw new Error('palette.ink must be a hex colour');
+  // fixed colours: roles of their own (vinyl black, paper white …), available to patterns and layouts but never given to a look
+  const fixed = palette.fixed || {};
+  const reserved = new Set(['base', 'contrast', 'ink', ...accentRoles(accents)]);
+  for (const [role, hex] of Object.entries(fixed)) {
+    if (reserved.has(role)) throw new Error(`fixed colour "${role}" uses the name of a colour role; choose another name`);
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`fixed colour "${role}" must be a hex colour like #1a1a1a`);
+  }
   const LOUD = (palette.loud || []).filter((n) => names.includes(n)), QUIET = names.filter((n) => !LOUD.includes(n));
   const loud = (n) => LOUD.includes(n);
   const far = (n, from) => Math.min(...from.map((k) => dist(hex(n), hex(k))));
@@ -69,7 +76,7 @@ export function colourScheme(palette, accents = 3, rules = {}) {
     },
     /** the role → hex map a look draws with */
     roles(look) {
-      const out = { base: hex(look.base), ink };
+      const out = { ...fixed, base: hex(look.base), ink };
       accentRoles(accents).forEach((role, i) => { out[role] = hex(look.accents[i]); });
       const contrastName = look.contrast ?? names.filter((c) => c !== look.base && !look.accents.includes(c))
         .sort((x, y) => far(y, [look.base, ...look.accents]) - far(x, [look.base, ...look.accents]) || (x < y ? -1 : 1))[0];
