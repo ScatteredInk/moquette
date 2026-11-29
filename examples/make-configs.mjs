@@ -1,6 +1,6 @@
-// Builds examples/label.json, press.json and social.json with the constructors and writes them as plain data: node examples/make-configs.mjs
+// Builds examples/label.json, press.json, packaging.json and social.json with the constructors and writes them as plain data: node examples/make-configs.mjs
 import { writeFileSync } from 'node:fs';
-import { split, fill, solid, over, cutout, box, text, border, layers, ground, concentric, shape, repeat, row, rays, turn, ref, anchor, subdivide, cycle, cycleBy, pick, range, chance, once, param } from '../src/index.js';
+import { split, fill, solid, over, cutout, box, text, border, layers, ground, concentric, shape, line, repeat, row, rays, turn, ref, anchor, subdivide, cycle, cycleBy, pick, range, chance, once, param } from '../src/index.js';
 import { compact } from '../cli/json.js';
 const out = (name, config) => writeFileSync(new URL(`./${name}.json`, import.meta.url), compact(JSON.parse(JSON.stringify(config))) + '\n');
 
@@ -131,7 +131,7 @@ out('press', {
   sizes: { cover: [400, 600], spine: [70, 600] },
 });
 
-// a bouldering magazine: holds bolted to a wall, the title on a route tag, each post drawn in four formats from one look
+// a bouldering magazine: holds bolted to a wall, the title on a route tag, each post drawn in several formats from one look
 const social = (() => {
   const pebble = (r) => [['M', -.5 + r, -.5], ['L', .5 - r, -.5], ['A', r, 0, 1, .5, -.5 + r], ['L', .5, .5 - r], ['A', r, 0, 1, .5 - r, .5],
     ['L', -.5 + r, .5], ['A', r, 0, 1, -.5, .5 - r], ['L', -.5, -.5 + r], ['A', r, 0, 1, -.5 + r, -.5], ['Z']];
@@ -197,4 +197,100 @@ const social = (() => {
   };
 })();
 out('social', social);
+// tea cartons for a blender: one look per tea, drawn into every face and flap of a reverse tuck end carton.
+// Every pattern sits on a lattice with a 12 px cell. Every face edge is a multiple of four cells and every pattern repeats
+// every two or four cells, so a pattern runs on unbroken across the folds.
+const packaging = (() => {
+  const W = 240, H = 384, D = 144, TUCK = 48, DUST = 48, GLUE = 48, CELL = 12;
+  const BAND = [192, 336];   // the paper band round the four walls, in px from the top
+  // the mark: a sun on a horizon, with its reflection
+  const mark = [
+    ['M', -.4, .06], ['A', .4, 0, 1, .4, .06], ['Z'],
+    ['M', -.5, .17], ['L', .5, .17], ['L', .5, .23], ['L', -.5, .23], ['Z'],
+    ['M', -.28, .33], ['L', .28, .33], ['L', .28, .39], ['L', -.28, .39], ['Z'],
+  ];
+  const leaf = [['M', 0, -.5], ['A', .8, 0, 1, 0, .5], ['A', .8, 0, 1, 0, -.5], ['Z']];
+  // lattices: square cells; columns one cell wide and 64 tall; rows one cell deep and 64 wide (for lines the length of a face)
+  const grid = (kid) => layers(ground('base'), repeat({ lattice: 'square', cell: CELL }, kid));
+  const cols = (...kids) => repeat({ lattice: 'rect', cell: CELL, aspect: 64 }, layers(...kids));
+  const rows = (...kids) => repeat({ lattice: 'rect', cell: 64 * CELL, aspect: 1 / 64 }, layers(...kids));
+  const v = (x, width, opts = {}) => line([[x, -32], [x, 32]], { colour: 'a', width, ...opts });
+  const h = (y, width, opts = {}) => line([[-32, y], [32, y]], { colour: 'a', width, ...opts });
+  const ln = (points, width, opts = {}) => line(points, { colour: 'a', width, ...opts });
+  const every = (by, n) => cycleBy(by, true, ...Array(n - 1).fill(false));
+  const stitch = { dash: [.44, .56], dashOffset: .72 };   // dashes centred on each cell's edge
+  // a text region in px of a fw × fh face; the region's top is the cap top of the first line
+  const T = (fw, fh) => (field, x, y, w, cap, opts = {}) => {
+    const lines = opts.lines ?? 1, lead = opts.leading ?? 1.25, ht = cap * (1 + (lines - 1) * lead * 1.42) + 1;
+    return box({ at: [x / fw, y / fh], size: [w / fw, ht / fh] }, text({ field, font: 'albert', size: cap / ht, leading: lead, colour: 'ink', ...opts, lines }));
+  };
+  const at = (fw, fh) => (x, y, w, ht, kid) => box({ at: [x / fw, y / fh], size: [w / fw, ht / fh] }, kid);
+  const band = (fw, fh, ...kids) => over(at(fw, fh)(0, BAND[0], fw, BAND[1] - BAND[0], solid('paper')), ...kids);
+  const f = T(W, H), fa = at(W, H), s = T(D, H), l = T(W, D), la = at(W, D);
+  const flap = fill('primary', { strip: false });
+  return {
+    accents: 1,
+    palette: {
+      colours: { stone: '#cdc8bd', sage: '#a8b79d', slate: '#7f92a7', rose: '#dbb6aa', oat: '#e3d6bb', pine: '#34503f', navy: '#29374d', rust: '#ad5739' },
+      ink: '#1f2321',
+      fixed: { paper: '#f7f4ee', kraft: '#c2a47c' },
+    },
+    rules: { minContrast: 1.4 },
+    fonts: { albert: 'fonts/AlbertSans.ttf' },
+    userShapes: { mark, leaf },
+    patterns: ['graph', 'stitch', 'weave', 'screen', 'leaves', 'pinstripe', 'pane', 'hatch'],
+    recipes: {
+      // graph paper: a hairline every cell, a heavier line every fourth
+      graph: layers(ground('base'), rows(h(-.5, cycleBy('j', .13, .05, .05, .05))), cols(v(-.5, cycleBy('i', .13, .05, .05, .05)))),
+      // running stitch, as in sashiko: dashed lines along every cell edge
+      stitch: layers(ground('base'), rows(h(-.5, .1, stitch)), cols(v(-.5, .1, stitch))),
+      // basket weave: three short strokes per cell, across in one cell and down in the next. Each stroke is a dash of a line the
+      // length of the face: dashes .72 of a cell long, two cells apart, offset by a cell from row to row and column to column
+      weave: layers(ground('base'),
+        rows(...[-.26, 0, .26].map((y) => h(y, .08, { dash: [.72, 1.28], dashOffset: cycleBy('j', 1.86, .86) }))),
+        cols(...[-.26, 0, .26].map((x) => v(x, .08, { dash: [.72, 1.28], dashOffset: cycleBy('i', .86, 1.86) })))),
+      // a dot screen, large and small dots alternating
+      screen: grid(shape('circle', { size: cycleBy('i+j', .36, .14), colour: 'a' })),
+      // leaves on the diagonals, turned one way and the other row by row
+      leaves: grid(shape('leaf', { size: .78, rotate: cycleBy('j', 40, -40), colour: 'a', when: cycleBy('i+j', true, false) })),
+      // a pair of pinstripes every second cell
+      pinstripe: layers(ground('base'), cols(v(-.5, .06, { when: every('i', 2) }), v(-.34, .06, { when: every('i', 2) }))),
+      // windowpane check: double hairlines every fourth cell, both ways
+      pane: layers(ground('base'), rows(h(-.5, .06, { when: every('j', 4) }), h(-.3, .06, { when: every('j', 4) })),
+        cols(v(-.5, .06, { when: every('i', 4) }), v(-.3, .06, { when: every('i', 4) }))),
+      // fine hatching at 45°
+      hatch: grid(ln([[-.56, .56], [.56, -.56]], .06)),
+    },
+    layouts: {
+      // the front: the mark, brand and weight, then the tea's name, kind, origin and notes on the band
+      front: over(fill('primary'), band(W, H,
+        fa(20, 207, 14, 14, cutout({ shape: 'mark', size: 1, colour: 'ink' })),
+        f('brand', 40, 211, 100, 6.5, { tracking: .06 }),
+        f('weight', 140, 211, 80, 6.5, { align: 'right' }),
+        f('name', 20, 240, 200, 17, { lines: 2, leading: 1.08 }),
+        f('kind', 20, 294, 200, 6.5), f('origin', 20, 306, 200, 6.5), f('notes', 20, 318, 200, 6.5))),
+      // the back: the mark and a short statement
+      back: over(fill('primary'), band(W, H,
+        fa(110, 208, 20, 20, cutout({ shape: 'mark', size: 1, colour: 'ink' })),
+        f('about', 40, 270, 160, 5.5, { lines: 2, leading: 1.5, align: 'centre' }),
+        f('brand', 40, 318, 160, 5.5, { align: 'centre', tracking: .06 }))),
+      // the right wall: the name and how to brew it
+      sideR: over(fill('primary'), band(D, H,
+        s('name', 16, 208, 112, 9, { lines: 2, leading: 1.1 }), s('kind', 16, 240, 112, 5.5),
+        s('dose', 16, 294, 112, 5.5), s('temp', 16, 306, 112, 5.5), s('time', 16, 318, 112, 5.5))),
+      // the left wall: ingredients and maker
+      sideL: over(fill('primary'), band(D, H,
+        s('ingredients', 16, 208, 112, 5.5, { lines: 3, leading: 1.5 }), s('maker', 16, 318, 112, 5.5))),
+      // the lid: the mark on a paper roundel
+      lid: over(fill('primary'), cutout({ shape: 'circle', size: 64 / D, colour: 'paper' }), cutout({ shape: 'mark', size: 28 / D, colour: 'ink' })),
+      // the base: batch and date on a paper panel
+      base: over(fill('primary'), la(60, 48, 120, 48, solid('paper')),
+        l('batch', 66, 62, 108, 5.5, { align: 'centre' }), l('best', 66, 76, 108, 5.5, { align: 'centre' })),
+      // the flaps: the pattern alone. Their die-cut outlines are drawn by the page
+      tuck: flap, dust: flap, glue: flap,
+    },
+    sizes: { front: [W, H], back: [W, H], sideL: [D, H], sideR: [D, H], lid: [W, D], base: [W, D], tuck: [W, TUCK], dust: [D, DUST], glue: [GLUE, H] },
+  };
+})();
+out('packaging', packaging);
 console.log('written');

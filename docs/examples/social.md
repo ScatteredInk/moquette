@@ -10,7 +10,7 @@ import { data } from './cases.data.js'
 
 Images for sharing the posts of a bouldering magazine: [`examples/social.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/social.json).
 
-Every post is drawn from one look in four layouts:
+Every post is drawn from one look in these layouts:
 - **`card`:** 1200 × 630, for Open Graph link previews.
 - **`square`:** 1080 × 1080.
 - **`story`:** 1080 × 1920.
@@ -26,10 +26,10 @@ The site's **`mark`** (200 × 200) is drawn from one fixed look.
 </div>
 
 **How the config gets this result:**
-- **Holds and walls.** `userShapes` defines three holds (crimp, sloper, pinch) and a rounded tile. The recipes bolt them to a wall: `route` (a grid of bolt holes with holds in one colour), `volumes` (triangular facets), `panels` (alternating boards) and `macro` (big holds close up).
+- **Holds and walls.** `userShapes` defines the holds (crimp, sloper, pinch) and a rounded tile. The recipes bolt them to a wall: `route` (a grid of bolt holes with holds in one colour), `volumes` (triangular facets), `panels` (alternating boards) and `macro` (big holds close up).
 - **The route tag.** Each layout places a white tag with a stripe in the look's first accent, the title and the site's name, in Barlow Black.
 - **Photos.** `draw(…, { content: { photo: url }, params: { photo: true } })` puts an image in the rounded tile; the cutout is drawn only when `param('photo')` is true. `duotone: ['ink', ['a', 'b', 'c']]` recolours it from ink to the first accent that stands off ink, so each photo takes its look's colours.
-- **Pinned looks.** The four posts shown are pinned.
+- **Pinned looks.** The posts shown are pinned.
 
 Photos from Unsplash (Unsplash License): [Corentin Bruneau](https://unsplash.com/photos/xpkVVBbVk9U), [Ryunosuke Kikuno](https://unsplash.com/photos/XSEazbZB0WY), [Derick Anies](https://unsplash.com/photos/ZHsG61qr5ak).
 

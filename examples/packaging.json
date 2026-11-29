@@ -1,0 +1,681 @@
+{
+  "accents": 1,
+  "palette": {
+    "colours": {
+      "stone": "#cdc8bd",
+      "sage": "#a8b79d",
+      "slate": "#7f92a7",
+      "rose": "#dbb6aa",
+      "oat": "#e3d6bb",
+      "pine": "#34503f",
+      "navy": "#29374d",
+      "rust": "#ad5739"
+    },
+    "ink": "#1f2321",
+    "fixed": { "paper": "#f7f4ee", "kraft": "#c2a47c" }
+  },
+  "rules": { "minContrast": 1.4 },
+  "fonts": { "albert": "fonts/AlbertSans.ttf" },
+  "userShapes": {
+    "mark": [
+      ["M", -0.4, 0.06],
+      ["A", 0.4, 0, 1, 0.4, 0.06],
+      ["Z"],
+      ["M", -0.5, 0.17],
+      ["L", 0.5, 0.17],
+      ["L", 0.5, 0.23],
+      ["L", -0.5, 0.23],
+      ["Z"],
+      ["M", -0.28, 0.33],
+      ["L", 0.28, 0.33],
+      ["L", 0.28, 0.39],
+      ["L", -0.28, 0.39],
+      ["Z"]
+    ],
+    "leaf": [["M", 0, -0.5], ["A", 0.8, 0, 1, 0, 0.5], ["A", 0.8, 0, 1, 0, -0.5], ["Z"]]
+  },
+  "patterns": ["graph", "stitch", "weave", "screen", "leaves", "pinstripe", "pane", "hatch"],
+  "recipes": {
+    "graph": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "cell": 768,
+          "aspect": 0.015625,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "line",
+                "points": [[-32, -0.5], [32, -0.5]],
+                "colour": "a",
+                "width": { "$": "cycle", "by": "j", "values": [0.13, 0.05, 0.05, 0.05] }
+              }
+            ]
+          }
+        },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "cell": 12,
+          "aspect": 64,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "line",
+                "points": [[-0.5, -32], [-0.5, 32]],
+                "colour": "a",
+                "width": { "$": "cycle", "by": "i", "values": [0.13, 0.05, 0.05, 0.05] }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "stitch": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "cell": 768,
+          "aspect": 0.015625,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "line",
+                "points": [[-32, -0.5], [32, -0.5]],
+                "colour": "a",
+                "width": 0.1,
+                "dash": [0.44, 0.56],
+                "dashOffset": 0.72
+              }
+            ]
+          }
+        },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "cell": 12,
+          "aspect": 64,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "line",
+                "points": [[-0.5, -32], [-0.5, 32]],
+                "colour": "a",
+                "width": 0.1,
+                "dash": [0.44, 0.56],
+                "dashOffset": 0.72
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "weave": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "cell": 768,
+          "aspect": 0.015625,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "line",
+                "points": [[-32, -0.26], [32, -0.26]],
+                "colour": "a",
+                "width": 0.08,
+                "dash": [0.72, 1.28],
+                "dashOffset": { "$": "cycle", "by": "j", "values": [1.86, 0.86] }
+              },
+              {
+                "n": "line",
+                "points": [[-32, 0], [32, 0]],
+                "colour": "a",
+                "width": 0.08,
+                "dash": [0.72, 1.28],
+                "dashOffset": { "$": "cycle", "by": "j", "values": [1.86, 0.86] }
+              },
+              {
+                "n": "line",
+                "points": [[-32, 0.26], [32, 0.26]],
+                "colour": "a",
+                "width": 0.08,
+                "dash": [0.72, 1.28],
+                "dashOffset": { "$": "cycle", "by": "j", "values": [1.86, 0.86] }
+              }
+            ]
+          }
+        },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "cell": 12,
+          "aspect": 64,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "line",
+                "points": [[-0.26, -32], [-0.26, 32]],
+                "colour": "a",
+                "width": 0.08,
+                "dash": [0.72, 1.28],
+                "dashOffset": { "$": "cycle", "by": "i", "values": [0.86, 1.86] }
+              },
+              {
+                "n": "line",
+                "points": [[0, -32], [0, 32]],
+                "colour": "a",
+                "width": 0.08,
+                "dash": [0.72, 1.28],
+                "dashOffset": { "$": "cycle", "by": "i", "values": [0.86, 1.86] }
+              },
+              {
+                "n": "line",
+                "points": [[0.26, -32], [0.26, 32]],
+                "colour": "a",
+                "width": 0.08,
+                "dash": [0.72, 1.28],
+                "dashOffset": { "$": "cycle", "by": "i", "values": [0.86, 1.86] }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "screen": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "square",
+          "cell": 12,
+          "kid": {
+            "n": "shape",
+            "kind": "circle",
+            "size": { "$": "cycle", "by": "i+j", "values": [0.36, 0.14] },
+            "colour": "a"
+          }
+        }
+      ]
+    },
+    "leaves": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "square",
+          "cell": 12,
+          "kid": {
+            "n": "shape",
+            "kind": "leaf",
+            "size": 0.78,
+            "rotate": { "$": "cycle", "by": "j", "values": [40, -40] },
+            "colour": "a",
+            "when": { "$": "cycle", "by": "i+j", "values": [true, false] }
+          }
+        }
+      ]
+    },
+    "pinstripe": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "cell": 12,
+          "aspect": 64,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "line",
+                "points": [[-0.5, -32], [-0.5, 32]],
+                "colour": "a",
+                "width": 0.06,
+                "when": { "$": "cycle", "by": "i", "values": [true, false] }
+              },
+              {
+                "n": "line",
+                "points": [[-0.34, -32], [-0.34, 32]],
+                "colour": "a",
+                "width": 0.06,
+                "when": { "$": "cycle", "by": "i", "values": [true, false] }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "pane": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "cell": 768,
+          "aspect": 0.015625,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "line",
+                "points": [[-32, -0.5], [32, -0.5]],
+                "colour": "a",
+                "width": 0.06,
+                "when": { "$": "cycle", "by": "j", "values": [true, false, false, false] }
+              },
+              {
+                "n": "line",
+                "points": [[-32, -0.3], [32, -0.3]],
+                "colour": "a",
+                "width": 0.06,
+                "when": { "$": "cycle", "by": "j", "values": [true, false, false, false] }
+              }
+            ]
+          }
+        },
+        {
+          "n": "repeat",
+          "lattice": "rect",
+          "cell": 12,
+          "aspect": 64,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "line",
+                "points": [[-0.5, -32], [-0.5, 32]],
+                "colour": "a",
+                "width": 0.06,
+                "when": { "$": "cycle", "by": "i", "values": [true, false, false, false] }
+              },
+              {
+                "n": "line",
+                "points": [[-0.3, -32], [-0.3, 32]],
+                "colour": "a",
+                "width": 0.06,
+                "when": { "$": "cycle", "by": "i", "values": [true, false, false, false] }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "hatch": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "square",
+          "cell": 12,
+          "kid": {
+            "n": "line",
+            "points": [[-0.56, 0.56], [0.56, -0.56]],
+            "colour": "a",
+            "width": 0.06
+          }
+        }
+      ]
+    }
+  },
+  "layouts": {
+    "front": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "over",
+          "kids": [
+            { "l": "box", "at": [0, 0.5], "size": [1, 0.375], "kid": { "l": "solid", "colour": "paper" } },
+            {
+              "l": "box",
+              "at": [0.08333333333333333, 0.5390625],
+              "size": [0.058333333333333334, 0.036458333333333336],
+              "kid": { "l": "cutout", "shape": "mark", "size": 1, "colour": "ink" }
+            },
+            {
+              "l": "box",
+              "at": [0.16666666666666666, 0.5494791666666666],
+              "size": [0.4166666666666667, 0.01953125],
+              "kid": {
+                "l": "text",
+                "field": "brand",
+                "font": "albert",
+                "size": 0.8666666666666667,
+                "leading": 1.25,
+                "colour": "ink",
+                "tracking": 0.06,
+                "lines": 1
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.5833333333333334, 0.5494791666666666],
+              "size": [0.3333333333333333, 0.01953125],
+              "kid": {
+                "l": "text",
+                "field": "weight",
+                "font": "albert",
+                "size": 0.8666666666666667,
+                "leading": 1.25,
+                "colour": "ink",
+                "align": "right",
+                "lines": 1
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.08333333333333333, 0.625],
+              "size": [0.8333333333333334, 0.11476874999999999],
+              "kid": {
+                "l": "text",
+                "field": "name",
+                "font": "albert",
+                "size": 0.3857394398155712,
+                "leading": 1.08,
+                "colour": "ink",
+                "lines": 2
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.08333333333333333, 0.765625],
+              "size": [0.8333333333333334, 0.01953125],
+              "kid": {
+                "l": "text",
+                "field": "kind",
+                "font": "albert",
+                "size": 0.8666666666666667,
+                "leading": 1.25,
+                "colour": "ink",
+                "lines": 1
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.08333333333333333, 0.796875],
+              "size": [0.8333333333333334, 0.01953125],
+              "kid": {
+                "l": "text",
+                "field": "origin",
+                "font": "albert",
+                "size": 0.8666666666666667,
+                "leading": 1.25,
+                "colour": "ink",
+                "lines": 1
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.08333333333333333, 0.828125],
+              "size": [0.8333333333333334, 0.01953125],
+              "kid": {
+                "l": "text",
+                "field": "notes",
+                "font": "albert",
+                "size": 0.8666666666666667,
+                "leading": 1.25,
+                "colour": "ink",
+                "lines": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "back": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "over",
+          "kids": [
+            { "l": "box", "at": [0, 0.5], "size": [1, 0.375], "kid": { "l": "solid", "colour": "paper" } },
+            {
+              "l": "box",
+              "at": [0.4583333333333333, 0.5416666666666666],
+              "size": [0.08333333333333333, 0.052083333333333336],
+              "kid": { "l": "cutout", "shape": "mark", "size": 1, "colour": "ink" }
+            },
+            {
+              "l": "box",
+              "at": [0.16666666666666666, 0.703125],
+              "size": [0.6666666666666666, 0.04743489583333333],
+              "kid": {
+                "l": "text",
+                "field": "about",
+                "font": "albert",
+                "size": 0.30194894317869886,
+                "leading": 1.5,
+                "colour": "ink",
+                "lines": 2,
+                "align": "centre"
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.16666666666666666, 0.828125],
+              "size": [0.6666666666666666, 0.016927083333333332],
+              "kid": {
+                "l": "text",
+                "field": "brand",
+                "font": "albert",
+                "size": 0.8461538461538461,
+                "leading": 1.25,
+                "colour": "ink",
+                "align": "centre",
+                "tracking": 0.06,
+                "lines": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "sideR": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "over",
+          "kids": [
+            { "l": "box", "at": [0, 0.5], "size": [1, 0.375], "kid": { "l": "solid", "colour": "paper" } },
+            {
+              "l": "box",
+              "at": [0.1111111111111111, 0.5416666666666666],
+              "size": [0.7777777777777778, 0.06265104166666667],
+              "kid": {
+                "l": "text",
+                "field": "name",
+                "font": "albert",
+                "size": 0.37409593482417486,
+                "leading": 1.1,
+                "colour": "ink",
+                "lines": 2
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.1111111111111111, 0.625],
+              "size": [0.7777777777777778, 0.016927083333333332],
+              "kid": {
+                "l": "text",
+                "field": "kind",
+                "font": "albert",
+                "size": 0.8461538461538461,
+                "leading": 1.25,
+                "colour": "ink",
+                "lines": 1
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.1111111111111111, 0.765625],
+              "size": [0.7777777777777778, 0.016927083333333332],
+              "kid": {
+                "l": "text",
+                "field": "dose",
+                "font": "albert",
+                "size": 0.8461538461538461,
+                "leading": 1.25,
+                "colour": "ink",
+                "lines": 1
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.1111111111111111, 0.796875],
+              "size": [0.7777777777777778, 0.016927083333333332],
+              "kid": {
+                "l": "text",
+                "field": "temp",
+                "font": "albert",
+                "size": 0.8461538461538461,
+                "leading": 1.25,
+                "colour": "ink",
+                "lines": 1
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.1111111111111111, 0.828125],
+              "size": [0.7777777777777778, 0.016927083333333332],
+              "kid": {
+                "l": "text",
+                "field": "time",
+                "font": "albert",
+                "size": 0.8461538461538461,
+                "leading": 1.25,
+                "colour": "ink",
+                "lines": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "sideL": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "over",
+          "kids": [
+            { "l": "box", "at": [0, 0.5], "size": [1, 0.375], "kid": { "l": "solid", "colour": "paper" } },
+            {
+              "l": "box",
+              "at": [0.1111111111111111, 0.5416666666666666],
+              "size": [0.7777777777777778, 0.07794270833333333],
+              "kid": {
+                "l": "text",
+                "field": "ingredients",
+                "font": "albert",
+                "size": 0.1837621115937187,
+                "leading": 1.5,
+                "colour": "ink",
+                "lines": 3
+              }
+            },
+            {
+              "l": "box",
+              "at": [0.1111111111111111, 0.828125],
+              "size": [0.7777777777777778, 0.016927083333333332],
+              "kid": {
+                "l": "text",
+                "field": "maker",
+                "font": "albert",
+                "size": 0.8461538461538461,
+                "leading": 1.25,
+                "colour": "ink",
+                "lines": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "lid": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        { "l": "cutout", "shape": "circle", "size": 0.4444444444444444, "colour": "paper" },
+        { "l": "cutout", "shape": "mark", "size": 0.19444444444444445, "colour": "ink" }
+      ]
+    },
+    "base": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "box",
+          "at": [0.25, 0.3333333333333333],
+          "size": [0.5, 0.3333333333333333],
+          "kid": { "l": "solid", "colour": "paper" }
+        },
+        {
+          "l": "box",
+          "at": [0.275, 0.4305555555555556],
+          "size": [0.45, 0.04513888888888889],
+          "kid": {
+            "l": "text",
+            "field": "batch",
+            "font": "albert",
+            "size": 0.8461538461538461,
+            "leading": 1.25,
+            "colour": "ink",
+            "align": "centre",
+            "lines": 1
+          }
+        },
+        {
+          "l": "box",
+          "at": [0.275, 0.5277777777777778],
+          "size": [0.45, 0.04513888888888889],
+          "kid": {
+            "l": "text",
+            "field": "best",
+            "font": "albert",
+            "size": 0.8461538461538461,
+            "leading": 1.25,
+            "colour": "ink",
+            "align": "centre",
+            "lines": 1
+          }
+        }
+      ]
+    },
+    "tuck": { "l": "fill", "role": "primary", "strip": false },
+    "dust": { "l": "fill", "role": "primary", "strip": false },
+    "glue": { "l": "fill", "role": "primary", "strip": false }
+  },
+  "sizes": {
+    "front": [240, 384],
+    "back": [240, 384],
+    "sideL": [144, 384],
+    "sideR": [144, 384],
+    "lid": [240, 144],
+    "base": [240, 144],
+    "tuck": [240, 48],
+    "dust": [144, 48],
+    "glue": [48, 384]
+  }
+}

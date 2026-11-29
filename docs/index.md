@@ -5,7 +5,7 @@ layout: home
 <script setup>
 import { ref } from 'vue'
 import { data } from './index.data.js'
-const tabs = [['records', 'Records'], ['books', 'Books'], ['socials', 'Socials']]
+const tabs = [['records', 'Records'], ['books', 'Books'], ['packaging', 'Packaging'], ['socials', 'Socials']]
 const tab = ref('records')
 </script>
 
@@ -17,7 +17,7 @@ const tab = ref('records')
   <p class="tagline">One look. Endless patterns. For whatever you make.</p>
 </header>
 
-<p class="lede">Use moquette when you want things to look good, and you want them to look consistent, whether you're putting out <button class="lw" :class="{ on: tab === 'records' }" @click="tab = 'records'">records</button>, publishing <button class="lw" :class="{ on: tab === 'books' }" @click="tab = 'books'">books</button>, or sharing links on your <button class="lw" :class="{ on: tab === 'socials' }" @click="tab = 'socials'">socials</button>.</p>
+<p class="lede">Use moquette when you want things to look good, and you want them to look consistent, whether you're putting out <button class="lw" :class="{ on: tab === 'records' }" @click="tab = 'records'">records</button>, publishing <button class="lw" :class="{ on: tab === 'books' }" @click="tab = 'books'">books</button>, packing <button class="lw" :class="{ on: tab === 'packaging' }" @click="tab = 'packaging'">tea</button>, or sharing links on your <button class="lw" :class="{ on: tab === 'socials' }" @click="tab = 'socials'">socials</button>.</p>
 
 <div class="showcase">
   <div class="index" role="tablist">
@@ -39,6 +39,11 @@ const tab = ref('records')
       </figure>
     </div>
   </div>
+  <div v-show="tab === 'packaging'" id="panel-packaging" role="tabpanel" aria-labelledby="tab-packaging" class="panel">
+    <div class="cartons">
+      <figure v-for="c in data.packs" :key="c.title" class="carton" tabindex="0" :aria-label="c.label" v-html="c.html"></figure>
+    </div>
+  </div>
   <div v-show="tab === 'socials'" id="panel-socials" role="tabpanel" aria-labelledby="tab-socials" class="panel">
     <div class="profile"><div class="avatar" v-html="data.siteMark"></div><div class="who"><b>Problems</b><span>@problemsmag</span></div></div>
     <div class="posts">
@@ -54,7 +59,7 @@ const tab = ref('records')
 
 moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items.
 
-- **Every item gets its own design.** Each record, book or post gets its own combination of colours and patterns, chosen so that neighbouring items look different from each other.
+- **Every item gets its own design.** Each record, book, carton or post gets its own combination of colours and patterns, chosen so that neighbouring items look different from each other.
 - **The design matches everywhere it appears.** The same item looks like itself as a sleeve, a record label, a card, a badge or a 16-pixel favicon.
 - **The style is yours.** You supply the palette and the fonts, choose which patterns and shapes may be used, and lay out each surface.
 - **Designs don't change once made.** An item's design is a small saved record. It redraws exactly the same every time, and adding new items never changes old ones. A design you like can be pinned, and any part of it overridden.
@@ -68,13 +73,13 @@ moquette is a JavaScript library and command-line tool that generates SVG artwor
 
 <pre class="record"><code>{{ data.record }}</code></pre>
 
-**3. Draw the look anywhere.** The same look rendered into five surfaces of different shapes and sizes:
+**3. Draw the look anywhere.** The same look rendered into surfaces of different shapes and sizes:
 
 <div class="layouts-row">
   <figure v-for="a in data.one" :key="a.layout" :style="{ width: a.width + 'px' }" v-html="a.svg"></figure>
 </div>
 <div class="art" v-html="data.divider"></div>
 
-The patterns come from a library of 38: grids, stripes, sunrises, Truchet tiles, seigaiha waves, asanoha, Islamic star patterns, Mondrian blocks and more, all written as data and extendable with your own. See the [pattern catalogue](/reference/recipes).
+The patterns come from a built-in catalogue: grids, stripes, sunrises, Truchet tiles, seigaiha waves, asanoha, Islamic star patterns, Mondrian blocks and more, all written as data and extendable with your own. See the [pattern catalogue](/reference/recipes).
 
 </div>

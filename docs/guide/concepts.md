@@ -38,7 +38,7 @@ A shape is a closed path in the unit box `[-.5, .5]²` made of straight lines an
 
 A pattern is a tree of plain objects that places shapes in a region: lattices with symmetries, concentric copies, rays, rotated or sheared frames, subdivision and recursion. Settings can vary by cell index or by seeded randomness. See [Patterns](/guide/patterns).
 
-A **recipe** is a named pattern. The library ships 38 ([Recipes](/reference/recipes)), and `config.recipes` adds more. An **open** recipe uses the shape `'$shape'`, which is filled from `config.shapes`; the look records the filled name, for example `tiles(triangle)`.
+A **recipe** is a named pattern. The library ships a catalogue ([Recipes](/reference/recipes)), and `config.recipes` adds more. An **open** recipe uses the shape `'$shape'`, which is filled from `config.shapes`; the look records the filled name, for example `tiles(triangle)`.
 
 ## Layouts and roles
 

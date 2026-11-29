@@ -28,7 +28,7 @@ and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/fo
 Run moquette <command> --help for a command's options.`,
   init: `Usage: moquette init [file] [--force]
 
-Writes a starter generator config: a palette, some patterns and shapes, and four layouts with sizes.
+Writes a starter generator config: a palette, some patterns and shapes, and layouts with sizes.
   --force   overwrite the file if it exists`,
   vocabulary: `Usage: moquette vocabulary <config> [--json]
 
