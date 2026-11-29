@@ -75,3 +75,13 @@ test('an image fills the window instead of a pattern', () => {
   const [L] = gen.compose(posts(1));
   assert.match(gen.face(L, 200, 320, '/cover.jpg').svg, /<image href="\/cover\.jpg"/);
 });
+
+// Looks must come out the same in every JavaScript engine (a random comparator in sort() once broke this),
+// and must not drift between versions without a deliberate migration of saved looks.
+test('looks match a fixed snapshot', () => {
+  const out = gen.compose(posts(6)).map((L) => [L.base, ...L.accents, L.variant]);
+  assert.deepEqual(out, [
+    ['coolgrey', 'blue', 'navy', 'red', 171875], ['orange', 'white', 'violet', 'lemon', 345962], ['lilac', 'blue', 'red', 'navy', 318609],
+    ['lemon', 'warmgrey', 'coolgrey', 'pink', 581277], ['teal', 'blue', 'mint', 'navy', 256756], ['pink', 'magenta', 'red', 'lemon', 795411],
+  ]);
+});

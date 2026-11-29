@@ -6,6 +6,8 @@ import { FILL, STRIP, MOTIFS } from './motifs.js';
 import { SHAPES, shapePath } from './shapes.js';
 
 const pickOf = (R) => (a) => a[Math.floor(R() * a.length)];
+// Fisher-Yates; a random comparator in sort() gives different orders in different JavaScript engines
+const shuffle = (a, R) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /**
  * @param {{ colours: Record<string,string>, loud?: string[], ink?: string }} palette
@@ -29,7 +31,7 @@ export function createGenerator(palette) {
   const edgeFor = (base, acc) => names.filter((c) => c !== base && !acc.includes(c)).sort((x, y) => far(y, [base, ...acc]) - far(x, [base, ...acc]))[0];
 
   function accentsFor(R, base, avoid) {
-    const pool = names.filter((c) => c !== base && !avoid.includes(c)).sort(() => R() - .5);
+    const pool = shuffle(names.filter((c) => c !== base && !avoid.includes(c)), R);
     // at most one loud accent on a loud tape, two on a quiet one
     const acc = [];
     for (const c of pool) {
@@ -61,7 +63,7 @@ export function createGenerator(palette) {
         let pool = want.filter((c) => !used.has(c));
         if (!pool.length) { used.clear(); pool = want.slice(); }
         if (prev) pool.sort((a, b) => dist(hex(b), hex(prev.base)) - dist(hex(a), hex(prev.base)));
-        else pool.sort(() => R() - .5);
+        else pool = shuffle(pool, R);
         base = pool[Math.floor(R() * Math.min(3, pool.length))];
       } else hex(base);
       used.add(base);
