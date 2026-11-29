@@ -101,3 +101,12 @@ test('text with `on` takes the dark or light colour that reads better on that ro
   assert.equal(fill('#1a1a40'), '#ffffff');
   assert.equal(fill('#f2e6a0'), '#000000');
 });
+
+test('a variable font draws at the instance asked for', () => {
+  const bytes = readFileSync(new URL('../examples/fonts/AlbertSans.ttf', import.meta.url).pathname);
+  const regular = loadFont(bytes), bold = loadFont(bytes, { variation: { wght: 800 } });
+  assert.notDeepEqual(bold.layout('Ostra', 40).commands, regular.layout('Ostra', 40).commands);
+  assert.ok(bold.layout('Ostra', 40).advance > regular.layout('Ostra', 40).advance);
+  assert.throws(() => loadFont(bytes, { variation: { wdth: 80 } }), /no "wdth" axis/);
+  assert.throws(() => loadFont(readFileSync(FONT), { variation: { wght: 700 } }), /not a variable font/);
+});

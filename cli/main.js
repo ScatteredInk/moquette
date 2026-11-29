@@ -23,7 +23,7 @@ Commands:
   gallery <config>            write an HTML page of looks across all the layouts
 
 A config is a JSON file (or a JS module exporting one) with palette, patterns, shapes, outlines, layouts,
-and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" }.
+and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" } (or { path, variation: { wght: 700 } } for a variable font).
 
 Run moquette <command> --help for a command's options.`,
   init: `Usage: moquette init [file] [--force]
@@ -101,11 +101,13 @@ async function loadConfig(file, io) {
   const config = ['.js', '.mjs'].includes(extname(path)) ? (await import(pathToFileURL(path).href)).default : parseJSON(readFileSync(path, 'utf8'), file);
   if (!config || typeof config !== 'object') throw new UsageError(`${file} doesn't hold a config object`);
   // fonts given as file paths are read relative to the config file
+  // a font is a path, or { path, variation } for an instance of a variable font
   for (const [name, f] of Object.entries(config.fonts || {})) {
-    if (typeof f !== 'string') continue;
-    const fontPath = resolvePath(dirname(path), f);
-    if (!existsSync(fontPath)) throw new UsageError(`font "${name}": no file at ${f} (paths are relative to the config file)`);
-    config.fonts[name] = loadFont(readFileSync(fontPath));
+    const file = typeof f === 'string' ? f : f && typeof f.path === 'string' ? f.path : null;
+    if (!file) continue;
+    const fontPath = resolvePath(dirname(path), file);
+    if (!existsSync(fontPath)) throw new UsageError(`font "${name}": no file at ${file} (paths are relative to the config file)`);
+    config.fonts[name] = loadFont(readFileSync(fontPath), typeof f === 'string' ? {} : { variation: f.variation });
   }
   return config;
 }

@@ -143,7 +143,7 @@ export function createGenerator(config) {
       look, colours: scheme.roles(look), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
       idPrefix: opts.id || `${name}${look.variant.toString(36)}`,
       pattern: (role) => recipe(look.patterns[role], recipes, shapes),
-      paintOpts: { recipes, shapes: allShapes, minCell: opts.minCell ?? 1 },
+      paintOpts: { recipes, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {} },
     });
     const par = opts.preserveAspectRatio ? ` preserveAspectRatio="${opts.preserveAspectRatio}"` : '';
     const svg = opts.inner ? body : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"${par}>${body}</svg>`;

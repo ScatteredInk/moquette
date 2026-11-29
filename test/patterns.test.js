@@ -252,3 +252,17 @@ test('clipped lattice cells overlap by a fraction of a pixel, so no seam shows b
   assert.ok(boxes.length >= 4);
   assert.ok(boxes.some(([x, y]) => x < 0 && y < 0), 'the first cell starts a little before the region');
 });
+
+test('a lattice with `cell` keeps its cell size in regions of different sizes', () => {
+  const p = repeat({ lattice: 'square', cell: 20 }, shape('circle', { size: .5, colour: 'a' }));
+  const radius = (svg) => Number(svg.match(/A([\d.]+) /)[1]);
+  assert.equal(radius(draw(p, 100, 100)), radius(draw(p, 300, 160)));
+  assert.equal(radius(draw(p, 100, 100)), 5);
+  assert.throws(() => draw(repeat({ lattice: 'square', cell: 0 }, ground('a'))), /"cell" above 0/);
+});
+
+test('lines can be dashed, in the same units as their width', () => {
+  const svg = draw(line([[0, -.5], [0, .5]], { width: .05, dash: [.1, .05], dashOffset: .02, colour: 'a' }), 100, 100);
+  assert.match(svg, /stroke-dasharray="10 5" stroke-dashoffset="2"/);
+  assert.doesNotMatch(draw(line([[0, -.5], [0, .5]], { colour: 'a' }), 100, 100), /dasharray/);
+});

@@ -20,7 +20,8 @@ export const ground = (colour) => ({ n: 'ground', colour });
  */
 export const shape = (kind, opts = {}) => ({ n: 'shape', kind, ...opts });
 /**
- * a band of fixed width along an open path, points relative to the cell's centre in units of its short side
+ * a band of fixed width along an open path, points relative to the cell's centre in units of its short side;
+ * `{ colour, width, cap, dash, dashOffset }`, with `dash: [on, off, …]` in the units of `width`
  * @returns {import('./types.js').PatternNode}
  */
 export const line = (points, opts = {}) => ({ n: 'line', points, ...opts });
@@ -30,7 +31,8 @@ export const line = (points, opts = {}) => ({ n: 'line', points, ...opts });
  */
 export const layers = (...kids) => ({ n: 'layers', kids });
 /**
- * lattice × symmetry: `{ lattice, across, aspect, offset, bleed, symmetry }` or `{ group: 'p6m' }`
+ * lattice × symmetry: `{ lattice, across, cell, aspect, offset, bleed, symmetry }` or `{ group: 'p6m' }`;
+ * `cell` fixes the cell's width in page pixels, in place of `across`
  * @returns {import('./types.js').PatternNode}
  */
 export const repeat = (opts, kid) => ({ n: 'repeat', ...opts, kid });
@@ -112,8 +114,12 @@ function* latticeCells(node, kind, cell, ctx) {
   // (plus `bleed` more rows above and below), so shapes that overhang their cell show from beyond each edge too; the region's
   // clip trims them. A lattice nested in another's cell just fills that cell.
   // in a strip, the outermost lattice puts one cell across the strip's thickness: the largest motif that fits whole
-  const across = ctx.strip && !ctx.inLattice ? 1 : v('across', 2);
-  const sh = short(cell), bleed = node.bleed ?? 0, W = cell.w, H = cell.h, X = ctx.inLattice ? 0 : 1;
+  // `cell` fixes the cell's width in page pixels, so the same pattern has the same scale in regions of any size
+  const sh = short(cell);
+  const px = node.cell !== undefined ? v('cell') : undefined;
+  if (px !== undefined && !(px > 0)) throw new Error('a lattice needs "cell" above 0');
+  const across = ctx.strip && !ctx.inLattice ? 1 : px !== undefined ? sh * scaleOf(cell.m) / px : v('across', 2);
+  const bleed = node.bleed ?? 0, W = cell.w, H = cell.h, X = ctx.inLattice ? 0 : 1;
   if (!(across > 0)) throw new Error('a lattice needs "across" above 0');
   const guard = (cw, ch) => { if ((W / cw + 4) * (H / ch + 4 + 2 * bleed) > MAX_CELLS) throw new Error('a lattice would draw more than 20000 cells'); };
   const leftover = (len, pitch) => (len - Math.floor(len / pitch + 1e-9) * pitch) / 2;   // half the space a whole number of cells leaves
@@ -214,7 +220,10 @@ function draw(node, cell, ctx) {
       if (node.n === 'line') {
         const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sx : sx))));
         // never thinner than a pixel, so a fine line pattern in a small region still shows
-        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, v('width', .06) * scaleOf(m)))}" stroke-linecap="${node.cap || 'butt'}" stroke-linejoin="miter"/>`;
+        // dash: [on, off, …] in the same units as width; dashOffset shifts the pattern along the line
+        const dash = v('dash'), dashes = Array.isArray(dash) && dash.length
+          ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(' ')}"${node.dashOffset ? ` stroke-dashoffset="${round(v('dashOffset') * scaleOf(m))}"` : ''}` : '';
+        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, v('width', .06) * scaleOf(m)))}" stroke-linecap="${node.cap || 'butt'}" stroke-linejoin="miter"${dashes}/>`;
       }
       const kind = v('kind'), cmds = shapeCommands(kind, ctx.shapes);
       if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy);   // circles stay round and stars stay regular, even when stretched

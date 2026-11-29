@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape } from '../src/index.js';
+import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, repeat } from '../src/index.js';
 
 const palette = {
   colours: {
@@ -205,4 +205,22 @@ test('a cutout can show its content image in duotone, from two of the look\'s co
   // a list end takes the first role that stands off the other end
   const listed = createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ size: .8, duotone: ['ink', ['ink', 'a']] }, fill('primary')) } });
   assert.match(listed.draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }).svg, new RegExp(`tableValues="${ink[0]} ${a[0]}"`));
+});
+
+test('draw params reach patterns, fill can skip the strip rules, and a cutout fills a shape wider than its box', () => {
+  const recipes = { sized: layers(ground('base'), repeat({ lattice: 'square', across: param('n', 2) }, shape('circle', { colour: 'a' }))) };
+  const wide = [['M', -1.5, -.25], ['L', 1.5, -.25], ['L', 1.5, .25], ['L', -1.5, .25], ['Z']];
+  const g = createGenerator({ ...config, recipes, patterns: [...config.patterns, 'sized'], roles: { primary: ['sized'] }, userShapes: { wide },
+    layouts: { ...layouts, sq: fill('primary'), long: fill('primary', { strip: false }), longStrip: fill('primary'), slot: cutout({ shape: 'wide', size: .2 }, fill('primary')) } });
+  const [L] = g.compose(items(1));
+  const radius = (svg) => +svg.match(/A([\d.]+) /)[1];
+  assert.equal(radius(g.draw(L, 'sq', 240, 240).svg), 60);                         // two cells across, by default
+  assert.equal(radius(g.draw(L, 'sq', 240, 240, { params: { n: 6 } }).svg), 20);   // six, from draw's params
+  // a 12:1 strip: with the strip rules the lattice is one cell deep; without them it keeps two cells across
+  const big = (svg) => Math.max(...[...svg.matchAll(/A([\d.]+) /g)].map((m) => +m[1]));
+  assert.ok(big(g.draw(L, 'longStrip', 600, 50).svg) > big(g.draw(L, 'long', 600, 50).svg));
+  // the pattern behind a wide shape reaches its ends: the fill's box spans the shape's full width
+  const slot = g.draw(L, 'slot', 400, 400).svg;
+  const box = slot.match(/<clipPath id="[^"]+"><path d="M([\d.]+) [\d.]+L([\d.]+) /);
+  assert.ok(box && +box[1] <= 200 - 120 && +box[2] >= 200 + 120, 'the box covers x 80…320');
 });

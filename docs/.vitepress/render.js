@@ -36,7 +36,7 @@ export async function highlight(code, lang = 'js') {
 /** an example config from examples/, with its font paths loaded */
 export function loadExample(name) {
   const config = JSON.parse(readFileSync(new URL(`../../examples/${name}.json`, import.meta.url), 'utf8'));
-  for (const [k, path] of Object.entries(config.fonts || {})) config.fonts[k] = lib.loadFont(readFileSync(new URL(`../../examples/${path}`, import.meta.url)));
+  for (const [k, f] of Object.entries(config.fonts || {})) config.fonts[k] = lib.loadFont(readFileSync(new URL(`../../examples/${typeof f === 'string' ? f : f.path}`, import.meta.url)), typeof f === 'string' ? {} : { variation: f.variation });
   return config;
 }
 /** the raw JSON text of an example config */

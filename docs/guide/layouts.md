@@ -13,11 +13,11 @@ Look used in the examples: base `kinari`; accents `indigo`, `shu`, `kin`; patter
 | node | effect |
 |---|---|
 | `split(axis, parts, { rules })` | cuts the region along `'x'` or `'y'`. Each part is `[size, child]`; `size` is a fraction of the length (or a value), and `'*'` parts share whatever is left. `rules` draws an `ink` line of that width on each cut (`true` = 4) |
-| `fill(role)` | fills the region with the look's pattern for `role` |
+| `fill(role, { strip })` | fills the region with the look's pattern for `role`. In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
 | `solid(colour)` | fills the region with a colour role |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, size, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'`; `size` is a fraction of the region's width (or height) |
-| `cutout({ shape \| shapeRole, at, size, outline, width, colour }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's short side; `at` is its centre. The shape is `shape`, or the look's shape for `shapeRole` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` when there is no child. `outline` and `width` stroke the edge |
+| `cutout({ shape \| shapeRole, at, size, outline, width, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's short side (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre. The shape is `shape`, or the look's shape for `shapeRole` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` when there is no child. `outline` and `width` stroke the edge |
 | `panels({ roles, count, jitter, rules })` | a row of panels along the long axis, filled with `roles` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`. `jitter` moves each cut by up to ±jitter/2 of the length |
 | `border({ t, role, join, corner })` | four strips `t` thick around the region, filled with `role`. See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
@@ -78,7 +78,8 @@ gen.draw(look, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
 
 **Loading fonts:**
 - `loadFont(bytes)` reads TrueType, OpenType (CFF) and WOFF files with [opentype.js](https://github.com/opentypejs/opentype.js) and applies the font's kerning. It throws if the bytes aren't a font.
-- In a CLI config, `fonts` may give file paths, relative to the config file.
+- `loadFont(bytes, { variation: { wght: 700 } })` draws a variable font at that instance; axes left out keep their defaults. It throws if the font isn't variable or has no such axis.
+- In a CLI config, `fonts` may give file paths, relative to the config file, or `{ path, variation }`.
 - Any font the user is licensed to use works. Fonts in Google Fonts are under the SIL Open Font License or Apache 2.0.
 
 ## Anchors

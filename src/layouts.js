@@ -7,13 +7,23 @@ import { paint, fit } from './patterns.js';
 import { mul, translate, scale, rotate, round, pathData, shapeCommands } from './geometry.js';
 import { contrast, rgb } from './util.js';
 
+/** the extent of shape commands' points, in the unit box's coordinates (arcs counted by their end points) */
+const extent = (cmds) => {
+  let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  for (const c of cmds) {
+    const pts = c[0] === 'A' ? [[c[4], c[5]]] : c[0] === 'Z' ? [] : c.slice(1).reduce((a, n, i, all) => (i % 2 ? a : [...a, [n, all[i + 1]]]), []);
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  return [x0, y0, x1, y1];
+};
+
 /**
  * cut the region along x or y; parts are [size, kid], size a fraction (or value) of the length, '*' for the rest
  * @returns {import('./types.js').LayoutNode}
  */
 export const split = (axis, parts, opts = {}) => ({ l: 'split', axis, parts, ...opts });
 /**
- * fill the region with the look's pattern for a role
+ * fill the region with the look's pattern for a role; `{ strip: false }` turns off the strip rules for long thin regions
  * @returns {import('./types.js').LayoutNode}
  */
 export const fill = (role, opts = {}) => ({ l: 'fill', role, ...opts });
@@ -91,7 +101,8 @@ export function renderLayout(layout, w, h, env) {
   const ctxFor = (path) => ({ seed: String(env.look.variant), key: path, pkey: path, idx: {}, params: env.params });
   const colour = (role) => { const c = env.colours[role]; if (!c) throw new Error(`"${role}" is not a colour role here`); return c; };
   const rect = (x, y, w, h, c) => `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
-  const fillRole = (role, x, y, w, h, path) => paint(fit(env.pattern(role), w, h), { w, h, m: translate(x, y) },
+  // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
+  const fillRole = (role, x, y, w, h, path, node = {}) => paint(node.strip === false ? env.pattern(role) : fit(env.pattern(role), w, h), { w, h, m: translate(x, y) },
     { ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${role}`, id: id() });
 
   function go(node, x, y, w, h, path) {
@@ -109,7 +120,7 @@ export function renderLayout(layout, w, h, env) {
       }
       case 'text': return setText(node, x, y, w, h, v);
       case 'solid': return rect(x, y, w, h, colour(v('colour')));
-      case 'fill': return fillRole(node.role, x, y, w, h, path);
+      case 'fill': return fillRole(node.role, x, y, w, h, path, node);
       case 'over': return node.kids.map((k, i) => go(k, x, y, w, h, `${path}+${i}`)).join('');
       case 'split': {
         const L = node.axis === 'y' ? h : w;
@@ -141,8 +152,11 @@ export function renderLayout(layout, w, h, env) {
         if (!kind) throw new Error(`the look has no shape for "${node.shapeRole || 'window'}"`);
         const at = node.at || [.5, .5], d = v('size', .6) * Math.min(w, h);
         const cx = x + resolve(at[0], ctx, 'x') * w, cy = y + resolve(at[1], ctx, 'y') * h;
-        const outline = pathData(shapeCommands(kind, env.paintOpts.shapes), mul(translate(cx, cy), scale(d)));
-        const box = [cx - d * .6, cy - d * .6, d * 1.2, d * 1.2];
+        const cmds = shapeCommands(kind, env.paintOpts.shapes);
+        const outline = pathData(cmds, mul(translate(cx, cy), scale(d)));
+        // the box a pattern or image fills: 1.2 × size around the centre, grown to cover a shape that reaches beyond it
+        const [bx0, by0, bx1, by1] = extent(cmds);
+        const box = [cx + Math.min(-.6, bx0 - .1) * d, cy + Math.min(-.6, by0 - .1) * d, (Math.max(.6, bx1 + .1) - Math.min(-.6, bx0 - .1)) * d, (Math.max(.6, by1 + .1) - Math.min(-.6, by0 - .1)) * d];
         if (node.anchor) anchors[node.anchor] = { x: round(cx - d / 2), y: round(cy - d / 2), w: round(d), h: round(d) };
         const role = node.kid && node.kid.role, content = role && env.content[role];
         let s;

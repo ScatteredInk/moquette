@@ -25,7 +25,7 @@ Because sizes are relative to the short side and repetition follows the long axi
 |---|---|
 | `ground(colour)` | fills the cell |
 | `shape(kind, { colour, at, size, rotate, mirror, stretch, outline })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its short side; `outline` draws a stroke of that width (a fraction of the short side) instead of a fill |
-| `line(points, { colour, width, cap })` | an open polyline. Points are relative to the cell's centre, in units of its short side. The width is never less than 1 px |
+| `line(points, { colour, width, cap, dash, dashOffset })` | an open polyline. Points are relative to the cell's centre, in units of its short side. The width is never less than 1 px. `dash: [on, off, …]` dashes it, in the same units as `width`; `dashOffset` shifts the dashes along the line |
 | `layers(...nodes)` | the nodes in order, later ones on top |
 
 <div class="example">
@@ -51,7 +51,7 @@ Every setting accepts a constant or a value node:
 | `step(from, by, index)` | `from + by × index`, which grows without bound |
 | `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision |
 | `shared(value, key)` | decided once per lattice cell: every node in the same cell that uses the same `key` gets the same value, e.g. one corner for two ring systems |
-| `param(name, otherwise)` | a value from `draw(…, { params })`, or `otherwise` |
+| `param(name, otherwise)` | a value from `draw(…, { params })`, or `otherwise`. It works in patterns and in layouts |
 
 Value nodes nest: `cycleBy('k', true, once(chance(.6)))`.
 
@@ -87,7 +87,9 @@ Randomness is keyed by the value's position in the pattern and the cell's index,
 
 ## Repetition: lattice × symmetry
 
-`repeat({ lattice, across, aspect, offset, bleed, symmetry }, child)` places cells on a lattice and draws `child` in each. The `symmetry` says how the child is copied within a cell.
+`repeat({ lattice, across, cell, aspect, offset, bleed, symmetry }, child)` places cells on a lattice and draws `child` in each. The `symmetry` says how the child is copied within a cell.
+
+`across` sets the number of cells over the region's short side, so a pattern scales with its region. `cell` instead fixes the cell's width in page pixels (`cell: 12`), so the pattern has the same scale in regions of any size: the faces of a box, a card and its banner. When every region is a whole number of cells, a lattice with `cell` lines up across neighbouring regions.
 
 | lattice | cells | indices |
 |---|---|---|
