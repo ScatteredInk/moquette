@@ -1,0 +1,106 @@
+/**
+ * Look a pattern up by the name a look stores: "dots", or "tiles(triangle)" for an open pattern.
+ * recipes: the generator's recipe set (built-in plus the user's); shapes: shape names allowed to fill a slot (optional).
+ */
+export function recipe(name: any, recipes: {
+    bands: import("./types.js").PatternNode;
+    disc: import("./types.js").PatternNode;
+    target: import("./types.js").PatternNode;
+    zigzag: import("./types.js").PatternNode;
+    checker: import("./types.js").PatternNode;
+    sunrise: import("./types.js").PatternNode;
+    stripes: import("./types.js").PatternNode;
+    quarters: import("./types.js").PatternNode;
+    dots: import("./types.js").PatternNode;
+    split: import("./types.js").PatternNode;
+    burst: import("./types.js").PatternNode;
+    truchet: import("./types.js").PatternNode;
+    herringbone: import("./types.js").PatternNode;
+    scales: import("./types.js").PatternNode;
+    progression: import("./types.js").PatternNode;
+    tiles: import("./types.js").PatternNode;
+    scatter: import("./types.js").PatternNode;
+    brick: import("./types.js").PatternNode;
+    steps: import("./types.js").PatternNode;
+    mirrored: import("./types.js").PatternNode;
+    nested: import("./types.js").PatternNode;
+    ring: import("./types.js").PatternNode;
+    'star-and-cross': import("./types.js").PatternNode;
+    'hankin-8': import("./types.js").PatternNode;
+    'hankin-6': import("./types.js").PatternNode;
+    'rosette-12': import("./types.js").PatternNode;
+    seigaiha: import("./types.js").PatternNode;
+    asanoha: import("./types.js").PatternNode;
+    shippo: import("./types.js").PatternNode;
+    mondrian: import("./types.js").PatternNode;
+    carpet: import("./types.js").PatternNode;
+}, shapes: any): any;
+export namespace RECIPE_SHAPES {
+    let lens: any[];
+}
+export const RECIPES: {
+    bands: import("./types.js").PatternNode;
+    disc: import("./types.js").PatternNode;
+    target: import("./types.js").PatternNode;
+    zigzag: import("./types.js").PatternNode;
+    checker: import("./types.js").PatternNode;
+    sunrise: import("./types.js").PatternNode;
+    stripes: import("./types.js").PatternNode;
+    quarters: import("./types.js").PatternNode;
+    dots: import("./types.js").PatternNode;
+    split: import("./types.js").PatternNode;
+    burst: import("./types.js").PatternNode;
+    truchet: import("./types.js").PatternNode;
+    herringbone: import("./types.js").PatternNode;
+    scales: import("./types.js").PatternNode;
+    progression: import("./types.js").PatternNode;
+    tiles: import("./types.js").PatternNode;
+    scatter: import("./types.js").PatternNode;
+    brick: import("./types.js").PatternNode;
+    steps: import("./types.js").PatternNode;
+    mirrored: import("./types.js").PatternNode;
+    nested: import("./types.js").PatternNode;
+    ring: import("./types.js").PatternNode;
+    'star-and-cross': import("./types.js").PatternNode;
+    'hankin-8': import("./types.js").PatternNode;
+    'hankin-6': import("./types.js").PatternNode;
+    'rosette-12': import("./types.js").PatternNode;
+    seigaiha: import("./types.js").PatternNode;
+    asanoha: import("./types.js").PatternNode;
+    shippo: import("./types.js").PatternNode;
+    mondrian: import("./types.js").PatternNode;
+    carpet: import("./types.js").PatternNode;
+};
+export function isOpen(name: any, recipes?: {
+    bands: import("./types.js").PatternNode;
+    disc: import("./types.js").PatternNode;
+    target: import("./types.js").PatternNode;
+    zigzag: import("./types.js").PatternNode;
+    checker: import("./types.js").PatternNode;
+    sunrise: import("./types.js").PatternNode;
+    stripes: import("./types.js").PatternNode;
+    quarters: import("./types.js").PatternNode;
+    dots: import("./types.js").PatternNode;
+    split: import("./types.js").PatternNode;
+    burst: import("./types.js").PatternNode;
+    truchet: import("./types.js").PatternNode;
+    herringbone: import("./types.js").PatternNode;
+    scales: import("./types.js").PatternNode;
+    progression: import("./types.js").PatternNode;
+    tiles: import("./types.js").PatternNode;
+    scatter: import("./types.js").PatternNode;
+    brick: import("./types.js").PatternNode;
+    steps: import("./types.js").PatternNode;
+    mirrored: import("./types.js").PatternNode;
+    nested: import("./types.js").PatternNode;
+    ring: import("./types.js").PatternNode;
+    'star-and-cross': import("./types.js").PatternNode;
+    'hankin-8': import("./types.js").PatternNode;
+    'hankin-6': import("./types.js").PatternNode;
+    'rosette-12': import("./types.js").PatternNode;
+    seigaiha: import("./types.js").PatternNode;
+    asanoha: import("./types.js").PatternNode;
+    shippo: import("./types.js").PatternNode;
+    mondrian: import("./types.js").PatternNode;
+    carpet: import("./types.js").PatternNode;
+}): boolean;

@@ -4,21 +4,59 @@
 
 import { hash, rng } from './util.js';
 
-/** values in turn by the cell's position along the repetition (i), or by another index */
+/**
+ * Values in turn by the cell's position along the repetition (i).
+ * @param {...any} values
+ * @returns {import('./types.js').ValueNode}
+ */
 export const cycle = (...values) => ({ $: 'cycle', by: 'i', values });
-/** by: 'i' | 'j' | 'k' | 'd' | 'p' | 'i+j' — column, row, copy number, recursion depth, triangle parity, or checkerboard parity */
+/**
+ * Values in turn by another index: 'i' column, 'j' row, 'k' copy number, 'd' recursion depth, 'p' triangle parity, 'i+j' checkerboard parity.
+ * @param {'i'|'j'|'k'|'d'|'p'|'i+j'} by
+ * @param {...any} values
+ * @returns {import('./types.js').ValueNode}
+ */
 export const cycleBy = (by, ...values) => ({ $: 'cycle', by, values });
-/** a seeded random choice per cell */
+/**
+ * A seeded random choice per cell.
+ * @param {...any} values
+ * @returns {import('./types.js').ValueNode}
+ */
 export const pick = (...values) => ({ $: 'pick', values });
-/** a seeded random number in [lo, hi) per cell */
+/**
+ * A seeded random number in [lo, hi) per cell.
+ * @param {number} lo
+ * @param {number} hi
+ * @returns {import('./types.js').ValueNode}
+ */
 export const range = (lo, hi) => ({ $: 'range', lo, hi });
-/** from + by × index: progression */
+/**
+ * Progression: from + by × index.
+ * @param {number | import('./types.js').ValueNode} from
+ * @param {number} by
+ * @param {'i'|'j'|'k'|'d'} [axis]
+ * @returns {import('./types.js').ValueNode}
+ */
 export const step = (from, by, axis = 'i') => ({ $: 'step', from, by, axis });
-/** true with probability p, per cell */
+/**
+ * True with probability p, per cell.
+ * @param {number} p
+ * @returns {import('./types.js').ValueNode}
+ */
 export const chance = (p) => ({ $: 'chance', p });
-/** decided once per pattern rather than per cell; a key shares the decision between nodes */
+/**
+ * Decided once per pattern rather than per cell; a key shares the decision between nodes.
+ * @param {any} value
+ * @param {string} [key]
+ * @returns {import('./types.js').ValueNode}
+ */
 export const once = (value, key) => (key === undefined ? { $: 'once', value } : { $: 'once', value, key });
-/** a value the caller supplies at draw time, or `otherwise` (itself a value) when it doesn't */
+/**
+ * A value the caller supplies at draw time (DrawOptions.params), or `otherwise` (itself a value) when it doesn't.
+ * @param {string} name
+ * @param {any} [otherwise]
+ * @returns {import('./types.js').ValueNode}
+ */
 export const param = (name, otherwise) => (otherwise === undefined ? { $: 'param', name } : { $: 'param', name, otherwise });
 
 const INDEX = {

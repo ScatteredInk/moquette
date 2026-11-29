@@ -9,29 +9,65 @@ import {
 } from './geometry.js';
 
 /* ── node constructors ── */
-/** fill the cell with a colour role */
+/**
+ * fill the cell with a colour role
+ * @returns {import('./types.js').PatternNode}
+ */
 export const ground = (colour) => ({ n: 'ground', colour });
-/** one shape: { colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', outline } — any of them can be a value */
+/**
+ * one shape: { colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', outline } — any of them can be a value
+ * @returns {import('./types.js').PatternNode}
+ */
 export const shape = (kind, opts = {}) => ({ n: 'shape', kind, ...opts });
-/** a band of fixed width along an open path, points relative to the cell's centre in units of its short side */
+/**
+ * a band of fixed width along an open path, points relative to the cell's centre in units of its short side
+ * @returns {import('./types.js').PatternNode}
+ */
 export const line = (points, opts = {}) => ({ n: 'line', points, ...opts });
-/** draw nodes in z-order */
+/**
+ * draw nodes in z-order
+ * @returns {import('./types.js').PatternNode}
+ */
 export const layers = (...kids) => ({ n: 'layers', kids });
-/** lattice × symmetry: { lattice, across, aspect, offset, bleed, symmetry } or { group: 'p6m' } */
+/**
+ * lattice × symmetry: { lattice, across, aspect, offset, bleed, symmetry } or { group: 'p6m' }
+ * @returns {import('./types.js').PatternNode}
+ */
 export const repeat = (opts, kid) => ({ n: 'repeat', ...opts, kid });
-/** cells along the long axis: { size, of: 'along' } */
+/**
+ * cells along the long axis: { size, of: 'along' }
+ * @returns {import('./types.js').PatternNode}
+ */
 export const row = (opts, kid) => ({ n: 'repeat', lattice: 'row', ...opts, kid });
-/** nested copies, largest first: { at, from: number | 'cover', step | ratio, count } */
+/**
+ * nested copies, largest first: { at, from: number | 'cover', step | ratio, count }
+ * @returns {import('./types.js').PatternNode}
+ */
 export const concentric = (opts, kid) => ({ n: 'concentric', ...opts, kid });
-/** wedges from a point: { at, count, from, colour } */
+/**
+ * wedges from a point: { at, count, from, colour }
+ * @returns {import('./types.js').PatternNode}
+ */
 export const rays = (opts) => ({ n: 'rays', ...opts });
-/** rotate the frame, growing it to cover the cell */
+/**
+ * rotate the frame, growing it to cover the cell
+ * @returns {import('./types.js').PatternNode}
+ */
 export const turn = (angle, kid) => ({ n: 'turn', angle, kid });
-/** shear the frame along the long axis, growing it to cover the cell */
+/**
+ * shear the frame along the long axis, growing it to cover the cell
+ * @returns {import('./types.js').PatternNode}
+ */
 export const skew = (angle, kid) => ({ n: 'skew', angle, kid });
-/** split in two across the long axis and recurse: { ratio, depth, min, stop, rule, ruleColour } */
+/**
+ * split in two across the long axis and recurse: { ratio, depth, min, stop, rule, ruleColour }
+ * @returns {import('./types.js').PatternNode}
+ */
 export const subdivide = (opts, leaf) => ({ n: 'subdivide', ...opts, leaf });
-/** draw a named recipe here (recursion when it names itself): { depth, else } */
+/**
+ * draw a named recipe here (recursion when it names itself): { depth, else }
+ * @returns {import('./types.js').PatternNode}
+ */
 export const ref = (name, opts = {}) => ({ n: 'ref', name, ...opts });
 
 /** wallpaper groups as lattice + symmetry shorthands */

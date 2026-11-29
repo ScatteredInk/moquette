@@ -6,23 +6,50 @@ import { resolve } from './values.js';
 import { paint, fit } from './patterns.js';
 import { mul, translate, scale, round, pathData, shapeCommands } from './geometry.js';
 
-/** cut the region along x or y; parts are [size, kid], size a fraction (or value) of the length, '*' for the rest */
+/**
+ * cut the region along x or y; parts are [size, kid], size a fraction (or value) of the length, '*' for the rest
+ * @returns {import('./types.js').LayoutNode}
+ */
 export const split = (axis, parts, opts = {}) => ({ l: 'split', axis, parts, ...opts });
-/** fill the region with the look's pattern for a role */
+/**
+ * fill the region with the look's pattern for a role
+ * @returns {import('./types.js').LayoutNode}
+ */
 export const fill = (role, opts = {}) => ({ l: 'fill', role, ...opts });
-/** fill the region with a colour role */
+/**
+ * fill the region with a colour role
+ * @returns {import('./types.js').LayoutNode}
+ */
 export const solid = (colour, opts = {}) => ({ l: 'solid', colour, ...opts });
-/** stack layout nodes over the same region */
+/**
+ * stack layout nodes over the same region
+ * @returns {import('./types.js').LayoutNode}
+ */
 export const over = (...kids) => ({ l: 'over', kids });
-/** a stripe along one side: { side: 'left'|'right'|'top'|'bottom', size, colour, when } */
+/**
+ * a stripe along one side: { side: 'left'|'right'|'top'|'bottom', size, colour, when }
+ * @returns {import('./types.js').LayoutNode}
+ */
 export const edge = (opts) => ({ l: 'edge', ...opts });
-/** a region outlined by a shape: { shape | shapeRole, at, size, outline, width }, filled by a role's pattern or by content */
+/**
+ * a region outlined by a shape: { shape | shapeRole, at, size, outline, width }, filled by a role's pattern or by content
+ * @returns {import('./types.js').LayoutNode}
+ */
 export const cutout = (opts, kid) => ({ l: 'cutout', ...opts, kid });
-/** a run of panels across the long axis: { roles, count: { minWidth: n, … }, jitter, rules } */
+/**
+ * a run of panels across the long axis: { roles, count: { minWidth: n, … }, jitter, rules }
+ * @returns {import('./types.js').LayoutNode}
+ */
 export const panels = (opts) => ({ l: 'panels', ...opts });
-/** strips round all four sides: { t, role, join: 'mitre'|'butt'|'corner', corner } — a larger border shows more of the same pattern */
+/**
+ * strips round all four sides: { t, role, join: 'mitre'|'butt'|'corner', corner } — a larger border shows more of the same pattern
+ * @returns {import('./types.js').LayoutNode}
+ */
 export const border = (opts) => ({ l: 'border', ...opts });
-/** an empty region that only reports its box */
+/**
+ * an empty region that only reports its box
+ * @returns {import('./types.js').LayoutNode}
+ */
 export const anchor = (name) => ({ l: 'anchor', anchor: name });
 
 const LAYOUT_NODES = ['split', 'fill', 'solid', 'over', 'edge', 'cutout', 'panels', 'border', 'anchor'];

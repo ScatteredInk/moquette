@@ -1,0 +1,239 @@
+/**
+ * The colours a generator may use.
+ */
+export type Palette = {
+    /**
+     * colour name → hex (#rrggbb). Looks store names, not hex values.
+     */
+    colours: Record<string, string>;
+    /**
+     * names of loud colours, limited by ColourRules.rhythm and ColourRules.maxLoudAccents
+     */
+    loud?: string[];
+    /**
+     * hex colour for rules and outlines (default #000000)
+     */
+    ink?: string;
+};
+/**
+ * Rules for assigning palette colours to a look's colour roles.
+ */
+export type ColourRules = {
+    /**
+     * 1 = a loud base, 0 = a quiet one, cycled through the sequence (default [0,1,0,0,1,0,1,0])
+     */
+    rhythm?: number[];
+    /**
+     * loud accents allowed on a quiet base (default 2; a loud base takes at most one)
+     */
+    maxLoudAccents?: number;
+    /**
+     * WCAG contrast an accent should have against the base (default 1.5)
+     */
+    minContrast?: number;
+    /**
+     * may a look reuse its predecessor's colours as accents? (default false)
+     */
+    neighboursShare?: boolean;
+};
+/**
+ * A value: a constant, or a value node made by cycle(), pick(), range(), step(), chance(), once() or param().
+ */
+export type Value<T> = T | ValueNode;
+/**
+ * A value node, as plain data: `{ $: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'param', … }`.
+ */
+export type ValueNode = {
+    $: string;
+    [key: string]: any;
+};
+/**
+ * A pattern node, as plain data: `{ n: 'ground' | 'shape' | 'line' | 'layers' | 'repeat' | 'concentric' | 'rays' | 'turn' | 'skew' | 'subdivide' | 'ref', … }`.
+ * Build them with the constructors (ground(), shape(), repeat() …) or write them as JSON.
+ */
+export type PatternNode = {
+    n: string;
+    [key: string]: any;
+};
+/**
+ * A layout node, as plain data: `{ l: 'split' | 'fill' | 'solid' | 'over' | 'edge' | 'cutout' | 'panels' | 'border' | 'anchor', … }`.
+ * Any layout node can carry `anchor: 'name'` to have its box reported by draw().
+ */
+export type LayoutNode = {
+    l: string;
+    anchor?: string;
+    [key: string]: any;
+};
+/**
+ * A shape as path commands in the unit box [-.5, .5]²: `['M', x, y]`, `['L', x, y]`, `['A', r, large, sweep, x, y]`, `['Z']`.
+ */
+export type ShapeCommands = Array<[string, ...number[]]>;
+/**
+ * The argument to createGenerator.
+ */
+export type GeneratorConfig = {
+    palette: Palette;
+    /**
+     * layout name → layout, or → { alternative: layout } for a choice the look records
+     */
+    layouts: Record<string, LayoutNode | Record<string, LayoutNode>>;
+    /**
+     * recipe names to choose from (default: all). Open patterns such as "tiles" are filled from `shapes`.
+     */
+    patterns?: string[];
+    /**
+     * shapes that fill open patterns' shape slots
+     */
+    shapes?: string[];
+    /**
+     * shapes a cutout may take from the look (default: `shapes`)
+     */
+    outlines?: string[];
+    /**
+     * limit a role to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
+     */
+    roles?: Record<string, string[]>;
+    /**
+     * additional recipes, by name
+     */
+    recipes?: Record<string, PatternNode>;
+    /**
+     * additional shapes, by name
+     */
+    userShapes?: Record<string, ShapeCommands>;
+    /**
+     * accent colours per look (default 3; the palette needs at least accents + 3 colours)
+     */
+    accents?: number;
+    /**
+     * colour rules
+     */
+    rules?: ColourRules;
+};
+/**
+ * The choices for one item. JSON-serialisable; drawing the same look again gives identical output.
+ */
+export type Look = {
+    /**
+     * the base colour's name
+     */
+    base: string;
+    /**
+     * accent colour names, in role order a, b, c …
+     */
+    accents: string[];
+    /**
+     * pattern role → pattern name ("dots", or "tiles(triangle)" for an open pattern)
+     */
+    patterns: Record<string, string>;
+    /**
+     * shape role (e.g. "window") → shape name, for cutouts shaped by the look
+     */
+    shapes?: Record<string, string>;
+    /**
+     * layout name → chosen alternative, for layouts that have alternatives
+     */
+    layouts?: Record<string, string>;
+    /**
+     * integer seed for all other numbers (layout proportions, pattern details)
+     */
+    variant: number;
+    /**
+     * pin the contrast colour instead of deriving it
+     */
+    contrast?: string;
+};
+/**
+ * An item to compose a look for. Pinned fields override generated ones.
+ */
+export type Item = {
+    /**
+     * stable identifier for the item, e.g. a post slug
+     */
+    seed: string | number;
+    /**
+     * fields to fix; `patterns`, `shapes` and `layouts` may be partial
+     */
+    pinned?: Partial<Look>;
+};
+export type DrawOptions = {
+    /**
+     * id prefix, to keep two copies of a drawing on one page apart
+     */
+    id?: string;
+    /**
+     * role → image URL, shown in that role's cutout instead of its pattern
+     */
+    content?: Record<string, string>;
+    /**
+     * values for param() in the layout
+     */
+    params?: Record<string, any>;
+    /**
+     * return the drawing without its <svg> wrapper
+     */
+    inner?: boolean;
+    /**
+     * set on the <svg> element
+     */
+    preserveAspectRatio?: string;
+    /**
+     * smallest cell, in pixels, that recursion draws into (default 1)
+     */
+    minCell?: number;
+};
+export type Box = {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+};
+export type DrawResult = {
+    /**
+     * the SVG (or its contents, with `inner`)
+     */
+    svg: string;
+    /**
+     * the boxes of regions the layout named with `anchor`
+     */
+    anchors: Record<string, Box>;
+};
+/**
+ * The names a generator accepts in a look.
+ */
+export type Vocabulary = {
+    colours: string[];
+    /**
+     * every pattern a look can choose, open ones once per shape
+     */
+    patterns: string[];
+    shapes: string[];
+    outlines: string[];
+    layouts: string[];
+    /**
+     * the roles the layouts use
+     */
+    roles: {
+        patterns: string[];
+        shapes: string[];
+    };
+};
+export type Generator = {
+    /**
+     * looks for items in order; each look depends only on the items before it
+     */
+    compose: (items: Item[]) => Look[];
+    /**
+     * render a look into a named layout
+     */
+    draw: (look: Look, layout: string, width: number, height: number, options?: DrawOptions) => DrawResult;
+    /**
+     * returns the look; throws if it names a colour, pattern, shape or layout the generator doesn't have
+     */
+    check: (look: Look) => Look;
+    /**
+     * a palette colour's hex value
+     */
+    hex: (name: string) => string;
+    vocabulary: Vocabulary;
+};

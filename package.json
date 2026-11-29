@@ -4,19 +4,27 @@
   "description": "Seeded, deterministic SVG covers from a palette you supply.",
   "type": "module",
   "exports": {
-    ".": "./src/index.js",
-    "./legacy": "./src/legacy/index.js"
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./legacy": {
+      "types": "./types/legacy/index.d.ts",
+      "default": "./src/legacy/index.js"
+    }
   },
   "files": [
     "src",
     "bin",
-    "cli"
+    "cli",
+    "types"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
     "test:engines": "node --test test/*.test.js && bun test && deno test --allow-read --allow-write --allow-env --allow-run test/",
     "snapshot": "node test/recipes-render.js --refresh",
-    "gallery": "node examples/review.mjs"
+    "gallery": "node examples/review.mjs",
+    "types": "tsc -p tsconfig.json"
   },
   "engines": {
     "node": ">=20"
@@ -25,5 +33,13 @@
   "private": true,
   "bin": {
     "cover-composer": "bin/cover-composer.js"
-  }
+  },
+  "devDependencies": {
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typedoc-vitepress-theme": "1.1.4",
+    "typescript": "5.9.3",
+    "vitepress": "1.6.4"
+  },
+  "types": "./types/index.d.ts"
 }

@@ -14,17 +14,10 @@ const pickFrom = (R, list, avoid) => {
 const isLayout = (x) => x && typeof x === 'object' && typeof x.l === 'string';
 
 /**
- * @param {object} config
- * @param {{ colours: Record<string,string>, loud?: string[], ink?: string }} config.palette
- * @param {string[]} [config.patterns]  recipe names; open ones (like "tiles") are filled from `shapes`
- * @param {string[]} [config.shapes]    shapes that fill open patterns
- * @param {string[]} [config.outlines]  shapes a cutout may take (defaults to `shapes`)
- * @param {Record<string, object>} config.layouts  name → layout, or name → { alternative: layout, … }
- * @param {Record<string, object>} [config.recipes]  the user's own recipes, as data
- * @param {Record<string, any[]>} [config.userShapes]  the user's own shapes, as path commands
- * @param {Record<string, string[]>} [config.roles]  limit a role to some of the patterns, e.g. { trim: ['dots', 'zigzag'] }
- * @param {number} [config.accents]  accent colours per look (default 3)
- * @param {object} [config.rules]    colour rules (see colour.js)
+ * Creates a generator from a palette and a selection of shapes, patterns and layouts.
+ * @param {import('./types.js').GeneratorConfig} config
+ * @returns {import('./types.js').Generator}
+ * @throws {Error} if the palette has fewer than accents + 3 colours, or the config names an unknown pattern, shape or layout
  */
 export function createGenerator(config) {
   const { palette, layouts, accents = 3, rules } = config;
@@ -65,8 +58,12 @@ export function createGenerator(config) {
   const checkPattern = (name) => recipe(name, recipes, shapes) && choices.includes(name)
     ? name : (() => { throw new Error(`"${name}" is not one of this generator's patterns`); })();
 
-  /* Looks, composed oldest first: each depends only on the items before it, so a new item never changes an earlier look.
-     Anything pinned wins, and a pinned look still counts as a neighbour. */
+  /**
+   * Looks, composed oldest first: each depends only on the items before it, so a new item never changes an earlier look.
+   * Anything pinned wins, and a pinned look still counts as a neighbour.
+   * @param {import('./types.js').Item[]} items
+   * @returns {import('./types.js').Look[]}
+   */
   function compose(items) {
     const used = new Set(), out = [];
     items.forEach(({ seed, pinned = {} }, n) => {
@@ -92,7 +89,11 @@ export function createGenerator(config) {
     return out;
   }
 
-  /** refuse a look that names anything outside this generator */
+  /**
+   * Refuse a look that names anything outside this generator.
+   * @param {import('./types.js').Look} look
+   * @returns {import('./types.js').Look}
+   */
   function check(look) {
     scheme.hex(look.base);
     if (!Array.isArray(look.accents) || look.accents.length !== accents) throw new Error(`a look needs exactly ${accents} accents`);
@@ -114,7 +115,12 @@ export function createGenerator(config) {
 
   /**
    * Draw a look into one of the generator's layouts.
-   * opts: { id (keeps two copies on one page apart), content: { role: imageUrl }, params, inner (no <svg> wrapper), preserveAspectRatio }
+   * @param {import('./types.js').Look} look
+   * @param {string} name
+   * @param {number} w
+   * @param {number} h
+   * @param {import('./types.js').DrawOptions} [opts]
+   * @returns {import('./types.js').DrawResult}
    */
   function draw(look, name, w, h, opts = {}) {
     check(look);

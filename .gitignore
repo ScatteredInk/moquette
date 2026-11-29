@@ -3,3 +3,6 @@ node_modules/
 *.svg
 !test/**/*.svg
 examples/out/
+docs/reference/api/
+docs/.vitepress/cache/
+docs/.vitepress/dist/

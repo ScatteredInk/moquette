@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+
+const root = new URL('..', import.meta.url).pathname;
+const tsc = join(root, 'node_modules', '.bin', 'tsc');
+const node = !(globalThis.Bun || globalThis.Deno);
+const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
+
+// the committed declarations must match what `npm run types` would write now
+test('types/ is up to date with the source', { skip: !node }, () => {
+  const out = mkdtempSync(join(tmpdir(), 'cc-types-'));
+  const r = spawnSync(tsc, ['-p', join(root, 'tsconfig.json'), '--outDir', out], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const want = files(out).map((f) => relative(out, f)).sort(), have = files(join(root, 'types')).map((f) => relative(join(root, 'types'), f)).sort();
+  assert.deepEqual(have, want, 'run npm run types');
+  for (const f of want) assert.equal(readFileSync(join(root, 'types', f), 'utf8'), readFileSync(join(out, f), 'utf8'), `types/${f} is stale: run npm run types`);
+});
+
+// a TypeScript user of the package gets checked types
+test('the declarations type-check a TypeScript consumer', { skip: !node }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cc-consumer-'));
+  writeFileSync(join(dir, 'use.ts'), `
+import { createGenerator, fill, border, type Look, type GeneratorConfig } from '${root}types/index.js';
+const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ t: 10, role: 'trim' }), divider: fill('trim') } };
+const gen = createGenerator(config);
+const looks: Look[] = gen.compose([{ seed: 'x' }]);
+const svg: string = gen.draw(looks[0], 'divider', 100, 10).svg;
+// @ts-expect-error: draw needs a size
+gen.draw(looks[0], 'divider');
+export { svg };
+`);
+  const r = spawnSync(tsc, ['--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--skipLibCheck', join(dir, 'use.ts')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
