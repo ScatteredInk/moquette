@@ -1,6 +1,6 @@
 # Composer design
 
-Agreed 2026-11-29. A scratchpad sketch proved the grammar against the acceptance targets before building.
+Agreed and built 2026-11-29. A scratchpad sketch proved the grammar against the acceptance targets first; what changed while building is recorded at the end.
 
 ## What it is for
 
@@ -128,21 +128,22 @@ Stripes are a `row` inside a `turn` or a `skew`.
 - **Strips are one cell deep.** In a region more than five times longer than it is wide (a border, a divider), the outermost lattice puts one cell across the strip's thickness: the largest motif that fits whole, so the pattern reads as a motif rather than texture. Lines are never drawn thinner than 1 px.
 - **Roles can be limited.** A generator can restrict a role to some of its patterns (`roles: { trim: [...] }`), for instance to keep fine patterns out of a role that only appears in strips.
 
-So one pattern fills a square, a tall panel, a wide band or a 16-unit border strip and stays recognisably the same. There are no separate strip versions of patterns. The sketch checks this on all twelve starter recipes.
+So one pattern fills a square, a tall panel, a wide band or a 16-unit border strip and stays recognisably the same. There are no separate strip versions of patterns; a test draws every recipe as a square, a tall panel, a strip and a banner.
 
 **Open patterns** have a shape slot that the generator's shape set fills. The look records the pattern with its shape filled in, for example `tiles(triangle)`. The same pattern therefore looks different in a generator whose shapes differ, which is where most of each generator's uniqueness comes from.
 
 **Recipes** are named patterns. The library ships a starter set:
 - `bands`, `disc`, `target`, `zigzag`, `checker`, `sunrise`, `stripes`, `quarters`, `dots` and `split`;
 - `burst`, `truchet`, `herringbone`, `scales` and `progression`;
-- the open patterns `tiles`, `scatter`, `brick`, `steps`, `mirrored`, `nested` and `ring`.
+- the open patterns `tiles`, `scatter`, `brick`, `steps`, `mirrored`, `nested` and `ring`;
+- geometric traditions: `star-and-cross`, `hankin-8`, `hankin-6`, `rosette-12`, `seigaiha`, `asanoha`, `shippo`, `mondrian` and `carpet`.
 
-Users can add their own recipes as data.
+Users can add their own recipes as data, and their own shapes as path commands.
 
 ### Worked example: `target`
 
 ```js
-concentric({ at: [once(pick(.5, range(0, 1))), once(range(.2, .8))], from: of('diag', 1), step: range(.12, .24) },
+concentric({ at: [once(pick(.5, range(0, 1))), once(range(.2, .8))], from: 'cover', step: range(.12, .24) },
   shape('circle', { colour: cycle('a', 'b', 'c', 'base') }))
 ```
 
@@ -155,10 +156,14 @@ A layout divides a surface into regions. Each region is filled by a role (`fill(
 | `split(axis, [[size, kid], …, ['*', kid]], {rules})` | cut the surface; `rules` draws ink lines on the cuts |
 | `fill(role)` / `solid(colour)` / `over(...)` | fill a region with a role's pattern or a colour, or stack layout nodes |
 | `edge({side, size, colour})` | a stripe along one side |
-| `cutout({shape, at, size, outline}, kid)` | a region outlined by a shape. Content passed in for that region, such as an image, replaces its pattern |
-| `panels({count, roles, jitter})` | a run of panels; the count can depend on width |
+| `cutout({shape \| shapeRole, at, size, outline, width}, kid)` | a region outlined by a shape, filled by a role's pattern (or, with no kid, a colour). Content passed in for that role, such as an image, replaces the pattern |
+| `panels({roles, count: {minWidth: n}, jitter, rules})` | a run of panels along the long axis; the count depends on length |
 | `border({t, role, join})` | strips round all four sides. They meet mitred at 45° by default, or butted, or at corner squares (a colour, or a cell of the strip's pattern). Each strip starts from a corner, so a larger border shows more of the same pattern |
-| `anchor(name)` | name a box to return with the SVG, such as where text can go |
+| `anchor(name)` | an empty region that only reports its box |
+
+Any layout node can carry `anchor: 'name'`; `draw` returns that region's box (a cutout reports its outline's box), e.g. where text can go.
+
+A generator's layout can also be a set of named alternatives (`card: { tall: …, wide: … }`); the look records which it uses (`layouts: { card: 'wide' }`).
 
 Layout settings take the same values as patterns: `range`, `pick`, `param` and so on. They draw from the look's variant, so a look always gets the same proportions in the same layout.
 
@@ -193,22 +198,27 @@ accents: [violet, white, lemon]
 patterns: { primary: disc, secondary: split, trim: tiles(quarter) }
 shapes: { window: circle }
 variant: 993049
+# layouts: { card: wide }   only for layouts with alternatives
 ```
 
 ## Generator config and API
 
 ```js
 const gen = createGenerator({
-  palette:  { colours, loud, ink },
-  shapes:   ['triangle', 'chevron', 'square'],                 // fills open-pattern slots
-  outlines: ['diamond', 'arch'],                               // shapes a cutout may take (defaults to shapes)
-  patterns: ['zigzag', 'tiles', 'mirrored', 'stripes', myRecipe],
-  layouts:  { spine: mySpine, banner: myBanner, border: 'border' },
-  rules:    { ... },
+  palette:    { colours, loud, ink },
+  shapes:     ['triangle', 'chevron', 'square'],     // fill open patterns' shape slots
+  outlines:   ['diamond', 'arch'],                   // shapes a cutout may take (defaults to shapes)
+  patterns:   ['zigzag', 'tiles', 'mirrored', 'kites'],
+  roles:      { trim: ['zigzag', 'tiles'] },         // optional: limit a role to some patterns
+  recipes:    { kites: … },                          // optional: the user's own patterns, as data
+  userShapes: { kite: [['M', 0, -.5], …] },          // optional: the user's own shapes
+  layouts:    { spine: mySpine, banner: myBanner, edge: border({ t: 18, role: 'trim' }) },
+  accents:    3,
+  rules:      { … },
 });
 gen.compose(items) → looks
-gen.draw(look, layoutName, w, h, { id, content, ...params }) → { svg, anchors }
-gen.vocabulary → { colours, patterns, shapes, layouts, roles }
+gen.draw(look, layoutName, w, h, { id, content, params, inner, preserveAspectRatio }) → { svg, anchors }
+gen.vocabulary → { colours, patterns, shapes, outlines, layouts, roles }
 ```
 
 The side-projects site is one user of this library. Its spine, face, header, frame and rule become layouts defined in the site, with a thin adapter that keeps its current calls (`spine(look, w, h)` and so on). Its saved covers are migrated at switch-over. This repo keeps a copy of that generator as an example and test fixture, not as library definitions.
@@ -219,9 +229,7 @@ The side-projects site is one user of this library. Its spine, face, header, fra
 - **Output coordinates are rounded to 2 dp.** Right-angle rotations come from a table rather than `Math.cos`. Together these keep tiny differences in floating point between engines out of the SVG.
 - **Output size has a budget.** Identical lattice cells are written once and placed with `<use>`; cells drawn wholly outside the region are dropped; recursion stops at a pixel floor. Every recipe at every test size stays within 100 KB, and a test holds it there.
 - Ids are stable for each call, and the `id` option keeps two copies on a page apart.
-- **Tests:**
-  - snapshot the composed looks;
-  - add a hash of the SVG for each example generator and layout, so any change to drawing has to be deliberate.
+- **Tests** run under Node, Bun and Deno (`npm run test:engines`). They pin an SVG hash for every recipe and a snapshot of composed looks, so any change to drawing has to be deliberate (`npm run snapshot` refreshes after one).
 
 ## Acceptance targets
 
@@ -246,3 +254,16 @@ The grammar is judged by whether it can write these as recipes:
 - **Japanese patterns and recursion are targets.** Op art, scatter, tartan, guilloche and Penrose are not.
 - **Palette:** a minimum size, enforced; no special handling for very small palettes.
 - **Strip forms:** none. Patterns are written along/across, in units of the cell's short side, so they work in strips unchanged.
+
+## Changes during the build
+
+Found while reviewing rendered output, and settled in the grammar rather than in single recipes:
+
+- **Cell reuse.** The outermost lattice writes each distinct cell once and places repeats with `<use>`; cells drawn wholly outside the region are dropped.
+- **Placement.** Lattices are centred and the outermost one bleeds past every edge, so opposite edges are cut alike and overhanging shapes show from beyond each edge. Nested lattices just fill their cell.
+- **Rigid shapes.** Stretching scales circles, stars, polygons and hexagons to fit rather than distorting them. Stars point up.
+- **Seams.** Filled shapes get a 0.5-unit outline of their own colour, closing antialiasing seams between neighbouring cells.
+- **Strips.** Patterns that don't repeat are tiled in square cells, each clipped to its square; lattices are one cell deep; lines are at least 1 px wide.
+- **Borders** meet mitred at the corners by default.
+- **Flush shapes.** `band` is a diagonal band cut flush with the cell's edges, so neighbouring cells join without notches (herringbone).
+- **Small additions.** `param(name, otherwise)`; `roles` to limit a role's patterns; layout alternatives; `outlines`; `anchor` on any layout node; `rules` may be a value.
