@@ -1,0 +1,28 @@
+/* rendered examples: SVG output from the library, drawn at build time */
+.art { display: grid; gap: 12px; margin: 16px 0; }
+.art svg { display: block; width: 100%; height: auto; }
+.art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
+.art-grid figure { margin: 0; display: grid; gap: 6px; }
+.art-grid figcaption { font-family: var(--vp-font-family-mono); font-size: 12px; color: var(--vp-c-text-2); }
+.art-grid svg, .example svg { display: block; width: 100%; height: auto; outline: 1px solid var(--vp-c-divider); }
+.example { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 16px; align-items: start; margin: 16px 0; }
+.example div[class*='language-'] { margin: 0 !important; }
+@media (max-width: 640px) { .example { grid-template-columns: 1fr; } }
+.strip svg { outline: none; }
+.layouts-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin: 16px 0; }
+.layouts-row figure { margin: 0; }
+.layouts-row svg { display: block; width: 100%; height: auto; outline: 1px solid var(--vp-c-divider); }
+.recipe { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 0; border-top: 1px solid var(--vp-c-divider); }
+.recipe .pics { display: grid; gap: 6px; }
+.recipe .pics svg { display: block; width: 100%; height: auto; }
+.recipe h3 { margin-top: 0 !important; }
+.recipe div[class*='language-'] { margin: 8px 0 0 !important; }
+.recipe pre { max-height: 220px; }
+@media (max-width: 640px) { .recipe { grid-template-columns: 1fr; } .recipe .pics { max-width: 240px; } }
+/* the examples page reuses the review page's markup */
+.vp-doc .alt-gen svg, .vp-doc .cmp-shelf svg, .vp-doc .cmp-pair svg, .vp-doc .cmp-wide svg, .vp-doc .cmp-head svg { display: block; width: 100%; }
+.vp-doc { --sheet: var(--vp-c-bg-soft); --rule: var(--vp-c-text-1); }
+
+/* example code wraps rather than scrolling beside its picture */
+.vp-doc .example div[class*='language-'] code, .vp-doc .recipe div[class*='language-'] code { white-space: pre-wrap; word-break: break-word; }
+.vp-doc .example div[class*='language-'] pre, .vp-doc .recipe div[class*='language-'] pre { overflow-x: hidden; }

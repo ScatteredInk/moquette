@@ -1,0 +1,13 @@
+// A composed sequence, shown as swatches: base, accents and contrast for each look.
+import { readFileSync } from 'node:fs';
+import { lib } from '../.vitepress/render.js';
+
+export default {
+  load() {
+    const config = JSON.parse(readFileSync(new URL('../../examples/geometric.json', import.meta.url), 'utf8'));
+    const gen = lib.createGenerator(config);
+    const looks = gen.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `colour-${i}` })));
+    const loud = new Set(config.palette.loud);
+    return looks.map((L) => ({ base: L.base, loud: loud.has(L.base), accents: L.accents, hex: Object.fromEntries([L.base, ...L.accents].map((n) => [n, gen.hex(n)])) }));
+  },
+};

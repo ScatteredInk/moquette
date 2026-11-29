@@ -85,8 +85,8 @@
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
  * @property {Record<string, string>} [content]  role → image URL, shown in that role's cutout instead of its pattern
  * @property {Record<string, any>} [params]  values for param() in the layout
- * @property {boolean} [inner]  return the drawing without its <svg> wrapper
- * @property {string} [preserveAspectRatio]  set on the <svg> element
+ * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
+ * @property {string} [preserveAspectRatio]  set on the `<svg>` element
  * @property {number} [minCell]  smallest cell, in pixels, that recursion draws into (default 1)
  */
 

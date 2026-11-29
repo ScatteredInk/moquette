@@ -1,0 +1,39 @@
+// Each layout example's code is shown on the Layouts page and evaluated here, drawn with one fixed look.
+import { run, lib, fluid, highlight } from '../.vitepress/render.js';
+
+const palette = { colours: { indigo: '#22356b', kinari: '#f3ecdc', shu: '#d9452b', kin: '#e9a23b', sora: '#7fa7c9', sumi: '#1c1f26', matcha: '#7a9a4a', sakura: '#e9b2b5' }, ink: '#14161b' };
+const look = { base: 'kinari', accents: ['indigo', 'shu', 'kin'], patterns: { primary: 'seigaiha', secondary: 'dots', trim: 'zigzag' }, shapes: { window: 'hexagon' }, variant: 7 };
+
+const EXAMPLES = {
+  split: [`split('y', [
+  [.3, fill('primary')],
+  ['*', solid('base')],
+  [.2, fill('secondary')],
+], { rules: 4 })`, 200, 260],
+  cutout: [`over(
+  split('y', [[.35, fill('secondary')], ['*', solid('base', { anchor: 'text' })]], { rules: 4 }),
+  cutout({ at: [.5, .35], size: .5, outline: 'ink', width: 6, anchor: 'window' }, fill('primary')),
+)`, 200, 260],
+  panels: [`panels({
+  roles: ['primary', 'secondary', 'trim'],
+  count: { 0: 2, 600: 3, 1000: 4 },
+  jitter: .2,
+  rules: 5,
+})`, 1000, 200],
+  edge: [`over(fill('secondary'), edge({ side: 'left', size: .12, colour: 'c' }))`, 200, 260],
+  mitre: [`border({ t: 18, role: 'trim' })`, 260, 200],
+  butt: [`border({ t: 18, role: 'trim', join: 'butt' })`, 260, 200],
+  corner: [`border({ t: 18, role: 'trim', corner: 'b' })`, 260, 200],
+};
+
+export default {
+  async load() {
+    const out = {};
+    for (const [name, [code, w, h]] of Object.entries(EXAMPLES)) {
+      const gen = lib.createGenerator({ palette, patterns: ['seigaiha', 'dots', 'zigzag'], outlines: ['hexagon'], layouts: { x: run(code) } });
+      const { svg, anchors } = gen.draw(look, 'x', w, h, { id: name });
+      out[name] = { code: await highlight(code), svg: fluid(svg), anchors: Object.keys(anchors).length ? JSON.stringify(anchors) : '' };
+    }
+    return out;
+  },
+};

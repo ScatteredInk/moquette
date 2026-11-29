@@ -170,11 +170,11 @@ export type DrawOptions = {
      */
     params?: Record<string, any>;
     /**
-     * return the drawing without its <svg> wrapper
+     * return the drawing without its `<svg>` wrapper
      */
     inner?: boolean;
     /**
-     * set on the <svg> element
+     * set on the `<svg>` element
      */
     preserveAspectRatio?: string;
     /**

@@ -1,0 +1,235 @@
+<script setup>
+import { data as ex } from './patterns.data.js'
+</script>
+
+# Patterns
+
+A pattern is a tree of plain objects. The constructors (`ground`, `shape`, `repeat` …) return those objects, so a pattern can equally be written as JSON. Every picture on this page is drawn from the code beside it, using the colour roles `base` (navy), `a` (amber), `b` (cream) and `c` (red).
+
+## Cells and units
+
+A pattern is drawn into a **cell**: a rectangle with its own coordinate frame. The region a layout gives a pattern is the first cell; repetition nodes create child cells. Within a cell:
+
+- `at: [x, y]` is a position as fractions of the cell's width and height (default: the centre).
+- `size` is a fraction of the cell's **short side** (default 1).
+- Lattices count `across` cells over the short side.
+- `row` and `skew` run along the cell's **long** axis.
+
+Because sizes are relative to the short side and repetition follows the long axis, the same pattern fits a square, a tall panel or a thin strip.
+
+## Paint nodes
+
+| node | draws |
+|---|---|
+| `ground(colour)` | fills the cell |
+| `shape(kind, { colour, at, size, rotate, mirror, stretch, outline })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its short side; `outline` draws a stroke of that width (a fraction of the short side) instead of a fill |
+| `line(points, { colour, width, cap })` | an open polyline. Points are relative to the cell's centre, in units of its short side. The width is never less than 1 px |
+| `layers(...nodes)` | the nodes in order, later ones on top |
+
+<div class="example">
+
+<div v-html="ex.shape.code"></div>
+
+<div v-html="ex.shape.svg"></div>
+</div>
+
+Stretching keeps curved shapes, stars, polygons and hexagons in proportion; other shapes stretch to the cell. Any node accepts `when: value`; the node is drawn only when the value is true.
+
+## Values
+
+Every setting accepts a constant or a value node:
+
+| value | result |
+|---|---|
+| `cycle(v1, v2, …)` | the values in turn, by the cell's index along the repetition (`i`) |
+| `cycleBy(index, v1, …)` | the same by another index: `'j'` (row), `'k'` (copy number), `'d'` (recursion depth), `'p'` (triangle parity), `'i+j'` (checkerboard parity) |
+| `pick(v1, v2, …)` | a seeded random choice per cell |
+| `range(lo, hi)` | a seeded random number in `[lo, hi)` per cell |
+| `chance(p)` | `true` with probability `p`, per cell |
+| `step(from, by, index)` | `from + by × index`, which grows without bound |
+| `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision |
+| `param(name, otherwise)` | a value from `draw(…, { params })`, or `otherwise` |
+
+Value nodes nest: `cycleBy('k', true, once(chance(.6)))`.
+
+Randomness is keyed by the value's position in the pattern and the cell's index, not by drawing order. Adding a layer on top of a pattern therefore leaves the numbers drawn for the existing layers unchanged. A layer with its own `key` property keeps its numbers even when layers are inserted before it.
+
+<div class="example">
+
+<div v-html="ex.checker.code"></div>
+
+<div v-html="ex.checker.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.random.code"></div>
+
+<div v-html="ex.random.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.progression.code"></div>
+
+<div v-html="ex.progression.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.once.code"></div>
+
+<div v-html="ex.once.svg"></div>
+</div>
+
+## Repetition: lattice × symmetry
+
+`repeat({ lattice, across, aspect, offset, bleed, symmetry }, child)` places cells on a lattice and draws `child` in each. The `symmetry` says how the child is copied within a cell.
+
+| lattice | cells | indices |
+|---|---|---|
+| `row` | along the long axis; `size` (fraction of the short side, or of the long side with `of: 'along'`) may vary per cell | `i` |
+| `square` | squares, `across` over the short side | `i`, `j` |
+| `rect` | rectangles of height `aspect` × width | `i`, `j` |
+| `brick` | rectangles with alternate rows offset by half a cell | `i`, `j` |
+| `hex` | pointy-top hexagons, `across` over the short side | `i`, `j` |
+| `tri` | equilateral triangles, alternately point up (`p` = 0) and point down (`p` = 1) | `i`, `j`, `p` |
+
+| symmetry | effect |
+|---|---|
+| `none` | the child is drawn once per cell |
+| `cN` | the child is drawn N times, rotated by 360°/N about the cell's centre (a triangle's centroid on `tri`) |
+| `dN` | as `cN`, plus a mirror image of each copy. The child is drawn in one wedge of the cell |
+
+Copies made by a symmetry share the cell's random values, so a symmetric cell stays symmetric. `group` names a wallpaper group as shorthand: `p4m` (square + d4), `p4` (square + c4), `p6m` (hex + d6), `p6` (hex + c6), `p3m1` (tri + d3), `p3` (tri + c3).
+
+**Placement:**
+- Lattices are centred in their region, so opposite edges are cut the same way.
+- The outermost lattice draws one row of cells beyond every edge, plus `bleed` extra rows, so shapes that overhang their cell appear at every edge. A lattice nested inside another lattice's cell covers only that cell.
+- Cells are drawn row by row, top to bottom, which fixes how overlapping shapes stack.
+
+<div class="example">
+
+<div v-html="ex.brick.code"></div>
+
+<div v-html="ex.brick.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.hex.code"></div>
+
+<div v-html="ex.hex.svg"></div>
+</div>
+
+`hankin(n, angle)` returns the line used in Hankin's construction of Islamic star patterns. The line starts from the midpoint of one edge of a regular n-gon, at `angle` degrees to that edge, and ends where it meets its own mirror image. Drawn with `dN` symmetry, this one line produces the star.
+
+<div class="example">
+
+<div v-html="ex.hankin.code"></div>
+
+<div v-html="ex.hankin.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.asanoha.code"></div>
+
+<div v-html="ex.asanoha.svg"></div>
+</div>
+
+## Other repetition and frames
+
+| node | effect |
+|---|---|
+| `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` is a radius (fraction of the short side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Index `k` |
+| `rays({ at, count, from, colour })` | `count` wedges from a point; `from` is the starting angle in degrees |
+| `turn(angle, child)` | rotates the frame, enlarged to cover the cell |
+| `skew(angle, child)` | shears the frame along the long axis, enlarged to cover the cell |
+
+<div class="example">
+
+<div v-html="ex.concentric.code"></div>
+
+<div v-html="ex.concentric.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.rays.code"></div>
+
+<div v-html="ex.rays.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.stripes.code"></div>
+
+<div v-html="ex.stripes.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.skew.code"></div>
+
+<div v-html="ex.skew.svg"></div>
+</div>
+
+## Recursion
+
+- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, leaf)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `leaf` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut.
+- `ref(name, { depth, else })` draws the named recipe in the current cell. A recipe that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn.
+
+<div class="example">
+
+<div v-html="ex.subdivide.code"></div>
+
+<div v-html="ex.subdivide.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.recursion.code"></div>
+
+<div v-html="ex.recursion.svg"></div>
+</div>
+
+## Strips
+
+`fit(pattern, w, h)` adapts a pattern to a long region; layouts apply it to every region they fill.
+
+- **More than 3:1:** a pattern that contains no repetition (such as `disc`, `target` or `split`) is tiled in square cells, each clipped to its square.
+- **More than 5:1:** the outermost lattice is drawn one cell deep across the strip's thickness.
+
+<div class="example">
+
+<div v-html="ex.strip.code"></div>
+
+<div v-html="ex.strip.svg"></div>
+</div>
+
+<div class="art strip" v-html="ex.strip.strip"></div>
+
+## Writing a recipe
+
+A recipe is any pattern node, registered by name in `config.recipes` and listed in `config.patterns`:
+
+```js
+createGenerator({
+  …,
+  recipes: { kites: layers(ground('base'), repeat({ lattice: 'brick', across: 3 }, shape('$shape', { colour: 'a' }))) },
+  shapes: ['diamond', 'triangle'],
+  patterns: ['kites', 'dots'],
+});
+```
+
+- Using `'$shape'` makes the recipe open; looks record it as `kites(diamond)` and so on.
+- Recipes can use only the colour roles the generator defines: `base`, the accent roles, `contrast` and `ink`.
+- [Recipes](/reference/recipes) shows the source of every built-in recipe.
+
+## Output
+
+- Coordinates are rounded to two decimal places, and right-angle rotations use exact values.
+- Filled shapes carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.
+- Within the outermost lattice, identical cells are written once and repeated with `<use>`, and cells drawn wholly outside the region are omitted.
+- Every built-in recipe stays under 100 KB at 1200 × 300.

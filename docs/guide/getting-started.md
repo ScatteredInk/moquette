@@ -1,0 +1,85 @@
+# Getting started
+
+## Install
+
+```sh
+npm install github:ScatteredInk/cover-composer
+```
+
+- **Library:** ES modules with no dependencies. It runs in Node 20+, Bun, Deno and browsers.
+- **CLI:** requires Node 20+.
+- **Types:** TypeScript declarations are included (`types/`).
+
+## Create a generator
+
+`createGenerator` takes a palette and the shapes, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(role)` names a pattern role, and every look assigns a recipe to each role.
+
+```js
+import { createGenerator, split, fill, solid, over, cutout, border } from 'cover-composer';
+
+const gen = createGenerator({
+  palette: {
+    colours: { indigo: '#22356b', sumi: '#1c1f26', kinari: '#f3ecdc', shu: '#d9452b', kin: '#c99a2e', sora: '#7fa7c9', matcha: '#7a9a4a', sakura: '#e9b2b5' },
+    loud: ['shu', 'kin'],
+    ink: '#14161b',
+  },
+  patterns: ['seigaiha', 'asanoha', 'dots', 'tiles'],
+  shapes: ['semi', 'quarter', 'diamond'],   // fill the shape slot of open recipes such as `tiles`
+  outlines: ['circle', 'hexagon'],          // shapes a cutout may take
+  layouts: {
+    poster: split('y', [
+      [.62, over(fill('primary'), cutout({ size: .6, outline: 'ink', width: 8 }, fill('secondary')))],
+      ['*', solid('base', { anchor: 'text' })],
+    ], { rules: 6 }),
+    edge: border({ t: 18, role: 'trim' }),
+    divider: fill('trim'),
+  },
+});
+```
+
+`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), or if the config names an unknown recipe, shape or layout.
+
+## Compose looks
+
+```js
+const looks = gen.compose([
+  { seed: 'first-post' },
+  { seed: 'second-post', pinned: { base: 'indigo', patterns: { primary: 'asanoha' } } },
+]);
+```
+
+- **Order:** items are processed in order, and each look depends only on the items before it. Appending an item leaves existing looks unchanged.
+- **Pinning:** `pinned` fields override generated ones. A pinned look still counts as the previous look for the next item's colour rules.
+- **Seeds:** `seed` should be stable for the item, for example a slug.
+
+## Draw
+
+```js
+const { svg, anchors } = gen.draw(looks[0], 'poster', 420, 594);
+// svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 594" …>…</svg>'
+// anchors: { text: { x: 0, y: 368.28, w: 420, h: 225.72 } }
+```
+
+`draw(look, layout, width, height, options)` returns the SVG and the boxes of any regions the layout names with `anchor`. The options are:
+
+| option | type | effect |
+|---|---|---|
+| `id` | string | prefix for element ids, so two copies of the same drawing can share a page |
+| `content` | `{ role: url }` | an image shown in that role's cutout instead of its pattern |
+| `params` | object | values for `param()` in the layout |
+| `inner` | boolean | return the drawing without its `<svg>` wrapper |
+| `preserveAspectRatio` | string | set on the `<svg>` element |
+
+## Save a look
+
+A look is plain data. Store it, for example in a post's frontmatter, and pass it to `draw` later, or pin it in `compose`:
+
+```yaml
+base: indigo
+accents: [kinari, shu, sora]
+patterns: { primary: asanoha, secondary: tiles(diamond), trim: dots }
+shapes: { window: hexagon }
+variant: 412093
+```
+
+`gen.check(look)` throws if a saved look names a colour, recipe, shape or layout alternative that the generator doesn't have. `gen.vocabulary` lists the accepted names.

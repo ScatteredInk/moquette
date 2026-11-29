@@ -38,7 +38,7 @@ export function cellsOf(opts: any, w: any, h: any): ({
 export function flows(node: any): any;
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
- * opts: { colours: role → hex, seed, id, params, recipes, shapes, minCell, clip }
+ * opts: `{ colours: role → hex, seed, id, params, recipes, shapes, minCell, clip }`
  */
 export function paint(pattern: any, cell: any, opts: any): string;
 export function ground(colour: any): import("./types.js").PatternNode;

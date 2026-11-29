@@ -7,8 +7,8 @@ export function rolesOf(layout: any, out?: {
     shapes: Set<any>;
 };
 /**
- * Draw a layout. env: { look, colours, pattern(role) → pattern node, paintOpts, params, content, idPrefix }
- * Returns { body, anchors }.
+ * Draw a layout. env: `{ look, colours, pattern(role) → pattern node, paintOpts, params, content, idPrefix }`
+ * Returns `{ body, anchors }`.
  */
 export function renderLayout(layout: any, w: any, h: any, env: any): {
     body: any;

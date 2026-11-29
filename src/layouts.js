@@ -27,22 +27,22 @@ export const solid = (colour, opts = {}) => ({ l: 'solid', colour, ...opts });
  */
 export const over = (...kids) => ({ l: 'over', kids });
 /**
- * a stripe along one side: { side: 'left'|'right'|'top'|'bottom', size, colour, when }
+ * a stripe along one side: `{ side: 'left'|'right'|'top'|'bottom', size, colour, when }`
  * @returns {import('./types.js').LayoutNode}
  */
 export const edge = (opts) => ({ l: 'edge', ...opts });
 /**
- * a region outlined by a shape: { shape | shapeRole, at, size, outline, width }, filled by a role's pattern or by content
+ * a region outlined by a shape: `{ shape | shapeRole, at, size, outline, width }`, filled by a role's pattern or by content
  * @returns {import('./types.js').LayoutNode}
  */
 export const cutout = (opts, kid) => ({ l: 'cutout', ...opts, kid });
 /**
- * a run of panels across the long axis: { roles, count: { minWidth: n, … }, jitter, rules }
+ * a run of panels across the long axis: `{ roles, count: { minWidth: n, … }, jitter, rules }`
  * @returns {import('./types.js').LayoutNode}
  */
 export const panels = (opts) => ({ l: 'panels', ...opts });
 /**
- * strips round all four sides: { t, role, join: 'mitre'|'butt'|'corner', corner } — a larger border shows more of the same pattern
+ * strips round all four sides: `{ t, role, join: 'mitre'|'butt'|'corner', corner }` — a larger border shows more of the same pattern
  * @returns {import('./types.js').LayoutNode}
  */
 export const border = (opts) => ({ l: 'border', ...opts });
@@ -66,8 +66,8 @@ export function rolesOf(layout, out = { patterns: new Set(), shapes: new Set() }
 }
 
 /**
- * Draw a layout. env: { look, colours, pattern(role) → pattern node, paintOpts, params, content, idPrefix }
- * Returns { body, anchors }.
+ * Draw a layout. env: `{ look, colours, pattern(role) → pattern node, paintOpts, params, content, idPrefix }`
+ * Returns `{ body, anchors }`.
  */
 export function renderLayout(layout, w, h, env) {
   let n = 0;

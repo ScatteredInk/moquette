@@ -1,0 +1,47 @@
+# Looks and determinism
+
+## Format
+
+```ts
+interface Look {
+  base: string;                      // colour name
+  accents: string[];                 // colour names, roles a, b, c …
+  patterns: Record<string, string>;  // pattern role → recipe ("dots", "tiles(triangle)")
+  shapes?: Record<string, string>;   // cutout shape role → shape
+  layouts?: Record<string, string>;  // layout → alternative, for layouts with alternatives
+  variant: number;                   // integer seed for every other number
+  contrast?: string;                 // pinned contrast colour
+}
+```
+
+Every field is a name or an integer, so a look can be stored as JSON or YAML and drawn again. `gen.check(look)` throws if the look names anything the generator doesn't have.
+
+## What determines the output
+
+`draw(look, layout, w, h)` depends only on:
+
+- the look;
+- the generator's palette, recipes, shapes and layouts;
+- the layout name and size;
+- the `id` and `params` options.
+
+The output doesn't depend on the JavaScript engine, the time, or what else has been drawn. Four things make this hold:
+
+- **Seeded randomness:** a 32-bit seed (FNV-1a) feeds a mulberry32 generator. The seed for each random value is built from the look's `variant`, the role, the node's path in the pattern, the cell's index and the option name. Changing one part of a pattern therefore doesn't change random values elsewhere.
+- **Rounding:** coordinates are rounded to two decimal places, so tiny floating-point differences between engines don't change the output.
+- **Exact rotations:** right-angle rotations use exact values, not `Math.cos`.
+- **Ordering:** no sorting depends on engine behaviour. Shuffles use Fisher-Yates with the seeded generator.
+
+The test suite pins an SVG hash for every recipe at four sizes, and a snapshot of composed looks. It runs under Node, Bun and Deno, and all three must produce the same hashes.
+
+## Stability of a sequence
+
+`compose(items)` processes items in order. The look for item `n` depends only on items `0…n`, so:
+
+- appending an item never changes earlier looks;
+- changing or pinning item `n` can change looks after `n`, because each look avoids the colours of the one before it;
+- to keep a look fixed whatever happens to earlier items, pin all of its fields.
+
+## Changes between versions
+
+A change to a recipe, a layout or the drawing code changes the output for existing looks. Saved looks store names, not geometry, so they stay valid; they just draw differently. The recipe snapshot test fails on any such change, and `npm run snapshot` records an intended one.

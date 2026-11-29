@@ -1,5 +1,5 @@
 /**
- * Resolve a value in a context: { seed, key, pkey, idx, params }.
+ * Resolve a value in a context: `{ seed, key, pkey, idx, params }`.
  * key identifies the cell (path plus index), pkey the node regardless of cell (for once()).
  */
 export function resolve(v: any, ctx: any, name: any): any;

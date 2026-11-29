@@ -24,7 +24,11 @@
     "test:engines": "node --test test/*.test.js && bun test && deno test --allow-read --allow-write --allow-env --allow-run test/",
     "snapshot": "node test/recipes-render.js --refresh",
     "gallery": "node examples/review.mjs",
-    "types": "tsc -p tsconfig.json"
+    "types": "tsc -p tsconfig.json",
+    "docs:api": "typedoc",
+    "docs:dev": "typedoc && vitepress dev docs",
+    "docs:build": "typedoc && vitepress build docs",
+    "docs:preview": "vitepress preview docs"
   },
   "engines": {
     "node": ">=20"
@@ -35,6 +39,7 @@
     "cover-composer": "bin/cover-composer.js"
   },
   "devDependencies": {
+    "shiki": "2.5.0",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
     "typedoc-vitepress-theme": "1.1.4",

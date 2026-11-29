@@ -67,7 +67,7 @@ const INDEX = {
 const isValue = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && typeof v.$ === 'string';
 
 /**
- * Resolve a value in a context: { seed, key, pkey, idx, params }.
+ * Resolve a value in a context: `{ seed, key, pkey, idx, params }`.
  * key identifies the cell (path plus index), pkey the node regardless of cell (for once()).
  */
 export function resolve(v, ctx, name) {
