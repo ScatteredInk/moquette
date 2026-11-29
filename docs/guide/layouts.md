@@ -64,6 +64,8 @@ gen.draw(look, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
 | `font` | the first font | name in `config.fonts` |
 | `size` | `.5` | cap height, as a fraction of the region's height (less padding) |
 | `colour` | `'ink'` | colour role |
+| `on` | none | a colour role the text sits on. The text takes `colour` or `light`, whichever contrasts more with it |
+| `light` | `'paper'` if the palette fixes one, else `'base'` | the light alternative for `on` |
 | `align` | `'left'` | `'left'`, `'centre'` or `'right'` |
 | `valign` | `'top'` | `'top'`, `'middle'` or `'bottom'` |
 | `case` | `'none'` | `'upper'` converts to capitals |

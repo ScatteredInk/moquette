@@ -10,4 +10,5 @@ export function range(lo: number, hi: number): import("./types.js").ValueNode;
 export function step(from: number | import("./types.js").ValueNode, by: number, axis?: "i" | "j" | "k" | "d"): import("./types.js").ValueNode;
 export function chance(p: number): import("./types.js").ValueNode;
 export function once(value: any, key?: string): import("./types.js").ValueNode;
+export function shared(value: any, key: string): import("./types.js").ValueNode;
 export function param(name: string, otherwise?: any): import("./types.js").ValueNode;

@@ -5,6 +5,7 @@
 import { resolve } from './values.js';
 import { paint, fit } from './patterns.js';
 import { mul, translate, scale, rotate, round, pathData, shapeCommands } from './geometry.js';
+import { contrast } from './util.js';
 
 /**
  * cut the region along x or y; parts are [size, kid], size a fraction (or value) of the length, '*' for the rest
@@ -53,7 +54,7 @@ export const border = (opts) => ({ l: 'border', ...opts });
 export const anchor = (name) => ({ l: 'anchor', anchor: name });
 /**
  * Text from `draw(…, { text: { [field]: '…' } })`, set in one of the generator's fonts and drawn as outlines:
- * `{ field, font, size, colour, align, valign, case, tracking, leading, lines, fit, pad, rotate }`
+ * `{ field, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour role), the text takes `colour` or `light`, whichever contrasts more with it
  * @returns {import('./types.js').LayoutNode}
  */
 export const text = (opts) => ({ l: 'text', ...opts });
@@ -241,7 +242,14 @@ export function renderLayout(layout, w, h, env) {
       d += pathData(commands, mul(frame, translate(dx, base)));
       base += lineH;
     }
-    return d ? `<path d="${d}" fill="${colour(v('colour', 'ink'))}"/>` : '';
+    return d ? `<path d="${d}" fill="${textColour(v)}"/>` : '';
+  }
+  /** `colour`, or with `on`, whichever of `colour` and `light` reads better on that role's colour */
+  function textColour(v) {
+    const dark = colour(v('colour', 'ink')), on = v('on');
+    if (!on) return dark;
+    const light = colour(v('light', env.colours.paper ? 'paper' : 'base'));
+    return contrast(light, colour(on)) > contrast(dark, colour(on)) ? light : dark;
   }
 
   return { body: go(layout, 0, 0, w, h, 'L'), anchors };

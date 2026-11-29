@@ -5,8 +5,8 @@ import { loadExample, fluid, lib } from './render.js';
 const look = (base, accents, primary, sleeve, variant) => ({ base, accents, patterns: { primary, secondary: 'grille', grooves: 'grooves' }, layouts: { sleeve }, variant });
 export const RECORDS = [
   ['Second Shift', 'Clarice Odom', look('pink', ['teal', 'brick', 'chocolate'], 'wave', 'right', 377890)],
-  ['For Auntie Lorna', 'Winston Abara Quintet', look('burnt', ['denim', 'chocolate', 'pink'], 'petals', 'right', 922094)],
   ['Telephone Exchange', 'Bev Lowery & Co.', look('plum', ['sky', 'tan', 'burnt'], 'rainbow', 'right', 446444)],
+  ['For Auntie Lorna', 'Winston Abara Quintet', look('burnt', ['denim', 'chocolate', 'pink'], 'petals', 'right', 922094)],
   ['Low Tide at Margate', 'Gerald Pike Trio', look('cream', ['forest', 'denim', 'pink'], 'arches', 'left', 844601)],
 ];
 export const BOOKS = [['The Paper Garden', 'Ana Moreno'], ['Notes on Weaving', 'Ruth Okafor'], ['Small Hours', 'Jonas Lindqvist'], ['The Lighthouse Year', 'Mei Sato']];

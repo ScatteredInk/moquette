@@ -14,7 +14,7 @@ const tab = ref('records')
 <header class="masthead">
   <h1 class="sr-only">moquette</h1>
   <div class="mark" v-html="data.mark"></div>
-  <p class="tagline">Endless patterns. One consistent look. For whatever you need to make.</p>
+  <p class="tagline">One look. Endless patterns. For whatever you're making.</p>
 </header>
 
 <p class="lede">You want things to look good, and you want them to look consistent: whether you're putting out a series of rare groove bootlegs, publishing neglected authors, or sharing links on your socials.</p>

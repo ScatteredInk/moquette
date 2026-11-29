@@ -80,12 +80,14 @@ const short = (c) => Math.min(c.w, c.h);
 const centreOf = (c) => c.c || [c.w / 2, c.h / 2];
 const sub = (cell, x, y, w, h) => ({ w, h, m: mul(cell.m, translate(x, y)) });
 const boxPath = (cell) => pathData(polygonPath([0, 0], [cell.w, 0], [cell.w, cell.h], [0, cell.h]), cell.m);
-const child = (ctx, suffix, idx) => ({
-  ...ctx, idx,
-  key: `${ctx.key}/${suffix}${idx.i ?? ''},${idx.j ?? ''},${idx.k ?? ''},${idx.p ?? ''}`,
-  pkey: `${ctx.pkey}/${suffix}`,
-});
+const child = (ctx, suffix, idx) => {
+  const key = `${ctx.key}/${suffix}${idx.i ?? ''},${idx.j ?? ''},${idx.k ?? ''},${idx.p ?? ''}`;
+  return { ...ctx, idx, key, ckey: key, pkey: `${ctx.pkey}/${suffix}` };   // ckey: the cell, for shared()
+};
 const nested = (ctx, suffix) => ({ ...ctx, key: ctx.key + suffix, pkey: ctx.pkey + suffix });
+
+/** a cell enlarged by `px` page pixels on every side */
+const grow = (c, px) => { const g = px / scaleOf(c.m); return { ...c, w: c.w + 2 * g, h: c.h + 2 * g, m: mul(c.m, translate(-g, -g)) }; };
 
 /** a cell for a rectangle on the page */
 export const region = (x, y, w, h) => ({ w, h, m: translate(x, y) });
@@ -249,7 +251,8 @@ function draw(node, cell, ctx) {
         if (!near(c, ctx.view, reach)) continue;   // a cell too far outside the region to show; nested lattices and recursion stop there
         const kc = child(inner, 'g', idx);
         // clip: true keeps each cell's drawing inside its own box (used when a strip tiles a pattern that doesn't repeat)
-        const clipped = (out, box, cid) => (node.clip ? `<clipPath id="${cid}"><path d="${boxPath(box)}"/></clipPath><g clip-path="url(#${cid})">${out}</g>` : out);
+        // the clip box is a quarter pixel larger all round, so neighbouring cells overlap and leave no antialiased seam
+        const clipped = (out, box, cid) => (node.clip ? `<clipPath id="${cid}"><path d="${boxPath(grow(box, .25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>` : out);
         const fresh = () => `${ctx.ids.prefix}-k${(ctx.ids.n++).toString(36)}`;
         if (!reuse) {
           const out = drawCell(c, kc, idx);

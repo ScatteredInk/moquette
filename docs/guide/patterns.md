@@ -44,12 +44,13 @@ Every setting accepts a constant or a value node:
 | value | result |
 |---|---|
 | `cycle(v1, v2, …)` | the values in turn, by the cell's index along the repetition (`i`) |
-| `cycleBy(index, v1, …)` | the same by another index: `'j'` (row), `'k'` (copy number), `'d'` (recursion depth), `'p'` (triangle parity), `'i+j'` (checkerboard parity) |
+| `cycleBy(index, v1, …)` | the same by another index: `'j'` (row), `'k'` (copy number), `'d'` (depth: `subdivide`'s, or the level of `ref` recursion), `'p'` (triangle parity), `'i+j'` (checkerboard parity) |
 | `pick(v1, v2, …)` | a seeded random choice per cell |
 | `range(lo, hi)` | a seeded random number in `[lo, hi)` per cell |
 | `chance(p)` | `true` with probability `p`, per cell |
 | `step(from, by, index)` | `from + by × index`, which grows without bound |
 | `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision |
+| `shared(value, key)` | decided once per lattice cell: every node in the same cell that uses the same `key` gets the same value, e.g. one corner for two ring systems |
 | `param(name, otherwise)` | a value from `draw(…, { params })`, or `otherwise` |
 
 Value nodes nest: `cycleBy('k', true, once(chance(.6)))`.
@@ -182,7 +183,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 ## Recursion
 
 - `subdivide({ ratio, depth, min, stop, rule, ruleColour }, leaf)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `leaf` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut. Inside `leaf`, `d` is the depth and `i` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
-- `ref(name, { depth, else })` draws the named recipe in the current cell. A recipe that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn.
+- `ref(name, { depth, else })` draws the named recipe in the current cell. A recipe that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, the index `d` is the level of recursion (1 for the first `ref`), so `cycleBy('d', …)` varies colours or sizes by level.
 
 <div class="example">
 
@@ -202,7 +203,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 `fit(pattern, w, h)` adapts a pattern to a long region; layouts apply it to every region they fill.
 
-- **More than 3:1:** a pattern that contains no repetition (such as `disc`, `target` or `split`) is tiled in square cells, each clipped to its square.
+- **More than 3:1:** a pattern that contains no repetition (such as `disc`, `target` or `split`) is tiled in square cells, each clipped to its square. Clipped cells overlap by half a pixel, so no seam shows between them.
 - **More than 5:1:** the outermost lattice is drawn one cell deep across the strip's thickness.
 
 <div class="example">

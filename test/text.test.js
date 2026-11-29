@@ -93,3 +93,11 @@ test('a font whose substitutions opentype.js cannot apply is set one character a
     assert.equal(f.layout('AV', 100).advance, font.layout('AV', 100).advance);
   } finally { opentype.Font.prototype.stringToGlyphs = original; }
 });
+
+test('text with `on` takes the dark or light colour that reads better on that role', () => {
+  const g = (bg) => createGenerator({ palette: { colours: { a: '#111111', b: '#222222', c: '#eeeeee', d: '#dddddd', e: '#777777', f: bg }, ink: '#000000', fixed: { paper: '#ffffff', strip: bg } },
+    patterns: ['dots'], fonts: { f: font }, layouts: { l: over(solid('strip'), text({ field: 't', on: 'strip' })) } });
+  const fill = (bg) => { const gen = g(bg); const [L] = gen.compose([{ seed: 'x' }]); return gen.draw(L, 'l', 300, 100, { text: { t: 'Hello' } }).svg.match(/<path d="[^"]+" fill="(#[0-9a-f]+)"\/>(?!.*<path)/)[1]; };
+  assert.equal(fill('#1a1a40'), '#ffffff');
+  assert.equal(fill('#f2e6a0'), '#000000');
+});

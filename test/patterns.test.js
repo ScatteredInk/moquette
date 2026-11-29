@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cycle, cycleBy, pick, range, chance, once, param } from '../src/values.js';
+import { cycle, cycleBy, pick, range, chance, once, shared, param } from '../src/values.js';
 import { hankin, star, checkShape, apply } from '../src/geometry.js';
 import { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref, paint, region, cellsOf, fit, flows } from '../src/patterns.js';
 
@@ -224,4 +224,31 @@ test('blocks of one colour inside subdivide close their seams; other grounds car
   const svg = paint(subdivide({ depth: 2 }, ground('a')), region(0, 0, 120, 120), { colours, seed: 's', id: 'x' });
   assert.match(svg, /fill="[^"]+" stroke="[^"]+" stroke-width="\.5"/);
   assert.doesNotMatch(paint(ground('a'), region(0, 0, 120, 120), { colours, seed: 's', id: 'x' }), /stroke=/);
+});
+
+test('shared gives every node in a cell the same draw for one key', () => {
+  // a square and a circle of the same size share their leftmost x; with independent picks they often wouldn't
+  const pair = (key2) => repeat({ lattice: 'square', across: 3 }, layers(
+    shape('square', { size: shared(pick(.2, .4, .6, .8), 'sz'), colour: 'a' }),
+    shape('circle', { size: shared(pick(.2, .4, .6, .8), key2), colour: 'b' })));
+  const lefts = (svg, hex) => [...svg.matchAll(new RegExp(`<path d="M(-?[\\d.]+) [^"]*" fill="${hex}"`, 'g'))].map((m) => Number(m[1]));
+  const same = draw(pair('sz'), 120, 120, { minCell: 1 });
+  assert.deepEqual(lefts(same, colours.a), lefts(same, colours.b));
+  const apart = draw(pair('other'), 120, 120, { minCell: 1 });
+  assert.notDeepEqual(lefts(apart, colours.a), lefts(apart, colours.b));
+  // the draw differs from cell to cell
+  assert.ok(new Set(lefts(same, colours.a).map((x, i, all) => (i ? x - all[i - 1] : 0))).size > 1);
+});
+
+test('cycleBy("d") counts the depth of ref recursion', () => {
+  const recipes = { nest: layers(ground(cycleBy('d', 'a', 'b', 'c')), repeat({ lattice: 'square', across: 2 }, ref('nest', { depth: 3, when: cycleBy('i+j', true, false) }))) };
+  const svg = paint(ref('nest', { depth: 3 }), region(0, 0, 120, 120), { colours, seed: 's', id: 'x', recipes });
+  for (const hex of [colours.a, colours.b, colours.c]) assert.match(svg, new RegExp(`fill="${hex}"`));
+});
+
+test('clipped lattice cells overlap by a fraction of a pixel, so no seam shows between them', () => {
+  const svg = draw(repeat({ lattice: 'square', across: 2, clip: true }, ground('a')), 100, 100);
+  const boxes = [...svg.matchAll(/<clipPath id="[^"]+-k[^"]*"><path d="M(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.ok(boxes.length >= 4);
+  assert.ok(boxes.some(([x, y]) => x < 0 && y < 0), 'the first cell starts a little before the region');
 });

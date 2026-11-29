@@ -1,7 +1,7 @@
 {
   "name": "moquette",
   "version": "0.1.0",
-  "description": "Endless patterns, one consistent look: deterministic SVG artwork for every item on a site, in your own style.",
+  "description": "One look, endless patterns: deterministic SVG artwork for every item on a site, in your own style.",
   "type": "module",
   "exports": {
     ".": {
