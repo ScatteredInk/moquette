@@ -1,4 +1,4 @@
-# cover-composer
+# moquette
 
 A deterministic SVG generator for consistent graphics across several layouts.
 
@@ -13,7 +13,7 @@ A generator is built from a palette plus a selection of shapes, patterns and lay
 ## Usage
 
 ```js
-import { createGenerator, split, fill, solid, over, cutout, border } from 'cover-composer';
+import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
 
 const gen = createGenerator({
   palette: {
@@ -54,15 +54,15 @@ variant: 412093
 ## CLI
 
 ```sh
-npx cover-composer init                                    # writes cover-composer.json
-npx cover-composer vocabulary cover-composer.json
-npx cover-composer compose cover-composer.json first-post second-post > looks.json
-npx cover-composer draw cover-composer.json --seed first-post --layout card -o card.svg
-npx cover-composer render cover-composer.json --items posts.json -o covers/
-npx cover-composer gallery cover-composer.json -o gallery.html
+npx moquette init                                    # writes moquette.json
+npx moquette vocabulary moquette.json
+npx moquette compose moquette.json first-post second-post > looks.json
+npx moquette draw moquette.json --seed first-post --layout card -o card.svg
+npx moquette render moquette.json --items posts.json -o covers/
+npx moquette gallery moquette.json -o gallery.html
 ```
 
-A config file contains the object passed to `createGenerator`, as JSON or as the default export of a JS module. It may also contain `sizes: { <layout>: [width, height] }`, which the CLI uses when `--size` is omitted. `examples/indigo.json` and `examples/geometric.json` are complete configs. `cover-composer <command> --help` lists each command's options.
+A config file contains the object passed to `createGenerator`, as JSON or as the default export of a JS module. It may also contain `sizes: { <layout>: [width, height] }`, which the CLI uses when `--size` is omitted. `examples/indigo.json` and `examples/geometric.json` are complete configs. `moquette <command> --help` lists each command's options.
 
 ## Terms
 
@@ -99,7 +99,7 @@ npm run gallery          # writes examples/out/review.html
 - `examples/alternatives/`: two generators drawn across nine layouts.
 - `examples/tapes/`: the side-projects site's covers as a generator, with an adapter for the site's current API and `migrate.js` for converting its saved covers.
 
-The previous generator is exported as `cover-composer/legacy` until the site migrates.
+The previous generator is exported as `moquette/legacy` until the site migrates.
 
 ## Licence
 

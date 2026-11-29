@@ -6,12 +6,15 @@ const apiSidebar = existsSync(new URL('../reference/api/typedoc-sidebar.json', i
   : [];
 
 export default defineConfig({
-  title: 'cover-composer',
-  description: 'Deterministic SVG generator for consistent graphics across several layouts.',
+  title: 'moquette',
+  description: 'Endless patterns. One consistent look. For whatever you need to make.',
   base: process.env.DOCS_BASE || '/cover-composer/',
   cleanUrls: false,
   lastUpdated: false,
+  appearance: false,
   themeConfig: {
+    logo: '/logo.svg',
+    siteTitle: false,
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Reference', link: '/reference/recipes' },

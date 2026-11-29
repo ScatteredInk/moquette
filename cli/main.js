@@ -10,12 +10,12 @@ import { compact } from './json.js';
 import { galleryPage } from './gallery.js';
 
 const HELP = {
-  main: `cover-composer: one consistent style across many layouts, as SVG.
+  main: `moquette: one consistent style across many layouts, as SVG.
 
-Usage: cover-composer <command> [options]
+Usage: moquette <command> [options]
 
 Commands:
-  init [file]                 write a starter generator config to edit (default cover-composer.json)
+  init [file]                 write a starter generator config to edit (default moquette.json)
   vocabulary <config>         list the generator's colours, patterns, shapes, outlines, layouts and roles
   compose <config> [seed…]    compose looks for items and print them as JSON
   draw <config>               draw one look into one layout as SVG
@@ -25,20 +25,20 @@ Commands:
 A config is a JSON file (or a JS module exporting one) with palette, patterns, shapes, outlines, layouts,
 and optionally sizes: { layout: [width, height] }.
 
-Run cover-composer <command> --help for a command's options.`,
-  init: `Usage: cover-composer init [file] [--force]
+Run moquette <command> --help for a command's options.`,
+  init: `Usage: moquette init [file] [--force]
 
 Writes a starter generator config: a palette, some patterns and shapes, and four layouts with sizes.
   --force   overwrite the file if it exists`,
-  vocabulary: `Usage: cover-composer vocabulary <config> [--json]
+  vocabulary: `Usage: moquette vocabulary <config> [--json]
 
 Lists what the generator can use: colours, patterns, shapes, outlines, layouts and roles.
   --json    print as JSON`,
-  compose: `Usage: cover-composer compose <config> [seed…] [--items file.json | --items -]
+  compose: `Usage: moquette compose <config> [seed…] [--items file.json | --items -]
 
 Composes looks, oldest first, and prints them as a JSON array. Items are seeds given as arguments, or a JSON file
 (or stdin with -) holding an array of seeds or of { "seed": …, "pinned": { … } }.`,
-  draw: `Usage: cover-composer draw <config> --layout <name> (--look <file|json|-> | --seed <seed>) [options]
+  draw: `Usage: moquette draw <config> --layout <name> (--look <file|json|-> | --seed <seed>) [options]
 
 Draws one look into one layout and prints the SVG (or writes it with -o).
   --layout <name>        the layout to draw
@@ -49,13 +49,13 @@ Draws one look into one layout and prints the SVG (or writes it with -o).
   --param <name=value>   a value for param() in the layout; repeatable
   --id <prefix>          id prefix, to keep two copies on one page apart
   -o, --out <file>       write to a file instead of stdout`,
-  render: `Usage: cover-composer render <config> (--items <file|-> | seed…) -o <folder> [--layouts a,b]
+  render: `Usage: moquette render <config> (--items <file|-> | seed…) -o <folder> [--layouts a,b]
 
 Composes the items, then writes <seed>-<layout>.svg for every item and layout, plus looks.json.
   --items <file|->     items as in compose
   --layouts <a,b>      only these layouts (default: all with a size)
   -o, --out <folder>   where to write`,
-  gallery: `Usage: cover-composer gallery <config> [--items <file|-> | seed…] [--count n] [-o page.html]
+  gallery: `Usage: moquette gallery <config> [--items <file|-> | seed…] [--count n] [-o page.html]
 
 Writes an HTML page with every look drawn into every layout that has a size, one row per look.
   --items <file|->   items as in compose (default: n generated seeds)
@@ -142,10 +142,10 @@ function write(io, out, text) {
 const COMMANDS = {
   async init(args, io) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { force: { type: 'boolean' } } });
-    const file = positionals[0] || 'cover-composer.json', path = resolvePath(io.cwd, file);
+    const file = positionals[0] || 'moquette.json', path = resolvePath(io.cwd, file);
     if (existsSync(path) && !values.force) throw new UsageError(`${file} already exists; pass --force to overwrite it`);
     writeFileSync(path, compact(JSON.parse(JSON.stringify(starter()))) + '\n');
-    io.stdout.write(`wrote ${file}\nnext: cover-composer gallery ${file} -o gallery.html\n`);
+    io.stdout.write(`wrote ${file}\nnext: moquette gallery ${file} -o gallery.html\n`);
   },
   async vocabulary(args, io) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { json: { type: 'boolean' } } });
@@ -235,7 +235,7 @@ export async function main(argv, io) {
     return 0;
   } catch (e) {
     const usage = e instanceof UsageError || e.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION' || e.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' || e.code === 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL';
-    io.stderr.write(`cover-composer ${command}: ${e.message}\n${usage ? `\n${HELP[command]}\n` : ''}`);
+    io.stderr.write(`moquette ${command}: ${e.message}\n${usage ? `\n${HELP[command]}\n` : ''}`);
     return 1;
   }
 }

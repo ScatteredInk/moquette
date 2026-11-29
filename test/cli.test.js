@@ -22,7 +22,7 @@ async function cli(args, { cwd = mkdtempSync(join(tmpdir(), 'cc-')), stdin = '' 
 test('init writes a starter config that the other commands accept, and will not overwrite it', async () => {
   const a = await cli(['init']);
   assert.equal(a.code, 0);
-  const file = join(a.cwd, 'cover-composer.json');
+  const file = join(a.cwd, 'moquette.json');
   assert.ok(createGenerator(JSON.parse(readFileSync(file, 'utf8'))).vocabulary.layouts.length >= 4);
   const again = await cli(['init'], { cwd: a.cwd });
   assert.equal(again.code, 1);
@@ -104,13 +104,13 @@ test('mistakes give a readable message and exit code 1', async () => {
 });
 
 test('help is there for the CLI and each command', async () => {
-  assert.match((await cli(['--help'])).out, /^Usage: cover-composer <command>/m);
-  for (const c of ['init', 'vocabulary', 'compose', 'draw', 'render', 'gallery']) assert.match((await cli([c, '--help'])).out, new RegExp(`Usage: cover-composer ${c}`));
+  assert.match((await cli(['--help'])).out, /^Usage: moquette <command>/m);
+  for (const c of ['init', 'vocabulary', 'compose', 'draw', 'render', 'gallery']) assert.match((await cli([c, '--help'])).out, new RegExp(`Usage: moquette ${c}`));
 });
 
 // the installed command itself: its shebang, its exit code, its output (Node only; other engines run the in-process tests above)
-test('the cover-composer executable runs', { skip: !!(globalThis.Bun || globalThis.Deno) }, () => {
-  const bin = new URL('../bin/cover-composer.js', import.meta.url).pathname;
+test('the moquette executable runs', { skip: !!(globalThis.Bun || globalThis.Deno) }, () => {
+  const bin = new URL('../bin/moquette.js', import.meta.url).pathname;
   const ok = spawnSync(bin, ['draw', EXAMPLE, '--seed', 's', '--layout', 'favicon'], { encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /^<svg /);

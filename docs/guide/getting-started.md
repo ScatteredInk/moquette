@@ -15,7 +15,7 @@ npm install github:ScatteredInk/cover-composer
 `createGenerator` takes a palette and the shapes, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(role)` names a pattern role, and every look assigns a recipe to each role.
 
 ```js
-import { createGenerator, split, fill, solid, over, cutout, border } from 'cover-composer';
+import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
 
 const gen = createGenerator({
   palette: {

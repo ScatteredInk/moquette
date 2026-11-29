@@ -1,0 +1,44 @@
+// The MOQUETTE wordmark, drawn by the library: each letter is built from the library's shapes on a 5-row grid, and filled
+// with the pattern of a composed look, so neighbouring letters always differ in colour and pattern.
+import { createGenerator, paint, region, recipe, RECIPES } from '../../src/index.js';
+import { RECIPE_SHAPES } from '../../src/recipes.js';
+import { pathData, shapeCommands, mul, translate, rotate, scale } from '../../src/geometry.js';
+
+// '#' square; quarter circles by the rounded corner (a top-left, b top-right, c bottom-right, d bottom-left);
+// half-square triangles by the filled corner (p top-left, q top-right, r bottom-right, s bottom-left); v a triangle pointing down
+const QUARTER = { a: 180, b: 270, c: 0, d: 90 }, HALF = { p: 0, q: 90, r: 180, s: 270 };
+const GLYPHS = {
+  M: ['##.##', '#qvp#', '#...#', '#...#', '#...#'],
+  O: ['a##b', '#..#', '#..#', '#..#', 'd##c'],
+  Q: ['a##b.', '#..#.', '#..#.', '#..#.', 'd####'],
+  U: ['#..#', '#..#', '#..#', '#..#', 'd##c'],
+  E: ['###', '#..', '##.', '#..', '###'],
+  T: ['###', '.#.', '.#.', '.#.', '.#.'],
+};
+
+const PALETTE = { colours: { red: '#d7261e', blue: '#1f4e9c', yellow: '#f5c518', black: '#161616', teal: '#0fa3a3', pink: '#ff8fb1', orange: '#ff9f1c' }, loud: ['red', 'blue', 'yellow', 'orange'], ink: '#161616' };
+const PATTERNS = ['stripes', 'dots', 'checker', 'zigzag', 'seigaiha', 'herringbone', 'truchet', 'scales', 'bands', 'star-and-cross'];
+
+function glyphPath(rows, x0, u) {
+  let d = '';
+  rows.forEach((row, j) => [...row].forEach((ch, i) => {
+    if (ch === '.') return;
+    const [kind, rot] = ch === '#' ? ['square', 0] : ch === 'v' ? ['triangle', 180] : ch in HALF ? ['half', HALF[ch]] : ['quarter', QUARTER[ch]];
+    d += pathData(shapeCommands(kind), mul(translate(x0 + (i + .5) * u, (j + .5) * u), mul(rotate(rot), scale(u * 1.002))));
+  }));
+  return d;
+}
+
+/** the wordmark as an SVG string; `id` keeps two copies on one page apart */
+export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette', id = 'wm' } = {}) {
+  const gen = createGenerator({ palette: PALETTE, patterns: PATTERNS, layouts: { letter: { l: 'fill', role: 'letter' } } });
+  const looks = gen.compose([...word].map((ch, i) => ({ seed: `${seed}-${i}-${ch}` })));
+  let x = 0, body = '';
+  [...word].forEach((ch, i) => {
+    const rows = GLYPHS[ch], w = rows[0].length * u, h = rows.length * u, look = looks[i];
+    const colours = { base: gen.hex(look.base), a: gen.hex(look.accents[0]), b: gen.hex(look.accents[1]), c: gen.hex(look.accents[2]), ink: PALETTE.ink, contrast: gen.hex(look.accents[0]) };
+    body += paint(recipe(look.patterns.letter), region(x, 0, w, h), { colours, seed: String(look.variant), id: `${id}-${i}`, clip: glyphPath(rows, x, u), recipes: RECIPES, shapes: RECIPE_SHAPES });
+    x += w + gap * u;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x - gap * u} ${5 * u}" role="img" aria-label="${word.toLowerCase()}">${body}</svg>`;
+}

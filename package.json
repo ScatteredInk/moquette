@@ -1,7 +1,7 @@
 {
-  "name": "cover-composer",
+  "name": "moquette",
   "version": "0.1.0",
-  "description": "Seeded, deterministic SVG covers from a palette you supply.",
+  "description": "Endless patterns, one consistent look: deterministic SVG artwork for every item on a site, in your own style.",
   "type": "module",
   "exports": {
     ".": {
@@ -26,8 +26,8 @@
     "gallery": "node examples/review.mjs",
     "types": "tsc -p tsconfig.json",
     "docs:api": "typedoc",
-    "docs:dev": "typedoc && vitepress dev docs",
-    "docs:build": "typedoc && vitepress build docs",
+    "docs:dev": "node docs/.vitepress/make-logo.mjs && typedoc && vitepress dev docs",
+    "docs:build": "node docs/.vitepress/make-logo.mjs && typedoc && vitepress build docs",
     "docs:preview": "npm run docs:build && vitepress preview docs"
   },
   "engines": {
@@ -36,7 +36,7 @@
   "license": "MIT",
   "private": true,
   "bin": {
-    "cover-composer": "bin/cover-composer.js"
+    "moquette": "bin/moquette.js"
   },
   "devDependencies": {
     "shiki": "2.5.0",
