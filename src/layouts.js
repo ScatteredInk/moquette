@@ -20,7 +20,7 @@ export const edge = (opts) => ({ l: 'edge', ...opts });
 export const cutout = (opts, kid) => ({ l: 'cutout', ...opts, kid });
 /** a run of panels across the long axis: { roles, count: { minWidth: n, … }, jitter, rules } */
 export const panels = (opts) => ({ l: 'panels', ...opts });
-/** strips round all four sides: { t, role, corner } — each strip starts from the top-right corner, so a larger border shows more of the same pattern */
+/** strips round all four sides: { t, role, join: 'mitre'|'butt'|'corner', corner } — a larger border shows more of the same pattern */
 export const border = (opts) => ({ l: 'border', ...opts });
 /** an empty region that only reports its box */
 export const anchor = (name) => ({ l: 'anchor', anchor: name });
@@ -123,18 +123,27 @@ export function renderLayout(layout, w, h, env) {
         return s;
       }
       case 'border': {
-        const t = v('t', 14), pattern = fit(env.pattern(node.role), 1000, t);
-        // each strip in its own coordinates: x along the strip, y = 0 at the outer edge. Strips run between the corner pieces,
-        // each starting at the corner it leaves from (clockwise from the top-right), so a larger border shows more of the same pattern.
-        const strips = [[w - 2 * t, [-1, 0, 0, 1, x + w - t, y]], [h - 2 * t, [0, 1, -1, 0, x + w, y + t]], [w - 2 * t, [-1, 0, 0, -1, x + w - t, y + h]], [h - 2 * t, [0, 1, 1, 0, x, y + t]]];
+        const t = v('t', 14), pattern = fit(env.pattern(node.role), 1000, t), join = v('join', 'corner');
+        // Each strip is drawn in its own coordinates: x along the strip from the corner it leaves (clockwise from the top-right),
+        // y = 0 at the outer edge, so a larger border shows more of the same pattern. How the strips meet:
+        //   mitre  — full-length strips cut at 45° where they meet, like a picture frame
+        //   butt   — top and bottom run the full width; the sides stop at them
+        //   corner — strips run between corner squares: `corner` is a colour role, 'pattern' (one cell of the strip's pattern), or a pattern node
+        const full = [[w, [-1, 0, 0, 1, x + w, y]], [h, [0, 1, -1, 0, x + w, y]], [w, [-1, 0, 0, -1, x + w, y + h]], [h, [0, 1, 1, 0, x, y]]];
+        const between = [[w - 2 * t, [-1, 0, 0, 1, x + w - t, y]], [h - 2 * t, [0, 1, -1, 0, x + w, y + t]], [w - 2 * t, [-1, 0, 0, -1, x + w - t, y + h]], [h - 2 * t, [0, 1, 1, 0, x, y + t]]];
+        const strips = join === 'mitre' ? full : join === 'butt' ? [full[0], between[1], full[2], between[3]] : join === 'corner' ? between
+          : (() => { throw new Error(`"${join}" is not a border join; use mitre, butt or corner`); })();
+        const outline = (L) => (join === 'mitre' ? [['M', 0, 0], ['L', L, 0], ['L', L - t, t], ['L', t, t], ['Z']] : [['M', 0, 0], ['L', L, 0], ['L', L, t], ['L', 0, t], ['Z']]);
         let s = strips.map(([L, m]) => paint(pattern, { w: L, h: t, m }, {
-          ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${node.role}`, id: id(),
-          clip: pathData([['M', 0, 0], ['L', L, 0], ['L', L, t], ['L', 0, t], ['Z']], m),
+          ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${node.role}`, id: id(), clip: pathData(outline(L), m),
         })).join('');
-        const corner = node.corner;
-        for (const [cx, cy] of [[x, y], [x + w - t, y], [x, y + h - t], [x + w - t, y + h - t]]) {
-          s += corner ? paint(corner, { w: t, h: t, m: translate(cx, cy) }, { ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/corner`, id: id() })
-            : rect(cx, cy, t, t, env.colours.ink);
+        if (join === 'corner') {
+          const corner = node.corner ?? 'ink';
+          for (const [cx, cy] of [[x, y], [x + w - t, y], [x, y + h - t], [x + w - t, y + h - t]]) {
+            if (typeof corner === 'string' && corner !== 'pattern') s += rect(cx, cy, t, t, colour(corner));
+            else s += paint(corner === 'pattern' ? env.pattern(node.role) : corner, { w: t, h: t, m: translate(cx, cy) },
+              { ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${node.role}`, id: id() });
+          }
         }
         return s;
       }

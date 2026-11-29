@@ -156,3 +156,14 @@ test('a role can be limited to some of the patterns', () => {
   assert.throws(() => g.draw({ ...L, patterns: { ...L.patterns, trim: 'checker' } }, 'divider', 600, 16), /"checker" isn't one of the patterns allowed for "trim"/);
   assert.throws(() => createGenerator({ ...config, roles: { trim: ['plaid'] } }), /role "trim" lists "plaid"/);
 });
+
+test('a border\'s strips can meet mitred, butted or at corner squares', () => {
+  const ways = { mitre: border({ t: 14, role: 'trim', join: 'mitre' }), butt: border({ t: 14, role: 'trim', join: 'butt' }), stone: border({ t: 14, role: 'trim', corner: 'a' }), cell: border({ t: 14, role: 'trim', corner: 'pattern' }) };
+  const g = createGenerator({ ...config, layouts: { ...layouts, ...ways } });
+  const [L] = g.compose(items(1));
+  const svgs = Object.keys(ways).map((k) => g.draw(L, k, 300, 200).svg);
+  assert.equal(new Set(svgs).size, 4);
+  assert.match(svgs[0], /M300 0L0 0L14 14L286 14Z/);   // the top strip's clip is a trapezoid, cut at 45° at both ends
+  assert.match(svgs[2], new RegExp(`<rect x="0" y="0" width="14" height="14" fill="${palette.colours[L.accents[0]]}"`));
+  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ role: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a border join/);
+});
