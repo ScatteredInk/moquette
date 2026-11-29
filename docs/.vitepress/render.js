@@ -1,4 +1,5 @@
 // Build-time helpers for the docs: every picture in the site is drawn here by the library itself.
+import { readFileSync } from 'node:fs';
 import * as lib from '../../src/index.js';
 import { RECIPE_SHAPES } from '../../src/recipes.js';
 
@@ -31,3 +32,12 @@ export async function highlight(code, lang = 'js') {
   const html = await codeToHtml(code, { lang, themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: false });
   return `<div class="language-${lang} vp-adaptive-theme"><span class="lang">${lang}</span>${html.replace(/<pre class="shiki([^"]*)"[^>]*>/, '<pre class="shiki$1 vp-code" tabindex="0">')}</div>`;
 }
+
+/** an example config from examples/, with its font paths loaded */
+export function loadExample(name) {
+  const config = JSON.parse(readFileSync(new URL(`../../examples/${name}.json`, import.meta.url), 'utf8'));
+  for (const [k, path] of Object.entries(config.fonts || {})) config.fonts[k] = lib.loadFont(readFileSync(new URL(`../../examples/${path}`, import.meta.url)));
+  return config;
+}
+/** the raw JSON text of an example config */
+export const exampleSource = (name) => readFileSync(new URL(`../../examples/${name}.json`, import.meta.url), 'utf8');

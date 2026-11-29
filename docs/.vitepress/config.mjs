@@ -18,7 +18,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Reference', link: '/reference/recipes' },
-      { text: 'Examples', link: '/examples' },
+      { text: 'Examples', link: '/examples/records' },
     ],
     sidebar: [
       { text: 'Guide', items: [
@@ -35,8 +35,13 @@ export default defineConfig({
         { text: 'Shapes', link: '/reference/shapes' },
         { text: 'API', link: '/reference/api/', collapsed: true, items: apiSidebar },
       ] },
+      { text: 'Examples', items: [
+        { text: 'Records', link: '/examples/records' },
+        { text: 'Books', link: '/examples/books' },
+        { text: 'Social cards', link: '/examples/social' },
+        { text: 'More examples', link: '/examples/more' },
+      ] },
       { text: 'More', items: [
-        { text: 'Examples', link: '/examples' },
         { text: 'Design notes', link: '/design' },
       ] },
     ],

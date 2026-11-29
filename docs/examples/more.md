@@ -3,10 +3,10 @@ aside: false
 ---
 
 <script setup>
-import { data } from './examples.data.js'
+import { data } from './more.data.js'
 </script>
 
-# Examples
+# More examples
 
 ## Two generators
 

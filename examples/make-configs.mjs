@@ -63,11 +63,11 @@ out('press', {
     ),
     spine: split('y', [
       [.13, fill('primary')],
-      ['*', over(solid('paper'), text({ field: 'title', font: 'caslon', size: .5, lines: 1, rotate: 90, valign: 'middle', pad: .14, colour: 'ink' }))],
+      ['*', over(solid('paper'), text({ field: 'title', font: 'caslon', size: .46, lines: 1, rotate: 90, valign: 'middle', pad: .12, colour: 'ink' }))],
       [.1, fill('primary')],
     ], { rules: 2 }),
   },
-  sizes: { cover: [400, 600], spine: [44, 600] },
+  sizes: { cover: [400, 600], spine: [70, 600] },
 });
 
 out('social', {
