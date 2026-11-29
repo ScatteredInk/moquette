@@ -157,7 +157,7 @@ A layout divides a surface into regions. Each region is filled by a role (`fill(
 | `edge({side, size, colour})` | a stripe along one side |
 | `cutout({shape, at, size, outline}, kid)` | a region outlined by a shape. Content passed in for that region, such as an image, replaces its pattern |
 | `panels({count, roles, jitter})` | a run of panels; the count can depend on width |
-| `border({t, role})` | strips round all four sides with corner pieces. Each strip starts from one corner, so a larger border shows more of the same pattern |
+| `border({t, role, join})` | strips round all four sides. They meet mitred at 45° by default, or butted, or at corner squares (a colour, or a cell of the strip's pattern). Each strip starts from a corner, so a larger border shows more of the same pattern |
 | `anchor(name)` | name a box to return with the SVG, such as where text can go |
 
 Layout settings take the same values as patterns: `range`, `pick`, `param` and so on. They draw from the look's variant, so a look always gets the same proportions in the same layout.

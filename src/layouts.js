@@ -123,12 +123,12 @@ export function renderLayout(layout, w, h, env) {
         return s;
       }
       case 'border': {
-        const t = v('t', 14), pattern = fit(env.pattern(node.role), 1000, t), join = v('join', 'corner');
+        const t = v('t', 14), pattern = fit(env.pattern(node.role), 1000, t), join = v('join', node.corner !== undefined ? 'corner' : 'mitre');
         // Each strip is drawn in its own coordinates: x along the strip from the corner it leaves (clockwise from the top-right),
         // y = 0 at the outer edge, so a larger border shows more of the same pattern. How the strips meet:
-        //   mitre  — full-length strips cut at 45° where they meet, like a picture frame
+        //   mitre  — full-length strips cut at 45° where they meet, like a picture frame (the default)
         //   butt   — top and bottom run the full width; the sides stop at them
-        //   corner — strips run between corner squares: `corner` is a colour role, 'pattern' (one cell of the strip's pattern), or a pattern node
+        //   corner — strips run between corner squares (the default when `corner` is given): a colour role, 'pattern' (one cell of the strip's pattern), or a pattern node
         const full = [[w, [-1, 0, 0, 1, x + w, y]], [h, [0, 1, -1, 0, x + w, y]], [w, [-1, 0, 0, -1, x + w, y + h]], [h, [0, 1, 1, 0, x, y]]];
         const between = [[w - 2 * t, [-1, 0, 0, 1, x + w - t, y]], [h - 2 * t, [0, 1, -1, 0, x + w, y + t]], [w - 2 * t, [-1, 0, 0, -1, x + w - t, y + h]], [h - 2 * t, [0, 1, 1, 0, x, y + t]]];
         const strips = join === 'mitre' ? full : join === 'butt' ? [full[0], between[1], full[2], between[3]] : join === 'corner' ? between

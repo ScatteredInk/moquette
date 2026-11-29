@@ -1,7 +1,7 @@
 // The side-projects site's tapes, as one generator built with the library, plus an adapter that keeps the calls the site makes today.
 // Nothing here is part of the library: it is an example of a user's own layouts, and the copy the site will take at switch-over.
 
-import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, layers, ground, shape, range, pick, chance, once, param } from '../../src/index.js';
+import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, chance, once, param } from '../../src/index.js';
 
 const rules = once(chance(.5), 'rules');   // a look has rules on all its surfaces or none
 
@@ -14,7 +14,7 @@ export const LAYOUTS = {
     split('y', [[.3, fill('band')], ['*', solid('base')]], { rules }),
     cutout({ at: [.5, param('windowY', .332)], size: .68, outline: 'contrast', width: 7, anchor: 'window' }, fill('window'))),
   header: panels({ roles: ['band', 'top', 'window', 'bottom'], count: { 0: 2, 600: 3, 1000: 4 }, jitter: .14, rules: 6 }),
-  frame: border({ t: param('t', 14), role: 'top', corner: layers(ground('c'), shape('circle', { size: .6, colour: 'a' })) }),
+  frame: border({ t: param('t', 14), role: 'top' }),
   rule: fill('top'),
 };
 
