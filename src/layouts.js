@@ -4,7 +4,7 @@
 
 import { resolve } from './values.js';
 import { paint, fit } from './patterns.js';
-import { mul, translate, scale, round, pathData, shapeCommands } from './geometry.js';
+import { mul, translate, scale, rotate, round, pathData, shapeCommands } from './geometry.js';
 
 /**
  * cut the region along x or y; parts are [size, kid], size a fraction (or value) of the length, '*' for the rest
@@ -51,8 +51,19 @@ export const border = (opts) => ({ l: 'border', ...opts });
  * @returns {import('./types.js').LayoutNode}
  */
 export const anchor = (name) => ({ l: 'anchor', anchor: name });
+/**
+ * Text from `draw(…, { text: { [field]: '…' } })`, set in one of the generator's fonts and drawn as outlines:
+ * `{ field, font, size, colour, align, valign, case, tracking, leading, lines, fit, pad, rotate }`
+ * @returns {import('./types.js').LayoutNode}
+ */
+export const text = (opts) => ({ l: 'text', ...opts });
+/**
+ * A child region placed within this one, as fractions of its box: `{ at: [x, y], size: [w, h] }` (top-left corner and size)
+ * @returns {import('./types.js').LayoutNode}
+ */
+export const box = (opts, kid) => ({ l: 'box', ...opts, kid });
 
-const LAYOUT_NODES = ['split', 'fill', 'solid', 'over', 'edge', 'cutout', 'panels', 'border', 'anchor'];
+const LAYOUT_NODES = ['split', 'fill', 'solid', 'over', 'edge', 'cutout', 'panels', 'border', 'anchor', 'text', 'box'];
 
 /** every role a layout fills with a pattern, and every shape role its cutouts take from the look */
 export function rolesOf(layout, out = { patterns: new Set(), shapes: new Set() }) {
@@ -60,6 +71,7 @@ export function rolesOf(layout, out = { patterns: new Set(), shapes: new Set() }
   if (layout.l === 'fill' || layout.l === 'border') out.patterns.add(layout.role);
   if (layout.l === 'panels') for (const r of layout.roles) out.patterns.add(r);
   if (layout.l === 'cutout') { if (layout.kid) rolesOf(layout.kid, out); if (!layout.shape) out.shapes.add(layout.shapeRole || 'window'); }
+  if (layout.l === 'box' && layout.kid) rolesOf(layout.kid, out);
   for (const k of layout.kids || []) rolesOf(k, out);
   for (const p of layout.parts || []) rolesOf(p[1], out);
   return out;
@@ -86,6 +98,13 @@ export function renderLayout(layout, w, h, env) {
     if (node.anchor) anchors[node.anchor] = { x: round(x), y: round(y), w: round(w), h: round(h) };
     switch (node.l) {
       case 'anchor': return '';
+      case 'box': {
+        const at = node.at || [0, 0], size = node.size || [1, 1];
+        const bx = x + resolve(at[0], ctx, 'x') * w, by = y + resolve(at[1], ctx, 'y') * h, bw = resolve(size[0], ctx, 'w') * w, bh = resolve(size[1], ctx, 'h') * h;
+        if (node.anchor) anchors[node.anchor] = { x: round(bx), y: round(by), w: round(bw), h: round(bh) };
+        return node.kid ? go(node.kid, bx, by, bw, bh, `${path}/b`) : '';
+      }
+      case 'text': return setText(node, x, y, w, h, v);
       case 'solid': return rect(x, y, w, h, colour(v('colour')));
       case 'fill': return fillRole(node.role, x, y, w, h, path);
       case 'over': return node.kids.map((k, i) => go(k, x, y, w, h, `${path}+${i}`)).join('');
@@ -176,5 +195,54 @@ export function renderLayout(layout, w, h, env) {
       }
     }
   }
+  /** set a text node's field in its region: wrapped, fitted, aligned, and drawn as one path of outlines */
+  function setText(node, x, y, w, h, v) {
+    let str = env.text?.[node.field];
+    if (str == null || str === '') return '';
+    str = String(str);
+    if (v('case', 'none') === 'upper') str = str.toUpperCase();
+    const fontName = v('font') ?? Object.keys(env.fonts)[0];
+    const font = env.fonts[fontName];
+    if (!font) throw new Error(`"${fontName}" is not one of this generator's fonts${Object.keys(env.fonts).length ? `: ${Object.keys(env.fonts).join(', ')}` : ' (it has none)'}`);
+    const turn = v('rotate', 0);
+    if (![0, 90, 270].includes(turn)) throw new Error('text can be rotated by 0, 90 or 270 degrees');
+    const [W, H] = turn ? [h, w] : [w, h];
+    const pad = v('pad', 0) * Math.min(W, H), maxW = W - 2 * pad, maxH = H - 2 * pad;
+    const lines = v('lines', 3), leading = v('leading', 1.15), tracking = v('tracking', 0), fit = v('fit', 'shrink');
+    let cap = v('size', .5) * maxH;
+    const sizeFor = (capPx) => capPx * font.unitsPerEm / font.capHeight;
+    const wrap = (fs) => {
+      const out = [];
+      for (const word of str.split(/\s+/)) {
+        if (!out.length) { out.push(word); continue; }
+        const tryLine = `${out[out.length - 1]} ${word}`;
+        if (font.layout(tryLine, fs, { tracking }).advance > maxW) out.push(word); else out[out.length - 1] = tryLine;
+      }
+      return out;
+    };
+    let set;
+    for (let tries = 0; tries < 60; tries++) {
+      const fs = sizeFor(cap), rows = wrap(fs);
+      const widest = Math.max(...rows.map((r) => font.layout(r, fs, { tracking }).advance));
+      const height = cap + (rows.length - 1) * fs * leading;
+      set = { fs, rows, cap };
+      if (fit !== 'shrink' || (rows.length <= lines && widest <= maxW && height <= maxH + .01) || cap < 2) break;
+      cap *= .94;
+    }
+    const { fs, rows } = set, lineH = fs * leading, shown = rows.slice(0, fit === 'shrink' ? rows.length : lines);
+    const block = set.cap + (shown.length - 1) * lineH;
+    const valign = v('valign', 'top'), align = v('align', 'left');
+    let base = pad + set.cap + (valign === 'middle' ? (maxH - block) / 2 : valign === 'bottom' ? maxH - block : 0);
+    const frame = turn === 90 ? mul(translate(x + w, y), rotate(90)) : turn === 270 ? mul(translate(x, y + h), rotate(270)) : translate(x, y);
+    let d = '';
+    for (const row of shown) {
+      const { commands, advance } = font.layout(row, fs, { tracking });
+      const dx = pad + (align === 'centre' || align === 'center' ? (maxW - advance) / 2 : align === 'right' ? maxW - advance : 0);
+      d += pathData(commands, mul(frame, translate(dx, base)));
+      base += lineH;
+    }
+    return d ? `<path d="${d}" fill="${colour(v('colour', 'ink'))}"/>` : '';
+  }
+
   return { body: go(layout, 0, 0, w, h, 'L'), anchors };
 }

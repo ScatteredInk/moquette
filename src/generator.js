@@ -51,6 +51,11 @@ export function createGenerator(config) {
     alternatives[name] = isLayout(l) ? null : Object.keys(l);
     if (!isLayout(l) && (!alternatives[name].length || !Object.values(l).every(isLayout))) throw new Error(`layout "${name}" must be a layout or { name: layout, … }`);
   }
+  const fonts = config.fonts || {};
+  for (const [name, f] of Object.entries(fonts)) {
+    if (typeof f === 'string') throw new Error(`font "${name}" is a file path: load it with loadFont (the CLI loads paths in a config for you)`);
+    if (!f || f.kind !== 'moquette-font') throw new Error(`font "${name}" must be a font loaded with loadFont`);
+  }
   const roles = { patterns: new Set(), shapes: new Set() };
   for (const l of Object.values(layouts)) for (const one of isLayout(l) ? [l] : Object.values(l)) rolesOf(one, roles);
   if (roles.shapes.size && !outlines.length) throw new Error('a layout has a cutout shaped by the look: give the generator outlines (or shapes)');
@@ -128,7 +133,7 @@ export function createGenerator(config) {
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     const layout = isLayout(l) ? l : l[look.layouts?.[name] ?? Object.keys(l)[0]];
     const { body, anchors } = renderLayout(layout, w, h, {
-      look, colours: scheme.roles(look), params: opts.params || {}, content: opts.content || {},
+      look, colours: scheme.roles(look), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
       idPrefix: opts.id || `${name}${look.variant.toString(36)}`,
       pattern: (role) => recipe(look.patterns[role], recipes, shapes),
       paintOpts: { recipes, shapes: allShapes, minCell: opts.minCell ?? 1 },
@@ -143,7 +148,7 @@ export function createGenerator(config) {
     hex: scheme.hex,
     vocabulary: {
       colours: scheme.names.slice(), patterns: choices.slice(), shapes: shapes.slice(), outlines: outlines.slice(),
-      layouts: Object.keys(layouts), roles: { patterns: [...roles.patterns].sort(), shapes: [...roles.shapes].sort() },
+      layouts: Object.keys(layouts), fonts: Object.keys(fonts), roles: { patterns: [...roles.patterns].sort(), shapes: [...roles.shapes].sort() },
     },
   };
 }

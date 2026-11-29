@@ -2,10 +2,10 @@
 // builds the generator, and composes or draws. Errors are the library's own messages.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { resolve as resolvePath, extname, join } from 'node:path';
+import { resolve as resolvePath, extname, join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { createGenerator, split, fill, solid, over, cutout, panels, border } from '../src/index.js';
+import { createGenerator, loadFont, split, fill, solid, over, cutout, panels, border } from '../src/index.js';
 import { compact } from './json.js';
 import { galleryPage } from './gallery.js';
 
@@ -23,7 +23,7 @@ Commands:
   gallery <config>            write an HTML page of looks across all the layouts
 
 A config is a JSON file (or a JS module exporting one) with palette, patterns, shapes, outlines, layouts,
-and optionally sizes: { layout: [width, height] }.
+and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" }.
 
 Run moquette <command> --help for a command's options.`,
   init: `Usage: moquette init [file] [--force]
@@ -47,6 +47,7 @@ Draws one look into one layout and prints the SVG (or writes it with -o).
   --size <WxH>           the surface size (default: the config's sizes for the layout)
   --content <role=url>   put an image in a cutout's role; repeatable
   --param <name=value>   a value for param() in the layout; repeatable
+  --text <field=text>    text for the layout's text nodes; repeatable
   --id <prefix>          id prefix, to keep two copies on one page apart
   -o, --out <file>       write to a file instead of stdout`,
   render: `Usage: moquette render <config> (--items <file|-> | seed…) -o <folder> [--layouts a,b]
@@ -99,6 +100,13 @@ async function loadConfig(file, io) {
   if (!existsSync(path)) throw new UsageError(`no config at ${file}`);
   const config = ['.js', '.mjs'].includes(extname(path)) ? (await import(pathToFileURL(path).href)).default : parseJSON(readFileSync(path, 'utf8'), file);
   if (!config || typeof config !== 'object') throw new UsageError(`${file} doesn't hold a config object`);
+  // fonts given as file paths are read relative to the config file
+  for (const [name, f] of Object.entries(config.fonts || {})) {
+    if (typeof f !== 'string') continue;
+    const fontPath = resolvePath(dirname(path), f);
+    if (!existsSync(fontPath)) throw new UsageError(`font "${name}": no file at ${f} (paths are relative to the config file)`);
+    config.fonts[name] = loadFont(readFileSync(fontPath));
+  }
   return config;
 }
 
@@ -166,7 +174,7 @@ const COMMANDS = {
   async draw(args, io) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
       layout: { type: 'string' }, look: { type: 'string' }, seed: { type: 'string' }, size: { type: 'string' },
-      content: { type: 'string', multiple: true }, param: { type: 'string', multiple: true }, id: { type: 'string' }, out: { type: 'string', short: 'o' },
+      content: { type: 'string', multiple: true }, param: { type: 'string', multiple: true }, text: { type: 'string', multiple: true }, id: { type: 'string' }, out: { type: 'string', short: 'o' },
     } });
     const config = await loadConfig(positionals[0], io), gen = createGenerator(config);
     if (!values.layout) throw new UsageError('give --layout');
@@ -179,7 +187,8 @@ const COMMANDS = {
       if (Array.isArray(look)) throw new UsageError('--look takes one look; compose prints an array, so pick one');
     }
     const [w, h] = sizeOf(config, values.layout, values.size);
-    const { svg } = gen.draw(look, values.layout, w, h, { id: values.id, content: pairs(values.content, '--content'), params: pairs(values.param, '--param') });
+    const text = Object.fromEntries(Object.entries(pairs(values.text, '--text')).map(([k, t]) => [k, String(t)]));
+    const { svg } = gen.draw(look, values.layout, w, h, { id: values.id, content: pairs(values.content, '--content'), params: pairs(values.param, '--param'), text });
     write(io, values.out, svg);
   },
   async render(args, io) {

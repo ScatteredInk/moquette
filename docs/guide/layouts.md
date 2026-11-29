@@ -19,6 +19,8 @@ A layout is a tree of plain objects that divides a surface into regions. A layou
 | `panels({ roles, count, jitter, rules })` | a row of panels along the long axis, filled with `roles` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`. `jitter` moves each cut by up to ±jitter/2 of the length |
 | `border({ t, role, join, corner })` | four strips `t` thick around the region, filled with `role`. See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
+| `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
+| `text({ field, font, … })` | text from `draw(…, { text })`, set in one of the generator's fonts. See [Text](#text) |
 
 Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param` …). They are seeded by the look's `variant`, so a look always gets the same proportions in a given layout.
 
@@ -34,6 +36,46 @@ Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `
 
 <div v-html="ex.panels.code"></div>
 <div class="art" v-html="ex.panels.svg"></div>
+
+## Text
+
+`text` sets a field of `draw(…, { text: { field: '…' } })` in its region, using a font from `config.fonts`, and draws it as outlines. The output is the same wherever it is viewed and needs no fonts installed.
+
+```js
+import { readFile } from 'node:fs/promises';
+import { createGenerator, loadFont, over, fill, box, text } from 'moquette';
+
+const display = loadFont(await readFile('fonts/Shrikhand-Regular.ttf'));
+const gen = createGenerator({
+  …,
+  fonts: { display },
+  layouts: {
+    sleeve: over(fill('primary'), box({ at: [.52, .06], size: [.42, .3] }, text({ field: 'title', font: 'display', size: .3, lines: 3, align: 'right' }))),
+  },
+});
+gen.draw(look, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
+```
+
+| option | default | meaning |
+|---|---|---|
+| `field` | (required) | key in `draw(…, { text })`. A missing or empty field draws nothing |
+| `font` | the first font | name in `config.fonts` |
+| `size` | `.5` | cap height, as a fraction of the region's height (less padding) |
+| `colour` | `'ink'` | colour role |
+| `align` | `'left'` | `'left'`, `'centre'` or `'right'` |
+| `valign` | `'top'` | `'top'`, `'middle'` or `'bottom'` |
+| `case` | `'none'` | `'upper'` converts to capitals |
+| `tracking` | `0` | extra space between letters, as a fraction of the font size |
+| `leading` | `1.15` | line spacing, as a multiple of the font size |
+| `lines` | `3` | maximum number of lines; text wraps at spaces |
+| `fit` | `'shrink'` | reduce the size until the text fits `lines` and the region; `'none'` keeps the size and drops extra lines |
+| `pad` | `0` | inset, as a fraction of the region's short side |
+| `rotate` | `0` | `90` or `270` runs the text along a tall region, e.g. a book spine |
+
+**Loading fonts:**
+- `loadFont(bytes)` reads TrueType, OpenType (CFF) and WOFF files with [opentype.js](https://github.com/opentypejs/opentype.js) and applies the font's kerning. It throws if the bytes aren't a font.
+- In a CLI config, `fonts` may give file paths, relative to the config file.
+- Any font the user is licensed to use works. Fonts in Google Fonts are under the SIL Open Font License or Apache 2.0.
 
 ## Anchors
 

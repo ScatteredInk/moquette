@@ -23,3 +23,5 @@ export function cutout(opts: any, kid: any): import("./types.js").LayoutNode;
 export function panels(opts: any): import("./types.js").LayoutNode;
 export function border(opts: any): import("./types.js").LayoutNode;
 export function anchor(name: any): import("./types.js").LayoutNode;
+export function text(opts: any): import("./types.js").LayoutNode;
+export function box(opts: any, kid: any): import("./types.js").LayoutNode;

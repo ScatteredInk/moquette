@@ -95,6 +95,12 @@ export function pathData(cmds, m) {
       out += `A${r} ${r} 0 ${c[2]} ${d < 0 ? 1 - c[3] : c[3]} ${round(x)} ${round(y)}`;
       continue;
     }
+    if (c[0] === 'Q' || c[0] === 'C') {   // curves, from font outlines; every point goes through the matrix
+      const pts = [];
+      for (let k = 1; k < c.length; k += 2) { const [x, y] = apply(m, c[k], c[k + 1]); pts.push(`${round(x)} ${round(y)}`); }
+      out += c[0] + pts.join(' ');
+      continue;
+    }
     const [x, y] = apply(m, c[1], c[2]);
     out += `${c[0]}${round(x)} ${round(y)}`;
   }

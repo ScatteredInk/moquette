@@ -90,6 +90,10 @@ export type GeneratorConfig = {
      */
     outlines?: string[];
     /**
+     * fonts for `text` layout nodes, by name, loaded with loadFont
+     */
+    fonts?: Record<string, Font>;
+    /**
      * limit a role to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
      */
     roles?: Record<string, string[]>;
@@ -170,6 +174,10 @@ export type DrawOptions = {
      */
     params?: Record<string, any>;
     /**
+     * field → text, set by the layout's `text` nodes
+     */
+    text?: Record<string, string>;
+    /**
      * return the drawing without its `<svg>` wrapper
      */
     inner?: boolean;
@@ -210,6 +218,7 @@ export type Vocabulary = {
     shapes: string[];
     outlines: string[];
     layouts: string[];
+    fonts: string[];
     /**
      * the roles the layouts use
      */
@@ -236,4 +245,24 @@ export type Generator = {
      */
     hex: (name: string) => string;
     vocabulary: Vocabulary;
+};
+/**
+ * A font loaded with loadFont. Text is set from its outlines.
+ */
+export type Font = {
+    kind: "moquette-font";
+    name: string;
+    unitsPerEm: number;
+    ascender: number;
+    descender: number;
+    capHeight: number;
+    /**
+     * outlines for one line of text, baseline at y = 0
+     */
+    layout: (text: string, size: number, options?: {
+        tracking?: number;
+    }) => {
+        commands: Array<[string, ...number[]]>;
+        advance: number;
+    };
 };

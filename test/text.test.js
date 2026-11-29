@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { createHash } from 'node:crypto';
+import { createGenerator, loadFont, text, box, over, solid } from '../src/index.js';
+import { main } from '../cli/main.js';
+
+const FONT = new URL('../examples/fonts/ArchivoBlack-Regular.ttf', import.meta.url).pathname;
+const font = loadFont(readFileSync(FONT));
+const palette = { colours: { cream: '#f4f1ea', navy: '#1d2a6b', red: '#d7261e', yellow: '#f5c518', teal: '#0fa3a3', black: '#161616' }, ink: '#161616' };
+const look = { base: 'navy', accents: ['cream', 'red', 'yellow'], patterns: {}, shapes: {}, variant: 1 };
+const gen = (layout, fonts = { display: font }) => createGenerator({ palette, patterns: ['dots'], fonts, layouts: { x: layout } });
+const draw = (layout, t, w = 300, h = 300) => gen(layout).draw(look, 'x', w, h, { text: t }).svg;
+// the x extent of the drawn text, from its path data
+const extent = (svg) => {
+  const d = svg.match(/<path d="([^"]+)" fill="#f4f1ea"/)[1], xs = [], ys = [];
+  for (const m of d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) { xs.push(+m[1]); ys.push(+m[2]); }
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+};
+
+test('loadFont reads metrics and lays out a line with kerning and tracking', () => {
+  assert.equal(font.kind, 'moquette-font');
+  assert.equal(font.unitsPerEm, 1000);
+  assert.ok(font.capHeight > 0);
+  const kerned = font.layout('AV', 100).advance, apart = font.layout('A', 100).advance + font.layout('V', 100).advance;
+  assert.ok(kerned < apart, `AV ${kerned} vs A+V ${apart}`);
+  assert.ok(font.layout('AV', 100, { tracking: .1 }).advance > kerned + 9.9);
+  assert.throws(() => loadFont(new Uint8Array([1, 2, 3, 4])), /not a font file/);
+});
+
+test('text is drawn as outlines, the same every time', () => {
+  const layout = over(solid('base'), text({ field: 'title', size: .2, colour: 'a' }));
+  const a = draw(layout, { title: 'Heat Wave' }), b = draw(layout, { title: 'Heat Wave' });
+  assert.equal(a, b);
+  assert.doesNotMatch(a, /<text/);
+  assert.match(a, /<path d="M[^"]+[QC][^"]*" fill="#f4f1ea"/);
+  assert.equal(createHash('sha256').update(a).digest('hex').slice(0, 16), createHash('sha256').update(b).digest('hex').slice(0, 16));
+});
+
+test('long text wraps within the region and its line limit, shrinking to fit', () => {
+  const layout = over(solid('base'), text({ field: 'title', size: .3, lines: 2, pad: .05, colour: 'a' }));
+  const svg = draw(layout, { title: 'The Lighthouse Year and Other Stories From the Coast' });
+  const e = extent(svg);
+  assert.ok(e.x0 >= 15 - .5 && e.x1 <= 285 + .5, `text spans ${e.x0}–${e.x1}`);
+  const one = draw(over(solid('base'), text({ field: 'title', size: .9, lines: 1, colour: 'a' })), { title: 'A very long single line title' }, 600, 100);
+  const f = extent(one);
+  assert.ok(f.x1 <= 600.5 && f.y1 <= 100.5, `single line spans ${f.x1} × ${f.y1}`);
+});
+
+test('alignment places text left, centre or right', () => {
+  const at = (align) => extent(draw(over(solid('base'), text({ field: 't', size: .1, align, colour: 'a' })), { t: 'Hi' }));
+  const l = at('left'), c = at('centre'), r = at('right');
+  assert.ok(l.x0 < 5 && r.x1 > 295, `${l.x0} ${r.x1}`);
+  assert.ok(Math.abs((c.x0 + c.x1) / 2 - 150) < 2, `centre at ${(c.x0 + c.x1) / 2}`);
+});
+
+test('case, rotation and box placement', () => {
+  const upper = draw(over(solid('base'), text({ field: 't', size: .1, case: 'upper', colour: 'a' })), { t: 'abc' });
+  assert.equal(upper, draw(over(solid('base'), text({ field: 't', size: .1, colour: 'a' })), { t: 'ABC' }));
+  const spine = extent(draw(over(solid('base'), text({ field: 't', size: .5, rotate: 90, lines: 1, colour: 'a' })), { t: 'Spine title' }, 40, 300));
+  assert.ok(spine.y1 - spine.y0 > spine.x1 - spine.x0, 'rotated text should run down the strip');
+  const placed = extent(draw(over(solid('base'), box({ at: [.5, .5], size: [.5, .5] }, text({ field: 't', size: .2, colour: 'a' }))), { t: 'Hi' }));
+  assert.ok(placed.x0 >= 150 && placed.y0 >= 145, `${placed.x0} ${placed.y0}`);   // the dot of the i rises a little above the cap height
+});
+
+test('missing text draws nothing; unknown fonts and paths are refused', () => {
+  const layout = over(solid('base'), text({ field: 'title', size: .2, colour: 'a' }));
+  assert.doesNotMatch(draw(layout, {}), /fill="#f4f1ea"/);
+  assert.throws(() => gen(over(solid('base'), text({ field: 't', font: 'serif' }))).draw(look, 'x', 100, 100, { text: { t: 'x' } }), /"serif" is not one of this generator's fonts: display/);
+  assert.throws(() => gen(layout, { display: 'fonts/a.ttf' }), /is a file path: load it with loadFont/);
+  assert.throws(() => gen(layout, { display: {} }), /must be a font loaded with loadFont/);
+});
+
+test('the CLI loads fonts named by path in a config, relative to the config file', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cc-font-'));
+  writeFileSync(join(dir, 'gen.json'), JSON.stringify({ palette, patterns: ['dots'], fonts: { display: FONT }, layouts: { x: over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })) } }));
+  let out = '', err = '';
+  const io = { cwd: dir, stdin: Readable.from(['']), stdout: { write: (s) => { out += s; } }, stderr: { write: (s) => { err += s; } } };
+  const code = await main(['draw', 'gen.json', '--look', JSON.stringify(look), '--layout', 'x', '--size', '300x300', '--text', 'title=Heat Wave'], io);
+  assert.equal(code, 0, err);
+  assert.equal(out.trim(), draw(over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })), { title: 'Heat Wave' }));
+});

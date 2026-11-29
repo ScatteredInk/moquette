@@ -54,6 +54,7 @@
  * @property {string[]} [patterns]  recipe names to choose from (default: all). Open patterns such as "tiles" are filled from `shapes`.
  * @property {string[]} [shapes]  shapes that fill open patterns' shape slots
  * @property {string[]} [outlines]  shapes a cutout may take from the look (default: `shapes`)
+ * @property {Record<string, Font>} [fonts]  fonts for `text` layout nodes, by name, loaded with loadFont
  * @property {Record<string, string[]>} [roles]  limit a role to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
  * @property {Record<string, PatternNode>} [recipes]  additional recipes, by name
  * @property {Record<string, ShapeCommands>} [userShapes]  additional shapes, by name
@@ -85,6 +86,7 @@
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
  * @property {Record<string, string>} [content]  role → image URL, shown in that role's cutout instead of its pattern
  * @property {Record<string, any>} [params]  values for param() in the layout
+ * @property {Record<string, string>} [text]  field → text, set by the layout's `text` nodes
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element
  * @property {number} [minCell]  smallest cell, in pixels, that recursion draws into (default 1)
@@ -112,6 +114,7 @@
  * @property {string[]} shapes
  * @property {string[]} outlines
  * @property {string[]} layouts
+ * @property {string[]} fonts
  * @property {{ patterns: string[], shapes: string[] }} roles  the roles the layouts use
  */
 
@@ -122,6 +125,18 @@
  * @property {(look: Look) => Look} check  returns the look; throws if it names a colour, pattern, shape or layout the generator doesn't have
  * @property {(name: string) => string} hex  a palette colour's hex value
  * @property {Vocabulary} vocabulary
+ */
+
+/**
+ * A font loaded with loadFont. Text is set from its outlines.
+ * @typedef {object} Font
+ * @property {'moquette-font'} kind
+ * @property {string} name
+ * @property {number} unitsPerEm
+ * @property {number} ascender
+ * @property {number} descender
+ * @property {number} capHeight
+ * @property {(text: string, size: number, options?: { tracking?: number }) => { commands: Array<[string, ...number[]]>, advance: number }} layout  outlines for one line of text, baseline at y = 0
  */
 
 export {};
