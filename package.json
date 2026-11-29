@@ -6,9 +6,12 @@
   "exports": {
     ".": "./src/index.js"
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:engines": "node --test && bun test && deno test --allow-read test/"
   },
   "engines": {
     "node": ">=20"

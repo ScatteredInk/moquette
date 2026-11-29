@@ -1,0 +1,56 @@
+// Values: anything a pattern or layout option takes can be a constant or one of these.
+// Randomness is keyed by where a value is used (seed | path | option name), never by the order things are drawn,
+// so adding a node to a pattern never changes the numbers another node gets.
+
+import { hash, rng } from './util.js';
+
+/** values in turn by the cell's position along the repetition (i), or by another index */
+export const cycle = (...values) => ({ $: 'cycle', by: 'i', values });
+/** by: 'i' | 'j' | 'k' | 'd' | 'p' | 'i+j' — column, row, copy number, recursion depth, triangle parity, or checkerboard parity */
+export const cycleBy = (by, ...values) => ({ $: 'cycle', by, values });
+/** a seeded random choice per cell */
+export const pick = (...values) => ({ $: 'pick', values });
+/** a seeded random number in [lo, hi) per cell */
+export const range = (lo, hi) => ({ $: 'range', lo, hi });
+/** from + by × index: progression */
+export const step = (from, by, axis = 'i') => ({ $: 'step', from, by, axis });
+/** true with probability p, per cell */
+export const chance = (p) => ({ $: 'chance', p });
+/** decided once per pattern rather than per cell; a key shares the decision between nodes */
+export const once = (value, key) => (key === undefined ? { $: 'once', value } : { $: 'once', value, key });
+/** a value the layout or look supplies */
+export const param = (name) => ({ $: 'param', name });
+
+const INDEX = {
+  i: (x) => x.i, j: (x) => x.j, k: (x) => x.k, d: (x) => x.d, p: (x) => x.p,
+  'i+j': (x) => (x.i ?? 0) + (x.j ?? 0),
+};
+
+const isValue = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && typeof v.$ === 'string';
+
+/**
+ * Resolve a value in a context: { seed, key, pkey, idx, params }.
+ * key identifies the cell (path plus index), pkey the node regardless of cell (for once()).
+ */
+export function resolve(v, ctx, name) {
+  if (!isValue(v)) return v;
+  const rand = () => rng(hash(`${ctx.seed}|${ctx.key}|${name}`))();
+  switch (v.$) {
+    case 'cycle': {
+      const by = INDEX[v.by];
+      if (!by) throw new Error(`"${v.by}" is not an index to cycle by`);
+      const n = by(ctx.idx) ?? 0, len = v.values.length;
+      return resolve(v.values[((n % len) + len) % len], ctx, name);
+    }
+    case 'pick': return resolve(v.values[Math.floor(rand() * v.values.length)], ctx, name);
+    case 'range': return v.lo + rand() * (v.hi - v.lo);
+    case 'chance': return rand() < v.p;
+    case 'step': return resolve(v.from, ctx, name) + v.by * (INDEX[v.axis](ctx.idx) ?? 0);
+    case 'once': return resolve(v.value, { ...ctx, key: v.key === undefined ? ctx.pkey : '#', idx: {} }, v.key ?? name);
+    case 'param': {
+      if (!ctx.params || !(v.name in ctx.params)) throw new Error(`no value supplied for param "${v.name}"`);
+      return ctx.params[v.name];
+    }
+  }
+  throw new Error(`"${v.$}" is not a kind of value`);
+}
