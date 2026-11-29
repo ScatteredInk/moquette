@@ -210,21 +210,24 @@ function draw(node, cell, ctx) {
       for (const { cell: c, idx } of latticeCells(node, lattice, cell, ctx)) {
         if (!near(c, ctx.view, reach)) continue;   // a cell too far outside the region to show; nested lattices and recursion stop there
         const kc = child(inner, 'g', idx);
+        // clip: true keeps each cell's drawing inside its own box (used when a strip tiles a pattern that doesn't repeat)
+        const clipped = (out, box, cid) => (node.clip ? `<clipPath id="${cid}"><path d="${boxPath(box)}"/></clipPath><g clip-path="url(#${cid})">${out}</g>` : out);
+        const fresh = () => `${ctx.ids.prefix}-k${(ctx.ids.n++).toString(36)}`;
         if (!reuse) {
           const out = drawCell(c, kc, idx);
           if (!ctx.inLattice && misses(drawnBounds(out), ctx.view)) continue;   // drawn, but wholly outside the region
-          s += out;
+          s += clipped(out, c, node.clip && fresh());
           continue;
         }
-        const [e, f] = [round(c.m[4]), round(c.m[5])];
-        const body = drawCell({ ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] }, { ...kc, view: shift(kc.view, -e, -f) }, idx);
+        const [e, f] = [round(c.m[4]), round(c.m[5])], local = { ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] };
+        const body = drawCell(local, { ...kc, view: shift(kc.view, -e, -f) }, idx);
         if (misses(drawnBounds(body), shift(ctx.view, -e, -f))) continue;   // drawn, but wholly outside the region
-        if (body.length < 64) { s += drawCell(c, kc, idx); continue; }       // shorter than a <use> would save
+        if (body.length < 64) { s += clipped(drawCell(c, kc, idx), c, node.clip && fresh()); continue; }   // shorter than a <use> would save
         const seen = reuse.seen.get(body);
         if (seen) { s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`; continue; }
         const id = `${reuse.prefix}-${(reuse.n++).toString(36)}`;
         reuse.seen.set(body, { id, e, f });
-        s += `<g id="${id}" transform="translate(${e} ${f})">${body}</g>`;
+        s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(body, local, `${id}c`)}</g>`;
       }
       return s;
     }
@@ -317,7 +320,7 @@ export function flows(node) {
  */
 export const fit = (pattern, w, h) => {
   const aspect = Math.max(w, h) / Math.min(w, h);
-  if (!flows(pattern)) return aspect > 3 ? row({ size: 1 }, pattern) : pattern;
+  if (!flows(pattern)) return aspect > 3 ? row({ size: 1, clip: true }, pattern) : pattern;   // each tile clipped to its square
   return aspect > 5 ? { n: 'strip', kid: pattern } : pattern;
 };
 
@@ -329,7 +332,7 @@ export function paint(pattern, cell, opts) {
   const { colours, seed, id, params = {}, recipes = {}, shapes = {}, minCell = 1, clip } = opts;
   if (!id) throw new Error('paint needs an id for its clip path');
   const ctx = { colours, params, recipes, shapes, minCell, seed: String(seed), key: '', pkey: '', idx: {}, depth: 0,
-    reuse: opts.reuse === false ? null : { prefix: id, n: 0, seen: new Map() } };
+    reuse: opts.reuse === false ? null : { prefix: id, n: 0, seen: new Map() }, ids: { prefix: id, n: 0 } };
   ctx.view = bounds({ m: IDENTITY, ...cell });
   const body = draw(pattern, { m: IDENTITY, ...cell }, ctx);
   return `<clipPath id="${id}"><path d="${clip || boxPath({ m: IDENTITY, ...cell })}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;

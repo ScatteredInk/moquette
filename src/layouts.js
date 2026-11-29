@@ -124,8 +124,9 @@ export function renderLayout(layout, w, h, env) {
       }
       case 'border': {
         const t = v('t', 14), pattern = fit(env.pattern(node.role), 1000, t);
-        // each strip in its own coordinates: x along the strip, y = 0 at the outer edge; all run from the top-right corner
-        const strips = [[w, [-1, 0, 0, 1, x + w, y]], [h, [0, 1, -1, 0, x + w, y]], [w, [-1, 0, 0, -1, x + w, y + h]], [h, [0, 1, 1, 0, x, y]]];
+        // each strip in its own coordinates: x along the strip, y = 0 at the outer edge. Strips run between the corner pieces,
+        // each starting at the corner it leaves from (clockwise from the top-right), so a larger border shows more of the same pattern.
+        const strips = [[w - 2 * t, [-1, 0, 0, 1, x + w - t, y]], [h - 2 * t, [0, 1, -1, 0, x + w, y + t]], [w - 2 * t, [-1, 0, 0, -1, x + w - t, y + h]], [h - 2 * t, [0, 1, 1, 0, x, y + t]]];
         let s = strips.map(([L, m]) => paint(pattern, { w: L, h: t, m }, {
           ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${node.role}`, id: id(),
           clip: pathData([['M', 0, 0], ['L', L, 0], ['L', L, t], ['L', 0, t], ['Z']], m),
