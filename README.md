@@ -38,3 +38,7 @@ choosing any subset, so that every generator has its own house style. The legacy
 ```sh
 npm test
 ```
+
+## Licence
+
+MIT
