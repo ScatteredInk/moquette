@@ -72,10 +72,10 @@
 .index button:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 2px; }
 .stage { min-width: 0; }
 .stage .books { padding: 0 10% 0 0; }
-/* lede words: all three plainly choices; the selected one set in a black block, the others underlined */
-.lede .lw { font: inherit; color: inherit; background: none; border: 0; padding: 0 .12em; margin: 0 -.12em; cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; text-decoration-color: #b9b2a3; transition: background-color .2s, color .2s; }
-.lede .lw:hover { text-decoration-color: var(--vp-c-text-1); }
-.lede .lw.on { background: var(--vp-c-text-1); color: var(--vp-c-bg); text-decoration-color: transparent; }
+/* lede words: all three underlined as choices; the selected one's underline is darker */
+.lede .lw { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; text-decoration-color: #cfc8b9; transition: text-decoration-color .2s; }
+.lede .lw:hover { text-decoration-color: #8f887b; }
+.lede .lw.on { text-decoration-color: var(--vp-c-text-1); }
 .lede .lw:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 2px; }
 .profile { display: flex; align-items: center; gap: 12px; margin: 0 0 24px; }
 .profile .avatar { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; flex: none; }
