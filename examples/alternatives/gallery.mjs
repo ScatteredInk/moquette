@@ -20,7 +20,7 @@ export const css = `.alt-gen { display: grid; gap: 16px; }
 .alt-gen svg { display: block; width: 100%; height: auto; }
 .alt-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; padding: 16px; background: var(--sheet); }
 .alt-col { display: grid; gap: 12px; width: 170px; }
-.alt-row .poster, .alt-row .page-edge { width: 150px; }
+.alt-row .poster { width: 150px; } .alt-row .page-edge { width: 280px; }
 .alt-row .tile { width: 160px; }
 .alt-row .badge { width: 120px; }
 .alt-pair { display: flex; gap: 12px; align-items: flex-end; }

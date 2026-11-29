@@ -148,3 +148,11 @@ const SNAPSHOT = [
   ["lilac","blue","red","navy","zigzag","arch",454841],
   ["lemon","warmgrey","coolgrey","pink","tiles(diamond)","circle",791764],
 ];
+
+test('a role can be limited to some of the patterns', () => {
+  const g = createGenerator({ ...config, roles: { trim: ['dots', 'zigzag'] } });
+  for (const L of g.compose(items(10))) assert.ok(['dots', 'zigzag'].includes(L.patterns.trim), L.patterns.trim);
+  const [L] = g.compose(items(1));
+  assert.throws(() => g.draw({ ...L, patterns: { ...L.patterns, trim: 'checker' } }, 'divider', 600, 16), /"checker" isn't one of the patterns allowed for "trim"/);
+  assert.throws(() => createGenerator({ ...config, roles: { trim: ['plaid'] } }), /role "trim" lists "plaid"/);
+});

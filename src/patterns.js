@@ -73,7 +73,7 @@ function* latticeCells(node, kind, cell, ctx) {
   // Lattices are centred, so opposite edges are cut alike. The outermost lattice runs one cell past every edge of the region
   // (plus `bleed` more rows above and below), so shapes that overhang their cell show from beyond each edge too; the region's
   // clip trims them. A lattice nested in another's cell just fills that cell.
-  // in a strip, the outermost lattice puts one cell across the strip's thickness, so the pattern reads at the strip's scale
+  // in a strip, the outermost lattice puts one cell across the strip's thickness: the largest motif that fits whole
   const across = ctx.strip && !ctx.inLattice ? 1 : v('across', 2);
   const sh = short(cell), bleed = node.bleed ?? 0, W = cell.w, H = cell.h, X = ctx.inLattice ? 0 : 1;
   if (!(across > 0)) throw new Error('a lattice needs "across" above 0');
@@ -174,7 +174,8 @@ function draw(node, cell, ctx) {
       if (node.stretch) { sx = size * cell.w; sy = size * cell.h; }
       if (node.n === 'line') {
         const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sx : sx))));
-        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(v('width', .06) * scaleOf(m))}" stroke-linecap="${node.cap || 'butt'}" stroke-linejoin="miter"/>`;
+        // never thinner than a pixel, so a fine line pattern in a small region still shows
+        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, v('width', .06) * scaleOf(m)))}" stroke-linecap="${node.cap || 'butt'}" stroke-linejoin="miter"/>`;
       }
       const kind = v('kind'), cmds = shapeCommands(kind, ctx.shapes);
       if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy);   // circles stay round and stars stay regular, even when stretched

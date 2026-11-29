@@ -16,7 +16,7 @@ export const LAYOUTS = {
   // at 16–32 px a pattern turns to mush, so the favicon is the look's outline shape in an accent, on the base
   favicon: over(solid('base'), cutout({ size: .82, colour: 'a' })),
   divider: fill('trim'),
-  'page-edge': border({ t: 18, role: 'trim' }),
+  'page-edge': border({ t: 24, role: 'trim' }),
 };
 
 export const SIZES = {

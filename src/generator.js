@@ -22,6 +22,7 @@ const isLayout = (x) => x && typeof x === 'object' && typeof x.l === 'string';
  * @param {Record<string, object>} config.layouts  name → layout, or name → { alternative: layout, … }
  * @param {Record<string, object>} [config.recipes]  the user's own recipes, as data
  * @param {Record<string, any[]>} [config.userShapes]  the user's own shapes, as path commands
+ * @param {Record<string, string[]>} [config.roles]  limit a role to some of the patterns, e.g. { trim: ['dots', 'zigzag'] }
  * @param {number} [config.accents]  accent colours per look (default 3)
  * @param {object} [config.rules]    colour rules (see colour.js)
  */
@@ -42,7 +43,14 @@ export function createGenerator(config) {
     if (isOpen(p, recipes) && !shapes.length) throw new Error(`"${p}" needs shapes to fill it: give the generator some shapes`);
   }
   // every pattern a look can choose: fixed ones by name, open ones once per shape
-  const choices = patterns.flatMap((p) => (isOpen(p, recipes) ? shapes.map((s) => `${p}(${s})`) : [p]));
+  const expand = (list) => list.flatMap((p) => (isOpen(p, recipes) ? shapes.map((s) => `${p}(${s})`) : [p]));
+  const choices = expand(patterns);
+  // a role can be limited to some of the patterns, e.g. a border's role to ones that read in a thin strip
+  const roleChoices = {};
+  for (const [role, list] of Object.entries(config.roles || {})) {
+    for (const p of list) if (!patterns.includes(p)) throw new Error(`role "${role}" lists "${p}", which isn't one of this generator's patterns`);
+    roleChoices[role] = expand(list);
+  }
 
   if (!layouts || !Object.keys(layouts).length) throw new Error('a generator needs at least one layout');
   const alternatives = {};
@@ -66,7 +74,7 @@ export function createGenerator(config) {
       const { base, accents: acc } = scheme.choose(R, n, used, prev, pinned);
       used.add(base);
       const pats = {};
-      for (const role of [...roles.patterns].sort()) pats[role] = pickFrom(R, choices, prev?.patterns[role]);
+      for (const role of [...roles.patterns].sort()) pats[role] = pickFrom(R, roleChoices[role] || choices, prev?.patterns[role]);
       Object.assign(pats, pinned.patterns);
       const shp = {};
       for (const role of [...roles.shapes].sort()) shp[role] = pickFrom(R, outlines, prev?.shapes[role]);
@@ -91,7 +99,10 @@ export function createGenerator(config) {
     look.accents.forEach(scheme.hex);
     if (look.contrast) scheme.hex(look.contrast);
     for (const role of roles.patterns) if (!look.patterns?.[role]) throw new Error(`the look has no pattern for "${role}"`);
-    for (const name of Object.values(look.patterns)) checkPattern(name);
+    for (const [role, name] of Object.entries(look.patterns)) {
+      checkPattern(name);
+      if (roleChoices[role] && !roleChoices[role].includes(name)) throw new Error(`"${name}" isn't one of the patterns allowed for "${role}"`);
+    }
     for (const role of roles.shapes) if (!look.shapes?.[role]) throw new Error(`the look has no shape for "${role}"`);
     for (const s of Object.values(look.shapes || {})) if (!outlines.includes(s)) throw new Error(`"${s}" is not one of this generator's outlines`);
     for (const [name, alt] of Object.entries(look.layouts || {})) {
