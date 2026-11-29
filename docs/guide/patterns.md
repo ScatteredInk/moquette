@@ -4,7 +4,9 @@ import { data as ex } from './patterns.data.js'
 
 # Patterns
 
-A pattern is a tree of plain objects. The constructors (`ground`, `shape`, `repeat` …) return those objects, so a pattern can equally be written as JSON. Every picture on this page is drawn from the code beside it, using the colour roles `base` (navy), `a` (amber), `b` (cream) and `c` (red).
+A pattern is a tree of plain objects. The constructors (`ground`, `shape`, `repeat` …) return those objects, so a pattern can equally be written as JSON.
+
+Colour roles in the examples: `base` navy, `a` amber, `b` cream, `c` red.
 
 ## Cells and units
 

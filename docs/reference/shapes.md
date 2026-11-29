@@ -4,7 +4,7 @@ import { data } from './shapes.data.js'
 
 # Shapes
 
-Shapes are closed paths in the unit box `[-.5, .5]²`, made of `M`, `L`, circular `A` and `Z` commands. Each is drawn below at `size: .8`.
+Shapes are closed paths in the unit box `[-.5, .5]²`, made of `M`, `L`, circular `A` and `Z` commands. Shown at `size: .8`.
 
 <div class="art-grid">
   <figure v-for="s in data" :key="s.name"><div v-html="s.svg"></div><figcaption>{{ s.name }}</figcaption></figure>

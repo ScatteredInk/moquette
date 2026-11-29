@@ -4,7 +4,9 @@ import { data as ex } from './layouts.data.js'
 
 # Layouts
 
-A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `config.layouts` and drawn with `gen.draw(look, name, width, height)`. The examples on this page are all drawn with the same look: base `kinari`, accents `indigo`, `shu` and `kin`, and patterns `seigaiha` (primary), `dots` (secondary) and `zigzag` (trim).
+A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `config.layouts` and drawn with `gen.draw(look, name, width, height)`.
+
+Look used in the examples: base `kinari`; accents `indigo`, `shu`, `kin`; patterns `seigaiha` (primary), `dots` (secondary), `zigzag` (trim).
 
 ## Nodes
 
@@ -86,7 +88,7 @@ Any layout node can carry `anchor: 'name'`. `draw` then returns that region's bo
 <div v-html="ex.cutout.svg"></div>
 </div>
 
-For the layout above, `anchors` is:
+`anchors` for this layout:
 
 ```json-vue
 {{ ex.cutout.anchors }}

@@ -52,16 +52,25 @@
 .home-body li { margin: 8px 0; }
 .home-body a:not(.btn) { color: var(--vp-c-brand-1); text-decoration: underline; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.masthead { padding: 56px 0 40px; }
+.masthead { padding: 56px 0 8px; }
 .masthead .mark { max-width: 760px; }
 .masthead .mark svg { display: block; width: 100%; height: auto; }
-.masthead .tagline { font-size: 26px; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; margin: 28px 0 24px; max-width: 760px; color: var(--vp-c-text-1); }
+.masthead .tagline { font-size: 26px; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; margin: 28px 0 0; max-width: 760px; color: var(--vp-c-text-1); }
 .masthead .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 .vp-doc a.btn, a.btn { text-decoration: none; }
 .btn { display: inline-block; padding: 0 20px; line-height: 40px; border-radius: 20px; font-size: 14px; font-weight: 600; border: 1px solid var(--vp-c-divider); color: var(--vp-c-text-1); background: var(--vp-c-bg-soft); text-decoration: none; }
 .btn.brand { background: var(--vp-c-brand-1); border-color: var(--vp-c-brand-1); color: #fff; }
 .btn:hover { border-color: var(--vp-c-text-2); }
-.lede { font-size: 20px; line-height: 1.5; max-width: 760px !important; margin: 8px 0 8px; color: var(--vp-c-text-1); }
+.lede { font-size: 20px; line-height: 1.5; max-width: 760px !important; margin: 24px 0 0; color: var(--vp-c-text-1); }
+.boxout { margin: 32px 0 0; border: 1px solid var(--vp-c-divider); border-radius: 12px; background: var(--vp-c-bg-alt); }
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--vp-c-divider); padding: 0 12px; }
+.tabs button { font: inherit; font-size: 15px; font-weight: 600; color: var(--vp-c-text-2); background: none; border: 0; border-bottom: 3px solid transparent; padding: 14px 16px 11px; cursor: pointer; }
+.tabs button:hover { color: var(--vp-c-text-1); }
+.tabs button.active { color: var(--vp-c-text-1); border-bottom-color: var(--vp-c-brand-1); }
+.tabs button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: -2px; }
+.panel { padding: 32px 32px 36px; }
+.panel figure { margin: 0; }
+.panel svg { display: block; width: 100%; height: auto; }
 .case { margin: 48px 0 0; }
 .case h2 { font-size: 24px; font-weight: 600; margin: 0 0 8px; border: 0; padding: 0; }
 .case > p { margin: 0 0 20px; }
@@ -69,7 +78,7 @@
 .case figure { margin: 0; }
 .case svg { display: block; width: 100%; height: auto; }
 /* records: the disc sits behind its sleeve and slides out on hover or focus */
-.releases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; padding-right: 8%; }
+.releases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
 .release { position: relative; outline: none; }
 .release .sleeve { position: relative; z-index: 1; box-shadow: 0 2px 4px rgba(0, 0, 0, .12), 0 8px 24px rgba(0, 0, 0, .14); }
 .release .disc { position: absolute; z-index: 0; top: 3%; left: 3%; width: 94%; transition: transform .45s cubic-bezier(.2, .7, .2, 1); }
