@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGenerator } from '../src/index.js';
+import { createGenerator } from '../src/legacy/index.js';
 
 const palette = {
   colours: {

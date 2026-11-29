@@ -4,7 +4,8 @@
   "description": "Seeded, deterministic SVG covers from a palette you supply.",
   "type": "module",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./legacy": "./src/legacy/index.js"
   },
   "files": [
     "src"

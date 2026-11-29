@@ -1,0 +1,80 @@
+// Colour: how a generator uses the palette it is given. The palette is always the user's; this decides
+// which colour is the base, which are accents, how many loud colours a look may carry, and what neighbours may share.
+
+import { contrast, dist } from './util.js';
+
+export const DEFAULT_RULES = {
+  rhythm: [0, 1, 0, 0, 1, 0, 1, 0], // 1 = a loud base; roughly 3 in 8 looks
+  maxLoudAccents: 2,                // on a quiet base; a loud base takes at most one loud accent
+  minContrast: 1.5,                 // accents should stand off the base at least this much (WCAG ratio)
+  neighboursShare: false,           // may a look reuse its predecessor's colours as accents?
+};
+
+/** accent role names: a, b, c, … */
+export const accentRoles = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
+
+// Fisher-Yates; a random comparator in sort() orders differently in different JavaScript engines
+const shuffle = (a, R) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+export function colourScheme(palette, accents = 3, rules = {}) {
+  const r = { ...DEFAULT_RULES, ...rules };
+  if (!palette || typeof palette.colours !== 'object') throw new Error('a palette needs colours: { name: "#rrggbb", … }');
+  const names = Object.keys(palette.colours);
+  for (const n of names) if (!/^#[0-9a-f]{6}$/i.test(palette.colours[n])) throw new Error(`colour "${n}" must be a hex colour like #1d2a6b`);
+  const need = accents + 3;
+  if (names.length < need) throw new Error(`a palette needs at least ${need} colours for ${accents} accents (base, accents, contrast and one spare); this one has ${names.length}`);
+  const hex = (n) => { const v = palette.colours[n]; if (!v) throw new Error(`"${n}" is not a colour in this palette`); return v; };
+  for (const n of palette.loud || []) hex(n);
+  const ink = palette.ink || '#000000';
+  if (!/^#[0-9a-f]{6}$/i.test(ink)) throw new Error('palette.ink must be a hex colour');
+  const LOUD = (palette.loud || []).filter((n) => names.includes(n)), QUIET = names.filter((n) => !LOUD.includes(n));
+  const loud = (n) => LOUD.includes(n);
+  const far = (n, from) => Math.min(...from.map((k) => dist(hex(n), hex(k))));
+
+  function accentsFor(R, base, avoid) {
+    const pool = shuffle(names.filter((c) => c !== base && !avoid.includes(c)), R), acc = [];
+    for (const c of pool) {
+      if (acc.length === accents) break;
+      if (contrast(hex(c), hex(base)) <= r.minContrast) continue;
+      if (loud(c) && loud(base) && acc.some(loud)) continue;
+      if (loud(c) && acc.filter(loud).length >= r.maxLoudAccents) continue;
+      acc.push(c);
+    }
+    for (const c of pool) { if (acc.length === accents) break; if (!acc.includes(c) && contrast(hex(c), hex(base)) > 1.3) acc.push(c); }
+    for (const c of pool) { if (acc.length === accents) break; if (!acc.includes(c)) acc.push(c); }
+    // a small palette can run out once the neighbour's colours are excluded; then reuse them rather than fail
+    for (const c of shuffle(names.filter((x) => x !== base), R)) { if (acc.length === accents) break; if (!acc.includes(c)) acc.push(c); }
+    return acc;
+  }
+
+  return {
+    names, ink, hex, rules: r, accents,
+    /** choose base and accents for the n-th look, given what has been used and the look before */
+    choose(R, n, used, prev, pinned = {}) {
+      let base = pinned.base;
+      if (base === undefined) {
+        const want = r.rhythm[n % r.rhythm.length] && LOUD.length ? LOUD : QUIET.length ? QUIET : names;
+        let pool = want.filter((c) => !used.has(c));
+        if (!pool.length) { used.clear(); pool = want.slice(); }
+        if (prev) pool.sort((a, b) => dist(hex(b), hex(prev.base)) - dist(hex(a), hex(prev.base)) || (a < b ? -1 : 1));
+        else pool = shuffle(pool, R);
+        base = pool[Math.floor(R() * Math.min(3, pool.length))];
+      } else hex(base);
+      let acc;
+      if (pinned.accents) {
+        if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents) throw new Error(`a look needs exactly ${accents} accents`);
+        acc = pinned.accents.map((c) => (hex(c), c));
+      } else acc = accentsFor(R, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : []);
+      return { base, accents: acc };
+    },
+    /** the role → hex map a look draws with */
+    roles(look) {
+      const out = { base: hex(look.base), ink };
+      accentRoles(accents).forEach((role, i) => { out[role] = hex(look.accents[i]); });
+      const contrastName = look.contrast ?? names.filter((c) => c !== look.base && !look.accents.includes(c))
+        .sort((x, y) => far(y, [look.base, ...look.accents]) - far(x, [look.base, ...look.accents]) || (x < y ? -1 : 1))[0];
+      out.contrast = hex(contrastName);
+      return out;
+    },
+  };
+}

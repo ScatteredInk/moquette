@@ -198,7 +198,8 @@ variant: 993049
 ```js
 const gen = createGenerator({
   palette:  { colours, loud, ink },
-  shapes:   ['triangle', 'chevron', 'square'],
+  shapes:   ['triangle', 'chevron', 'square'],                 // fills open-pattern slots
+  outlines: ['diamond', 'arch'],                               // shapes a cutout may take (defaults to shapes)
   patterns: ['zigzag', 'tiles', 'mirrored', 'stripes', myRecipe],
   layouts:  { spine: mySpine, banner: myBanner, border: 'border' },
   rules:    { ... },
