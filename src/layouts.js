@@ -67,7 +67,7 @@ export function renderLayout(layout, w, h, env) {
         const sizes = node.parts.map(([size], i) => (size === '*' ? null : resolve(size, ctx, `p${i}`) * L));
         const stars = sizes.filter((s) => s === null).length, rest = (L - sizes.reduce((a, s) => a + (s || 0), 0)) / (stars || 1);
         if (rest < -1e-6) throw new Error('split parts add up to more than the whole');
-        const ruleW = node.rules === true ? 4 : v('rules', 0);
+        const rw = v('rules', 0), ruleW = rw === true ? 4 : rw || 0;
         let s = '', p = 0;
         const cuts = [];
         node.parts.forEach(([, kid], i) => {
@@ -111,7 +111,7 @@ export function renderLayout(layout, w, h, env) {
       case 'panels': {
         const breaks = Object.entries(node.count || { 0: 3 }).map(([k, c]) => [Number(k), c]).sort((a, b) => a[0] - b[0]);
         const along = Math.max(w, h), alongX = w >= h, count = breaks.filter(([k]) => along >= k).pop()?.[1] ?? breaks[0][1];
-        const jitter = v('jitter', 0), ruleW = node.rules === true ? 6 : v('rules', 0), cuts = [0];
+        const rw = v('rules', 0), jitter = v('jitter', 0), ruleW = rw === true ? 6 : rw || 0, cuts = [0];
         for (let i = 1; i < count; i++) cuts.push(i / count + (resolve({ $: 'range', lo: -.5, hi: .5 }, ctxFor(`${path}#${i}`), 'jitter')) * jitter);
         cuts.push(1);
         let s = '';

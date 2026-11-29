@@ -18,8 +18,8 @@ export const step = (from, by, axis = 'i') => ({ $: 'step', from, by, axis });
 export const chance = (p) => ({ $: 'chance', p });
 /** decided once per pattern rather than per cell; a key shares the decision between nodes */
 export const once = (value, key) => (key === undefined ? { $: 'once', value } : { $: 'once', value, key });
-/** a value the layout or look supplies */
-export const param = (name) => ({ $: 'param', name });
+/** a value the caller supplies at draw time, or `otherwise` (itself a value) when it doesn't */
+export const param = (name, otherwise) => (otherwise === undefined ? { $: 'param', name } : { $: 'param', name, otherwise });
 
 const INDEX = {
   i: (x) => x.i, j: (x) => x.j, k: (x) => x.k, d: (x) => x.d, p: (x) => x.p,
@@ -48,8 +48,9 @@ export function resolve(v, ctx, name) {
     case 'step': return resolve(v.from, ctx, name) + v.by * (INDEX[v.axis](ctx.idx) ?? 0);
     case 'once': return resolve(v.value, { ...ctx, key: v.key === undefined ? ctx.pkey : '#', idx: {} }, v.key ?? name);
     case 'param': {
-      if (!ctx.params || !(v.name in ctx.params)) throw new Error(`no value supplied for param "${v.name}"`);
-      return ctx.params[v.name];
+      if (ctx.params && ctx.params[v.name] !== undefined) return ctx.params[v.name];
+      if (v.otherwise !== undefined) return resolve(v.otherwise, ctx, name);
+      throw new Error(`no value supplied for param "${v.name}"`);
     }
   }
   throw new Error(`"${v.$}" is not a kind of value`);
