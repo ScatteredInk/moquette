@@ -100,6 +100,14 @@ Any layout node can carry `anchor: 'name'`. `draw` then returns that region's bo
 
 `draw(look, layout, w, h, { content: { primary: '/photo.jpg' } })` puts an image (`preserveAspectRatio="xMidYMid slice"`) in the cutout filled by `primary`, in place of the pattern.
 
+`duotone: [dark, light]` on the cutout recolours the image in two of the look's colour roles: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights). Each look's image then matches its own colours.
+
+One end may be a list of roles. The first role in the list whose contrast with the other end is at least 3 is used (if none is, the one with the highest contrast), so a look whose first accent is dark still gets a readable image: `duotone: ['ink', ['a', 'b', 'c']]`.
+
+```js
+cutout({ shape: 'circle', size: .6, duotone: ['ink', 'a'] }, fill('primary'))
+```
+
 ## Borders
 
 The strips run from the corners. A larger border shows more of the same pattern rather than a stretched one. `join` sets how the strips meet:

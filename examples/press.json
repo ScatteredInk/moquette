@@ -1,106 +1,361 @@
 {
+  "accents": 1,
   "palette": {
     "colours": {
-      "oxblood": "#7a2430",
-      "forest": "#2f5a3e",
-      "ochre": "#c58b2b",
-      "slate": "#4b5a6b",
-      "rose": "#d99a8f",
-      "sand": "#d8c7a1",
-      "ink": "#23262e",
-      "sage": "#9aae8f"
+      "blue": "#0a6fbd",
+      "federal": "#3d5588",
+      "red": "#ef4f5c",
+      "teal": "#00838a",
+      "green": "#00a05a",
+      "orange": "#ff6c2f",
+      "purple": "#765ba7",
+      "burgundy": "#914e72",
+      "black": "#222222"
     },
-    "loud": ["oxblood", "ochre"],
-    "ink": "#1d1d1f",
-    "fixed": { "paper": "#f6f1e6" }
+    "loud": ["red", "orange", "green"],
+    "ink": "#222222",
+    "fixed": { "paper": "#f5f2ea" }
   },
-  "fonts": { "caslon": "fonts/LibreCaslonDisplay-Regular.ttf" },
-  "shapes": ["quarter", "semi", "diamond"],
-  "patterns": ["stripes", "checker", "dots", "scales", "herringbone", "asanoha", "shippo", "seigaiha", "tiles", "truchet"],
+  "rules": { "minContrast": 1.3 },
+  "fonts": { "gloock": "fonts/Gloock-Regular.ttf" },
+  "userShapes": {
+    "ant": [
+      ["M", -0.43, 0.02],
+      ["A", 0.18, 0, 1, -0.07, 0.02],
+      ["A", 0.18, 0, 1, -0.43, 0.02],
+      ["Z"],
+      ["M", -0.095, 0.05],
+      ["A", 0.055, 0, 1, 0.015, 0.05],
+      ["A", 0.055, 0, 1, -0.095, 0.05],
+      ["Z"],
+      ["M", -0.01, 0.02],
+      ["A", 0.1, 0, 1, 0.19, 0.02],
+      ["A", 0.1, 0, 1, -0.01, 0.02],
+      ["Z"],
+      ["M", 0.185, -0.05],
+      ["A", 0.095, 0, 1, 0.375, -0.05],
+      ["A", 0.095, 0, 1, 0.185, -0.05],
+      ["Z"],
+      ["M", 0.068, 0.084],
+      ["L", -0.022, 0.204],
+      ["L", -0.058, 0.177],
+      ["L", 0.032, 0.057],
+      ["Z"],
+      ["M", -0.025, 0.207],
+      ["L", -0.145, 0.317],
+      ["L", -0.175, 0.283],
+      ["L", -0.055, 0.173],
+      ["Z"],
+      ["M", 0.112, 0.082],
+      ["L", 0.102, 0.202],
+      ["L", 0.058, 0.198],
+      ["L", 0.068, 0.078],
+      ["Z"],
+      ["M", 0.101, 0.208],
+      ["L", 0.061, 0.318],
+      ["L", 0.019, 0.302],
+      ["L", 0.059, 0.192],
+      ["Z"],
+      ["M", 0.149, 0.058],
+      ["L", 0.229, 0.178],
+      ["L", 0.191, 0.202],
+      ["L", 0.111, 0.082],
+      ["Z"],
+      ["M", 0.227, 0.176],
+      ["L", 0.317, 0.286],
+      ["L", 0.283, 0.314],
+      ["L", 0.193, 0.204],
+      ["Z"],
+      ["M", 0.293, -0.125],
+      ["L", 0.333, -0.275],
+      ["L", 0.367, -0.265],
+      ["L", 0.327, -0.115],
+      ["Z"],
+      ["M", 0.344, -0.287],
+      ["L", 0.454, -0.327],
+      ["L", 0.466, -0.293],
+      ["L", 0.356, -0.253],
+      ["Z"],
+      ["M", 0.242, -0.131],
+      ["L", 0.252, -0.281],
+      ["L", 0.288, -0.279],
+      ["L", 0.278, -0.129],
+      ["Z"],
+      ["M", 0.258, -0.293],
+      ["L", 0.348, -0.373],
+      ["L", 0.372, -0.347],
+      ["L", 0.282, -0.267],
+      ["Z"]
+    ]
+  },
+  "patterns": ["moire", "lines", "rays", "squares", "ring-lines", "targets", "target"],
+  "roles": { "primary": ["moire", "lines", "rays", "squares", "ring-lines", "targets"] },
+  "recipes": {
+    "moire": {
+      "n": "layers",
+      "kids": [
+        {
+          "n": "concentric",
+          "at": [0.5, 0.4],
+          "from": "cover",
+          "step": 0.026,
+          "kid": { "n": "shape", "kind": "circle", "outline": 0.00988, "colour": "base" }
+        },
+        {
+          "n": "concentric",
+          "at": [
+            {
+              "$": "once",
+              "value": { "$": "pick", "values": [0.1, 0.9] }
+            },
+            { "$": "once", "value": { "$": "range", "lo": 0.75, "hi": 1 } }
+          ],
+          "from": "cover",
+          "step": 0.03,
+          "kid": { "n": "shape", "kind": "circle", "outline": 0.0114, "colour": "a" }
+        }
+      ]
+    },
+    "lines": {
+      "n": "layers",
+      "kids": [
+        {
+          "n": "turn",
+          "angle": { "$": "once", "value": { "$": "range", "lo": -30, "hi": 30 }, "key": "la" },
+          "kid": {
+            "n": "repeat",
+            "lattice": "row",
+            "size": 0.016,
+            "kid": {
+              "n": "ground",
+              "colour": { "$": "cycle", "by": "i", "values": [null, "base"] }
+            }
+          }
+        },
+        {
+          "n": "turn",
+          "angle": { "$": "once", "value": { "$": "range", "lo": -30, "hi": 30 }, "key": "la" },
+          "kid": {
+            "n": "turn",
+            "angle": {
+              "$": "once",
+              "value": { "$": "pick", "values": [-8, -6, -4, 4, 6, 8] }
+            },
+            "kid": {
+              "n": "repeat",
+              "lattice": "row",
+              "size": 0.016,
+              "kid": {
+                "n": "ground",
+                "colour": { "$": "cycle", "by": "i", "values": [null, "a"] }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rays": {
+      "n": "layers",
+      "kids": [
+        {
+          "n": "rays",
+          "at": [
+            { "$": "once", "value": { "$": "range", "lo": 0.2, "hi": 0.8 } },
+            -0.1
+          ],
+          "count": 140,
+          "colour": { "$": "cycle", "by": "i", "values": ["base", null] }
+        },
+        {
+          "n": "rays",
+          "at": [
+            {
+              "$": "once",
+              "value": { "$": "pick", "values": [-0.1, 1.1] }
+            },
+            { "$": "once", "value": { "$": "range", "lo": 0.6, "hi": 1.1 } }
+          ],
+          "count": 120,
+          "colour": { "$": "cycle", "by": "i", "values": ["a", null] }
+        }
+      ]
+    },
+    "squares": {
+      "n": "layers",
+      "kids": [
+        {
+          "n": "concentric",
+          "at": [0.5, 0.4],
+          "from": "cover",
+          "step": 0.03,
+          "kid": { "n": "shape", "kind": "square", "outline": 0.012, "colour": "base" }
+        },
+        {
+          "n": "concentric",
+          "at": [
+            { "$": "once", "value": { "$": "range", "lo": 0.3, "hi": 0.7 } },
+            { "$": "once", "value": { "$": "range", "lo": 0.5, "hi": 0.8 } }
+          ],
+          "from": "cover",
+          "step": 0.034,
+          "kid": {
+            "n": "shape",
+            "kind": "square",
+            "outline": 0.013,
+            "rotate": {
+              "$": "once",
+              "value": { "$": "pick", "values": [8, 12, 45] }
+            },
+            "colour": "a"
+          }
+        }
+      ]
+    },
+    "ring-lines": {
+      "n": "layers",
+      "kids": [
+        {
+          "n": "turn",
+          "angle": {
+            "$": "once",
+            "value": { "$": "pick", "values": [0, 90, 45] }
+          },
+          "kid": {
+            "n": "repeat",
+            "lattice": "row",
+            "size": 0.016,
+            "kid": {
+              "n": "ground",
+              "colour": { "$": "cycle", "by": "i", "values": [null, "a"] }
+            }
+          }
+        },
+        {
+          "n": "concentric",
+          "at": [
+            { "$": "once", "value": { "$": "range", "lo": 0.25, "hi": 0.75 } },
+            { "$": "once", "value": { "$": "range", "lo": 0.3, "hi": 0.7 } }
+          ],
+          "from": "cover",
+          "step": 0.03,
+          "kid": { "n": "shape", "kind": "circle", "outline": 0.0114, "colour": "base" }
+        }
+      ]
+    },
+    "targets": {
+      "n": "layers",
+      "kids": [
+        { "n": "ref", "name": "target", "depth": 4 },
+        {
+          "n": "concentric",
+          "at": [0.5, 0.4],
+          "from": "cover",
+          "step": 0.028,
+          "kid": { "n": "shape", "kind": "circle", "outline": 0.01064, "colour": "a" }
+        }
+      ]
+    },
+    "target": {
+      "n": "repeat",
+      "lattice": "square",
+      "across": 2,
+      "kid": {
+        "n": "layers",
+        "kids": [
+          { "n": "ground", "colour": "paper" },
+          {
+            "n": "concentric",
+            "from": 0.48,
+            "step": 0.1,
+            "count": 5,
+            "kid": { "n": "shape", "kind": "circle", "outline": 0.04, "colour": "base" }
+          },
+          { "n": "ref", "name": "target", "depth": 4, "when": { "$": "chance", "p": 0.45 } }
+        ]
+      }
+    }
+  },
   "layouts": {
     "cover": {
       "l": "over",
       "kids": [
+        { "l": "solid", "colour": "paper" },
         { "l": "fill", "role": "primary" },
+        { "l": "cutout", "shape": "circle", "at": [0.5, 0.4], "size": 0.72, "colour": "paper" },
         {
           "l": "box",
-          "at": [0.1, 0.36],
-          "size": [0.8, 0.34],
+          "at": [0.19, 0.2833333333333333],
+          "size": [0.62, 0.2],
           "kid": {
-            "l": "over",
-            "kids": [
-              { "l": "solid", "colour": "paper" },
-              { "l": "box", "at": [0, 0.07], "size": [1, 0.02], "kid": { "l": "solid", "colour": "ink" } },
-              { "l": "box", "at": [0, 0.91], "size": [1, 0.02], "kid": { "l": "solid", "colour": "ink" } },
-              {
-                "l": "split",
-                "axis": "y",
-                "parts": [
-                  [
-                    0.66,
-                    {
-                      "l": "text",
-                      "field": "title",
-                      "font": "caslon",
-                      "size": 0.34,
-                      "lines": 2,
-                      "align": "centre",
-                      "valign": "bottom",
-                      "pad": 0.06,
-                      "colour": "ink"
-                    }
-                  ],
-                  [
-                    "*",
-                    {
-                      "l": "text",
-                      "field": "author",
-                      "font": "caslon",
-                      "size": 0.3,
-                      "lines": 1,
-                      "align": "centre",
-                      "valign": "top",
-                      "pad": 0.05,
-                      "colour": "ink",
-                      "case": "upper",
-                      "tracking": 0.08
-                    }
-                  ]
-                ]
-              }
-            ]
+            "l": "text",
+            "field": "title",
+            "font": "gloock",
+            "size": 0.225,
+            "lines": 2,
+            "align": "centre",
+            "valign": "middle",
+            "leading": 1.08,
+            "colour": "base"
+          }
+        },
+        {
+          "l": "box",
+          "at": [0.24, 0.5233333333333333],
+          "size": [0.52, 0.04666666666666667],
+          "kid": {
+            "l": "text",
+            "field": "author",
+            "font": "gloock",
+            "size": 0.62,
+            "lines": 1,
+            "align": "centre",
+            "valign": "top",
+            "colour": "a"
           }
         }
       ]
     },
     "spine": {
-      "l": "split",
-      "axis": "y",
-      "parts": [
-        [0.13, { "l": "fill", "role": "primary" }],
-        [
-          "*",
-          {
-            "l": "over",
-            "kids": [
-              { "l": "solid", "colour": "paper" },
+      "l": "over",
+      "kids": [
+        { "l": "solid", "colour": "paper" },
+        {
+          "l": "split",
+          "axis": "y",
+          "parts": [
+            [
+              "*",
               {
                 "l": "text",
                 "field": "title",
-                "font": "caslon",
-                "size": 0.46,
+                "font": "gloock",
+                "size": 0.36,
                 "lines": 1,
                 "rotate": 90,
                 "valign": "middle",
-                "pad": 0.12,
-                "colour": "ink"
+                "pad": 0.18,
+                "colour": "base"
               }
-            ]
-          }
-        ],
-        [0.1, { "l": "fill", "role": "primary" }]
-      ],
-      "rules": 2
+            ],
+            [
+              0.26,
+              {
+                "l": "text",
+                "field": "author",
+                "font": "gloock",
+                "size": 0.3,
+                "lines": 1,
+                "rotate": 90,
+                "valign": "middle",
+                "align": "right",
+                "pad": 0.18,
+                "colour": "a"
+              }
+            ],
+            [0.13, { "l": "cutout", "shape": "ant", "size": 0.62, "colour": "base" }]
+          ]
+        }
+      ]
     }
   },
   "sizes": { "cover": [400, 600], "spine": [70, 600] }

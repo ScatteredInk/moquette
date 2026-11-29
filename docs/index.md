@@ -14,17 +14,15 @@ const tab = ref('records')
 <header class="masthead">
   <h1 class="sr-only">moquette</h1>
   <div class="mark" v-html="data.mark"></div>
-  <p class="tagline">One look. Endless patterns. For whatever you're making.</p>
+  <p class="tagline">One look. Endless patterns. For whatever you make.</p>
 </header>
 
-<p class="lede">You want things to look good, and you want them to look consistent: whether you're putting out a series of rare groove bootlegs, publishing neglected authors, or sharing links on your socials.</p>
+<p class="lede">Use moquette when you want things to look good, and you want them to look consistent, whether you're putting out records, publishing books, or sharing links on your socials.</p>
 
 <div class="showcase">
   <div class="tabs" role="tablist">
     <button v-for="[key, label] in tabs" :key="key" role="tab" :id="'tab-' + key" :aria-controls="'panel-' + key" :aria-selected="tab === key" :class="{ active: tab === key }" @click="tab = key">
-      <span class="label">{{ label }}</span>
-      <span class="underline" v-html="data.strips[key]"></span>
-    </button>
+{{ label }}</button>
   </div>
 <div v-show="tab === 'records'" id="panel-records" role="tabpanel" aria-labelledby="tab-records" class="panel">
     <div class="releases">
@@ -36,14 +34,16 @@ const tab = ref('records')
   </div>
   <div v-show="tab === 'books'" id="panel-books" role="tabpanel" aria-labelledby="tab-books" class="panel">
     <div class="books">
-      <figure v-for="b in data.books.filter((b) => !b.onShelfOnly)" :key="b.title" class="book" tabindex="0" :aria-label="b.title">
+      <figure v-for="b in data.books" :key="b.title" class="book" tabindex="0" :aria-label="b.title">
         <div class="book-3d"><div class="book-spine" v-html="b.spine"></div><div class="book-cover" v-html="b.cover"></div></div>
       </figure>
     </div>
   </div>
   <div v-show="tab === 'socials'" id="panel-socials" role="tabpanel" aria-labelledby="tab-socials" class="panel">
     <div class="posts">
-      <figure v-for="p in data.posts" :key="p.title" class="post"><div class="avatar" v-html="p.avatar"></div><div class="card" v-html="p.card"></div></figure>
+      <figure v-for="p in data.posts" :key="p.title" class="post" tabindex="0" :aria-label="p.title">
+        <div class="fmt story" v-html="p.story"></div><div class="fmt square" v-html="p.square"></div><div class="fmt banner" v-html="p.banner"></div><div class="fmt card" v-html="p.card"></div>
+      </figure>
     </div>
   </div>
 </div>

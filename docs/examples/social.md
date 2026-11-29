@@ -8,15 +8,30 @@ import { data } from './cases.data.js'
 
 # Social cards
 
-Link previews for a blog: [`examples/social.json`](https://github.com/ScatteredInk/cover-composer/blob/main/examples/social.json).
+Images for sharing the posts of a bouldering magazine: [`examples/social.json`](https://github.com/ScatteredInk/cover-composer/blob/main/examples/social.json).
 
-The two layouts are:
-- **`card`:** 1200 × 630, the size used for Open Graph and social link previews, with the post's title and the site's name in Archivo Black.
-- **`avatar`:** the same look as a small round image.
+Every post is drawn from one look in four layouts:
+- **`card`:** 1200 × 630, for Open Graph link previews.
+- **`square`:** 1080 × 1080.
+- **`story`:** 1080 × 1920.
+- **`banner`:** 1500 × 500.
 
-<div class="example-set posts-set">
-  <figure v-for="p in data.posts" :key="p.title" class="post"><div class="avatar" v-html="p.avatar"></div><div class="card" v-html="p.card"></div></figure>
+The site's **`mark`** (200 × 200) is drawn from one fixed look.
+
+<div class="mark-row"><div v-html="data.mark"></div><div v-html="data.mark"></div></div>
+
+<div class="example-set posts-set" v-for="p in data.posts" :key="p.title">
+  <figure v-html="p.story"></figure>
+  <div class="formats"><figure class="wide" v-html="p.card"></figure><figure v-html="p.square"></figure><figure class="wide" v-html="p.banner"></figure></div>
 </div>
+
+**How the config gets this result:**
+- **Holds and walls.** `userShapes` defines three holds (crimp, sloper, pinch) and a rounded tile. The recipes bolt them to a wall: `route` (a grid of bolt holes with holds in one colour), `volumes` (triangular facets), `panels` (alternating boards) and `macro` (big holds close up).
+- **The route tag.** Each layout places a white tag with a stripe in the look's first accent, the title and the site's name, in Barlow Black.
+- **Photos.** `draw(…, { content: { photo: url }, params: { photo: true } })` puts an image in the rounded tile; the cutout is drawn only when `param('photo')` is true. `duotone: ['ink', ['a', 'b', 'c']]` recolours it from ink to the first accent that stands off ink, so each photo takes its look's colours.
+- **Pinned looks.** The four posts shown are pinned.
+
+Photos from Unsplash (Unsplash License): [Corentin Bruneau](https://unsplash.com/photos/xpkVVBbVk9U), [Ryunosuke Kikuno](https://unsplash.com/photos/XSEazbZB0WY), [Derick Anies](https://unsplash.com/photos/ZHsG61qr5ak).
 
 ## Config
 

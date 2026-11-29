@@ -1,4 +1,37 @@
 {
+  "userShapes": {
+    "crimp": [
+      ["M", -0.36, -0.14],
+      ["L", 0.36, -0.14],
+      ["A", 0.14, 0, 1, 0.36, 0.14],
+      ["L", -0.36, 0.14],
+      ["A", 0.14, 0, 1, -0.36, -0.14],
+      ["Z"]
+    ],
+    "sloper": [["M", -0.5, 0.22], ["A", 0.62, 0, 1, 0.5, 0.22], ["Z"]],
+    "pinch": [
+      ["M", -0.22, -0.42],
+      ["L", 0.22, -0.42],
+      ["A", 0.2, 0, 1, 0.3, -0.06],
+      ["L", 0.14, 0.36],
+      ["A", 0.16, 0, 1, -0.14, 0.36],
+      ["L", -0.3, -0.06],
+      ["A", 0.2, 0, 1, -0.22, -0.42],
+      ["Z"]
+    ],
+    "tile": [
+      ["M", -0.36, -0.5],
+      ["L", 0.36, -0.5],
+      ["A", 0.14, 0, 1, 0.5, -0.36],
+      ["L", 0.5, 0.36],
+      ["A", 0.14, 0, 1, 0.36, 0.5],
+      ["L", -0.36, 0.5],
+      ["A", 0.14, 0, 1, -0.5, 0.36],
+      ["L", -0.5, -0.36],
+      ["A", 0.14, 0, 1, -0.36, -0.5],
+      ["Z"]
+    ]
+  },
   "palette": {
     "colours": {
       "blue": "#2b4cff",
@@ -8,77 +41,498 @@
       "violet": "#7a3cff",
       "cyan": "#2fd3f0",
       "night": "#14141f",
-      "white": "#ffffff"
+      "white": "#ffffff",
+      "yellow": "#ffd23f",
+      "green": "#16c172",
+      "stone": "#d9dbe3"
     },
-    "loud": ["blue", "pink", "tangerine", "violet"],
-    "ink": "#14141f"
+    "loud": ["blue", "pink", "tangerine", "violet", "green"],
+    "ink": "#14141f",
+    "fixed": { "paper": "#ffffff" }
   },
-  "fonts": { "archivo": "fonts/ArchivoBlack-Regular.ttf" },
-  "shapes": ["triangle", "chevron", "circle", "diamond"],
-  "patterns": ["burst", "zigzag", "tiles", "mirrored", "stripes", "dots", "herringbone", "progression"],
+  "rules": { "minContrast": 1.6 },
+  "fonts": { "barlow": "fonts/Barlow-Black.ttf" },
+  "patterns": ["route", "volumes", "panels", "macro", "blank", "badge"],
+  "roles": { "primary": ["route", "volumes", "panels", "macro"], "photo": ["blank"], "mark": ["badge"] },
+  "recipes": {
+    "route": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "square",
+          "across": {
+            "$": "once",
+            "value": { "$": "pick", "values": [7, 9] }
+          },
+          "kid": { "n": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
+        },
+        {
+          "n": "repeat",
+          "lattice": "brick",
+          "across": {
+            "$": "once",
+            "value": { "$": "pick", "values": [4, 5] }
+          },
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "shape",
+                "kind": { "$": "pick", "values": ["crimp", "sloper", "pinch", "sloper", "pinch"] },
+                "size": { "$": "range", "lo": 0.5, "hi": 0.8 },
+                "rotate": { "$": "pick", "values": [0, 30, 90, 150, 210, 270, 330] },
+                "colour": "a"
+              },
+              { "n": "shape", "kind": "circle", "size": 0.07, "colour": "c" }
+            ],
+            "when": { "$": "chance", "p": 0.8 }
+          }
+        }
+      ]
+    },
+    "volumes": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "tri",
+          "across": {
+            "$": "once",
+            "value": { "$": "pick", "values": [1, 2] }
+          },
+          "kid": {
+            "n": "shape",
+            "kind": "triangle",
+            "at": [0.5, 0.5],
+            "stretch": true,
+            "colour": { "$": "pick", "values": ["base", "a", "b", "base"] }
+          }
+        },
+        {
+          "n": "repeat",
+          "lattice": "square",
+          "across": 8,
+          "kid": { "n": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
+        }
+      ]
+    },
+    "panels": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "turn",
+          "angle": 0,
+          "kid": {
+            "n": "repeat",
+            "lattice": "row",
+            "size": {
+              "$": "once",
+              "value": { "$": "pick", "values": [0.25, 0.34] }
+            },
+            "kid": {
+              "n": "ground",
+              "colour": { "$": "cycle", "by": "i", "values": [null, "b"] }
+            }
+          }
+        },
+        {
+          "n": "repeat",
+          "lattice": "square",
+          "across": {
+            "$": "once",
+            "value": { "$": "pick", "values": [8, 12] }
+          },
+          "kid": { "n": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
+        },
+        {
+          "n": "repeat",
+          "lattice": "brick",
+          "across": 3,
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "shape",
+                "kind": { "$": "pick", "values": ["crimp", "sloper", "pinch", "sloper", "pinch"] },
+                "size": { "$": "range", "lo": 0.4, "hi": 0.6 },
+                "rotate": { "$": "pick", "values": [0, 30, 90, 150, 210, 270, 330] },
+                "colour": "a"
+              },
+              { "n": "shape", "kind": "circle", "size": 0.07, "colour": "c" }
+            ],
+            "when": { "$": "chance", "p": 0.35 }
+          }
+        }
+      ]
+    },
+    "macro": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "square",
+          "across": 12,
+          "kid": { "n": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
+        },
+        {
+          "n": "repeat",
+          "lattice": "hex",
+          "across": {
+            "$": "once",
+            "value": { "$": "pick", "values": [2, 3] }
+          },
+          "kid": {
+            "n": "layers",
+            "kids": [
+              {
+                "n": "shape",
+                "kind": { "$": "pick", "values": ["crimp", "sloper", "pinch", "sloper", "pinch"] },
+                "size": { "$": "range", "lo": 0.6, "hi": 0.9 },
+                "rotate": { "$": "pick", "values": [0, 30, 90, 150, 210, 270, 330] },
+                "colour": "a"
+              },
+              { "n": "shape", "kind": "circle", "size": 0.07, "colour": "c" }
+            ],
+            "when": { "$": "chance", "p": 0.8 }
+          }
+        }
+      ]
+    },
+    "blank": { "n": "ground", "colour": "a" },
+    "badge": {
+      "n": "layers",
+      "kids": [
+        { "n": "ground", "colour": "base" },
+        {
+          "n": "repeat",
+          "lattice": "square",
+          "across": 5,
+          "kid": { "n": "shape", "kind": "circle", "size": 0.12, "colour": "c" }
+        }
+      ]
+    }
+  },
   "layouts": {
     "card": {
-      "l": "split",
-      "axis": "x",
-      "parts": [
-        [0.4, { "l": "fill", "role": "primary" }],
-        [
-          "*",
-          {
-            "l": "split",
-            "axis": "y",
-            "parts": [
-              [
-                "*",
-                {
-                  "l": "over",
-                  "kids": [
-                    { "l": "solid", "colour": "base" },
-                    {
-                      "l": "text",
-                      "field": "title",
-                      "font": "archivo",
-                      "size": 0.2,
-                      "lines": 3,
-                      "pad": 0.1,
-                      "colour": "a"
-                    }
-                  ]
-                }
-              ],
-              [
-                0.16,
-                {
-                  "l": "over",
-                  "kids": [
-                    { "l": "solid", "colour": "base" },
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "cutout",
+          "shape": "tile",
+          "at": [0.775, 0.5],
+          "size": 0.76,
+          "duotone": ["ink", ["a", "b", "c"]],
+          "kid": { "l": "fill", "role": "photo" },
+          "when": { "$": "param", "name": "photo", "otherwise": false }
+        },
+        {
+          "l": "box",
+          "at": [0.05, 0.09],
+          "size": [0.5, 0.82],
+          "kid": {
+            "l": "over",
+            "kids": [
+              { "l": "solid", "colour": "paper" },
+              {
+                "l": "split",
+                "axis": "y",
+                "parts": [
+                  [0.09, { "l": "solid", "colour": "a" }],
+                  [
+                    "*",
                     {
                       "l": "box",
-                      "at": [0.075, 0],
-                      "size": [0.85, 1],
+                      "at": [0.08, 0.13],
+                      "size": [0.84, 0.76],
                       "kid": {
-                        "l": "text",
-                        "field": "site",
-                        "font": "archivo",
-                        "size": 0.38,
-                        "lines": 1,
-                        "valign": "middle",
-                        "colour": "b",
-                        "case": "upper",
-                        "tracking": 0.06
+                        "l": "split",
+                        "axis": "y",
+                        "parts": [
+                          [
+                            "*",
+                            {
+                              "l": "text",
+                              "field": "title",
+                              "font": "barlow",
+                              "size": 0.26,
+                              "lines": 4,
+                              "leading": 1.06,
+                              "colour": "ink"
+                            }
+                          ],
+                          [0.11, { "l": "anchor", "anchor": "gap" }],
+                          [
+                            0.1,
+                            {
+                              "l": "text",
+                              "field": "site",
+                              "font": "barlow",
+                              "size": 0.9,
+                              "lines": 1,
+                              "valign": "bottom",
+                              "colour": "ink"
+                            }
+                          ]
+                        ]
                       }
                     }
                   ]
-                }
-              ],
-              [0.07, { "l": "fill", "role": "trim" }]
+                ]
+              }
             ]
           }
-        ]
-      ],
-      "rules": 6
+        }
+      ]
     },
-    "avatar": { "l": "cutout", "shape": "circle", "size": 1, "kid": { "l": "fill", "role": "primary" } }
+    "square": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "cutout",
+          "shape": "tile",
+          "at": [0.67, 0.31],
+          "size": 0.5,
+          "duotone": ["ink", ["a", "b", "c"]],
+          "kid": { "l": "fill", "role": "photo" },
+          "when": { "$": "param", "name": "photo", "otherwise": false }
+        },
+        {
+          "l": "box",
+          "at": [0.07, 0.5],
+          "size": [0.64, 0.43],
+          "kid": {
+            "l": "over",
+            "kids": [
+              { "l": "solid", "colour": "paper" },
+              {
+                "l": "split",
+                "axis": "y",
+                "parts": [
+                  [0.09, { "l": "solid", "colour": "a" }],
+                  [
+                    "*",
+                    {
+                      "l": "box",
+                      "at": [0.08, 0.13],
+                      "size": [0.84, 0.76],
+                      "kid": {
+                        "l": "split",
+                        "axis": "y",
+                        "parts": [
+                          [
+                            "*",
+                            {
+                              "l": "text",
+                              "field": "title",
+                              "font": "barlow",
+                              "size": 0.26,
+                              "lines": 4,
+                              "leading": 1.06,
+                              "colour": "ink"
+                            }
+                          ],
+                          [0.11, { "l": "anchor", "anchor": "gap" }],
+                          [
+                            0.1,
+                            {
+                              "l": "text",
+                              "field": "site",
+                              "font": "barlow",
+                              "size": 0.9,
+                              "lines": 1,
+                              "valign": "bottom",
+                              "colour": "ink"
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "story": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "cutout",
+          "shape": "tile",
+          "at": [0.5, 0.29],
+          "size": 0.76,
+          "duotone": ["ink", ["a", "b", "c"]],
+          "kid": { "l": "fill", "role": "photo" },
+          "when": { "$": "param", "name": "photo", "otherwise": false }
+        },
+        {
+          "l": "box",
+          "at": [0.08, 0.58],
+          "size": [0.84, 0.32],
+          "kid": {
+            "l": "over",
+            "kids": [
+              { "l": "solid", "colour": "paper" },
+              {
+                "l": "split",
+                "axis": "y",
+                "parts": [
+                  [0.09, { "l": "solid", "colour": "a" }],
+                  [
+                    "*",
+                    {
+                      "l": "box",
+                      "at": [0.08, 0.13],
+                      "size": [0.84, 0.76],
+                      "kid": {
+                        "l": "split",
+                        "axis": "y",
+                        "parts": [
+                          [
+                            "*",
+                            {
+                              "l": "text",
+                              "field": "title",
+                              "font": "barlow",
+                              "size": 0.26,
+                              "lines": 4,
+                              "leading": 1.06,
+                              "colour": "ink"
+                            }
+                          ],
+                          [0.11, { "l": "anchor", "anchor": "gap" }],
+                          [
+                            0.08,
+                            {
+                              "l": "text",
+                              "field": "site",
+                              "font": "barlow",
+                              "size": 0.9,
+                              "lines": 1,
+                              "valign": "bottom",
+                              "colour": "ink"
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "banner": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "primary" },
+        {
+          "l": "cutout",
+          "shape": "tile",
+          "at": [0.8, 0.5],
+          "size": 0.8,
+          "duotone": ["ink", ["a", "b", "c"]],
+          "kid": { "l": "fill", "role": "photo" },
+          "when": { "$": "param", "name": "photo", "otherwise": false }
+        },
+        {
+          "l": "box",
+          "at": [0.03, 0.1],
+          "size": [0.42, 0.8],
+          "kid": {
+            "l": "over",
+            "kids": [
+              { "l": "solid", "colour": "paper" },
+              {
+                "l": "split",
+                "axis": "y",
+                "parts": [
+                  [0.09, { "l": "solid", "colour": "a" }],
+                  [
+                    "*",
+                    {
+                      "l": "box",
+                      "at": [0.08, 0.13],
+                      "size": [0.84, 0.76],
+                      "kid": {
+                        "l": "split",
+                        "axis": "y",
+                        "parts": [
+                          [
+                            "*",
+                            {
+                              "l": "text",
+                              "field": "title",
+                              "font": "barlow",
+                              "size": 0.26,
+                              "lines": 4,
+                              "leading": 1.06,
+                              "colour": "ink"
+                            }
+                          ],
+                          [0.11, { "l": "anchor", "anchor": "gap" }],
+                          [
+                            0.12,
+                            {
+                              "l": "text",
+                              "field": "site",
+                              "font": "barlow",
+                              "size": 0.9,
+                              "lines": 1,
+                              "valign": "bottom",
+                              "colour": "ink"
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "mark": {
+      "l": "over",
+      "kids": [
+        { "l": "fill", "role": "mark" },
+        {
+          "l": "box",
+          "at": [0.2, 0.18],
+          "size": [0.6, 0.64],
+          "kid": {
+            "l": "text",
+            "field": "initial",
+            "font": "barlow",
+            "size": 1,
+            "lines": 1,
+            "align": "centre",
+            "valign": "middle",
+            "colour": "paper"
+          }
+        }
+      ]
+    }
   },
-  "sizes": { "card": [1200, 630], "avatar": [200, 200] }
+  "sizes": {
+    "card": [1200, 630],
+    "square": [1080, 1080],
+    "story": [1080, 1920],
+    "banner": [1500, 500],
+    "mark": [200, 200]
+  }
 }

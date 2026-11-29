@@ -5,7 +5,7 @@
 import { resolve } from './values.js';
 import { paint, fit } from './patterns.js';
 import { mul, translate, scale, rotate, round, pathData, shapeCommands } from './geometry.js';
-import { contrast } from './util.js';
+import { contrast, rgb } from './util.js';
 
 /**
  * cut the region along x or y; parts are [size, kid], size a fraction (or value) of the length, '*' for the rest
@@ -33,7 +33,9 @@ export const over = (...kids) => ({ l: 'over', kids });
  */
 export const edge = (opts) => ({ l: 'edge', ...opts });
 /**
- * a region outlined by a shape: `{ shape | shapeRole, at, size, outline, width }`, filled by a role's pattern or by content
+ * a region outlined by a shape: `{ shape | shapeRole, at, size, outline, width, duotone }`, filled by a role's pattern or by content;
+ * `duotone: [dark, light]` (two colour roles) recolours content images from the dark colour to the light one;
+ * one end may be a list of roles, of which the first standing off the other end is used
  * @returns {import('./types.js').LayoutNode}
  */
 export const cutout = (opts, kid) => ({ l: 'cutout', ...opts, kid });
@@ -146,7 +148,23 @@ export function renderLayout(layout, w, h, env) {
         let s;
         if (content) {
           const cid = id();
-          s = `<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${content}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"/></g>`;
+          // duotone: [dark role, light role]. The image is made grey, then its tones run from the dark colour to the light one
+          const duo = v('duotone');
+          let filter = '', use = '';
+          if (duo) {
+            if (!Array.isArray(duo) || duo.length !== 2) throw new Error('duotone takes two colour roles: [dark, light]');
+            // an end may be a list of roles: the first that stands off the other end (contrast of at least 3) is used,
+            // else the one that stands off it most
+            const pickEnd = (end, other) => (!Array.isArray(end) ? end : end.find((r) => contrast(colour(r), other) >= 3)
+              ?? end.reduce((best, r) => (contrast(colour(r), other) > contrast(colour(best), other) ? r : best)));
+            if (Array.isArray(duo[0]) && Array.isArray(duo[1])) throw new Error('only one end of duotone can be a list of roles');
+            const ends = Array.isArray(duo[0]) ? [pickEnd(duo[0], colour(duo[1])), duo[1]] : [duo[0], pickEnd(duo[1], colour(duo[0]))];
+            const [lo, hi] = ends.map((r) => rgb(colour(r)).map((c) => Math.round(c / 255 * 1000) / 1000));
+            const fid = id(), table = (i) => `tableValues="${lo[i]} ${hi[i]}"`;
+            filter = `<filter id="${fid}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" ${table(0)}/><feFuncG type="table" ${table(1)}/><feFuncB type="table" ${table(2)}/></feComponentTransfer></filter>`;
+            use = ` filter="url(#${fid})"`;
+          }
+          s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${content}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"${use}/></g>`;
         } else if (role) {
           s = paint(fit(env.pattern(role), box[2], box[3]), { w: box[2], h: box[3], m: translate(box[0], box[1]) },
             { ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${role}`, id: id(), clip: outline });

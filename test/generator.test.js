@@ -191,3 +191,18 @@ test('fixed colours are roles for patterns and layouts, and are never given to a
   assert.throws(() => createGenerator({ ...config, palette: { ...palette, fixed: { base: '#000000' } } }), /uses the name of a colour role/);
   assert.throws(() => createGenerator({ ...config, palette: { ...palette, fixed: { vinyl: 'black' } } }), /must be a hex colour/);
 });
+
+test('a cutout can show its content image in duotone, from two of the look\'s colours', () => {
+  const g = createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ size: .8, duotone: ['ink', 'a'] }, fill('primary')) } });
+  const [L] = g.compose(items(1));
+  const svg = g.draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }).svg;
+  const [ink, a] = [palette.ink, g.hex(L.accents[0])].map((h) => [1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) / 255 * 1000) / 1000));
+  assert.match(svg, new RegExp(`<feFuncR type="table" tableValues="${ink[0]} ${a[0]}"/>`));
+  assert.match(svg, /<image href="p\.jpg"[^>]* filter="url\(#[^)]+\)"\/>/);
+  // without content the pattern is drawn and no filter is written
+  assert.doesNotMatch(g.draw(L, 'photo', 200, 200).svg, /<filter/);
+  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ duotone: ['ink'] }, fill('primary')) } }).draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }), /two colour roles/);
+  // a list end takes the first role that stands off the other end
+  const listed = createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ size: .8, duotone: ['ink', ['ink', 'a']] }, fill('primary')) } });
+  assert.match(listed.draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }).svg, new RegExp(`tableValues="${ink[0]} ${a[0]}"`));
+});

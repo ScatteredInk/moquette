@@ -9,10 +9,24 @@ export const RECORDS = [
   ['For Auntie Lorna', 'Winston Abara Quintet', look('burnt', ['denim', 'chocolate', 'pink'], 'petals', 'right', 922094)],
   ['Low Tide at Margate', 'Gerald Pike Trio', look('cream', ['forest', 'denim', 'pink'], 'arches', 'left', 844601)],
 ];
-export const BOOKS = [['The Paper Garden', 'Ana Moreno'], ['Notes on Weaving', 'Ruth Okafor'], ['Small Hours', 'Jonas Lindqvist'], ['The Lighthouse Year', 'Mei Sato']];
-// the rest of the list, on the shelf only
-export const SHELF = [['A Field Guide to Fog', 'Iris Delacroix'], ['The Glass Orchard', 'Tomás Vey'], ['Winter Letters', 'Hanne Brask'], ['The Salt Road', 'Oyelaran Adé'], ['Quiet Machines', 'Lena Park'], ['Harbour Lights', 'Edith Crane'], ['The Copper Year', 'Samir Haddad'], ['After the Flood', 'Nell Ashby']];
-export const POSTS = [['How we rebuilt the search index', 'field notes'], ['A week of bread', 'kitchen diary'], ['Ten maps of the river', 'walks & maps'], ['Why the tram is late', 'city desk']];
+// the four books shown are pinned looks
+const book = (base, ink, primary, variant) => ({ base, accents: [ink], patterns: { primary }, variant });
+export const BOOKS = [
+  ['Feedback', 'Edwin Saar', book('black', 'federal', 'rays', 650538)],
+  ['Many Hands', 'Hanna Kroll', book('red', 'blue', 'squares', 815629)],
+  ['How Ideas Spread', 'Mila Ferrante', book('burgundy', 'teal', 'targets', 396148)],
+  ['Open Standards', 'Lena Moravec', book('federal', 'orange', 'moire', 348652)],
+];
+// the four posts shown are pinned looks; three carry a photo (Unsplash), shown in duotone
+const post = (base, accents, primary, variant) => ({ base, accents, patterns: { primary, photo: 'blank', mark: 'badge' }, variant });
+export const POSTS = [
+  ['A night shift with the route setters', 'xpkVVBbVk9U', post('blue', ['tangerine', 'cyan', 'white'], 'route', 563004)],
+  ['Ten problems that taught me to read a wall', 'XSEazbZB0WY', post('cyan', ['pink', 'white', 'night'], 'macro', 601889)],
+  ['What chalk actually does to your skin', 'ZHsG61qr5ak', post('violet', ['pink', 'lime', 'night'], 'volumes', 376057)],
+  ['Should the grades go on the wall at all?', null, post('green', ['violet', 'stone', 'lime'], 'route', 78977)],
+];
+export const SITE = 'Problems';
+const BASE = process.env.DOCS_BASE || '/cover-composer/';
 
 let n = 0;
 const id = (p) => `${p}${(n++).toString(36)}`;
@@ -27,21 +41,29 @@ export function records() {
       disc: fluid(gen.draw(look, 'disc', ...config.sizes.disc, { text, id: id('rd') }).svg) };
   });
 }
-/** each book: its cover and its spine; the shelf holds the whole list */
+/** each book: its cover and its spine */
 export function books() {
-  const config = loadExample('press'), gen = lib.createGenerator(config), list = [...BOOKS, ...SHELF];
-  return gen.compose(list.map(([title]) => ({ seed: title }))).map((look, i) => ({
-    title: list[i][0], look, onShelfOnly: i >= BOOKS.length,
-    cover: i < BOOKS.length ? fluid(gen.draw(look, 'cover', ...config.sizes.cover, { text: { title: list[i][0], author: list[i][1] }, id: id('bc') }).svg) : '',
-    spine: fluid(gen.draw(look, 'spine', ...config.sizes.spine, { text: { title: list[i][0] }, id: id('bs') }).svg),
-  }));
+  const config = loadExample('press'), gen = lib.createGenerator(config);
+  return gen.compose(BOOKS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((look, i) => {
+    const text = { title: BOOKS[i][0], author: BOOKS[i][1] };
+    return { title: text.title, look,
+      cover: fluid(gen.draw(look, 'cover', ...config.sizes.cover, { text, id: id('bc'), minCell: 6 }).svg),
+      spine: fluid(gen.draw(look, 'spine', ...config.sizes.spine, { text, id: id('bs'), minCell: 6 }).svg) };
+  });
 }
-/** each post: its link-preview card and its avatar */
+/** each post in the four formats a publisher needs, from one look; and the site's mark */
+export const FORMATS = ['card', 'square', 'story', 'banner'];
 export function posts() {
   const config = loadExample('social'), gen = lib.createGenerator(config);
-  return gen.compose(POSTS.map(([title]) => ({ seed: title }))).map((look, i) => ({
-    title: POSTS[i][0], look,
-    card: fluid(gen.draw(look, 'card', ...config.sizes.card, { text: { title: POSTS[i][0], site: POSTS[i][1] }, id: id('pc') }).svg),
-    avatar: fluid(gen.draw(look, 'avatar', ...config.sizes.avatar, { id: id('pa') }).svg),
-  }));
+  return gen.compose(POSTS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((look, i) => {
+    const [title, photo] = POSTS[i];
+    const opts = { text: { title, site: SITE }, params: { photo: !!photo }, content: photo ? { photo: `${BASE}photos/${photo}.jpg` } : {} };
+    return { title, look, ...Object.fromEntries(FORMATS.map((f) => [f, fluid(gen.draw(look, f, ...config.sizes[f], { ...opts, id: id(`p${f[0]}`) }).svg)])) };
+  });
+}
+/** the site's mark */
+export function mark() {
+  const config = loadExample('social'), gen = lib.createGenerator(config);
+  const look = { base: 'blue', accents: ['pink', 'lime', 'night'], patterns: { primary: 'route', photo: 'blank', mark: 'badge' }, variant: 1 };
+  return fluid(gen.draw(look, 'mark', ...config.sizes.mark, { text: { initial: SITE[0] }, id: id('pm') }).svg);
 }
