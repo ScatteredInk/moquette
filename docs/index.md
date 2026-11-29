@@ -17,13 +17,13 @@ const tab = ref('records')
   <p class="tagline">One look. Endless patterns. For whatever you make.</p>
 </header>
 
-<p class="lede">Use moquette when you want things to look good, and you want them to look consistent, whether you're putting out records, publishing books, or sharing links on your socials.</p>
+<p class="lede">Use moquette when you want things to look good, and you want them to look consistent, whether you're putting out <button class="lw" :class="{ on: tab === 'records' }" @click="tab = 'records'">records</button>, publishing <button class="lw" :class="{ on: tab === 'books' }" @click="tab = 'books'">books</button>, or sharing links on your <button class="lw" :class="{ on: tab === 'socials' }" @click="tab = 'socials'">socials</button>.</p>
 
 <div class="showcase">
-  <div class="tabs" role="tablist">
-    <button v-for="[key, label] in tabs" :key="key" role="tab" :id="'tab-' + key" :aria-controls="'panel-' + key" :aria-selected="tab === key" :class="{ active: tab === key }" @click="tab = key">
-{{ label }}</button>
+  <div class="index" role="tablist">
+    <button v-for="[key, label] in tabs" :key="key" role="tab" :id="'tab-' + key" :aria-controls="'panel-' + key" :aria-selected="tab === key" :class="{ on: tab === key }" @click="tab = key">{{ label }}</button>
   </div>
+  <div class="stage">
 <div v-show="tab === 'records'" id="panel-records" role="tabpanel" aria-labelledby="tab-records" class="panel">
     <div class="releases">
       <figure v-for="r in data.records" :key="r.title" class="release" tabindex="0" :aria-label="r.title">
@@ -40,11 +40,13 @@ const tab = ref('records')
     </div>
   </div>
   <div v-show="tab === 'socials'" id="panel-socials" role="tabpanel" aria-labelledby="tab-socials" class="panel">
+    <div class="profile"><div class="avatar" v-html="data.siteMark"></div><div class="who"><b>Problems</b><span>@problemsmag</span></div></div>
     <div class="posts">
       <figure v-for="p in data.posts" :key="p.title" class="post" tabindex="0" :aria-label="p.title">
         <div class="fmt story" v-html="p.story"></div><div class="fmt square" v-html="p.square"></div><div class="fmt banner" v-html="p.banner"></div><div class="fmt card" v-html="p.card"></div>
       </figure>
     </div>
+  </div>
   </div>
 </div>
 

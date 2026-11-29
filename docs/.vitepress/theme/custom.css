@@ -62,14 +62,33 @@
 .btn.brand { background: var(--vp-c-brand-1); border-color: var(--vp-c-brand-1); color: #fff; }
 .btn:hover { border-color: var(--vp-c-text-2); }
 .lede { font-size: 20px; line-height: 1.5; max-width: 760px !important; margin: 24px 0 0; color: var(--vp-c-text-1); }
-/* the examples: a flat stage a shade darker than the page, with a square switch on its top edge */
-.showcase { position: relative; margin: 64px 0 0; padding: 64px 48px 48px; background: #ebe6da; }
-.tabs { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); display: flex; background: #161616; padding: 4px; }
-.tabs button { font: inherit; font-size: 14px; font-weight: 700; letter-spacing: .01em; line-height: 1; background: none; border: 0; padding: 10px 20px; cursor: pointer; color: #cfc9bc; }
-.tabs button:hover { color: #fff; }
-.tabs button.active { background: var(--vp-c-bg); color: #161616; }
-.tabs button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
-@media (max-width: 720px) { .showcase { padding: 52px 16px 28px; margin-left: -8px; margin-right: -8px; } .tabs button { padding: 9px 14px; } }
+/* the examples: an index in the left margin switches the set; the lede's three words switch it too and show the same choice */
+.showcase { display: grid; grid-template-columns: 144px minmax(0, 1fr); margin: 72px 0 0; }
+.index { position: sticky; top: calc(var(--vp-nav-height) + 24px); align-self: start; display: flex; flex-direction: column; align-items: flex-start; margin-top: -7px; }
+.index button { position: relative; font: inherit; font-size: 17px; font-weight: 600; line-height: 30px; background: none; border: 0; padding: 0; cursor: pointer; color: #a39d90; transition: color .2s; }
+.index button:hover, .index button.on { color: var(--vp-c-text-1); }
+.index button::before { content: ''; position: absolute; left: -22px; top: 11px; width: 9px; height: 9px; background: var(--vp-c-text-1); transform: scale(0); transition: transform .2s; }
+.index button.on::before { transform: none; }
+.index button:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 2px; }
+.stage { min-width: 0; }
+.stage .books { padding: 0 10% 0 0; }
+/* lede words: all three plainly choices; the selected one set in a black block, the others underlined */
+.lede .lw { font: inherit; color: inherit; background: none; border: 0; padding: 0 .12em; margin: 0 -.12em; cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; text-decoration-color: #b9b2a3; transition: background-color .2s, color .2s; }
+.lede .lw:hover { text-decoration-color: var(--vp-c-text-1); }
+.lede .lw.on { background: var(--vp-c-text-1); color: var(--vp-c-bg); text-decoration-color: transparent; }
+.lede .lw:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 2px; }
+.profile { display: flex; align-items: center; gap: 12px; margin: 0 0 24px; }
+.profile .avatar { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; flex: none; }
+.profile .avatar svg { display: block; width: 100%; height: 100%; }
+.who { display: grid; line-height: 1.25; font-size: 15px; }
+.who span { color: var(--vp-c-text-2); font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .index button, .index button::before, .lede .lw { transition: none; } }
+@media (max-width: 720px) {
+  .showcase { grid-template-columns: 1fr; margin-top: 44px; }
+  .index { position: static; flex-direction: row; gap: 28px; margin: 0 0 24px 16px; }
+  .index button::before { left: -16px; width: 8px; height: 8px; }
+  .stage .books { padding: 0; }
+}
 .panel { padding: 0; }
 .panel figure { margin: 0; }
 .panel svg { display: block; width: 100%; height: auto; }
