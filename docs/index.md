@@ -19,11 +19,14 @@ const tab = ref('records')
 
 <p class="lede">You want things to look good, and you want them to look consistent: whether you're putting out a series of rare groove bootlegs, publishing neglected authors, or sharing links on your socials.</p>
 
-<div class="boxout">
+<div class="showcase">
   <div class="tabs" role="tablist">
-    <button v-for="[key, label] in tabs" :key="key" role="tab" :id="'tab-' + key" :aria-controls="'panel-' + key" :aria-selected="tab === key" :class="{ active: tab === key }" @click="tab = key">{{ label }}</button>
+    <button v-for="[key, label] in tabs" :key="key" role="tab" :id="'tab-' + key" :aria-controls="'panel-' + key" :aria-selected="tab === key" :class="{ active: tab === key }" @click="tab = key">
+      <span class="label">{{ label }}</span>
+      <span class="underline" v-html="data.strips[key]"></span>
+    </button>
   </div>
-  <div v-show="tab === 'records'" id="panel-records" role="tabpanel" aria-labelledby="tab-records" class="panel">
+<div v-show="tab === 'records'" id="panel-records" role="tabpanel" aria-labelledby="tab-records" class="panel">
     <div class="releases">
       <figure v-for="r in data.records" :key="r.title" class="release" tabindex="0" :aria-label="r.title">
         <div class="disc" v-html="r.disc"></div>
@@ -33,7 +36,9 @@ const tab = ref('records')
   </div>
   <div v-show="tab === 'books'" id="panel-books" role="tabpanel" aria-labelledby="tab-books" class="panel">
     <div class="books">
-      <figure v-for="b in data.books.filter((b) => !b.onShelfOnly)" :key="b.title" v-html="b.cover"></figure>
+      <figure v-for="b in data.books.filter((b) => !b.onShelfOnly)" :key="b.title" class="book" tabindex="0" :aria-label="b.title">
+        <div class="book-3d"><div class="book-spine" v-html="b.spine"></div><div class="book-cover" v-html="b.cover"></div></div>
+      </figure>
       <div class="shelf-row"><div v-for="b in data.books" :key="b.title" class="spine" v-html="b.spine"></div></div>
     </div>
   </div>

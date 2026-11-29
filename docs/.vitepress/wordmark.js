@@ -42,3 +42,10 @@ export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette'
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x - gap * u} ${5 * u}" role="img" aria-label="${word.toLowerCase()}">${body}</svg>`;
 }
+
+/** a short patterned strip in the wordmark's palette, for underlining the home page's tabs */
+export function strip(pattern, { id = 'strip', w = 240, h = 10, seed = 'tab' } = {}) {
+  const gen = createGenerator({ palette: PALETTE, patterns: [pattern], layouts: { strip: { l: 'fill', role: 'strip' } } });
+  const [look] = gen.compose([{ seed }]);
+  return gen.draw({ ...look, patterns: { strip: pattern } }, 'strip', w, h, { id }).svg.replace(/ width="\d+" height="\d+"/, ' preserveAspectRatio="none"');
+}
