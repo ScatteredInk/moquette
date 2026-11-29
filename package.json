@@ -28,7 +28,7 @@
     "docs:api": "typedoc",
     "docs:dev": "typedoc && vitepress dev docs",
     "docs:build": "typedoc && vitepress build docs",
-    "docs:preview": "vitepress preview docs"
+    "docs:preview": "npm run docs:build && vitepress preview docs"
   },
   "engines": {
     "node": ">=20"
