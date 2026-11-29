@@ -215,7 +215,7 @@ The side-projects site is one user of this library. Its spine, face, header, fra
 
 - **Randomness is keyed by path, not by draw order.** Each value draws from `hash(variant/layout/region/node-path/cell-index/option)`. Adding a layer on top never shifts another node's numbers. A layer can also carry its own `key`, which keeps its numbers fixed when another layer is inserted before it.
 - **Output coordinates are rounded to 2 dp.** Right-angle rotations come from a table rather than `Math.cos`. Together these keep tiny differences in floating point between engines out of the SVG.
-- **Output size has a budget.** In the sketch, most patterns come to 2–60 KB per surface. A border of a fine pattern reached 240 KB, and a Sierpiński carpet 4 levels deep reached 360 KB. The fix is to write lattice cells whose contents don't vary once, as a `<symbol>`, and place them with `<use>`. Recursion depth is also capped by the size of the cell in pixels, not just by `depth`.
+- **Output size has a budget.** Identical lattice cells are written once and placed with `<use>`; cells drawn wholly outside the region are dropped; recursion stops at a pixel floor. Every recipe at every test size stays within 100 KB, and a test holds it there.
 - Ids are stable for each call, and the `id` option keeps two copies on a page apart.
 - **Tests:**
   - snapshot the composed looks;

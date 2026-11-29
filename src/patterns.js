@@ -126,6 +126,22 @@ function near(c, view, reach) {
 }
 const shift = (view, dx, dy) => view && [view[0] + dx, view[1] + dy, view[2] + dx, view[3] + dy];
 
+/** the extent of drawn SVG, read from its path data: generous for arcs (2r around the end point) and strokes */
+function drawnBounds(svg) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const grow = (x, y, pad) => { x0 = Math.min(x0, x - pad); y0 = Math.min(y0, y - pad); x1 = Math.max(x1, x + pad); y1 = Math.max(y1, y + pad); };
+  for (const m of svg.matchAll(/<path d="([^"]+)"[^>]*?(?:stroke-width="([\d.]+)")?[^>]*>/g)) {
+    const pad = (Number(m[2]) || 0) / 2;
+    for (const c of m[1].matchAll(/([MLA])([^MLAZ]*)/g)) {
+      const n = c[2].trim().split(/[\s,]+/).map(Number);
+      if (c[1] === 'A') grow(n[5], n[6], 2 * n[0] + pad); else grow(n[0], n[1], pad);
+    }
+  }
+  for (const m of svg.matchAll(/<use href="#[^"]+" x="(-?[\d.]+)" y="(-?[\d.]+)"/g)) grow(+m[1], +m[2], Infinity);   // nested reuse: keep
+  return [x0, y0, x1, y1];
+}
+const misses = (b, view) => view && (b[2] < view[0] || b[0] > view[2] || b[3] < view[1] || b[1] > view[3]);
+
 /* ── drawing ── */
 function colourOf(node, name, ctx) {
   const role = resolve(node[name], ctx, name);
@@ -192,10 +208,16 @@ function draw(node, cell, ctx) {
       for (const { cell: c, idx } of latticeCells(node, lattice, cell, ctx)) {
         if (!near(c, ctx.view, reach)) continue;   // a cell too far outside the region to show; nested lattices and recursion stop there
         const kc = child(inner, 'g', idx);
-        if (!reuse) { s += drawCell(c, kc, idx); continue; }
+        if (!reuse) {
+          const out = drawCell(c, kc, idx);
+          if (!ctx.inLattice && misses(drawnBounds(out), ctx.view)) continue;   // drawn, but wholly outside the region
+          s += out;
+          continue;
+        }
         const [e, f] = [round(c.m[4]), round(c.m[5])];
         const body = drawCell({ ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] }, { ...kc, view: shift(kc.view, -e, -f) }, idx);
-        if (body.length < 120) { s += drawCell(c, kc, idx); continue; }
+        if (misses(drawnBounds(body), shift(ctx.view, -e, -f))) continue;   // drawn, but wholly outside the region
+        if (body.length < 64) { s += drawCell(c, kc, idx); continue; }       // shorter than a <use> would save
         const seen = reuse.seen.get(body);
         if (seen) { s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`; continue; }
         const id = `${reuse.prefix}-${(reuse.n++).toString(36)}`;

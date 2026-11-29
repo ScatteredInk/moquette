@@ -19,6 +19,14 @@ test('recipes match the pinned snapshot', () => {
   for (const name of names()) assert.equal(digest(name), snapshot[name], `${name} has changed`);
 });
 
+// Output stays small enough to inline in a page: each recipe, at each test size, within 100 KB (the largest is about 83 KB)
+test('every recipe stays within the output budget', () => {
+  for (const name of names()) for (const [w, h] of SIZES) {
+    const kb = render(name, w, h).length / 1024;
+    assert.ok(kb <= 100, `${name} at ${w}×${h} is ${kb.toFixed(0)} KB`);
+  }
+});
+
 test('open patterns need a shape, and fixed ones refuse one', () => {
   assert.ok(isOpen('tiles') && !isOpen('dots'));
   assert.throws(() => recipe('tiles'), /needs a shape, like "tiles\(circle\)"/);
