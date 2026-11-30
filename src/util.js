@@ -24,5 +24,8 @@ export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.m
 /** squared straight-line distance between two hex colours in RGB: an exact integer, so orderings are the same in every engine */
 export const dist = (a, b) => { const x = rgb(a), y = rgb(b); return (x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2 + (x[2] - y[2]) ** 2; };
 
+/** a property only if the object itself has it, so names like "constructor" or "toString" don't reach the prototype */
+export const own = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined);
+
 /** a value made safe for an XML attribute in double quotes */
 export const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');

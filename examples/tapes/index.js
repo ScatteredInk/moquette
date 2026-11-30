@@ -8,7 +8,7 @@ const rules = once(chance(.5), 'rules');   // a design has rules on all its surf
 export const LAYOUTS = {
   spine: over(
     split('y', [[param('t', range(.15, .29)), fill('top')], ['*', solid('base')], [param('b', range(.2, .37)), fill('bottom')]], { rule: rules }),
-    edge({ when: chance(.35), side: pick('left', 'right'), size: .1, colour: 'contrast' })),
+    edge({ when: chance(.35), side: pick('left', 'right'), thickness: .1, colour: 'contrast' })),
   // the band across the top, and a window just below it that overlaps the band, outlined in the contrast colour
   face: over(
     split('y', [[.3, fill('band')], ['*', solid('base')]], { rule: rules }),

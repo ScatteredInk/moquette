@@ -5,7 +5,7 @@
 import { resolve } from './values.js';
 import { paint, fit } from './patterns.js';
 import { mul, translate, scale, rotate, round, pathData, shapeCommands } from './geometry.js';
-import { contrast, rgb, attr } from './util.js';
+import { contrast, rgb, attr, own } from './util.js';
 
 /** the extent of shape commands' points, in the unit box's coordinates (arcs counted by their end points) */
 const extent = (cmds) => {
@@ -101,7 +101,7 @@ export function renderLayout(layout, w, h, env) {
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
   const anchors = {};
   const ctxFor = (path) => ({ seed: String(env.design.variant), key: path, pkey: path, idx: {}, params: env.params });
-  const colour = (role) => { const c = env.colours[role]; if (!c) throw new Error(`"${role}" is not a colour role here`); return c; };
+  const colour = (role) => { const c = own(env.colours, role); if (!c) throw new Error(`"${role}" is not a colour role here`); return c; };
   const rect = (x, y, w, h, c) => `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
   const fillRole = (role, x, y, w, h, path, node = {}) => paint(node.strip === false ? env.pattern(role) : fit(env.pattern(role), w, h), { w, h, m: translate(x, y) },
@@ -237,7 +237,7 @@ export function renderLayout(layout, w, h, env) {
     str = String(str);
     if (v('case', 'none') === 'upper') str = str.toUpperCase();
     const fontName = v('font') ?? Object.keys(env.fonts)[0];
-    const font = env.fonts[fontName];
+    const font = own(env.fonts, fontName);
     if (!font) throw new Error(`"${fontName}" is not one of this generator's fonts${Object.keys(env.fonts).length ? `: ${Object.keys(env.fonts).join(', ')}` : ' (it has none)'}`);
     const turn = v('rotate', 0);
     if (![0, 90, 270].includes(turn)) throw new Error('text can be rotated by 0, 90 or 270 degrees');

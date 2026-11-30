@@ -1,9 +1,10 @@
 // A generator: the user's palette plus their chosen subset of shapes, patterns and layouts.
 // compose() turns a sequence of items into designs; draw() renders a design into any of the generator's layouts.
 
-import { hash, rng } from './util.js';
+import { hash, rng, own } from './util.js';
 import { colourScheme } from './colour.js';
 import { RECIPES, RECIPE_SHAPES, recipe, isOpen } from './recipes.js';
+import { checkConfig } from './validate.js';
 import { SHAPES, checkShape, shapeCommands } from './geometry.js';
 import { renderLayout, rolesOf } from './layouts.js';
 
@@ -72,6 +73,7 @@ export function createGenerator(config) {
   for (const name of Object.keys(config.recipes || {})) {
     if (Object.hasOwn(RECIPES, name)) throw new Error(`recipes: "${name}" is a built-in recipe; give yours another name`);
   }
+  checkConfig(config.layouts, config.recipes);
   const { palette, layouts, accents = 3, rules, spread = true } = config;
   const scheme = colourScheme(palette, accents, rules);
 
@@ -195,7 +197,7 @@ export function createGenerator(config) {
    */
   function draw(design, name, w, h, opts = {}) {
     check(design);
-    const l = layouts[name];
+    const l = own(layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     const layout = isLayout(l) ? l : l[design.layouts?.[name] ?? Object.keys(l)[0]];
     const { body, anchors } = renderLayout(layout, w, h, {

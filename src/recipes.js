@@ -3,6 +3,7 @@
 
 import { cycle, cycleBy, pick, range, step, chance, once } from './values.js';
 import { hankin, checkShape } from './geometry.js';
+import { own } from './util.js';
 import { ground, shape, line, layers, repeat, row, concentric, rays, skew, subdivide, ref } from './patterns.js';
 
 const ring4 = cycle('a', 'b', 'c', 'base');
@@ -91,7 +92,7 @@ function fillSlot(node, kind) {
  */
 export function recipe(name, recipes = RECIPES, shapes) {
   const m = /^([\w-]+)\(([\w(),]+)\)$/.exec(name);
-  const base = m ? m[1] : name, pattern = recipes[base];
+  const base = m ? m[1] : name, pattern = own(recipes, base);
   if (!pattern) throw new Error(`"${base}" is not a pattern here`);
   const open = usesSlot(pattern);
   if (open && !m) throw new Error(`"${base}" needs a shape, like "${base}(circle)"`);
@@ -100,4 +101,4 @@ export function recipe(name, recipes = RECIPES, shapes) {
   if (shapes && !shapes.includes(m[2])) throw new Error(`"${m[2]}" is not one of this generator's shapes`);
   return fillSlot(pattern, m[2]);
 }
-export const isOpen = (name, recipes = RECIPES) => !!recipes[name] && usesSlot(recipes[name]);
+export const isOpen = (name, recipes = RECIPES) => !!own(recipes, name) && usesSlot(recipes[name]);

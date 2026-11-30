@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, repeat } from '../src/index.js';
+import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, line, repeat } from '../src/index.js';
 
 const palette = {
   colours: {
@@ -14,8 +14,8 @@ const palette = {
 };
 const layouts = {
   spine: over(split('y', [[range(.15, .29), fill('primary')], ['*', solid('base')], [range(.2, .37), fill('secondary')]], { rule: true }),
-    edge({ side: pick('left', 'right'), size: .1, colour: 'contrast', when: param('stripe') })),
-  banner: panels({ roles: ['primary', 'secondary', 'trim'], count: { 0: 2, 600: 3, 1000: 4 }, jitter: .14, rules: true }),
+    edge({ side: pick('left', 'right'), thickness: .1, colour: 'contrast', when: param('stripe') })),
+  banner: panels({ roles: ['primary', 'secondary', 'trim'], count: { 0: 2, 600: 3, 1000: 4 }, jitter: .14, rule: true }),
   badge: over(solid('base'), cutout({ at: [.5, .45], size: .7, stroke: 'contrast', strokeWidth: 6, anchor: 'window' }, fill('primary'))),
   border: border({ thickness: 14, role: 'trim', corner: layers(ground('c'), shape('circle', { size: .6, colour: 'a' })) }),
   divider: fill('trim'),
@@ -180,7 +180,7 @@ test('a border\'s strips can meet mitred, butted or at corner squares', () => {
   assert.equal(new Set(svgs).size, 4);
   assert.match(svgs[0], /M300 0L0 0L14 14L286 14Z/);   // the top strip's clip is a trapezoid, cut at 45° at both ends
   assert.match(svgs[2], new RegExp(`<rect x="0" y="0" width="14" height="14" fill="${palette.colours[L.accents[0]]}"`));
-  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ role: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a border join/);
+  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ role: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a choice for border's join/);
 });
 
 test('fixed colours are roles for patterns and layouts, and are never given to a design', () => {
@@ -293,4 +293,28 @@ test('stroke and strokeWidth draw outlines on shapes and cutouts', () => {
   const g = createGenerator({ ...config, layouts: { ...layouts, ring: cutout({ size: .5, stroke: 'c', strokeWidth: 3 }, fill('primary')) } });
   const [L] = g.compose(items(1));
   assert.match(g.draw(L, 'ring', 100, 100).svg, new RegExp(`fill="none" stroke="${g.hex(L.accents[2])}" stroke-width="3"`));
+});
+
+test('configs are validated when the generator is made, with the path of the problem', () => {
+  const make = (extra) => () => createGenerator({ ...config, ...extra });
+  assert.throws(make({ layouts: { ...layouts, x: solid('a', { colr: 'b' }) } }), /layouts\.x: layout node "solid" has no option "colr"/);
+  assert.throws(make({ layouts: { ...layouts, x: over(fill('primary'), { type: 'nope' }) } }), /layouts\.x\.children\[1\]: "nope" is not a kind of layout node/);
+  assert.throws(make({ layouts: { ...layouts, x: split('z', [[.5, fill('primary')], ['*', fill('secondary')]]) } }), /"z" is not a choice for split's axis/);
+  assert.throws(make({ layouts: { ...layouts, x: split('x', [fill('primary')]) } }), /layouts\.x\.parts\[0\]: must be a \[size, layout node\] pair/);
+  assert.throws(make({ layouts: { ...layouts, x: panels({}) } }), /layouts\.x: layout node "panels" needs "roles"/);
+  assert.throws(make({ layouts: { ...layouts, x: fill() } }), /layouts\.x: layout node "fill" needs "role"/);
+  assert.throws(make({ layouts: { ...layouts, x: cutout({}, solid('a')) } }), /a cutout is filled by a fill node/);
+  assert.throws(make({ recipes: { mine: layers(ground('a'), shape('circle', { color: 'b', colr: 'c' })) }, patterns: ['dots', 'mine'] }), /recipes\.mine\.children\[1\]: pattern node "shape" has no option "colr"/);
+  assert.throws(make({ recipes: { mine: { type: 'layers' } }, patterns: ['dots'] }), /recipes\.mine: pattern node "layers" needs "children"/);
+  assert.throws(make({ recipes: { mine: line([[0, 0]]) }, patterns: ['dots'] }), /recipes\.mine\.points: must be a list of at least two/);
+  assert.throws(make({ recipes: { mine: ground(pick()) }, patterns: ['dots'] }), /recipes\.mine\.colour: pick needs at least one value/);
+  assert.throws(make({ recipes: { mine: ground({ value: 'random' }) }, patterns: ['dots'] }), /"random" is not a kind of value/);
+});
+
+test('names from the object prototype are not mistaken for shapes, colours, recipes or layouts', () => {
+  const [L] = gen.compose(items(1));
+  assert.throws(() => gen.hex('toString'), /"toString" is not a colour/);
+  assert.throws(() => gen.draw(L, 'constructor', 100, 100), /"constructor" is not one of this generator's layouts/);
+  assert.throws(() => createGenerator({ ...config, patterns: ['constructor'] }), /"constructor" is not a pattern/);
+  assert.throws(() => createGenerator({ ...config, shapes: ['constructor'] }), /"constructor" is not a shape/);
 });

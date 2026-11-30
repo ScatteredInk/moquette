@@ -2,6 +2,8 @@
 // Rounding to 2 dp keeps floating-point differences between JavaScript engines out of the SVG.
 
 /** round to 2 dp, never "-0" */
+import { own } from './util.js';
+
 export const round = (n) => { const r = Math.round(n * 100) / 100; return r === 0 ? 0 : r; };
 
 /* ── matrices, in SVG order [a b c d e f]: x' = a x + c y + e, y' = b x + d y + f ── */
@@ -76,7 +78,7 @@ export function checkShape(name, cmds) {
 export function shapeCommands(kind, user = {}) {
   const m = /^(star|polygon)\((\d+)(?:,\s*(\d+))?\)$/.exec(kind);
   if (m) return m[1] === 'star' ? star(+m[2], +m[3]) : polygon(+m[2]);
-  const c = SHAPES[kind] || user[kind];
+  const c = own(SHAPES, kind) || own(user, kind);
   if (!c) throw new Error(`"${kind}" is not a shape`);
   return c;
 }

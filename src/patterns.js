@@ -3,6 +3,7 @@
 // Every pattern is plain data (JSON-safe), so recipes can be written by hand, stored, and passed to a CLI.
 
 import { resolve } from './values.js';
+import { own } from './util.js';
 import {
   IDENTITY, mul, translate, scale, shear, rotate, scaleOf, round,
   polygonPath, shapeCommands, isRigid, pathData, lineData,
@@ -195,7 +196,7 @@ const misses = (b, view) => view && (b[2] < view[0] || b[0] > view[2] || b[3] < 
 function colourOf(node, name, ctx) {
   const role = resolve(node[name], ctx, name);
   if (role == null || role === false) return null;
-  const hex = ctx.colours[role];
+  const hex = own(ctx.colours, role);
   if (!hex) throw new Error(`"${role}" is not a colour role here; roles are ${Object.keys(ctx.colours).join(', ')}`);
   return hex;
 }
@@ -328,7 +329,7 @@ function draw(node, cell, ctx) {
     }
     case 'subdivide': {
       if (!(node.depth >= 1)) throw new Error('subdivide needs a depth of at least 1');
-      const lw = node.rule ? node.rule * short(cell) : 0, ink = lw ? ctx.colours[node.ruleColour || 'ink'] : '';
+      const lw = node.rule ? node.rule * short(cell) : 0, ink = lw ? own(ctx.colours, node.ruleColour || 'ink') : '';
       if (lw && !ink) throw new Error(`"${node.ruleColour || 'ink'}" is not a colour role here`);
       const bar = (c, x, y, w, h) => (lw ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>` : '');
       let leaf = 0;
@@ -346,7 +347,7 @@ function draw(node, cell, ctx) {
     }
     case 'strip': return draw(node.child, cell, { ...ctx, strip: true });
     case 'ref': {
-      const target = ctx.recipes[node.name];
+      const target = own(ctx.recipes, node.name);
       if (!target) throw new Error(`"${node.name}" is not a recipe`);
       const depth = (ctx.depth || 0) + 1;
       if (!(node.depth >= 1)) throw new Error(`ref("${node.name}") needs a depth of at least 1`);

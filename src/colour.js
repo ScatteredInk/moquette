@@ -1,7 +1,7 @@
 // Colour: how a generator uses the palette it is given. The palette is always the user's; this decides
 // which colour is the base, which are accents, how many loud colours a design may carry, and what neighbours may share.
 
-import { contrast, dist } from './util.js';
+import { contrast, dist, own } from './util.js';
 
 export const DEFAULT_RULES = {
   rhythm: [0, 1, 0, 0, 1, 0, 1, 0], // 1 = a loud base; roughly 3 in 8 designs
@@ -23,7 +23,7 @@ export function colourScheme(palette, accents = 3, rules = {}) {
   for (const n of names) if (!/^#[0-9a-f]{6}$/i.test(palette.colours[n])) throw new Error(`colour "${n}" must be a hex colour like #1d2a6b`);
   const need = accents + 3;
   if (names.length < need) throw new Error(`a palette needs at least ${need} colours for ${accents} accents (base, accents, contrast and one spare); this one has ${names.length}`);
-  const hex = (n) => { const v = palette.colours[n]; if (!v) throw new Error(`"${n}" is not a colour in this palette`); return v; };
+  const hex = (n) => { const v = own(palette.colours, n); if (!v) throw new Error(`"${n}" is not a colour in this palette`); return v; };
   for (const n of palette.loud || []) hex(n);
   const ink = palette.ink || '#000000';
   if (!/^#[0-9a-f]{6}$/i.test(ink)) throw new Error('palette.ink must be a hex colour');
