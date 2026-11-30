@@ -17,13 +17,13 @@
   "geometric/favicon": "0e0ecc48c6f3771c",
   "geometric/divider": "147c6888e8bd2feb",
   "geometric/page-edge": "7005daa9dbfbebe7",
-  "label/sleeve": "16cbc35b4ba31a33",
-  "label/disc": "413cdc3176347a3c",
-  "press/cover": "a95399267953af5a",
-  "press/spine": "8fc8e5da44b43744",
-  "social/card": "d3feab8b8444af6c",
-  "social/square": "cf58ef5484f307f6",
-  "social/story": "344d8a5ab00bbc0c",
-  "social/banner": "89647fe951b9e329",
-  "social/mark": "54ac2cc446a41250"
+  "records/sleeve": "16cbc35b4ba31a33",
+  "records/disc": "413cdc3176347a3c",
+  "books/cover": "a95399267953af5a",
+  "books/spine": "8fc8e5da44b43744",
+  "socials/card": "d3feab8b8444af6c",
+  "socials/square": "cf58ef5484f307f6",
+  "socials/story": "344d8a5ab00bbc0c",
+  "socials/banner": "89647fe951b9e329",
+  "socials/mark": "54ac2cc446a41250"
 }

@@ -114,6 +114,10 @@
 .release:hover, .release:focus-visible, .release:focus-within { z-index: 2; }
 .release:hover .disc, .release:focus .disc { transform: translateX(52%) rotate(30deg); }
 .release:focus-visible .sleeve { outline: 2px solid var(--vp-c-text-1); outline-offset: 3px; }
+/* the same display on the Records page */
+.vp-doc .releases { margin: 24px 0 32px; }
+.vp-doc .release { margin: 0; }
+.vp-doc .release :is(svg, img) { display: block; width: 100%; height: auto; }
 @media (prefers-reduced-motion: reduce) { .release .disc { transition: none; } }
 /* books: covers, then their spines on a shelf */
 .books { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; padding: 0 8%; align-items: end; }
@@ -220,6 +224,12 @@
 .vp-doc .header-anchor:hover { color: var(--vp-c-text-1); }
 
 /* examples pages */
+/* config excerpts, collapsed under a one-line label */
+.vp-doc details.excerpt { margin: 12px 0 16px; border-top: 1px solid var(--vp-c-divider); border-bottom: 1px solid var(--vp-c-divider); }
+.vp-doc details.excerpt summary { cursor: pointer; padding: 8px 0; font-size: 14px; color: var(--vp-c-text-2); }
+.vp-doc details.excerpt summary:hover { color: var(--vp-c-text-1); }
+.vp-doc details.excerpt[open] summary { color: var(--vp-c-text-1); }
+.vp-doc details.excerpt div[class*='language-'] { margin: 4px 0 12px; }
 .example-set { display: grid; gap: 20px; margin: 20px 0; }
 .example-set figure { margin: 0; }
 .example-set :is(svg, img) { display: block; width: 100%; height: auto; }

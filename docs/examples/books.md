@@ -8,7 +8,7 @@ import { data } from './cases.data.js'
 
 # Books
 
-A press publishing books about networks and systems: [`examples/press.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/press.json).
+A press publishing books about networks and systems: [`examples/books.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/books.json).
 
 The layouts are:
 - **`cover`:** the book's pattern, full bleed, with a paper disc. The title is centred in the disc at one size on every book, and the author sits on a fixed line below it.
@@ -29,8 +29,8 @@ The font is Gloock on every book.
 
 ## Config
 
-<div v-html="data.press.config"></div>
+<div v-html="data.config.books"></div>
 
 ## Drawing
 
-<div v-html="data.press.code"></div>
+<div v-html="data.code.books"></div>

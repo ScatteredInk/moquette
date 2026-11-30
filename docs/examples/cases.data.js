@@ -1,12 +1,61 @@
 // The use-case examples pages: each set, its config's source, and the code that draws it.
-import { exampleSource, highlight, artify } from '../.vitepress/render.js';
-import { records, books, posts, mark, concerts } from '../.vitepress/cases.js';
+import { exampleSource, highlight, artify, loadExample, lib, fluid } from '../.vitepress/render.js';
+import { records, books, posts, mark, concerts, RECORDS } from '../.vitepress/cases.js';
+
+// Excerpts of a config for the examples pages: JSON as in the file, with short values kept on one line and the parts
+// left out shown as …
+const CUT = Symbol('cut');
+function inline(v) {
+  if (v === CUT) return '…';
+  if (Array.isArray(v)) return `[${v.map(inline).join(', ')}]`;
+  if (v && typeof v === 'object') return `{ ${Object.entries(v).map(([k, x]) => (k === '…' ? '…' : `${JSON.stringify(k)}: ${inline(x)}`)).join(', ')} }`;
+  return JSON.stringify(v);
+}
+function excerpt(v, indent = '') {
+  const one = inline(v);
+  if (one.length + indent.length <= 84 || v === CUT || !v || typeof v !== 'object') return one;
+  const next = indent + '  ';
+  if (Array.isArray(v)) return `[\n${v.map((x) => next + excerpt(x, next)).join(',\n')}\n${indent}]`;
+  return `{\n${Object.entries(v).map(([k, x]) => next + (k === '…' ? '…' : `${JSON.stringify(k)}: ${excerpt(x, next)}`)).join(',\n')}\n${indent}}`;
+}
+const json = (v) => highlight(excerpt(v), 'json');
+
+/** the Records page's walk through its config: each part of the look with the lines that make it */
+async function recordsParts() {
+  const config = loadExample('records'), raw = JSON.parse(exampleSource('records'));
+  const gen = lib.createGenerator(config);
+  // the sleeve's right-hand layout, with the text inside its box left out
+  const right = structuredClone(raw.layouts.sleeve.right);
+  right.parts[1][1].parts[1][1].children[1].child = CUT;
+  const disc = structuredClone(raw.layouts.disc);
+  disc.children = disc.children.map((c) => (c.type === 'box' ? CUT : c)).filter((c, i, a) => c !== CUT || a[i - 1] !== CUT);
+  const titleNode = raw.layouts.sleeve.right.parts[1][1].parts[1][1].children[1].child.parts[0][1];
+  // one pattern drawn for three releases: what once() and pick() vary
+  const swatchGen = lib.createGenerator({ ...config, layouts: { swatch: lib.fill('primary') } });
+  // three releases whose fans differ, chosen from a run: two start from different corners, and the counts differ
+  const fanOf = (d, i) => fluid(swatchGen.draw({ ...d, layouts: undefined, patterns: { primary: 'fan' } }, 'swatch', 160, 160, { id: `rp-fan-${i}` }).svg);
+  const runFans = gen.compose(['Heat Wave', 'Cold Snap', 'Night Bus', 'Sunday Best', 'Brick Lane', 'Last Orders', 'Slow Burn', 'Open Late', 'Late Shift', 'Blue Hour'])
+    .map((d, i) => { const svg = fanOf(d, i); return { svg, corner: /fill="#[0-9a-f]+"\/><path d="M(\d+) /.exec(svg)?.[1], rays: (svg.match(/<path /g) || []).length }; });
+  const fan = [];
+  for (const f of runFans) if (fan.length < 3 && !fan.some((g) => g.corner === f.corner && g.rays === f.rays) && (fan.length < 2 || fan.some((g) => g.corner !== f.corner) || f.corner !== fan[0].corner)) fan.push(f);
+  const fanSvgs = fan.map((f) => f.svg);
+  return {
+    sleeve: await json({ sleeve: { right, left: CUT } }),
+    disc: await json({ disc }),
+    text: await json({ fonts: raw.fonts, '…': CUT, text: titleNode }),
+    draw: await highlight("gen.draw(design, 'sleeve', 600, 600, {\n  text: { title: 'For Auntie Lorna', artist: 'Winston Abara Quintet' },\n})"),
+    fan: await json({ patterns: { fan: raw.patterns.fan, '…': CUT } }),
+    fanPics: fanSvgs,
+    slots: await json({ slots: raw.slots }),
+    palette: await json({ palette: { colours: { burnt: raw.palette.colours.burnt, mustard: raw.palette.colours.mustard, '…': CUT }, loud: raw.palette.loud, ink: raw.palette.ink, fixed: raw.palette.fixed } }),
+  };
+}
 
 const CODE = {
-  label: `import { readFile } from 'node:fs/promises';
+  records: `import { readFile } from 'node:fs/promises';
 import { createGenerator, loadFont } from 'moquette';
 
-const config = JSON.parse(await readFile('examples/label.json', 'utf8'));
+const config = JSON.parse(await readFile('examples/records.json', 'utf8'));
 config.fonts.anton = loadFont(await readFile('examples/fonts/Anton-Regular.ttf'));
 const gen = createGenerator(config);
 
@@ -18,7 +67,7 @@ designs.forEach((design, i) => {
   const sleeve = gen.draw(design, 'sleeve', 600, 600, { text }).svg;
   const disc = gen.draw(design, 'disc', 600, 600, { text }).svg;
 });`,
-  press: `const config = JSON.parse(await readFile('examples/press.json', 'utf8'));
+  books: `const config = JSON.parse(await readFile('examples/books.json', 'utf8'));
 config.fonts.gloock = loadFont(await readFile('examples/fonts/Gloock-Regular.ttf'));
 const gen = createGenerator(config);
 
@@ -27,7 +76,7 @@ const designs = gen.compose(books.map(([title]) => ({ seed: title })));
 const text = { title: books[0][0], author: books[0][1] };
 const cover = gen.draw(designs[0], 'cover', 400, 600, { text }).svg;
 const spine = gen.draw(designs[0], 'spine', 70, 600, { text }).svg;`,
-  social: `const config = JSON.parse(await readFile('examples/social.json', 'utf8'));
+  socials: `const config = JSON.parse(await readFile('examples/socials.json', 'utf8'));
 config.fonts.barlow = loadFont(await readFile('examples/fonts/Barlow-Black.ttf'));
 const gen = createGenerator(config);
 
@@ -52,8 +101,10 @@ const pieces = Object.fromEntries(Object.entries(config.sizes).map(([piece, [w, 
 
 export default {
   async load() {
-    const out = {};
-    for (const name of ['label', 'press', 'social', 'concerts']) out[name] = { config: await highlight(exampleSource(name).trim(), 'json'), code: await highlight(CODE[name]) };
-    return { ...artify({ records: records(), books: books(), posts: posts(), season: concerts() }), mark: mark(), ...out };
+    // each example's config, highlighted, and the code that draws it, by the config's name
+    const config = {}, code = {};
+    for (const name of ['records', 'books', 'socials', 'concerts']) { config[name] = await highlight(exampleSource(name).trim(), 'json'); code[name] = await highlight(CODE[name]); }
+    const parts = await recordsParts();
+    return { ...artify({ records: records(), books: books(), posts: posts(), season: concerts(), recordsPics: { fan: parts.fanPics } }), mark: mark(), recordsParts: parts, config, code };
   },
 };

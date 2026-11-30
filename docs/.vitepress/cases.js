@@ -84,7 +84,7 @@ const id = (p) => `${p}${(n++).toString(36)}`;
 
 /** each record: its sleeve and its disc, drawn from one design */
 export function records() {
-  const config = loadExample('label'), gen = lib.createGenerator(config);
+  const config = loadExample('records'), gen = lib.createGenerator(config);
   return gen.compose(RECORDS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((design, i) => {
     const text = { title: RECORDS[i][0], artist: RECORDS[i][1] };
     const sleeve = fluid(gen.draw(design, 'sleeve', ...config.sizes.sleeve, { text, id: id('rs') }).svg);
@@ -94,7 +94,7 @@ export function records() {
 }
 /** each book: its cover and its spine */
 export function books() {
-  const config = loadExample('press'), gen = lib.createGenerator(config);
+  const config = loadExample('books'), gen = lib.createGenerator(config);
   return gen.compose(BOOKS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((design, i) => {
     const text = { title: BOOKS[i][0], author: BOOKS[i][1] };
     return { title: text.title, design,
@@ -105,7 +105,7 @@ export function books() {
 /** each post in the four formats a publisher needs, from one design; and the site's mark */
 export const FORMATS = ['card', 'square', 'story', 'banner'];
 export function posts() {
-  const config = loadExample('social'), gen = lib.createGenerator(config);
+  const config = loadExample('socials'), gen = lib.createGenerator(config);
   return gen.compose(POSTS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((design, i) => {
     const [title, photo] = POSTS[i];
     const opts = { text: { title, site: SITE }, params: { photo: !!photo }, content: photo ? { photo: `${BASE}photos/${photo}.jpg` } : {} };
@@ -114,7 +114,7 @@ export function posts() {
 }
 /** the site's mark */
 export function mark() {
-  const config = loadExample('social'), gen = lib.createGenerator(config);
+  const config = loadExample('socials'), gen = lib.createGenerator(config);
   const design = { base: 'blue', accents: ['pink', 'lime', 'night'], patterns: { primary: 'route', photo: 'blank', mark: 'badge' }, variant: 1 };
   return fluid(gen.draw(design, 'mark', ...config.sizes.mark, { text: { initial: SITE[0] }, id: id('pm') }).svg);
 }
@@ -136,7 +136,7 @@ export function concerts(pieces = PIECES) {
  * one release's design drawn into each layout
  */
 export function howItWorks(pick = 'For Auntie Lorna') {
-  const config = loadExample('label'), gen = lib.createGenerator(config);
+  const config = loadExample('records'), gen = lib.createGenerator(config);
   const i = RECORDS.findIndex(([title]) => title === pick), [title, artist, pinned] = RECORDS[i];
   const [design] = gen.compose([{ seed: title, pinned }]), text = { title, artist };
   // the look: its colours, its font and its patterns, each pattern drawn in this release's colours
@@ -195,7 +195,7 @@ export function generatorDiagram({ tall = false } = {}) {
       return nest(fluid(gen.draw(d, 'l', w, h, { text: { t }, id: id('gl') }).svg), left, y - 2 * cap, w, h);
     };
   };
-  const config = loadExample('label');
+  const config = loadExample('records');
   const label = labeller(lib.loadFont(readFileSync(new URL('../../examples/fonts/HankenGrotesk.ttf', import.meta.url)), { variation: { wght: 560 } }));
   const anton = labeller(config.fonts.anton);
   const colours = config.palette.colours, pal = ['burnt', 'mustard', 'teal', 'plum', 'denim', 'pink'].map((n) => colours[n]);
@@ -245,7 +245,7 @@ export function generatorDiagram({ tall = false } = {}) {
 
 /** The design of one release, drawn as its sleeve and disc with what it chose pointed out: colours, and the pattern in each slot */
 export function annotatedDesign(pick = 'For Auntie Lorna') {
-  const config = loadExample('label'), gen = lib.createGenerator(config);
+  const config = loadExample('records'), gen = lib.createGenerator(config);
   const [title, artist, pinned] = RECORDS.find(([t]) => t === pick);
   const [design] = gen.compose([{ seed: title, pinned }]), text = { title, artist };
   const hex = (name) => config.palette.colours[name];

@@ -46,8 +46,8 @@ Photos from Unsplash (Unsplash License): [Alberto Bigoni](https://unsplash.com/p
 
 ## Config
 
-<div v-html="data.concerts.config"></div>
+<div v-html="data.config.concerts"></div>
 
 ## Drawing
 
-<div v-html="data.concerts.code"></div>
+<div v-html="data.code.concerts"></div>

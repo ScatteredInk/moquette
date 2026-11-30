@@ -73,7 +73,7 @@ test('render writes every item in every layout, plus the designs', async () => {
 });
 
 test('items given to render can carry the text, content and params they are drawn with', async () => {
-  const LABEL = fileURLToPath(new URL('../examples/label.json', import.meta.url));
+  const LABEL = fileURLToPath(new URL('../examples/records.json', import.meta.url));
   const label = JSON.parse(readFileSync(LABEL, 'utf8'));
   label.fonts.anton = loadFont(readFileSync(fileURLToPath(new URL('../examples/fonts/Anton-Regular.ttf', import.meta.url))));
   const items = [{ seed: 'Heat Wave', text: { title: 'Heat Wave', artist: 'The Sundown Players' } }, 'Cold Snap'];

@@ -87,7 +87,7 @@ A series is composed as a sequence: each item's design depends only on the items
 import { readFileSync } from 'node:fs';
 import { createGenerator, loadFont } from 'moquette';
 
-const look = JSON.parse(readFileSync('label.json', 'utf8'));   // palette, fonts, patterns, layouts
+const look = JSON.parse(readFileSync('records.json', 'utf8'));   // palette, fonts, patterns, layouts
 look.fonts.anton = loadFont(readFileSync('fonts/Anton-Regular.ttf'));
 const generator = createGenerator(look);
 
@@ -95,7 +95,7 @@ const designs = generator.compose(['Second Shift', 'Telephone Exchange', 'For Au
 const { svg } = generator.draw(designs[2], 'sleeve', 600, 600, { text: { title: 'For Auntie Lorna', artist: 'Winston Abara Quintet' } });
 ```
 
-From the command line, `moquette render label.json --items items.json -o out` does the same for every item and layout, loading the fonts named in the config, and writes `out/For-Auntie-Lorna-sleeve.svg` and so on. Each item in `items.json` can carry its own `text`. See [CLI](/guide/cli).
+From the command line, `moquette render records.json --items items.json -o out` does the same for every item and layout, loading the fonts named in the config, and writes `out/For-Auntie-Lorna-sleeve.svg` and so on. Each item in `items.json` can carry its own `text`. See [CLI](/guide/cli).
 
 ## Names and spelling
 

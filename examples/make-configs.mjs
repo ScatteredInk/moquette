@@ -1,4 +1,4 @@
-// Builds examples/label.json, press.json, social.json and concerts.json with the constructors and writes them as plain data: node examples/make-configs.mjs
+// Builds examples/records.json, books.json, socials.json and concerts.json with the constructors and writes them as plain data: node examples/make-configs.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { split, fill, solid, over, cutout, box, text, border, layers, ground, concentric, shape, line, repeat, row, rays, turn, ref, anchor, subdivide, cycle, cycleBy, pick, range, chance, once, param, loadFont } from '../src/index.js';
 import { compact } from '../cli/json.js';
@@ -6,7 +6,7 @@ const out = (name, config) => writeFileSync(new URL(`./${name}.json`, import.met
 
 // the label's own patterns: none from the shared catalogue, so its sleeves can't be mistaken for another style's
 const ring3 = cycle('a', 'b', 'c');
-out('label', {
+out('records', {
   palette: {
     colours: { burnt: '#c8501e', mustard: '#e3a21a', chocolate: '#4a2c1d', cream: '#f2e6cf', avocado: '#7b8a2a', teal: '#1f6f6b', plum: '#6b2d4a', tan: '#c99a6b', denim: '#2f5d8a', sky: '#9cc3cf', pink: '#e59a8c', brick: '#a8322a', forest: '#2e4a2c' },
     loud: ['burnt', 'mustard', 'teal', 'denim', 'brick'],
@@ -81,7 +81,7 @@ const ant = (() => {
 // two inks per book: every pattern is two constructions, one per ink, whose interference is the picture
 const rings = (at, step, colour) => concentric({ at, from: 'cover', step }, shape('circle', { strokeWidth: step * .38, colour }));
 const stripes = (angle, size, colour) => turn(angle, row({ size }, ground(cycle(null, colour))));
-out('press', {
+out('books', {
   accents: 1,
   palette: {
     colours: { blue: '#0a6fbd', federal: '#3d5588', red: '#ef4f5c', teal: '#00838a', green: '#00a05a', orange: '#ff6c2f', purple: '#765ba7', burgundy: '#914e72', black: '#222222' },
@@ -193,7 +193,7 @@ const social = (() => {
     sizes: { card: [1200, 630], square: [1080, 1080], story: [1080, 1920], banner: [1500, 500], mark: [200, 200] },
   };
 })();
-out('social', social);
+out('socials', social);
 // a concert hall's season: one design per concert, drawn as a poster, a programme handout, a ticket, a listing tile and a foyer
 // screen. Each concert is printed in one ink on one tinted stock; the patterns are constructions from musical notation, on a
 // stave unit of 7 px, and every region of pattern is a whole number of staves deep

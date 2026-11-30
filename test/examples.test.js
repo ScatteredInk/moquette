@@ -14,7 +14,7 @@ const load = (name) => {
 };
 const TEXT = { title: 'Brother, Can You Spare a Groove', artist: 'Lorraine & the Loose Ends', author: 'Ruth Okafor', site: 'field notes' };
 
-for (const name of ['label', 'press', 'social', 'concerts', 'indigo', 'geometric']) {
+for (const name of ['records', 'books', 'socials', 'concerts', 'indigo', 'geometric']) {
   test(`examples/${name}.json draws every layout`, () => {
     const config = load(name), gen = createGenerator(config);
     for (const design of gen.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `${name}-${i}` })))) {

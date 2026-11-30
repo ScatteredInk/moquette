@@ -8,7 +8,7 @@ import { data } from './cases.data.js'
 
 # Social cards
 
-Images for sharing the posts of a bouldering magazine: [`examples/social.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/social.json).
+Images for sharing the posts of a bouldering magazine: [`examples/socials.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/socials.json).
 
 Every post is drawn from one design in these layouts:
 - **`card`:** 1200 × 630, for Open Graph link previews.
@@ -35,10 +35,10 @@ Photos from Unsplash (Unsplash License): [Corentin Bruneau](https://unsplash.com
 
 ## Config
 
-<div v-html="data.social.config"></div>
+<div v-html="data.config.socials"></div>
 
 ## Drawing
 
-<div v-html="data.social.code"></div>
+<div v-html="data.code.socials"></div>
 
 To use a card as a link preview, convert it to PNG; most social sites don't accept SVG. Any SVG rasteriser will do, for example `resvg` or a headless browser.

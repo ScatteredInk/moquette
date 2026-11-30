@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createGenerator, loadFont } from '../src/index.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-export const CONFIGS = ['indigo', 'geometric', 'label', 'press', 'social'];
+export const CONFIGS = ['indigo', 'geometric', 'records', 'books', 'socials'];
 // one set of text fields covers every example's text nodes
 const TEXT = { title: 'Second Shift', artist: 'Clarice Odom', author: 'Edwin Saar', site: 'Problems', initial: 'P' };
 

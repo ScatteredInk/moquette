@@ -83,13 +83,13 @@ Complete configs in `examples/`, each with its own palette, fonts and patterns:
 
 | config | subject |
 |---|---|
-| `label.json` | a series of rare groove records: sleeve and disc |
-| `press.json` | a press publishing books about networks and systems: two-ink moiré covers and spines |
-| `social.json` | a bouldering magazine's posts in several formats, with duotone photos |
+| `records.json` | a series of rare groove records: sleeve and disc |
+| `books.json` | a press publishing books about networks and systems: two-ink moiré covers and spines |
+| `socials.json` | a bouldering magazine's posts in several formats, with duotone photos |
 | `concerts.json` | a concert hall's season: poster, programme handout, ticket, tile and screen for each concert, with duotone photos |
 | `indigo.json`, `geometric.json` | two generators sharing the same layouts |
 
-`node examples/make-configs.mjs` rebuilds `label.json`, `press.json`, `social.json` and `concerts.json` from source. The fonts in `examples/fonts/` are under the SIL Open Font License.
+`node examples/make-configs.mjs` rebuilds `records.json`, `books.json`, `socials.json` and `concerts.json` from source. The fonts in `examples/fonts/` are under the SIL Open Font License.
 
 ## Terms
 
