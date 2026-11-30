@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 // each recipe's source as written in src/recipes.js, with the comment lines above it
 function sources() {
   const text = readFileSync(new URL('../../src/recipes.js', import.meta.url), 'utf8');
-  const body = text.slice(text.indexOf('export const RECIPES = {') + 'export const RECIPES = {'.length, text.indexOf('\n};', text.indexOf('export const RECIPES = {')));
+  const start = 'export const RECIPES = deepFreeze({';
+  const body = text.slice(text.indexOf(start) + start.length, text.indexOf('\n});', text.indexOf(start)));
   const out = {};
   let pending = [], current = null;
   for (const line of body.split('\n')) {

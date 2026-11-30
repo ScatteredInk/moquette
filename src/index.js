@@ -1,13 +1,11 @@
 // moquette: one consistent style across many layouts, from a palette you supply.
 export { createGenerator } from './generator.js';
 export { cycle, cycleBy, pick, range, step, chance, once, shared, param } from './values.js';
-export { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref, paint, region, fit, WALLPAPER, LATTICES } from './patterns.js';
+export { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref } from './patterns.js';
 export { split, fill, solid, over, edge, cutout, panels, border, anchor, text, box } from './layouts.js';
 export { loadFont } from './fonts.js';
-export { RECIPES, recipe, isOpen } from './recipes.js';
-export { SHAPES, star, polygon, hankin, checkShape } from './geometry.js';
-export { DEFAULT_RULES } from './colour.js';
-export { hash, rng, contrast } from './util.js';
+export { RECIPES } from './recipes.js';
+export { SHAPES, star, polygon, hankin } from './geometry.js';
 
 /** @typedef {import('./types.js').GeneratorConfig} GeneratorConfig */
 /** @typedef {import('./types.js').Generator} Generator */

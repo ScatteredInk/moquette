@@ -3,12 +3,12 @@
 
 import { contrast, dist, own } from './util.js';
 
-export const DEFAULT_RULES = {
+export const DEFAULT_RULES = Object.freeze({
   rhythm: [0, 1, 0, 0, 1, 0, 1, 0], // 1 = a loud base; roughly 3 in 8 designs
   maxLoudAccents: 2,                // on a quiet base; a loud base takes at most one loud accent
   minContrast: 1.5,                 // accents should stand off the base at least this much (WCAG ratio)
   neighboursShare: false,           // may a design reuse its predecessor's colours as accents?
-};
+});
 
 /** accent role names: a, b, c, … */
 export const accentRoles = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));

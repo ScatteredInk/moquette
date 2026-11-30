@@ -1,8 +1,10 @@
 // Build-time helpers for the docs: every picture in the site is drawn here by the library itself.
 import { readFileSync } from 'node:fs';
-import * as lib from '../../src/index.js';
+import * as stable from '../../src/index.js';
+import * as unstable from '../../src/unstable.js';
 import { RECIPE_SHAPES } from '../../src/recipes.js';
 
+const lib = { ...stable, ...unstable };
 export { lib };
 
 /** colour roles used for the grammar examples */

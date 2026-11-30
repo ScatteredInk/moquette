@@ -1,6 +1,6 @@
 export { createGenerator } from "./generator.js";
 export { loadFont } from "./fonts.js";
-export { DEFAULT_RULES } from "./colour.js";
+export { RECIPES } from "./recipes.js";
 export type GeneratorConfig = import("./types.js").GeneratorConfig;
 export type Generator = import("./types.js").Generator;
 export type Palette = import("./types.js").Palette;
@@ -17,8 +17,6 @@ export type ValueNode = import("./types.js").ValueNode;
 export type ShapeCommands = import("./types.js").ShapeCommands;
 export type Font = import("./types.js").Font;
 export { cycle, cycleBy, pick, range, step, chance, once, shared, param } from "./values.js";
-export { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref, paint, region, fit, WALLPAPER, LATTICES } from "./patterns.js";
+export { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref } from "./patterns.js";
 export { split, fill, solid, over, edge, cutout, panels, border, anchor, text, box } from "./layouts.js";
-export { RECIPES, recipe, isOpen } from "./recipes.js";
-export { SHAPES, star, polygon, hankin, checkShape } from "./geometry.js";
-export { hash, rng, contrast } from "./util.js";
+export { SHAPES, star, polygon, hankin } from "./geometry.js";

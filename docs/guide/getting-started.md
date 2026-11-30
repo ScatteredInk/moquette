@@ -9,6 +9,7 @@ npm install moquette
 - **Library:** ES modules. Its one dependency is [opentype.js](https://github.com/opentypejs/opentype.js), used to read fonts. It runs in Node 20+, Bun, Deno and browsers.
 - **CLI:** requires Node 20+.
 - **Types:** TypeScript declarations are included (`types/`).
+- **Lower-level functions** (`paint`, `region`, `fit`, `recipe`, `isOpen`, `checkShape`, `hash`, `rng`, `contrast`, `WALLPAPER`, `LATTICES`, `DEFAULT_RULES`) are exported from `moquette/unstable`. They may change in any 0.x release, including a patch.
 
 ## Create a generator
 

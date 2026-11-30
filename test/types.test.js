@@ -37,3 +37,12 @@ export { svg };
   const r = spawnSync(tsc, ['--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--skipLibCheck', join(dir, 'use.ts')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+test('the package entry exports the documented API; lower-level functions are in moquette/unstable; constants are frozen', async () => {
+  const main = await import('../src/index.js'), unstable = await import('../src/unstable.js');
+  for (const name of ['paint', 'region', 'fit', 'recipe', 'isOpen', 'checkShape', 'hash', 'rng', 'contrast', 'WALLPAPER', 'LATTICES', 'DEFAULT_RULES']) {
+    assert.equal(main[name], undefined, `${name} is not in the main entry`);
+    assert.ok(unstable[name] !== undefined, `${name} is in moquette/unstable`);
+  }
+  assert.ok(Object.isFrozen(main.RECIPES) && Object.isFrozen(main.RECIPES.dots) && Object.isFrozen(main.SHAPES) && Object.isFrozen(unstable.DEFAULT_RULES));
+});

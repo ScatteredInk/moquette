@@ -203,7 +203,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Strips
 
-`fit(pattern, w, h)` adapts a pattern to a long region; layouts apply it to every region they fill.
+`fit(pattern, w, h)` (in `moquette/unstable`) adapts a pattern to a long region; layouts apply it to every region they fill.
 
 - **More than 3:1:** a pattern that contains no repetition (such as `disc`, `target` or `split`) is tiled in square cells, each clipped to its square. Clipped cells overlap by half a pixel, so no seam shows between them.
 - **More than 5:1:** the outermost lattice is drawn one cell deep across the strip's thickness.

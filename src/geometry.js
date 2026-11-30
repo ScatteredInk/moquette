@@ -2,7 +2,7 @@
 // Rounding to 2 dp keeps floating-point differences between JavaScript engines out of the SVG.
 
 /** round to 2 dp, never "-0" */
-import { own } from './util.js';
+import { own, deepFreeze } from './util.js';
 
 export const round = (n) => { const r = Math.round(n * 100) / 100; return r === 0 ? 0 : r; };
 
@@ -33,7 +33,7 @@ export const scaleOf = (m) => Math.sqrt(Math.abs(det(m)));
 export const polygonPath = (...pts) => [['M', ...pts[0]], ...pts.slice(1).map((p) => ['L', ...p]), ['Z']];
 const ring = (n, r, a0) => Array.from({ length: n }, (_, i) => [r * Math.cos(a0 + 2 * Math.PI * i / n), r * Math.sin(a0 + 2 * Math.PI * i / n)]);
 
-export const SHAPES = {
+export const SHAPES = deepFreeze({
   square: polygonPath([-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]),
   circle: [['M', -.5, 0], ['A', .5, 0, 1, .5, 0], ['A', .5, 0, 1, -.5, 0], ['Z']],
   triangle: polygonPath([-.5, .5], [0, -.5], [.5, .5]),
@@ -50,7 +50,7 @@ export const SHAPES = {
         ['M', -.15, .5], ['A', .65, 0, 1, .5, -.15], ['L', .5, .15], ['A', .35, 0, 0, .15, .5], ['Z']],
   hexagon: polygonPath(...ring(6, .5, Math.PI / 6)),
   arch: [['M', -.45, .5], ['L', -.45, 0], ['A', .45, 0, 1, .45, 0], ['L', .45, .5], ['Z']],
-};
+});
 
 /** the outline of the star polygon {n/k}: tips on a circle of diameter 1, the first pointing up */
 export function star(n, k) {

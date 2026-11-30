@@ -1,6 +1,7 @@
 // The MOQUETTE wordmark, drawn by the library: each letter is built from the library's shapes on a 5-row grid, and filled
 // with the pattern of a composed design, so neighbouring letters always differ in colour and pattern.
-import { createGenerator, paint, region, recipe, RECIPES } from '../../src/index.js';
+import { createGenerator, RECIPES } from '../../src/index.js';
+import { paint, region, recipe } from '../../src/unstable.js';
 import { RECIPE_SHAPES } from '../../src/recipes.js';
 import { pathData, shapeCommands, mul, translate, rotate, scale } from '../../src/geometry.js';
 

@@ -4,9 +4,9 @@ export function colourScheme(palette: any, accents?: number, rules?: {}): {
     hex: (n: any) => any;
     rules: {
         rhythm: number[];
-        maxLoudAccents: number;
-        minContrast: number;
-        neighboursShare: boolean;
+        maxLoudAccents: 2;
+        minContrast: 1.5;
+        neighboursShare: false;
     };
     accents: number;
     /** choose base and accents for the n-th design, given what has been used and the design before */
@@ -17,10 +17,10 @@ export function colourScheme(palette: any, accents?: number, rules?: {}): {
     /** the role → hex map a design draws with */
     roles(design: any): any;
 };
-export namespace DEFAULT_RULES {
-    let rhythm: number[];
-    let maxLoudAccents: number;
-    let minContrast: number;
-    let neighboursShare: boolean;
-}
+export const DEFAULT_RULES: Readonly<{
+    rhythm: number[];
+    maxLoudAccents: 2;
+    minContrast: 1.5;
+    neighboursShare: false;
+}>;
 export function accentRoles(n: any): string[];

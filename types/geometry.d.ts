@@ -25,21 +25,7 @@ export function apply(m: any, x: any, y: any): any[];
 export function det(m: any): number;
 export function scaleOf(m: any): number;
 export function polygonPath(...pts: any[]): any[][];
-export namespace SHAPES {
-    let square: any[][];
-    let circle: (string | number)[][];
-    let triangle: any[][];
-    let half: any[][];
-    let quarter: (string | number)[][];
-    let semi: (string | number)[][];
-    let diamond: any[][];
-    let chevron: any[][];
-    let bar: any[][];
-    let band: any[][];
-    let arc: (string | number)[][];
-    let hexagon: any[][];
-    let arch: (string | number)[][];
-}
+export const SHAPES: any;
 export function isCurved(cmds: any): any;
 export function isRigid(kind: any, cmds: any): any;
 export function lineData(points: any, m: any): any;

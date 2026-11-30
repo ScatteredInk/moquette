@@ -3,7 +3,7 @@
 
 import { cycle, cycleBy, pick, range, step, chance, once } from './values.js';
 import { hankin, checkShape } from './geometry.js';
-import { own } from './util.js';
+import { own, deepFreeze } from './util.js';
 import { ground, shape, line, layers, repeat, row, concentric, rays, skew, subdivide, ref } from './patterns.js';
 
 const ring4 = cycle('a', 'b', 'c', 'base');
@@ -17,7 +17,7 @@ export const RECIPE_SHAPES = {
 
 const triangleEdge = (a) => [[0, -a], [a * Math.sin(2 * Math.PI / 3), -a * Math.cos(2 * Math.PI / 3)]].map((p) => p.map((x) => Math.round(x * 1e6) / 1e6));
 
-export const RECIPES = {
+export const RECIPES = deepFreeze({
   /* starter set */
   bands: row({ of: 'along', size: range(.08, .34), overlap: true }, ground(ring4)),
   disc: layers(ground(once(pick('base', 'b'))),
@@ -75,7 +75,7 @@ export const RECIPES = {
   carpet: repeat({ lattice: 'square', across: 3 }, layers(
     ref('carpet', { depth: 3, else: ground('b'), when: cycleBy('i', true, cycleBy('j', true, false, true), true) }),
     ground(cycleBy('i', null, cycleBy('j', null, 'a', null), null)))),
-};
+});
 
 const usesSlot = (node) => JSON.stringify(node).includes('"$shape"');
 
