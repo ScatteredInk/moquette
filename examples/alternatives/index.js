@@ -1,6 +1,6 @@
-// Two generators that have nothing to do with book covers, to show the library isn't shaped around them.
+// Two generators with the same layouts and different looks.
 // Each is a plain JSON config (examples/indigo.json, examples/geometric.json): its own palette, its own subset of
-// shapes and patterns, and nine layouts. The same files drive the CLI examples.
+// shapes and patterns, and the shared set of layouts. The same files drive the CLI examples.
 
 import { readFileSync } from 'node:fs';
 

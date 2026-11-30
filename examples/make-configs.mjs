@@ -4,7 +4,7 @@ import { split, fill, solid, over, cutout, box, text, border, layers, ground, co
 import { compact } from '../cli/json.js';
 const out = (name, config) => writeFileSync(new URL(`./${name}.json`, import.meta.url), compact(JSON.parse(JSON.stringify(config))) + '\n');
 
-// the label's own patterns: none from the shared catalogue, so its sleeves can't be mistaken for another style's
+// the label's own patterns: none from the built-in library, so its sleeves can't be mistaken for another look's
 const ring3 = cycle('a', 'b', 'c');
 out('records', {
   palette: {
