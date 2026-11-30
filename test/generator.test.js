@@ -546,3 +546,47 @@ test('a generator with pattern slots and nothing to fill them, or text and no fo
   assert.doesNotThrow(() => createGenerator({ palette, accents: 0, layouts: { l: solid('base') } }).compose(items(2)));
   assert.throws(() => createGenerator({ palette, layouts: { l: over(solid('base'), box({}, text({ field: 't' }))) } }), /layouts\.l\.children\[1\]\.child: a text node needs a font: give the generator fonts, loaded with loadFont/);
 });
+
+test('numbers resolved at draw time are checked, so no NaN reaches the SVG', () => {
+  const mine = (p) => {
+    const g = createGenerator({ palette, patterns: { mine: p }, layouts: { l: fill('p') } });
+    return (params) => g.draw({ ...g.compose(items(1))[0], patterns: { p: 'mine' } }, 'l', 100, 100, { params }).svg;
+  };
+  assert.throws(() => mine(shape('circle', { colour: 'a', size: param('s', 1) }))({ s: 'x' }), /shape's size must be a number, not "x"/);
+  assert.throws(() => mine(shape('circle', { colour: 'a', rotate: param('r', 0) }))({ r: 'x' }), /shape's rotate must be a number/);
+  assert.throws(() => mine(shape('circle', { colour: 'a', at: [param('x', .5), .5] }))({ x: 'left' }), /shape's at\[0\] must be a number, not "left"/);
+  assert.throws(() => mine(line([[0, 0], [1, 1]], { colour: 'a', width: param('w', .1) }))({ w: 'x' }), /line's width must be a number of 0 or more/);
+  assert.throws(() => mine(line([[0, 0], [1, 1]], { colour: 'a', dash: param('d', [1, 1]) }))({ d: ['x'] }), /line's dash must be a list of numbers/);
+  assert.throws(() => mine(repeat({ lattice: 'rect', aspect: param('a', 1) }, ground('a')))({ a: -1 }), /a lattice needs "aspect" above 0/);
+  const lay = (l) => {
+    const g = createGenerator({ palette, patterns: ['dots'], layouts: { l } });
+    return (params) => g.draw(g.compose(items(1))[0], 'l', 100, 100, { params }).svg;
+  };
+  assert.throws(() => lay(edge({ thickness: param('t', .1) }))({ t: 'x' }), /layout "l": edge's thickness must be a number of 0 or more, not "x"/);
+  assert.throws(() => lay(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: param('r', 4) }))({ r: 'x' }), /layout "l": split's rule must be a number of 0 or more/);
+  assert.throws(() => lay(panels({ slots: ['p'], rule: param('r', 4) }))({ r: -3 }), /layout "l": panels' rule must be a number of 0 or more, not -3/);
+  assert.throws(() => lay(box({ at: [param('x', 0), 0], size: [1, 1] }, fill('p')))({ x: 'x' }), /layout "l": box's at\[0\] must be a number/);
+  assert.throws(() => lay(cutout({ shape: 'circle', size: param('s', .5) }))({ s: null }), /layout "l": cutout's size must be a number of 0 or more, not null/);
+  for (const svg of [lay(edge({ thickness: param('t', .1) }))({}), lay(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: param('r', true) }))({})]) assert.doesNotMatch(svg, /NaN/);
+});
+
+test('names from the object prototype are ordinary names in params, slots, content, pins and designs', () => {
+  const g = createGenerator({ palette, patterns: ['dots', 'checker'], layouts: { l: over(fill('constructor'), cutout({ shape: 'circle' }, fill('toString'))) } });
+  const [L] = g.compose(items(1));
+  assert.ok(['dots', 'checker'].includes(L.patterns.constructor) && Object.hasOwn(L.patterns, 'constructor'));
+  assert.throws(() => g.check({ ...L, patterns: { toString: 'dots' } }), /the design has no pattern for "constructor"/);
+  assert.doesNotMatch(g.draw(L, 'l', 100, 100, { content: {} }).svg, /<image/);
+  const p = createGenerator({ palette, patterns: { dots: true, mine: shape('circle', { colour: 'a', size: param('toString', .5) }) }, layouts: { l: fill('p') } });
+  const [P] = p.compose([{ seed: 'p', pinned: { patterns: { p: 'mine' } } }]);
+  assert.match(p.draw(P, 'l', 100, 100).svg, /<path d="M25 50/);
+  // a design's windows, for a cutout shaped by the design
+  const w = createGenerator({ palette, patterns: ['dots'], motifs: ['circle'], layouts: { l: cutout({ windowSlot: 'constructor' }) } });
+  const [W] = w.compose(items(1));
+  assert.throws(() => w.draw({ ...W, windows: {} }, 'l', 100, 100), /the design has no window shape for "constructor"/);
+});
+
+test('pinned patterns, windows and layouts must be objects', () => {
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: 'dots' } }]), /item 1: pinned patterns must be an object: \{ pattern slot: pattern name \}/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { windows: ['circle'] } }]), /item 1: pinned windows must be an object: \{ window slot: shape name \}/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { layouts: 'x' } }]), /item 1: pinned layouts must be an object: \{ layout: alternative \}/);
+});

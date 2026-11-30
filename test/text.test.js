@@ -179,3 +179,8 @@ test('text options are checked: plain values when the generator is made, values 
   assert.equal(drawn({ align: param('align') }, { align: 'center' })(), drawn({ align: 'centre' })());
   assert.equal(drawn({ rotate: param('turn'), lines: param('lines') }, { turn: 90, lines: 2 })(), drawn({ rotate: 90, lines: 2 })());
 });
+
+test('a field named like a property of every object is an ordinary field', () => {
+  assert.doesNotMatch(draw(text({ field: 'constructor' }), {}), /<use /);
+  assert.match(draw(text({ field: 'constructor' }), { constructor: 'Hi' }), /<use /);
+});

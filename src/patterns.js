@@ -124,6 +124,14 @@ const grow = (c, px) => { const g = px / scaleOf(c.m); return { ...c, w: c.w + 2
 export const region = (x, y, w, h) => ({ w, h, m: translate(x, y) });
 
 const CAPS = new Set(['butt', 'round', 'square']);
+const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+/** a resolved number option, or an error naming the node and option */
+const checkNumber = (kind, name, x, min) => {
+  if (!isNum(x) || (min !== undefined && x < min)) throw new Error(`${kind}'s ${name} must be a number${min === undefined ? '' : ` of ${min} or more`}, not ${JSON.stringify(x)}`);
+  return x;
+};
+/** one coordinate of a node's `at` point, resolved and checked */
+const atOf = (node, at, i, ctx) => checkNumber(node.type, `at[${i}]`, resolve(at[i], ctx, i ? 'y' : 'x'));
 
 /* ── lattices: yield cells covering the region, rows top to bottom, then along each row ── */
 function* latticeCells(node, kind, cell, ctx) {
@@ -156,7 +164,9 @@ function* latticeCells(node, kind, cell, ctx) {
   const guard = (cw, ch) => { if ((W / cw + 4) * (H / ch + 4 + 2 * bleed) > MAX_CELLS) throw new Error(`a lattice would draw more than ${MAX_CELLS} cells`); };
   const leftover = (len, pitch) => (len - Math.floor(len / pitch + 1e-9) * pitch) / 2;   // half the space a whole number of cells leaves
   if (kind === 'square' || kind === 'rect' || kind === 'brick') {
-    const cw = sh / across, ch = cw * (kind === 'square' ? 1 : v('aspect', 1)), off = kind === 'brick' ? .5 : v('offset', 0);
+    const aspect = kind === 'square' ? 1 : v('aspect', 1), off = kind === 'brick' ? .5 : checkNumber('repeat', 'offset', v('offset', 0));
+    if (!(isNum(aspect) && aspect > 0)) throw new Error('a lattice needs "aspect" above 0');
+    const cw = sh / across, ch = cw * aspect;
     guard(cw, ch);
     const ox = leftover(W, cw), oy = leftover(H, ch);
     for (let j = Math.floor(-oy / ch) - X - bleed; oy + j * ch < H + (X + bleed) * ch; j++) {
@@ -236,6 +246,8 @@ function draw(node, cell, ctx) {
   if (++ctx.budget.n > MAX_NODES) throw new Error(`this drawing would visit more than ${MAX_NODES} pattern nodes; reduce recursion depth, nesting or counts`);
   if (node.when !== undefined && !resolve(node.when, ctx, 'when')) return '';
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
+  // a number option, checked once resolved: a value from a param can be anything
+  const num = (name, dflt, min) => checkNumber(node.type, name, v(name, dflt), min);
   switch (node.type) {
     case 'ground': {
       const c = colourOf(node, 'colour', ctx);
@@ -248,22 +260,24 @@ function draw(node, cell, ctx) {
       const c = colourOf(node, 'colour', ctx);
       if (!c) return '';
       const [c0, c1] = centreOf(cell), at = node.at;
-      const cx = at ? resolve(at[0], ctx, 'x') * cell.w : c0, cy = at ? resolve(at[1], ctx, 'y') * cell.h : c1;
-      const size = v('size', 1), mir = v('mirror'), rot = rotate(v('rotate', 0));
+      const cx = at ? atOf(node, at, 0, ctx) * cell.w : c0, cy = at ? atOf(node, at, 1, ctx) * cell.h : c1;
+      const size = num('size', 1), mir = v('mirror'), rot = rotate(num('rotate', 0));
       let sx = size * short(cell), sy = sx;
       if (node.stretch) { sx = size * cell.w; sy = size * cell.h; }
       if (node.type === 'line') {
         const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sx : sx))));
         // never thinner than a pixel, so a fine line pattern in a small region still shows
         // dash: [on, off, …] in the same units as width; dashOffset shifts the pattern along the line
-        const dash = v('dash'), dashes = Array.isArray(dash) && dash.length
-          ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(' ')}"${node.dashOffset ? ` stroke-dashoffset="${round(v('dashOffset') * scaleOf(m))}"` : ''}` : '';
-        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, v('width', .06) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : 'butt'}" stroke-linejoin="miter"${dashes}/>`;
+        const dash = v('dash');
+        if (dash != null && !(Array.isArray(dash) && dash.every((d) => isNum(d) && d >= 0))) throw new Error(`line's dash must be a list of numbers of 0 or more, not ${JSON.stringify(dash)}`);
+        const dashes = dash?.length
+          ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(' ')}"${node.dashOffset ? ` stroke-dashoffset="${round(num('dashOffset') * scaleOf(m))}"` : ''}` : '';
+        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num('width', .06, 0) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : 'butt'}" stroke-linejoin="miter"${dashes}/>`;
       }
       const kind = v('kind'), cmds = shapeCommands(kind, ctx.shapes);
       if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy);   // circles stay round and stars stay regular, even when stretched
       const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sy : sy))));
-      const sw = v('strokeWidth');
+      const sw = node.strokeWidth === undefined ? undefined : num('strokeWidth', undefined, 0);
       const sc = sw && node.stroke !== undefined ? colourOf(node, 'stroke', ctx) : c;
       return sw
         ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${sc}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`
@@ -319,26 +333,26 @@ function draw(node, cell, ctx) {
     }
     case 'concentric': {
       const [c0, c1] = centreOf(cell), at = node.at;
-      const cx = at ? resolve(at[0], ctx, 'x') * cell.w : c0, cy = at ? resolve(at[1], ctx, 'y') * cell.h : c1;
+      const cx = at ? atOf(node, at, 0, ctx) * cell.w : c0, cy = at ? atOf(node, at, 1, ctx) * cell.h : c1;
       if (node.from === undefined) throw new Error('concentric needs "from": a radius, or "cover"');
       let r = node.from === 'cover'
         ? Math.max(Math.hypot(cx, cy), Math.hypot(cell.w - cx, cy), Math.hypot(cx, cell.h - cy), Math.hypot(cell.w - cx, cell.h - cy))
-        : v('from') * short(cell);
-      const count = v('count', 200), floor = short(cell) * .02;
+        : num('from') * short(cell);
+      const count = num('count', 200), floor = short(cell) * .02;
       if (node.ratio === undefined && node.step === undefined) throw new Error('concentric needs a step or a ratio');
       let s = '';
       for (let k = 0; r > floor && k < count; k++) {
         const kc = child(ctx, 'c', { i: k, k });
         s += draw(node.child, sub(cell, cx - r, cy - r, 2 * r, 2 * r), kc);
-        const next = node.ratio !== undefined ? r * resolve(node.ratio, kc, 'ratio') : r - resolve(node.step, kc, 'step') * short(cell);
+        const next = node.ratio !== undefined ? r * checkNumber('concentric', 'ratio', resolve(node.ratio, kc, 'ratio')) : r - checkNumber('concentric', 'step', resolve(node.step, kc, 'step')) * short(cell);
         if (!(next < r)) throw new Error('concentric copies must get smaller');
         r = next;
       }
       return s;
     }
     case 'rays': {
-      const at = node.at || [.5, .5], cx = resolve(at[0], ctx, 'x') * cell.w, cy = resolve(at[1], ctx, 'y') * cell.h;
-      const n = v('count'), R = Math.hypot(cell.w, cell.h) * 2, a0 = v('from', 0);
+      const at = node.at || [.5, .5], cx = atOf(node, at, 0, ctx) * cell.w, cy = atOf(node, at, 1, ctx) * cell.h;
+      const n = v('count'), R = Math.hypot(cell.w, cell.h) * 2, a0 = num('from', 0);
       if (!(n >= 1 && n <= MAX_RAYS)) throw new Error(`rays needs a count from 1 to ${MAX_RAYS}`);
       let s = '';
       for (let k = 0; k < n; k++) {
@@ -351,11 +365,11 @@ function draw(node, cell, ctx) {
     }
     case 'turn': {
       const D = Math.hypot(cell.w, cell.h);
-      const m = mul(cell.m, mul(translate(cell.w / 2, cell.h / 2), mul(rotate(v('angle')), translate(-D / 2, -D / 2))));
+      const m = mul(cell.m, mul(translate(cell.w / 2, cell.h / 2), mul(rotate(num('angle')), translate(-D / 2, -D / 2))));
       return draw(node.child, { w: D, h: D, m }, nested(ctx, '~'));
     }
     case 'skew': {
-      const t = Math.tan(v('angle') * Math.PI / 180);
+      const t = Math.tan(num('angle') * Math.PI / 180);
       const base = cell.w >= cell.h ? cell : { w: cell.h, h: cell.w, m: mul(cell.m, [0, 1, 1, 0, 0, 0]) };
       const m = mul(base.m, mul(translate(t > 0 ? -base.h * t : 0, 0), shear(t)));
       return draw(node.child, { w: base.w + base.h * Math.abs(t), h: base.h, m }, nested(ctx, '/'));
@@ -371,7 +385,7 @@ function draw(node, cell, ctx) {
         const tiny = short(c) * scaleOf(c.m) < ctx.minCell * 2;
         // each block is numbered `i` in drawing order, so `cycle` gives neighbouring blocks different values
         if (d >= node.depth || tiny || (d >= (node.min ?? 1) && resolve(node.stop, cc, 'stop'))) return draw(node.child, c, { ...cc, idx: { d, i: leaf++ } });
-        const r = resolve(node.ratio ?? .5, cc, 'ratio');
+        const r = checkNumber('subdivide', 'ratio', resolve(node.ratio ?? .5, cc, 'ratio'));
         return c.w >= c.h
           ? go(sub(c, 0, 0, c.w * r, c.h), d + 1, path + 'a') + go(sub(c, c.w * r, 0, c.w * (1 - r), c.h), d + 1, path + 'b') + bar(c, c.w * r - lw / 2, 0, lw, c.h)
           : go(sub(c, 0, 0, c.w, c.h * r), d + 1, path + 'a') + go(sub(c, 0, c.h * r, c.w, c.h * (1 - r)), d + 1, path + 'b') + bar(c, 0, c.h * r - lw / 2, c.w, lw);

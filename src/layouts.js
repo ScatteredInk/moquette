@@ -118,9 +118,11 @@ export function renderLayout(layout, w, h, env) {
   const colour = (slot) => { const c = own(env.colours, slot); if (!c) throw new Error(`"${slot}" is not a colour slot here`); return c; };
   // a number option resolved from a value node is checked here, as a plain one is when the generator is made
   const number = (x, what, min) => {
-    if (typeof x !== 'number' || !Number.isFinite(x) || x < min) throw new Error(`layout "${env.name}": ${what} must be a number of ${min} or more, not ${JSON.stringify(x)}`);
+    if (typeof x !== 'number' || !Number.isFinite(x) || (min !== undefined && x < min)) throw new Error(`layout "${env.name}": ${what} must be a number${min === undefined ? '' : ` of ${min} or more`}, not ${JSON.stringify(x)}`);
     return x;
   };
+  // a rule's width: true for the default width, false or 0 for none
+  const ruleWidth = (x, what, dflt) => (x === true ? dflt : x === false ? 0 : number(x, what, 0));
   const rect = (x, y, w, h, c) => `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
   const paintSlot = (slot, x, y, w, h, node = {}) => paint(node.strip === false ? env.pattern(slot) : fit(env.pattern(slot), w, h), { w, h, m: translate(x, y) },
@@ -129,13 +131,15 @@ export function renderLayout(layout, w, h, env) {
   function go(node, x, y, w, h, path) {
     if (!node || !LAYOUT_NODES.includes(node.type)) throw new Error(`"${node && node.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(', ')}`);
     const ctx = ctxFor(path), v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
+    const num = (name, dflt, min) => number(v(name, dflt), `${node.type}'s ${name}`, min);
+    const frac = (option, list, i, name) => number(resolve(list[i], ctx, name), `${node.type}'s ${option}[${i}]`);
     if (node.when !== undefined && !v('when')) return '';
     if (node.anchor) anchors[node.anchor] = { x: round(x), y: round(y), w: round(w), h: round(h) };
     switch (node.type) {
       case 'anchor': return '';
       case 'box': {
         const at = node.at || [0, 0], size = node.size || [1, 1];
-        const bx = x + resolve(at[0], ctx, 'x') * w, by = y + resolve(at[1], ctx, 'y') * h, bw = resolve(size[0], ctx, 'w') * w, bh = resolve(size[1], ctx, 'h') * h;
+        const bx = x + frac('at', at, 0, 'x') * w, by = y + frac('at', at, 1, 'y') * h, bw = frac('size', size, 0, 'w') * w, bh = frac('size', size, 1, 'h') * h;
         if (node.anchor) anchors[node.anchor] = { x: round(bx), y: round(by), w: round(bw), h: round(bh) };
         return node.child ? go(node.child, bx, by, bw, bh, `${path}/b`) : '';
       }
@@ -148,7 +152,7 @@ export function renderLayout(layout, w, h, env) {
         const sizes = node.parts.map(([size], i) => (size === '*' ? null : number(resolve(size, ctx, `p${i}`), `split's parts[${i}] size`, 0) * L));
         const stars = sizes.filter((s) => s === null).length, rest = (L - sizes.reduce((a, s) => a + (s || 0), 0)) / (stars || 1);
         if (rest < -1e-6) throw new Error('split parts add up to more than the whole');
-        const rw = v('rule', 0), ruleW = rw === true ? 4 : rw || 0, ruleC = ruleW ? colour(v('ruleColour', 'ink')) : '';
+        const ruleW = ruleWidth(v('rule', 0), "split's rule", 4), ruleC = ruleW ? colour(v('ruleColour', 'ink')) : '';
         let s = '', p = 0;
         const cuts = [];
         node.parts.forEach(([, child], i) => {
@@ -161,7 +165,7 @@ export function renderLayout(layout, w, h, env) {
         return s;
       }
       case 'edge': {
-        const side = v('side', 'left'), size = v('thickness', .1) * (side === 'left' || side === 'right' ? w : h), c = colour(v('colour', 'contrast'));
+        const side = v('side', 'left'), size = num('thickness', .1, 0) * (side === 'left' || side === 'right' ? w : h), c = colour(v('colour', 'contrast'));
         if (side === 'left') return rect(x, y, size, h, c);
         if (side === 'right') return rect(x + w - size, y, size, h, c);
         if (side === 'top') return rect(x, y, w, size, c);
@@ -169,17 +173,17 @@ export function renderLayout(layout, w, h, env) {
         throw new Error(`"${side}" is not a side`);
       }
       case 'cutout': {
-        const kind = node.shape || env.design.windows?.[node.windowSlot || 'window'];
+        const kind = node.shape || own(env.design.windows, node.windowSlot || 'window');
         if (!kind) throw new Error(`the design has no window shape for "${node.windowSlot || 'window'}"`);
-        const at = node.at || [.5, .5], d = v('size', .6) * Math.min(w, h);
-        const cx = x + resolve(at[0], ctx, 'x') * w, cy = y + resolve(at[1], ctx, 'y') * h;
+        const at = node.at || [.5, .5], d = num('size', .6, 0) * Math.min(w, h);
+        const cx = x + frac('at', at, 0, 'x') * w, cy = y + frac('at', at, 1, 'y') * h;
         const cmds = shapeCommands(kind, env.paintOpts.shapes);
         const outline = pathData(cmds, mul(translate(cx, cy), scale(d)));
         // the box a pattern or image fills: 1.2 × size around the centre, grown to cover a shape that reaches beyond it
         const [bx0, by0, bx1, by1] = extent(cmds);
         const box = [cx + Math.min(-.6, bx0 - .1) * d, cy + Math.min(-.6, by0 - .1) * d, (Math.max(.6, bx1 + .1) - Math.min(-.6, bx0 - .1)) * d, (Math.max(.6, by1 + .1) - Math.min(-.6, by0 - .1)) * d];
         if (node.anchor) anchors[node.anchor] = { x: round(cx - d / 2), y: round(cy - d / 2), w: round(d), h: round(d) };
-        const slot = node.child && node.child.slot, content = slot && env.content[slot];
+        const slot = node.child && node.child.slot, content = slot && own(env.content, slot);
         let s;
         if (content) {
           const cid = id();
@@ -204,7 +208,7 @@ export function renderLayout(layout, w, h, env) {
           s = paint(fit(env.pattern(slot), box[2], box[3]), { w: box[2], h: box[3], m: translate(box[0], box[1]) },
             { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${slot}`, id: id(), clip: outline });
         } else s = `<path d="${outline}" fill="${colour(v('colour', 'base'))}"/>`;
-        const strokeW = v('strokeWidth', 0);
+        const strokeW = num('strokeWidth', 0, 0);
         if (node.stroke && strokeW) s += `<path d="${outline}" fill="none" stroke="${colour(v('stroke'))}" stroke-width="${round(strokeW)}"/>`;
         return s;
       }
@@ -213,7 +217,7 @@ export function renderLayout(layout, w, h, env) {
         const along = Math.max(w, h), alongX = w >= h, count = breaks.filter(([k]) => along >= k).pop()?.[1] ?? breaks[0][1];
         // each cut moves by up to ±jitter/2 of the length; jitter is capped at 1/count, half the space to each neighbouring cut,
         // so cuts never cross and every panel keeps a width above 0
-        const rw = v('rule', 0), ruleW = rw === true ? 6 : rw || 0, ruleC = ruleW ? colour(v('ruleColour', 'ink')) : '', cuts = [0];
+        const ruleW = ruleWidth(v('rule', 0), "panels' rule", 6), ruleC = ruleW ? colour(v('ruleColour', 'ink')) : '', cuts = [0];
         const jitter = Math.min(number(v('jitter', 0), 'panels\' jitter', 0), 1 / count);
         for (let i = 1; i < count; i++) cuts.push(i / count + (resolve({ value: 'range', min: -.5, max: .5 }, ctxFor(`${path}#${i}`), 'jitter')) * jitter);
         cuts.push(1);
@@ -226,7 +230,7 @@ export function renderLayout(layout, w, h, env) {
         return s;
       }
       case 'border': {
-        const t = v('thickness', 14), pattern = fit(env.pattern(node.slot), 1000, t), join = britishValue('border', 'join', v('join', node.corner !== undefined ? 'corner' : 'mitre'));
+        const t = num('thickness', 14, 0), pattern = fit(env.pattern(node.slot), 1000, t), join = britishValue('border', 'join', v('join', node.corner !== undefined ? 'corner' : 'mitre'));
         // Each strip is drawn in its own coordinates: x along the strip from the corner it leaves (clockwise from the top-right),
         // y = 0 at the outer edge, so a larger border shows more of the same pattern. How the strips meet:
         //   mitre  — full-length strips cut at 45° where they meet, like a picture frame (the default)
@@ -263,7 +267,7 @@ export function renderLayout(layout, w, h, env) {
     };
     const textCase = opt('case', 'none'), turn = opt('rotate', 0), padFraction = opt('pad', 0), lines = opt('lines', 3), leading = opt('leading', 1.15);
     const tracking = opt('tracking', 0), fit = opt('fit', 'shrink'), size = opt('size', .5), valign = opt('valign', 'top'), align = opt('align', 'left');
-    let str = env.text?.[node.field];
+    let str = own(env.text, node.field);
     if (str == null || str === '') return '';
     str = String(str);
     if (str.length > MAX_TEXT) throw new Error(`text field "${node.field}" is longer than ${MAX_TEXT} characters`);

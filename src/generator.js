@@ -41,6 +41,8 @@ const asItem = (item, i) => {
   if (item.pinned !== undefined) {
     if (!isObject(item.pinned)) throw new Error(`item ${n}: pinned must be an object of design fields`);
     for (const k of Object.keys(item.pinned)) if (!PINNABLE.includes(k)) throw new Error(`item ${n}: "${k}" can't be pinned; a design has ${PINNABLE.join(', ')}`);
+    const what = { patterns: 'pattern slot: pattern name', windows: 'window slot: shape name', layouts: 'layout: alternative' };
+    for (const [k, form] of Object.entries(what)) if (item.pinned[k] !== undefined && !isObject(item.pinned[k])) throw new Error(`item ${n}: pinned ${k} must be an object: { ${form} }`);
   }
   return item;
 };
@@ -221,7 +223,7 @@ export function createGenerator(config) {
       // a pinned alternative of a layout this generator doesn't have (or that has no alternatives) is dropped, as check() ignores it
       const lay = {};
       for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R(`layout:${name}`), alts, prev?.layouts?.[name], seen(`l:${name}`));
-      for (const [name, alt] of Object.entries(pinned.layouts || {})) if (alternatives[name]) lay[name] = alt;
+      for (const [name, alt] of Object.entries(pinned.layouts || {})) if (own(alternatives, name)) lay[name] = alt;
       const variant = pinned.variant ?? Math.floor(R('variant')() * 1e6);
       // windows and layouts are written only when the generator has window slots or layout alternatives
       const design = { base, accents: acc, patterns: pats };
@@ -252,17 +254,17 @@ export function createGenerator(config) {
     if (design.accents.includes(design.base)) throw new Error(`the design's base "${design.base}" is also one of its accents; a design's base and accents must be different colours`);
     if (design.contrast) scheme.hex(design.contrast);
     if (!isObject(design.patterns)) throw new Error('a design needs patterns: { pattern slot: pattern name }');
-    for (const slot of slots.patterns) if (!design.patterns[slot]) throw new Error(`the design has no pattern for "${slot}"`);
+    for (const slot of slots.patterns) if (!own(design.patterns, slot)) throw new Error(`the design has no pattern for "${slot}"`);
     for (const [slot, name] of Object.entries(design.patterns)) {
       checkPattern(name);
       if (own(slotChoices, slot) && !own(slotChoices, slot).includes(name)) throw new Error(`"${name}" isn't one of the patterns allowed for "${slot}"`);
     }
     if (design.windows !== undefined && !isObject(design.windows)) throw new Error('a design\'s windows must be an object: { window slot: shape name }');
-    for (const slot of slots.windows) if (!design.windows?.[slot]) throw new Error(`the design has no window shape for "${slot}"`);
+    for (const slot of slots.windows) if (!own(design.windows, slot)) throw new Error(`the design has no window shape for "${slot}"`);
     for (const s of Object.values(design.windows || {})) if (!windows.includes(s)) throw new Error(`"${s}" is not one of this generator's windows`);
     if (design.layouts !== undefined && !isObject(design.layouts)) throw new Error('a design\'s layouts must be an object: { layout: alternative }');
     for (const [name, alt] of Object.entries(design.layouts || {})) {
-      if (alternatives[name] && !alternatives[name].includes(alt)) throw new Error(`"${alt}" is not an alternative of layout "${name}"`);
+      if (own(alternatives, name) && !own(alternatives, name).includes(alt)) throw new Error(`"${alt}" is not an alternative of layout "${name}"`);
     }
     if (!Number.isInteger(design.variant)) throw new Error('a design needs a whole-number variant');
     return design;
@@ -283,12 +285,12 @@ export function createGenerator(config) {
     if (!(Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0)) throw new Error(`draw needs a width and height above 0; got ${w} × ${h}`);
     const l = own(layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
-    const chosen = design.layouts?.[name];
+    const chosen = own(design.layouts, name);
     const layout = isLayout(l) ? l : l[chosen !== undefined && Object.hasOwn(l, chosen) ? chosen : Object.keys(l)[0]];
     const { body, anchors } = renderLayout(layout, w, h, {
       name, design, colours: scheme.slots(design), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
       idPrefix: idPrefix(opts.id, name, design, w, h, opts),
-      pattern: (slot) => patternNamed(design.patterns[slot], library, motifs),
+      pattern: (slot) => patternNamed(own(design.patterns, slot), library, motifs),
       paintOpts: { patterns: library, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {}, budget: { n: 0 } },
     });
     if (opts.preserveAspectRatio && !/^(none|x(Min|Mid|Max)Y(Min|Mid|Max)( (meet|slice))?)$/.test(opts.preserveAspectRatio)) {
