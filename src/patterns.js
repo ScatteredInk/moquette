@@ -126,6 +126,7 @@ const CAPS = new Set(['butt', 'round', 'square']);
 /* ── lattices: yield cells covering the region, rows top to bottom, then along each row ── */
 function* latticeCells(node, kind, cell, ctx) {
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
+  if (!(cell.w > 0 && cell.h > 0)) return;   // an empty cell holds no cells, so no loop below can run without end
   if (kind === 'row') {
     const alongX = cell.w >= cell.h, along = alongX ? cell.w : cell.h, cross = alongX ? cell.h : cell.w;
     const ov = node.overlap ? .5 : 0;
@@ -320,7 +321,7 @@ function draw(node, cell, ctx) {
       let r = node.from === 'cover'
         ? Math.max(Math.hypot(cx, cy), Math.hypot(cell.w - cx, cy), Math.hypot(cx, cell.h - cy), Math.hypot(cell.w - cx, cell.h - cy))
         : v('from') * short(cell);
-      const count = node.count ?? 200, floor = short(cell) * .02;
+      const count = v('count', 200), floor = short(cell) * .02;
       if (node.ratio === undefined && node.step === undefined) throw new Error('concentric needs a step or a ratio');
       let s = '';
       for (let k = 0; r > floor && k < count; k++) {
@@ -417,6 +418,7 @@ export const fit = (pattern, w, h) => {
 export function paint(pattern, cell, opts) {
   const { colours, seed, id, params = {}, patterns = {}, shapes = {}, minCell = 1, clip } = opts;
   if (!id) throw new Error('paint needs an id for its clip path');
+  if (!(cell.w > 0 && cell.h > 0)) return '';   // a region with no area draws nothing
   const ctx = { colours, params, patterns, shapes, minCell, seed: String(seed), key: '', pkey: '', idx: {}, depth: 0, budget: opts.budget || { n: 0 },
     reuse: opts.reuse === false ? null : { prefix: id, n: 0, seen: new Map() }, ids: { prefix: id, n: 0 } };
   ctx.view = bounds({ m: IDENTITY, ...cell });

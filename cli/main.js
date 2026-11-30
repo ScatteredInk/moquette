@@ -16,13 +16,13 @@ Usage: moquette <command> [options]
 
 Commands:
   init [file]                 write a starter generator config to edit (default moquette.json)
-  vocabulary <config>         list the generator's colours, patterns, motifs, windows, layouts and slots
+  vocabulary <config>         list the generator's colours, patterns, motifs, windows, layouts, fonts and slots
   compose <config> [seed…]    compose designs for items and print them as JSON
   draw <config>               draw one design into one layout as SVG
   render <config>             draw every item into every layout, as files in a folder
   gallery <config>            write an HTML page of designs across all the layouts
 
-A config is a JSON file (or a JS module exporting one) with palette, patterns, motifs, windows, layouts,
+A config is a JSON file (or a JS module, .js, .mjs or .cjs, exporting one) with palette, patterns, motifs, windows, layouts,
 and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" } (or { path, variation: { wght: 700 } } for a variable font).
 
 Run moquette <command> --help for a command's options.`,
@@ -32,7 +32,7 @@ Writes a starter generator config: a palette, some patterns and motifs, and layo
   --force   overwrite the file if it exists`,
   vocabulary: `Usage: moquette vocabulary <config> [--json]
 
-Lists what the generator can use: colours, patterns, motifs, windows, layouts and slots.
+Lists what the generator can use: colours, patterns, motifs, windows, layouts, fonts and slots.
   --json    print as JSON`,
   compose: `Usage: moquette compose <config> [seed…] [--items file.json | --items -]
 
@@ -99,7 +99,8 @@ async function loadConfig(file, io) {
   if (!file) throw new UsageError('give a config file');
   const path = resolvePath(io.cwd, file);
   if (!existsSync(path)) throw new UsageError(`no config at ${file}`);
-  const config = ['.js', '.mjs'].includes(extname(path)) ? (await import(pathToFileURL(path).href)).default : parseJSON(readFileSync(path, 'utf8'), file);
+  // a .js, .mjs or .cjs file is loaded as a module (a .cjs file's module.exports is its default export); anything else is read as JSON
+  const config = ['.js', '.mjs', '.cjs'].includes(extname(path)) ? (await import(pathToFileURL(path).href)).default : parseJSON(readFileSync(path, 'utf8'), file);
   if (!config || typeof config !== 'object') throw new UsageError(`${file} doesn't hold a config object`);
   // fonts given as file paths are read relative to the config file
   // a font is a path, or { path, variation } for an instance of a variable font
@@ -184,7 +185,7 @@ const COMMANDS = {
     if (values.json) return write(io, null, compact(v));
     const line = (k, list) => `${k.padEnd(10)} ${list.join(', ')}`;
     write(io, null, [line('colours', v.colours), line('patterns', v.patterns), line('motifs', v.motifs), line('windows', v.windows),
-      line('layouts', v.layouts), line('slots', [...v.slots.patterns, ...v.slots.windows.map((s) => `${s} (window)`)])].join('\n'));
+      line('layouts', v.layouts), line('fonts', v.fonts), line('slots', [...v.slots.patterns, ...v.slots.windows.map((s) => `${s} (window)`)])].join('\n'));
   },
   async compose(args, io) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { items: { type: 'string' } } });

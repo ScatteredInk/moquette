@@ -32,7 +32,13 @@ export const accentSlots = (n) => Array.from({ length: n }, (_, i) => String.fro
 
 /** The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots. */
 export function colourScheme(palette, accents = 3, rules = {}) {
+  if (!rules || typeof rules !== 'object' || Array.isArray(rules)) throw new Error('rules must be an object: { rhythm, maxLoudAccents, minContrast, neighboursShare }');
+  for (const k of Object.keys(rules)) if (!Object.hasOwn(DEFAULT_RULES, k)) throw new Error(`rules has "${k}"; the rules are ${Object.keys(DEFAULT_RULES).join(', ')}`);
   const r = { ...DEFAULT_RULES, ...rules };
+  if (!Array.isArray(r.rhythm) || !r.rhythm.length || !r.rhythm.every((x) => x === 0 || x === 1)) throw new Error('rules.rhythm must be a list of 0s and 1s, at least one');
+  if (!(typeof r.maxLoudAccents === 'number' && r.maxLoudAccents >= 0)) throw new Error('rules.maxLoudAccents must be a number of 0 or more');
+  if (!(typeof r.minContrast === 'number' && Number.isFinite(r.minContrast))) throw new Error('rules.minContrast must be a number');
+  if (typeof r.neighboursShare !== 'boolean') throw new Error('rules.neighboursShare must be true or false');
   if (!(Number.isInteger(accents) && accents >= 0 && accents <= MAX_ACCENTS)) {
     throw new Error(`accents must be a whole number from 0 to ${MAX_ACCENTS} (accent slots a to z); got ${JSON.stringify(accents)}`);
   }
@@ -74,6 +80,8 @@ export function colourScheme(palette, accents = 3, rules = {}) {
 
   return {
     names, ink, hex, rules: r, accents,
+    /** every colour slot a pattern or layout may name: base, the accent slots, contrast, ink and the fixed colours */
+    slotNames: ['base', ...accentSlots(accents), 'contrast', 'ink', ...Object.keys(fixed)],
     /** choose base and accents for the n-th design, given what has been used and the design before */
     // Rb draws the base and Ra the accents: separate streams, so a pinned base doesn't shift the accents' draws
     choose(Rb, Ra, n, used, prev, pinned = {}) {

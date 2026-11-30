@@ -249,8 +249,8 @@ export type TextOptions = LayoutOptions & {
     font?: string;
     size?: Value<number>;
     colour?: Value<ColourSlot>;
-    on?: ColourSlot;
-    light?: ColourSlot;
+    on?: Value<ColourSlot>;
+    light?: Value<ColourSlot>;
     align?: "left" | "centre" | "right";
     valign?: "top" | "middle" | "bottom";
     case?: "none" | "upper";

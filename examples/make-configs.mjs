@@ -115,10 +115,11 @@ out('books', {
     'ring-lines': layers(stripes(pick(0, 90, 45), .016, 'a'), rings([range(.25, .75), range(.3, .7)], .03, 'base')),
     // recursive targets in the first ink under a ring system in the second
     targets: layers(ref('target-cell', { depth: 4 }), rings([.5, .4], .028, 'a')),
-    'target-cell': repeat({ lattice: 'square', across: 2 }, layers(
+    // one cell of the targets, drawn only through ref: not a choice for any slot
+    'target-cell': { choice: false, pattern: repeat({ lattice: 'square', across: 2 }, layers(
       ground('paper'),
       concentric({ from: .48, step: .1, count: 5 }, shape('circle', { strokeWidth: .04, colour: 'base' })),
-      ref('target-cell', { depth: 4, when: chance(.45) }))),
+      ref('target-cell', { depth: 4, when: chance(.45) }))) },
     // the mark as a pattern: ants marching in rows, each row the other way, in the book's two inks
     ants: layers(ground('canvas'), repeat({ lattice: 'brick', across: 5, aspect: .6 },
       shape('ant', { size: .8, mirror: cycleBy('row', null, 'x'), colour: cycle('base', 'a') }))),

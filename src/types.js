@@ -76,7 +76,7 @@
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
  * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
- * @typedef {LayoutOptions & { field: string, font?: string, size?: Value<number>, colour?: Value<ColourSlot>, on?: ColourSlot, light?: ColourSlot, align?: 'left' | 'centre' | 'right', valign?: 'top' | 'middle' | 'bottom', case?: 'none' | 'upper', tracking?: Value<number>, leading?: Value<number>, lines?: number, fit?: 'shrink' | 'none', pad?: Value<number>, rotate?: 0 | 90 | 270 }} TextOptions
+ * @typedef {LayoutOptions & { field: string, font?: string, size?: Value<number>, colour?: Value<ColourSlot>, on?: Value<ColourSlot>, light?: Value<ColourSlot>, align?: 'left' | 'centre' | 'right', valign?: 'top' | 'middle' | 'bottom', case?: 'none' | 'upper', tracking?: Value<number>, leading?: Value<number>, lines?: number, fit?: 'shrink' | 'none', pad?: Value<number>, rotate?: 0 | 90 | 270 }} TextOptions
  */
 
 /**

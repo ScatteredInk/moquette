@@ -76,8 +76,13 @@ export function checkShape(name, cmds) {
 
 /** look a shape up by name: built-in, parametric (star(n,k), polygon(n)) or one of the user's */
 export function shapeCommands(kind, user = {}) {
-  const m = /^(star|polygon)\((\d+)(?:,\s*(\d+))?\)$/.exec(kind);
-  if (m) return m[1] === 'star' ? star(+m[2], +m[3]) : polygon(+m[2]);
+  const m = /^(star|polygon)\((.*)\)$/.exec(kind);
+  if (m) {
+    const n = m[2].split(',').map((x) => x.trim());
+    if (m[1] === 'star' && (n.length !== 2 || !n.every((x) => /^\d+$/.test(x)))) throw new Error(`"${kind}" is not a shape: a star is star(n,k), two whole numbers, e.g. star(8,3)`);
+    if (m[1] === 'polygon' && (n.length !== 1 || !/^\d+$/.test(n[0]))) throw new Error(`"${kind}" is not a shape: a polygon is polygon(n), one whole number, e.g. polygon(6)`);
+    return m[1] === 'star' ? star(+n[0], +n[1]) : polygon(+n[0]);
+  }
   const c = own(SHAPES, kind) || own(user, kind);
   if (!c) throw new Error(`"${kind}" is not a shape`);
   return c;

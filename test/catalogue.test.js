@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PATTERNS, patternNamed, isOpen } from '../src/catalogue.js';
+import { checkPattern } from '../src/validate.js';
 import { names, render, digest, SIZES } from './catalogue-render.js';
 
 const snapshot = JSON.parse(readFileSync(new URL('./catalogue.snapshot.json', import.meta.url)));
@@ -38,4 +39,8 @@ test('open patterns need a shape, and fixed ones refuse one', () => {
 
 test('the built-in patterns are plain data', () => {
   for (const [name, pattern] of Object.entries(PATTERNS)) assert.deepEqual(JSON.parse(JSON.stringify(pattern)), pattern, name);
+});
+
+test('the built-in patterns pass the same checks as a user\'s own patterns', () => {
+  for (const [name, p] of Object.entries(PATTERNS)) assert.doesNotThrow(() => checkPattern(p, `patterns.${name}`), name);
 });

@@ -120,7 +120,7 @@ test('anchors report where a region landed', () => {
 test('a palette below the minimum is refused, saying how many colours it needs', () => {
   const small = { colours: Object.fromEntries(Object.entries(palette.colours).slice(0, 5)) };
   assert.throws(() => createGenerator({ ...config, palette: small }), /at least 6 colours for 3 accents.*has 5/);
-  assert.doesNotThrow(() => createGenerator({ ...config, palette: small, accents: 2, patterns: ['dots', 'checker'] }));
+  assert.doesNotThrow(() => createGenerator({ ...config, palette: small, accents: 2, patterns: ['dots', 'checker'], layouts: { divider: fill('trim') } }));
 });
 
 test('accents are a whole number from 0 to 26, one per slot a to z', () => {
@@ -277,12 +277,12 @@ test('compose checks its items', () => {
   assert.deepEqual(gen.compose(['post-0']), gen.compose([{ seed: 'post-0' }]));
   assert.notDeepEqual(gen.compose(['a'])[0], gen.compose(['b'])[0]);
   assert.throws(() => gen.compose('abc'), /array of items/);
-  assert.throws(() => gen.compose([{}]), /item 0 needs a seed/);
-  assert.throws(() => gen.compose([null]), /item 0 must be an object/);
+  assert.throws(() => gen.compose([{}]), /item 1 needs a seed/);
+  assert.throws(() => gen.compose([null]), /item 1 must be an object/);
   assert.throws(() => gen.compose([{ seed: 'a', pin: {} }]), /has "pin"/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { pattern: 'dots' } }]), /"pattern" can't be pinned/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: { nope: 'dots' } } }]), /"nope" is not one of this generator's pattern slots/);
-  assert.throws(() => gen.compose([{ seed: 'a', pinned: { windows: { porthole: 'circle' } } }]), /item 0: "porthole" is not one of this generator's window slots: window$/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { windows: { porthole: 'circle' } } }]), /item 1: "porthole" is not one of this generator's window slots: window$/);
   assert.throws(() => gen.check(null), /a design must be an object/);
 });
 
@@ -338,3 +338,132 @@ test('names from the object prototype are not mistaken for shapes, colours, patt
   assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, x: text({ field: 't', align: 'constructor' }) } }), /"constructor" is not a choice for text's align/);
   assert.throws(() => createGenerator({ ...config, motifs: ['constructor'] }), /"constructor" is not a shape/);
 });
+
+test('panel cuts never cross, whatever the jitter, and split part sizes must be 0 or more', () => {
+  const g = createGenerator({ palette, patterns: ['dots', 'checker'], layouts: { run: panels({ slots: ['p'], count: { 0: 4 }, jitter: .9 }) } });
+  for (const L of g.compose(items(20))) {
+    const svg = g.draw(L, 'run', 1200, 200).svg;
+    const xs = [...svg.matchAll(/<clipPath id="[^"]+"><path d="M(-?[\d.]+) 0L(-?[\d.]+) 0/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    assert.equal(xs.length, 4);
+    xs.forEach(([a, b], i) => { assert.ok(b > a, `panel ${i} is ${a} to ${b}`); if (i) assert.ok(a >= xs[i - 1][1] - .01); });
+  }
+  const make = (part) => () => createGenerator({ palette, layouts: { l: split('x', [[part, fill('p')], ['*', fill('q')]]) } });
+  assert.throws(make(-.2), /layouts\.l\.parts\[0\]\[0\]: a part's size must be a number of 0 or more, or '\*' for the rest, not -0\.2/);
+  assert.throws(make('half'), /layouts\.l\.parts\[0\]\[0\]: a part's size must be a number of 0 or more.*not "half"/);
+  assert.throws(make(pick(.2, -.1)), /parts\[0\]\[0\]: .*not -0\.1/);
+  assert.throws(() => createGenerator({ palette, layouts: { l: panels({ slots: ['p'], jitter: -.1 }) } }), /layouts\.l\.jitter: panels's jitter must be 0 or more/);
+  // a size from a param is checked when it is drawn
+  const p = createGenerator({ palette, patterns: ['dots'], layouts: { l: split('x', [[param('cut'), fill('p')], ['*', fill('q')]]) } });
+  const [L] = p.compose(items(1));
+  assert.throws(() => p.draw(L, 'l', 100, 100, { params: { cut: -.5 } }), /layout "l": split's parts\[0\] size must be a number of 0 or more, not -0\.5/);
+  // a part left with no length draws nothing, for every built-in pattern
+  const zero = createGenerator({ palette, motifs: ['triangle'], layouts: { l: split('x', [[.5, fill('p')], [.5, fill('q')], ['*', fill('r')]]) } });
+  for (const name of zero.vocabulary.patterns) {
+    const [d] = zero.compose([{ seed: 'z', pinned: { patterns: { p: name, q: name, r: name } } }]);
+    assert.doesNotThrow(() => zero.draw(d, 'l', 400, 200), name);
+  }
+});
+
+test('colour slots, shapes, refs and fonts in patterns and layouts are checked when the generator is made', () => {
+  const make = (extra) => () => createGenerator({ ...config, ...extra });
+  assert.throws(make({ layouts: { ...layouts, x: solid('bse') } }), /layouts\.x\.colour: "bse" is not a colour slot here; the colour slots are base, a, b, c, contrast, ink, or null for none/);
+  assert.throws(make({ patterns: { dots: true, mine: ground('acent') } }), /patterns\.mine\.colour: "acent" is not a colour slot here/);
+  assert.throws(make({ patterns: { dots: true, mine: layers(ground('a'), shape('circle', { colour: pick('b', 'd') })) } }), /patterns\.mine\.children\[1\]\.colour: "d" is not a colour slot/);
+  assert.throws(make({ patterns: { dots: true, mine: shape('blob') } }), /patterns\.mine\.kind: "blob" is not a shape/);
+  assert.throws(make({ patterns: { dots: true, mine: { type: 'ref', name: 'nowhere', depth: 2 } } }), /patterns\.mine\.name: "nowhere" is not a pattern to draw with ref/);
+  assert.throws(make({ layouts: { ...layouts, x: cutout({ shape: 'blob' }) } }), /layouts\.x\.shape: "blob" is not a shape/);
+  assert.throws(make({ layouts: { ...layouts, x: border({ slot: 'trim', corner: 'reed' }) } }), /layouts\.x\.corner: "reed" is not a colour slot/);
+  assert.throws(make({ layouts: { ...layouts, x: { a: solid('a'), b: edge({ colour: 'z' }) } } }), /layouts\.x\.b\.colour: "z" is not a colour slot/);
+  assert.throws(make({ layouts: { ...layouts, x: text({ field: 't', font: 'serif' }) } }), /layouts\.x\.font: "serif" is not one of this generator's fonts \(it has none\)/);
+  // fixed colours are slots; null draws nothing
+  assert.doesNotThrow(make({ palette: { ...palette, fixed: { paper: '#ffffff' } }, layouts: { ...layouts, x: solid('paper') }, patterns: { dots: true, mine: ground(pick(null, 'a')) } }));
+});
+
+test('with fewer than 3 accents, the default patterns leave out built-ins that need more, and naming one is refused', () => {
+  const one = createGenerator({ palette, accents: 1, layouts: { l: fill('p') } });
+  assert.ok(one.vocabulary.patterns.length > 0);
+  for (const L of one.compose(items(12))) assert.doesNotThrow(() => one.draw(L, 'l', 200, 200));
+  assert.ok(!one.vocabulary.patterns.includes('zigzag'));
+  assert.throws(() => createGenerator({ palette, accents: 1, patterns: ['zigzag'], layouts: { l: fill('p') } }),
+    /patterns: the built-in pattern "zigzag" can't be drawn by this generator \(patterns\.zigzag\.children\[0\]\.colour: "b" is not a colour slot here.*\); leave it out, or give the generator more accents/);
+});
+
+test('names of shapes, motifs and patterns are checked, and open patterns take any motif', () => {
+  const kite = [['M', 0, -.5], ['L', .35, 0], ['L', 0, .5], ['L', -.35, 0], ['Z']];
+  const g = createGenerator({ ...config, userShapes: { 'my-kite': kite }, motifs: ['my-kite', 'star(8, 3)', 'polygon(6)'], patterns: { tiles: true, 'my.kites': repeat({ across: 2 }, shape('$motif', { colour: 'a' })) } });
+  assert.ok(g.vocabulary.patterns.includes('tiles(star(8, 3))') && g.vocabulary.patterns.includes('my.kites(my-kite)'));
+  for (const L of g.compose(items(8))) for (const name of Object.keys(SIZES)) assert.doesNotThrow(() => g.draw(L, name, ...SIZES[name], { params: { stripe: true } }));
+  assert.throws(() => createGenerator({ ...config, userShapes: { 'my kite': kite } }), /userShapes: "my kite" can't be a name; use letters, digits, _, - and \./);
+  assert.throws(() => createGenerator({ ...config, patterns: { 'a(b)': ground('a') } }), /patterns: "a\(b\)" can't be a name/);
+  assert.throws(() => createGenerator({ ...config, motifs: ['star(8)'] }), /"star\(8\)" is not a shape: a star is star\(n,k\), two whole numbers/);
+  assert.throws(() => createGenerator({ ...config, motifs: ['polygon(5,2)'] }), /"polygon\(5,2\)" is not a shape: a polygon is polygon\(n\)/);
+});
+
+test('American spellings are aliased only in the options that take them, never in names', () => {
+  const g = createGenerator({ ...config, patterns: ['dots', 'checker'], slots: { center: ['dots'] }, layouts: { l: over(fill('center'), border({ slot: 'trim', join: 'miter' })) } });
+  assert.deepEqual(g.vocabulary.slots.patterns, ['center', 'trim']);
+  const [L] = g.compose(items(1));
+  assert.equal(L.patterns.center, 'dots');
+  const mitre = createGenerator({ ...config, patterns: ['dots', 'checker'], slots: { center: ['dots'] }, layouts: { l: over(fill('center'), border({ slot: 'trim', join: 'mitre' })) } });
+  assert.equal(g.draw(L, 'l', 200, 200).svg, mitre.draw(L, 'l', 200, 200).svg);
+  const fixed = createGenerator({ ...config, palette: { ...palette, fixed: { miter: '#123456' } }, layouts: { l: solid('miter') } });
+  assert.match(fixed.draw(fixed.compose(items(1))[0], 'l', 10, 10).svg, /fill="#123456"/);
+});
+
+test('options read as they are refuse value nodes, and number options refuse other values', () => {
+  const make = (p) => () => createGenerator({ ...config, patterns: { dots: true, mine: p } });
+  assert.throws(make(repeat({ bleed: pick(1, 2) }, ground('a'))), /patterns\.mine\.bleed: repeat's bleed can't be a value node; give it as a plain value/);
+  assert.throws(make(shape('circle', { stretch: pick(true, false) })), /patterns\.mine\.stretch: shape's stretch can't be a value node/);
+  assert.throws(make(line([[0, 0], [1, 1]], { cap: pick('round') })), /patterns\.mine\.cap: line's cap can't be a value node/);
+  assert.throws(make({ type: 'subdivide', depth: pick(2, 3), child: ground('a') }), /patterns\.mine\.depth: subdivide's depth can't be a value node/);
+  assert.throws(make(shape('circle', { size: 'big' })), /patterns\.mine\.size: shape's size must be a number, not "big"/);
+  assert.throws(make(shape('circle', { rotate: pick(0, 'ninety') })), /patterns\.mine\.rotate: shape's rotate must be a number, not "ninety"/);
+  assert.throws(make(shape('circle', { at: [.5, 'top'] })), /patterns\.mine\.at\[1\]: must be a number, not "top"/);
+  assert.throws(make({ type: 'concentric', from: 'all', step: .1, child: ground('a') }), /concentric's from must be a number or "cover", not "all"/);
+  assert.throws(() => createGenerator({ ...config, layouts: { l: cutout({ shape: pick('circle', 'square') }) } }), /layouts\.l\.shape: cutout's shape can't be a value node/);
+  // concentric's count is a value
+  const g = createGenerator({ ...config, patterns: { mine: { type: 'concentric', from: 'cover', step: .05, count: pick(2, 3), child: shape('circle', { colour: 'a' }) } }, layouts: { l: fill('p') } });
+  assert.ok(g.draw(g.compose(items(1))[0], 'l', 100, 100).svg.split('<path').length <= 5);
+});
+
+test('the config itself is checked: its keys, the types of its parts, slots and rules', () => {
+  const make = (extra) => () => createGenerator({ ...config, ...extra });
+  assert.throws(make({ layout: {} }), /the config has "layout"; a config has palette, layouts, patterns/);
+  assert.doesNotThrow(make({ sizes: { spine: [60, 300] } }));
+  assert.throws(make({ sizes: { spine: [60] } }), /sizes\.spine must be \[width, height\]/);
+  assert.throws(make({ sizes: { poster: [60, 300] } }), /sizes: "poster" is not one of this config's layouts/);
+  assert.throws(make({ motifs: 'circle' }), /motifs must be a list of shape names/);
+  assert.throws(make({ layouts: [fill('p')] }), /layouts must be an object/);
+  assert.throws(make({ slots: { trimm: ['dots'] } }), /slots: "trimm" is not one of this generator's pattern slots: primary, secondary, trim/);
+  assert.throws(make({ slots: { trim: [] } }), /slots\.trim must be a list of pattern names/);
+  assert.throws(make({ rules: { rythm: [1, 0] } }), /rules has "rythm"; the rules are rhythm, maxLoudAccents, minContrast, neighboursShare/);
+  assert.throws(make({ rules: { rhythm: [] } }), /rules\.rhythm must be a list of 0s and 1s, at least one/);
+  assert.throws(make({ spread: 'yes' }), /spread must be true or false/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: [] }]), /item 1: pinned must be an object of design fields/);
+});
+
+test('a helper pattern can be kept out of every slot, for use only through ref', () => {
+  const g = createGenerator({ ...config, patterns: { dots: true, cell: { pattern: shape('circle', { colour: 'a' }), choice: false }, cells: repeat({ across: 2 }, { type: 'ref', name: 'cell', depth: 1 }) } });
+  assert.deepEqual(g.vocabulary.patterns, ['dots', 'cells']);
+  assert.throws(() => createGenerator({ ...config, patterns: { dots: true, cell: { pattern: ground('a'), choice: 'no' } } }), /patterns\.cell\.choice must be true or false/);
+  assert.throws(() => createGenerator({ ...config, patterns: { dots: true, cell: { pattern: ground('a'), hidden: true } } }), /patterns\.cell has "hidden"/);
+  assert.throws(() => createGenerator({ ...config, patterns: { dots: true, cell: { pattern: ground('a'), choice: false } }, slots: { trim: ['cell'] } }), /"cell", which isn't one of this generator's patterns/);
+});
+
+test('designs write windows only when the layouts have window slots; check tolerates a removed layout and refuses a malformed design clearly', () => {
+  const plain = createGenerator({ palette, patterns: ['dots', 'checker'], layouts: { l: fill('p') } });
+  const [L] = plain.compose(items(1));
+  assert.deepEqual(Object.keys(L), ['base', 'accents', 'patterns', 'variant']);
+  assert.doesNotThrow(() => plain.draw({ ...L, layouts: { removed: 'tall' } }, 'l', 50, 50));
+  assert.deepEqual(plain.compose([{ seed: 'x', pinned: { layouts: { removed: 'tall' } } }])[0].layouts, undefined);
+  assert.throws(() => plain.check({ ...L, patterns: undefined }), /a design needs patterns: \{ pattern slot: pattern name \}/);
+  assert.throws(() => plain.draw(L, 'l', 50, 50, null), /draw's options must be an object/);
+  assert.throws(() => plain.draw(null, 'l', 50, 50), /a design must be an object/);
+});
+
+
+test('the generator and its vocabulary are read-only', () => {
+  assert.ok(Object.isFrozen(gen) && Object.isFrozen(gen.vocabulary) && Object.isFrozen(gen.vocabulary.patterns) && Object.isFrozen(gen.vocabulary.slots.patterns));
+  assert.throws(() => { 'use strict'; gen.vocabulary.patterns.push('x'); });
+});
+
