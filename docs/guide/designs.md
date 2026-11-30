@@ -34,7 +34,6 @@ The output doesn't depend on the time or on what else has been drawn. It is desi
 
 **Limits.** `Math.sin`, `Math.cos`, `Math.tan`, `Math.hypot` and `**` are approximated by each engine, and the ECMAScript specification allows the results to differ in the last bit. Rounding hides such differences except when a coordinate falls exactly on a rounding boundary, which is rare but possible.
 
-The tests check that the output is identical, byte for byte, under Node, Bun and Deno.
 
 ## Spread
 

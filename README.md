@@ -6,7 +6,7 @@ Use moquette when things need to look consistently good. Define your look and la
 
 <p><img src=".github/readme/records.svg" alt="Four record sleeves from one look" width="100%"></p>
 
-moquette produces unique but visually consistent SVG designs across a series of items. It is a JavaScript library and a command-line tool, and it runs and produces consistent output in Node, Bun, Deno and the browser.
+moquette produces unique but visually consistent SVG designs across a series of items. It is a JavaScript library and a command-line tool, and it runs in Node, Bun, Deno and the browser.
 
 Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/moquette/)
 

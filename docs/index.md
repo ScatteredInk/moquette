@@ -110,7 +110,7 @@ onMounted(() => {
       <button class="how-next" @click="how = 'runs'">Next: Where it runs →</button>
     </div>
     <div v-show="how === 'runs'" id="how-panel-runs" role="tabpanel" aria-labelledby="how-tab-runs" class="how-body">
-      <p>moquette is a JavaScript library and a command-line tool. It runs and produces consistent outputs in Node, Bun, Deno and the browser.</p>
+      <p>moquette is a JavaScript library and a command-line tool. It runs in Node, Bun, Deno and the browser.</p>
       <ul class="runtimes"><li v-for="r in data.runtimes" :key="r.name"><span v-html="r.svg"></span>{{ r.name }}</li></ul>
     </div>
   </div>
