@@ -185,7 +185,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 ## Recursion
 
 - `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut. Inside `child`, `d` is the depth and `i` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
-- `ref(name, { depth, else })` draws the named recipe in the current cell. A recipe that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, the index `d` is the level of recursion (1 for the first `ref`), so `cycleBy('d', …)` varies colours or sizes by level.
+- `ref(name, { depth, else })` draws the named pattern in the current cell. A pattern that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, the index `d` is the level of recursion (1 for the first `ref`), so `cycleBy('d', …)` varies colours or sizes by level.
 
 <div class="example">
 
@@ -217,22 +217,25 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 <div class="art strip" v-html="ex.strip.strip"></div>
 
-## Writing a recipe
+## Adding your own
 
-A recipe is any pattern node, registered by name in `config.recipes` and listed in `config.patterns`:
+Give `config.patterns` as an object to add patterns of your own. Each key is a name; the value is a pattern node, or `true` to choose the built-in pattern of that name:
 
 ```js
 createGenerator({
   …,
-  recipes: { kites: layers(ground('base'), repeat({ lattice: 'brick', across: 3 }, shape('$motif', { colour: 'a' }))) },
+  patterns: {
+    kites: layers(ground('base'), repeat({ lattice: 'brick', across: 3 }, shape('$motif', { colour: 'a' }))),
+    dots: true,
+  },
   motifs: ['diamond', 'triangle'],
-  patterns: ['kites', 'dots'],
 });
 ```
 
-- Using `'$motif'` makes the recipe open; designs record it as `kites(diamond)` and so on.
-- Recipes can use only the colour slots the generator defines: `base`, the accent slots, `contrast` and `ink`.
-- [Recipes](/reference/recipes) shows the source of every built-in recipe.
+- Every pattern given is a choice for every pattern slot; `config.slots` limits a slot to some of them.
+- Using `'$motif'` makes the pattern open; designs record it as `kites(diamond)` and so on.
+- Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast` and `ink`.
+- [Patterns](/reference/patterns) shows the source of every built-in pattern.
 
 ## Output
 
@@ -241,4 +244,4 @@ createGenerator({
 - Coordinates are rounded to two decimal places, and right-angle rotations use exact values.
 - Filled shapes, and grounds inside `subdivide`, carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.
 - Within the outermost lattice, identical cells are written once and repeated with `<use>`, and cells drawn wholly outside the region are omitted.
-- Every built-in recipe stays under 100 KB at 1200 × 300.
+- Every built-in pattern stays under 100 KB at 1200 × 300.

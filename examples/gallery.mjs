@@ -1,8 +1,8 @@
-// Renders every recipe as a square, a tall panel and a strip, to an HTML page for looking at.
+// Renders every built-in pattern as a square, a tall panel and a strip, to an HTML page for looking at.
 // node examples/gallery.mjs [out.html]
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { RECIPES, RECIPE_SHAPES, recipe, isOpen } from '../src/recipes.js';
+import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from '../src/catalogue.js';
 import { paint, region, fit } from '../src/patterns.js';
 
 const PALETTES = [
@@ -12,11 +12,11 @@ const PALETTES = [
 ];
 const OPEN_SHAPES = ['triangle', 'quarter', 'chevron', 'diamond', 'semi', 'star(5,2)'];
 
-const names = Object.keys(RECIPES).flatMap((n, i) => (isOpen(n) ? [OPEN_SHAPES[i % OPEN_SHAPES.length], OPEN_SHAPES[(i + 3) % OPEN_SHAPES.length]].map((s) => `${n}(${s})`) : [n]));
+const names = Object.keys(PATTERNS).flatMap((n, i) => (isOpen(n) ? [OPEN_SHAPES[i % OPEN_SHAPES.length], OPEN_SHAPES[(i + 3) % OPEN_SHAPES.length]].map((s) => `${n}(${s})`) : [n]));
 let n = 0;
 const svg = (name, w, h, colours) => {
-  const pattern = fit(recipe(name), w, h), id = 'p' + (n++).toString(36);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${paint(pattern, region(0, 0, w, h), { colours, seed: name, id, recipes: RECIPES, shapes: RECIPE_SHAPES })}</svg>`;
+  const pattern = fit(patternNamed(name), w, h), id = 'p' + (n++).toString(36);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${paint(pattern, region(0, 0, w, h), { colours, seed: name, id, patterns: PATTERNS, shapes: PATTERN_SHAPES })}</svg>`;
 };
 export function section() {
 const cards = names.map((name, i) => {

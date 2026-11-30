@@ -21,7 +21,7 @@ Shapes are closed paths in the unit box `[-.5, .5]²`, made of `M`, `L`, circula
 
 - **`band`** runs from corner to corner, with its ends cut flush to the cell's edges, so bands in neighbouring cells join without gaps.
 - **`arc`** is a Truchet tile: two quarter rings in opposite corners, each meeting the cell's edges at their midpoints.
-- **`lens`** is defined by the shippō recipe, not built in: two arcs of radius √2/2 between the corners of a cell.
+- **`lens`** is defined by the `shippo` pattern, not built in: two arcs of radius √2/2 between the corners of a cell.
 
 ## Custom shapes
 

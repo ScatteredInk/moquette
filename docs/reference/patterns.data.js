@@ -1,10 +1,10 @@
 import { lib, svgOf, highlight } from '../.vitepress/render.js';
 import { readFileSync } from 'node:fs';
 
-// each recipe's source as written in src/recipes.js, with the comment lines above it
+// each built-in pattern's source as written in src/catalogue.js, with the comment lines above it
 function sources() {
-  const text = readFileSync(new URL('../../src/recipes.js', import.meta.url), 'utf8');
-  const start = 'export const RECIPES = deepFreeze({';
+  const text = readFileSync(new URL('../../src/catalogue.js', import.meta.url), 'utf8');
+  const start = 'export const PATTERNS = deepFreeze({';
   const body = text.slice(text.indexOf(start) + start.length, text.indexOf('\n});', text.indexOf(start)));
   const out = {};
   let pending = [], current = null;
@@ -23,10 +23,10 @@ const FILL = { tiles: 'quarter', scatter: 'triangle', brick: 'square', steps: 'c
 export default {
   async load() {
     const src = sources();
-    return Promise.all(Object.keys(lib.RECIPES).map(async (name) => {
+    return Promise.all(Object.keys(lib.PATTERNS).map(async (name) => {
       const open = lib.isOpen(name);
       const shown = open ? `${name}(${FILL[name] || 'triangle'})` : name;
-      const pattern = lib.recipe(shown);
+      const pattern = lib.patternNamed(shown);
       return {
         name, open, shown,
         square: svgOf(pattern, 160, 160, { seed: shown }),

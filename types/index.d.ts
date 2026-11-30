@@ -1,6 +1,6 @@
 export { createGenerator } from "./generator.js";
 export { loadFont } from "./fonts.js";
-export { RECIPES } from "./recipes.js";
+export { PATTERNS } from "./catalogue.js";
 export type GeneratorConfig = import("./types.js").GeneratorConfig;
 export type Generator = import("./types.js").Generator;
 export type Palette = import("./types.js").Palette;

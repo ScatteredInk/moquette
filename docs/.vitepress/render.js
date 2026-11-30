@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as stable from '../../src/index.js';
 import * as unstable from '../../src/unstable.js';
-import { RECIPE_SHAPES } from '../../src/recipes.js';
+import { PATTERN_SHAPES } from '../../src/catalogue.js';
 
 const lib = { ...stable, ...unstable };
 export { lib };
@@ -13,9 +13,9 @@ export const ROLES = { base: '#22356b', a: '#e9a23b', b: '#f3ecdc', c: '#d9452b'
 
 let n = 0;
 /** draw a pattern into a w×h region and wrap it as an <svg> */
-export function svgOf(pattern, w = 160, h = 160, { colours = ROLES, seed = 'docs', recipes = lib.RECIPES, shapes = RECIPE_SHAPES } = {}) {
+export function svgOf(pattern, w = 160, h = 160, { colours = ROLES, seed = 'docs', patterns = lib.PATTERNS, shapes = PATTERN_SHAPES } = {}) {
   const id = `d${(n++).toString(36)}`;
-  const body = lib.paint(lib.fit(pattern, w, h), lib.region(0, 0, w, h), { colours, seed, id, recipes, shapes });
+  const body = lib.paint(lib.fit(pattern, w, h), lib.region(0, 0, w, h), { colours, seed, id, patterns, shapes });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img">${body}</svg>`;
 }
 

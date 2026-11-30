@@ -19,7 +19,7 @@ The CLI requires Node 20+. Every command except `init` reads a **config file**:
 moquette init [file] [--force]
 ```
 
-Writes a starter config (default `moquette.json`) with a palette, recipes, motifs, windows and layouts with sizes. It refuses to overwrite an existing file unless `--force` is given.
+Writes a starter config (default `moquette.json`) with a palette, patterns, motifs, windows and layouts with sizes. It refuses to overwrite an existing file unless `--force` is given.
 
 ## vocabulary
 
@@ -27,7 +27,7 @@ Writes a starter config (default `moquette.json`) with a palette, recipes, motif
 moquette vocabulary <config> [--json]
 ```
 
-Lists the colours, patterns (with open recipes expanded per motif), motifs, windows, layouts and slots. `--json` prints `gen.vocabulary`.
+Lists the colours, patterns (with open patterns expanded per motif), motifs, windows, layouts and slots. `--json` prints `gen.vocabulary`.
 
 ## compose
 

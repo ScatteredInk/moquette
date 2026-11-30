@@ -1,4 +1,4 @@
-// Recipes: named patterns, written as plain data with the grammar's constructors.
+// The built-in patterns, by name, written as plain data with the grammar's constructors.
 // Colour slots: base, a, b, c (accents), ink. An open pattern uses the shape '$motif', which the generator's motifs fill: "tiles(triangle)".
 
 import { cycle, cycleBy, pick, range, step, chance, once } from './values.js';
@@ -9,15 +9,15 @@ import { ground, shape, line, layers, repeat, row, concentric, rays, skew, subdi
 const ring4 = cycle('a', 'b', 'c', 'base');
 const $ = '$motif';
 
-/** shapes the recipes need beyond the built-in set */
-export const RECIPE_SHAPES = {
+/** shapes the built-in patterns need beyond the built-in set */
+export const PATTERN_SHAPES = {
   // where two circles of a shippō lattice overlap: two arcs of radius √2/2 between the cell's corners
   lens: checkShape('lens', [['M', 0, -.5], ['A', .7071, 0, 1, 0, .5], ['A', .7071, 0, 1, 0, -.5], ['Z']]),
 };
 
 const triangleEdge = (a) => [[0, -a], [a * Math.sin(2 * Math.PI / 3), -a * Math.cos(2 * Math.PI / 3)]].map((p) => p.map((x) => Math.round(x * 1e6) / 1e6));
 
-export const RECIPES = deepFreeze({
+export const PATTERNS = deepFreeze({
   /* starter set */
   bands: row({ of: 'along', size: range(.08, .34), overlap: true }, ground(ring4)),
   disc: layers(ground(once(pick('base', 'b'))),
@@ -88,11 +88,11 @@ function fillSlot(node, kind) {
 
 /**
  * Look a pattern up by the name a design stores: "dots", or "tiles(triangle)" for an open pattern.
- * recipes: the generator's recipe set (built-in plus the user's); motifs: shape names allowed to fill the motif (optional).
+ * patterns: the generator's patterns by name (built-in plus its own); motifs: shape names allowed to fill the motif (optional).
  */
-export function recipe(name, recipes = RECIPES, motifs) {
+export function patternNamed(name, patterns = PATTERNS, motifs) {
   const m = /^([\w-]+)\(([\w(),]+)\)$/.exec(name);
-  const base = m ? m[1] : name, pattern = own(recipes, base);
+  const base = m ? m[1] : name, pattern = own(patterns, base);
   if (!pattern) throw new Error(`"${base}" is not a pattern here`);
   const open = usesSlot(pattern);
   if (open && !m) throw new Error(`"${base}" needs a motif, like "${base}(circle)"`);
@@ -101,4 +101,4 @@ export function recipe(name, recipes = RECIPES, motifs) {
   if (motifs && !motifs.includes(m[2])) throw new Error(`"${m[2]}" is not one of this generator's motifs`);
   return fillSlot(pattern, m[2]);
 }
-export const isOpen = (name, recipes = RECIPES) => !!own(recipes, name) && usesSlot(recipes[name]);
+export const isOpen = (name, patterns = PATTERNS) => !!own(patterns, name) && usesSlot(patterns[name]);

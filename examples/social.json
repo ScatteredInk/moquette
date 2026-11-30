@@ -52,9 +52,8 @@
   },
   "rules": { "minContrast": 1.6 },
   "fonts": { "barlow": "fonts/Barlow-Black.ttf" },
-  "patterns": ["route", "volumes", "panels", "macro", "blank", "badge"],
   "slots": { "primary": ["route", "volumes", "panels", "macro"], "photo": ["blank"], "mark": ["badge"] },
-  "recipes": {
+  "patterns": {
     "route": {
       "type": "layers",
       "children": [

@@ -89,6 +89,6 @@ moquette is a JavaScript library and command-line tool that generates SVG artwor
 </div>
 <div class="art" v-html="data.divider"></div>
 
-The patterns come from a built-in catalogue: grids, stripes, sunrises, Truchet tiles, seigaiha waves, asanoha, Islamic star patterns, Mondrian blocks and more, all written as data and extendable with your own. See the [pattern catalogue](/reference/recipes).
+The patterns come from a built-in catalogue: grids, stripes, sunrises, Truchet tiles, seigaiha waves, asanoha, Islamic star patterns, Mondrian blocks and more, all written as data and extendable with your own. See the [pattern catalogue](/reference/patterns).
 
 </div>

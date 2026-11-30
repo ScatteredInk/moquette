@@ -32,9 +32,8 @@
     "tall": [["M", -0.35, -0.5], ["L", 0.35, -0.5], ["L", 0.35, 0.5], ["L", -0.35, 0.5], ["Z"]]
   },
   "windows": ["circle", "square", "tall"],
-  "patterns": ["stave", "melody", "phrases", "metre", "modes", "perf", "plate"],
   "slots": { "primary": ["stave", "melody", "phrases", "metre", "modes"], "perf": ["perf"], "photo": ["plate"] },
-  "recipes": {
+  "patterns": {
     "stave": {
       "type": "layers",
       "children": [

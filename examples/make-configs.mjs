@@ -14,10 +14,9 @@ out('label', {
     fixed: { vinyl: '#161412', groove: '#2c2926', paper: '#f4ecd8' },
   },
   fonts: { anton: 'fonts/Anton-Regular.ttf' },
-  patterns: ['rainbow', 'fan', 'arches', 'wave', 'petals', 'field', 'grille', 'grooves'],
   // stripes only ever fill the block above the type, and nothing else does
   slots: { primary: ['rainbow', 'fan', 'arches', 'wave', 'petals', 'field'], secondary: ['grille'], grooves: ['grooves'] },
-  recipes: {
+  patterns: {
     // rings from a bottom corner or the middle of the bottom edge
     rainbow: layers(ground('base'), concentric({ at: [once(pick(0, .5, 1)), 1], from: 'cover', step: once(range(.1, .18)) }, shape('circle', { colour: cycle('a', 'b', 'c', 'base') }))),
     // rays from a bottom corner, in three colours
@@ -93,9 +92,8 @@ out('press', {
   rules: { minContrast: 1.3 },
   fonts: { gloock: 'fonts/Gloock-Regular.ttf' },
   userShapes: { ant },
-  patterns: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets', 'target-cell'],
   slots: { primary: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets'] },
-  recipes: {
+  patterns: {
     // two ring systems from different centres
     moire: layers(rings([.5, .4], .026, 'base'), rings([once(pick(.1, .9)), once(range(.75, 1))], .03, 'a')),
     // two fields of fine stripes a few degrees apart
@@ -168,9 +166,8 @@ const social = (() => {
     },
     rules: { minContrast: 1.6 },
     fonts: { barlow: 'fonts/Barlow-Black.ttf' },
-    patterns: ['route', 'volumes', 'panels', 'macro', 'blank', 'badge'],
     slots: { primary: ['route', 'volumes', 'panels', 'macro'], photo: ['blank'], mark: ['badge'] },
-    recipes: {
+    patterns: {
       // a wall of bolt holes with one route set on it, every hold in the route's colour
       route: layers(ground('base'), bolts(once(pick(7, 9))), repeat({ lattice: 'brick', across: once(pick(4, 5)) }, hold(range(.5, .8), { when: chance(.8) }))),
       // faceted volumes bolted to the wall
@@ -311,9 +308,8 @@ const concerts = (() => {
     fonts: FONTS,
     userShapes: { tall: [['M', -.35, -.5], ['L', .35, -.5], ['L', .35, .5], ['L', -.35, .5], ['Z']] },
     windows: ['circle', 'square', 'tall'],
-    patterns: ['stave', 'melody', 'phrases', 'metre', 'modes', 'perf', 'plate'],
     slots: { primary: ['stave', 'melody', 'phrases', 'metre', 'modes'], perf: ['perf'], photo: ['plate'] },
-    recipes: {
+    patterns: {
       // manuscript paper: staves of five hairlines
       stave: layers(ground('a'), staves),
       // stemless notes on the staves, a broken chord rising and falling, some beats left as rests. The notes sit on a lattice of

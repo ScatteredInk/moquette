@@ -6,7 +6,7 @@
 interface Design {
   base: string;                      // colour name
   accents: string[];                 // colour names, slots a, b, c …
-  patterns: Record<string, string>;  // pattern slot → recipe ("dots", "tiles(triangle)")
+  patterns: Record<string, string>;  // pattern slot → pattern ("dots", "tiles(triangle)")
   windows?: Record<string, string>;  // window slot → shape, for cutouts shaped by the design
   layouts?: Record<string, string>;  // layout → alternative, for layouts with alternatives
   variant: number;                   // integer seed for every other number
@@ -21,7 +21,7 @@ Every field is a name or an integer, so a design can be stored as JSON or YAML a
 `draw(design, layout, w, h)` depends only on:
 
 - the design;
-- the generator's palette, recipes, motifs, windows and layouts;
+- the generator's palette, patterns, motifs, windows and layouts;
 - the layout name and size;
 - the `id`, `params`, `content`, `text` and `minCell` options, and the generator's fonts.
 
@@ -34,7 +34,7 @@ The output doesn't depend on the time or on what else has been drawn. It is desi
 
 **Limits.** `Math.sin`, `Math.cos`, `Math.tan`, `Math.hypot` and `**` are approximated by each engine, and the ECMAScript specification allows the results to differ in the last bit. Rounding hides such differences except when a coordinate falls exactly on a rounding boundary, which is rare but possible.
 
-**Tested.** The test suite pins an SVG hash for every recipe at several sizes, a hash of every example config's layouts drawn in full (layouts, borders, cutouts and text), and a snapshot of composed designs. CI runs it on Linux, macOS and Windows under Node, Bun and Deno, and compares the recipe hashes rendered in Chromium, Firefox and WebKit. Byte-identical output is guaranteed for those combinations; elsewhere it is very likely but not guaranteed.
+**Tested.** The test suite pins an SVG hash for every built-in pattern at several sizes, a hash of every example config's layouts drawn in full (layouts, borders, cutouts and text), and a snapshot of composed designs. CI runs it on Linux, macOS and Windows under Node, Bun and Deno, and compares the built-in patterns' hashes rendered in Chromium, Firefox and WebKit. Byte-identical output is guaranteed for those combinations; elsewhere it is very likely but not guaranteed.
 
 ## Spread
 
@@ -59,11 +59,11 @@ Each choice in a design is drawn from its own random stream, keyed by the item's
 | a layout that uses no new slot | none |
 | a layout with a new pattern slot, window slot or alternatives | the design gains that choice; its other choices are unchanged |
 | a layout removed | the choices for slots no other layout uses are dropped; the rest are unchanged |
-| a recipe added to or removed from a slot's choices, or `patterns`, `motifs`, `windows` changed | that slot's choice can change, and through the spread rule so can the same slot in later designs |
+| a pattern added to or removed from a slot's choices, or `patterns`, `motifs`, `windows` changed | that slot's choice can change, and through the spread rule so can the same slot in later designs |
 | palette colours, `loud`, `accents` or `rules` changed | colours can change |
 
 Pinned fields are never changed.
 
 ## Changes between versions
 
-A change to a recipe, a layout or the drawing code changes the output for existing designs. Saved designs store names, not geometry, so they stay valid; they just draw differently. The snapshot tests fail on any such change, and `npm run snapshot` records an intended one.
+A change to a pattern, a layout or the drawing code changes the output for existing designs. Saved designs store names, not geometry, so they stay valid; they just draw differently. The snapshot tests fail on any such change, and `npm run snapshot` records an intended one.

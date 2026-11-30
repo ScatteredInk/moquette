@@ -88,9 +88,8 @@
       ["Z"]
     ]
   },
-  "patterns": ["moire", "lines", "rays", "squares", "ring-lines", "targets", "target-cell"],
   "slots": { "primary": ["moire", "lines", "rays", "squares", "ring-lines", "targets"] },
-  "recipes": {
+  "patterns": {
     "moire": {
       "type": "layers",
       "children": [

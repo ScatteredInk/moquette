@@ -9,11 +9,11 @@ npm install moquette
 - **Library:** ES modules. Its one dependency is [opentype.js](https://github.com/opentypejs/opentype.js), used to read fonts. It runs in Node 20+, Bun, Deno and browsers.
 - **CLI:** requires Node 20+.
 - **Types:** TypeScript declarations are included (`types/`).
-- **Lower-level functions** (`paint`, `region`, `fit`, `recipe`, `isOpen`, `checkShape`, `hash`, `rng`, `contrast`, `WALLPAPER`, `LATTICES`, `DEFAULT_RULES`) are exported from `moquette/unstable`. They may change in any 0.x release, including a patch.
+- **Lower-level functions** (`paint`, `region`, `fit`, `patternNamed`, `isOpen`, `checkShape`, `hash`, `rng`, `contrast`, `WALLPAPER`, `LATTICES`, `DEFAULT_RULES`) are exported from `moquette/unstable`. They may change in any 0.x release, including a patch.
 
 ## Create a generator
 
-`createGenerator` takes a palette and the motifs, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(slot)` names a pattern slot, and every design assigns a recipe to each slot.
+`createGenerator` takes a palette and the motifs, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(slot)` names a pattern slot, and every design assigns a pattern to each slot.
 
 ```js
 import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
@@ -25,7 +25,7 @@ const gen = createGenerator({
     ink: '#14161b',
   },
   patterns: ['seigaiha', 'asanoha', 'dots', 'tiles'],
-  motifs: ['semi', 'quarter', 'diamond'],   // fill the motif of open recipes such as `tiles`
+  motifs: ['semi', 'quarter', 'diamond'],   // fill the motif of open patterns such as `tiles`
   windows: ['circle', 'hexagon'],           // shapes a cutout may take
   layouts: {
     poster: split('y', [
@@ -38,7 +38,7 @@ const gen = createGenerator({
 });
 ```
 
-`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), or if the config names an unknown recipe, shape or layout.
+`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), or if the config names an unknown pattern, shape or layout.
 
 ## Compose designs
 
@@ -85,4 +85,4 @@ windows: { window: hexagon }
 variant: 412093
 ```
 
-`gen.check(design)` throws if a saved design names a colour, recipe, shape or layout alternative that the generator doesn't have. `gen.vocabulary` lists the accepted names.
+`gen.check(design)` throws if a saved design names a colour, pattern, shape or layout alternative that the generator doesn't have. `gen.vocabulary` lists the accepted names.

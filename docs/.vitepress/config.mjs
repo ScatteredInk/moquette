@@ -17,7 +17,7 @@ export default defineConfig({
     siteTitle: false,
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
-      { text: 'Reference', link: '/reference/recipes' },
+      { text: 'Reference', link: '/reference/patterns' },
       { text: 'Examples', link: '/examples/records' },
     ],
     sidebar: [
@@ -31,7 +31,7 @@ export default defineConfig({
         { text: 'CLI', link: '/guide/cli' },
       ] },
       { text: 'Reference', items: [
-        { text: 'Recipes', link: '/reference/recipes' },
+        { text: 'Patterns', link: '/reference/patterns' },
         { text: 'Shapes', link: '/reference/shapes' },
         { text: 'API', link: '/reference/api/', collapsed: true, items: apiSidebar },
       ] },

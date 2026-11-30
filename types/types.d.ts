@@ -275,9 +275,9 @@ export type GeneratorConfig = {
      */
     layouts: Record<string, LayoutNode | Record<string, LayoutNode>>;
     /**
-     * recipe names to choose from (default: every recipe, leaving out open ones when there are no motifs). Open patterns such as "tiles" are filled from `motifs`.
+     * the patterns designs may use: a list of built-in pattern names, or `{ name: true | pattern }`, where `true` chooses the built-in pattern of that name and a pattern node adds one of your own (default: every built-in pattern, leaving out open ones when there are no motifs). Open patterns such as "tiles" are filled from `motifs`. Every pattern given is a choice for every slot unless `slots` limits it.
      */
-    patterns?: string[];
+    patterns?: string[] | Record<string, true | PatternNode>;
     /**
      * shapes that fill open patterns' motif
      */
@@ -294,10 +294,6 @@ export type GeneratorConfig = {
      * limit a pattern slot to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
      */
     slots?: Record<string, string[]>;
-    /**
-     * additional recipes, by name
-     */
-    recipes?: Record<string, PatternNode>;
     /**
      * additional shapes, by name
      */

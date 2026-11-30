@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, line, repeat } from '../src/index.js';
+import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, line, repeat, text } from '../src/index.js';
 
 const palette = {
   colours: {
@@ -134,17 +134,16 @@ test('accents are a whole number from 0 to 26, one per slot a to z', () => {
 
 test('open patterns need shapes, and every chosen pattern must exist', () => {
   assert.throws(() => createGenerator({ ...config, motifs: [], windows: ['circle'] }), /"tiles" needs motifs/);
-  assert.throws(() => createGenerator({ ...config, patterns: ['dots', 'plaid'] }), /"plaid" is not a pattern/);
+  assert.throws(() => createGenerator({ ...config, patterns: ['dots', 'plaid'] }), /"plaid" is not a built-in pattern/);
   assert.throws(() => createGenerator({ ...config, motifs: ['blob'] }), /"blob" is not a shape/);
 });
 
-test('a generator can take its own recipes, shapes and layout alternatives', () => {
+test('a generator can take its own patterns, shapes and layout alternatives', () => {
   const g = createGenerator({
     ...config,
     userShapes: { kite: [['M', 0, -.5], ['L', .35, 0], ['L', 0, .5], ['L', -.35, 0], ['Z']] },
     motifs: ['kite', 'triangle'],
-    recipes: { kites: { type: 'layers', children: [{ type: 'ground', colour: 'base' }, { type: 'repeat', lattice: 'brick', across: 3, child: { type: 'shape', kind: '$motif', colour: 'a' } }] } },
-    patterns: ['kites', 'dots', 'checker'],
+    patterns: { kites: { type: 'layers', children: [{ type: 'ground', colour: 'base' }, { type: 'repeat', lattice: 'brick', across: 3, child: { type: 'shape', kind: '$motif', colour: 'a' } }] }, dots: true, checker: true },
     layouts: { ...layouts, card: { tall: split('y', [[.5, fill('primary')], ['*', fill('secondary')]]), wide: split('x', [[.5, fill('primary')], ['*', fill('secondary')]]) } },
   });
   assert.ok(g.vocabulary.patterns.includes('kites(kite)'));
@@ -225,9 +224,9 @@ test('a cutout can show its content image in duotone, from two of the design\'s 
 });
 
 test('draw params reach patterns, fill can skip the strip rules, and a cutout fills a shape wider than its box', () => {
-  const recipes = { sized: layers(ground('base'), repeat({ lattice: 'square', across: param('n', 2) }, shape('circle', { colour: 'a' }))) };
+  const sized = layers(ground('base'), repeat({ lattice: 'square', across: param('n', 2) }, shape('circle', { colour: 'a' })));
   const wide = [['M', -1.5, -.25], ['L', 1.5, -.25], ['L', 1.5, .25], ['L', -1.5, .25], ['Z']];
-  const g = createGenerator({ ...config, recipes, patterns: [...config.patterns, 'sized'], slots: { primary: ['sized'] }, userShapes: { wide },
+  const g = createGenerator({ ...config, patterns: { ...Object.fromEntries(config.patterns.map((p) => [p, true])), sized }, slots: { primary: ['sized'] }, userShapes: { wide },
     layouts: { ...layouts, sq: fill('primary'), long: fill('primary', { strip: false }), longStrip: fill('primary'), slot: cutout({ shape: 'wide', size: .2 }, fill('primary')) } });
   const [L] = g.compose(items(1));
   const radius = (svg) => +svg.match(/A([\d.]+) /)[1];
@@ -296,12 +295,13 @@ test('American spellings are accepted, and both spellings of one key are refused
   assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, x: solid('a', { colour: 'a', color: 'b' }) } }), /both "color" and "colour"/);
 });
 
-test('user shapes and recipes may not reuse built-in names', () => {
+test('user shapes and patterns may not reuse built-in names', () => {
   assert.throws(() => createGenerator({ ...config, userShapes: { circle: [['M', 0, 0], ['L', .1, 0], ['L', 0, .1], ['Z']] } }), /"circle" is a built-in shape/);
-  assert.throws(() => createGenerator({ ...config, recipes: { dots: ground('a') } }), /"dots" is a built-in recipe/);
+  assert.throws(() => createGenerator({ ...config, patterns: { dots: ground('a') } }), /"dots" is a built-in pattern; use true to choose it/);
+  assert.throws(() => createGenerator({ ...config, patterns: ['dots', 'mine'] }), /"mine" is not a built-in pattern; to add your own, give patterns as \{ name: pattern \}/);
 });
 
-test('without shapes, the default patterns leave out open recipes', () => {
+test('without shapes, the default patterns leave out open patterns', () => {
   const g = createGenerator({ palette, layouts: { plain: fill('primary') } });
   assert.ok(g.vocabulary.patterns.length > 0);
   assert.ok(!g.vocabulary.patterns.some((p) => p.includes('(')));
@@ -323,17 +323,18 @@ test('configs are validated when the generator is made, with the path of the pro
   assert.throws(make({ layouts: { ...layouts, x: panels({ slots: [] }) } }), /layouts\.x\.slots: must be a list of pattern slot names/);
   assert.throws(make({ layouts: { ...layouts, x: fill() } }), /layouts\.x: layout node "fill" needs "slot"/);
   assert.throws(make({ layouts: { ...layouts, x: cutout({}, solid('a')) } }), /a cutout is filled by a fill node/);
-  assert.throws(make({ recipes: { mine: layers(ground('a'), shape('circle', { color: 'b', colr: 'c' })) }, patterns: ['dots', 'mine'] }), /recipes\.mine\.children\[1\]: pattern node "shape" has no option "colr"/);
-  assert.throws(make({ recipes: { mine: { type: 'layers' } }, patterns: ['dots'] }), /recipes\.mine: pattern node "layers" needs "children"/);
-  assert.throws(make({ recipes: { mine: line([[0, 0]]) }, patterns: ['dots'] }), /recipes\.mine\.points: must be a list of at least two/);
-  assert.throws(make({ recipes: { mine: ground(pick()) }, patterns: ['dots'] }), /recipes\.mine\.colour: pick needs at least one value/);
-  assert.throws(make({ recipes: { mine: ground({ value: 'random' }) }, patterns: ['dots'] }), /"random" is not a kind of value/);
+  assert.throws(make({ patterns: { dots: true, mine: layers(ground('a'), shape('circle', { color: 'b', colr: 'c' })) } }), /patterns\.mine\.children\[1\]: pattern node "shape" has no option "colr"/);
+  assert.throws(make({ patterns: { mine: { type: 'layers' } } }), /patterns\.mine: pattern node "layers" needs "children"/);
+  assert.throws(make({ patterns: { mine: line([[0, 0]]) } }), /patterns\.mine\.points: must be a list of at least two/);
+  assert.throws(make({ patterns: { mine: ground(pick()) } }), /patterns\.mine\.colour: pick needs at least one value/);
+  assert.throws(make({ patterns: { mine: ground({ value: 'random' }) } }), /"random" is not a kind of value/);
 });
 
-test('names from the object prototype are not mistaken for shapes, colours, recipes or layouts', () => {
+test('names from the object prototype are not mistaken for shapes, colours, patterns or layouts', () => {
   const [L] = gen.compose(items(1));
   assert.throws(() => gen.hex('toString'), /"toString" is not a colour/);
   assert.throws(() => gen.draw(L, 'constructor', 100, 100), /"constructor" is not one of this generator's layouts/);
-  assert.throws(() => createGenerator({ ...config, patterns: ['constructor'] }), /"constructor" is not a pattern/);
+  assert.throws(() => createGenerator({ ...config, patterns: ['constructor'] }), /"constructor" is not a built-in pattern/);
+  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, x: text({ field: 't', align: 'constructor' }) } }), /"constructor" is not a choice for text's align/);
   assert.throws(() => createGenerator({ ...config, motifs: ['constructor'] }), /"constructor" is not a shape/);
 });

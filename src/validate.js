@@ -57,7 +57,7 @@ const VALUE_REQUIRED = { cycle: ['values'], pick: ['values'], range: ['min', 'ma
 const KEY_ALIASES = { color: 'colour', colors: 'colours', ruleColor: 'ruleColour' };
 const VALUE_ALIASES = { center: 'centre', miter: 'mitre' };
 /** a value with its American spelling replaced by the British one, for values that reach a node at draw time (e.g. params) */
-export const britishValue = (x) => (typeof x === 'string' ? VALUE_ALIASES[x] ?? x : x);
+export const britishValue = (x) => (typeof x === 'string' && Object.hasOwn(VALUE_ALIASES, x) ? VALUE_ALIASES[x] : x);
 /** a config, or part of one, with American spellings of keys and values replaced by British ones */
 export function britishSpelling(x) {
   if (Array.isArray(x)) return x.map(britishSpelling);
@@ -65,7 +65,7 @@ export function britishSpelling(x) {
   if (!x || typeof x !== 'object') return x;
   const out = {};
   for (const [k, v] of Object.entries(x)) {
-    const key = KEY_ALIASES[k] ?? k;
+    const key = Object.hasOwn(KEY_ALIASES, k) ? KEY_ALIASES[k] : k;
     if (key !== k && Object.hasOwn(x, key)) throw new Error(`both "${k}" and "${key}" are given; use one`);
     out[key] = britishSpelling(v);
   }
@@ -166,12 +166,12 @@ export function checkLayout(node, path) {
   }
 }
 
-/** a generator's layouts (single layouts, or sets of named alternatives) and its own recipes */
-export function checkConfig(layouts, recipes) {
+/** a generator's layouts (single layouts, or sets of named alternatives) and its own patterns */
+export function checkConfig(layouts, patterns) {
   for (const [name, l] of Object.entries(layouts || {})) {
     if (isObject(l) && typeof l.type === 'string') checkLayout(l, `layouts.${name}`);
     else if (isObject(l) && Object.keys(l).length) for (const [alt, a] of Object.entries(l)) checkLayout(a, `layouts.${name}.${alt}`);
     else fail(`layouts.${name}`, 'must be a layout node, or named alternatives { name: layout node }');
   }
-  for (const [name, r] of Object.entries(recipes || {})) checkPattern(r, `recipes.${name}`);
+  for (const [name, r] of Object.entries(patterns || {})) checkPattern(r, `patterns.${name}`);
 }

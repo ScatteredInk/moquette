@@ -89,12 +89,11 @@
  * @typedef {object} GeneratorConfig
  * @property {Palette} palette
  * @property {Record<string, LayoutNode | Record<string, LayoutNode>>} layouts  layout name → layout, or → { alternative: layout } for a choice the design records
- * @property {string[]} [patterns]  recipe names to choose from (default: every recipe, leaving out open ones when there are no motifs). Open patterns such as "tiles" are filled from `motifs`.
+ * @property {string[] | Record<string, true | PatternNode>} [patterns]  the patterns designs may use: a list of built-in pattern names, or `{ name: true | pattern }`, where `true` chooses the built-in pattern of that name and a pattern node adds one of your own (default: every built-in pattern, leaving out open ones when there are no motifs). Open patterns such as "tiles" are filled from `motifs`. Every pattern given is a choice for every slot unless `slots` limits it.
  * @property {string[]} [motifs]  shapes that fill open patterns' motif
  * @property {string[]} [windows]  shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens)
  * @property {Record<string, Font>} [fonts]  fonts for `text` layout nodes, by name, loaded with loadFont
  * @property {Record<string, string[]>} [slots]  limit a pattern slot to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
- * @property {Record<string, PatternNode>} [recipes]  additional recipes, by name
  * @property {Record<string, ShapeCommands>} [userShapes]  additional shapes, by name
  * @property {number} [accents]  accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
  * @property {ColourRules} [rules]  colour rules

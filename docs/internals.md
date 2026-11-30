@@ -104,7 +104,7 @@ Checker, dots, Truchet, scales and the radial ring are all `repeat` with particu
 
 **Recursion**:
 - `subdivide({ ratio, axis, depth, stop }, child)` splits a cell in two and recurses into each half. By default the axis alternates between along and across. `stop` is a value, usually `chance(p)`, deciding whether a cell splits further, and `child` fills the cells that end up undivided. Mondrian-style blocks come from this.
-- More generally, a named recipe can refer to itself with `ref(name)` inside any repetition, which gives Sierpiński-like patterns. `depth` is required; recursion stops there whatever `stop` says.
+- More generally, a named pattern can refer to itself with `ref(name)` inside any repetition, which gives Sierpiński-like patterns. `depth` is required; recursion stops there whatever `stop` says.
 
 Substitution tilings whose cells aren't rectangles (Penrose) are out of scope for now.
 
@@ -132,7 +132,7 @@ Stripes are a `row` inside a `turn` or a `skew`.
 - **Strips are one cell deep.** In a region more than five times longer than it is wide (a border, a divider), the outermost lattice puts one cell across the strip's thickness: the largest motif that fits whole, so the pattern reads as a motif rather than texture. Lines are never drawn thinner than 1 px.
 - **Slots can be limited.** A generator can restrict a slot to some of its patterns (`slots: { trim: [...] }`), for instance to keep fine patterns out of a role that only appears in strips.
 
-So one pattern fills a square, a tall panel, a wide band or a 16-unit border strip and stays recognisably the same. There are no separate strip versions of patterns; a test draws every recipe as a square, a tall panel, a strip and a banner.
+So one pattern fills a square, a tall panel, a wide band or a 16-unit border strip and stays recognisably the same. There are no separate strip versions of patterns; a test draws every built-in pattern as a square, a tall panel, a strip and a banner.
 
 **Open patterns** have a motif that the generator's motifs fill. The design records the pattern with its shape filled in, for example `tiles(triangle)`. The same pattern therefore looks different in a generator whose shapes differ, which is where most of each generator's uniqueness comes from.
 
@@ -142,7 +142,7 @@ So one pattern fills a square, a tall panel, a wide band or a 16-unit border str
 - the open patterns `tiles`, `scatter`, `brick`, `steps`, `mirrored`, `nested` and `ring`;
 - geometric traditions: `star-and-cross`, `hankin-8`, `hankin-6`, `rosette-12`, `seigaiha`, `asanoha`, `shippo`, `mondrian` and `carpet`.
 
-Users can add their own recipes as data, and their own shapes as path commands.
+Users can add their own patterns as data, and their own shapes as path commands.
 
 ### Worked example: `target`
 
@@ -212,9 +212,8 @@ const gen = createGenerator({
   palette:    { colours, loud, ink },
   motifs:     ['triangle', 'chevron', 'square'],     // fill open patterns' motif
   windows:    ['diamond', 'arch'],                   // shapes a cutout may take (defaults to motifs)
-  patterns:   ['zigzag', 'tiles', 'mirrored', 'kites'],
+  patterns:   { zigzag: true, tiles: true, mirrored: true, kites: … },   // built-ins by name, and the user's own as data
   slots:      { trim: ['zigzag', 'tiles'] },         // optional: limit a slot to some patterns
-  recipes:    { kites: … },                          // optional: the user's own patterns, as data
   userShapes: { kite: [['M', 0, -.5], …] },          // optional: the user's own shapes
   layouts:    { spine: mySpine, banner: myBanner, edge: border({ thickness: 18, slot: 'trim' }) },
   accents:    3,
@@ -231,13 +230,13 @@ The side-projects site is one user of this library. Its spine, face, header, fra
 
 - **Randomness is keyed by path, not by draw order.** Each value draws from `hash(variant/layout/region/node-path/cell-index/option)`. Adding a layer on top never shifts another node's numbers. A layer can also carry its own `key`, which keeps its numbers fixed when another layer is inserted before it.
 - **Output coordinates are rounded to 2 dp.** Right-angle rotations come from a table rather than `Math.cos`. Together these keep tiny differences in floating point between engines out of the SVG.
-- **Output size has a budget.** Identical lattice cells are written once and placed with `<use>`; cells drawn wholly outside the region are dropped; recursion stops at a pixel floor. Every recipe at every test size stays within 100 KB, and a test holds it there.
+- **Output size has a budget.** Identical lattice cells are written once and placed with `<use>`; cells drawn wholly outside the region are dropped; recursion stops at a pixel floor. Every built-in pattern at every test size stays within 100 KB, and a test holds it there.
 - Ids are stable for each call, and the `id` option keeps two copies on a page apart.
-- **Tests** run under Node, Bun and Deno (`npm run test:engines`), and in CI on Linux, macOS and Windows and in browsers. They pin an SVG hash for every recipe and a snapshot of composed designs, so any change to drawing has to be deliberate (`npm run snapshot` refreshes after one).
+- **Tests** run under Node, Bun and Deno (`npm run test:engines`), and in CI on Linux, macOS and Windows and in browsers. They pin an SVG hash for every built-in pattern and a snapshot of composed designs, so any change to drawing has to be deliberate (`npm run snapshot` refreshes after one).
 
 ## Acceptance targets
 
-The grammar is judged by whether it can write these as recipes:
+The grammar is judged by whether it can write these as named patterns:
 
 | target | what it exercises |
 |---|---|
@@ -247,12 +246,12 @@ The grammar is judged by whether it can write these as recipes:
 | Shippō (seven treasures) | `square` lattice, outlined circles, a lens as a user shape |
 | Mondrian blocks | `subdivide` |
 | A Sierpiński-like pattern | `ref` recursion, `depth` |
-| The ten starter recipes | everything already there |
+| The starter patterns | everything already there |
 
 ## Decisions so far
 
 - **Migration:** designs move to the new format. Pattern details may change.
-- **User-written recipes and layouts:** accepted as data, alongside choosing from the built-in sets.
+- **User-written patterns and layouts:** accepted as data, alongside choosing from the built-in sets.
 - **Field names:** `base` and `accents` stay.
 - **Islamic geometry is a target:** hexagonal and triangular lattices, symmetry operators, user and parametric shapes, and lines. Weaving lines over and under each other is deferred.
 - **Japanese patterns and recursion are targets.** Op art, scatter, tartan, guilloche and Penrose are not.
@@ -261,7 +260,7 @@ The grammar is judged by whether it can write these as recipes:
 
 ## Changes during the build
 
-Found while reviewing rendered output, and settled in the grammar rather than in single recipes:
+Found while reviewing rendered output, and settled in the grammar rather than in single patterns:
 
 - **Cell reuse.** The outermost lattice writes each distinct cell once and places repeats with `<use>`; cells drawn wholly outside the region are dropped.
 - **Placement.** Lattices are centred and the outermost one bleeds past every edge, so opposite edges are cut alike and overhanging shapes show from beyond each edge. Nested lattices just fill their cell.

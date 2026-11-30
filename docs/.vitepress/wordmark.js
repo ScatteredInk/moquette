@@ -1,8 +1,8 @@
 // The MOQUETTE wordmark, drawn by the library: each letter is built from the library's shapes on a 5-row grid, and filled
 // with the pattern of a composed design, so neighbouring letters always differ in colour and pattern.
-import { createGenerator, RECIPES } from '../../src/index.js';
-import { paint, region, recipe } from '../../src/unstable.js';
-import { RECIPE_SHAPES } from '../../src/recipes.js';
+import { createGenerator, PATTERNS } from '../../src/index.js';
+import { paint, region, patternNamed } from '../../src/unstable.js';
+import { PATTERN_SHAPES } from '../../src/catalogue.js';
 import { pathData, shapeCommands, mul, translate, rotate, scale } from '../../src/geometry.js';
 
 // '#' square; quarter circles by the rounded corner (a top-left, b top-right, c bottom-right, d bottom-left);
@@ -18,7 +18,7 @@ const GLYPHS = {
 };
 
 const PALETTE = { colours: { red: '#d7261e', blue: '#1f4e9c', yellow: '#f5c518', black: '#161616', teal: '#0fa3a3', pink: '#ff8fb1', orange: '#ff9f1c' }, loud: ['red', 'blue', 'yellow', 'orange'], ink: '#161616' };
-const PATTERNS = ['stripes', 'dots', 'checker', 'zigzag', 'seigaiha', 'herringbone', 'truchet', 'scales', 'bands', 'star-and-cross'];
+const LETTER_PATTERNS = ['stripes', 'dots', 'checker', 'zigzag', 'seigaiha', 'herringbone', 'truchet', 'scales', 'bands', 'star-and-cross'];
 
 function glyphPath(rows, x0, u) {
   let d = '';
@@ -44,14 +44,14 @@ const LETTERS = [
 
 /** the wordmark as an SVG string; `id` keeps two copies on one page apart */
 export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette', id = 'wm' } = {}) {
-  const gen = createGenerator({ palette: PALETTE, patterns: PATTERNS, layouts: { letter: { type: 'fill', slot: 'letter' } } });
+  const gen = createGenerator({ palette: PALETTE, patterns: LETTER_PATTERNS, layouts: { letter: { type: 'fill', slot: 'letter' } } });
   const pin = (i) => (word === 'MOQUETTE' && seed === 'moquette' ? { base: LETTERS[i][0], accents: LETTERS[i][1], patterns: { letter: LETTERS[i][2] }, variant: LETTERS[i][3] } : undefined);
   const designs = gen.compose([...word].map((ch, i) => ({ seed: `${seed}-${i}-${ch}`, pinned: pin(i) })));
   let x = 0, body = '';
   [...word].forEach((ch, i) => {
     const rows = GLYPHS[ch], w = rows[0].length * u, h = rows.length * u, design = designs[i];
     const colours = { base: gen.hex(design.base), a: gen.hex(design.accents[0]), b: gen.hex(design.accents[1]), c: gen.hex(design.accents[2]), ink: PALETTE.ink, contrast: gen.hex(design.accents[0]) };
-    body += paint(recipe(design.patterns.letter), region(x, 0, w, h), { colours, seed: String(design.variant), id: `${id}-${i}`, clip: glyphPath(rows, x, u), recipes: RECIPES, shapes: RECIPE_SHAPES });
+    body += paint(patternNamed(design.patterns.letter), region(x, 0, w, h), { colours, seed: String(design.variant), id: `${id}-${i}`, clip: glyphPath(rows, x, u), patterns: PATTERNS, shapes: PATTERN_SHAPES });
     x += w + gap * u;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x - gap * u} ${5 * u}" role="img" aria-label="${word.toLowerCase()}">${body}</svg>`;

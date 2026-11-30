@@ -22,7 +22,7 @@ One font (Anton) is used for all text.
 
 **How the config gets this result:**
 - **Fixed colours.** `palette.fixed` defines `vinyl`, `groove` and `paper`. Every release uses them, and no design is given them as a base or accent.
-- **Patterns of its own.** Every pattern is defined in `recipes`; none comes from the shared catalogue. Seeded values (`once`, `pick`, `range`) vary each one per release: which corner `fan` and `rainbow` start from, how many arches across, how the `field` is divided.
+- **Patterns of its own.** Every pattern is defined in `patterns`; none comes from the shared catalogue. Seeded values (`once`, `pick`, `range`) vary each one per release: which corner `fan` and `rainbow` start from, how many arches across, how the `field` is divided.
 - **One pattern per slot.** `slots` limits `primary` to the label's wall patterns, `secondary` (the block above the type) to `grille`, and `grooves` to `grooves`. Stripes only ever appear in the panel.
 - **Even spread.** `compose` gives each release the least-used pattern and panel side so far, so a set of releases uses them all before repeating one.
 - **Pinned designs.** The releases shown are pinned: each item passes its full design as `pinned`, so it draws the same whatever comes before it in the series.

@@ -55,14 +55,14 @@ const EXAMPLES = {
 )`,
   subdivide: `subdivide({ depth: 5, min: 2, ratio: range(.3, .7), stop: chance(.4), rule: .03 },
   ground(pick('b', 'b', 'b', 'a', 'c', 'base')))`,
-  recursion: `const recipes = {
+  recursion: `const patterns = {
   carpet: repeat({ lattice: 'square', across: 3 }, layers(
     ref('carpet', { depth: 2, else: ground('b'),
       when: cycleBy('i', true, cycleBy('j', true, false, true), true) }),
     ground(cycleBy('i', null, cycleBy('j', null, 'base', null), null)),
   )),
 };
-return { pattern: recipes.carpet, recipes };`,
+return { pattern: patterns.carpet, patterns };`,
   once: `layers(
   ground('b'),
   shape('circle', { at: [once(range(.2, .8), 'x'), .3], size: .3, colour: 'c' }),
@@ -77,8 +77,8 @@ export default {
     const out = {};
     for (const [name, code] of Object.entries(EXAMPLES)) {
       const value = run(code);
-      const pattern = value.pattern || value, recipes = value.recipes ? { ...lib.RECIPES, ...value.recipes } : undefined;
-      out[name] = { code: await highlight(code), svg: svgOf(pattern, 160, 160, { seed: name, recipes }) };
+      const pattern = value.pattern || value, patterns = value.patterns ? { ...lib.PATTERNS, ...value.patterns } : undefined;
+      out[name] = { code: await highlight(code), svg: svgOf(pattern, 160, 160, { seed: name, patterns }) };
       if (name === 'strip') out[name].strip = svgOf(pattern, 480, 24, { seed: name });
     }
     return out;

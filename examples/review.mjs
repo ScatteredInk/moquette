@@ -1,9 +1,9 @@
 // One page for reviewing the library's output: the alternative generators across their layouts
-// and every recipe. node examples/review.mjs [out.html]
+// and every built-in pattern. node examples/review.mjs [out.html]
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import * as alternatives from './alternatives/gallery.mjs';
-import * as recipes from './gallery.mjs';
+import * as catalogue from './gallery.mjs';
 
 const out = process.argv[2] || new URL('./out/review.html', import.meta.url).pathname;
 const html = `<title>Composer Review</title>
@@ -18,11 +18,11 @@ main { max-width: 1400px; margin: 0 auto; padding-block: 40px 80px; padding-left
 main > section { display: grid; gap: 20px; }
 main > section + section { border-top: 6px solid var(--rule); padding-top: 64px; }
 ${alternatives.css}
-${recipes.css}
+${catalogue.css}
 </style>
 <main>
 <section>${alternatives.section()}</section>
-<section>${recipes.section()}</section>
+<section>${catalogue.section()}</section>
 </main>`;
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, html);

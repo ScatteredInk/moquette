@@ -4,7 +4,7 @@
 import { hash, rng } from './random.js';
 import { own } from './util.js';
 import { colourScheme } from './colour.js';
-import { RECIPES, RECIPE_SHAPES, recipe, isOpen } from './recipes.js';
+import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from './catalogue.js';
 import { checkConfig, britishSpelling } from './validate.js';
 import { SHAPES, checkShape, shapeCommands } from './geometry.js';
 import { renderLayout, rolesOf } from './layouts.js';
@@ -50,33 +50,41 @@ const isLayout = (x) => x && typeof x === 'object' && typeof x.type === 'string'
  */
 export function createGenerator(config) {
   if (!config || typeof config !== 'object') throw new Error('createGenerator needs a config: { palette, layouts, … }');
-  config = { ...config, palette: britishSpelling(config.palette), layouts: britishSpelling(config.layouts), recipes: britishSpelling(config.recipes) };
+  config = { ...config, palette: britishSpelling(config.palette), layouts: britishSpelling(config.layouts), patterns: britishSpelling(config.patterns) };
   for (const name of Object.keys(config.userShapes || {})) {
-    if (Object.hasOwn(SHAPES, name) || Object.hasOwn(RECIPE_SHAPES, name) || /^(star|polygon)\(/.test(name)) throw new Error(`userShapes: "${name}" is a built-in shape; give yours another name`);
+    if (Object.hasOwn(SHAPES, name) || Object.hasOwn(PATTERN_SHAPES, name) || /^(star|polygon)\(/.test(name)) throw new Error(`userShapes: "${name}" is a built-in shape; give yours another name`);
   }
-  for (const name of Object.keys(config.recipes || {})) {
-    if (Object.hasOwn(RECIPES, name)) throw new Error(`recipes: "${name}" is a built-in recipe; give yours another name`);
+  // patterns: a list of built-in names, or { name: true (the built-in one) | a pattern of your own }
+  const given = config.patterns;
+  if (given !== undefined && !Array.isArray(given) && (!given || typeof given !== 'object')) throw new Error('patterns must be a list of built-in pattern names, or { name: true | pattern }');
+  const ownPatterns = {};
+  if (given && !Array.isArray(given)) {
+    for (const [name, v] of Object.entries(given)) {
+      if (v === true) continue;
+      if (Object.hasOwn(PATTERNS, name)) throw new Error(`patterns: "${name}" is a built-in pattern; use true to choose it, or give yours another name`);
+      ownPatterns[name] = v;
+    }
   }
-  checkConfig(config.layouts, config.recipes);
+  checkConfig(config.layouts, ownPatterns);
   const { palette, layouts, accents = 3, rules, spread = true } = config;
   const scheme = colourScheme(palette, accents, rules);
 
   const userShapes = Object.fromEntries(Object.entries(config.userShapes || {}).map(([k, v]) => [k, checkShape(k, v)]));
-  const allShapes = { ...RECIPE_SHAPES, ...userShapes };
-  const recipes = { ...RECIPES, ...(config.recipes || {}) };
-  // motifs fill the open recipes' shape slot; windows are the shapes a cutout may take from the design
+  const allShapes = { ...PATTERN_SHAPES, ...userShapes };
+  const library = { ...PATTERNS, ...ownPatterns };
+  // motifs fill the open patterns' shape slot; windows are the shapes a cutout may take from the design
   const motifs = config.motifs || [];
   for (const s of motifs) shapeCommands(s, allShapes);
   const windows = config.windows || motifs.filter((s) => !['bar', 'arc', 'band', 'lens'].includes(s));
   for (const s of windows) shapeCommands(s, allShapes);
-  // by default every recipe, leaving out open ones when there are no motifs to fill them
-  const patterns = config.patterns || Object.keys(recipes).filter((p) => motifs.length || !isOpen(p, recipes));
+  // by default every built-in pattern, leaving out open ones when there are no motifs to fill them
+  const patterns = given === undefined ? Object.keys(PATTERNS).filter((p) => motifs.length || !isOpen(p, PATTERNS)) : Array.isArray(given) ? given : Object.keys(given);
   for (const p of patterns) {
-    if (!Object.hasOwn(recipes, p)) throw new Error(`"${p}" is not a pattern`);
-    if (isOpen(p, recipes) && !motifs.length) throw new Error(`"${p}" needs motifs to fill it: give the generator some motifs`);
+    if (typeof p !== 'string' || !Object.hasOwn(library, p)) throw new Error(`patterns: ${JSON.stringify(p)} is not a built-in pattern${Array.isArray(given) ? '; to add your own, give patterns as { name: pattern }' : ''}`);
+    if (isOpen(p, library) && !motifs.length) throw new Error(`"${p}" needs motifs to fill it: give the generator some motifs`);
   }
   // every pattern a design can choose: fixed ones by name, open ones once per shape
-  const expand = (list) => list.flatMap((p) => (isOpen(p, recipes) ? motifs.map((s) => `${p}(${s})`) : [p]));
+  const expand = (list) => list.flatMap((p) => (isOpen(p, library) ? motifs.map((s) => `${p}(${s})`) : [p]));
   const choices = expand(patterns);
   // a slot can be limited to some of the patterns, e.g. a border's slot to ones that read in a thin strip
   const roleChoices = {};
@@ -100,7 +108,7 @@ export function createGenerator(config) {
   for (const l of Object.values(layouts)) for (const one of isLayout(l) ? [l] : Object.values(l)) rolesOf(one, roles);
   if (roles.windows.size && !windows.length) throw new Error('a layout has a cutout shaped by the design: give the generator windows (or motifs)');
 
-  const checkPattern = (name) => recipe(name, recipes, motifs) && choices.includes(name)
+  const checkPattern = (name) => patternNamed(name, library, motifs) && choices.includes(name)
     ? name : (() => { throw new Error(`"${name}" is not one of this generator's patterns`); })();
 
   /**
@@ -190,8 +198,8 @@ export function createGenerator(config) {
     const { body, anchors } = renderLayout(layout, w, h, {
       design, colours: scheme.roles(design), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
       idPrefix: idPrefix(opts.id, name, design, w, h),
-      pattern: (role) => recipe(design.patterns[role], recipes, motifs),
-      paintOpts: { recipes, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {}, budget: { n: 0 } },
+      pattern: (role) => patternNamed(design.patterns[role], library, motifs),
+      paintOpts: { patterns: library, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {}, budget: { n: 0 } },
     });
     if (opts.preserveAspectRatio && !/^(none|x(Min|Mid|Max)Y(Min|Mid|Max)( (meet|slice))?)$/.test(opts.preserveAspectRatio)) {
       throw new Error(`"${opts.preserveAspectRatio}" is not a preserveAspectRatio value`);

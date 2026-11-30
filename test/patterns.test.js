@@ -132,11 +132,11 @@ test('subdivide stops at its depth', () => {
 });
 
 test('ref recursion stops at its depth, and at the pixel floor', () => {
-  const recipes = { nest: layers(shape('square', { size: .8, colour: cycleBy('d', 'a', 'b') }), ref('nest', { depth: 4, else: shape('circle', { size: .5, colour: 'c' }) })) };
-  const svg = draw(recipes.nest, 90, 90, { recipes, reuse: false });
+  const patterns = { nest: layers(shape('square', { size: .8, colour: cycleBy('d', 'a', 'b') }), ref('nest', { depth: 4, else: shape('circle', { size: .5, colour: 'c' }) })) };
+  const svg = draw(patterns.nest, 90, 90, { patterns, reuse: false });
   assert.equal(paths(svg).length, 5 + 1);   // the square at depths 0 to 4, then the else
-  recipes.deep = repeat({ lattice: 'square', across: 3 }, ref('deep', { depth: 50, else: ground('a') }));
-  const deep = paths(draw(recipes.deep, 81, 81, { recipes, minCell: 3, reuse: false })).length;
+  patterns.deep = repeat({ lattice: 'square', across: 3 }, ref('deep', { depth: 50, else: ground('a') }));
+  const deep = paths(draw(patterns.deep, 81, 81, { patterns, minCell: 3, reuse: false })).length;
   assert.ok(deep > 0 && deep < MAX, `${deep} cells`);
 });
 
@@ -178,7 +178,7 @@ test('names that are not in the grammar are refused', () => {
   assert.throws(() => draw(repeat({ group: 'p2' }, ground('a'))), /"p2" is not a wallpaper group/);
   assert.throws(() => draw(ground('teal')), /"teal" is not a colour slot/);
   assert.throws(() => draw(ground(param('missing'))), /param "missing"/);
-  assert.throws(() => draw(ref('nowhere', { depth: 1 })), /"nowhere" is not a recipe/);
+  assert.throws(() => draw(ref('nowhere', { depth: 1 })), /"nowhere" is not a pattern/);
   assert.throws(() => star(8, 4), /not a star polygon/);
   assert.throws(() => checkShape('bad', [['L', 0, 0]]), /shape "bad"/);
 });
@@ -244,8 +244,8 @@ test('shared gives every node in a cell the same draw for one key', () => {
 });
 
 test('cycleBy("d") counts the depth of ref recursion', () => {
-  const recipes = { nest: layers(ground(cycleBy('d', 'a', 'b', 'c')), repeat({ lattice: 'square', across: 2 }, ref('nest', { depth: 3, when: cycleBy('i+j', true, false) }))) };
-  const svg = paint(ref('nest', { depth: 3 }), region(0, 0, 120, 120), { colours, seed: 's', id: 'x', recipes });
+  const patterns = { nest: layers(ground(cycleBy('d', 'a', 'b', 'c')), repeat({ lattice: 'square', across: 2 }, ref('nest', { depth: 3, when: cycleBy('i+j', true, false) }))) };
+  const svg = paint(ref('nest', { depth: 3 }), region(0, 0, 120, 120), { colours, seed: 's', id: 'x', patterns });
   for (const hex of [colours.a, colours.b, colours.c]) assert.match(svg, new RegExp(`fill="${hex}"`));
 });
 
@@ -278,8 +278,8 @@ test('a shape with strokeWidth is an outline in its stroke colour, or its own co
 });
 
 test('a drawing that would be enormous stops with a clear error', () => {
-  const recipes = { deep: repeat({ lattice: 'square', across: 3 }, ref('deep', { depth: 30 })) };
-  assert.throws(() => paint(ref('deep', { depth: 30 }), region(0, 0, 4000, 4000), { colours, seed: 's', id: 'x', recipes, minCell: 0 }), /more than \d+ pattern nodes/);
+  const patterns = { deep: repeat({ lattice: 'square', across: 3 }, ref('deep', { depth: 30 })) };
+  assert.throws(() => paint(ref('deep', { depth: 30 }), region(0, 0, 4000, 4000), { colours, seed: 's', id: 'x', patterns, minCell: 0 }), /more than \d+ pattern nodes/);
   assert.throws(() => draw(repeat({ symmetry: 'd20000' }, shape('circle', { colour: 'a' }))), /more than 360 copies/);
   assert.throws(() => draw(rays({ count: 300000, colour: 'a' })), /count from 1 to 3600/);
 });

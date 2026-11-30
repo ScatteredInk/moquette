@@ -26,7 +26,7 @@ test('the declarations publish only the package entries\' exports, and are compl
   const have = readdirSync(join(root, 'types')).sort();
   for (const internal of ['util.d.ts', 'validate.d.ts']) assert.ok(!have.includes(internal), `${internal} is not published`);
   const all = have.map((f) => readFileSync(join(root, 'types', f), 'utf8')).join('\n');
-  for (const name of ['cellsOf', 'renderLayout', 'rolesOf', 'colourScheme', 'accentRoles', 'checkConfig', 'britishSpelling', 'resolve', 'shuffle', 'pathData', 'shapeCommands', 'RECIPE_SHAPES', 'deepFreeze']) {
+  for (const name of ['cellsOf', 'renderLayout', 'rolesOf', 'colourScheme', 'accentRoles', 'checkConfig', 'britishSpelling', 'resolve', 'shuffle', 'pathData', 'shapeCommands', 'PATTERN_SHAPES', 'deepFreeze']) {
     assert.doesNotMatch(all, new RegExp(`export (declare )?(function|const) ${name}\\b`), `${name} is internal`);
   }
   // without --skipLibCheck, so a declaration naming something that was removed fails
@@ -58,9 +58,9 @@ export { svg };
 
 test('the package entry exports the documented API; lower-level functions are in moquette/unstable; constants are frozen', async () => {
   const main = await import('../src/index.js'), unstable = await import('../src/unstable.js');
-  for (const name of ['paint', 'region', 'fit', 'recipe', 'isOpen', 'checkShape', 'hash', 'rng', 'contrast', 'WALLPAPER', 'LATTICES', 'DEFAULT_RULES']) {
+  for (const name of ['paint', 'region', 'fit', 'patternNamed', 'isOpen', 'checkShape', 'hash', 'rng', 'contrast', 'WALLPAPER', 'LATTICES', 'DEFAULT_RULES']) {
     assert.equal(main[name], undefined, `${name} is not in the main entry`);
     assert.ok(unstable[name] !== undefined, `${name} is in moquette/unstable`);
   }
-  assert.ok(Object.isFrozen(main.RECIPES) && Object.isFrozen(main.RECIPES.dots) && Object.isFrozen(main.SHAPES) && Object.isFrozen(unstable.DEFAULT_RULES));
+  assert.ok(Object.isFrozen(main.PATTERNS) && Object.isFrozen(main.PATTERNS.dots) && Object.isFrozen(main.SHAPES) && Object.isFrozen(unstable.DEFAULT_RULES));
 });

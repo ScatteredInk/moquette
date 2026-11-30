@@ -29,20 +29,20 @@
 .layouts-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin: 16px 0; }
 .layouts-row figure { margin: 0; }
 .layouts-row :is(svg, img) { display: block; width: 100%; height: auto; outline: 1px solid var(--vp-c-divider); }
-.recipe { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 0; border-top: 1px solid var(--vp-c-divider); }
-.recipe .pics { display: grid; gap: 6px; }
-.recipe .pics :is(svg, img) { display: block; width: 100%; height: auto; }
-.recipe h3 { margin-top: 0 !important; }
-.recipe div[class*='language-'] { margin: 8px 0 0 !important; }
-.recipe pre { max-height: 220px; }
-@media (max-width: 640px) { .recipe { grid-template-columns: 1fr; } .recipe .pics { max-width: 240px; } }
+.catalogue-entry { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 0; border-top: 1px solid var(--vp-c-divider); }
+.catalogue-entry .pics { display: grid; gap: 6px; }
+.catalogue-entry .pics :is(svg, img) { display: block; width: 100%; height: auto; }
+.catalogue-entry h3 { margin-top: 0 !important; }
+.catalogue-entry div[class*='language-'] { margin: 8px 0 0 !important; }
+.catalogue-entry pre { max-height: 220px; }
+@media (max-width: 640px) { .catalogue-entry { grid-template-columns: 1fr; } .catalogue-entry .pics { max-width: 240px; } }
 /* the examples page reuses the review page's markup */
 .vp-doc .alt-gen :is(svg, img), .vp-doc .cmp-shelf :is(svg, img), .vp-doc .cmp-pair :is(svg, img), .vp-doc .cmp-wide :is(svg, img), .vp-doc .cmp-head :is(svg, img) { display: block; width: 100%; }
 .vp-doc { --sheet: var(--vp-c-bg-soft); --rule: var(--vp-c-text-1); }
 
 /* example code wraps rather than scrolling beside its picture */
-.vp-doc .example div[class*='language-'] code, .vp-doc .recipe div[class*='language-'] code { white-space: pre-wrap; word-break: break-word; }
-.vp-doc .example div[class*='language-'] pre, .vp-doc .recipe div[class*='language-'] pre { overflow-x: hidden; }
+.vp-doc .example div[class*='language-'] code, .vp-doc .catalogue-entry div[class*='language-'] code { white-space: pre-wrap; word-break: break-word; }
+.vp-doc .example div[class*='language-'] pre, .vp-doc .catalogue-entry div[class*='language-'] pre { overflow-x: hidden; }
 
 /* home page */
 .home-body { max-width: 1152px; margin: 0 auto; padding: 0 24px 64px; }

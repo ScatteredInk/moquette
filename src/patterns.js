@@ -1,6 +1,6 @@
 // Patterns: trees of plain objects that say how shapes fit together, and paint(), which draws one into a cell.
 // A cell is a local box [0,w]×[0,h] with a matrix m to page space, and optionally a symmetry centre c.
-// Every pattern is plain data (JSON-safe), so recipes can be written by hand, stored, and passed to a CLI.
+// Every pattern is plain data (JSON-safe), so patterns can be written by hand, stored, and passed to a CLI.
 
 import { resolve } from './values.js';
 import { own } from './util.js';
@@ -88,7 +88,7 @@ export const skew = (angle, child) => ({ type: 'skew', angle, child });
  */
 export const subdivide = (opts, child) => ({ type: 'subdivide', ...opts, child });
 /**
- * draw a named recipe here (recursion when it names itself): `{ depth, else }`
+ * draw a named pattern here (recursion when it names itself): `{ depth, else }`
  * @param {string} name
  * @param {import('./types.js').RefOptions} opts
  * @returns {import('./types.js').PatternNode}
@@ -376,8 +376,8 @@ function draw(node, cell, ctx) {
     }
     case 'strip': return draw(node.child, cell, { ...ctx, strip: true });
     case 'ref': {
-      const target = own(ctx.recipes, node.name);
-      if (!target) throw new Error(`"${node.name}" is not a recipe`);
+      const target = own(ctx.patterns, node.name);
+      if (!target) throw new Error(`"${node.name}" is not a pattern`);
       const depth = (ctx.depth || 0) + 1;
       if (!(node.depth >= 1)) throw new Error(`ref("${node.name}") needs a depth of at least 1`);
       if (depth > node.depth || short(cell) * scaleOf(cell.m) < ctx.minCell) return node.else ? draw(node.else, cell, ctx) : '';
@@ -412,12 +412,12 @@ export const fit = (pattern, w, h) => {
 
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
- * opts: `{ colours: role → hex, seed, id, params, recipes, shapes, minCell, clip }`
+ * opts: `{ colours: role → hex, seed, id, params, patterns, shapes, minCell, clip }`
  */
 export function paint(pattern, cell, opts) {
-  const { colours, seed, id, params = {}, recipes = {}, shapes = {}, minCell = 1, clip } = opts;
+  const { colours, seed, id, params = {}, patterns = {}, shapes = {}, minCell = 1, clip } = opts;
   if (!id) throw new Error('paint needs an id for its clip path');
-  const ctx = { colours, params, recipes, shapes, minCell, seed: String(seed), key: '', pkey: '', idx: {}, depth: 0, budget: opts.budget || { n: 0 },
+  const ctx = { colours, params, patterns, shapes, minCell, seed: String(seed), key: '', pkey: '', idx: {}, depth: 0, budget: opts.budget || { n: 0 },
     reuse: opts.reuse === false ? null : { prefix: id, n: 0, seen: new Map() }, ids: { prefix: id, n: 0 } };
   ctx.view = bounds({ m: IDENTITY, ...cell });
   const body = draw(pattern, { m: IDENTITY, ...cell }, ctx);

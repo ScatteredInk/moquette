@@ -20,13 +20,12 @@
     "fixed": { "vinyl": "#161412", "groove": "#2c2926", "paper": "#f4ecd8" }
   },
   "fonts": { "anton": "fonts/Anton-Regular.ttf" },
-  "patterns": ["rainbow", "fan", "arches", "wave", "petals", "field", "grille", "grooves"],
   "slots": {
     "primary": ["rainbow", "fan", "arches", "wave", "petals", "field"],
     "secondary": ["grille"],
     "grooves": ["grooves"]
   },
-  "recipes": {
+  "patterns": {
     "rainbow": {
       "type": "layers",
       "children": [

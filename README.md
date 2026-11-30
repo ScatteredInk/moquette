@@ -2,7 +2,7 @@
 
 One look. Endless patterns. For whatever you make.
 
-moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items: records, books, link cards, posts, event posters. You define your **look** once, as a generator: a palette, fonts, and a selection of shapes, patterns and layouts. `compose` gives each item a **design**: a record of colour and pattern choices. `draw` renders a design into a named layout at a given size, so the same item looks like itself as a sleeve, a cover, a ticket or a 16-pixel favicon. The same design, layout and size produce the same SVG, byte for byte; this is tested in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit (see [Designs and determinism](https://scatteredink.github.io/moquette/guide/designs)).
+moquette is a JavaScript library and command-line tool that generates SVG artwork for a series of items: records, books, link cards, posts, event posters. You define your **look** once, as a generator: a palette, fonts, and a selection of shapes, patterns and layouts. `compose` gives each item a **design**: a record of colour and pattern choices. `draw` renders a design into a named layout at a given size, so the same item looks like itself as a sleeve, a cover, a ticket or a 16-pixel favicon. The same design, layout and size produce the same SVG, byte for byte; this is tested in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit (see [Designs and determinism](https://scatteredink.github.io/moquette/guide/designs)).
 
 Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/moquette/) (source in `docs/`).
 
@@ -79,7 +79,7 @@ A config file contains the object passed to `createGenerator`, as JSON or as the
 
 ## Examples
 
-Complete configs in `examples/`, each with its own palette, fonts and recipes:
+Complete configs in `examples/`, each with its own palette, fonts and patterns:
 
 | config | subject |
 |---|---|
@@ -98,12 +98,11 @@ Complete configs in `examples/`, each with its own palette, fonts and recipes:
 | palette | `colours` (name → hex), optional `loud` (names) and `ink` (hex, used for rules and outlines). Designs refer to colours by name. |
 | colour slots | `base`, accents `a`, `b`, `c` …, `contrast`, `ink`. Patterns refer to slots, never to colour names. |
 | shape | a closed path in the unit box `[-.5, .5]²`, made of lines and circular arcs (and curves, for type). Built in: `square`, `circle`, `triangle`, `half`, `quarter`, `semi`, `diamond`, `chevron`, `bar`, `band`, `arc`, `hexagon`, `arch`, `star(n,k)`, `polygon(n)`. Further shapes can be supplied as path commands. |
-| pattern | a tree of plain-object nodes that places shapes in a region: lattices (`row`, `square`, `rect`, `brick`, `hex`, `tri`) with symmetries (`cN`, `dN`), `concentric`, `rays`, `turn`, `skew`, `subdivide`, `ref`. Node settings accept values that vary by cell index or by seeded randomness. |
-| recipe | a named pattern. The catalogue is built in; `config.recipes` adds more. An open recipe has a motif that the generator's `motifs` fill, recorded in the design as e.g. `tiles(triangle)`. |
+| pattern | a tree of plain-object nodes that places shapes in a region: lattices (`row`, `square`, `rect`, `brick`, `hex`, `tri`) with symmetries (`cN`, `dN`), `concentric`, `rays`, `turn`, `skew`, `subdivide`, `ref`. Node settings accept values that vary by cell index or by seeded randomness. Patterns are chosen by name: the catalogue is built in, and `config.patterns` can add more. An open pattern has a motif that the generator's `motifs` fill, recorded in the design as e.g. `tiles(triangle)`. |
 | layout | a tree of plain-object nodes that divides a surface into regions: `split`, `fill`, `solid`, `over`, `edge`, `cutout`, `panels`, `border`, `anchor`, `box`, `text`. A cutout can show an image from `draw(…, { content })`, optionally in duotone from two of the design's colours. |
 | font | an object from `loadFont(bytes)`, given to the generator in `fonts`. The `text` node sets a field of `draw(…, { text })` in it, wrapped and fitted to its region. |
-| pattern slot | a name used by `fill(slot)` in layouts. The design maps each pattern slot to a recipe, so every layout draws the same patterns. |
-| design | `base`, `accents`, `patterns` (slot → recipe), `windows` (window slot → shape), `layouts` (layout → alternative, if any) and `variant`, an integer seeding all other numbers. |
+| pattern slot | a name used by `fill(slot)` in layouts. The design maps each pattern slot to a pattern, so every layout draws the same patterns. |
+| design | `base`, `accents`, `patterns` (slot → pattern name), `windows` (window slot → shape), `layouts` (layout → alternative, if any) and `variant`, an integer seeding all other numbers. |
 
 ## Colour assignment
 
@@ -120,7 +119,7 @@ Complete configs in `examples/`, each with its own palette, fonts and recipes:
 ```sh
 npm test                 # Node
 npm run test:engines     # Node, Bun and Deno
-npm run snapshot         # re-pin recipe SVG hashes after an intended rendering change
+npm run snapshot         # re-pin the built-in patterns' SVG hashes after an intended rendering change
 npm run gallery          # writes examples/out/review.html
 npm run docs:dev         # the documentation site, locally
 ```
