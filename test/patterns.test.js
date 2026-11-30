@@ -332,3 +332,17 @@ console.log('done');`;
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'done');
 });
+
+test('nested lattices and rows draw a whole number of cells when the cells fit to within rounding error', () => {
+  const dot = shape('circle', { size: .6, colour: 'a' }), R = (c) => repeat({ lattice: 'square', across: 3 }, c);
+  for (const s of [190, 250, 300, 500, 1000]) {
+    const svg = paint(R(R(R(dot))), region(0, 0, s, s), { colours, seed: 's', id: 'x', reuse: false });
+    const inside = [...svg.matchAll(/<path d="M([-\d.]+) ([-\d.]+)A([\d.]+)/g)].filter((p) => { const cx = +p[1] + +p[3], cy = +p[2]; return cx > 0 && cx < s && cy > 0 && cy < s; });
+    assert.equal(inside.length, 729, `${s}×${s}`);
+  }
+  for (const s of [107, 121, 142, 177]) assert.equal((paint(row({ of: 'along', size: .05 }, shape('circle', { colour: 'a', size: .5 })), region(0, 0, s, s / 20), { colours, seed: 's', id: 'x', reuse: false }).match(/<path d="M[^"]*A/g) || []).length, 20, String(s));
+  for (const lattice of ['hex', 'tri']) {
+    const counts = new Set([300, 349, 500, 615].map((s) => (paint(R(repeat({ lattice, across: 3 }, shape('circle', { colour: 'a', size: .5 }))), region(0, 0, s, s), { colours, seed: 's', id: 'x', reuse: false }).match(/<path d="M[^"]*A/g) || []).length));
+    assert.equal(counts.size, 1, lattice);
+  }
+});

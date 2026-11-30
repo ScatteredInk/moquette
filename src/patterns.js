@@ -100,6 +100,8 @@ export const WALLPAPER = { p4m: ['square', 'd4'], p4: ['square', 'c4'], p6m: ['h
 export const LATTICES = ['row', 'square', 'rect', 'brick', 'hex', 'tri'];
 
 const SQRT3 = Math.sqrt(3);
+// the tolerance, as a fraction of a cell, within which lattice cells are taken to fit exactly
+const EPS = 1e-9;
 const MAX_CELLS = 20000;
 // the most pattern nodes one drawing may write, across every pattern it paints: deep recursion, nested lattices or huge
 // counts stop with a clear error instead of running out of memory. Nodes drawn for a lattice cell that is left out (outside
@@ -143,7 +145,7 @@ function* latticeCells(node, kind, cell, ctx) {
     const alongX = cell.w >= cell.h, along = alongX ? cell.w : cell.h, cross = alongX ? cell.h : cell.w;
     const ov = node.overlap ? .5 : 0;
     let pos = 0;
-    for (let i = 0; pos < along; i++) {
+    for (let i = 0; pos < along - EPS * along; i++) {   // a cell that would start within rounding error of the end is not drawn
       if (i >= MAX_CELLS) throw new Error(`a row would draw more than ${MAX_CELLS} cells`);
       const size = (node.of === 'along' ? along : cross) * resolve(node.size ?? 1, child(ctx, 'g', { i }), 'size');
       if (!(size > 0)) throw new Error('a row cell must have a size above 0');
@@ -164,30 +166,33 @@ function* latticeCells(node, kind, cell, ctx) {
   const bleed = node.bleed ?? 0, W = cell.w, H = cell.h, X = ctx.inLattice ? 0 : 1;
   if (!(across > 0)) throw new Error('a lattice needs "across" above 0');
   const guard = (cw, ch) => { if ((W / cw + 4) * (H / ch + 4 + 2 * bleed) > MAX_CELLS) throw new Error(`a lattice would draw more than ${MAX_CELLS} cells`); };
-  const leftover = (len, pitch) => (len - Math.floor(len / pitch + 1e-9) * pitch) / 2;   // half the space a whole number of cells leaves
+  // half the space a whole number of cells leaves; exactly 0 when the cells fit to within rounding error
+  const leftover = (len, pitch) => { const r = len - Math.floor(len / pitch + EPS) * pitch; return r < EPS * pitch ? 0 : r / 2; };
+  // loop bounds take the same tolerance, so a cell that would start within rounding error of an edge is not drawn
+  const first = (x) => Math.floor(x + EPS);
   if (kind === 'square' || kind === 'rect' || kind === 'brick') {
     const aspect = kind === 'square' ? 1 : v('aspect', 1), off = kind === 'brick' ? .5 : checkNumber('repeat', 'offset', v('offset', 0));
     if (!(isNum(aspect) && aspect > 0)) throw new Error('a lattice needs "aspect" above 0');
     const cw = sh / across, ch = cw * aspect;
     guard(cw, ch);
     const ox = leftover(W, cw), oy = leftover(H, ch);
-    for (let j = Math.floor(-oy / ch) - X - bleed; oy + j * ch < H + (X + bleed) * ch; j++) {
+    for (let j = first(-oy / ch) - X - bleed; oy + j * ch < H + (X + bleed - EPS) * ch; j++) {
       const o = ((((off * j) % 1) + 1) % 1) * cw;
-      for (let i = Math.floor((-ox - o) / cw) - X; ox + o + i * cw < W + X * cw; i++) yield { cell: sub(cell, ox + o + i * cw, oy + j * ch, cw, ch), idx: { i, j } };
+      for (let i = first((-ox - o) / cw) - X; ox + o + i * cw < W + (X - EPS) * cw; i++) yield { cell: sub(cell, ox + o + i * cw, oy + j * ch, cw, ch), idx: { i, j } };
     }
   } else if (kind === 'hex') {          // pointy-top hexagons, `across` of them over the shorter side, one centred in the region
     const w = sh / across, s = w / SQRT3, h = 2 * s;
     guard(w, 1.5 * s);
-    for (let j = Math.floor((-H / 2 - s) / (1.5 * s)) - X - bleed; H / 2 + j * 1.5 * s - s < H + (X + bleed) * 1.5 * s; j++) {
+    for (let j = first((-H / 2 - s) / (1.5 * s)) - X - bleed; H / 2 + j * 1.5 * s - s < H + (X + bleed - EPS) * 1.5 * s; j++) {
       const o = (j & 1) ? w / 2 : 0;
-      for (let i = Math.floor((-W / 2 - w) / w) - X; W / 2 + o + i * w - w / 2 < W + X * w; i++) {
+      for (let i = first((-W / 2 - w) / w) - X; W / 2 + o + i * w - w / 2 < W + (X - EPS) * w; i++) {
         yield { cell: sub(cell, W / 2 + o + i * w - w / 2, H / 2 + j * 1.5 * s - s, w, h), idx: { i, j } };
       }
     }
   } else if (kind === 'tri') {          // equilateral triangles, alternately point up (p = 0) and point down (p = 1), one centred across the region
     const s = sh / across, h = s * SQRT3 / 2, x0 = W / 2 - s / 2, oy = leftover(H, h);
     guard(s / 2, h);
-    for (let j = Math.floor(-oy / h) - X - bleed; oy + j * h < H + (X + bleed) * h; j++) for (let i = Math.floor((-x0 - s) / (s / 2)) - 1 - X; x0 + i * s / 2 < W + X * s; i++) {
+    for (let j = first(-oy / h) - X - bleed; oy + j * h < H + (X + bleed - EPS) * h; j++) for (let i = first((-x0 - s) / (s / 2)) - 1 - X; x0 + i * s / 2 < W + (X - EPS) * s; i++) {
       const up = ((((i + j) % 2) + 2) % 2) === 0, x = x0 + i * s / 2, y = oy + j * h;
       const m = up ? mul(cell.m, translate(x, y)) : mul(cell.m, mul(translate(x, y + h), scale(1, -1)));
       yield { cell: { w: s, h, m, c: [s / 2, h * 2 / 3] }, idx: { i, j, p: up ? 0 : 1 } };
