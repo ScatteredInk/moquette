@@ -4,7 +4,7 @@ import { data } from './shapes.data.js'
 
 # Shape library
 
-A shape is a closed outline drawn in a unit box, from -0.5 to 0.5 each way, made of straight lines and circular arcs. Patterns draw shapes by name, and layouts use them as the outlines of windows. This page covers how a shape is used, the built-in shapes, and how to add your own.
+A shape is a closed outline drawn in a unit box, from -0.5 to 0.5 each way, made of straight lines and circular arcs. Patterns draw shapes by name, and layouts use them as the outlines of windows.
 
 ## Using a shape
 
@@ -29,7 +29,7 @@ Shown at `size: .8`.
 
 ## Your own shapes
 
-A look's `userShapes` adds named shapes, written as path commands in the unit box. Once added, a shape is used by name like a built-in one. The [Books](/examples/books#the-mark) example adds an ant, and [Socials](/examples/social#holds-as-shapes) adds climbing holds.
+A look's `userShapes` adds named shapes, written as path commands in the unit box. Once added, a shape is used by name like a built-in one. The [Books](/examples/books#the-mark) example adds an ant, and [Socials](/examples/socials#holds-as-shapes) adds climbing holds.
 
 ```js
 userShapes: { kite: [['M', 0, -.5], ['L', .35, 0], ['L', 0, .5], ['L', -.35, 0], ['Z']] }

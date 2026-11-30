@@ -38,7 +38,7 @@ export default defineConfig({
       { text: 'Examples', items: [
         { text: 'Records', link: '/examples/records' },
         { text: 'Books', link: '/examples/books' },
-        { text: 'Socials', link: '/examples/social' },
+        { text: 'Socials', link: '/examples/socials' },
         { text: 'Concerts', link: '/examples/concerts' },
       ] },
     ],

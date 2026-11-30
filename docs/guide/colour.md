@@ -12,6 +12,7 @@ import { data } from './colour.data.js'
 | `a`, `b`, `c` … | `design.accents[0]`, `[1]`, `[2]` …; the count is `config.accents` (default 3) |
 | `contrast` | `design.contrast` if pinned; otherwise the palette colour, other than the base and accents, with the greatest minimum RGB distance to them |
 | `ink` | `palette.ink` (default `#000000`) |
+| fixed colours | each colour named in `palette.fixed`, under its own name: the same on every design, and never chosen as a base or accent |
 
 A pattern or layout that refers to a colour slot the generator doesn't define throws when drawn.
 
@@ -22,6 +23,7 @@ palette: {
   colours: { cobalt: '#1f3fa6', saffron: '#f2a71b', … },   // name → #rrggbb
   loud: ['cobalt', 'saffron'],                              // optional
   ink: '#111111',                                           // optional
+  fixed: { paper: '#f4ecd8' },                              // optional: colours every design shares, used by name
 }
 ```
 

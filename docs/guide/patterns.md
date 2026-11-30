@@ -4,7 +4,7 @@ import { data as ex } from './patterns.data.js'
 
 # Patterns
 
-This page describes the grammar patterns are written in. A pattern fills a region with shapes and colour, and it is built from nodes that draw shapes, repeat them, and turn or divide the space they sit in. The page covers how a pattern is measured, each kind of node, the values that vary a pattern from cell to cell and from design to design, and how to add patterns of your own. The built-in patterns are written in the same grammar; the [Pattern library](/reference/patterns) shows each one with its source.
+Patterns are written in a grammar of nodes. A pattern fills a region with shapes and colour: its nodes draw shapes, repeat them, and turn or divide the space they sit in, and its values vary it from cell to cell and from design to design. The built-in patterns are written in the same grammar; the [Pattern library](/reference/patterns) shows each one with its source.
 
 The examples below are written with the constructor functions, which return the same objects you would write in a JSON config: `shape('circle', { colour: 'a' })` is `{ "type": "shape", "kind": "circle", "colour": "a" }`. Their colour slots are `base` navy, `a` amber, `b` cream and `c` red.
 
@@ -93,7 +93,7 @@ Randomness is keyed by the value's position in the pattern and the cell's positi
 
 | lattice | cells | counts |
 |---|---|---|
-| `row` | along the longer side; `size` (fraction of the shorter side, or of the longer side with `of: 'along'`) may vary per cell | `column` |
+| `row` | along the longer side; `size` (fraction of the shorter side, or of the longer side with `of: 'along'`) may vary per cell; `overlap: true` extends each cell half a pixel over the next, so no seam shows between them | `column` |
 | `square` | squares, `across` over the shorter side | `column`, `row`, `checker` |
 | `rect` | rectangles of height `aspect` × width | `column`, `row`, `checker` |
 | `brick` | rectangles with alternate rows offset by half a cell | `column`, `row`, `checker` |
@@ -234,7 +234,7 @@ createGenerator({
 
 - Every pattern given is a choice for every pattern slot; `config.slots` limits a slot to some of them.
 - Using `'$motif'` makes the pattern open; designs record it as `kites(diamond)` and so on.
-- Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast` and `ink`.
+- Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast`, `ink`, and the palette's `fixed` colours.
 - The [Pattern library](/reference/patterns) shows the source of every built-in pattern.
 
 ## Output

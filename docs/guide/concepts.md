@@ -19,8 +19,9 @@ A generator is created by `createGenerator(config)`:
 | `windows` | shapes a cutout may take (default: `motifs`, without `bar`, `arc`, `band` and `lens`) |
 | `patterns` | the patterns designs may use: built-in names, or `{ name: true \| pattern }` to add patterns of your own (default: every built-in pattern, leaving out open patterns when there are no `motifs`) |
 | `layouts` | named layouts |
+| `fonts` | fonts for text, by name, each loaded with `loadFont` |
 
-Two generators with the same palette but different selections produce different styles. Optional fields: `slots`, `userShapes`, `accents`, `rules` (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)).
+Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules`, `spread` (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)).
 
 ## Palette and colour slots
 
@@ -34,6 +35,7 @@ Patterns and layouts never use colour names; they use **colour slots**:
 | `a`, `b`, `c` … | accents; their number is `config.accents` (default 3) |
 | `contrast` | the remaining palette colour furthest from the base and accents |
 | `ink` | `palette.ink`, for rules and outlines |
+| fixed colours | each colour named in `palette.fixed`: the same on every design, and never chosen as a base or accent |
 | `null` | draw nothing |
 
 Each design assigns palette colours to the colour slots. See [Colour](/guide/colour).

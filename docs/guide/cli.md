@@ -82,7 +82,7 @@ Composes the items, then writes `<seed>-<layout>.svg` for every item and layout,
 ]
 ```
 
- By default it draws every layout that has an entry in `sizes`. Characters other than letters, digits, `.` and `-` in a seed or layout name become `-` in file names. Every layout and file name is checked before anything is written: an unknown layout, or two seeds that would share a file name, is an error.
+ By default it draws every layout that has an entry in `sizes`. Characters other than letters, digits, `_`, `.` and `-` in a seed or layout name become `-` in file names. Every layout and file name is checked before anything is written: an unknown layout, or two seeds that would share a file name, is an error.
 
 ## gallery
 

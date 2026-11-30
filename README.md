@@ -72,7 +72,7 @@ Each example is a complete config in `examples/`, explained on its page:
 
 - [Records](https://scatteredink.github.io/moquette/examples/records): a label's rare groove bootlegs, each a sleeve and a disc (`records.json`).
 - [Books](https://scatteredink.github.io/moquette/examples/books): a small press's covers and spines in two inks (`books.json`).
-- [Socials](https://scatteredink.github.io/moquette/examples/social): a bouldering magazine's posts in every format, with duotone photos (`socials.json`).
+- [Socials](https://scatteredink.github.io/moquette/examples/socials): a bouldering magazine's posts in every format, with duotone photos (`socials.json`).
 - [Concerts](https://scatteredink.github.io/moquette/examples/concerts): a concert hall's posters, programmes, tickets, listing tiles and foyer screens (`concerts.json`).
 
 `node examples/make-configs.mjs` rebuilds them from source. The fonts in `examples/fonts/` are under the SIL Open Font License.
