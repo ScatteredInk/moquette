@@ -115,7 +115,7 @@ export function checkLayout(node, path) {
         checkLayout(p[1], `${path}.parts[${i}][1]`);
       });
     } else if (k === 'slots') {
-      if (!Array.isArray(x) || !x.length || x.some((r) => typeof r !== 'string')) fail(`${path}.roles`, 'must be a list of pattern slot names');
+      if (!Array.isArray(x) || !x.length || x.some((r) => typeof r !== 'string')) fail(`${path}.slots`, 'must be a list of pattern slot names');
     } else if (k === 'slot' || k === 'field') {
       if (typeof x !== 'string' || !x) fail(`${path}.${k}`, 'must be a name');
     } else if (k === 'corner' && isObject(x) && typeof x.type === 'string') checkPattern(x, `${path}.corner`);

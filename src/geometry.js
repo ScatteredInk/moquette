@@ -34,8 +34,7 @@ export const rotate = (deg) => {
 };
 /** @internal */
 export const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
-/** @internal */
-export const det = (m) => m[0] * m[3] - m[1] * m[2];
+const det = (m) => m[0] * m[3] - m[1] * m[2];
 /**
  * how much a matrix scales lengths (exact for similarities)
  * @internal
@@ -100,7 +99,7 @@ export function shapeCommands(kind, user = {}) {
   if (!c) throw new Error(`"${kind}" is not a shape`);
   return c;
 }
-export const isCurved = (cmds) => cmds.some((c) => c[0] === 'A');
+const isCurved = (cmds) => cmds.some((c) => c[0] === 'A');
 /**
  * shapes that keep their proportions when a pattern stretches them: anything curved or with rotational symmetry
  * @internal

@@ -103,7 +103,7 @@ const SQRT3 = Math.sqrt(3);
 const MAX_CELLS = 20000;
 // the most pattern nodes one drawing may visit, across every pattern it paints: deep recursion, nested lattices or huge
 // counts stop with a clear error instead of running out of memory
-export const MAX_NODES = 250000;
+const MAX_NODES = 250000;
 const MAX_SYMMETRY = 360, MAX_RAYS = 3600;
 const short = (c) => Math.min(c.w, c.h);
 const centreOf = (c) => c.c || [c.w / 2, c.h / 2];

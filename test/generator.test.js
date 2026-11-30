@@ -266,6 +266,7 @@ test('compose checks its items', () => {
   assert.throws(() => gen.compose([{ seed: 'a', pin: {} }]), /has "pin"/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { pattern: 'dots' } }]), /"pattern" can't be pinned/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: { nope: 'dots' } } }]), /"nope" is not one of this generator's pattern slots/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { windows: { porthole: 'circle' } } }]), /item 0: "porthole" is not one of this generator's window slots: window$/);
   assert.throws(() => gen.check(null), /a design must be an object/);
 });
 
@@ -302,6 +303,7 @@ test('configs are validated when the generator is made, with the path of the pro
   assert.throws(make({ layouts: { ...layouts, x: split('z', [[.5, fill('primary')], ['*', fill('secondary')]]) } }), /"z" is not a choice for split's axis/);
   assert.throws(make({ layouts: { ...layouts, x: split('x', [fill('primary')]) } }), /layouts\.x\.parts\[0\]: must be a \[size, layout node\] pair/);
   assert.throws(make({ layouts: { ...layouts, x: panels({}) } }), /layouts\.x: layout node "panels" needs "slots"/);
+  assert.throws(make({ layouts: { ...layouts, x: panels({ slots: [] }) } }), /layouts\.x\.slots: must be a list of pattern slot names/);
   assert.throws(make({ layouts: { ...layouts, x: fill() } }), /layouts\.x: layout node "fill" needs "slot"/);
   assert.throws(make({ layouts: { ...layouts, x: cutout({}, solid('a')) } }), /a cutout is filled by a fill node/);
   assert.throws(make({ recipes: { mine: layers(ground('a'), shape('circle', { color: 'b', colr: 'c' })) }, patterns: ['dots', 'mine'] }), /recipes\.mine\.children\[1\]: pattern node "shape" has no option "colr"/);

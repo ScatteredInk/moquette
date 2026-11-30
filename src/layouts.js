@@ -114,7 +114,7 @@ export function renderLayout(layout, w, h, env) {
   const colour = (role) => { const c = own(env.colours, role); if (!c) throw new Error(`"${role}" is not a colour slot here`); return c; };
   const rect = (x, y, w, h, c) => `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
-  const fillRole = (role, x, y, w, h, path, node = {}) => paint(node.strip === false ? env.pattern(role) : fit(env.pattern(role), w, h), { w, h, m: translate(x, y) },
+  const fillRole = (role, x, y, w, h, node = {}) => paint(node.strip === false ? env.pattern(role) : fit(env.pattern(role), w, h), { w, h, m: translate(x, y) },
     { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${role}`, id: id() });
 
   function go(node, x, y, w, h, path) {
@@ -132,7 +132,7 @@ export function renderLayout(layout, w, h, env) {
       }
       case 'text': return setText(node, x, y, w, h, v);
       case 'solid': return rect(x, y, w, h, colour(v('colour')));
-      case 'fill': return fillRole(node.slot, x, y, w, h, path, node);
+      case 'fill': return fillRole(node.slot, x, y, w, h, node);
       case 'over': return node.children.map((k, i) => go(k, x, y, w, h, `${path}+${i}`)).join('');
       case 'split': {
         const L = node.axis === 'y' ? h : w;
@@ -208,7 +208,7 @@ export function renderLayout(layout, w, h, env) {
         let s = '';
         for (let i = 0; i < count; i++) {
           const a = cuts[i] * along, b = cuts[i + 1] * along, role = node.slots[i % node.slots.length];
-          s += alongX ? fillRole(role, x + a, y, b - a, h, `${path}/${i}`) : fillRole(role, x, y + a, w, b - a, `${path}/${i}`);
+          s += alongX ? fillRole(role, x + a, y, b - a, h) : fillRole(role, x, y + a, w, b - a);
           if (i && ruleW) s += alongX ? rect(x + a - ruleW / 2, y, ruleW, h, ruleC) : rect(x, y + a - ruleW / 2, w, ruleW, ruleC);
         }
         return s;

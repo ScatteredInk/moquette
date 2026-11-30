@@ -132,7 +132,7 @@ export function createGenerator(config) {
     // a pinned slot must be one of this generator's (a design drawn later may carry extra slots; a pin can't add them)
     items.forEach(({ pinned = {} }, i) => {
       for (const role of Object.keys(pinned.patterns || {})) if (!roles.patterns.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's pattern slots: ${[...roles.patterns].sort().join(', ')}`);
-      for (const role of Object.keys(pinned.windows || {})) if (!roles.windows.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's window slots${roles.windows.size ? `: ${[...roles.whapes].sort().join(', ')}` : ' (it has none)'}`);
+      for (const role of Object.keys(pinned.windows || {})) if (!roles.windows.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's window slots${roles.windows.size ? `: ${[...roles.windows].sort().join(', ')}` : ' (it has none)'}`);
     });
     const used = new Set(), out = [], counts = new Map(), seen = (key) => (spread ? counts.get(key) || counts.set(key, new Map()).get(key) : undefined);
     items.forEach(({ seed, pinned = {} }, n) => {

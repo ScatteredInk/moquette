@@ -62,7 +62,6 @@ export namespace WALLPAPER {
     let p3: string[];
 }
 export const LATTICES: string[];
-export const MAX_NODES: 250000;
 export function region(x: any, y: any, w: any, h: any): {
     w: any;
     h: any;
