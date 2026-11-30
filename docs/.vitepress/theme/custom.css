@@ -264,6 +264,9 @@
 /* an open pattern's note beside its name in the pattern library: plain and muted */
 .vp-doc .catalogue-entry .open-note { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--vp-c-text-2); }
 
+/* square corners everywhere the theme rounds them: code blocks, the search button, the page links at the foot */
+.vp-doc div[class*='language-'], .vp-doc :not(pre) > code, .DocSearch-Button, .VPLocalSearchBox .shell, .VPLocalSearchBox .search-bar, .VPDocFooter .pager-link, .VPNavBarSearch .DocSearch-Button { border-radius: 0 !important; }
+
 /* the kite example in the shape library, drawn in its unit box */
 .vp-doc figure.kite { width: 180px; margin: 8px 0 16px; }
 .vp-doc figure.kite svg { display: block; width: 100%; height: auto; }
