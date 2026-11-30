@@ -13,7 +13,7 @@ export const RECORDS = [
 // the four books shown are pinned designs
 const book = (base, ink, primary, variant) => ({ base, accents: [ink], patterns: { primary }, variant });
 export const BOOKS = [
-  ['Feedback', 'Edwin Saar', book('black', 'federal', 'rays', 650538)],
+  ['Feedback Hoops', 'Edwin Saar', book('black', 'federal', 'rays', 650538)],
   ['Many Hands', 'Hanna Kroll', book('red', 'blue', 'squares', 815629)],
   ['How Ideas Spread', 'Mila Ferrante', book('burgundy', 'teal', 'targets', 396148)],
   ['Open Standards', 'Lena Moravec', book('federal', 'orange', 'moire', 348652)],

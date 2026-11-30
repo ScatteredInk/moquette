@@ -7,7 +7,7 @@ const apiSidebar = existsSync(new URL('../reference/api/typedoc-sidebar.json', i
 
 export default defineConfig({
   title: 'moquette',
-  description: "One design. Endless patterns. For whatever you make.",
+  description: "One look. Endless designs. For whatever you make.",
   base: process.env.DOCS_BASE || '/moquette/',
   cleanUrls: false,
   lastUpdated: false,

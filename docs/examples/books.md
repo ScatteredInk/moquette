@@ -8,29 +8,78 @@ import { data } from './cases.data.js'
 
 # Books
 
-A press publishing books about networks and systems: [`examples/books.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/books.json).
+A small press publishing books about networks and systems needs a cover and a spine for each book: all different, and all recognisably from the same press.
 
-The layouts are:
-- **`cover`:** the book's pattern, full bleed, with a paper disc. The title is centred in the disc at one size on every book, and the author sits on a fixed line below it.
-- **`spine`:** the title from the top and the author towards the foot, set vertically on paper, with the press's mark at the foot.
-
-The font is Gloock on every book.
-
-<div class="example-set books-set">
-  <figure v-for="b in data.books" :key="b.title" v-html="b.cover"></figure>
+<div class="books">
+  <figure v-for="b in data.books" :key="b.title" class="book" tabindex="0" :aria-label="b.title">
+    <div class="book-3d"><div class="book-spine" v-html="b.spine"></div><div class="book-cover" v-html="b.cover"></div></div>
+  </figure>
 </div>
-<div class="shelf-row example-shelf"><div v-for="b in data.books" :key="b.title" class="spine" v-html="b.spine"></div></div>
 
-**How the config gets this result:**
-- **Two inks.** `accents: 1` gives each book a base colour and one accent: two inks, from a palette of nine. `palette.fixed` gives every book the same `paper`.
-- **Moiré patterns.** Each pattern is two constructions, one per ink, and their interference is the image: two ring systems from different centres (`moire`), two fields of stripes a few degrees apart (`lines`), two fans of rays (`rays`), two sets of concentric squares (`squares`), rings over stripes (`ring-lines`), and recursive targets under rings (`targets`, through `ref`).
-- **The mark.** `userShapes.ant` is an ant in shape commands, cut out of the spine in the first ink.
-- **Pinned designs.** The books shown are pinned, so they draw the same whatever comes before them.
+## Layouts
+
+A layout is a tree of nodes. It divides a surface into regions and fills them with patterns, colours and text. These layouts use the node types described on [Records](/examples/records#layouts).
+
+### Cover
+
+The cover stacks layers with `over`: paper, the book's `primary` pattern full bleed, a paper disc cut out above the middle, and the text. The title is set in a fixed box in the disc, at one size on every book, and the author on a fixed line below it.
+
+<details class="excerpt"><summary>the cover layout in books.json</summary><div v-html="data.booksParts.cover"></div></details>
+
+### Spine
+
+The spine is paper, split from top to bottom: the title, set vertically, takes what's left; the author takes the next 0.26, also vertical; and the press's mark, an ant, sits at the foot in the base colour.
+
+<details class="excerpt"><summary>the spine layout in books.json</summary><div v-html="data.booksParts.spine"></div></details>
+
+### Text
+
+Everything is set in Gloock. The title takes the book's base colour and the author its accent, so the type is printed in the same two inks as the pattern. `rotate: 90` turns the spine's text to run up it.
+
+<details class="excerpt"><summary>the font and the title's box in books.json</summary><div v-html="data.booksParts.title"></div></details>
+
+## How the look works
+
+### Two inks
+
+`accents: 1` gives each design a base colour and a single accent, so every book is printed in two inks on the same paper. `fixed` makes the paper the same on every book. `rules.minContrast` lowers the contrast the two inks need against each other, so closer pairs of inks are allowed.
+
+<details class="excerpt"><summary>the accents, palette and rules in books.json</summary><div v-html="data.booksParts.palette"></div></details>
+
+### Moiré patterns
+
+Every pattern is two constructions, one in each ink, laid over each other; where their lines cross, the interference is the image. In `moire`, one set of rings is centred above the middle in the base colour, and a second set, in the accent, is centred low and to one side, picked for each design.
+
+<details class="excerpt"><summary>the moire pattern in books.json</summary><div v-html="data.booksParts.moire"></div></details>
+
+<div class="art-grid"><figure v-for="(f, i) in data.booksPics.moire" :key="i" v-html="f"></figure></div>
+
+The others work the same way: stripes a few degrees apart (`lines`), two fans of rays (`rays`), two sets of concentric squares (`squares`), and rings over stripes (`ring-lines`).
+
+### Recursion
+
+`targets` draws rings over a grid of targets, and the grid draws itself inside its own cells. `ref` draws a named pattern in place: `target-cell` puts a target in each cell of a grid two across, and in some cells (`chance` 0.45) a smaller `target-cell` again, down to `depth` 4. Because `target-cell` is only ever drawn by `targets`, it is not in `slots`, so it never fills a cover on its own.
+
+<details class="excerpt"><summary>the targets and target-cell patterns in books.json</summary><div v-html="data.booksParts.targets"></div></details>
+
+### The mark
+
+The ant is a shape of its own, defined in `userShapes` as path commands in a unit box, from -0.5 to 0.5 each way. Its body is circles for the abdomen, waist, thorax and head, each a move and two arcs; its legs and antennae are short segments, each a thin four-sided path of a move and three lines. Overlapping, they fill as one shape. Once defined, it can be used like a built-in shape, here as the spine's `cutout`.
+
+<details class="excerpt"><summary>the ant in books.json</summary><div v-html="data.booksParts.ant"></div></details>
+
+Because the ant is a shape, a pattern can use it too, as in this stylish tote bag.
+
+<div class="ant-tote"><figure v-html="data.booksPics.ant"></figure><figure v-html="data.booksPics.tote"></figure></div>
 
 ## Config
 
-<div v-html="data.config.books"></div>
+[`examples/books.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/books.json):
+
+<details class="excerpt"><summary>books.json in full</summary><div v-html="data.config.books"></div></details>
 
 ## Drawing
+
+The JavaScript that draws the books: it loads the config and its font, composes a design for each book, and draws each design as a cover and a spine.
 
 <div v-html="data.code.books"></div>

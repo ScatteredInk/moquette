@@ -26,7 +26,7 @@ onMounted(() => {
 <header class="masthead">
   <h1 class="sr-only">moquette</h1>
   <div class="mark" v-html="data.mark"></div>
-  <p class="tagline">One look. Endless patterns. For whatever you make.</p>
+  <p class="tagline">One look. Endless designs. For whatever you make.</p>
 </header>
 
 <p class="lede">Use moquette when things need to look consistently good. Define your look and layouts, then generate designs that belong together, from <button class="lw" :class="{ on: tab === 'records' }" @click="tab = 'records'">records</button> and <button class="lw" :class="{ on: tab === 'books' }" @click="tab = 'books'">books</button> to <button class="lw" :class="{ on: tab === 'socials' }" @click="tab = 'socials'">social shares</button> and <button class="lw" :class="{ on: tab === 'concerts' }" @click="tab = 'concerts'">event posters</button>.</p>
@@ -121,7 +121,7 @@ onMounted(() => {
 <section class="cta">
   <h2>Get started</h2>
   <div class="cta-body">
-    <p class="install"><code>npm install moquette</code> <button @click="copy">{{ copied ? 'copied' : 'copy' }}</button></p>
+    <p class="install"><code>npm install moquette</code> <button @click="copy" :aria-label="copied ? 'Copied' : 'Copy the install command'" :title="copied ? 'Copied' : 'Copy'"><svg v-if="!copied" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M11 3V2H2v9h1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><svg v-else viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></p>
     <p class="docs"><a class="cta-docs" href="/moquette/guide/getting-started">Read the documentation <span class="arrow" aria-hidden="true">→</span></a></p>
   </div>
 </section>

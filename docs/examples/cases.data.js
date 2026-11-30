@@ -1,6 +1,7 @@
 // The use-case examples pages: each set, its config's source, and the code that draws it.
 import { exampleSource, highlight, artify, loadExample, lib, fluid } from '../.vitepress/render.js';
-import { records, books, posts, mark, concerts, RECORDS } from '../.vitepress/cases.js';
+import { records, books, posts, mark, concerts, RECORDS, BOOKS } from '../.vitepress/cases.js';
+import { pathData, mul, translate, scale } from '../../src/geometry.js';
 
 // Excerpts of a config for the examples pages: JSON as in the file, with short values kept on one line and the parts
 // left out shown as …
@@ -71,7 +72,7 @@ designs.forEach((design, i) => {
 config.fonts.gloock = loadFont(await readFile('examples/fonts/Gloock-Regular.ttf'));
 const gen = createGenerator(config);
 
-const books = [['Feedback', 'Edwin Saar'], ['Many Hands', 'Hanna Kroll'] /* … */];
+const books = [['Feedback Hoops', 'Edwin Saar'], ['Many Hands', 'Hanna Kroll'] /* … */];
 const designs = gen.compose(books.map(([title]) => ({ seed: title })));
 const text = { title: books[0][0], author: books[0][1] };
 const cover = gen.draw(designs[0], 'cover', 400, 600, { text }).svg;
@@ -99,12 +100,49 @@ const opts = { text, params: { three: true, four: false }, content: { photo: '/p
 const pieces = Object.fromEntries(Object.entries(config.sizes).map(([piece, [w, h]]) => [piece, gen.draw(designs[0], piece, w, h, opts).svg]));`,
 };
 
+/** the ant drawn filled in its unit box, with the box's grid */
+function antInBox(ant) {
+  const S = 240, m = mul(translate(S / 2, S / 2), scale(S * .8)), INK = '#3c3a36', GRID = '#d9d4c7';
+  let g = '';
+  for (let k = 1; k < 10; k++) { const x = S * .1 + k * S * .08; g += `<path d="M${x} ${S * .1}V${S * .9}M${S * .1} ${x}H${S * .9}" stroke="${GRID}" stroke-width=".6"/>`; }
+  g += `<rect x="${S * .1}" y="${S * .1}" width="${S * .8}" height="${S * .8}" fill="none" stroke="${INK}" stroke-width="1" stroke-dasharray="3 3"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" role="img">${g}<path d="${pathData(ant, m)}" fill="${INK}"/></svg>`;
+}
+
+/** the Books page's walk through its config */
+async function booksParts() {
+  const config = loadExample('books'), raw = JSON.parse(exampleSource('books'));
+  const gen = lib.createGenerator(config);
+  // the cover with its text boxes left out, and the spine's text nodes left out
+  const cover = structuredClone(raw.layouts.cover);
+  cover.children = cover.children.map((c) => (c.type === 'box' ? CUT : c)).filter((c, i, a) => c !== CUT || a[i - 1] !== CUT);
+  const titleBox = raw.layouts.cover.children.find((c) => c.type === 'box');
+  // moire drawn for three books: the second ring system's centre is picked per design
+  const swatchGen = lib.createGenerator({ ...config, layouts: { swatch: lib.fill('primary') } });
+  const moire = gen.compose(['Heat', 'Signal', 'Common Ground', 'Feedback']).slice(0, 3)
+    .map((d, i) => fluid(swatchGen.draw({ ...d, patterns: { primary: 'moire' } }, 'swatch', 160, 160, { id: `bp-moire-${i}` }).svg));
+  const ant = raw.userShapes.ant;
+  return {
+    cover: await json({ cover }),
+    spine: await json({ spine: raw.layouts.spine }),
+    title: await json({ fonts: raw.fonts, '…': CUT, box: titleBox }),
+    palette: await json({ accents: raw.accents, palette: { colours: { blue: raw.palette.colours.blue, federal: raw.palette.colours.federal, '…': CUT }, loud: raw.palette.loud, ink: raw.palette.ink, fixed: raw.palette.fixed }, rules: raw.rules }),
+    moire: await json({ patterns: { moire: raw.patterns.moire, '…': CUT } }),
+    moirePics: moire,
+    targets: await json({ patterns: { targets: raw.patterns.targets, 'target-cell': raw.patterns['target-cell'], '…': CUT } }),
+    ant: await json({ userShapes: { ant: [...ant.slice(0, 4), CUT] } }),
+    antInBox: antInBox(ant),
+    // the tote bag for the last book shown (two inks: federal and orange)
+    tote: (() => { const [title, , pinned] = BOOKS.at(-1); const [d] = gen.compose([{ seed: title, pinned }]); return fluid(gen.draw(d, 'tote', ...config.sizes.tote, { id: 'bp-tote' }).svg); })(),
+  };
+}
+
 export default {
   async load() {
     // each example's config, highlighted, and the code that draws it, by the config's name
     const config = {}, code = {};
     for (const name of ['records', 'books', 'socials', 'concerts']) { config[name] = await highlight(exampleSource(name).trim(), 'json'); code[name] = await highlight(CODE[name]); }
-    const parts = await recordsParts();
-    return { ...artify({ records: records(), books: books(), posts: posts(), season: concerts(), recordsPics: { fan: parts.fanPics } }), mark: mark(), recordsParts: parts, config, code };
+    const parts = await recordsParts(), bookParts = await booksParts();
+    return { ...artify({ records: records(), books: books(), posts: posts(), season: concerts(), recordsPics: { fan: parts.fanPics }, booksPics: { moire: bookParts.moirePics, ant: bookParts.antInBox, tote: bookParts.tote } }), mark: mark(), recordsParts: parts, booksParts: bookParts, config, code };
   },
 };

@@ -1,0 +1,30 @@
+/* Config excerpts on the examples pages: always shown under the paragraph they belong to, hung from a rule on the left,
+   with no panel or language label. A long excerpt shows its first lines and fades into the page until it is opened. */
+.vp-doc details.excerpt { position: relative; margin: -4px 0 28px; padding: 0 0 0 16px; border: 0; border-left: 1px solid var(--vp-c-divider); }
+.vp-doc details.excerpt summary { margin: 0; padding: 0 0 8px; list-style: none; cursor: pointer; font-size: 12px; line-height: 16px; color: var(--vp-c-text-2); }
+.vp-doc details.excerpt summary::-webkit-details-marker { display: none; }
+.vp-doc details.excerpt summary::after { content: '+'; display: inline-block; width: 1ch; margin-left: .6em; font-family: var(--vp-font-family-mono); color: var(--vp-c-text-1); }
+.vp-doc details.excerpt[open] summary::after { content: '\2212'; }
+.vp-doc details.excerpt:not([open]) summary::before { content: ''; position: absolute; inset: 0; z-index: 2; }
+.vp-doc details.excerpt:hover summary { color: var(--vp-c-text-1); }
+.vp-doc details.excerpt div[class*='language-'] { background: none; border-radius: 0; margin: 0; overflow: visible; }
+.vp-doc details.excerpt > div + div { margin-top: 1.2em; }
+.vp-doc details.excerpt .lang { display: none; }
+.vp-doc details.excerpt pre { padding: 0; overflow-x: auto; }
+.vp-doc details.excerpt code { padding: 0; font-size: 12.5px; line-height: 20px; }
+.vp-doc details.excerpt:not([open])::details-content { content-visibility: visible; display: block; max-height: 240px; overflow: hidden; }
+.vp-doc details.excerpt:not([open]) { mask-image: linear-gradient(#000 184px, transparent 260px); }
+.vp-doc details.excerpt:not([open]) pre { overflow: hidden; }
+
+/* Code colours everywhere on the site: warm and quiet, in place of the highlighter's blues and reds. Keys and numbers
+   in deep teal, strings in burnt orange, keywords in plum, punctuation, comments and the parts left out (…) muted. */
+:root { --code-key: #2f5d6b; --code-string: #a2501f; --code-keyword: #7a2e4a; --code-muted: #8f887b; }
+.vp-doc .vp-code span[style*='--shiki-light:#005CC5'] { color: var(--code-key); }
+.vp-doc .vp-code span[style*='--shiki-light:#032F62'] { color: var(--code-string); }
+.vp-doc .vp-code span[style*='--shiki-light:#D73A49'] { color: var(--code-keyword); }
+.vp-doc .vp-code span[style*='--shiki-light:#6F42C1'] { color: var(--vp-c-text-1); }
+.vp-doc .vp-code span[style*='--shiki-light:#E36209'] { color: var(--vp-c-text-1); }
+.vp-doc .vp-code span[style*='--shiki-light:#22863A'] { color: var(--code-key); }
+.vp-doc .vp-code span[style*='--shiki-light:#6A737D'] { color: var(--code-muted); font-style: italic; }
+.vp-doc .language-json .vp-code span[style*='--shiki-light:#24292E'] { color: var(--code-muted); }
+.vp-doc .vp-code span[style*='--shiki-light:#B31D28'] { color: var(--code-muted); }

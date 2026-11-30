@@ -114,7 +114,16 @@
 .release:hover, .release:focus-visible, .release:focus-within { z-index: 2; }
 .release:hover .disc, .release:focus .disc { transform: translateX(52%) rotate(30deg); }
 .release:focus-visible .sleeve { outline: 2px solid var(--vp-c-text-1); outline-offset: 3px; }
-/* the same display on the Records page */
+/* the ant, and the tote bag printed with it, side by side */
+.vp-doc .ant-tote { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 24px; align-items: end; margin: 16px 0 24px; }
+.vp-doc .ant-tote figure { margin: 0; }
+.vp-doc .ant-tote :is(svg, img) { display: block; width: 100%; height: auto; }
+
+/* the same displays on the examples pages */
+.vp-doc .books { margin: 24px 0 40px; }
+.vp-doc .book { margin: 0; }
+.vp-doc .book :is(svg, img) { display: block; width: 100%; height: auto; }
+.vp-doc .book .book-spine :is(svg, img) { height: 100%; }
 .vp-doc .releases { margin: 24px 0 32px; }
 .vp-doc .release { margin: 0; }
 .vp-doc .release :is(svg, img) { display: block; width: 100%; height: auto; }
@@ -181,29 +190,29 @@
 .home-body { padding-bottom: 0; }
 /* the ink runs on past the end of the page, so no ground shows below it when the page is scrolled to the end */
 .ending { --ink: #22201c; --ink-rule: #3d3a34; --ink-text: #f4f1ea; --ink-muted: #a39d90; background: var(--ink); box-shadow: 0 0 0 100vmax var(--ink); clip-path: inset(0 -100vmax -100vmax); padding-top: 72px; color: var(--ink-text); }
-.cta { display: grid; grid-template-columns: 144px minmax(0, 1fr); margin: 0; }
-.home-body .cta h2 { border-top: 0; margin: 0; padding: 0; font-size: 17px; line-height: 30px; color: var(--ink-text); }
+.cta { margin: 0; }
+.home-body .cta h2 { border-top: 0; margin: 0 0 20px; padding: 0; color: var(--ink-text); }
 .cta-body { display: grid; gap: 14px; min-width: 0; }
 .home-body .cta-body p { margin: 0; }
 .home-body .install code { font-family: var(--vp-font-family-mono); font-size: 22px; color: var(--ink-text); background: none; padding: 0; user-select: all; }
-.install button { font: inherit; font-size: 14px; font-weight: 600; margin-left: 12px; padding: 0; border: 0; background: none; color: var(--ink-muted); cursor: pointer; }
+.install button { margin-left: 14px; padding: 2px; border: 0; background: none; color: var(--ink-muted); cursor: pointer; vertical-align: -2px; }
+.install button svg { display: block; width: 18px; height: 18px; }
 .install button:hover { color: var(--ink-text); }
-.home-body a.cta-docs { font-size: 18px; font-weight: 600; color: var(--ink-text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; text-decoration-color: #6a655b; }
-.home-body a.cta-docs:hover { text-decoration-color: var(--ink-text); }
-.enjoy { width: min(360px, 70%); margin: 80px 0 0 144px; }
+.home-body .ending a.cta-docs { font-size: 18px; font-weight: 600; color: var(--ink-text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; text-decoration-color: #6a655b; }
+.home-body .ending a.cta-docs:hover { text-decoration-color: var(--ink-text); }
+.enjoy { width: min(360px, 70%); margin: 80px 0 0; }
 .enjoy :is(svg, img) { display: block; width: 100%; height: auto; }
-.colophon { display: grid; grid-template-columns: 144px minmax(0, 1fr); margin-top: 96px; padding: 18px 0 40px; border-top: 1px solid var(--ink-rule); font-size: 13px; line-height: 1.6; color: var(--ink-muted); }
+.colophon { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 96px; padding: 18px 0 40px; border-top: 1px solid var(--ink-rule); font-size: 13px; line-height: 1.6; color: var(--ink-muted); }
 .home-body .colophon p { margin: 0; max-width: none; }
 .home-body .colophon-links { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 28px; }
 .home-body .colophon-links li { margin: 0; line-height: 1.6; }
-.home-body .colophon a { color: var(--ink-text); text-decoration: underline; text-decoration-color: #6a655b; text-underline-offset: .2em; }
-.home-body .colophon a:hover { text-decoration-color: var(--ink-text); }
+.home-body .ending .colophon a { color: var(--ink-text); text-decoration: underline; text-decoration-color: #6a655b; text-underline-offset: .2em; }
+.home-body .ending .colophon a:hover { text-decoration-color: var(--ink-text); }
 @media (max-width: 720px) {
   .ending { padding-top: 56px; }
-  .cta { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .home-body .install code { font-size: 18px; }
   .enjoy { margin: 56px 0 0; }
-  .colophon { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 64px; }
+  .colophon { flex-direction: column; gap: 6px; margin-top: 64px; }
   .home-body .colophon-links { gap: 4px 20px; }
   .home-body .colophon-links li:first-child { flex-basis: 100%; }
 }
@@ -224,12 +233,6 @@
 .vp-doc .header-anchor:hover { color: var(--vp-c-text-1); }
 
 /* examples pages */
-/* config excerpts, collapsed under a one-line label */
-.vp-doc details.excerpt { margin: 12px 0 16px; border-top: 1px solid var(--vp-c-divider); border-bottom: 1px solid var(--vp-c-divider); }
-.vp-doc details.excerpt summary { cursor: pointer; padding: 8px 0; font-size: 14px; color: var(--vp-c-text-2); }
-.vp-doc details.excerpt summary:hover { color: var(--vp-c-text-1); }
-.vp-doc details.excerpt[open] summary { color: var(--vp-c-text-1); }
-.vp-doc details.excerpt div[class*='language-'] { margin: 4px 0 12px; }
 .example-set { display: grid; gap: 20px; margin: 20px 0; }
 .example-set figure { margin: 0; }
 .example-set :is(svg, img) { display: block; width: 100%; height: auto; }
