@@ -131,10 +131,11 @@
  */
 
 /**
+ * `content`, `params` and `text` are plain objects: only their own properties are read.
  * @typedef {object} DrawOptions
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
  * @property {Record<string, string>} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
- * @property {Record<string, any>} [params]  values for param() in the layout
+ * @property {Record<string, any>} [params]  values for param() in the layout; a number must be a number, not text such as "0.5"
  * @property {Record<string, string>} [text]  field → text, set by the layout's `text` nodes
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element

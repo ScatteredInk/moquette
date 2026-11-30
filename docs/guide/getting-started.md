@@ -44,11 +44,13 @@ The two designs drawn as posters, `first-post` on the left:
 |---|---|---|
 | `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, a hash of the design's fields, `text`, `content`, `params`, `minCell` and the width and height, and the size in whole pixels. The hash does not cover the generator: give an `id` to place two copies of the same drawing, or drawings from two generators, on one page |
 | `content` | `{ slot: url }` | an image shown in the cutout filled by that pattern slot, instead of its pattern |
-| `params` | object | values for `param()` in the layout and its patterns |
+| `params` | object | values for `param()` in the layout and its patterns. A number must be a number, not text such as `"0.5"` |
 | `text` | `{ field: string }` | text for the layout's `text` nodes |
 | `minCell` | number | the smallest cell, in px, that patterns subdivide or recurse into (default 1); larger values give smaller files |
 | `inner` | boolean | return the drawing without its `<svg>` wrapper |
 | `preserveAspectRatio` | string | set on the `<svg>` element; must be a valid SVG value such as `xMidYMid slice` or `none` |
+
+`content`, `params` and `text` are plain objects: only their own properties are read.
 
 ## Save a design
 

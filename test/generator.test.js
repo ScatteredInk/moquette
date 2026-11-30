@@ -623,6 +623,14 @@ test('names from the object prototype are ordinary names in params, slots, conte
   assert.throws(() => w.draw({ ...W, windows: {} }, 'l', 100, 100), /the design has no window shape for "constructor"/);
 });
 
+test('params, text and content are read as plain objects; a number param must be a number', () => {
+  const g = createGenerator({ palette, patterns: { dots: true, mine: shape('circle', { colour: 'a', size: param('s', .5) }) }, layouts: { l: fill('p') } });
+  const [P] = g.compose([{ seed: 'p', pinned: { patterns: { p: 'mine' } } }]);
+  class Params { get s() { return .2; } }
+  assert.equal(g.draw(P, 'l', 100, 100, { params: new Params(), id: 'x' }).svg, g.draw(P, 'l', 100, 100, { id: 'x' }).svg);
+  assert.throws(() => g.draw(P, 'l', 100, 100, { params: { s: '0.5' } }), /shape's size must be a number, not "0\.5"/);
+});
+
 test('pinned patterns, windows and layouts must be objects', () => {
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: 'dots' } }]), /item 1: pinned patterns must be an object: \{ pattern slot: pattern name \}/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { windows: ['circle'] } }]), /item 1: pinned windows must be an object: \{ window slot: shape name \}/);

@@ -394,6 +394,9 @@ export type Item = {
      */
     pinned?: Partial<Design>;
 };
+/**
+ * `content`, `params` and `text` are plain objects: only their own properties are read.
+ */
 export type DrawOptions = {
     /**
      * id prefix, to keep two copies of a drawing on one page apart
@@ -404,7 +407,7 @@ export type DrawOptions = {
      */
     content?: Record<string, string>;
     /**
-     * values for param() in the layout
+     * values for param() in the layout; a number must be a number, not text such as "0.5"
      */
     params?: Record<string, any>;
     /**
