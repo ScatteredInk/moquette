@@ -508,6 +508,12 @@ test('default ids differ for drawings that differ in design, text, content or pa
   assert.equal(prefix(L, { minCell: 1 }), base);
   const sized = (w) => /id="([^"]+)-0"/.exec(gen.draw(L, 'divider', w, 14).svg)[1];
   assert.notEqual(sized(300.2), sized(300.4));
+  // layout names that become the same once characters an id can't hold are replaced
+  const two = createGenerator({ palette, patterns: ['dots'], layouts: { '表': fill('p'), '裏': fill('p'), 'og image': fill('p'), og_image: fill('p') } });
+  const [T] = two.compose(items(1));
+  const id = (name) => /id="([^"]+)-0"/.exec(two.draw(T, name, 300, 300).svg)[1];
+  assert.notEqual(id('表'), id('裏'));
+  assert.notEqual(id('og image'), id('og_image'));
   // keys a design doesn't have leave the ids as they are
   assert.equal(prefix({ ...L, note: 'kept with the design' }, {}), base);
 });
