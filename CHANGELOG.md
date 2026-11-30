@@ -22,4 +22,3 @@ First release.
 - Text in the user's own fonts (TrueType, OpenType, WOFF, variable fonts at a chosen instance), drawn as outlines.
 - Configs are validated when a generator is made; errors name the path of the problem.
 - The `moquette` CLI: `init`, `vocabulary`, `compose`, `draw`, `render`, `gallery`.
-- Rendered output is tested to be byte-identical in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit.
