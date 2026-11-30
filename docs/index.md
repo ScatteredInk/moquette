@@ -3,10 +3,17 @@ layout: home
 ---
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { data } from './index.data.js'
 const tabs = [['records', 'Records'], ['books', 'Books'], ['socials', 'Socials'], ['concerts', 'Concerts']]
 const tab = ref('records')
+// the open tab's drawings load first; once the page has loaded and the browser is idle, the other tabs' drawings load too,
+// so switching tabs shows them at once
+onMounted(() => {
+  const preload = () => document.querySelectorAll('.showcase img[loading="lazy"]').forEach((img) => { img.loading = 'eager'; });
+  const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(preload, { timeout: 2000 }) : setTimeout(preload, 300));
+  if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
+})
 </script>
 
 <div class="home-body">
