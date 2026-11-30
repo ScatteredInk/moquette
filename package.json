@@ -61,7 +61,7 @@
   "scripts": {
     "test": "node --test",
     "test:engines": "node --test && bun test && deno test --no-check --allow-read --allow-write --allow-env --allow-run test/",
-    "snapshot": "node test/recipes-render.js --refresh",
+    "snapshot": "node test/recipes-render.js --refresh && node test/draw-render.js --refresh",
     "gallery": "node examples/review.mjs",
     "types": "tsc -p tsconfig.json",
     "docs:api": "typedoc",
