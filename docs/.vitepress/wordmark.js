@@ -29,10 +29,23 @@ function glyphPath(rows, x0, u) {
   return d;
 }
 
+// the letters of MOQUETTE, pinned: base, accents, pattern and variant for each letter in turn
+const LETTERS = [
+  ['teal', ['red',  'black',  'yellow'], 'truchet', 197575],
+  ['red', ['blue',  'pink',  'orange'], 'checker', 612020],
+  ['pink', ['black',  'yellow',  'teal'], 'zigzag', 734077],
+  ['black', ['red',  'blue',  'orange'], 'scales', 526419],
+  ['yellow', ['teal',  'pink',  'red'], 'star-and-cross', 921637],
+  ['black', ['blue',  'orange',  'yellow'], 'seigaiha', 299757],
+  ['yellow', ['red',  'teal',  'pink'], 'bands', 286821],
+  ['pink', ['black',  'blue',  'orange'], 'dots', 341612],
+];
+
 /** the wordmark as an SVG string; `id` keeps two copies on one page apart */
 export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette', id = 'wm' } = {}) {
   const gen = createGenerator({ palette: PALETTE, patterns: PATTERNS, layouts: { letter: { l: 'fill', role: 'letter' } } });
-  const looks = gen.compose([...word].map((ch, i) => ({ seed: `${seed}-${i}-${ch}` })));
+  const pin = (i) => (word === 'MOQUETTE' && seed === 'moquette' ? { base: LETTERS[i][0], accents: LETTERS[i][1], patterns: { letter: LETTERS[i][2] }, variant: LETTERS[i][3] } : undefined);
+  const looks = gen.compose([...word].map((ch, i) => ({ seed: `${seed}-${i}-${ch}`, pinned: pin(i) })));
   let x = 0, body = '';
   [...word].forEach((ch, i) => {
     const rows = GLYPHS[ch], w = rows[0].length * u, h = rows.length * u, look = looks[i];

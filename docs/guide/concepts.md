@@ -63,5 +63,5 @@ A look is JSON-serialisable. Drawing it again with the same generator, layout an
 
 ## compose and draw
 
-- `compose(items)` returns one look per item. Items are processed in order; each look depends only on the items before it, and pinned fields override generated ones.
+- `compose(items)` returns one look per item. An item is `{ seed, pinned }`, or a bare string or number as its seed. Items are processed in order; each look depends only on the items before it, and pinned fields override generated ones. `compose` refuses items without a seed, unknown keys in `pinned`, and pinned roles the generator doesn't have.
 - `draw(look, layout, width, height, options)` returns `{ svg, anchors }`.

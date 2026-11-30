@@ -10,7 +10,7 @@ export function colourScheme(palette: any, accents?: number, rules?: {}): {
     };
     accents: number;
     /** choose base and accents for the n-th look, given what has been used and the look before */
-    choose(R: any, n: any, used: any, prev: any, pinned?: {}): {
+    choose(Rb: any, Ra: any, n: any, used: any, prev: any, pinned?: {}): {
         base: any;
         accents: any;
     };

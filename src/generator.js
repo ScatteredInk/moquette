@@ -25,6 +25,19 @@ const idPrefix = (given, name, look, w, h) => {
   }
   return `${String(name).replace(/[^\w.-]/g, '_').replace(/^(?![A-Za-z_])/, 'm')}${look.variant.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
 };
+// an item: { seed, pinned }, or a bare string or number as its seed
+const PINNABLE = ['base', 'accents', 'patterns', 'shapes', 'layouts', 'variant', 'contrast'];
+const asItem = (item, i) => {
+  if (typeof item === 'string' || typeof item === 'number') item = { seed: item };
+  if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error(`item ${i} must be an object with a seed, or a seed`);
+  if (typeof item.seed !== 'string' && typeof item.seed !== 'number') throw new Error(`item ${i} needs a seed: a string or a number`);
+  for (const k of Object.keys(item)) if (k !== 'seed' && k !== 'pinned') throw new Error(`item ${i} has "${k}"; an item has only seed and pinned`);
+  if (item.pinned !== undefined) {
+    if (!item.pinned || typeof item.pinned !== 'object') throw new Error(`item ${i}: pinned must be an object`);
+    for (const k of Object.keys(item.pinned)) if (!PINNABLE.includes(k)) throw new Error(`item ${i}: "${k}" can't be pinned; a look has ${PINNABLE.join(', ')}`);
+  }
+  return item;
+};
 const isLayout = (x) => x && typeof x === 'object' && typeof x.l === 'string';
 
 /**
@@ -84,21 +97,30 @@ export function createGenerator(config) {
    * @returns {import('./types.js').Look[]}
    */
   function compose(items) {
+    if (!Array.isArray(items)) throw new Error('compose takes an array of items, e.g. [{ seed: "first-post" }]');
+    items = items.map(asItem);
+    // a pinned role must be one of this generator's (a look drawn later may carry extra roles; a pin can't add them)
+    items.forEach(({ pinned = {} }, i) => {
+      for (const role of Object.keys(pinned.patterns || {})) if (!roles.patterns.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's pattern roles: ${[...roles.patterns].sort().join(', ')}`);
+      for (const role of Object.keys(pinned.shapes || {})) if (!roles.shapes.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's shape roles${roles.shapes.size ? `: ${[...roles.shapes].sort().join(', ')}` : ' (it has none)'}`);
+    });
     const used = new Set(), out = [], counts = new Map(), seen = (key) => (spread ? counts.get(key) || counts.set(key, new Map()).get(key) : undefined);
     items.forEach(({ seed, pinned = {} }, n) => {
-      const R = rng(hash(String(seed))), prev = out[n - 1];
-      const { base, accents: acc } = scheme.choose(R, n, used, prev, pinned);
+      // every choice draws from its own stream, keyed by the seed and what is being chosen, so adding a role, a shape role or
+      // a layout with alternatives to the config leaves every other choice of every look as it was
+      const R = (key) => rng(hash(`${seed}\u0000${key}`)), prev = out[n - 1];
+      const { base, accents: acc } = scheme.choose(R('base'), R('accents'), n, used, prev, pinned);
       used.add(base);
       const pats = {};
-      for (const role of [...roles.patterns].sort()) pats[role] = pickFrom(R, roleChoices[role] || choices, prev?.patterns[role], seen(`p:${role}`));
+      for (const role of [...roles.patterns].sort()) pats[role] = pickFrom(R(`pattern:${role}`), roleChoices[role] || choices, prev?.patterns[role], seen(`p:${role}`));
       Object.assign(pats, pinned.patterns);
       const shp = {};
-      for (const role of [...roles.shapes].sort()) shp[role] = pickFrom(R, outlines, prev?.shapes[role], seen(`s:${role}`));
+      for (const role of [...roles.shapes].sort()) shp[role] = pickFrom(R(`shape:${role}`), outlines, prev?.shapes[role], seen(`s:${role}`));
       Object.assign(shp, pinned.shapes);
       const lay = {};
-      for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R, alts, undefined, seen(`l:${name}`));
+      for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R(`layout:${name}`), alts, undefined, seen(`l:${name}`));
       Object.assign(lay, pinned.layouts);
-      const variant = pinned.variant ?? Math.floor(R() * 1e6);
+      const variant = pinned.variant ?? Math.floor(R('variant')() * 1e6);
       const look = { base, accents: acc, patterns: pats, shapes: shp, variant };
       if (Object.keys(lay).length) look.layouts = lay;
       if (pinned.contrast) look.contrast = pinned.contrast;
@@ -117,6 +139,7 @@ export function createGenerator(config) {
    * @returns {import('./types.js').Look}
    */
   function check(look) {
+    if (!look || typeof look !== 'object') throw new Error('a look must be an object, as compose returns');
     scheme.hex(look.base);
     if (!Array.isArray(look.accents) || look.accents.length !== accents) throw new Error(`a look needs exactly ${accents} accents`);
     look.accents.forEach(scheme.hex);

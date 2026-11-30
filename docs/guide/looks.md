@@ -48,6 +48,20 @@ By default, for each pattern role, shape role and layout with alternatives, `com
 - changing or pinning item `n` can change looks after `n`, because each look avoids the colours of the one before it and is spread against the choices before it;
 - to keep a look fixed whatever happens to earlier items, pin all of its fields.
 
+## Stability under config changes
+
+Each choice in a look is drawn from its own random stream, keyed by the item's seed and the name of what is chosen: the base, the accents, each pattern role, each shape role, each layout's alternatives, and the variant.
+
+| config change | effect on existing looks |
+|---|---|
+| a layout that uses no new role | none |
+| a layout with a new pattern role, shape role or alternatives | the look gains that choice; its other choices are unchanged |
+| a layout removed | the choices for roles no other layout uses are dropped; the rest are unchanged |
+| a recipe added to or removed from a role's choices, or `patterns`, `shapes`, `outlines` changed | that role's choice can change, and through the spread rule so can the same role in later looks |
+| palette colours, `loud`, `accents` or `rules` changed | colours can change |
+
+Pinned fields are never changed.
+
 ## Changes between versions
 
 A change to a recipe, a layout or the drawing code changes the output for existing looks. Saved looks store names, not geometry, so they stay valid; they just draw differently. The recipe snapshot test fails on any such change, and `npm run snapshot` records an intended one.

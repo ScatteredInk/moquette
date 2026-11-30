@@ -143,10 +143,10 @@ test('looks match a fixed snapshot', () => {
   assert.deepEqual(out, SNAPSHOT);
 });
 const SNAPSHOT = [
-  ["coolgrey","blue","navy","red","tiles(diamond)","arch",232264],
-  ["orange","white","violet","lemon","tiles(triangle)","triangle",247111],
-  ["lilac","blue","red","navy","zigzag","circle",454841],
-  ["lemon","warmgrey","coolgrey","pink","tiles(circle)","diamond",791764],
+  ["peach","coolgrey","blue","vermilion","tiles(circle)","quarter",459713],
+  ["green","lemon","yellow","mint","dots","circle",151774],
+  ["pink","navy","white","red","seigaiha","diamond",774404],
+  ["navy","cyan","coolgrey","green","zigzag","arch",667435],
 ];
 
 test('choices are spread evenly over a sequence', () => {
@@ -237,4 +237,34 @@ test('values written into SVG attributes are escaped or refused', () => {
   const ids = (s) => [...s.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   const a = ids(g.draw(L, 'photo', 100, 100).svg), b = ids(g.draw(L, 'photo', 300, 300).svg);
   assert.equal(a.filter((x) => b.includes(x)).length, 0);
+});
+
+test('adding a layout with a new role or alternatives leaves existing choices as they were', () => {
+  const before = gen.compose(items(6));
+  const more = createGenerator({ ...config, layouts: { ...layouts, extra: split('x', [[.5, fill('extra')], ['*', fill('another')]]), choice: { a: fill('primary'), b: fill('secondary') } } });
+  const after = more.compose(items(6));
+  after.forEach((L, i) => {
+    const B = before[i];
+    assert.equal(L.base, B.base); assert.deepEqual(L.accents, B.accents); assert.equal(L.variant, B.variant);
+    for (const role of Object.keys(B.patterns)) if (role in L.patterns) assert.equal(L.patterns[role], B.patterns[role], role);
+    assert.deepEqual(L.shapes, B.shapes);
+  });
+});
+
+test('seeds differing only in characters beyond U+FFFF compose differently', async () => {
+  const { hash } = await import('../src/util.js');
+  assert.notEqual(hash('post-😀'), hash('post-😁'));
+  assert.equal(hash('abc'), 440920331);   // characters below U+10000 hash as they always have
+});
+
+test('compose checks its items', () => {
+  assert.deepEqual(gen.compose(['post-0']), gen.compose([{ seed: 'post-0' }]));
+  assert.notDeepEqual(gen.compose(['a'])[0], gen.compose(['b'])[0]);
+  assert.throws(() => gen.compose('abc'), /array of items/);
+  assert.throws(() => gen.compose([{}]), /item 0 needs a seed/);
+  assert.throws(() => gen.compose([null]), /item 0 must be an object/);
+  assert.throws(() => gen.compose([{ seed: 'a', pin: {} }]), /has "pin"/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { pattern: 'dots' } }]), /"pattern" can't be pinned/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: { nope: 'dots' } } }]), /"nope" is not one of this generator's pattern roles/);
+  assert.throws(() => gen.check(null), /a look must be an object/);
 });

@@ -57,21 +57,22 @@ export function colourScheme(palette, accents = 3, rules = {}) {
   return {
     names, ink, hex, rules: r, accents,
     /** choose base and accents for the n-th look, given what has been used and the look before */
-    choose(R, n, used, prev, pinned = {}) {
+    // Rb draws the base and Ra the accents: separate streams, so a pinned base doesn't shift the accents' draws
+    choose(Rb, Ra, n, used, prev, pinned = {}) {
       let base = pinned.base;
       if (base === undefined) {
         const want = r.rhythm[n % r.rhythm.length] && LOUD.length ? LOUD : QUIET.length ? QUIET : names;
         let pool = want.filter((c) => !used.has(c));
         if (!pool.length) { used.clear(); pool = want.slice(); }
         if (prev) pool.sort((a, b) => dist(hex(b), hex(prev.base)) - dist(hex(a), hex(prev.base)) || (a < b ? -1 : 1));
-        else pool = shuffle(pool, R);
-        base = pool[Math.floor(R() * Math.min(3, pool.length))];
+        else pool = shuffle(pool, Rb);
+        base = pool[Math.floor(Rb() * Math.min(3, pool.length))];
       } else hex(base);
       let acc;
       if (pinned.accents) {
         if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents) throw new Error(`a look needs exactly ${accents} accents`);
         acc = pinned.accents.map((c) => (hex(c), c));
-      } else acc = accentsFor(R, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : []);
+      } else acc = accentsFor(Ra, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : []);
       return { base, accents: acc };
     },
     /** the role → hex map a look draws with */
