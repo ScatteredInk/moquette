@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, line, repeat, text, box } from '../src/index.js';
+import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, line, repeat, text, box, step, concentric } from '../src/index.js';
 
 const palette = {
   colours: {
@@ -551,7 +551,14 @@ test('panels\' count, recursion depths, concentric\'s from, dashes and sizes are
   assert.throws(own({ type: 'concentric', step: .1, child: ground('a') }), /patterns\.mine: pattern node "concentric" needs "from"/);
   assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: ['x'] })), /patterns\.mine\.dash: line's dash must be a list of numbers of 0 or more, not \["x"\]/);
   assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: [range(1, 2), 1] })), /line's dash must be a list of numbers/);
-  assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', width: -1 })), /patterns\.mine\.width: line's width must be 0 or more, not -1/);
+  assert.throws(own(shape('circle', { colour: 'a', strokeWidth: -1 })), /patterns\.mine\.strokeWidth: shape's strokeWidth must be 0 or more, not -1/);
+  // a step's increment and a range's bounds are not values it gives: tapering widths and sizes are allowed
+  assert.doesNotThrow(own(concentric({ from: 'cover', step: .1 }, line([[0, 0], [.5, 0]], { colour: 'a', width: step(.2, -.03, 'copy') }))));
+  assert.doesNotThrow(own(concentric({ from: 'cover', step: .1 }, shape('circle', { colour: 'a', strokeWidth: step(.1, -.02, 'copy') }))));
+  assert.doesNotThrow(make(cutout({ shape: 'circle', size: step(.9, -.1) })));
+  assert.doesNotThrow(make(edge({ thickness: range(-.05, .2) })));
+  assert.doesNotThrow(make(split('x', [[step(.3, -.05), fill('p')], ['*', fill('q')]])));
+  assert.doesNotThrow(make(panels({ slots: ['p'], jitter: range(-.1, .2) })));
   assert.throws(make(edge({ thickness: -1 })), /layouts\.l\.thickness: edge's thickness must be 0 or more, not -1/);
   assert.throws(make(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: -2 })), /layouts\.l\.rule: split's rule must be 0 or more/);
 });
@@ -574,18 +581,23 @@ test('numbers resolved at draw time are checked, so no NaN reaches the SVG', () 
   assert.throws(() => mine(shape('circle', { colour: 'a', size: param('s', 1) }))({ s: 'x' }), /shape's size must be a number, not "x"/);
   assert.throws(() => mine(shape('circle', { colour: 'a', rotate: param('r', 0) }))({ r: 'x' }), /shape's rotate must be a number/);
   assert.throws(() => mine(shape('circle', { colour: 'a', at: [param('x', .5), .5] }))({ x: 'left' }), /shape's at\[0\] must be a number, not "left"/);
-  assert.throws(() => mine(line([[0, 0], [1, 1]], { colour: 'a', width: param('w', .1) }))({ w: 'x' }), /line's width must be a number of 0 or more/);
+  assert.throws(() => mine(line([[0, 0], [1, 1]], { colour: 'a', width: param('w', .1) }))({ w: 'x' }), /line's width must be a number, not "x"/);
   assert.throws(() => mine(line([[0, 0], [1, 1]], { colour: 'a', dash: param('d', [1, 1]) }))({ d: ['x'] }), /line's dash must be a list of numbers/);
   assert.throws(() => mine(repeat({ lattice: 'rect', aspect: param('a', 1) }, ground('a')))({ a: -1 }), /a lattice needs "aspect" above 0/);
   const lay = (l) => {
     const g = createGenerator({ palette, patterns: ['dots'], layouts: { l } });
     return (params) => g.draw(g.compose(items(1))[0], 'l', 100, 100, { params }).svg;
   };
-  assert.throws(() => lay(edge({ thickness: param('t', .1) }))({ t: 'x' }), /layout "l": edge's thickness must be a number of 0 or more, not "x"/);
-  assert.throws(() => lay(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: param('r', 4) }))({ r: 'x' }), /layout "l": split's rule must be a number of 0 or more/);
-  assert.throws(() => lay(panels({ slots: ['p'], rule: param('r', 4) }))({ r: -3 }), /layout "l": panels' rule must be a number of 0 or more, not -3/);
+  assert.throws(() => lay(edge({ thickness: param('t', .1) }))({ t: 'x' }), /layout "l": edge's thickness must be a number, not "x"/);
+  assert.throws(() => lay(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: param('r', 4) }))({ r: 'x' }), /layout "l": split's rule must be a number, not "x"/);
+  assert.throws(() => lay(panels({ slots: ['p'], rule: param('r', 4) }))({ r: 'wide' }), /layout "l": panels' rule must be a number, not "wide"/);
+  // a width or size from a param below 0 counts as 0; a line is never thinner than 1 px; an outline tapered below 0 is not drawn
+  assert.doesNotMatch(lay(panels({ slots: ['p'], rule: param('r', 4) }))({ r: -3 }), /<rect/);
+  assert.match(lay(edge({ thickness: param('t', .1) }))({ t: -1 }), /width="0"/);
+  assert.match(mine(line([[0, 0], [1, 1]], { colour: 'a', width: param('w', .1) }))({ w: -1 }), /stroke-width="1"/);
+  assert.doesNotMatch(mine(shape('circle', { colour: 'a', strokeWidth: param('s', .1) }))({ s: -.1 }), /stroke-width="-/);
   assert.throws(() => lay(box({ at: [param('x', 0), 0], size: [1, 1] }, fill('p')))({ x: 'x' }), /layout "l": box's at\[0\] must be a number/);
-  assert.throws(() => lay(cutout({ shape: 'circle', size: param('s', .5) }))({ s: null }), /layout "l": cutout's size must be a number of 0 or more, not null/);
+  assert.throws(() => lay(cutout({ shape: 'circle', size: param('s', .5) }))({ s: null }), /layout "l": cutout's size must be a number, not null/);
   for (const svg of [lay(edge({ thickness: param('t', .1) }))({}), lay(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: param('r', true) }))({})]) assert.doesNotMatch(svg, /NaN/);
 });
 

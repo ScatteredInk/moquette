@@ -39,7 +39,7 @@ Stretching keeps curved shapes, stars, polygons and hexagons in proportion; othe
 
 ## Values
 
-Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose entries can be values. Number settings must be numbers.
+Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose entries can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0, and a shape whose `strokeWidth` resolves below 0 is not drawn.
 
 | value | result |
 |---|---|

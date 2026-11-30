@@ -272,12 +272,13 @@ function draw(node, cell, ctx) {
         if (dash != null && !(Array.isArray(dash) && dash.every((d) => isNum(d) && d >= 0))) throw new Error(`line's dash must be a list of numbers of 0 or more, not ${JSON.stringify(dash)}`);
         const dashes = dash?.length
           ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(' ')}"${node.dashOffset ? ` stroke-dashoffset="${round(num('dashOffset') * scaleOf(m))}"` : ''}` : '';
-        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num('width', .06, 0) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : 'butt'}" stroke-linejoin="miter"${dashes}/>`;
+        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num('width', .06) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : 'butt'}" stroke-linejoin="miter"${dashes}/>`;
       }
       const kind = v('kind'), cmds = shapeCommands(kind, ctx.shapes);
       if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy);   // circles stay round and stars stay regular, even when stretched
       const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sy : sy))));
-      const sw = node.strokeWidth === undefined ? undefined : num('strokeWidth', undefined, 0);
+      const sw = node.strokeWidth === undefined ? undefined : num('strokeWidth');
+      if (sw < 0) return '';   // an outline tapered below no width draws nothing
       const sc = sw && node.stroke !== undefined ? colourOf(node, 'stroke', ctx) : c;
       return sw
         ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${sc}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`

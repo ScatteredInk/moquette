@@ -58,7 +58,7 @@ const NUMBERS = {
 };
 const NUMBER_OR = { 'concentric.from': ['cover'], 'split.rule': [true, false], 'panels.rule': [true, false] };
 // options at least 0
-const NOT_NEGATIVE = ['panels.jitter', 'panels.rule', 'split.rule', 'subdivide.rule', 'edge.thickness', 'border.thickness', 'line.width',
+const NOT_NEGATIVE = ['panels.jitter', 'panels.rule', 'split.rule', 'subdivide.rule', 'edge.thickness', 'border.thickness',
   'shape.strokeWidth', 'cutout.size', 'cutout.strokeWidth'];
 // the most panels a panels node may draw
 export const MAX_PANELS = 100;
@@ -164,6 +164,21 @@ export function leaves(v) {
   return [];
 }
 
+/**
+ * The constants a value can give as they are: as leaves, without a step's increment or a range's bounds, which are not values
+ * it gives (a tapering step or a range may still give a value out of bounds; that is checked when it is drawn)
+ */
+function givenLeaves(v) {
+  if (!isValue(v)) return [v];
+  switch (v.value) {
+    case 'cycle': case 'pick': return (Array.isArray(v.values) ? v.values : []).flatMap(givenLeaves);
+    case 'once': case 'shared': return givenLeaves(v.of);
+    case 'param': return v.otherwise === undefined ? [] : givenLeaves(v.otherwise);
+    case 'step': return givenLeaves(v.from);
+  }
+  return [];
+}
+
 function checkChoice(kind, k, x, path) {
   const choices = CHOICES[`${kind}.${k}`];
   if (choices && !isObject(x) && !choices.includes(x)) fail(`${path}.${k}`, `"${x}" is not a choice for ${kind}'s ${k}; use one of ${choices.join(', ')}`);
@@ -181,8 +196,8 @@ function checkOption(kind, k, x, path) {
     if (!(or.includes(x) && !isValue(x))) {
       for (const leaf of leaves(x)) {
         if (!isNumber(leaf) && !(or.includes(leaf) && typeof leaf === 'boolean')) fail(`${path}.${k}`, `${kind}'s ${k} must be a number${or.length ? ` or ${or.map((o) => JSON.stringify(o)).join(' or ')}` : ''}, not ${JSON.stringify(leaf)}`);
-        if (NOT_NEGATIVE.includes(key) && isNumber(leaf) && leaf < 0) fail(`${path}.${k}`, `${kind}'s ${k} must be 0 or more, not ${leaf}`);
       }
+      if (NOT_NEGATIVE.includes(key)) for (const leaf of givenLeaves(x)) if (isNumber(leaf) && leaf < 0) fail(`${path}.${k}`, `${kind}'s ${k} must be 0 or more, not ${leaf}`);
     }
   }
   checkChoice(kind, k, x, path);
@@ -231,7 +246,8 @@ export function checkLayout(node, path) {
         if (!Array.isArray(p) || p.length !== 2) fail(`${path}.parts[${i}]`, 'must be a [size, layout node] pair');
         if (p[0] !== '*') {
           checkValue(p[0], `${path}.parts[${i}][0]`);
-          for (const leaf of leaves(p[0])) if (!(isNumber(leaf) && leaf >= 0)) fail(`${path}.parts[${i}][0]`, `a part's size must be a number of 0 or more, or '*' for the rest, not ${JSON.stringify(leaf)}`);
+          for (const leaf of leaves(p[0])) if (!isNumber(leaf)) fail(`${path}.parts[${i}][0]`, `a part's size must be a number of 0 or more, or '*' for the rest, not ${JSON.stringify(leaf)}`);
+          for (const leaf of givenLeaves(p[0])) if (leaf < 0) fail(`${path}.parts[${i}][0]`, `a part's size must be a number of 0 or more, or '*' for the rest, not ${JSON.stringify(leaf)}`);
         }
         checkLayout(p[1], `${path}.parts[${i}][1]`);
       });
