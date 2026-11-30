@@ -16,8 +16,8 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `fill(slot, { strip })` | fills the region with the design's pattern for `slot`. In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
-| `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'`; `thickness` is a fraction of the region's width (or height) |
-| `cutout({ shape \| windowSlot, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` when there is no child. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
+| `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
+| `cutout({ shape \| windowSlot, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre, default `[.5, .5]`. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` (default `'base'`) when there is no child. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
 | `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
 | `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`. See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
@@ -74,7 +74,7 @@ gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
 | `lines` | `3` | maximum number of lines; text wraps at spaces |
 | `fit` | `'shrink'` | reduce the size until the text fits `lines` and the region; `'none'` keeps the size and drops extra lines |
 | `pad` | `0` | inset, as a fraction of the region's shorter side |
-| `rotate` | `0` | `90` or `270` runs the text along a tall region, e.g. a book spine |
+| `rotate` | `0` | runs the text along a tall region, e.g. a book spine: `90` reads from top to bottom, `270` from bottom to top |
 
 **Loading fonts:**
 - `loadFont(bytes)` reads TrueType, OpenType (CFF) and WOFF files with [opentype.js](https://github.com/opentypejs/opentype.js) and applies the font's kerning. It throws if the bytes aren't a font.

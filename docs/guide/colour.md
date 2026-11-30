@@ -14,7 +14,7 @@ import { data } from './colour.data.js'
 | `ink` | `palette.ink` (default `#000000`) |
 | fixed colours | each colour named in `palette.fixed`, under its own name: the same on every design, and never chosen as a base or accent |
 
-A pattern or layout that refers to a colour slot the generator doesn't define throws when drawn.
+A pattern or layout that names a colour slot the generator doesn't define is refused by `createGenerator`. A slot that arrives through `param()` is checked when it is drawn.
 
 ## Palette
 

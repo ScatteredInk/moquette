@@ -189,6 +189,9 @@ test('render checks every layout and file name before writing, and reports what 
   const ok = await cli(['render', EXAMPLE, 'a', 'b', '--layouts', 'poster,badge', '-o', 'out']);
   assert.match(ok.out, /wrote 4 SVG files/);
   assert.equal(readdirSync(join(ok.cwd, 'out')).filter((f) => f.endsWith('.svg')).length, 4);
+  // file names keep ASCII letters, digits, _ . and -
+  const accented = await cli(['render', EXAMPLE, 'carte-été', '--layouts', 'poster', '-o', 'out']);
+  assert.ok(existsSync(join(accented.cwd, 'out', 'carte--t-poster.svg')));
 });
 
 test('seeds and --items together are refused; help works per command; missing folders are reported plainly', async () => {
