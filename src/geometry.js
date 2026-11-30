@@ -33,6 +33,10 @@ export const scaleOf = (m) => Math.sqrt(Math.abs(det(m)));
 export const polygonPath = (...pts) => [['M', ...pts[0]], ...pts.slice(1).map((p) => ['L', ...p]), ['Z']];
 const ring = (n, r, a0) => Array.from({ length: n }, (_, i) => [r * Math.cos(a0 + 2 * Math.PI * i / n), r * Math.sin(a0 + 2 * Math.PI * i / n)]);
 
+/**
+ * The built-in shapes, by name, as path commands in the unit box. Read-only.
+ * @type {Readonly<Record<string, import('./types.js').ShapeCommands>>}
+ */
 export const SHAPES = deepFreeze({
   square: polygonPath([-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]),
   circle: [['M', -.5, 0], ['A', .5, 0, 1, .5, 0], ['A', .5, 0, 1, -.5, 0], ['Z']],
@@ -52,13 +56,24 @@ export const SHAPES = deepFreeze({
   arch: [['M', -.45, .5], ['L', -.45, 0], ['A', .45, 0, 1, .45, 0], ['L', .45, .5], ['Z']],
 });
 
-/** the outline of the star polygon {n/k}: tips on a circle of diameter 1, the first pointing up */
+/**
+ * The outline of the star polygon {n/k}: tips on a circle of diameter 1, the first pointing up.
+ * @param {number} n  points, 5 or more
+ * @param {number} k  how many points each edge skips, from 2 to below n/2
+ * @returns {import('./types.js').ShapeCommands}
+ * @throws {Error} if {n/k} is not a star polygon
+ */
 export function star(n, k) {
   if (!(n >= 5 && k >= 2 && k < n / 2)) throw new Error(`star(${n},${k}) is not a star polygon: needs n ≥ 5 and 2 ≤ k < n/2`);
   const R = .5, r = R * Math.cos(Math.PI * k / n) / Math.cos(Math.PI * (k - 1) / n);
   return polygonPath(...Array.from({ length: 2 * n }, (_, i) => { const a = Math.PI * i / n - Math.PI / 2, rr = i % 2 ? r : R; return [rr * Math.cos(a), rr * Math.sin(a)]; }));
 }
-/** a regular n-gon inscribed in the unit circle of diameter 1, a vertex at the top */
+/**
+ * A regular n-gon inscribed in the circle of diameter 1, a vertex at the top.
+ * @param {number} n  sides, 3 or more
+ * @returns {import('./types.js').ShapeCommands}
+ * @throws {Error} if n is below 3
+ */
 export function polygon(n) {
   if (!(n >= 3)) throw new Error(`polygon(${n}) needs at least 3 sides`);
   return polygonPath(...ring(n, .5, -Math.PI / 2));
@@ -76,8 +91,13 @@ export function checkShape(name, cmds) {
 
 /** look a shape up by name: built-in, parametric (star(n,k), polygon(n)) or one of the user's */
 export function shapeCommands(kind, user = {}) {
-  const m = /^(star|polygon)\((\d+)(?:,\s*(\d+))?\)$/.exec(kind);
-  if (m) return m[1] === 'star' ? star(+m[2], +m[3]) : polygon(+m[2]);
+  const m = /^(star|polygon)\((.*)\)$/.exec(kind);
+  if (m) {
+    const n = m[2].split(',').map((x) => x.trim());
+    if (m[1] === 'star' && (n.length !== 2 || !n.every((x) => /^\d+$/.test(x)))) throw new Error(`"${kind}" is not a shape: a star is star(n,k), two whole numbers, e.g. star(8,3)`);
+    if (m[1] === 'polygon' && (n.length !== 1 || !/^\d+$/.test(n[0]))) throw new Error(`"${kind}" is not a shape: a polygon is polygon(n), one whole number, e.g. polygon(6)`);
+    return m[1] === 'star' ? star(+n[0], +n[1]) : polygon(+n[0]);
+  }
   const c = own(SHAPES, kind) || own(user, kind);
   if (!c) throw new Error(`"${kind}" is not a shape`);
   return c;
@@ -125,6 +145,10 @@ export const lineData = (points, m) => points.map((p, i) => { const [x, y] = app
  * Hankin's construction: from the midpoint of one edge of a regular n-gon (apothem .5, that edge's outward normal along +x),
  * a line at `contact` degrees to the edge, running until it meets its mirror image from the neighbouring edge.
  * Repeated with dn symmetry, this one line draws the whole star.
+ * @param {number} n  sides of the polygon
+ * @param {number} contact  the angle in degrees between the line and the edge
+ * @returns {Array<[number, number]>}  the line's two points, for line()
+ * @throws {Error} if the line never meets its mirror image
  */
 export function hankin(n, contact) {
   const m0 = [.5, 0], th = contact * Math.PI / 180;

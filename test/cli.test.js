@@ -36,6 +36,7 @@ test('vocabulary lists what the generator can use', async () => {
   assert.equal(text.code, 0);
   assert.match(text.out, /^colours +indigo, sumi/m);
   assert.match(text.out, /^layouts +poster, card-front/m);
+  assert.match(text.out, /^fonts +/m);
   const json = await cli(['vocabulary', EXAMPLE, '--json']);
   assert.deepEqual(JSON.parse(json.out), gen.vocabulary);
 });
@@ -190,4 +191,17 @@ test('seeds and --items together are refused; help works per command; missing fo
   const nowhere = await cli(['draw', EXAMPLE, '--seed', 'a', '--layout', 'badge', '-o', 'no/such/dir/x.svg']);
   assert.match(nowhere.err, /can't write no\/such\/dir\/x\.svg: its folder doesn't exist/);
   assert.doesNotMatch(nowhere.err, /ENOENT/);
+});
+
+test('a .cjs config is loaded as a module', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cc-'));
+  writeFileSync(join(dir, 'gen.cjs'), `module.exports = ${JSON.stringify(config)};`);
+  const r = await cli(['vocabulary', 'gen.cjs', '--json'], { cwd: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(JSON.parse(r.out), gen.vocabulary);
+});
+
+test('items are numbered from 1 in messages, from the CLI and from the library alike', async () => {
+  const r = await cli(['compose', EXAMPLE, '--items', '-'], { stdin: JSON.stringify(['a', { seed: 'b', pinned: [] }]) });
+  assert.match(r.err, /item 2: pinned must be an object/);
 });

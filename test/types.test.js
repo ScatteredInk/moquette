@@ -27,7 +27,7 @@ test('the declarations publish only the package entries\' exports, and are compl
   const have = readdirSync(join(root, 'types')).sort();
   for (const internal of ['util.d.ts', 'validate.d.ts']) assert.ok(!have.includes(internal), `${internal} is not published`);
   const all = have.map((f) => readFileSync(join(root, 'types', f), 'utf8')).join('\n');
-  for (const name of ['cellsOf', 'renderLayout', 'rolesOf', 'colourScheme', 'accentRoles', 'checkConfig', 'britishSpelling', 'resolve', 'shuffle', 'pathData', 'shapeCommands', 'PATTERN_SHAPES', 'deepFreeze']) {
+  for (const name of ['cellsOf', 'renderLayout', 'slotsOf', 'colourScheme', 'accentSlots', 'checkConfig', 'britishSpelling', 'resolve', 'shuffle', 'pathData', 'shapeCommands', 'PATTERN_SHAPES', 'deepFreeze']) {
     assert.doesNotMatch(all, new RegExp(`export (declare )?(function|const) ${name}\\b`), `${name} is internal`);
   }
   // without --skipLibCheck, so a declaration naming something that was removed fails
@@ -40,7 +40,7 @@ test('the declarations type-check a TypeScript consumer', { skip: !node }, () =>
   const dir = mkdtempSync(join(tmpdir(), 'cc-consumer-'));
   // the import path is written with forward slashes: in a string, a Windows path's backslashes would be escapes
   writeFileSync(join(dir, 'use.ts'), `
-import { createGenerator, fill, border, shape, text, type Design, type GeneratorConfig } from '${root.replace(/\\/g, '/')}types/index.js';
+import { createGenerator, fill, border, shape, text, split, solid, edge, SHAPES, PATTERNS, star, polygon, hankin, type Design, type GeneratorConfig, type ShapeCommands, type PatternNode, type Font } from '${root.replace(/\\/g, '/')}types/index.js';
 const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ thickness: 10, slot: 'trim' }), divider: fill('trim') } };
 const gen = createGenerator(config);
 const designs: Design[] = gen.compose([{ seed: 'x' }]);
@@ -52,7 +52,18 @@ shape('circle', { colr: 'a' });
 // @ts-expect-error: and fixed choices are checked
 text({ field: 'title', align: 'justify' });
 shape('circle', { colour: 'a', strokeWidth: .1 });
-export { svg };
+// items may be seeds alone, as in the README's quick start
+const fromSeeds: Design[] = gen.compose(['first-post', 'second-post', 3]);
+// the documented American spellings
+const us: GeneratorConfig = { palette: { colors: { a: '#000000' } }, sizes: { banner: [1200, 300] },
+  layouts: { banner: split('x', [[.5, solid('a')], ['*', edge({ color: 'b' })]], { ruleColor: 'ink' }), edge: border({ slot: 'trim', join: 'miter' }), t: text({ field: 't', align: 'center', color: 'a' }) } };
+const square: ShapeCommands = SHAPES.square, dots: PatternNode = PATTERNS.dots, kite: ShapeCommands = star(5, 2), hex: ShapeCommands = polygon(6);
+const strand: Array<[number, number]> = hankin(6, 60);
+// @ts-expect-error: star takes numbers
+star('5', 2);
+declare const font: Font;
+const run: number = font.glyphRun('Hi').glyphs[0].id + font.glyphOutline(1).length;
+export { svg, fromSeeds, us, square, dots, kite, hex, strand, run };
 `);
   const r = spawnSync(process.execPath, [tsc, '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--skipLibCheck', join(dir, 'use.ts')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -65,4 +76,17 @@ test('the package entry exports the documented API; lower-level functions are in
     assert.ok(unstable[name] !== undefined, `${name} is in moquette/unstable`);
   }
   assert.ok(Object.isFrozen(main.PATTERNS) && Object.isFrozen(main.PATTERNS.dots) && Object.isFrozen(main.SHAPES) && Object.isFrozen(unstable.DEFAULT_RULES));
+});
+
+// editors show the JSDoc of every constructor and value function, so the declarations must carry it
+test('every function and constant of the main entry keeps its documentation comment', { skip: !node }, () => {
+  const entry = readFileSync(join(root, 'types', 'index.d.ts'), 'utf8');
+  const names = new Set([...entry.matchAll(/^export \{([^}]+)\} from/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim())));
+  for (const f of ['patterns.d.ts', 'layouts.d.ts', 'values.d.ts', 'geometry.d.ts', 'catalogue.d.ts', 'generator.d.ts', 'fonts.d.ts']) {
+    const text = readFileSync(join(root, 'types', f), 'utf8');
+    for (const m of text.matchAll(/^export (?:declare )?(?:function|const) (\w+)/gm)) {
+      if (!names.has(m[1])) continue;
+      assert.match(text.slice(0, m.index), /\*\/\n$/, `types/${f}: ${m[1]} has no documentation comment`);
+    }
+  }
 });

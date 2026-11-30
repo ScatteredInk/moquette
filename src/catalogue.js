@@ -17,6 +17,10 @@ export const PATTERN_SHAPES = {
 
 const triangleEdge = (a) => [[0, -a], [a * Math.sin(2 * Math.PI / 3), -a * Math.cos(2 * Math.PI / 3)]].map((p) => p.map((x) => Math.round(x * 1e6) / 1e6));
 
+/**
+ * The built-in patterns, by name. Read-only.
+ * @type {Readonly<Record<string, import('./types.js').PatternNode>>}
+ */
 export const PATTERNS = deepFreeze({
   /* starter set */
   bands: row({ of: 'along', size: range(.08, .34), overlap: true }, ground(ring4)),
@@ -91,7 +95,9 @@ function fillSlot(node, kind) {
  * patterns: the generator's patterns by name (built-in plus its own); motifs: shape names allowed to fill the motif (optional).
  */
 export function patternNamed(name, patterns = PATTERNS, motifs) {
-  const m = /^([\w-]+)\(([\w(),]+)\)$/.exec(name);
+  if (typeof name !== 'string') throw new Error(`${JSON.stringify(name)} is not a pattern name`);
+  // the pattern's name runs up to the first bracket; the motif is everything inside the outer brackets, e.g. "tiles(star(8,3))"
+  const at = name.indexOf('('), m = at > 0 && name.endsWith(')') ? [name, name.slice(0, at), name.slice(at + 1, -1)] : null;
   const base = m ? m[1] : name, pattern = own(patterns, base);
   if (!pattern) throw new Error(`"${base}" is not a pattern here`);
   const open = usesSlot(pattern);

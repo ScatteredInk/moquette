@@ -14,7 +14,8 @@ const font = loadFont(readFileSync(FONT));
 const palette = { colours: { cream: '#f4f1ea', navy: '#1d2a6b', red: '#d7261e', yellow: '#f5c518', teal: '#0fa3a3', black: '#161616' }, ink: '#161616' };
 const design = { base: 'navy', accents: ['cream', 'red', 'yellow'], patterns: {}, windows: {}, variant: 1 };
 const gen = (layout, fonts = { display: font }) => createGenerator({ palette, patterns: ['dots'], fonts, layouts: { x: layout } });
-const draw = (layout, t, w = 300, h = 300) => gen(layout).draw(design, 'x', w, h, { text: t }).svg;
+// a fixed id, so drawings of different text that should look alike can be compared whole
+const draw = (layout, t, w = 300, h = 300) => gen(layout).draw(design, 'x', w, h, { text: t, id: 'x' }).svg;
 // the extent of the drawn text in one colour: each line is a group with a transform holding <use> of glyphs in <defs>
 const extent = (svg, fill = '#f4f1ea') => {
   const defs = Object.fromEntries([...svg.matchAll(/<path id="([^"]+)" d="([^"]+)"\/>/g)].map((m) => [m[1], m[2]]));
@@ -94,12 +95,12 @@ test('the CLI loads fonts named by path in a config, relative to the config file
   writeFileSync(join(dir, 'gen.json'), JSON.stringify({ palette, patterns: ['dots'], fonts: { display: FONT }, layouts: { x: over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })) } }));
   let out = '', err = '';
   const io = { cwd: dir, stdin: Readable.from(['']), stdout: { write: (s) => { out += s; } }, stderr: { write: (s) => { err += s; } } };
-  const code = await main(['draw', 'gen.json', '--design', JSON.stringify(design), '--layout', 'x', '--size', '300x300', '--text', 'title=Heat Wave'], io);
+  const code = await main(['draw', 'gen.json', '--design', JSON.stringify(design), '--layout', 'x', '--size', '300x300', '--text', 'title=Heat Wave', '--id', 'x'], io);
   assert.equal(code, 0, err);
   assert.equal(out.trim(), draw(over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })), { title: 'Heat Wave' }));
   // text values stay text: 007 is not turned into 7
   out = '';
-  await main(['draw', 'gen.json', '--design', JSON.stringify(design), '--layout', 'x', '--size', '300x300', '--text', 'title=007'], io);
+  await main(['draw', 'gen.json', '--design', JSON.stringify(design), '--layout', 'x', '--size', '300x300', '--text', 'title=007', '--id', 'x'], io);
   assert.equal(out.trim(), draw(over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })), { title: '007' }));
 });
 
@@ -115,10 +116,14 @@ test('a font whose substitutions opentype.js cannot apply is set one character a
 
 test('text with `on` takes the dark or light colour that reads better on that slot', () => {
   const g = (bg) => createGenerator({ palette: { colours: { a: '#111111', b: '#222222', c: '#eeeeee', d: '#dddddd', e: '#777777', f: bg }, ink: '#000000', fixed: { paper: '#ffffff', strip: bg } },
-    patterns: ['dots'], fonts: { f: font }, layouts: { l: over(solid('strip'), text({ field: 't', on: 'strip' })) } });
-  const fill = (bg) => { const gen = g(bg); const [L] = gen.compose([{ seed: 'x' }]); return gen.draw(L, 'l', 300, 100, { text: { t: 'Hello' } }).svg.match(/<g transform="matrix\([^)]+\)" fill="(#[0-9a-f]+)">/)[1]; };
-  assert.equal(fill('#1a1a40'), '#ffffff');
-  assert.equal(fill('#f2e6a0'), '#000000');
+    patterns: ['dots'], fonts: { f: font }, layouts: { l: over(solid('strip'), text({ field: 't', on: 'strip', light: 'paper' })), plain: over(solid('strip'), text({ field: 't', on: 'strip' })) } });
+  const fill = (bg, layout = 'l') => { const gen = g(bg); const [L] = gen.compose([{ seed: 'x' }]); return { gen, L, hex: gen.draw(L, layout, 300, 100, { text: { t: 'Hello' } }).svg.match(/<g transform="matrix\([^)]+\)" fill="(#[0-9a-f]+)">/)[1] }; };
+  assert.equal(fill('#1a1a40').hex, '#ffffff');
+  assert.equal(fill('#f2e6a0').hex, '#000000');
+  // light defaults to base, whatever fixed colours the palette has
+  const { gen, L, hex } = fill('#1a1a40', 'plain');
+  assert.ok([gen.hex(L.base), '#000000'].includes(hex), hex);
+  assert.notEqual(hex, '#ffffff');
 });
 
 test('a variable font draws at the instance asked for', () => {
@@ -158,7 +163,7 @@ test('text options are checked: plain values when the generator is made, values 
   assert.throws(() => gen(tx({ leading: '1.2' })), /\.leading: text's leading must be a number above 0, not "1\.2"/);
   assert.throws(() => gen(tx({ tracking: { value: 'random' } })), /"random" is not a kind of value/);
   // resolved values, at draw time, naming the field; even when the field is empty
-  const drawn = (opts, params = {}, t = { t: 'Hello' }) => () => gen(tx(opts)).draw(design, 'x', 300, 100, { text: t, params }).svg;
+  const drawn = (opts, params = {}, t = { t: 'Hello' }) => () => gen(tx(opts)).draw(design, 'x', 300, 100, { text: t, params, id: 'x' }).svg;
   assert.throws(drawn({ align: pick('justify') }), /text "t": "justify" is not a choice for text's align; use one of left, centre, right/);
   assert.throws(drawn({ valign: pick('centre') }), /text "t": "centre" is not a choice for text's valign/);
   assert.throws(drawn({ rotate: param('turn') }, { turn: 180 }), /text "t": 180 is not a choice for text's rotate/);

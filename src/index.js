@@ -1,4 +1,4 @@
-// moquette: one consistent style across many layouts, from a palette you supply.
+// moquette: one look across many layouts, from a palette you supply.
 export { createGenerator } from './generator.js';
 export { cycle, cycleBy, pick, range, step, chance, once, shared, param } from './values.js';
 export { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref } from './patterns.js';
@@ -10,6 +10,7 @@ export { SHAPES, star, polygon, hankin } from './geometry.js';
 /** @typedef {import('./types.js').GeneratorConfig} GeneratorConfig */
 /** @typedef {import('./types.js').Generator} Generator */
 /** @typedef {import('./types.js').Palette} Palette */
+/** @typedef {import('./types.js').PaletteOptions} PaletteOptions */
 /** @typedef {import('./types.js').ColourRules} ColourRules */
 /** @typedef {import('./types.js').Design} Design */
 /** @typedef {import('./types.js').Item} Item */
@@ -25,6 +26,8 @@ export { SHAPES, star, polygon, hankin } from './geometry.js';
 /** @typedef {import('./types.js').ColourSlot} ColourSlot */
 /** @typedef {import('./types.js').Point} Point */
 /** @typedef {import('./types.js').NodeOptions} NodeOptions */
+/** @typedef {import('./types.js').ColourOption} ColourOption */
+/** @typedef {import('./types.js').RuleColourOption} RuleColourOption */
 /** @typedef {import('./types.js').ShapeOptions} ShapeOptions */
 /** @typedef {import('./types.js').LineOptions} LineOptions */
 /** @typedef {import('./types.js').RepeatOptions} RepeatOptions */

@@ -258,27 +258,30 @@
       ]
     },
     "target-cell": {
-      "type": "repeat",
-      "lattice": "square",
-      "across": 2,
-      "child": {
-        "type": "layers",
-        "children": [
-          { "type": "ground", "colour": "paper" },
-          {
-            "type": "concentric",
-            "from": 0.48,
-            "step": 0.1,
-            "count": 5,
-            "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.04, "colour": "base" }
-          },
-          {
-            "type": "ref",
-            "name": "target-cell",
-            "depth": 4,
-            "when": { "value": "chance", "probability": 0.45 }
-          }
-        ]
+      "choice": false,
+      "pattern": {
+        "type": "repeat",
+        "lattice": "square",
+        "across": 2,
+        "child": {
+          "type": "layers",
+          "children": [
+            { "type": "ground", "colour": "paper" },
+            {
+              "type": "concentric",
+              "from": 0.48,
+              "step": 0.1,
+              "count": 5,
+              "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.04, "colour": "base" }
+            },
+            {
+              "type": "ref",
+              "name": "target-cell",
+              "depth": 4,
+              "when": { "value": "chance", "probability": 0.45 }
+            }
+          ]
+        }
       }
     },
     "ants": {

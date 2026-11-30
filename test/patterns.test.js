@@ -243,7 +243,7 @@ test('shared gives every node in a cell the same draw for one key', () => {
   assert.ok(new Set(lefts(same, colours.a).map((x, i, all) => (i ? x - all[i - 1] : 0))).size > 1);
 });
 
-test('cycleBy("d") counts the depth of ref recursion', () => {
+test('cycleBy("depth") counts the depth of ref recursion', () => {
   const patterns = { nest: layers(ground(cycleBy('depth', 'a', 'b', 'c')), repeat({ lattice: 'square', across: 2 }, ref('nest', { depth: 3, when: cycleBy('checker', true, false) }))) };
   const svg = paint(ref('nest', { depth: 3 }), region(0, 0, 120, 120), { colours, seed: 's', id: 'x', patterns });
   for (const hex of [colours.a, colours.b, colours.c]) assert.match(svg, new RegExp(`fill="${hex}"`));
@@ -299,4 +299,30 @@ test('cycle and step name what they count by, and a missing or unknown count is 
   assert.notEqual(columns, rows); assert.notEqual(columns, checker); assert.notEqual(rows, checker);
   assert.throws(() => draw(grid({ value: 'cycle', values: ['b', 'c'] })), /cycle needs "by": what to count by, one of column, row, checker, copy, depth, orientation/);
   assert.throws(() => draw(grid({ value: 'cycle', by: 'i', values: ['b', 'c'] })), /"i" is not something to cycle by/);
+});
+
+test('a region with no width or height draws nothing, and no lattice loops on an empty or inverted cell', () => {
+  for (const [w, h] of [[0, 100], [100, 0], [-40, 100], [100, -40]]) {
+    for (const p of [repeat({ across: 3 }, ground('a')), row({ size: .2 }, ground('a')), concentric({ from: 'cover', step: .1 }, shape('circle', { colour: 'a' }))]) {
+      assert.equal(paint(p, region(0, 0, w, h), { colours, seed: 's', id: 'x' }), '');
+    }
+  }
+  assert.deepEqual(cellsOf({ lattice: 'square', across: 2 }, 0, 50), []);
+  assert.deepEqual(cellsOf({ lattice: 'hex', across: 2 }, -10, 50), []);
+});
+
+// a regression: panels with jitter above 1/count once made cuts cross, and the negative width that followed made a lattice loop
+// forever. The drawing runs in a child process, so a hang fails the test instead of stopping the run
+test('drawing panels with large jitter finishes', { skip: !!(globalThis.Bun || globalThis.Deno) }, async () => {
+  const { spawnSync } = await import('node:child_process');
+  const src = new URL('../src/index.js', import.meta.url).href;
+  const script = `import { createGenerator, panels } from ${JSON.stringify(src)};
+const palette = { colours: { a: '#111111', b: '#ff0000', c: '#00ff00', d: '#0000ff', e: '#ffff00', f: '#ff00ff' } };
+const gen = createGenerator({ palette, patterns: ['dots'], layouts: { l: panels({ slots: ['p'], count: { 0: 4 }, jitter: .4 }) } });
+for (const d of gen.compose(Array.from({ length: 30 }, (_, i) => 's' + i))) gen.draw(d, 'l', 1200, 200);
+console.log('done');`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 20000 });
+  assert.equal(r.signal, null, 'drawing did not finish within 20 s');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'done');
 });

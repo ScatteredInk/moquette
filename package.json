@@ -34,6 +34,7 @@
     },
     "./package.json": "./package.json"
   },
+  "main": "./src/index.js",
   "types": "./types/index.d.ts",
   "bin": {
     "moquette": "bin/moquette.js"

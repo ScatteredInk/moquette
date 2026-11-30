@@ -15,11 +15,16 @@ The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) p
 
 First release.
 
-- `createGenerator(config)` builds a generator from a palette, fonts, shapes, patterns and layouts. `compose(items)` gives each item a design (its colours, patterns, shapes and a seed); `draw(design, layout, width, height)` renders it as SVG.
+- `createGenerator(config)` builds a generator from a palette, fonts, shapes, patterns and layouts. `compose(items)` gives each item a design (its colours, patterns, window shapes and a variant); `draw(design, layout, width, height)` renders it as SVG.
 - Designs are composed oldest first: appending an item never changes earlier designs, and each choice draws from its own seeded stream, so adding a slot or layout leaves existing choices unchanged. Pinned fields always win.
 - Patterns are plain data built from a grammar: lattices with symmetries, concentric and radial construction, recursion, and values that vary by cell or by seed. A built-in catalogue of patterns; user patterns and shapes.
 - Layouts: `split`, `fill`, `solid`, `over`, `edge`, `cutout` (with images, optionally in duotone), `panels`, `border`, `anchor`, `box`, `text`.
 - Text in the user's own fonts (TrueType, OpenType, WOFF, variable fonts at a chosen instance), drawn as outlines.
 - Configs are validated when a generator is made; errors name the path of the problem.
 - The `moquette` CLI: `init`, `vocabulary`, `compose`, `draw`, `render`, `gallery`.
-- Rendered output is tested to be byte-identical in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit.
+- Layout alternatives, like patterns and window shapes, never repeat the previous item's choice when another exists.
+- A drawing's default SVG id prefix is the layout's name, a hash of the design, text, content and params, and the size, so two designs drawn on one page never share ids.
+
+Changed from the pre-release snapshots: composed designs for generators with layout alternatives (the previous item's
+alternative is no longer repeated), and the default ids in every SVG drawn without an `id` (`test/draw.snapshot.json`
+refreshed; the drawings themselves are unchanged).

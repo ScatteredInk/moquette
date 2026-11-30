@@ -1,38 +1,27 @@
-// Shared by the draw snapshot test and its refresher: example configs, every layout, a few designs, drawn in full.
+// Shared by the draw snapshot test and its refresher: the drawings of test/draw-cases.js, with the configs and fonts read from
+// examples/, hashed per layout.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createGenerator, loadFont } from '../src/index.js';
+import { CONFIGS, drawings, fontPaths } from './draw-cases.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-export const CONFIGS = ['indigo', 'geometric', 'records', 'books', 'socials', 'concerts'];
-// one set of text fields covers every example's text nodes
-const TEXT = { title: 'Second Shift', artist: 'Clarice Odom', author: 'Edwin Saar', site: 'Problems', initial: 'P',
-  hall: 'Wrenfield Hall', series: 'String quartets', performer: 'Aldous Quartet', date: 'Thursday 14 January, 7.30 pm', w1c: 'Joseph Haydn', w1t: 'String Quartet in D major' };
 
-function load(name) {
-  const config = JSON.parse(readFileSync(here(`../examples/${name}.json`), 'utf8'));
-  for (const [k, f] of Object.entries(config.fonts || {})) {
-    const path = typeof f === 'string' ? f : f.path;
-    config.fonts[k] = loadFont(readFileSync(here(`../examples/${path}`)), typeof f === 'string' ? {} : { variation: f.variation });
-  }
-  return config;
+/** the example configs, and the bytes of every font file they name */
+export function inputs() {
+  const configs = Object.fromEntries(CONFIGS.map((name) => [name, JSON.parse(readFileSync(here(`../examples/${name}.json`), 'utf8'))]));
+  const fonts = Object.fromEntries(Object.values(configs).flatMap(fontPaths).map((p) => [p, readFileSync(here(`../examples/${p}`))]));
+  return { configs, fonts };
 }
 
-/** name → hash of every layout of the config drawn for three designs, at the config's sizes (or 400 × 300) */
+/** a layout's drawings as one short hash */
+export const digest = (svgs) => { const h = createHash('sha256'); for (const s of svgs) h.update(s); return h.digest('hex').slice(0, 16); };
+
+/** name/layout → hash of that layout drawn for three designs */
 export function digests() {
-  const out = {};
-  for (const name of CONFIGS) {
-    const config = load(name), gen = createGenerator(config);
-    const designs = gen.compose(['first', 'second', 'third']);
-    for (const layout of Object.keys(config.layouts)) {
-      const [w, h] = config.sizes?.[layout] || [400, 300];
-      const hash = createHash('sha256');
-      designs.forEach((d, i) => hash.update(gen.draw(d, layout, w, h, { text: TEXT, params: { photo: false } }).svg));
-      out[`${name}/${layout}`] = hash.digest('hex').slice(0, 16);
-    }
-  }
-  return out;
+  const { configs, fonts } = inputs();
+  return Object.fromEntries(Object.entries(drawings({ createGenerator, loadFont }, configs, fonts)).map(([k, svgs]) => [k, digest(svgs)]));
 }
 
 // node test/draw-render.js --refresh rewrites the snapshot after a deliberate change to drawing

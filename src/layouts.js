@@ -17,33 +17,33 @@ import { britishValue, textOptionProblem } from './validate.js';
  * @param {import('./types.js').SplitOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
-export const split = (axis, parts, opts = {}) => ({ type: 'split', axis, parts, ...opts });
+export function split(axis, parts, opts = {}) { return { type: 'split', axis, parts, ...opts }; }
 /**
  * fill the region with the design's pattern for a pattern slot; `{ strip: false }` turns off the strip rules for long thin regions
  * @param {string} slot
  * @param {import('./types.js').FillOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
-export const fill = (slot, opts = {}) => ({ type: 'fill', slot, ...opts });
+export function fill(slot, opts = {}) { return { type: 'fill', slot, ...opts }; }
 /**
  * fill the region with a colour slot
  * @param {import('./types.js').Value<import('./types.js').ColourSlot>} colour
  * @param {import('./types.js').LayoutOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
-export const solid = (colour, opts = {}) => ({ type: 'solid', colour, ...opts });
+export function solid(colour, opts = {}) { return { type: 'solid', colour, ...opts }; }
 /**
  * stack layout nodes over the same region
  * @param {...import('./types.js').LayoutNode} children
  * @returns {import('./types.js').LayoutNode}
  */
-export const over = (...children) => ({ type: 'over', children });
+export function over(...children) { return { type: 'over', children }; }
 /**
  * a stripe along one side: `{ side: 'left'|'right'|'top'|'bottom', thickness, colour, when }`; `thickness` is a fraction of the region's width or height
  * @param {import('./types.js').EdgeOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
-export const edge = (opts) => ({ type: 'edge', ...opts });
+export function edge(opts) { return { type: 'edge', ...opts }; }
 /**
  * a region outlined by a shape: `{ shape | windowSlot, at, size, stroke, strokeWidth, duotone }`, filled by a pattern slot or by content;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
@@ -53,25 +53,25 @@ export const edge = (opts) => ({ type: 'edge', ...opts });
  * @param {import('./types.js').LayoutNode} [child]
  * @returns {import('./types.js').LayoutNode}
  */
-export const cutout = (opts, child) => ({ type: 'cutout', ...opts, child });
+export function cutout(opts, child) { return { type: 'cutout', ...opts, child }; }
 /**
  * a run of panels along the longer side: `{ slots, count: { minWidth: n, … }, jitter, rule, ruleColour }`; `rule` in px (`true` = 6)
  * @param {import('./types.js').PanelsOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
-export const panels = (opts) => ({ type: 'panels', ...opts });
+export function panels(opts) { return { type: 'panels', ...opts }; }
 /**
  * strips round all four sides: `{ thickness, slot, join: 'mitre'|'butt'|'corner', corner }`, `thickness` in px — a larger border shows more of the same pattern
  * @param {import('./types.js').BorderOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
-export const border = (opts) => ({ type: 'border', ...opts });
+export function border(opts) { return { type: 'border', ...opts }; }
 /**
  * an empty region that only reports its box
  * @param {string} name
  * @returns {import('./types.js').LayoutNode}
  */
-export const anchor = (name) => ({ type: 'anchor', anchor: name });
+export function anchor(name) { return { type: 'anchor', anchor: name }; }
 /**
  * Text from `draw(…, { text: { [field]: '…' } })`, set in one of the generator's fonts and drawn as outlines:
  * `{ field, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
@@ -81,33 +81,33 @@ export const anchor = (name) => ({ type: 'anchor', anchor: name });
  * @param {import('./types.js').TextOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
-export const text = (opts) => ({ type: 'text', ...opts });
+export function text(opts) { return { type: 'text', ...opts }; }
 /**
  * A child region placed within this one, as fractions of its box: `{ at: [x, y], size: [w, h] }` (top-left corner and size)
  * @param {import('./types.js').BoxOptions} opts
  * @param {import('./types.js').LayoutNode} child
  * @returns {import('./types.js').LayoutNode}
  */
-export const box = (opts, child) => ({ type: 'box', ...opts, child });
+export function box(opts, child) { return { type: 'box', ...opts, child }; }
 
 // the longest text a field may hold: fitting re-lays the text many times, so very long text would be slow
 const MAX_TEXT = 2000;
 const LAYOUT_NODES = ['split', 'fill', 'solid', 'over', 'edge', 'cutout', 'panels', 'border', 'anchor', 'text', 'box'];
 
 /** every pattern slot a layout fills, and every window slot its cutouts take from the design */
-export function rolesOf(layout, out = { patterns: new Set(), windows: new Set() }) {
+export function slotsOf(layout, out = { patterns: new Set(), windows: new Set() }) {
   if (!layout || typeof layout !== 'object') return out;
   if (layout.type === 'fill' || layout.type === 'border') out.patterns.add(layout.slot);
   if (layout.type === 'panels') for (const r of layout.slots) out.patterns.add(r);
-  if (layout.type === 'cutout') { if (layout.child) rolesOf(layout.child, out); if (!layout.shape) out.windows.add(layout.windowSlot || 'window'); }
-  if (layout.type === 'box' && layout.child) rolesOf(layout.child, out);
-  for (const c of layout.children || []) rolesOf(c, out);
-  for (const p of layout.parts || []) rolesOf(p[1], out);
+  if (layout.type === 'cutout') { if (layout.child) slotsOf(layout.child, out); if (!layout.shape) out.windows.add(layout.windowSlot || 'window'); }
+  if (layout.type === 'box' && layout.child) slotsOf(layout.child, out);
+  for (const c of layout.children || []) slotsOf(c, out);
+  for (const p of layout.parts || []) slotsOf(p[1], out);
   return out;
 }
 
 /**
- * Draw a layout. env: `{ design, colours, pattern(role) → pattern node, paintOpts, params, content, idPrefix }`
+ * Draw a layout. env: `{ name (the layout's, for errors), design, colours, pattern(slot) → pattern node, paintOpts, params, content, idPrefix }`
  * Returns `{ body, anchors }`.
  */
 export function renderLayout(layout, w, h, env) {
@@ -115,11 +115,16 @@ export function renderLayout(layout, w, h, env) {
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
   const anchors = {}, glyphs = new Map();
   const ctxFor = (path) => ({ seed: String(env.design.variant), key: path, pkey: path, idx: {}, params: env.params });
-  const colour = (role) => { const c = own(env.colours, role); if (!c) throw new Error(`"${role}" is not a colour slot here`); return c; };
+  const colour = (slot) => { const c = own(env.colours, slot); if (!c) throw new Error(`"${slot}" is not a colour slot here`); return c; };
+  // a number option resolved from a value node is checked here, as a plain one is when the generator is made
+  const number = (x, what, min) => {
+    if (typeof x !== 'number' || !Number.isFinite(x) || x < min) throw new Error(`layout "${env.name}": ${what} must be a number of ${min} or more, not ${JSON.stringify(x)}`);
+    return x;
+  };
   const rect = (x, y, w, h, c) => `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
-  const fillRole = (role, x, y, w, h, node = {}) => paint(node.strip === false ? env.pattern(role) : fit(env.pattern(role), w, h), { w, h, m: translate(x, y) },
-    { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${role}`, id: id() });
+  const paintSlot = (slot, x, y, w, h, node = {}) => paint(node.strip === false ? env.pattern(slot) : fit(env.pattern(slot), w, h), { w, h, m: translate(x, y) },
+    { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${slot}`, id: id() });
 
   function go(node, x, y, w, h, path) {
     if (!node || !LAYOUT_NODES.includes(node.type)) throw new Error(`"${node && node.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(', ')}`);
@@ -136,11 +141,11 @@ export function renderLayout(layout, w, h, env) {
       }
       case 'text': return setText(node, x, y, w, h, v);
       case 'solid': return rect(x, y, w, h, colour(v('colour')));
-      case 'fill': return fillRole(node.slot, x, y, w, h, node);
+      case 'fill': return paintSlot(node.slot, x, y, w, h, node);
       case 'over': return node.children.map((k, i) => go(k, x, y, w, h, `${path}+${i}`)).join('');
       case 'split': {
         const L = node.axis === 'y' ? h : w;
-        const sizes = node.parts.map(([size], i) => (size === '*' ? null : resolve(size, ctx, `p${i}`) * L));
+        const sizes = node.parts.map(([size], i) => (size === '*' ? null : number(resolve(size, ctx, `p${i}`), `split's parts[${i}] size`, 0) * L));
         const stars = sizes.filter((s) => s === null).length, rest = (L - sizes.reduce((a, s) => a + (s || 0), 0)) / (stars || 1);
         if (rest < -1e-6) throw new Error('split parts add up to more than the whole');
         const rw = v('rule', 0), ruleW = rw === true ? 4 : rw || 0, ruleC = ruleW ? colour(v('ruleColour', 'ink')) : '';
@@ -174,7 +179,7 @@ export function renderLayout(layout, w, h, env) {
         const [bx0, by0, bx1, by1] = extent(cmds);
         const box = [cx + Math.min(-.6, bx0 - .1) * d, cy + Math.min(-.6, by0 - .1) * d, (Math.max(.6, bx1 + .1) - Math.min(-.6, bx0 - .1)) * d, (Math.max(.6, by1 + .1) - Math.min(-.6, by0 - .1)) * d];
         if (node.anchor) anchors[node.anchor] = { x: round(cx - d / 2), y: round(cy - d / 2), w: round(d), h: round(d) };
-        const role = node.child && node.child.slot, content = role && env.content[role];
+        const slot = node.child && node.child.slot, content = slot && env.content[slot];
         let s;
         if (content) {
           const cid = id();
@@ -195,9 +200,9 @@ export function renderLayout(layout, w, h, env) {
             use = ` filter="url(#${fid})"`;
           }
           s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(content)}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"${use}/></g>`;
-        } else if (role) {
-          s = paint(fit(env.pattern(role), box[2], box[3]), { w: box[2], h: box[3], m: translate(box[0], box[1]) },
-            { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${role}`, id: id(), clip: outline });
+        } else if (slot) {
+          s = paint(fit(env.pattern(slot), box[2], box[3]), { w: box[2], h: box[3], m: translate(box[0], box[1]) },
+            { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${slot}`, id: id(), clip: outline });
         } else s = `<path d="${outline}" fill="${colour(v('colour', 'base'))}"/>`;
         const strokeW = v('strokeWidth', 0);
         if (node.stroke && strokeW) s += `<path d="${outline}" fill="none" stroke="${colour(v('stroke'))}" stroke-width="${round(strokeW)}"/>`;
@@ -206,19 +211,22 @@ export function renderLayout(layout, w, h, env) {
       case 'panels': {
         const breaks = Object.entries(node.count || { 0: 3 }).map(([k, c]) => [Number(k), c]).sort((a, b) => a[0] - b[0]);
         const along = Math.max(w, h), alongX = w >= h, count = breaks.filter(([k]) => along >= k).pop()?.[1] ?? breaks[0][1];
-        const rw = v('rule', 0), jitter = v('jitter', 0), ruleW = rw === true ? 6 : rw || 0, ruleC = ruleW ? colour(v('ruleColour', 'ink')) : '', cuts = [0];
+        // each cut moves by up to ±jitter/2 of the length; jitter is capped at 1/count, half the space to each neighbouring cut,
+        // so cuts never cross and every panel keeps a width above 0
+        const rw = v('rule', 0), ruleW = rw === true ? 6 : rw || 0, ruleC = ruleW ? colour(v('ruleColour', 'ink')) : '', cuts = [0];
+        const jitter = Math.min(number(v('jitter', 0), 'panels\' jitter', 0), 1 / count);
         for (let i = 1; i < count; i++) cuts.push(i / count + (resolve({ value: 'range', min: -.5, max: .5 }, ctxFor(`${path}#${i}`), 'jitter')) * jitter);
         cuts.push(1);
         let s = '';
         for (let i = 0; i < count; i++) {
-          const a = cuts[i] * along, b = cuts[i + 1] * along, role = node.slots[i % node.slots.length];
-          s += alongX ? fillRole(role, x + a, y, b - a, h) : fillRole(role, x, y + a, w, b - a);
+          const a = cuts[i] * along, b = cuts[i + 1] * along, slot = node.slots[i % node.slots.length];
+          s += alongX ? paintSlot(slot, x + a, y, b - a, h) : paintSlot(slot, x, y + a, w, b - a);
           if (i && ruleW) s += alongX ? rect(x + a - ruleW / 2, y, ruleW, h, ruleC) : rect(x, y + a - ruleW / 2, w, ruleW, ruleC);
         }
         return s;
       }
       case 'border': {
-        const t = v('thickness', 14), pattern = fit(env.pattern(node.slot), 1000, t), join = v('join', node.corner !== undefined ? 'corner' : 'mitre');
+        const t = v('thickness', 14), pattern = fit(env.pattern(node.slot), 1000, t), join = britishValue('border', 'join', v('join', node.corner !== undefined ? 'corner' : 'mitre'));
         // Each strip is drawn in its own coordinates: x along the strip from the corner it leaves (clockwise from the top-right),
         // y = 0 at the outer edge, so a larger border shows more of the same pattern. How the strips meet:
         //   mitre  — full-length strips cut at 45° where they meet, like a picture frame (the default)
@@ -249,7 +257,7 @@ export function renderLayout(layout, w, h, env) {
     // every option is resolved and checked, whether or not there is text to set, so a value node that can give a bad value
     // is refused even for an empty field
     const opt = (name, dflt) => {
-      const value = britishValue(v(name, dflt)), problem = textOptionProblem(name, value);
+      const value = britishValue('text', name, v(name, dflt)), problem = textOptionProblem(name, value);
       if (problem) throw new Error(`text "${node.field}": ${problem}`);
       return value;
     };
@@ -311,11 +319,11 @@ export function renderLayout(layout, w, h, env) {
     }
     return glyphs.get(key)?.id ?? null;
   }
-  /** `colour`, or with `on`, whichever of `colour` and `light` reads better on that slot's colour */
+  /** `colour` (default ink), or with `on`, whichever of `colour` and `light` (default base) reads better on that slot's colour */
   function textColour(v) {
     const dark = colour(v('colour', 'ink')), on = v('on');
     if (!on) return dark;
-    const light = colour(v('light', env.colours.paper ? 'paper' : 'base'));
+    const light = colour(v('light', 'base'));
     return contrast(light, colour(on)) > contrast(dark, colour(on)) ? light : dark;
   }
 
