@@ -6,3 +6,4 @@ examples/out/
 docs/reference/api/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+RELEASE_PLAN.md
