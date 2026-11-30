@@ -1,11 +1,16 @@
 /**
- * The colours a generator may use.
+ * The colours a generator may use: `colours` (or `colors`), colour name → hex (#rrggbb), and the options of PaletteOptions.
+ * Designs store names, not hex values.
  */
-export type Palette = {
-    /**
-     * colour name → hex (#rrggbb). Designs store names, not hex values.
-     */
+export type Palette = PaletteOptions & ({
     colours: Record<string, string>;
+} | {
+    colors: Record<string, string>;
+});
+/**
+ * The parts of a Palette besides its colours.
+ */
+export type PaletteOptions = {
     /**
      * names of loud colours, limited by ColourRules.rhythm and ColourRules.maxLoudAccents
      */
@@ -78,17 +83,26 @@ export type ColourSlot = string | null;
  */
 export type Point = [Value<number>, Value<number>];
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  */
 export type NodeOptions = {
     when?: Value<boolean>;
     key?: string;
 };
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  */
-export type ShapeOptions = NodeOptions & {
+export type ColourOption = {
     colour?: Value<ColourSlot>;
+    color?: Value<ColourSlot>;
+};
+/**
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
+ */
+export type ShapeOptions = NodeOptions & ColourOption & {
     at?: Point;
     size?: Value<number>;
     stretch?: boolean;
@@ -98,10 +112,10 @@ export type ShapeOptions = NodeOptions & {
     strokeWidth?: Value<number>;
 };
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  */
-export type LineOptions = NodeOptions & {
-    colour?: Value<ColourSlot>;
+export type LineOptions = NodeOptions & ColourOption & {
     width?: Value<number>;
     cap?: "butt" | "round" | "square";
     dash?: Value<number>[];
@@ -112,7 +126,8 @@ export type LineOptions = NodeOptions & {
     mirror?: Value<"x" | "y">;
 };
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  */
 export type RepeatOptions = NodeOptions & {
     lattice?: Value<"row" | "square" | "rect" | "brick" | "hex" | "tri">;
@@ -126,7 +141,8 @@ export type RepeatOptions = NodeOptions & {
     clip?: boolean;
 };
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  */
 export type RowOptions = NodeOptions & {
     size?: Value<number>;
@@ -135,7 +151,8 @@ export type RowOptions = NodeOptions & {
     clip?: boolean;
 };
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  */
 export type ConcentricOptions = NodeOptions & {
     at?: Point;
@@ -145,27 +162,36 @@ export type ConcentricOptions = NodeOptions & {
     count?: Value<number>;
 };
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  */
-export type RaysOptions = NodeOptions & {
+export type RaysOptions = NodeOptions & ColourOption & {
     at?: Point;
     count: Value<number>;
     from?: Value<number>;
-    colour?: Value<ColourSlot>;
 };
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  */
-export type SubdivideOptions = NodeOptions & {
+export type RuleColourOption = {
+    ruleColour?: ColourSlot;
+    ruleColor?: ColourSlot;
+};
+/**
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
+ */
+export type SubdivideOptions = NodeOptions & RuleColourOption & {
     ratio?: Value<number>;
     depth: number;
     min?: number;
     stop?: Value<boolean>;
     rule?: number;
-    ruleColour?: ColourSlot;
 };
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  */
 export type RefOptions = NodeOptions & {
     depth: number;
@@ -173,6 +199,7 @@ export type RefOptions = NodeOptions & {
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
  */
 export type LayoutOptions = {
     anchor?: string;
@@ -180,59 +207,62 @@ export type LayoutOptions = {
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
  */
-export type SplitOptions = LayoutOptions & {
+export type SplitOptions = LayoutOptions & RuleColourOption & {
     rule?: Value<number | boolean>;
-    ruleColour?: ColourSlot;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
  */
 export type FillOptions = LayoutOptions & {
     strip?: boolean;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
  */
-export type EdgeOptions = LayoutOptions & {
+export type EdgeOptions = LayoutOptions & ColourOption & {
     side?: Value<"left" | "right" | "top" | "bottom">;
     thickness?: Value<number>;
-    colour?: Value<ColourSlot>;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
  */
-export type CutoutOptions = LayoutOptions & {
+export type CutoutOptions = LayoutOptions & ColourOption & {
     shape?: string;
     windowSlot?: string;
     at?: Point;
     size?: Value<number>;
     stroke?: Value<ColourSlot>;
     strokeWidth?: Value<number>;
-    colour?: Value<ColourSlot>;
     duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]];
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
  */
-export type PanelsOptions = LayoutOptions & {
+export type PanelsOptions = LayoutOptions & RuleColourOption & {
     slots: string[];
     count?: Record<number, number>;
     jitter?: Value<number>;
     rule?: Value<number | boolean>;
-    ruleColour?: ColourSlot;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
  */
 export type BorderOptions = LayoutOptions & {
     thickness?: Value<number>;
     slot: string;
-    join?: "mitre" | "butt" | "corner";
+    join?: Value<"mitre" | "miter" | "butt" | "corner">;
     corner?: ColourSlot | "pattern" | PatternNode;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
  */
 export type BoxOptions = LayoutOptions & {
     at: Point;
@@ -243,23 +273,23 @@ export type BoxOptions = LayoutOptions & {
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
  * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
+ * `light` defaults to `'base'`; `color` is accepted for `colour`, and `'center'` for `'centre'`.
  */
-export type TextOptions = LayoutOptions & {
+export type TextOptions = LayoutOptions & ColourOption & {
     field: string;
-    font?: string;
+    font?: Value<string>;
     size?: Value<number>;
-    colour?: Value<ColourSlot>;
     on?: Value<ColourSlot>;
     light?: Value<ColourSlot>;
-    align?: "left" | "centre" | "right";
-    valign?: "top" | "middle" | "bottom";
-    case?: "none" | "upper";
+    align?: Value<"left" | "centre" | "center" | "right">;
+    valign?: Value<"top" | "middle" | "bottom">;
+    case?: Value<"none" | "upper">;
     tracking?: Value<number>;
     leading?: Value<number>;
-    lines?: number;
-    fit?: "shrink" | "none";
+    lines?: Value<number>;
+    fit?: Value<"shrink" | "none">;
     pad?: Value<number>;
-    rotate?: 0 | 90 | 270;
+    rotate?: Value<0 | 90 | 270>;
 };
 /**
  * A shape as path commands in the unit box [-.5, .5]²: `['M', x, y]`, `['L', x, y]`, `['A', r, large, sweep, x, y]`, `['Z']`.
@@ -275,9 +305,12 @@ export type GeneratorConfig = {
      */
     layouts: Record<string, LayoutNode | Record<string, LayoutNode>>;
     /**
-     * the patterns designs may use: a list of built-in pattern names, or `{ name: true | pattern }`, where `true` chooses the built-in pattern of that name and a pattern node adds one of your own (default: every built-in pattern, leaving out open ones when there are no motifs). Open patterns such as "tiles" are filled from `motifs`. Every pattern given is a choice for every slot unless `slots` limits it.
+     * the patterns designs may use: a list of built-in pattern names, or `{ name: true | pattern | { pattern, choice } }`, where `true` chooses the built-in pattern of that name and a pattern node adds one of your own; `{ pattern, choice: false }` adds one that is drawn only through `ref` and is never chosen for a slot (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use accent slots beyond `accents`). Open patterns such as "tiles" are filled from `motifs`. Every pattern given is a choice for every slot unless `slots` limits it. Names of your own patterns use letters, digits, `_`, `-` and `.`.
      */
-    patterns?: string[] | Record<string, true | PatternNode>;
+    patterns?: string[] | Record<string, true | PatternNode | {
+        pattern: PatternNode;
+        choice: boolean;
+    }>;
     /**
      * shapes that fill open patterns' motif
      */
@@ -295,7 +328,7 @@ export type GeneratorConfig = {
      */
     slots?: Record<string, string[]>;
     /**
-     * additional shapes, by name
+     * additional shapes, by name (letters, digits, `_`, `-` and `.`)
      */
     userShapes?: Record<string, ShapeCommands>;
     /**
@@ -310,6 +343,10 @@ export type GeneratorConfig = {
      * give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
      */
     spread?: boolean;
+    /**
+     * layout name → [width, height], the size the CLI and other tools draw each layout at; not read by the generator
+     */
+    sizes?: Record<string, [number, number]>;
 };
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output.
@@ -426,9 +463,9 @@ export type Vocabulary = {
 };
 export type Generator = {
     /**
-     * designs for items in order; each design depends only on the items before it
+     * designs for items in order (an item may be given as its seed alone); each design depends only on the items before it
      */
-    compose: (items: Item[]) => Design[];
+    compose: (items: Array<Item | string | number>) => Design[];
     /**
      * render a design into a named layout
      */
@@ -462,4 +499,20 @@ export type Font = {
         commands: Array<[string, ...number[]]>;
         advance: number;
     };
+    /**
+     * the glyphs for one line of text in font units: each glyph's id and x position, and the line's advance
+     */
+    glyphRun: (text: string, options?: {
+        tracking?: number;
+    }) => {
+        glyphs: Array<{
+            id: number;
+            x: number;
+        }>;
+        advance: number;
+    };
+    /**
+     * one glyph's outline in font units, baseline at y = 0, y increasing downwards; empty for a space
+     */
+    glyphOutline: (id: number) => Array<[string, ...number[]]>;
 };

@@ -17,33 +17,33 @@ import { britishValue, textOptionProblem } from './validate.js';
  * @param {import('./types.js').SplitOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
-export const split = (axis, parts, opts = {}) => ({ type: 'split', axis, parts, ...opts });
+export function split(axis, parts, opts = {}) { return { type: 'split', axis, parts, ...opts }; }
 /**
  * fill the region with the design's pattern for a pattern slot; `{ strip: false }` turns off the strip rules for long thin regions
  * @param {string} slot
  * @param {import('./types.js').FillOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
-export const fill = (slot, opts = {}) => ({ type: 'fill', slot, ...opts });
+export function fill(slot, opts = {}) { return { type: 'fill', slot, ...opts }; }
 /**
  * fill the region with a colour slot
  * @param {import('./types.js').Value<import('./types.js').ColourSlot>} colour
  * @param {import('./types.js').LayoutOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
-export const solid = (colour, opts = {}) => ({ type: 'solid', colour, ...opts });
+export function solid(colour, opts = {}) { return { type: 'solid', colour, ...opts }; }
 /**
  * stack layout nodes over the same region
  * @param {...import('./types.js').LayoutNode} children
  * @returns {import('./types.js').LayoutNode}
  */
-export const over = (...children) => ({ type: 'over', children });
+export function over(...children) { return { type: 'over', children }; }
 /**
  * a stripe along one side: `{ side: 'left'|'right'|'top'|'bottom', thickness, colour, when }`; `thickness` is a fraction of the region's width or height
  * @param {import('./types.js').EdgeOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
-export const edge = (opts) => ({ type: 'edge', ...opts });
+export function edge(opts) { return { type: 'edge', ...opts }; }
 /**
  * a region outlined by a shape: `{ shape | windowSlot, at, size, stroke, strokeWidth, duotone }`, filled by a pattern slot or by content;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
@@ -53,25 +53,25 @@ export const edge = (opts) => ({ type: 'edge', ...opts });
  * @param {import('./types.js').LayoutNode} [child]
  * @returns {import('./types.js').LayoutNode}
  */
-export const cutout = (opts, child) => ({ type: 'cutout', ...opts, child });
+export function cutout(opts, child) { return { type: 'cutout', ...opts, child }; }
 /**
  * a run of panels along the longer side: `{ slots, count: { minWidth: n, … }, jitter, rule, ruleColour }`; `rule` in px (`true` = 6)
  * @param {import('./types.js').PanelsOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
-export const panels = (opts) => ({ type: 'panels', ...opts });
+export function panels(opts) { return { type: 'panels', ...opts }; }
 /**
  * strips round all four sides: `{ thickness, slot, join: 'mitre'|'butt'|'corner', corner }`, `thickness` in px — a larger border shows more of the same pattern
  * @param {import('./types.js').BorderOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
-export const border = (opts) => ({ type: 'border', ...opts });
+export function border(opts) { return { type: 'border', ...opts }; }
 /**
  * an empty region that only reports its box
  * @param {string} name
  * @returns {import('./types.js').LayoutNode}
  */
-export const anchor = (name) => ({ type: 'anchor', anchor: name });
+export function anchor(name) { return { type: 'anchor', anchor: name }; }
 /**
  * Text from `draw(…, { text: { [field]: '…' } })`, set in one of the generator's fonts and drawn as outlines:
  * `{ field, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
@@ -81,14 +81,14 @@ export const anchor = (name) => ({ type: 'anchor', anchor: name });
  * @param {import('./types.js').TextOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
-export const text = (opts) => ({ type: 'text', ...opts });
+export function text(opts) { return { type: 'text', ...opts }; }
 /**
  * A child region placed within this one, as fractions of its box: `{ at: [x, y], size: [w, h] }` (top-left corner and size)
  * @param {import('./types.js').BoxOptions} opts
  * @param {import('./types.js').LayoutNode} child
  * @returns {import('./types.js').LayoutNode}
  */
-export const box = (opts, child) => ({ type: 'box', ...opts, child });
+export function box(opts, child) { return { type: 'box', ...opts, child }; }
 
 // the longest text a field may hold: fitting re-lays the text many times, so very long text would be slow
 const MAX_TEXT = 2000;

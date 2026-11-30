@@ -1,9 +1,66 @@
+/**
+ * Values in turn by column: the first value for the first column, the second for the next, starting again after the
+ * last. A single line of things (a fan's rays, a band's stripes, a subdivision's blocks) is one row, each item its own
+ * column. In JSON, `{ value: 'cycle', by: 'column', values }`.
+ * @param {...any} values
+ * @returns {import('./types.js').ValueNode}
+ */
 export function cycle(...values: any[]): import("./types.js").ValueNode;
+/**
+ * Values in turn by another count: 'column' (in a single line of things, each ray, stripe or block in turn), 'row' a grid's row, 'checker' column plus row (alternating like a checkerboard), 'copy' each copy (a ring of
+ * concentric, a copy of a symmetry), 'depth' the level of subdivide or ref recursion, 'orientation' whether a triangle in a
+ * triangle grid points up (0) or down (1).
+ * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'} by
+ * @param {...any} values
+ * @returns {import('./types.js').ValueNode}
+ */
 export function cycleBy(by: "column" | "row" | "checker" | "copy" | "depth" | "orientation", ...values: any[]): import("./types.js").ValueNode;
+/**
+ * A seeded random choice per cell.
+ * @param {...any} values
+ * @returns {import('./types.js').ValueNode}
+ */
 export function pick(...values: any[]): import("./types.js").ValueNode;
+/**
+ * A seeded random number in [min, max) per cell.
+ * @param {number} min
+ * @param {number} max
+ * @returns {import('./types.js').ValueNode}
+ */
 export function range(min: number, max: number): import("./types.js").ValueNode;
+/**
+ * Progression: from + increment × the count named by `by` (see cycleBy; default 'column').
+ * @param {number | import('./types.js').ValueNode} from
+ * @param {number} increment
+ * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'} [by]
+ * @returns {import('./types.js').ValueNode}
+ */
 export function step(from: number | import("./types.js").ValueNode, increment: number, by?: "column" | "row" | "checker" | "copy" | "depth" | "orientation"): import("./types.js").ValueNode;
+/**
+ * True with the given probability, per cell.
+ * @param {number} probability
+ * @returns {import('./types.js').ValueNode}
+ */
 export function chance(probability: number): import("./types.js").ValueNode;
+/**
+ * Decided once per pattern rather than per cell; a key shares the decision between nodes.
+ * @param {any} value
+ * @param {string} [key]
+ * @returns {import('./types.js').ValueNode}
+ */
 export function once(value: any, key?: string): import("./types.js").ValueNode;
+/**
+ * A random value drawn once per lattice cell and key: every node in the same cell that uses the same key gets the same value
+ * (e.g. one corner shared by two ring systems). Outside any lattice, once per pattern.
+ * @param {any} value  a value node or plain value
+ * @param {string} key
+ * @returns {import('./types.js').ValueNode}
+ */
 export function shared(value: any, key: string): import("./types.js").ValueNode;
+/**
+ * A value the caller supplies at draw time (DrawOptions.params), or `otherwise` (itself a value) when it doesn't.
+ * @param {string} name
+ * @param {any} [otherwise]
+ * @returns {import('./types.js').ValueNode}
+ */
 export function param(name: string, otherwise?: any): import("./types.js").ValueNode;

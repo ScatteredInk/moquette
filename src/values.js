@@ -11,7 +11,7 @@ import { hash, rng } from './random.js';
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
-export const cycle = (...values) => ({ value: 'cycle', by: 'column', values });
+export function cycle(...values) { return { value: 'cycle', by: 'column', values }; }
 /**
  * Values in turn by another count: 'column' (in a single line of things, each ray, stripe or block in turn), 'row' a grid's row, 'checker' column plus row (alternating like a checkerboard), 'copy' each copy (a ring of
  * concentric, a copy of a symmetry), 'depth' the level of subdivide or ref recursion, 'orientation' whether a triangle in a
@@ -20,20 +20,20 @@ export const cycle = (...values) => ({ value: 'cycle', by: 'column', values });
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
-export const cycleBy = (by, ...values) => ({ value: 'cycle', by, values });
+export function cycleBy(by, ...values) { return { value: 'cycle', by, values }; }
 /**
  * A seeded random choice per cell.
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
-export const pick = (...values) => ({ value: 'pick', values });
+export function pick(...values) { return { value: 'pick', values }; }
 /**
  * A seeded random number in [min, max) per cell.
  * @param {number} min
  * @param {number} max
  * @returns {import('./types.js').ValueNode}
  */
-export const range = (min, max) => ({ value: 'range', min, max });
+export function range(min, max) { return { value: 'range', min, max }; }
 /**
  * Progression: from + increment × the count named by `by` (see cycleBy; default 'column').
  * @param {number | import('./types.js').ValueNode} from
@@ -41,20 +41,20 @@ export const range = (min, max) => ({ value: 'range', min, max });
  * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'} [by]
  * @returns {import('./types.js').ValueNode}
  */
-export const step = (from, increment, by = 'column') => ({ value: 'step', from, increment, by });
+export function step(from, increment, by = 'column') { return { value: 'step', from, increment, by }; }
 /**
  * True with the given probability, per cell.
  * @param {number} probability
  * @returns {import('./types.js').ValueNode}
  */
-export const chance = (probability) => ({ value: 'chance', probability });
+export function chance(probability) { return { value: 'chance', probability }; }
 /**
  * Decided once per pattern rather than per cell; a key shares the decision between nodes.
  * @param {any} value
  * @param {string} [key]
  * @returns {import('./types.js').ValueNode}
  */
-export const once = (value, key) => (key === undefined ? { value: 'once', of: value } : { value: 'once', of: value, key });
+export function once(value, key) { return key === undefined ? { value: 'once', of: value } : { value: 'once', of: value, key }; }
 /**
  * A random value drawn once per lattice cell and key: every node in the same cell that uses the same key gets the same value
  * (e.g. one corner shared by two ring systems). Outside any lattice, once per pattern.
@@ -62,14 +62,14 @@ export const once = (value, key) => (key === undefined ? { value: 'once', of: va
  * @param {string} key
  * @returns {import('./types.js').ValueNode}
  */
-export const shared = (value, key) => ({ value: 'shared', of: value, key });
+export function shared(value, key) { return { value: 'shared', of: value, key }; }
 /**
  * A value the caller supplies at draw time (DrawOptions.params), or `otherwise` (itself a value) when it doesn't.
  * @param {string} name
  * @param {any} [otherwise]
  * @returns {import('./types.js').ValueNode}
  */
-export const param = (name, otherwise) => (otherwise === undefined ? { value: 'param', name } : { value: 'param', name, otherwise });
+export function param(name, otherwise) { return otherwise === undefined ? { value: 'param', name } : { value: 'param', name, otherwise }; }
 
 // what cycle and step count by: the names in a config, and the counters the patterns keep (i along the repetition,
 // j the row, k the copy, d the depth, p the triangle's orientation)

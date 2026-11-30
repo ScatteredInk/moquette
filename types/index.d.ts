@@ -4,6 +4,7 @@ export { PATTERNS } from "./catalogue.js";
 export type GeneratorConfig = import("./types.js").GeneratorConfig;
 export type Generator = import("./types.js").Generator;
 export type Palette = import("./types.js").Palette;
+export type PaletteOptions = import("./types.js").PaletteOptions;
 export type ColourRules = import("./types.js").ColourRules;
 export type Design = import("./types.js").Design;
 export type Item = import("./types.js").Item;

@@ -17,6 +17,10 @@ export const PATTERN_SHAPES = {
 
 const triangleEdge = (a) => [[0, -a], [a * Math.sin(2 * Math.PI / 3), -a * Math.cos(2 * Math.PI / 3)]].map((p) => p.map((x) => Math.round(x * 1e6) / 1e6));
 
+/**
+ * The built-in patterns, by name. Read-only.
+ * @type {Readonly<Record<string, import('./types.js').PatternNode>>}
+ */
 export const PATTERNS = deepFreeze({
   /* starter set */
   bands: row({ of: 'along', size: range(.08, .34), overlap: true }, ground(ring4)),

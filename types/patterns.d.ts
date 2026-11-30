@@ -1,20 +1,92 @@
 /**
+ * fill the cell with a colour slot
+ * @param {import('./types.js').Value<import('./types.js').ColourSlot>} colour
+ * @returns {import('./types.js').PatternNode}
+ */
+export function ground(colour: import("./types.js").Value<import("./types.js").ColourSlot>): import("./types.js").PatternNode;
+/**
+ * one shape: `{ colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', stroke, strokeWidth }` — any of them can be a value;
+ * with `strokeWidth` (a fraction of the cell's shorter side) the shape is drawn as an outline in `stroke` (default: `colour`)
+ * @param {import('./types.js').Value<string>} kind
+ * @param {import('./types.js').ShapeOptions} [opts]
+ * @returns {import('./types.js').PatternNode}
+ */
+export function shape(kind: import("./types.js").Value<string>, opts?: import("./types.js").ShapeOptions): import("./types.js").PatternNode;
+/**
+ * a band of fixed width along an open path, points relative to the cell's centre in units of its shorter side;
+ * `{ colour, width, cap, dash, dashOffset }`, with `dash: [on, off, …]` in the units of `width`
+ * @param {Array<[number, number]>} points
+ * @param {import('./types.js').LineOptions} [opts]
+ * @returns {import('./types.js').PatternNode}
+ */
+export function line(points: Array<[number, number]>, opts?: import("./types.js").LineOptions): import("./types.js").PatternNode;
+/**
+ * draw nodes in z-order
+ * @param {...import('./types.js').PatternNode} children
+ * @returns {import('./types.js').PatternNode}
+ */
+export function layers(...children: import("./types.js").PatternNode[]): import("./types.js").PatternNode;
+/**
+ * lattice × symmetry: `{ lattice, across, cell, aspect, offset, bleed, symmetry }` or `{ group: 'p6m' }`;
+ * `cell` fixes the cell's width in page pixels, in place of `across`
+ * @param {import('./types.js').RepeatOptions} opts
+ * @param {import('./types.js').PatternNode} child
+ * @returns {import('./types.js').PatternNode}
+ */
+export function repeat(opts: import("./types.js").RepeatOptions, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
+/**
+ * cells along the longer side: `{ size, of: 'along' }`
+ * @param {import('./types.js').RowOptions} opts
+ * @param {import('./types.js').PatternNode} child
+ * @returns {import('./types.js').PatternNode}
+ */
+export function row(opts: import("./types.js").RowOptions, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
+/**
+ * nested copies, largest first: `{ at, from: number | 'cover', step | ratio, count }`
+ * @param {import('./types.js').ConcentricOptions} opts
+ * @param {import('./types.js').PatternNode} child
+ * @returns {import('./types.js').PatternNode}
+ */
+export function concentric(opts: import("./types.js").ConcentricOptions, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
+/**
+ * wedges from a point: `{ at, count, from, colour }`
+ * @param {import('./types.js').RaysOptions} opts
+ * @returns {import('./types.js').PatternNode}
+ */
+export function rays(opts: import("./types.js").RaysOptions): import("./types.js").PatternNode;
+/**
+ * rotate the frame, growing it to cover the cell
+ * @param {import('./types.js').Value<number>} angle
+ * @param {import('./types.js').PatternNode} child
+ * @returns {import('./types.js').PatternNode}
+ */
+export function turn(angle: import("./types.js").Value<number>, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
+/**
+ * shear the frame along the longer side, growing it to cover the cell
+ * @param {import('./types.js').Value<number>} angle
+ * @param {import('./types.js').PatternNode} child
+ * @returns {import('./types.js').PatternNode}
+ */
+export function skew(angle: import("./types.js").Value<number>, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
+/**
+ * split in two across the longer side and recurse: `{ ratio, depth, min, stop, rule, ruleColour }`
+ * @param {import('./types.js').SubdivideOptions} opts
+ * @param {import('./types.js').PatternNode} child
+ * @returns {import('./types.js').PatternNode}
+ */
+export function subdivide(opts: import("./types.js").SubdivideOptions, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
+/**
+ * draw a named pattern here (recursion when it names itself): `{ depth, else }`
+ * @param {string} name
+ * @param {import('./types.js').RefOptions} opts
+ * @returns {import('./types.js').PatternNode}
+ */
+export function ref(name: string, opts: import("./types.js").RefOptions): import("./types.js").PatternNode;
+/**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip }`
  */
 export function paint(pattern: any, cell: any, opts: any): string;
-export function ground(colour: import("./types.js").Value<import("./types.js").ColourSlot>): import("./types.js").PatternNode;
-export function shape(kind: import("./types.js").Value<string>, opts?: import("./types.js").ShapeOptions): import("./types.js").PatternNode;
-export function line(points: Array<[number, number]>, opts?: import("./types.js").LineOptions): import("./types.js").PatternNode;
-export function layers(...children: import("./types.js").PatternNode[]): import("./types.js").PatternNode;
-export function repeat(opts: import("./types.js").RepeatOptions, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
-export function row(opts: import("./types.js").RowOptions, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
-export function concentric(opts: import("./types.js").ConcentricOptions, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
-export function rays(opts: import("./types.js").RaysOptions): import("./types.js").PatternNode;
-export function turn(angle: import("./types.js").Value<number>, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
-export function skew(angle: import("./types.js").Value<number>, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
-export function subdivide(opts: import("./types.js").SubdivideOptions, child: import("./types.js").PatternNode): import("./types.js").PatternNode;
-export function ref(name: string, opts: import("./types.js").RefOptions): import("./types.js").PatternNode;
 export namespace WALLPAPER {
     let p4m: string[];
     let p4: string[];

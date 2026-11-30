@@ -1,11 +1,80 @@
+/**
+ * cut the region along x or y; parts are [size, child], size a fraction (or value) of the length, '*' for the rest;
+ * `{ rule, ruleColour }` draws a line of that width in px (`true` = 4) on each cut, in `ruleColour` (default `ink`)
+ * @param {'x' | 'y'} axis
+ * @param {Array<[import('./types.js').Value<number> | '*', import('./types.js').LayoutNode]>} parts
+ * @param {import('./types.js').SplitOptions} [opts]
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function split(axis: "x" | "y", parts: Array<[import("./types.js").Value<number> | "*", import("./types.js").LayoutNode]>, opts?: import("./types.js").SplitOptions): import("./types.js").LayoutNode;
+/**
+ * fill the region with the design's pattern for a pattern slot; `{ strip: false }` turns off the strip rules for long thin regions
+ * @param {string} slot
+ * @param {import('./types.js').FillOptions} [opts]
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function fill(slot: string, opts?: import("./types.js").FillOptions): import("./types.js").LayoutNode;
+/**
+ * fill the region with a colour slot
+ * @param {import('./types.js').Value<import('./types.js').ColourSlot>} colour
+ * @param {import('./types.js').LayoutOptions} [opts]
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function solid(colour: import("./types.js").Value<import("./types.js").ColourSlot>, opts?: import("./types.js").LayoutOptions): import("./types.js").LayoutNode;
+/**
+ * stack layout nodes over the same region
+ * @param {...import('./types.js').LayoutNode} children
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function over(...children: import("./types.js").LayoutNode[]): import("./types.js").LayoutNode;
+/**
+ * a stripe along one side: `{ side: 'left'|'right'|'top'|'bottom', thickness, colour, when }`; `thickness` is a fraction of the region's width or height
+ * @param {import('./types.js').EdgeOptions} opts
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function edge(opts: import("./types.js").EdgeOptions): import("./types.js").LayoutNode;
+/**
+ * a region outlined by a shape: `{ shape | windowSlot, at, size, stroke, strokeWidth, duotone }`, filled by a pattern slot or by content;
+ * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
+ * `duotone: [dark, light]` (two colour slots) recolours content images from the dark colour to the light one;
+ * one end may be a list of slots, of which the first standing off the other end is used
+ * @param {import('./types.js').CutoutOptions} opts
+ * @param {import('./types.js').LayoutNode} [child]
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function cutout(opts: import("./types.js").CutoutOptions, child?: import("./types.js").LayoutNode): import("./types.js").LayoutNode;
+/**
+ * a run of panels along the longer side: `{ slots, count: { minWidth: n, … }, jitter, rule, ruleColour }`; `rule` in px (`true` = 6)
+ * @param {import('./types.js').PanelsOptions} opts
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function panels(opts: import("./types.js").PanelsOptions): import("./types.js").LayoutNode;
+/**
+ * strips round all four sides: `{ thickness, slot, join: 'mitre'|'butt'|'corner', corner }`, `thickness` in px — a larger border shows more of the same pattern
+ * @param {import('./types.js').BorderOptions} opts
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function border(opts: import("./types.js").BorderOptions): import("./types.js").LayoutNode;
+/**
+ * an empty region that only reports its box
+ * @param {string} name
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function anchor(name: string): import("./types.js").LayoutNode;
+/**
+ * Text from `draw(…, { text: { [field]: '…' } })`, set in one of the generator's fonts and drawn as outlines:
+ * `{ field, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
+ * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
+ * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
+ * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
+ * @param {import('./types.js').TextOptions} opts
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function text(opts: import("./types.js").TextOptions): import("./types.js").LayoutNode;
+/**
+ * A child region placed within this one, as fractions of its box: `{ at: [x, y], size: [w, h] }` (top-left corner and size)
+ * @param {import('./types.js').BoxOptions} opts
+ * @param {import('./types.js').LayoutNode} child
+ * @returns {import('./types.js').LayoutNode}
+ */
 export function box(opts: import("./types.js").BoxOptions, child: import("./types.js").LayoutNode): import("./types.js").LayoutNode;

@@ -2,9 +2,14 @@
 // declarations (npm run types) and the API reference.
 
 /**
- * The colours a generator may use.
- * @typedef {object} Palette
- * @property {Record<string, string>} colours  colour name → hex (#rrggbb). Designs store names, not hex values.
+ * The colours a generator may use: `colours` (or `colors`), colour name → hex (#rrggbb), and the options of PaletteOptions.
+ * Designs store names, not hex values.
+ * @typedef {PaletteOptions & ({ colours: Record<string, string> } | { colors: Record<string, string> })} Palette
+ */
+
+/**
+ * The parts of a Palette besides its colours.
+ * @typedef {object} PaletteOptions
  * @property {string[]} [loud]  names of loud colours, limited by ColourRules.rhythm and ColourRules.maxLoudAccents
  * @property {string} [ink]  hex colour for rules and outlines (default #000000)
  * @property {Record<string, string>} [fixed]  name → hex: colours of the look itself (e.g. vinyl black, paper white), usable as
@@ -47,27 +52,31 @@
 /** a point as fractions of the cell or region @typedef {[Value<number>, Value<number>]} Point */
 
 /**
- * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
+ * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
  * @typedef {{ when?: Value<boolean>, key?: string }} NodeOptions
- * @typedef {NodeOptions & { colour?: Value<ColourSlot>, at?: Point, size?: Value<number>, stretch?: boolean, rotate?: Value<number>, mirror?: Value<'x' | 'y'>, stroke?: Value<ColourSlot>, strokeWidth?: Value<number> }} ShapeOptions
- * @typedef {NodeOptions & { colour?: Value<ColourSlot>, width?: Value<number>, cap?: 'butt' | 'round' | 'square', dash?: Value<number>[], dashOffset?: Value<number>, at?: Point, size?: Value<number>, rotate?: Value<number>, mirror?: Value<'x' | 'y'> }} LineOptions
+ * @typedef {{ colour?: Value<ColourSlot>, color?: Value<ColourSlot> }} ColourOption
+ * @typedef {NodeOptions & ColourOption & { at?: Point, size?: Value<number>, stretch?: boolean, rotate?: Value<number>, mirror?: Value<'x' | 'y'>, stroke?: Value<ColourSlot>, strokeWidth?: Value<number> }} ShapeOptions
+ * @typedef {NodeOptions & ColourOption & { width?: Value<number>, cap?: 'butt' | 'round' | 'square', dash?: Value<number>[], dashOffset?: Value<number>, at?: Point, size?: Value<number>, rotate?: Value<number>, mirror?: Value<'x' | 'y'> }} LineOptions
  * @typedef {NodeOptions & { lattice?: Value<'row' | 'square' | 'rect' | 'brick' | 'hex' | 'tri'>, across?: Value<number>, cell?: Value<number>, aspect?: Value<number>, offset?: Value<number>, bleed?: number, symmetry?: Value<string>, group?: 'p4m' | 'p4' | 'p6m' | 'p6' | 'p3m1' | 'p3', clip?: boolean }} RepeatOptions
  * @typedef {NodeOptions & { size?: Value<number>, of?: 'along', overlap?: boolean, clip?: boolean }} RowOptions
  * @typedef {NodeOptions & { at?: Point, from?: Value<number> | 'cover', step?: Value<number>, ratio?: Value<number>, count?: Value<number> }} ConcentricOptions
- * @typedef {NodeOptions & { at?: Point, count: Value<number>, from?: Value<number>, colour?: Value<ColourSlot> }} RaysOptions
- * @typedef {NodeOptions & { ratio?: Value<number>, depth: number, min?: number, stop?: Value<boolean>, rule?: number, ruleColour?: ColourSlot }} SubdivideOptions
+ * @typedef {NodeOptions & ColourOption & { at?: Point, count: Value<number>, from?: Value<number> }} RaysOptions
+ * @typedef {{ ruleColour?: ColourSlot, ruleColor?: ColourSlot }} RuleColourOption
+ * @typedef {NodeOptions & RuleColourOption & { ratio?: Value<number>, depth: number, min?: number, stop?: Value<boolean>, rule?: number }} SubdivideOptions
  * @typedef {NodeOptions & { depth: number, else?: PatternNode }} RefOptions
  */
 
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
  * @typedef {{ anchor?: string, when?: Value<boolean> }} LayoutOptions
- * @typedef {LayoutOptions & { rule?: Value<number | boolean>, ruleColour?: ColourSlot }} SplitOptions
+ * @typedef {LayoutOptions & RuleColourOption & { rule?: Value<number | boolean> }} SplitOptions
  * @typedef {LayoutOptions & { strip?: boolean }} FillOptions
- * @typedef {LayoutOptions & { side?: Value<'left' | 'right' | 'top' | 'bottom'>, thickness?: Value<number>, colour?: Value<ColourSlot> }} EdgeOptions
- * @typedef {LayoutOptions & { shape?: string, windowSlot?: string, at?: Point, size?: Value<number>, stroke?: Value<ColourSlot>, strokeWidth?: Value<number>, colour?: Value<ColourSlot>, duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]] }} CutoutOptions
- * @typedef {LayoutOptions & { slots: string[], count?: Record<number, number>, jitter?: Value<number>, rule?: Value<number | boolean>, ruleColour?: ColourSlot }} PanelsOptions
- * @typedef {LayoutOptions & { thickness?: Value<number>, slot: string, join?: 'mitre' | 'butt' | 'corner', corner?: ColourSlot | 'pattern' | PatternNode }} BorderOptions
+ * @typedef {LayoutOptions & ColourOption & { side?: Value<'left' | 'right' | 'top' | 'bottom'>, thickness?: Value<number> }} EdgeOptions
+ * @typedef {LayoutOptions & ColourOption & { shape?: string, windowSlot?: string, at?: Point, size?: Value<number>, stroke?: Value<ColourSlot>, strokeWidth?: Value<number>, duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]] }} CutoutOptions
+ * @typedef {LayoutOptions & RuleColourOption & { slots: string[], count?: Record<number, number>, jitter?: Value<number>, rule?: Value<number | boolean> }} PanelsOptions
+ * @typedef {LayoutOptions & { thickness?: Value<number>, slot: string, join?: Value<'mitre' | 'miter' | 'butt' | 'corner'>, corner?: ColourSlot | 'pattern' | PatternNode }} BorderOptions
  * @typedef {LayoutOptions & { at: Point, size: Point }} BoxOptions
  */
 
@@ -76,7 +85,8 @@
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
  * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
- * @typedef {LayoutOptions & { field: string, font?: string, size?: Value<number>, colour?: Value<ColourSlot>, on?: Value<ColourSlot>, light?: Value<ColourSlot>, align?: 'left' | 'centre' | 'right', valign?: 'top' | 'middle' | 'bottom', case?: 'none' | 'upper', tracking?: Value<number>, leading?: Value<number>, lines?: number, fit?: 'shrink' | 'none', pad?: Value<number>, rotate?: 0 | 90 | 270 }} TextOptions
+ * `light` defaults to `'base'`; `color` is accepted for `colour`, and `'center'` for `'centre'`.
+ * @typedef {LayoutOptions & ColourOption & { field: string, font?: Value<string>, size?: Value<number>, on?: Value<ColourSlot>, light?: Value<ColourSlot>, align?: Value<'left' | 'centre' | 'center' | 'right'>, valign?: Value<'top' | 'middle' | 'bottom'>, case?: Value<'none' | 'upper'>, tracking?: Value<number>, leading?: Value<number>, lines?: Value<number>, fit?: Value<'shrink' | 'none'>, pad?: Value<number>, rotate?: Value<0 | 90 | 270> }} TextOptions
  */
 
 /**
@@ -89,15 +99,16 @@
  * @typedef {object} GeneratorConfig
  * @property {Palette} palette
  * @property {Record<string, LayoutNode | Record<string, LayoutNode>>} layouts  layout name → layout, or → { alternative: layout } for a choice the design records
- * @property {string[] | Record<string, true | PatternNode>} [patterns]  the patterns designs may use: a list of built-in pattern names, or `{ name: true | pattern }`, where `true` chooses the built-in pattern of that name and a pattern node adds one of your own (default: every built-in pattern, leaving out open ones when there are no motifs). Open patterns such as "tiles" are filled from `motifs`. Every pattern given is a choice for every slot unless `slots` limits it.
+ * @property {string[] | Record<string, true | PatternNode | { pattern: PatternNode, choice: boolean }>} [patterns]  the patterns designs may use: a list of built-in pattern names, or `{ name: true | pattern | { pattern, choice } }`, where `true` chooses the built-in pattern of that name and a pattern node adds one of your own; `{ pattern, choice: false }` adds one that is drawn only through `ref` and is never chosen for a slot (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use accent slots beyond `accents`). Open patterns such as "tiles" are filled from `motifs`. Every pattern given is a choice for every slot unless `slots` limits it. Names of your own patterns use letters, digits, `_`, `-` and `.`.
  * @property {string[]} [motifs]  shapes that fill open patterns' motif
  * @property {string[]} [windows]  shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens)
  * @property {Record<string, Font>} [fonts]  fonts for `text` layout nodes, by name, loaded with loadFont
  * @property {Record<string, string[]>} [slots]  limit a pattern slot to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
- * @property {Record<string, ShapeCommands>} [userShapes]  additional shapes, by name
+ * @property {Record<string, ShapeCommands>} [userShapes]  additional shapes, by name (letters, digits, `_`, `-` and `.`)
  * @property {number} [accents]  accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
+ * @property {Record<string, [number, number]>} [sizes]  layout name → [width, height], the size the CLI and other tools draw each layout at; not read by the generator
  */
 
 /**
@@ -158,7 +169,7 @@
 
 /**
  * @typedef {object} Generator
- * @property {(items: Item[]) => Design[]} compose  designs for items in order; each design depends only on the items before it
+ * @property {(items: Array<Item | string | number>) => Design[]} compose  designs for items in order (an item may be given as its seed alone); each design depends only on the items before it
  * @property {(design: Design, layout: string, width: number, height: number, options?: DrawOptions) => DrawResult} draw  render a design into a named layout
  * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, or if its base is also one of its accents
  * @property {(name: string) => string} hex  a palette colour's hex value
@@ -175,6 +186,8 @@
  * @property {number} descender
  * @property {number} capHeight
  * @property {(text: string, size: number, options?: { tracking?: number }) => { commands: Array<[string, ...number[]]>, advance: number }} layout  outlines for one line of text, baseline at y = 0
+ * @property {(text: string, options?: { tracking?: number }) => { glyphs: Array<{ id: number, x: number }>, advance: number }} glyphRun  the glyphs for one line of text in font units: each glyph's id and x position, and the line's advance
+ * @property {(id: number) => Array<[string, ...number[]]>} glyphOutline  one glyph's outline in font units, baseline at y = 0, y increasing downwards; empty for a space
  */
 
 export {};
