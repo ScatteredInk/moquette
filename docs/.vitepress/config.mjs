@@ -38,8 +38,8 @@ export default defineConfig({
       { text: 'Examples', items: [
         { text: 'Records', link: '/examples/records' },
         { text: 'Books', link: '/examples/books' },
-        { text: 'Packaging', link: '/examples/packaging' },
         { text: 'Social cards', link: '/examples/social' },
+        { text: 'Concerts', link: '/examples/concerts' },
         { text: 'More examples', link: '/examples/more' },
       ] },
       { text: 'More', items: [

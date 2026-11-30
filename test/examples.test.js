@@ -6,12 +6,15 @@ import { createGenerator, loadFont } from '../src/index.js';
 // the use-case examples: each config draws every one of its layouts, with text, for a run of items
 const load = (name) => {
   const config = JSON.parse(readFileSync(new URL(`../examples/${name}.json`, import.meta.url), 'utf8'));
-  for (const [k, path] of Object.entries(config.fonts || {})) config.fonts[k] = loadFont(readFileSync(new URL(`../examples/${path}`, import.meta.url)));
+  // a font is a path, or { path, variation } for an instance of a variable font
+  for (const [k, f] of Object.entries(config.fonts || {})) {
+    config.fonts[k] = loadFont(readFileSync(new URL(`../examples/${typeof f === 'string' ? f : f.path}`, import.meta.url)), typeof f === 'string' ? {} : { variation: f.variation });
+  }
   return config;
 };
 const TEXT = { title: 'Brother, Can You Spare a Groove', artist: 'Lorraine & the Loose Ends', author: 'Ruth Okafor', site: 'field notes' };
 
-for (const name of ['label', 'press', 'social', 'indigo', 'geometric']) {
+for (const name of ['label', 'press', 'social', 'concerts', 'indigo', 'geometric']) {
   test(`examples/${name}.json draws every layout`, () => {
     const config = load(name), gen = createGenerator(config);
     for (const design of gen.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `${name}-${i}` })))) {

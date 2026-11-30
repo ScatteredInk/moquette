@@ -5,7 +5,7 @@ layout: home
 <script setup>
 import { ref } from 'vue'
 import { data } from './index.data.js'
-const tabs = [['records', 'Records'], ['books', 'Books'], ['packaging', 'Packaging'], ['socials', 'Socials']]
+const tabs = [['records', 'Records'], ['books', 'Books'], ['socials', 'Socials'], ['concerts', 'Concerts']]
 const tab = ref('records')
 </script>
 
@@ -17,7 +17,7 @@ const tab = ref('records')
   <p class="tagline">One look. Endless patterns. For whatever you make.</p>
 </header>
 
-<p class="lede">Use moquette when things need to look consistently good. Define your look and layouts, then generate designs that belong together, from <button class="lw" :class="{ on: tab === 'records' }" @click="tab = 'records'">records</button> and <button class="lw" :class="{ on: tab === 'books' }" @click="tab = 'books'">books</button> to <button class="lw" :class="{ on: tab === 'socials' }" @click="tab = 'socials'">social shares</button>, <button class="lw" :class="{ on: tab === 'packaging' }" @click="tab = 'packaging'">packaging</button> and event posters.</p>
+<p class="lede">Use moquette when things need to look consistently good. Define your look and layouts, then generate designs that belong together, from <button class="lw" :class="{ on: tab === 'records' }" @click="tab = 'records'">records</button> and <button class="lw" :class="{ on: tab === 'books' }" @click="tab = 'books'">books</button> to <button class="lw" :class="{ on: tab === 'socials' }" @click="tab = 'socials'">social shares</button> and <button class="lw" :class="{ on: tab === 'concerts' }" @click="tab = 'concerts'">event posters</button>.</p>
 
 <div class="showcase">
   <div class="index" role="tablist">
@@ -39,16 +39,18 @@ const tab = ref('records')
       </figure>
     </div>
   </div>
-  <div v-show="tab === 'packaging'" id="panel-packaging" role="tabpanel" aria-labelledby="tab-packaging" class="panel">
-    <div class="cartons">
-      <figure v-for="c in data.packs" :key="c.title" class="carton" tabindex="0" :aria-label="c.label" v-html="c.html"></figure>
-    </div>
-  </div>
   <div v-show="tab === 'socials'" id="panel-socials" role="tabpanel" aria-labelledby="tab-socials" class="panel">
     <div class="profile"><div class="avatar" v-html="data.siteMark"></div><div class="who"><b>Problems</b><span>@problemsmag</span></div></div>
     <div class="posts">
       <figure v-for="p in data.posts" :key="p.title" class="post" tabindex="0" :aria-label="p.title">
         <div class="fmt story" v-html="p.story"></div><div class="fmt square" v-html="p.square"></div><div class="fmt banner" v-html="p.banner"></div><div class="fmt card" v-html="p.card"></div>
+      </figure>
+    </div>
+  </div>
+  <div v-show="tab === 'concerts'" id="panel-concerts" role="tabpanel" aria-labelledby="tab-concerts" class="panel">
+    <div class="wf-season">
+      <figure v-for="c in data.concerts" :key="c.title" class="wf-concert" tabindex="0" :aria-label="c.title">
+        <div class="wf-cs"><div class="wf-pc wf-hand" v-html="c.handout"></div><div class="wf-pc wf-tick" v-html="c.ticket"></div><div class="wf-pc wf-post" v-html="c.poster"></div></div>
       </figure>
     </div>
   </div>
@@ -59,7 +61,7 @@ const tab = ref('records')
 
 moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items.
 
-- **Every item gets its own design.** Each record, book, carton or post gets its own combination of colours and patterns, chosen so that neighbouring items design different from each other.
+- **Every item gets its own design.** Each record, book, post or concert gets its own combination of colours and patterns, chosen so that neighbouring items design different from each other.
 - **The design matches everywhere it appears.** The same item looks like itself as a sleeve, a record label, a card, a badge or a 16-pixel favicon.
 - **The style is yours.** You supply the palette and the fonts, choose which patterns and shapes may be used, and lay out each surface.
 - **Designs don't change once made.** An item's design is a small saved record. It redraws exactly the same every time, and adding new items never changes old ones. A design you like can be pinned, and any part of it overridden.

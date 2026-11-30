@@ -1,7 +1,7 @@
 // The home page: the wordmark, the four use cases, and one item followed from its saved design to several layouts.
 import { lib, fluid, loadExample } from './.vitepress/render.js';
 import { wordmark } from './.vitepress/wordmark.js';
-import { records, books, packs, posts, mark as siteMark } from './.vitepress/cases.js';
+import { records, books, posts, mark as siteMark, concerts } from './.vitepress/cases.js';
 
 export default {
   load() {
@@ -11,6 +11,6 @@ export default {
       .map(([layout, width]) => { const [w, h] = indigo.sizes[layout]; return { layout, width, svg: fluid(gen.draw(design, layout, w, h, { id: `one-${layout}` }).svg) }; });
     const divider = fluid(gen.draw(design, 'divider', 800, 18, { id: 'one-divider' }).svg);
     const record = ['base', 'accents', 'patterns', 'shapes', 'variant'].map((k) => `${k}: ${k === 'accents' ? `[${design[k].join(', ')}]` : typeof design[k] === 'object' ? `{ ${Object.entries(design[k]).map(([a, b]) => `${a}: ${b}`).join(', ')} }` : design[k]}`).join('\n');
-    return { mark: wordmark({ id: 'hero' }), records: records(), books: books(), packs: packs(), posts: posts(), siteMark: siteMark(), one, divider, record };
+    return { mark: wordmark({ id: 'hero' }), records: records(), books: books(), posts: posts(), concerts: concerts(['poster', 'handout', 'ticket']), siteMark: siteMark(), one, divider, record };
   },
 };

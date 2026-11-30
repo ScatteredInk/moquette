@@ -2,7 +2,7 @@
 
 One look. Endless patterns. For whatever you make.
 
-moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items: records, books, packaging, link cards, posts. You define your **look** once, as a generator: a palette, fonts, and a selection of shapes, patterns and layouts. `compose` gives each item a **design**: a record of colour and pattern choices. `draw` renders a design into a named layout at a given size, so the same item looks like itself as a sleeve, a cover, a carton or a 16-pixel favicon. The same design, layout and size produce the same SVG, byte for byte; this is tested in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit (see [Designs and determinism](https://scatteredink.github.io/moquette/guide/designs)).
+moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items: records, books, link cards, posts, event posters. You define your **look** once, as a generator: a palette, fonts, and a selection of shapes, patterns and layouts. `compose` gives each item a **design**: a record of colour and pattern choices. `draw` renders a design into a named layout at a given size, so the same item looks like itself as a sleeve, a cover, a ticket or a 16-pixel favicon. The same design, layout and size produce the same SVG, byte for byte; this is tested in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit (see [Designs and determinism](https://scatteredink.github.io/moquette/guide/designs)).
 
 Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/moquette/) (source in `docs/`).
 
@@ -85,11 +85,11 @@ Complete configs in `examples/`, each with its own palette, fonts and recipes:
 |---|---|
 | `label.json` | a series of rare groove records: sleeve and disc |
 | `press.json` | a press publishing books about networks and systems: two-ink moiré covers and spines |
-| `packaging.json` | a tea blender's cartons: every face of the box, which unfolds into its net |
 | `social.json` | a bouldering magazine's posts in several formats, with duotone photos |
+| `concerts.json` | a concert hall's season: poster, programme handout, ticket, tile and screen for each concert, with duotone photos |
 | `indigo.json`, `geometric.json` | two generators sharing the same layouts |
 
-`node examples/make-configs.mjs` rebuilds `label.json`, `press.json`, `packaging.json` and `social.json` from source. The fonts in `examples/fonts/` are under the SIL Open Font License.
+`node examples/make-configs.mjs` rebuilds `label.json`, `press.json`, `social.json` and `concerts.json` from source. The fonts in `examples/fonts/` are under the SIL Open Font License.
 
 ## Terms
 

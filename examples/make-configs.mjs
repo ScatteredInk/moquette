@@ -1,6 +1,6 @@
-// Builds examples/label.json, press.json, packaging.json and social.json with the constructors and writes them as plain data: node examples/make-configs.mjs
-import { writeFileSync } from 'node:fs';
-import { split, fill, solid, over, cutout, box, text, border, layers, ground, concentric, shape, line, repeat, row, rays, turn, ref, anchor, subdivide, cycle, cycleBy, pick, range, chance, once, param } from '../src/index.js';
+// Builds examples/label.json, press.json, social.json and concerts.json with the constructors and writes them as plain data: node examples/make-configs.mjs
+import { readFileSync, writeFileSync } from 'node:fs';
+import { split, fill, solid, over, cutout, box, text, border, layers, ground, concentric, shape, line, repeat, row, rays, turn, ref, anchor, subdivide, cycle, cycleBy, pick, range, chance, once, param, loadFont } from '../src/index.js';
 import { compact } from '../cli/json.js';
 const out = (name, config) => writeFileSync(new URL(`./${name}.json`, import.meta.url), compact(JSON.parse(JSON.stringify(config))) + '\n');
 
@@ -197,100 +197,158 @@ const social = (() => {
   };
 })();
 out('social', social);
-// tea cartons for a blender: one design per tea, drawn into every face and flap of a reverse tuck end carton.
-// Every pattern sits on a lattice with a 12 px cell. Every face edge is a multiple of four cells and every pattern repeats
-// every two or four cells, so a pattern runs on unbroken across the folds.
-const packaging = (() => {
-  const W = 240, H = 384, D = 144, TUCK = 48, DUST = 48, GLUE = 48, CELL = 12;
-  const BAND = [192, 336];   // the paper band round the four walls, in px from the top
-  // the mark: a sun on a horizon, with its reflection
-  const mark = [
-    ['M', -.4, .06], ['A', .4, 0, 1, .4, .06], ['Z'],
-    ['M', -.5, .17], ['L', .5, .17], ['L', .5, .23], ['L', -.5, .23], ['Z'],
-    ['M', -.28, .33], ['L', .28, .33], ['L', .28, .39], ['L', -.28, .39], ['Z'],
-  ];
-  const leaf = [['M', 0, -.5], ['A', .8, 0, 1, 0, .5], ['A', .8, 0, 1, 0, -.5], ['Z']];
-  // lattices: square cells; columns one cell wide and 64 tall; rows one cell deep and 64 wide (for lines the length of a face)
-  const grid = (kid) => layers(ground('base'), repeat({ lattice: 'square', cell: CELL }, kid));
-  const cols = (...kids) => repeat({ lattice: 'rect', cell: CELL, aspect: 64 }, layers(...kids));
-  const rows = (...kids) => repeat({ lattice: 'rect', cell: 64 * CELL, aspect: 1 / 64 }, layers(...kids));
-  const v = (x, width, opts = {}) => line([[x, -32], [x, 32]], { colour: 'a', width, ...opts });
-  const h = (y, width, opts = {}) => line([[-32, y], [32, y]], { colour: 'a', width, ...opts });
-  const ln = (points, width, opts = {}) => line(points, { colour: 'a', width, ...opts });
-  const every = (by, n) => cycleBy(by, true, ...Array(n - 1).fill(false));
-  const stitch = { dash: [.44, .56], dashOffset: .72 };   // dashes centred on each cell's edge
-  // a text region in px of a fw × fh face; the region's top is the cap top of the first line
-  const T = (fw, fh) => (field, x, y, w, cap, opts = {}) => {
-    const lines = opts.lines ?? 1, lead = opts.leading ?? 1.25, ht = cap * (1 + (lines - 1) * lead * 1.42) + 1;
-    return box({ at: [x / fw, y / fh], size: [w / fw, ht / fh] }, text({ field, font: 'albert', size: cap / ht, leading: lead, colour: 'ink', ...opts, lines }));
+// a concert hall's season: one design per concert, drawn as a poster, a programme handout, a ticket, a listing tile and a foyer
+// screen. Each concert is printed in one ink on one tinted stock; the patterns are constructions from musical notation, on a
+// stave unit of 7 px, and every region of pattern is a whole number of staves deep
+const concerts = (() => {
+  const FONTS = {
+    light: { path: 'fonts/HankenGrotesk.ttf', variation: { wght: 300 } },
+    sans: { path: 'fonts/HankenGrotesk.ttf', variation: { wght: 500 } },
+    serif: { path: 'fonts/Newsreader.ttf', variation: { wght: 400, opsz: 14 } },
+    italic: { path: 'fonts/Newsreader-Italic.ttf', variation: { wght: 400, opsz: 14 } },
   };
-  const at = (fw, fh) => (x, y, w, ht, kid) => box({ at: [x / fw, y / fh], size: [w / fw, ht / fh] }, kid);
-  const band = (fw, fh, ...kids) => over(at(fw, fh)(0, BAND[0], fw, BAND[1] - BAND[0], solid('paper')), ...kids);
-  const f = T(W, H), fa = at(W, H), s = T(D, H), l = T(W, D), la = at(W, D);
-  const flap = fill('primary', { strip: false });
+  // font size per px of cap height, for each font: text boxes are sized from their first line's cap height
+  const em = Object.fromEntries(Object.entries(FONTS).map(([k, f]) => {
+    const font = loadFont(readFileSync(new URL(f.path, import.meta.url)), { variation: f.variation });
+    return [k, font.unitsPerEm / font.capHeight];
+  }));
+  const T_ = true, F_ = false, LONG = 3200;   // a row cell wider than any surface, so its lines run edge to edge
+  const U = 7, STAFF = 9 * U;                // the stave's line spacing; a stave and its space, 9U deep
+  const round = (v) => Math.round(v * 1000) / 1000;
+  // a line across a row h px deep (y in units of h from its centre), and down a column w px wide; widths in px
+  const hl = (h, y, px) => line([[-LONG / 2 / h, y], [LONG / 2 / h, y]], { colour: 'base', width: px / h });
+  const vl = (w, x, px) => line([[x, -LONG / 2 / w], [x, LONG / 2 / w]], { colour: 'base', width: px / w });
+  // a stave: five hairlines U apart, centred in a cell STAFF deep, so a region STAFF deep holds exactly one
+  const staves = repeat({ lattice: 'rect', cell: LONG, aspect: STAFF / LONG },
+    layers(...[-2, -1, 0, 1, 2].map((k) => line([[-LONG / 2 / STAFF, k * U / STAFF], [LONG / 2 / STAFF, k * U / STAFF]], { colour: 'base', width: 1 / STAFF }))));
+  // a string's n-th standing wave: one sine envelope (sign ±1) over a cell W wide and H deep, in units of H
+  const W_MODE = 36 * U, H_MODE = 4.5 * U, NMODES = 7;
+  const mode = (n, sign) => Array.from({ length: 97 }, (_, k) => [round(-W_MODE / H_MODE / 2 + k / 96 * W_MODE / H_MODE), round(sign * .3 * Math.sin(n * Math.PI * k / 96))]);
+  // a slur over most of a cell 6 wide and 1 deep
+  const slur = Array.from({ length: 49 }, (_, k) => [round(-2.82 + k / 48 * 5.64), round(.14 - .3 * Math.sin(Math.PI * k / 48))]);
+
+  // a box in px of a fw × fh surface, and a text region whose top is the cap top of its first line
+  const P = (fw, fh) => (x, y, w, h, child) => box({ at: [x / fw, y / fh], size: [w / fw, h / fh] }, child);
+  const T = (fw, fh) => (field, x, y, w, cap, opts = {}) => {
+    const f = opts.font ?? 'sans', lines = opts.lines ?? 1, leading = opts.leading ?? 1.25;
+    const h = cap + (lines - 1) * cap * em[f] * leading + cap * .45;
+    return box({ at: [x / fw, y / fh], size: [w / fw, h / fh] }, text({ field, colour: 'base', ...opts, font: f, size: round(cap / h), lines, leading }));
+  };
+  // the photo, in the design's window shape, in duotone from the concert's ink to its stock
+  const photo = (at, size) => cutout({ shapeRole: 'window', at, size, duotone: ['base', 'a'] }, fill('photo'));
+  const SIZES = { poster: [600, 850], handout: [420, 690], ticket: [640, 224], tile: [480, 480], screen: [1280, 720] };
+  const layouts = {};
+  {
+    // the poster: hall and series, a band of pattern seven staves deep with the photo in it, the performer, composers and date
+    const [W, H] = SIZES.poster, t = T(W, H), p = P(W, H);
+    layouts.poster = over(solid('a'),
+      p(0, 100, W, 7 * STAFF, over(fill('primary'), photo([pick(.38, .5, .62), .5], .86))),
+      t('hall', 40, 40, 300, 11), t('series', 300, 40, 260, 11, { align: 'right' }),
+      t('performer', 40, 612, 520, 46, { font: 'light', lines: 2, leading: 1 }),
+      t('composers', 40, 760, 520, 15, { font: 'italic' }),
+      t('date', 40, 796, 520, 12));
+  }
+  {
+    // the handout: the running order on one sheet. The works fall on a fixed rhythm of slots, two before the interval and one
+    // or two after it; the band of pattern at the foot takes the slack, two staves deep under three works, one under four
+    const [W, H] = SIZES.handout, t = T(W, H), p = P(W, H), M = 32, CW = W - 2 * M, PITCH = 92;
+    const work = (k, y) => [
+      t(`w${k}c`, M, y, 250, 9), t(`w${k}d`, W - M - 100, y, 100, 9, { font: 'serif', align: 'right' }),
+      t(`w${k}t`, M, y + 18, CW, 12, { font: 'serif' }),
+      t(`w${k}m`, M, y + 38, CW, 8.2, { font: 'italic', lines: 3, leading: 1.35 }),
+    ];
+    const Y1 = 196, YI = Y1 + 2 * PITCH + 12, Y3 = YI + 40;
+    layouts.handout = over(solid('a'),
+      { ...p(0, H - 2 * STAFF, W, 2 * STAFF, fill('primary', { strip: false })), when: param('three', true) },
+      { ...p(0, H - STAFF, W, STAFF, fill('primary', { strip: false })), when: param('four', false) },
+      t('hall', M, 32, 200, 8.5), t('series', W - M - 160, 32, 160, 8.5, { align: 'right' }),
+      t('when', M, 50, CW, 8.5),
+      // a duo's names over two lines; a single name on the lower one, just above the players
+      t('name1', M, 86, CW, 22, { font: 'light' }), t('name2', M, 114, CW, 22, { font: 'light' }),
+      t('players', M, 150, CW, 8.5, { font: 'italic', lines: 2, leading: 1.4 }),
+      ...work(1, Y1), ...work(2, Y1 + PITCH),
+      p(M, YI - 6, CW, .75, solid('base')), t('interval', M, YI + 5, CW, 8.5, { font: 'italic' }), p(M, YI + 24, CW, .75, solid('base')),
+      ...work(3, Y3), ...work(4, Y3 + PITCH));
+  }
+  {
+    // the ticket: a stave of pattern along the top, the seat, and a stub torn off at the door
+    const [W, H] = SIZES.ticket, t = T(W, H), p = P(W, H), STUB = 500;
+    layouts.ticket = over(solid('a'),
+      p(0, 0, STUB, STAFF, fill('primary', { strip: false })),
+      p(STUB - 6, 0, 12, H, fill('perf', { strip: false })),
+      t('hall', 28, 84, 240, 8.5), t('series', 260, 84, 212, 8.5, { align: 'right' }),
+      t('performer', 28, 106, 444, 21, { font: 'light' }),
+      t('date', 28, 144, 444, 10.5),
+      ...['area', 'row', 'seat', 'price'].flatMap((f, i) => [t(`${f}Label`, 28 + i * 96, 174, 90, 8.5, { font: 'italic' }), t(f, 28 + i * 96, 192, 90, 10.5)]),
+      t('dateShort', STUB + 22, 26, 110, 9), t('time', STUB + 22, 44, 110, 9),
+      t('rowLabel', STUB + 22, 120, 50, 8.5, { font: 'italic' }), t('row', STUB + 22, 138, 50, 26, { font: 'light' }),
+      t('seatLabel', STUB + 72, 120, 50, 8.5, { font: 'italic' }), t('seat', STUB + 72, 138, 50, 26, { font: 'light' }),
+      t('area', STUB + 22, 192, 110, 9));
+  }
+  {
+    // the listing tile: the date large, the performer and composers; the pattern and photo on the right
+    const [W, H] = SIZES.tile, t = T(W, H), p = P(W, H);
+    layouts.tile = over(solid('a'),
+      p(240, 0, 240, 480, over(fill('primary'), photo([.5, .42], .84))),
+      t('day', 28, 30, 190, 11), t('dayNum', 28, 56, 190, 64, { font: 'light' }), t('month', 28, 140, 190, 16, { font: 'light' }),
+      t('performer', 28, 330, 196, 18, { font: 'light', lines: 3, leading: 1.08 }),
+      t('composers', 28, 420, 196, 10, { font: 'italic', lines: 3 }));
+  }
+  {
+    // the foyer screen on the night: the performer and the evening's timings, with the pattern and photo on the right half
+    const [W, H] = SIZES.screen, t = T(W, H), p = P(W, H);
+    layouts.screen = over(solid('a'),
+      p(640, 0, 640, 720, over(fill('primary'), photo([.5, .5], .76))),
+      t('tonight', 64, 64, 400, 15), t('hall', 300, 64, 276, 15, { align: 'right' }),
+      t('duo1', 64, 140, 512, 54, { font: 'light' }), t('duo2', 64, 216, 512, 54, { font: 'light' }),
+      ...[0, 1, 2, 3].flatMap((i) => [t(`at${i}`, 64, 400 + i * 58, 120, 17), t(`part${i}`, 196, 400 + i * 58, 380, 17, { font: 'serif' })]));
+  }
   return {
     accents: 1,
     palette: {
-      colours: { stone: '#cdc8bd', sage: '#a8b79d', slate: '#7f92a7', rose: '#dbb6aa', oat: '#e3d6bb', pine: '#34503f', navy: '#29374d', rust: '#ad5739' },
-      ink: '#1f2321',
-      fixed: { paper: '#f7f4ee', kraft: '#c2a47c' },
+      colours: {
+        // inks
+        oxblood: '#6a2422', prussian: '#1f3a5c', bottle: '#1f4535', umber: '#4d3628', aubergine: '#46284a', slate: '#2f3d48', teal: '#134b52',
+        // stocks
+        bone: '#ebe3d2', mint: '#d5e5da', shell: '#f0dcd2', straw: '#ece0bb', lichen: '#dce2cc', heather: '#e3dbe4', sky: '#d8e3ea',
+      },
+      loud: ['oxblood', 'prussian', 'bottle', 'umber', 'aubergine', 'slate', 'teal'],
+      ink: '#1d1c1a',
+      fixed: { paper: '#faf8f3' },
     },
-    rules: { minContrast: 1.4 },
-    fonts: { albert: 'fonts/AlbertSans.ttf' },
-    userShapes: { mark, leaf },
-    patterns: ['graph', 'stitch', 'weave', 'screen', 'leaves', 'pinstripe', 'pane', 'hatch'],
+    // every base is an ink, and the accent must contrast with it by 6: so the accent is always a stock
+    rules: { rhythm: [1], minContrast: 6 },
+    fonts: FONTS,
+    userShapes: { tall: [['M', -.35, -.5], ['L', .35, -.5], ['L', .35, .5], ['L', -.35, .5], ['Z']] },
+    outlines: ['circle', 'square', 'tall'],
+    patterns: ['stave', 'melody', 'phrases', 'metre', 'modes', 'perf', 'plate'],
+    roles: { primary: ['stave', 'melody', 'phrases', 'metre', 'modes'], perf: ['perf'], photo: ['plate'] },
     recipes: {
-      // graph paper: a hairline every cell, a heavier line every fourth
-      graph: layers(ground('base'), rows(h(-.5, cycleBy('j', .13, .05, .05, .05))), cols(v(-.5, cycleBy('i', .13, .05, .05, .05)))),
-      // running stitch, as in sashiko: dashed lines along every cell edge
-      stitch: layers(ground('base'), rows(h(-.5, .1, stitch)), cols(v(-.5, .1, stitch))),
-      // basket weave: three short strokes per cell, across in one cell and down in the next. Each stroke is a dash of a line the
-      // length of the face: dashes .72 of a cell long, two cells apart, offset by a cell from row to row and column to column
-      weave: layers(ground('base'),
-        rows(...[-.26, 0, .26].map((y) => h(y, .08, { dash: [.72, 1.28], dashOffset: cycleBy('j', 1.86, .86) }))),
-        cols(...[-.26, 0, .26].map((x) => v(x, .08, { dash: [.72, 1.28], dashOffset: cycleBy('i', .86, 1.86) })))),
-      // a dot screen, large and small dots alternating
-      screen: grid(shape('circle', { size: cycleBy('i+j', .36, .14), colour: 'a' })),
-      // leaves on the diagonals, turned one way and the other row by row
-      leaves: grid(shape('leaf', { size: .78, rotate: cycleBy('j', 40, -40), colour: 'a', when: cycleBy('i+j', true, false) })),
-      // a pair of pinstripes every second cell
-      pinstripe: layers(ground('base'), cols(v(-.5, .06, { when: every('i', 2) }), v(-.34, .06, { when: every('i', 2) }))),
-      // windowpane check: double hairlines every fourth cell, both ways
-      pane: layers(ground('base'), rows(h(-.5, .06, { when: every('j', 4) }), h(-.3, .06, { when: every('j', 4) })),
-        cols(v(-.5, .06, { when: every('i', 4) }), v(-.3, .06, { when: every('i', 4) }))),
-      // fine hatching at 45°
-      hatch: grid(ln([[-.56, .56], [.56, -.56]], .06)),
+      // manuscript paper: staves of five hairlines
+      stave: layers(ground('a'), staves),
+      // stemless notes on the staves, a broken chord rising and falling, some beats left as rests. The notes sit on a lattice of
+      // beats 3U wide and STAFF deep, centred like the staves, so each note falls on a line or a space
+      melody: layers(ground('a'), staves, repeat({ lattice: 'rect', cell: 3 * U, aspect: 3 }, shape('circle', {
+        colour: 'base', size: .38, when: chance(.8),
+        at: [.5, cycleBy('i', ...[8, 6, 5, 3, 1, 3, 4, 6].map((q) => round((2.5 * U + q * U / 2) / STAFF)))],
+      }))),
+      // phrase marks: long shallow slurs, the rows offset by half a phrase
+      phrases: layers(ground('a'), repeat({ lattice: 'brick', cell: 18 * U, aspect: 1 / 6 }, line(slur, { colour: 'base', width: round(1.1 / (3 * U)), when: chance(.8) }))),
+      // bar lines in an additive metre, 3 + 3 + 2: a heavier line on each downbeat
+      metre: layers(ground('a'), repeat({ lattice: 'rect', cell: U, aspect: LONG / U }, vl(U, 0, cycleBy('i', 2.6, .8, .8, 2.6, .8, .8, 2.6, .8)))),
+      // a string's modes: the first seven standing waves, one per row, with the string at rest through each
+      modes: layers(ground('a'), repeat({ lattice: 'rect', cell: W_MODE, aspect: H_MODE / W_MODE }, layers(hl(H_MODE, 0, .6),
+        ...Array.from({ length: NMODES }, (_, i) => [1, -1].map((s) => line(mode(i + 1, s), {
+          colour: 'base', width: round(1.1 / H_MODE), when: cycleBy('j', ...Array.from({ length: NMODES }, (_, k) => k === i)),
+        }))).flat()))),
+      // the ticket's perforation
+      perf: layers(ground('a'), line([[0, -60], [0, 60]], { colour: 'base', width: .1, dash: [.22, .22] })),
+      // the photo's role when a draw has no photo: the concert's ink
+      plate: ground('base'),
     },
-    layouts: {
-      // the front: the mark, brand and weight, then the tea's name, kind, origin and notes on the band
-      front: over(fill('primary'), band(W, H,
-        fa(20, 207, 14, 14, cutout({ shape: 'mark', size: 1, colour: 'ink' })),
-        f('brand', 40, 211, 100, 6.5, { tracking: .06 }),
-        f('weight', 140, 211, 80, 6.5, { align: 'right' }),
-        f('name', 20, 240, 200, 17, { lines: 2, leading: 1.08 }),
-        f('kind', 20, 294, 200, 6.5), f('origin', 20, 306, 200, 6.5), f('notes', 20, 318, 200, 6.5))),
-      // the back: the mark and a short statement
-      back: over(fill('primary'), band(W, H,
-        fa(110, 208, 20, 20, cutout({ shape: 'mark', size: 1, colour: 'ink' })),
-        f('about', 40, 270, 160, 5.5, { lines: 2, leading: 1.5, align: 'centre' }),
-        f('brand', 40, 318, 160, 5.5, { align: 'centre', tracking: .06 }))),
-      // the right wall: the name and how to brew it
-      sideR: over(fill('primary'), band(D, H,
-        s('name', 16, 208, 112, 9, { lines: 2, leading: 1.1 }), s('kind', 16, 240, 112, 5.5),
-        s('dose', 16, 294, 112, 5.5), s('temp', 16, 306, 112, 5.5), s('time', 16, 318, 112, 5.5))),
-      // the left wall: ingredients and maker
-      sideL: over(fill('primary'), band(D, H,
-        s('ingredients', 16, 208, 112, 5.5, { lines: 3, leading: 1.5 }), s('maker', 16, 318, 112, 5.5))),
-      // the lid: the mark on a paper roundel
-      lid: over(fill('primary'), cutout({ shape: 'circle', size: 64 / D, colour: 'paper' }), cutout({ shape: 'mark', size: 28 / D, colour: 'ink' })),
-      // the base: batch and date on a paper panel
-      base: over(fill('primary'), la(60, 48, 120, 48, solid('paper')),
-        l('batch', 66, 62, 108, 5.5, { align: 'centre' }), l('best', 66, 76, 108, 5.5, { align: 'centre' })),
-      // the flaps: the pattern alone. Their die-cut outlines are drawn by the page
-      tuck: flap, dust: flap, glue: flap,
-    },
-    sizes: { front: [W, H], back: [W, H], sideL: [D, H], sideR: [D, H], lid: [W, D], base: [W, D], tuck: [W, TUCK], dust: [D, DUST], glue: [GLUE, H] },
+    layouts,
+    sizes: SIZES,
   };
 })();
-out('packaging', packaging);
+out('concerts', concerts);
 console.log('written');

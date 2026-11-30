@@ -165,97 +165,63 @@
 .mark-row div:last-child svg { border-radius: 50%; }
 @media (max-width: 720px) { .records-set, .books-set { grid-template-columns: repeat(2, minmax(0, 1fr)); } .posts-set { grid-template-columns: 1fr; } }
 
-/* tea cartons (packaging): a carton built from one SVG per face, each face in a box that turns about the edge it shares with
-   its parent face, as nested 3D transforms. Closed, it is seen from above and to the left; on hover or focus it unfolds into its
-   flat net. --u is one px of the 1:1 drawing; a carton is 320 units wide. Classes: .cartons (a row), .carton (one carton),
-   .carton-stage, .carton-rig, .carton-floor; .cf (a face) with .cf-front, .cf-lid … and its layers .cf-o (print), .cf-i (inside of the
-   board), .cf-sh (shading) */
-.cartons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
-.carton { --kraft: #c2a47c; margin: 0; position: relative; container-type: inline-size; outline: none; cursor: pointer; }
-.carton .carton-stage { --u: calc(100cqw / 320); position: relative; width: 100%; aspect-ratio: 320 / 470; perspective: calc(var(--u) * 1800); perspective-origin: 50% 30%; }
-.carton .carton-rig { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 50% 50%;
-  transform: translateY(calc(var(--u) * 26)) rotateX(-17deg) rotateY(-33deg); transition: transform .85s cubic-bezier(.35, .1, .2, 1) .12s; }
-.carton .cf { position: absolute; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.35, .1, .2, 1); }
-.carton .cf > .cf-o, .carton .cf > .cf-i, .carton .cf > .cf-sh { position: absolute; inset: 0; backface-visibility: hidden; }
-.carton .cf > .cf-o svg { display: block; width: 100%; height: 100%; }
-/* faces overlap by a hair at the folds, so no inside shows through the seams */
-.carton .cf > .cf-o { inset: calc(var(--u) * -.6); }
-/* the flaps and base are inside the closed carton: hidden until it opens, and again once it has folded */
-.carton :is(.cf-tuck, .cf-dust, .cf-glue, .cf-base) { visibility: hidden; transition: transform .7s cubic-bezier(.35, .1, .2, 1), visibility 0s linear .9s; }
-.carton:is(:hover, :focus, .is-open) :is(.cf-tuck, .cf-dust, .cf-glue, .cf-base) { visibility: visible; transition: transform .7s cubic-bezier(.35, .1, .2, 1), visibility 0s linear var(--wait); }
-.carton .cf > .cf-i { background: var(--kraft); transform: rotateY(180deg); }
-.carton .cf > .cf-sh { pointer-events: none; transition: opacity .6s ease; }
-/* faces: each sits on its parent's edge and turns about that edge */
-.carton .cf-front { width: calc(var(--u) * 240); height: calc(var(--u) * 384); left: calc(50% - var(--u) * 120); top: calc(50% - var(--u) * 192); transform: translateZ(calc(var(--u) * 72)); }
-.carton .cf-lid { width: 100%; height: calc(var(--u) * 144); left: 0; top: calc(var(--u) * -144); transform-origin: 50% 100%; transform: rotateX(90deg); }
-.carton .cf-tuck { width: 100%; height: calc(var(--u) * 48); left: 0; top: calc(var(--u) * -48); transform-origin: 50% 100%; transform: rotateX(87deg); }
-.carton .cf-tuck.cf-b { top: 100%; transform-origin: 50% 0; transform: rotateX(-87deg); }
-.carton .cf-sideL { width: calc(var(--u) * 144); height: 100%; left: calc(var(--u) * -144); top: 0; transform-origin: 100% 50%; transform: rotateY(-90deg); }
-.carton .cf-sideR { width: calc(var(--u) * 144); height: 100%; left: 100%; top: 0; transform-origin: 0 50%; transform: rotateY(90deg); }
-.carton .cf-back { width: calc(var(--u) * 240); height: 100%; left: 100%; top: 0; transform-origin: 0 50%; transform: rotateY(90deg); }
-.carton .cf-base { width: 100%; height: calc(var(--u) * 144); left: 0; top: 100%; transform-origin: 50% 0; transform: rotateX(-90deg); }
-.carton .cf-glue { width: calc(var(--u) * 48); height: 100%; left: calc(var(--u) * -48); top: 0; transform-origin: 100% 50%; transform: rotateY(-88deg); }
-.carton .cf-dust { width: 100%; height: calc(var(--u) * 48); left: 0; top: calc(var(--u) * -48); transform-origin: 50% 100%; transform: rotateX(93deg); }
-.carton .cf-dust.cf-b { top: 100%; transform-origin: 50% 0; transform: rotateX(-93deg); }
-/* die-cut outlines of the flaps */
-.carton .cf-tuck > .cf-o, .carton .cf-tuck > .cf-i { clip-path: inset(0 round 16% 16% 0 0 / 70% 70% 0 0); }
-.carton .cf-tuck.cf-b > .cf-o, .carton .cf-tuck.cf-b > .cf-i { clip-path: inset(0 round 0 0 16% 16% / 0 0 70% 70%); }
-.carton .cf-dust > .cf-o, .carton .cf-dust > .cf-i { clip-path: polygon(0 100%, 0 40%, 22% 0, 90% 0, 100% 50%, 100% 100%); }
-.carton .cf-dust.cf-b > .cf-o, .carton .cf-dust.cf-b > .cf-i { clip-path: polygon(0 0, 0 60%, 22% 100%, 90% 100%, 100% 50%, 100% 0); }
-.carton .cf-glue > .cf-o, .carton .cf-glue > .cf-i { clip-path: polygon(100% 0, 0 9%, 0 91%, 100% 100%); }
-/* light from the upper left: the right wall a shade darker, the lid a shade lighter */
-.carton .cf-sideR > .cf-sh { background: #000; opacity: .14; }
-.carton .cf-lid > .cf-sh { background: #fff; opacity: .16; }
-.carton .cf-front > .cf-sh { background: #000; opacity: 0; }
-.carton .carton-floor { position: absolute; left: 6%; right: 2%; bottom: 3%; height: 9%; background: radial-gradient(closest-side, rgba(40, 30, 20, .28), rgba(40, 30, 20, 0)); transition: opacity .4s ease .3s; }
-
-/* unfolded: every face turns flat, the carton faces the viewer and shrinks to fit its net */
-/* a carton unfolds only after the pointer rests on it for --wait, so brushing past one does nothing; a tap opens at once */
-.carton { --wait: .3s; }
-.carton:focus:not(:hover) { --wait: 0s; }
-.carton:is(:hover, :focus, .is-open) { z-index: 3; }
-.carton:is(:hover, :focus, .is-open) .carton-rig { transform: scale(var(--net, .6)) translateX(calc(var(--u) * -96)); transition-delay: var(--wait); }
-.carton:is(:hover, :focus, .is-open) .cf { transform: none; }
-.carton:is(:hover, :focus, .is-open) .cf > .cf-sh { opacity: 0; transition-delay: var(--wait); }
-.carton:is(:hover, :focus, .is-open) .carton-floor { opacity: 0; transition-delay: var(--wait); }
-/* the order of unfolding: tucks, then lid and base, dust flaps, walls, back; folding runs the other way */
-.carton:is(:hover, :focus, .is-open) :is(.cf-front, .cf-tuck) { transition-delay: var(--wait); }
-.carton:is(:hover, :focus, .is-open) :is(.cf-lid, .cf-base) { transition-delay: calc(var(--wait) + .08s); }
-.carton:is(:hover, :focus, .is-open) .cf-dust { transition-delay: calc(var(--wait) + .14s); }
-.carton:is(:hover, :focus, .is-open) :is(.cf-sideL, .cf-sideR) { transition-delay: calc(var(--wait) + .2s); }
-.carton:is(:hover, :focus, .is-open) :is(.cf-back, .cf-glue) { transition-delay: calc(var(--wait) + .28s); }
-.carton .cf-tuck { transition-delay: .36s; }
-.carton :is(.cf-lid, .cf-base) { transition-delay: .28s; }
-.carton .cf-dust { transition-delay: .2s; }
-.carton :is(.cf-sideL, .cf-sideR) { transition-delay: .08s; }
-.carton :is(.cf-back, .cf-glue) { transition-delay: 0s; }
-.carton:focus-visible .carton-stage { outline: 2px solid #1f2321; outline-offset: 6px; }
-@media (prefers-reduced-motion: reduce) { .carton, .carton .carton-stage, .carton .carton-rig, .carton .cf, .carton .cf > .cf-sh, .carton .carton-floor { transition: none !important; } }
-/* In a row, an open carton has the stage to itself: its net moves to the middle of the row, larger, and the other cartons
-   fade and recede until it folds again. --k is how many slots the carton sits from the row's centre. The others return after
-   a short pause, so passing from one carton to the next doesn't flicker. Without :has(), the net opens over its neighbours. */
-.cartons { --gap: 28px; }
-.cartons .carton { --net: .64; }
-.cartons .carton:nth-child(4n + 1) { --k: 1.5; }
-.cartons .carton:nth-child(4n + 2) { --k: .5; }
-.cartons .carton:nth-child(4n + 3) { --k: -.5; }
-.cartons .carton:nth-child(4n) { --k: -1.5; }
-.cartons .carton-stage { transition: transform .85s cubic-bezier(.35, .1, .2, 1) .12s; }
-.cartons .carton:is(:hover, :focus, .is-open) .carton-stage { transform: translateX(calc(var(--k, 0) * (100% + var(--gap)))); transition-delay: var(--wait); }
-@supports not selector(:has(*)) { .cartons .carton { --net: .6; } .cartons .carton:is(:hover, :focus, .is-open) .carton-stage { transform: none; } }
-/* a faded carton can't be hovered until it has fully returned, so refolding one never opens a neighbour you can't see */
-.cartons .carton { transition: opacity .5s ease .35s, transform .7s cubic-bezier(.35, .1, .2, 1) .3s, visibility 0s linear .85s; }
-.cartons:has(.carton:is(:hover, :focus, .is-open)) .carton:not(:is(:hover, :focus, .is-open)) { opacity: 0; transform: scale(.94); visibility: hidden; transition: opacity .3s ease var(--wait), transform .5s ease var(--wait), visibility 0s linear var(--wait); }
-@media (max-width: 720px) {
-  .cartons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; --gap: 16px; }
-  .cartons .carton { --net: .7; }
-  .cartons .carton:nth-child(odd) { --k: .5; }
-  .cartons .carton:nth-child(even) { --k: -.5; }
+/* concerts (Wrenfield Hall): each concert's poster, with its programme handout and ticket tucked behind it. After the pointer
+   rests on a concert for --wait (so brushing past does nothing; focus or a tap opens at once), the poster steps back, the handout
+   and ticket slide out from behind it, and the concert moves to the middle of the row while the others fade and recede. A faded
+   concert can't be hovered until it has fully returned. At the end of a row the pieces open to the left, so they stay in the row.
+   Classes: .wf-season (a row), .wf-concert (one concert), .wf-cs (its pieces, which move together), .wf-pc (a piece) with
+   .wf-post, .wf-hand and .wf-tick. Positions are in units of the poster's width: the handout is 70% of it, the ticket 84% */
+.wf-season { --gap: 28px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
+.wf-concert { --wait: .3s; position: relative; margin: 0; aspect-ratio: 600 / 850; outline: none; cursor: pointer;
+  transition: opacity .45s ease .3s, transform .6s cubic-bezier(.3, .7, .2, 1) .25s, visibility 0s linear .8s; }
+.wf-concert:focus:not(:hover) { --wait: 0s; }
+.wf-concert:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 6px; }
+.wf-concert:is(:hover, :focus, .is-open) { z-index: 4; }
+.wf-cs { position: absolute; inset: 0; transition: transform .6s cubic-bezier(.3, .7, .2, 1); }
+.wf-pc { position: absolute; transition: transform .55s cubic-bezier(.3, .7, .2, 1); box-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 6px 16px rgba(0, 0, 0, .1); }
+.wf-pc svg { display: block; width: 100%; height: auto; }
+.wf-post { inset: 0; z-index: 3; transform-origin: 0 0; transition-delay: .08s; }
+.wf-hand { z-index: 1; left: 15%; top: 14%; width: 70%; aspect-ratio: 420 / 690; transition-delay: .05s; }
+.wf-tick { z-index: 2; left: 8%; top: 64%; width: 84%; aspect-ratio: 640 / 224; }
+/* open: the poster steps back to 64%; the handout comes out to its right, the ticket below it */
+.wf-concert:is(:hover, :focus, .is-open) .wf-cs { transition-delay: var(--wait); }
+.wf-concert:is(:hover, :focus, .is-open) .wf-post { transform: scale(.64); transition-delay: var(--wait); }
+.wf-concert:is(:hover, :focus, .is-open) .wf-hand { transform: translate(58.6%, -11.9%); transition-delay: calc(var(--wait) + .05s); }
+.wf-concert:is(:hover, :focus, .is-open) .wf-tick { transform: translate(-2.4%, 65.6%); transition-delay: calc(var(--wait) + .1s); }
+/* the end of a row opens to the left */
+.wf-concert:nth-child(4n) .wf-post { transform-origin: 100% 0; }
+.wf-concert:nth-child(4n):is(:hover, :focus, .is-open) .wf-hand { transform: translate(-58.6%, -11.9%); }
+.wf-concert:nth-child(4n):is(:hover, :focus, .is-open) .wf-tick { transform: translate(2.4%, 65.6%); }
+/* the open concert moves to the middle of the row; the others fade and can't be hovered until they have fully returned.
+   Without :has(), the pieces open over the neighbouring posters instead */
+@supports selector(:has(*)) {
+  .wf-concert:nth-child(4n + 1):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(137% + 1.5 * var(--gap))); }
+  .wf-concert:nth-child(4n + 2):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(37% + .5 * var(--gap))); }
+  .wf-concert:nth-child(4n + 3):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(-63% - .5 * var(--gap))); }
+  .wf-concert:nth-child(4n):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(-137% - 1.5 * var(--gap))); }
 }
-
-/* the nets, flat: every carton open, without motion */
-.carton-nets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin: 20px 0; }
-.carton-nets .carton { --net: .39; cursor: default; }
-.carton-nets .carton .carton-stage { aspect-ratio: 320 / 300; }
-.carton-nets .carton .carton-rig, .carton-nets .carton .cf, .carton-nets .carton .cf > .cf-sh, .carton-nets .carton .carton-floor { transition: none !important; }
-@media (max-width: 720px) { .carton-nets { grid-template-columns: 1fr; } }
+.wf-season:has(.wf-concert:is(:hover, :focus, .is-open)) .wf-concert:not(:is(:hover, :focus, .is-open)) { opacity: 0; transform: scale(.95); visibility: hidden;
+  transition: opacity .3s ease .3s, transform .5s ease .3s, visibility 0s linear .6s; }
+@media (prefers-reduced-motion: reduce) { .wf-concert, .wf-cs, .wf-pc { transition: none !important; } }
+@media (max-width: 720px) {
+  .wf-season { --gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 24px; }
+  .wf-concert:nth-child(odd) .wf-post { transform-origin: 0 0; }
+  .wf-concert:nth-child(odd):is(:hover, :focus, .is-open) .wf-hand { transform: translate(58.6%, -11.9%); }
+  .wf-concert:nth-child(odd):is(:hover, :focus, .is-open) .wf-tick { transform: translate(-2.4%, 65.6%); }
+  .wf-concert:nth-child(even) .wf-post { transform-origin: 100% 0; }
+  .wf-concert:nth-child(even):is(:hover, :focus, .is-open) .wf-hand { transform: translate(-58.6%, -11.9%); }
+  .wf-concert:nth-child(even):is(:hover, :focus, .is-open) .wf-tick { transform: translate(2.4%, 65.6%); }
+  @supports selector(:has(*)) {
+    .wf-concert:nth-child(odd):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(37% + .5 * var(--gap))); }
+    .wf-concert:nth-child(even):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(-37% - .5 * var(--gap))); }
+  }
+}
+/* the examples page: each concert's pieces laid out flat */
+.wf-family { margin: 32px 0 0; }
+.wf-family h3 { margin: 0 0 12px !important; font-size: 15px; }
+.wf-family .wf-row { display: grid; gap: 16px; align-items: start; margin: 0 0 16px; }
+.wf-family .wf-top { grid-template-columns: 600fr 420fr 480fr; }
+.wf-family .wf-bot { grid-template-columns: 640fr 1280fr; }
+.wf-family figure { margin: 0; }
+.wf-family svg { display: block; width: 100%; height: auto; box-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 4px 12px rgba(0, 0, 0, .08); }
+@media (max-width: 640px) { .wf-family .wf-top { grid-template-columns: 1fr 1fr; } .wf-family .wf-top figure:first-child { grid-column: 1 / -1; } .wf-family .wf-bot { grid-template-columns: 1fr; } }
