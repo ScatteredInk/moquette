@@ -38,8 +38,9 @@ test('the declarations publish only the package entries\' exports, and are compl
 // a TypeScript user of the package gets checked types
 test('the declarations type-check a TypeScript consumer', { skip: !node }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'cc-consumer-'));
+  // the import path is written with forward slashes: in a string, a Windows path's backslashes would be escapes
   writeFileSync(join(dir, 'use.ts'), `
-import { createGenerator, fill, border, shape, text, type Design, type GeneratorConfig } from '${root}types/index.js';
+import { createGenerator, fill, border, shape, text, type Design, type GeneratorConfig } from '${root.replace(/\\/g, '/')}types/index.js';
 const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ thickness: 10, slot: 'trim' }), divider: fill('trim') } };
 const gen = createGenerator(config);
 const designs: Design[] = gen.compose([{ seed: 'x' }]);
