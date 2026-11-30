@@ -27,6 +27,6 @@ const RUNTIMES = [['nodedotjs', 'Node.js'], ['bun', 'Bun'], ['deno', 'Deno'], ['
 
 export default {
   load() {
-    return { mark: wordmark({ id: 'hero' }), ...artify({ records: records(), books: books(), posts: posts(), concerts: concerts(['poster', 'handout', 'ticket']), how: { ...howItWorks(), generator: generatorDiagram(), generatorTall: generatorDiagram({ tall: true }), annotated: annotatedDesign() }, grammar: grammar() }), siteMark: siteMark(), runtimes: RUNTIMES, enjoy: artify(wordmark({ word: 'ENJOY!', seed: 'fin', id: 'enjoy' })) };   // a seed whose letters read on the ink ground
+    return { mark: wordmark({ id: 'hero' }), ...artify({ records: records(), books: books(), posts: posts(), concerts: concerts(['poster', 'handout', 'ticket']), how: { ...howItWorks(), generator: generatorDiagram(), generatorTall: generatorDiagram({ tall: true }), annotated: annotatedDesign() }, grammar: grammar() }), siteMark: siteMark(), runtimes: RUNTIMES, enjoy: artify(wordmark({ word: 'ENJOY!', seed: 'enjoy', id: 'enjoy' })) };   // the pinned letters, chosen to read on the ink ground
   },
 };

@@ -15,7 +15,7 @@ const GLYPHS = {
   U: ['#..#', '#..#', '#..#', '#..#', 'd##c'],
   E: ['###', '#..', '##.', '#..', '###'],
   T: ['###', '.#.', '.#.', '.#.', '.#.'],
-  N: ['#qs..#', '#.qs.#', '#..qs#', '#...q#', '#....#'],
+  N: ['#s..#', '##s.#', '#q#s#', '#.q##', '#..q#'],
   J: ['...#', '...#', '...#', '#..#', 'd##c'],
   Y: ['#...#', '#...#', 'd###c', '..#..', '..#..'],
   '!': ['#', '#', '#', '.', '#'],
@@ -46,10 +46,22 @@ const LETTERS = [
   ['pink', ['black',  'blue',  'orange'], 'dots', 341612],
 ];
 
+// the letters of ENJOY!, pinned for the home page's dark ending: no black, and patterns without visible rows on the N
+const ENJOY = [
+  ['yellow', ['red',  'pink',  'blue'], 'dots', 104729],
+  ['pink', ['blue',  'teal',  'orange'], 'stripes', 220483],
+  ['yellow', ['red',  'pink',  'blue'], 'checker', 318547],
+  ['orange', ['blue',  'pink',  'yellow'], 'seigaiha', 417101],
+  ['red', ['yellow',  'teal',  'pink'], 'bands', 512927],
+  ['orange', ['yellow',  'blue',  'pink'], 'truchet', 609809],
+];
+const PINNED = { MOQUETTE: LETTERS, 'ENJOY!': ENJOY };
+
 /** the wordmark as an SVG string; `id` keeps two copies on one page apart */
 export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette', id = 'wm' } = {}) {
   const gen = createGenerator({ palette: PALETTE, patterns: LETTER_PATTERNS, layouts: { letter: { type: 'fill', slot: 'letter' } } });
-  const pin = (i) => (word === 'MOQUETTE' && seed === 'moquette' ? { base: LETTERS[i][0], accents: LETTERS[i][1], patterns: { letter: LETTERS[i][2] }, variant: LETTERS[i][3] } : undefined);
+  const L = seed === word.toLowerCase().replace(/[^a-z]/g, '') ? PINNED[word] : undefined;
+  const pin = (i) => (L ? { base: L[i][0], accents: L[i][1], patterns: { letter: L[i][2] }, variant: L[i][3] } : undefined);
   const designs = gen.compose([...word].map((ch, i) => ({ seed: `${seed}-${i}-${ch}`, pinned: pin(i) })));
   let x = 0, body = '';
   [...word].forEach((ch, i) => {
