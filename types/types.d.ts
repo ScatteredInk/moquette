@@ -300,7 +300,7 @@ export type GeneratorConfig = {
      */
     userShapes?: Record<string, ShapeCommands>;
     /**
-     * accent colours per design (default 3; the palette needs at least accents + 3 colours)
+     * accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
      */
     accents?: number;
     /**

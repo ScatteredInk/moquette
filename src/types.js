@@ -89,7 +89,7 @@
  * @property {Record<string, string[]>} [slots]  limit a pattern slot to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
  * @property {Record<string, PatternNode>} [recipes]  additional recipes, by name
  * @property {Record<string, ShapeCommands>} [userShapes]  additional shapes, by name
- * @property {number} [accents]  accent colours per design (default 3; the palette needs at least accents + 3 colours)
+ * @property {number} [accents]  accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
  */

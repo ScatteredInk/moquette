@@ -25,12 +25,17 @@ export const DEFAULT_RULES = Object.freeze({
   neighboursShare: false,           // may a design reuse its predecessor's colours as accents?
 });
 
-/** accent role names: a, b, c, … */
+// accent slots are named by single letters, so a design has at most 26 accents
+const MAX_ACCENTS = 26;
+/** accent role names: a, b, c, … z */
 export const accentRoles = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
 
 /** The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots. */
 export function colourScheme(palette, accents = 3, rules = {}) {
   const r = { ...DEFAULT_RULES, ...rules };
+  if (!(Number.isInteger(accents) && accents >= 0 && accents <= MAX_ACCENTS)) {
+    throw new Error(`accents must be a whole number from 0 to ${MAX_ACCENTS} (accent slots a to z); got ${JSON.stringify(accents)}`);
+  }
   if (!palette || typeof palette.colours !== 'object') throw new Error('a palette needs colours: { name: "#rrggbb", … }');
   const names = Object.keys(palette.colours);
   for (const n of names) if (!/^#[0-9a-f]{6}$/i.test(palette.colours[n])) throw new Error(`colour "${n}" must be a hex colour like #1d2a6b`);

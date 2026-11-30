@@ -123,6 +123,15 @@ test('a palette below the minimum is refused, saying how many colours it needs',
   assert.doesNotThrow(() => createGenerator({ ...config, palette: small, accents: 2, patterns: ['dots', 'checker'] }));
 });
 
+test('accents are a whole number from 0 to 26, one per slot a to z', () => {
+  const big = { colours: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`c${i}`, `#${(i * 8).toString(16).padStart(2, '0')}4080`])) };
+  const plain = { plain: solid('base') };
+  const g = createGenerator({ palette: big, layouts: plain, accents: 26, rules: { minContrast: 1 } });
+  const [L] = g.compose(items(1));
+  assert.equal(L.accents.length, 26);
+  for (const n of [27, -1, 2.5, '3']) assert.throws(() => createGenerator({ palette: big, layouts: plain, accents: n }), /accents must be a whole number from 0 to 26 \(accent slots a to z\)/);
+});
+
 test('open patterns need shapes, and every chosen pattern must exist', () => {
   assert.throws(() => createGenerator({ ...config, motifs: [], windows: ['circle'] }), /"tiles" needs motifs/);
   assert.throws(() => createGenerator({ ...config, patterns: ['dots', 'plaid'] }), /"plaid" is not a pattern/);
