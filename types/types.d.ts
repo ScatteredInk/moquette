@@ -15,7 +15,7 @@ export type Palette = {
      */
     ink?: string;
     /**
-     * name → hex: colours of the style itself (e.g. vinyl black, paper white), usable as
+     * name → hex: colours of the look itself (e.g. vinyl black, paper white), usable as
      * colour slots in patterns and layouts but never chosen as a design's base or accents
      */
     fixed?: Record<string, string>;
@@ -42,7 +42,7 @@ export type ColourRules = {
     neighboursShare?: boolean;
 };
 /**
- * A value: a constant, or a value node made by cycle(), pick(), range(), step(), chance(), once() or param().
+ * A value: a constant, or a value node made by cycle(), cycleBy(), pick(), range(), step(), chance(), once(), shared() or param().
  */
 export type Value<T> = T | ValueNode;
 /**

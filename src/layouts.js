@@ -95,19 +95,19 @@ const MAX_TEXT = 2000;
 const LAYOUT_NODES = ['split', 'fill', 'solid', 'over', 'edge', 'cutout', 'panels', 'border', 'anchor', 'text', 'box'];
 
 /** every pattern slot a layout fills, and every window slot its cutouts take from the design */
-export function rolesOf(layout, out = { patterns: new Set(), windows: new Set() }) {
+export function slotsOf(layout, out = { patterns: new Set(), windows: new Set() }) {
   if (!layout || typeof layout !== 'object') return out;
   if (layout.type === 'fill' || layout.type === 'border') out.patterns.add(layout.slot);
   if (layout.type === 'panels') for (const r of layout.slots) out.patterns.add(r);
-  if (layout.type === 'cutout') { if (layout.child) rolesOf(layout.child, out); if (!layout.shape) out.windows.add(layout.windowSlot || 'window'); }
-  if (layout.type === 'box' && layout.child) rolesOf(layout.child, out);
-  for (const c of layout.children || []) rolesOf(c, out);
-  for (const p of layout.parts || []) rolesOf(p[1], out);
+  if (layout.type === 'cutout') { if (layout.child) slotsOf(layout.child, out); if (!layout.shape) out.windows.add(layout.windowSlot || 'window'); }
+  if (layout.type === 'box' && layout.child) slotsOf(layout.child, out);
+  for (const c of layout.children || []) slotsOf(c, out);
+  for (const p of layout.parts || []) slotsOf(p[1], out);
   return out;
 }
 
 /**
- * Draw a layout. env: `{ design, colours, pattern(role) → pattern node, paintOpts, params, content, idPrefix }`
+ * Draw a layout. env: `{ design, colours, pattern(slot) → pattern node, paintOpts, params, content, idPrefix }`
  * Returns `{ body, anchors }`.
  */
 export function renderLayout(layout, w, h, env) {
@@ -115,11 +115,11 @@ export function renderLayout(layout, w, h, env) {
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
   const anchors = {}, glyphs = new Map();
   const ctxFor = (path) => ({ seed: String(env.design.variant), key: path, pkey: path, idx: {}, params: env.params });
-  const colour = (role) => { const c = own(env.colours, role); if (!c) throw new Error(`"${role}" is not a colour slot here`); return c; };
+  const colour = (slot) => { const c = own(env.colours, slot); if (!c) throw new Error(`"${slot}" is not a colour slot here`); return c; };
   const rect = (x, y, w, h, c) => `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
-  const fillRole = (role, x, y, w, h, node = {}) => paint(node.strip === false ? env.pattern(role) : fit(env.pattern(role), w, h), { w, h, m: translate(x, y) },
-    { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${role}`, id: id() });
+  const paintSlot = (slot, x, y, w, h, node = {}) => paint(node.strip === false ? env.pattern(slot) : fit(env.pattern(slot), w, h), { w, h, m: translate(x, y) },
+    { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${slot}`, id: id() });
 
   function go(node, x, y, w, h, path) {
     if (!node || !LAYOUT_NODES.includes(node.type)) throw new Error(`"${node && node.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(', ')}`);
@@ -136,7 +136,7 @@ export function renderLayout(layout, w, h, env) {
       }
       case 'text': return setText(node, x, y, w, h, v);
       case 'solid': return rect(x, y, w, h, colour(v('colour')));
-      case 'fill': return fillRole(node.slot, x, y, w, h, node);
+      case 'fill': return paintSlot(node.slot, x, y, w, h, node);
       case 'over': return node.children.map((k, i) => go(k, x, y, w, h, `${path}+${i}`)).join('');
       case 'split': {
         const L = node.axis === 'y' ? h : w;
@@ -174,7 +174,7 @@ export function renderLayout(layout, w, h, env) {
         const [bx0, by0, bx1, by1] = extent(cmds);
         const box = [cx + Math.min(-.6, bx0 - .1) * d, cy + Math.min(-.6, by0 - .1) * d, (Math.max(.6, bx1 + .1) - Math.min(-.6, bx0 - .1)) * d, (Math.max(.6, by1 + .1) - Math.min(-.6, by0 - .1)) * d];
         if (node.anchor) anchors[node.anchor] = { x: round(cx - d / 2), y: round(cy - d / 2), w: round(d), h: round(d) };
-        const role = node.child && node.child.slot, content = role && env.content[role];
+        const slot = node.child && node.child.slot, content = slot && env.content[slot];
         let s;
         if (content) {
           const cid = id();
@@ -195,9 +195,9 @@ export function renderLayout(layout, w, h, env) {
             use = ` filter="url(#${fid})"`;
           }
           s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(content)}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"${use}/></g>`;
-        } else if (role) {
-          s = paint(fit(env.pattern(role), box[2], box[3]), { w: box[2], h: box[3], m: translate(box[0], box[1]) },
-            { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${role}`, id: id(), clip: outline });
+        } else if (slot) {
+          s = paint(fit(env.pattern(slot), box[2], box[3]), { w: box[2], h: box[3], m: translate(box[0], box[1]) },
+            { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${slot}`, id: id(), clip: outline });
         } else s = `<path d="${outline}" fill="${colour(v('colour', 'base'))}"/>`;
         const strokeW = v('strokeWidth', 0);
         if (node.stroke && strokeW) s += `<path d="${outline}" fill="none" stroke="${colour(v('stroke'))}" stroke-width="${round(strokeW)}"/>`;
@@ -211,8 +211,8 @@ export function renderLayout(layout, w, h, env) {
         cuts.push(1);
         let s = '';
         for (let i = 0; i < count; i++) {
-          const a = cuts[i] * along, b = cuts[i + 1] * along, role = node.slots[i % node.slots.length];
-          s += alongX ? fillRole(role, x + a, y, b - a, h) : fillRole(role, x, y + a, w, b - a);
+          const a = cuts[i] * along, b = cuts[i + 1] * along, slot = node.slots[i % node.slots.length];
+          s += alongX ? paintSlot(slot, x + a, y, b - a, h) : paintSlot(slot, x, y + a, w, b - a);
           if (i && ruleW) s += alongX ? rect(x + a - ruleW / 2, y, ruleW, h, ruleC) : rect(x, y + a - ruleW / 2, w, ruleW, ruleC);
         }
         return s;

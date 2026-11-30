@@ -243,7 +243,7 @@ test('shared gives every node in a cell the same draw for one key', () => {
   assert.ok(new Set(lefts(same, colours.a).map((x, i, all) => (i ? x - all[i - 1] : 0))).size > 1);
 });
 
-test('cycleBy("d") counts the depth of ref recursion', () => {
+test('cycleBy("depth") counts the depth of ref recursion', () => {
   const patterns = { nest: layers(ground(cycleBy('depth', 'a', 'b', 'c')), repeat({ lattice: 'square', across: 2 }, ref('nest', { depth: 3, when: cycleBy('checker', true, false) }))) };
   const svg = paint(ref('nest', { depth: 3 }), region(0, 0, 120, 120), { colours, seed: 's', id: 'x', patterns });
   for (const hex of [colours.a, colours.b, colours.c]) assert.match(svg, new RegExp(`fill="${hex}"`));

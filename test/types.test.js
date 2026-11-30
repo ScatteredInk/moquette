@@ -27,7 +27,7 @@ test('the declarations publish only the package entries\' exports, and are compl
   const have = readdirSync(join(root, 'types')).sort();
   for (const internal of ['util.d.ts', 'validate.d.ts']) assert.ok(!have.includes(internal), `${internal} is not published`);
   const all = have.map((f) => readFileSync(join(root, 'types', f), 'utf8')).join('\n');
-  for (const name of ['cellsOf', 'renderLayout', 'rolesOf', 'colourScheme', 'accentRoles', 'checkConfig', 'britishSpelling', 'resolve', 'shuffle', 'pathData', 'shapeCommands', 'PATTERN_SHAPES', 'deepFreeze']) {
+  for (const name of ['cellsOf', 'renderLayout', 'slotsOf', 'colourScheme', 'accentSlots', 'checkConfig', 'britishSpelling', 'resolve', 'shuffle', 'pathData', 'shapeCommands', 'PATTERN_SHAPES', 'deepFreeze']) {
     assert.doesNotMatch(all, new RegExp(`export (declare )?(function|const) ${name}\\b`), `${name} is internal`);
   }
   // without --skipLibCheck, so a declaration naming something that was removed fails

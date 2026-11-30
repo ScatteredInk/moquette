@@ -28,7 +28,7 @@ export const DEFAULT_RULES = Object.freeze({
 // accent slots are named by single letters, so a design has at most 26 accents
 const MAX_ACCENTS = 26;
 /** accent slot names: a, b, c, … z */
-export const accentRoles = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
+export const accentSlots = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
 
 /** The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots. */
 export function colourScheme(palette, accents = 3, rules = {}) {
@@ -47,10 +47,10 @@ export function colourScheme(palette, accents = 3, rules = {}) {
   if (!/^#[0-9a-f]{6}$/i.test(ink)) throw new Error('palette.ink must be a hex colour');
   // fixed colours: slots of their own (vinyl black, paper white …), available to patterns and layouts but never given to a design
   const fixed = palette.fixed || {};
-  const reserved = new Set(['base', 'contrast', 'ink', ...accentRoles(accents)]);
-  for (const [role, hex] of Object.entries(fixed)) {
-    if (reserved.has(role)) throw new Error(`fixed colour "${role}" uses the name of a colour slot; choose another name`);
-    if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`fixed colour "${role}" must be a hex colour like #1a1a1a`);
+  const reserved = new Set(['base', 'contrast', 'ink', ...accentSlots(accents)]);
+  for (const [slot, hex] of Object.entries(fixed)) {
+    if (reserved.has(slot)) throw new Error(`fixed colour "${slot}" uses the name of a colour slot; choose another name`);
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`fixed colour "${slot}" must be a hex colour like #1a1a1a`);
   }
   const LOUD = (palette.loud || []).filter((n) => names.includes(n)), QUIET = names.filter((n) => !LOUD.includes(n));
   const loud = (n) => LOUD.includes(n);
@@ -94,9 +94,9 @@ export function colourScheme(palette, accents = 3, rules = {}) {
       return { base, accents: acc };
     },
     /** the colour slot → hex map a design draws with */
-    roles(design) {
+    slots(design) {
       const out = { ...fixed, base: hex(design.base), ink };
-      accentRoles(accents).forEach((role, i) => { out[role] = hex(design.accents[i]); });
+      accentSlots(accents).forEach((slot, i) => { out[slot] = hex(design.accents[i]); });
       const contrastName = design.contrast ?? names.filter((c) => c !== design.base && !design.accents.includes(c))
         .sort((x, y) => far(y, [design.base, ...design.accents]) - far(x, [design.base, ...design.accents]) || (x < y ? -1 : 1))[0];
       out.contrast = hex(contrastName);

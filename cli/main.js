@@ -10,7 +10,7 @@ import { compact } from './json.js';
 import { galleryPage } from './gallery.js';
 
 const HELP = {
-  main: `moquette: one consistent style across many layouts, as SVG.
+  main: `moquette: one look across many layouts, as SVG.
 
 Usage: moquette <command> [options]
 
@@ -46,7 +46,7 @@ Draws one design into one layout and prints the SVG (or writes it with -o).
   --seed <seed>          compose a design from this seed alone (it can differ from the same seed's design within a
                          sequence, which also depends on the items before it)
   --size <WxH>           the surface size (default: the config's sizes for the layout)
-  --content <role=url>   put an image in a cutout's role; repeatable
+  --content <slot=url>   put an image in a cutout's pattern slot; repeatable
   --param <name=value>   a value for param() in the layout; repeatable
   --text <field=text>    text for the layout's text nodes; repeatable
   --id <prefix>          id prefix, to keep two copies on one page apart

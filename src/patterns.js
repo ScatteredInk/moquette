@@ -221,10 +221,10 @@ const misses = (b, view) => view && (b[2] < view[0] || b[0] > view[2] || b[3] < 
 
 /* ── drawing ── */
 function colourOf(node, name, ctx) {
-  const role = resolve(node[name], ctx, name);
-  if (role == null || role === false) return null;
-  const hex = own(ctx.colours, role);
-  if (!hex) throw new Error(`"${role}" is not a colour slot here; slots are ${Object.keys(ctx.colours).join(', ')}`);
+  const slot = resolve(node[name], ctx, name);
+  if (slot == null || slot === false) return null;
+  const hex = own(ctx.colours, slot);
+  if (!hex) throw new Error(`"${slot}" is not a colour slot here; slots are ${Object.keys(ctx.colours).join(', ')}`);
   return hex;
 }
 

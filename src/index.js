@@ -1,4 +1,4 @@
-// moquette: one consistent style across many layouts, from a palette you supply.
+// moquette: one look across many layouts, from a palette you supply.
 export { createGenerator } from './generator.js';
 export { cycle, cycleBy, pick, range, step, chance, once, shared, param } from './values.js';
 export { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref } from './patterns.js';

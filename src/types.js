@@ -7,7 +7,7 @@
  * @property {Record<string, string>} colours  colour name → hex (#rrggbb). Designs store names, not hex values.
  * @property {string[]} [loud]  names of loud colours, limited by ColourRules.rhythm and ColourRules.maxLoudAccents
  * @property {string} [ink]  hex colour for rules and outlines (default #000000)
- * @property {Record<string, string>} [fixed]  name → hex: colours of the style itself (e.g. vinyl black, paper white), usable as
+ * @property {Record<string, string>} [fixed]  name → hex: colours of the look itself (e.g. vinyl black, paper white), usable as
  *   colour slots in patterns and layouts but never chosen as a design's base or accents
  */
 
@@ -21,7 +21,7 @@
  */
 
 /**
- * A value: a constant, or a value node made by cycle(), pick(), range(), step(), chance(), once() or param().
+ * A value: a constant, or a value node made by cycle(), cycleBy(), pick(), range(), step(), chance(), once(), shared() or param().
  * @template T
  * @typedef {T | ValueNode} Value
  */
