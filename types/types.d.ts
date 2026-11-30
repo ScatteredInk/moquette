@@ -435,7 +435,7 @@ export type Generator = {
      */
     draw: (design: Design, layout: string, width: number, height: number, options?: DrawOptions) => DrawResult;
     /**
-     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have
+     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, or if its base is also one of its accents
      */
     check: (design: Design) => Design;
     /**

@@ -173,6 +173,7 @@ export function createGenerator(config) {
     scheme.hex(design.base);
     if (!Array.isArray(design.accents) || design.accents.length !== accents) throw new Error(`a design needs exactly ${accents} accents`);
     design.accents.forEach(scheme.hex);
+    if (design.accents.includes(design.base)) throw new Error(`the design's base "${design.base}" is also one of its accents; a design's base and accents must be different colours`);
     if (design.contrast) scheme.hex(design.contrast);
     for (const role of roles.patterns) if (!design.patterns?.[role]) throw new Error(`the design has no pattern for "${role}"`);
     for (const [role, name] of Object.entries(design.patterns)) {

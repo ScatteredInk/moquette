@@ -154,7 +154,7 @@
  * @typedef {object} Generator
  * @property {(items: Item[]) => Design[]} compose  designs for items in order; each design depends only on the items before it
  * @property {(design: Design, layout: string, width: number, height: number, options?: DrawOptions) => DrawResult} draw  render a design into a named layout
- * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have
+ * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, or if its base is also one of its accents
  * @property {(name: string) => string} hex  a palette colour's hex value
  * @property {Vocabulary} vocabulary
  */

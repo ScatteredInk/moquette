@@ -90,6 +90,14 @@ test('names outside the generator are refused', () => {
   assert.throws(() => gen.draw({ ...L, accents: ['red', 'blue'] }, 'spine', 60, 300), /exactly 3 accents/);
 });
 
+test('a design whose base is also one of its accents is refused', () => {
+  const [L] = gen.compose(items(1));
+  const clash = { ...L, accents: [L.base, ...L.accents.slice(1)] };
+  assert.throws(() => gen.check(clash), new RegExp(`the design's base "${L.base}" is also one of its accents`));
+  assert.throws(() => gen.draw(clash, 'spine', 60, 300), /base and accents must be different colours/);
+  assert.throws(() => gen.compose([{ seed: 'x', pinned: { base: 'navy', accents: ['red', 'navy', 'teal'] } }]), /the design's base "navy" is also one of its accents/);
+});
+
 test('ids are unique within an SVG and can be kept apart across copies', () => {
   const [L] = gen.compose(items(1));
   const ids = (s) => [...s.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
