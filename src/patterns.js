@@ -80,6 +80,10 @@ export const LATTICES = ['row', 'square', 'rect', 'brick', 'hex', 'tri'];
 
 const SQRT3 = Math.sqrt(3);
 const MAX_CELLS = 20000;
+// the most pattern nodes one drawing may visit, across every pattern it paints: deep recursion, nested lattices or huge
+// counts stop with a clear error instead of running out of memory
+export const MAX_NODES = 250000;
+const MAX_SYMMETRY = 360, MAX_RAYS = 3600;
 const short = (c) => Math.min(c.w, c.h);
 const centreOf = (c) => c.c || [c.w / 2, c.h / 2];
 const sub = (cell, x, y, w, h) => ({ w, h, m: mul(cell.m, translate(x, y)) });
@@ -159,6 +163,7 @@ function parseSymmetry(sym) {
   if (!sym || sym === 'none') return { N: 1, mirror: false };
   const m = /^([cd])(\d+)$/.exec(sym);
   if (!m || +m[2] < 1) throw new Error(`"${sym}" is not a symmetry; use none, cN or dN`);
+  if (+m[2] > MAX_SYMMETRY) throw new Error(`symmetry "${sym}" has more than ${MAX_SYMMETRY} copies`);
   return { N: +m[2], mirror: m[1] === 'd' };
 }
 
@@ -203,6 +208,7 @@ function colourOf(node, name, ctx) {
 
 function draw(node, cell, ctx) {
   if (!node || typeof node !== 'object') throw new Error('a pattern node must be an object');
+  if (++ctx.budget.n > MAX_NODES) throw new Error(`this drawing would visit more than ${MAX_NODES} pattern nodes; reduce recursion depth, nesting or counts`);
   if (node.when !== undefined && !resolve(node.when, ctx, 'when')) return '';
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
   switch (node.type) {
@@ -307,6 +313,7 @@ function draw(node, cell, ctx) {
     case 'rays': {
       const at = node.at || [.5, .5], cx = resolve(at[0], ctx, 'x') * cell.w, cy = resolve(at[1], ctx, 'y') * cell.h;
       const n = v('count'), R = Math.hypot(cell.w, cell.h) * 2, a0 = v('from', 0);
+      if (!(n >= 1 && n <= MAX_RAYS)) throw new Error(`rays needs a count from 1 to ${MAX_RAYS}`);
       let s = '';
       for (let k = 0; k < n; k++) {
         const c = colourOf(node, 'colour', child(ctx, 'y', { i: k, k }));
@@ -388,7 +395,7 @@ export const fit = (pattern, w, h) => {
 export function paint(pattern, cell, opts) {
   const { colours, seed, id, params = {}, recipes = {}, shapes = {}, minCell = 1, clip } = opts;
   if (!id) throw new Error('paint needs an id for its clip path');
-  const ctx = { colours, params, recipes, shapes, minCell, seed: String(seed), key: '', pkey: '', idx: {}, depth: 0,
+  const ctx = { colours, params, recipes, shapes, minCell, seed: String(seed), key: '', pkey: '', idx: {}, depth: 0, budget: opts.budget || { n: 0 },
     reuse: opts.reuse === false ? null : { prefix: id, n: 0, seen: new Map() }, ids: { prefix: id, n: 0 } };
   ctx.view = bounds({ m: IDENTITY, ...cell });
   const body = draw(pattern, { m: IDENTITY, ...cell }, ctx);

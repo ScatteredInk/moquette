@@ -78,6 +78,8 @@ export const text = (opts) => ({ type: 'text', ...opts });
  */
 export const box = (opts, child) => ({ type: 'box', ...opts, child });
 
+// the longest text a field may hold: fitting re-lays the text many times, so very long text would be slow
+const MAX_TEXT = 2000;
 const LAYOUT_NODES = ['split', 'fill', 'solid', 'over', 'edge', 'cutout', 'panels', 'border', 'anchor', 'text', 'box'];
 
 /** every role a layout fills with a pattern, and every shape role its cutouts take from the design */
@@ -235,6 +237,7 @@ export function renderLayout(layout, w, h, env) {
     let str = env.text?.[node.field];
     if (str == null || str === '') return '';
     str = String(str);
+    if (str.length > MAX_TEXT) throw new Error(`text field "${node.field}" is longer than ${MAX_TEXT} characters`);
     if (v('case', 'none') === 'upper') str = str.toUpperCase();
     const fontName = v('font') ?? Object.keys(env.fonts)[0];
     const font = own(env.fonts, fontName);

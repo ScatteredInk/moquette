@@ -60,7 +60,7 @@ gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
 
 | option | default | meaning |
 |---|---|---|
-| `field` | (required) | key in `draw(…, { text })`. A missing or empty field draws nothing |
+| `field` | (required) | key in `draw(…, { text })`. A missing or empty field draws nothing; a field longer than 2000 characters is refused |
 | `font` | the first font | name in `config.fonts` |
 | `size` | `.5` | cap height, as a fraction of the region's height (less padding) |
 | `colour` | `'ink'` | colour role |

@@ -111,3 +111,11 @@ test('a variable font draws at the instance asked for', () => {
   assert.throws(() => loadFont(bytes, { variation: { wdth: 80 } }), /no "wdth" axis/);
   assert.throws(() => loadFont(readFileSync(FONT), { variation: { wght: 700 } }), /not a variable font/);
 });
+
+test('very long text and impossible sizes are refused', () => {
+  const g = createGenerator({ palette: { colours: { a: '#111111', b: '#222222', c: '#eeeeee', d: '#dddddd', e: '#777777', f: '#aa0000' } }, patterns: ['dots'], fonts: { f: font }, layouts: { l: text({ field: 't' }) } });
+  const [L] = g.compose(['x']);
+  assert.throws(() => g.draw(L, 'l', 300, 100, { text: { t: 'x'.repeat(5000) } }), /longer than 2000 characters/);
+  assert.throws(() => g.draw(L, 'l', 0, 100), /width and height above 0/);
+  assert.throws(() => g.draw(L, 'l', 300), /width and height above 0/);
+});

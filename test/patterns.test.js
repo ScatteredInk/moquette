@@ -273,3 +273,10 @@ test('a shape with strokeWidth is an outline in its stroke colour, or its own co
   assert.equal(range(.2, .8).min, .2);
   assert.throws(() => draw(shape('circle', { colour: pick() })), /pick needs at least one value/);
 });
+
+test('a drawing that would be enormous stops with a clear error', () => {
+  const recipes = { deep: repeat({ lattice: 'square', across: 3 }, ref('deep', { depth: 30 })) };
+  assert.throws(() => paint(ref('deep', { depth: 30 }), region(0, 0, 4000, 4000), { colours, seed: 's', id: 'x', recipes, minCell: 0 }), /more than \d+ pattern nodes/);
+  assert.throws(() => draw(repeat({ symmetry: 'd20000' }, shape('circle', { colour: 'a' }))), /more than 360 copies/);
+  assert.throws(() => draw(rays({ count: 300000, colour: 'a' })), /count from 1 to 3600/);
+});

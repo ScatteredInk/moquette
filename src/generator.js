@@ -197,6 +197,7 @@ export function createGenerator(config) {
    */
   function draw(design, name, w, h, opts = {}) {
     check(design);
+    if (!(Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0)) throw new Error(`draw needs a width and height above 0; got ${w} × ${h}`);
     const l = own(layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     const layout = isLayout(l) ? l : l[design.layouts?.[name] ?? Object.keys(l)[0]];
@@ -204,7 +205,7 @@ export function createGenerator(config) {
       design, colours: scheme.roles(design), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
       idPrefix: idPrefix(opts.id, name, design, w, h),
       pattern: (role) => recipe(design.patterns[role], recipes, shapes),
-      paintOpts: { recipes, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {} },
+      paintOpts: { recipes, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {}, budget: { n: 0 } },
     });
     if (opts.preserveAspectRatio && !/^(none|x(Min|Mid|Max)Y(Min|Mid|Max)( (meet|slice))?)$/.test(opts.preserveAspectRatio)) {
       throw new Error(`"${opts.preserveAspectRatio}" is not a preserveAspectRatio value`);
