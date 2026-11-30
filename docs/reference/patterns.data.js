@@ -15,7 +15,9 @@ function sources() {
     else if (/^  \/\*/.test(line) || !line.trim()) { pending = []; current = null; }
     else if (current) out[current].push(line.slice(2));
   }
-  return Object.fromEntries(Object.entries(out).map(([k, lines]) => [k, lines.join('\n').replace(/,\s*$/, '')]));
+  // the file's two shorthands are written out, so each source reads on its own
+  const expand = (code) => code.replace(/\bring4\b/g, "cycle('a', 'b', 'c', 'base')").replace(/shape\(\$,/g, "shape('$motif',");
+  return Object.fromEntries(Object.entries(out).map(([k, lines]) => [k, expand(lines.join('\n').replace(/,\s*$/, ''))]));
 }
 
 const FILL = { tiles: 'quarter', scatter: 'triangle', brick: 'square', steps: 'circle', mirrored: 'chevron', nested: 'square', ring: 'diamond' };

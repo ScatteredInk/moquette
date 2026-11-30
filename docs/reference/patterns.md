@@ -8,9 +8,9 @@ import { data } from './patterns.data.js'
 
 # Patterns
 
-Every built-in pattern, drawn as a 160 × 160 square and a 480 × 24 strip, with its source. Open patterns, those with a shape slot (`'$motif'`), are shown filled with one shape; designs name them as `name(shape)`. The colours are the colour slots `base`, `a`, `b`, `c` and `ink`.
+The built-in patterns, each drawn as a square and as a strip, with its source. A look chooses from them with `patterns`.
 
-The sources are taken from `src/catalogue.js`, where `ring4` is `cycle('a', 'b', 'c', 'base')` and `$` is the shape slot `'$motif'`.
+Some patterns are open: they draw a shape the look supplies, written `'$motif'` in the source and filled from the look's `motifs`. They are shown here with one shape, and a design names them with the shape in brackets, such as `tiles(quarter)`.
 
 <div v-for="r in data" :key="r.name" class="catalogue-entry">
   <div class="pics"><div v-html="r.square"></div><div v-html="r.strip"></div></div>

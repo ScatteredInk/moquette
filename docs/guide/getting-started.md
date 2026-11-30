@@ -1,3 +1,7 @@
+<script setup>
+import { data } from './getting-started.data.js'
+</script>
+
 # Getting started
 
 ## Install
@@ -14,39 +18,13 @@ npm install moquette
 
 `createGenerator` takes a palette and the motifs, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(slot)` names a pattern slot, and every design assigns a pattern to each slot.
 
-```js
-import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
-
-const gen = createGenerator({
-  palette: {
-    colours: { indigo: '#22356b', sumi: '#1c1f26', kinari: '#f3ecdc', shu: '#d9452b', kin: '#c99a2e', sora: '#7fa7c9', matcha: '#7a9a4a', sakura: '#e9b2b5' },
-    loud: ['shu', 'kin'],
-    ink: '#14161b',
-  },
-  patterns: ['seigaiha', 'asanoha', 'dots', 'tiles'],
-  motifs: ['semi', 'quarter', 'diamond'],   // fill the motif of open patterns such as `tiles`
-  windows: ['circle', 'hexagon'],           // shapes a cutout may take
-  layouts: {
-    poster: split('y', [
-      [.62, over(fill('primary'), cutout({ size: .6, stroke: 'ink', strokeWidth: 8 }, fill('secondary')))],
-      ['*', solid('base', { anchor: 'text' })],
-    ], { rule: 6 }),
-    edge: border({ thickness: 18, slot: 'trim' }),
-    divider: fill('trim'),
-  },
-});
-```
+<div v-html="data.create"></div>
 
 `createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), or if the config names an unknown pattern, shape or layout.
 
 ## Compose designs
 
-```js
-const designs = gen.compose([
-  { seed: 'first-post' },
-  { seed: 'second-post', pinned: { base: 'indigo', patterns: { primary: 'asanoha' } } },
-]);
-```
+<div v-html="data.compose"></div>
 
 - **Order:** items are processed in order, and each design depends only on the items before it. Appending an item leaves existing designs unchanged.
 - **Pinning:** `pinned` fields override generated ones. A pinned design still counts as the previous design for the next item's colour rules.
@@ -54,11 +32,11 @@ const designs = gen.compose([
 
 ## Draw
 
-```js
-const { svg, anchors } = gen.draw(designs[0], 'poster', 420, 594);
-// svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 594" …>…</svg>'
-// anchors: { text: { x: 0, y: 368.28, w: 420, h: 225.72 } }
-```
+<div v-html="data.draw"></div>
+
+The two designs drawn as posters, `first-post` on the left:
+
+<div class="gs-posters"><figure v-for="(p, i) in data.posters" :key="i" v-html="p"></figure></div>
 
 `draw(design, layout, width, height, options)` returns the SVG and the boxes of any regions the layout names with `anchor`. The options are:
 
@@ -74,14 +52,8 @@ const { svg, anchors } = gen.draw(designs[0], 'poster', 420, 594);
 
 ## Save a design
 
-A design is plain data. Store it, for example in a post's frontmatter, and pass it to `draw` later, or pin it in `compose`:
+A design is plain data. Store it, for example in a post's frontmatter, and pass it to `draw` later, or pin it in `compose`. The first post's design:
 
-```yaml
-base: indigo
-accents: [kinari, shu, sora]
-patterns: { primary: asanoha, secondary: tiles(diamond), trim: dots }
-windows: { window: hexagon }
-variant: 412093
-```
+<div v-html="data.saved"></div>
 
 `gen.check(design)` throws if a saved design names a colour, pattern, shape or layout alternative that the generator doesn't have. `gen.vocabulary` lists the accepted names.

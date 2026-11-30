@@ -1,7 +1,12 @@
 # Concepts
 
-- A **look** is the aesthetic you define once: a palette, fonts, the patterns and motifs that may be used, and the layouts. In code it is a generator.
-- A **design** is one item's record of choices within that look: its colours, patterns, window shapes and a seed for everything else. `compose` makes designs; `draw` renders a design into a layout.
+- A **[generator](#generator)** holds a look and its layouts. The **look** is what every item in a series shares: the palette, fonts, shapes and patterns.
+- The **[palette](#palette-and-colour-slots)** holds the colours; patterns and layouts refer to them through **colour slots**.
+- A **[shape](#shapes)** is a closed path in a unit box, built in or your own.
+- A **[pattern](#patterns)** places shapes in a region, chosen by name.
+- A **[layout](#layouts-and-slots)** divides a surface into regions and fills them through **pattern slots**.
+- A **[design](#designs)** is one item's choices: its colours, a pattern for each slot, window shapes and a seed for everything else.
+- **[Composing](#compose-and-draw)** makes a design for each item, with `compose`; **[drawing](#compose-and-draw)** renders a design into a layout, with `draw`.
 
 ## Generator
 
@@ -99,5 +104,5 @@ From the command line, `moquette render records.json --items items.json -o out` 
 
 ## Names and spelling
 
-- Option names and values use British spelling; the American spelling is accepted too. Keys: `colour`/`color`, `colours`/`colors`, `ruleColour`/`ruleColor`. Values: `'centre'`/`'center'`, `'mitre'`/`'miter'`. Giving both spellings of one key is an error.
-- A user shape or pattern may not have the name of a built-in shape or pattern; `createGenerator` throws, naming the clash.
+- Option names and values use British spelling; the American spelling is accepted too. Keys: `colour`/`color`, `colours`/`colors`, `ruleColour`/`ruleColor`. Values: `'centre'`/`'center'`, `'mitre'`/`'miter'`.
+- A user shape or pattern may not have the name of a built-in shape or pattern.

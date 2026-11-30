@@ -4,28 +4,28 @@ import { data as ex } from './patterns.data.js'
 
 # Patterns
 
-A pattern is a tree of plain objects. The constructors (`ground`, `shape`, `repeat` …) return those objects, so a pattern can equally be written as JSON.
+A pattern fills a region with shapes and colour. It is built from nodes: a ground colour, a single shape or line, shapes repeated on a lattice, in rings or in rays, frames that turn or shear, subdivision and recursion. Its settings can vary from cell to cell or from design to design, and the same pattern fits a region of any shape, from a square to a thin strip.
 
-Colour slots in the examples: `base` navy, `a` amber, `b` cream, `c` red.
+The examples below are written with the constructor functions, which return the same objects you would write in a JSON config: `shape('circle', { colour: 'a' })` is `{ "type": "shape", "kind": "circle", "colour": "a" }`. Their colour slots are `base` navy, `a` amber, `b` cream and `c` red.
 
 ## Cells and units
 
 A pattern is drawn into a **cell**: a rectangle with its own coordinate frame. The region a layout gives a pattern is the first cell; repetition nodes create child cells. Within a cell:
 
 - `at: [x, y]` is a position as fractions of the cell's width and height (default: the centre).
-- `size` is a fraction of the cell's **short side** (default 1).
-- Lattices count `across` cells over the short side.
-- `row` and `skew` run along the cell's **long** axis.
+- `size` is a fraction of the cell's **shorter side** (default 1).
+- Lattices count `across` cells over the shorter side.
+- `row` and `skew` run along the cell's **longer side**.
 
-Because sizes are relative to the short side and repetition follows the long axis, the same pattern fits a square, a tall panel or a thin strip.
+In a cell 300 wide and 100 tall, the shorter side is the height: `size: .5` is 50 pixels, and a `row` of stripes runs along the width. Because sizes follow the shorter side and repetition the longer one, the same pattern fits a square, a tall panel or a thin strip.
 
 ## Paint nodes
 
 | node | draws |
 |---|---|
 | `ground(colour)` | fills the cell |
-| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its short side; `strokeWidth` draws the shape as an outline of that width (a fraction of the short side) in `stroke` (default: `colour`) instead of a fill |
-| `line(points, { colour, width, cap, dash, dashOffset })` | an open polyline. Points are relative to the cell's centre, in units of its short side. The width is never less than 1 px. `dash: [on, off, …]` dashes it, in the same units as `width`; `dashOffset` shifts the dashes along the line |
+| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its shorter side; `strokeWidth` draws the shape as an outline of that width (a fraction of the shorter side) in `stroke` (default: `colour`) instead of a fill |
+| `line(points, { colour, width, cap, dash, dashOffset })` | an open polyline. Points are relative to the cell's centre, in units of its shorter side. The width is never less than 1 px. `dash: [on, off, …]` dashes it, in the same units as `width`; `dashOffset` shifts the dashes along the line |
 | `layers(...nodes)` | the nodes in order, later ones on top. A node in a layer may carry `key: name`, so its randomness stays the same when layers are added before it |
 
 <div class="example">
@@ -87,17 +87,17 @@ Randomness is keyed by the value's position in the pattern and the cell's positi
 
 ## Repetition: lattice × symmetry
 
-`repeat({ lattice, across, cell, aspect, offset, bleed, symmetry }, child)` places cells on a lattice and draws `child` in each. The `symmetry` says how the child is copied within a cell.
+`repeat({ lattice, across, cell, aspect, offset, bleed, symmetry }, child)` places cells on a lattice and draws `child` in each. The `symmetry` defines how the child is copied within a cell.
 
-`across` sets the number of cells over the region's short side, so a pattern scales with its region. `cell` instead fixes the cell's width in page pixels (`cell: 12`), so the pattern has the same scale in regions of any size: the faces of a box, a card and its banner. When every region is a whole number of cells, a lattice with `cell` lines up across neighbouring regions.
+`across` sets the number of cells over the region's shorter side, so a pattern scales with its region. `cell` instead fixes the cell's width in page pixels (`cell: 12`), so the pattern has the same scale in regions of any size: the faces of a box, a card and its banner. When every region is a whole number of cells, a lattice with `cell` lines up across neighbouring regions.
 
 | lattice | cells | counts |
 |---|---|---|
-| `row` | along the long axis; `size` (fraction of the short side, or of the long side with `of: 'along'`) may vary per cell | `column` |
-| `square` | squares, `across` over the short side | `column`, `row`, `checker` |
+| `row` | along the longer side; `size` (fraction of the shorter side, or of the longer side with `of: 'along'`) may vary per cell | `column` |
+| `square` | squares, `across` over the shorter side | `column`, `row`, `checker` |
 | `rect` | rectangles of height `aspect` × width | `column`, `row`, `checker` |
 | `brick` | rectangles with alternate rows offset by half a cell | `column`, `row`, `checker` |
-| `hex` | pointy-top hexagons, `across` over the short side | `column`, `row`, `checker` |
+| `hex` | pointy-top hexagons, `across` over the shorter side | `column`, `row`, `checker` |
 | `tri` | equilateral triangles, alternately pointing up (orientation 0) and down (orientation 1) | `column`, `row`, `checker`, `orientation` |
 
 | symmetry | effect |
@@ -149,10 +149,10 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 | node | effect |
 |---|---|
-| `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` is a radius (fraction of the short side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Counts `copy` |
+| `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` is a radius (fraction of the shorter side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Counts `copy` |
 | `rays({ at, count, from, colour })` | `count` wedges from a point; `from` is the starting angle in degrees |
 | `turn(angle, child)` | rotates the frame, enlarged to cover the cell |
-| `skew(angle, child)` | shears the frame along the long axis, enlarged to cover the cell |
+| `skew(angle, child)` | shears the frame along the longer side, enlarged to cover the cell |
 
 <div class="example">
 
@@ -184,7 +184,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Recursion
 
-- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
+- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its longer side and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's shorter side) along each cut. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
 - `ref(name, { depth, else })` draws the named pattern in the current cell. A pattern that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, `depth` counts the levels of recursion (1 for the first `ref`), so `cycleBy('depth', …)` varies colours or sizes by level.
 
 <div class="example">
@@ -244,4 +244,3 @@ createGenerator({
 - Coordinates are rounded to two decimal places, and right-angle rotations use exact values.
 - Filled shapes, and grounds inside `subdivide`, carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.
 - Within the outermost lattice, identical cells are written once and repeated with `<use>`, and cells drawn wholly outside the region are omitted.
-- Every built-in pattern stays under 100 KB at 1200 × 300.

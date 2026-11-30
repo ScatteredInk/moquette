@@ -250,9 +250,16 @@
 /* links in the docs: ink with a soft underline that darkens on hover, as on the home page */
 .vp-doc a:not(.header-anchor) { color: var(--vp-c-text-1); text-decoration: underline; text-decoration-color: #cfc8b9; text-underline-offset: .2em; }
 .vp-doc a:not(.header-anchor):hover { color: var(--vp-c-text-1); text-decoration-color: var(--vp-c-text-1); }
+/* a bold link, and code inside one, stays bold */
+.vp-doc strong a, .vp-doc strong a code { font-weight: 600; }
 /* the link that appears beside a heading on hover: muted ink */
 .vp-doc .header-anchor { color: var(--vp-c-text-3); }
 .vp-doc .header-anchor:hover { color: var(--vp-c-text-1); }
+
+/* getting started: the posters its code draws */
+.vp-doc .gs-posters { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 20px; margin: 12px 0 20px; }
+.vp-doc .gs-posters figure { margin: 0; }
+.vp-doc .gs-posters :is(svg, img) { display: block; width: 100%; height: auto; box-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 6px 16px rgba(0, 0, 0, .1); }
 
 /* examples pages */
 .example-set { display: grid; gap: 20px; margin: 20px 0; }

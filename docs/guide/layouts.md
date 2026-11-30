@@ -6,7 +6,7 @@ import { data as ex } from './layouts.data.js'
 
 A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `config.layouts` and drawn with `gen.draw(design, name, width, height)`.
 
-Design used in the examples: base `kinari`; accents `indigo`, `shu`, `kin`; patterns `seigaiha` (primary), `dots` (secondary), `zigzag` (trim).
+In the examples, the design has the base `kinari`, the accents `indigo`, `shu` and `kin`, and the patterns `seigaiha` (primary), `dots` (secondary) and `zigzag` (trim).
 
 ## Nodes
 
@@ -17,8 +17,8 @@ Design used in the examples: base `kinari`; accents `indigo`, `shu`, `kin`; patt
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'`; `thickness` is a fraction of the region's width (or height) |
-| `cutout({ shape \| windowSlot, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's short side (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` when there is no child. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
-| `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the long axis, filled with `slots` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`. `jitter` moves each cut by up to ±jitter/2 of the length. `rule` draws a line of that width in px between panels (`true` = 6) |
+| `cutout({ shape \| windowSlot, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` when there is no child. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
+| `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`. `jitter` moves each cut by up to ±jitter/2 of the length. `rule` draws a line of that width in px between panels (`true` = 6) |
 | `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`. See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
@@ -41,7 +41,7 @@ Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `
 
 ## Text
 
-`text` sets a field of `draw(…, { text: { field: '…' } })` in its region, using a font from `config.fonts`, and draws it as outlines. The output is the same wherever it is viewed and needs no fonts installed. Each glyph's outline is written once per drawing, in `<defs>`, and each line of text is a group of `<use>` references to it, so repeated letters cost little.
+`text` sets a field of `draw(…, { text: { field: '…' } })` in its region, using a font from `config.fonts`, and draws it as outlines. The output is the same wherever it is viewed and needs no fonts installed. Each glyph's outline is written once per drawing, in `<defs>`, and reused for every occurrence, which keeps files small.
 
 ```js
 import { readFile } from 'node:fs/promises';
@@ -73,7 +73,7 @@ gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
 | `leading` | `1.15` | line spacing, as a multiple of the font size |
 | `lines` | `3` | maximum number of lines; text wraps at spaces |
 | `fit` | `'shrink'` | reduce the size until the text fits `lines` and the region; `'none'` keeps the size and drops extra lines |
-| `pad` | `0` | inset, as a fraction of the region's short side |
+| `pad` | `0` | inset, as a fraction of the region's shorter side |
 | `rotate` | `0` | `90` or `270` runs the text along a tall region, e.g. a book spine |
 
 **Loading fonts:**
@@ -104,9 +104,16 @@ Any layout node can carry `anchor: 'name'`. `draw` then returns that region's bo
 
 ## Cutout content
 
-`draw(design, layout, w, h, { content: { primary: '/photo.jpg' } })` puts an image (`preserveAspectRatio="xMidYMid slice"`) in the cutout filled by `primary`, in place of the pattern.
+A cutout is a shaped window, and what shows through it is usually a slot's pattern. Pass an image for that slot in `draw`'s `content`, and the window shows the image instead, cropped to fill it (`preserveAspectRatio="xMidYMid slice"`):
 
-`duotone: [dark, light]` on the cutout recolours the image in two of the design's colour slots: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights). Each design's image then matches its own colours.
+```js
+cutout({ shape: 'circle' }, fill('photo'))                 // in the layout: a circle showing the photo slot
+gen.draw(design, 'poster', 600, 850, { content: { photo: '/quartet.jpg' } })   // the circle shows the photo
+```
+
+Any slot can carry an image. Only cutouts show images; a plain `fill` region draws its pattern.
+
+`duotone: [dark, light]` on the cutout recolours the image in two of the design's colour slots: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights).
 
 One end may be a list of slots. The first slot in the list whose contrast with the other end is at least 3 is used (if none is, the one with the highest contrast), so a design whose first accent is dark still gets a readable image: `duotone: ['ink', ['a', 'b', 'c']]`.
 
@@ -116,7 +123,7 @@ cutout({ shape: 'circle', size: .6, duotone: ['ink', 'a'] }, fill('primary'))
 
 ## Borders
 
-The strips run from the corners. A larger border shows more of the same pattern rather than a stretched one. `join` sets how the strips meet:
+`border({ thickness, slot, join, corner })` draws a frame round its region: a strip along each side, `thickness` pixels deep (default 14), filled with the pattern for `slot`. Each strip's pattern starts from a corner and repeats along the side. `join` sets how the strips meet at the corners:
 
 | `join` | corners |
 |---|---|

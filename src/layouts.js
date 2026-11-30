@@ -55,7 +55,7 @@ export const edge = (opts) => ({ type: 'edge', ...opts });
  */
 export const cutout = (opts, child) => ({ type: 'cutout', ...opts, child });
 /**
- * a run of panels across the long axis: `{ slots, count: { minWidth: n, … }, jitter, rule, ruleColour }`; `rule` in px (`true` = 6)
+ * a run of panels along the longer side: `{ slots, count: { minWidth: n, … }, jitter, rule, ruleColour }`; `rule` in px (`true` = 6)
  * @param {import('./types.js').PanelsOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */

@@ -34,7 +34,7 @@ The output doesn't depend on the time or on what else has been drawn. It is desi
 
 **Limits.** `Math.sin`, `Math.cos`, `Math.tan`, `Math.hypot` and `**` are approximated by each engine, and the ECMAScript specification allows the results to differ in the last bit. Rounding hides such differences except when a coordinate falls exactly on a rounding boundary, which is rare but possible.
 
-**Tested.** The test suite pins an SVG hash for every built-in pattern at several sizes, a hash of every example config's layouts drawn in full (layouts, borders, cutouts and text), and a snapshot of composed designs. CI runs it on Linux, macOS and Windows under Node, Bun and Deno, and compares the built-in patterns' hashes rendered in Chromium, Firefox and WebKit. Byte-identical output is guaranteed for those combinations; elsewhere it is very likely but not guaranteed.
+The tests check that the output is identical, byte for byte, under Node, Bun and Deno.
 
 ## Spread
 

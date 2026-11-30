@@ -18,14 +18,14 @@ import {
 export const ground = (colour) => ({ type: 'ground', colour });
 /**
  * one shape: `{ colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', stroke, strokeWidth }` — any of them can be a value;
- * with `strokeWidth` (a fraction of the cell's short side) the shape is drawn as an outline in `stroke` (default: `colour`)
+ * with `strokeWidth` (a fraction of the cell's shorter side) the shape is drawn as an outline in `stroke` (default: `colour`)
  * @param {import('./types.js').Value<string>} kind
  * @param {import('./types.js').ShapeOptions} [opts]
  * @returns {import('./types.js').PatternNode}
  */
 export const shape = (kind, opts = {}) => ({ type: 'shape', kind, ...opts });
 /**
- * a band of fixed width along an open path, points relative to the cell's centre in units of its short side;
+ * a band of fixed width along an open path, points relative to the cell's centre in units of its shorter side;
  * `{ colour, width, cap, dash, dashOffset }`, with `dash: [on, off, …]` in the units of `width`
  * @param {Array<[number, number]>} points
  * @param {import('./types.js').LineOptions} [opts]
@@ -47,7 +47,7 @@ export const layers = (...children) => ({ type: 'layers', children });
  */
 export const repeat = (opts, child) => ({ type: 'repeat', ...opts, child });
 /**
- * cells along the long axis: `{ size, of: 'along' }`
+ * cells along the longer side: `{ size, of: 'along' }`
  * @param {import('./types.js').RowOptions} opts
  * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
@@ -74,14 +74,14 @@ export const rays = (opts) => ({ type: 'rays', ...opts });
  */
 export const turn = (angle, child) => ({ type: 'turn', angle, child });
 /**
- * shear the frame along the long axis, growing it to cover the cell
+ * shear the frame along the longer side, growing it to cover the cell
  * @param {import('./types.js').Value<number>} angle
  * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
 export const skew = (angle, child) => ({ type: 'skew', angle, child });
 /**
- * split in two across the long axis and recurse: `{ ratio, depth, min, stop, rule, ruleColour }`
+ * split in two across the longer side and recurse: `{ ratio, depth, min, stop, rule, ruleColour }`
  * @param {import('./types.js').SubdivideOptions} opts
  * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
@@ -160,7 +160,7 @@ function* latticeCells(node, kind, cell, ctx) {
       const o = ((((off * j) % 1) + 1) % 1) * cw;
       for (let i = Math.floor((-ox - o) / cw) - X; ox + o + i * cw < W + X * cw; i++) yield { cell: sub(cell, ox + o + i * cw, oy + j * ch, cw, ch), idx: { i, j } };
     }
-  } else if (kind === 'hex') {          // pointy-top hexagons, `across` of them over the short side, one centred in the region
+  } else if (kind === 'hex') {          // pointy-top hexagons, `across` of them over the shorter side, one centred in the region
     const w = sh / across, s = w / SQRT3, h = 2 * s;
     guard(w, 1.5 * s);
     for (let j = Math.floor((-H / 2 - s) / (1.5 * s)) - X - bleed; H / 2 + j * 1.5 * s - s < H + (X + bleed) * 1.5 * s; j++) {
