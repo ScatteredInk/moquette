@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { main } from '../cli/main.js';
 import { createGenerator } from '../src/index.js';
 
-const EXAMPLE = new URL('../examples/indigo.json', import.meta.url).pathname;
+const EXAMPLE = fileURLToPath(new URL('../examples/indigo.json', import.meta.url));
 const config = JSON.parse(readFileSync(EXAMPLE, 'utf8'));
 const gen = createGenerator(config);
 
@@ -110,7 +111,7 @@ test('help is there for the CLI and each command', async () => {
 
 // the installed command itself: its shebang, its exit code, its output (Node only; other engines run the in-process tests above)
 test('the moquette executable runs', { skip: !!(globalThis.Bun || globalThis.Deno) }, () => {
-  const bin = new URL('../bin/moquette.js', import.meta.url).pathname;
+  const bin = fileURLToPath(new URL('../bin/moquette.js', import.meta.url));
   const ok = spawnSync(bin, ['draw', EXAMPLE, '--seed', 's', '--layout', 'favicon'], { encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /^<svg /);

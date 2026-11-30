@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { createGenerator, loadFont, text, box, over, solid } from '../src/index.js';
 import { main } from '../cli/main.js';
 
-const FONT = new URL('../examples/fonts/ArchivoBlack-Regular.ttf', import.meta.url).pathname;
+const FONT = fileURLToPath(new URL('../examples/fonts/ArchivoBlack-Regular.ttf', import.meta.url));
 const font = loadFont(readFileSync(FONT));
 const palette = { colours: { cream: '#f4f1ea', navy: '#1d2a6b', red: '#d7261e', yellow: '#f5c518', teal: '#0fa3a3', black: '#161616' }, ink: '#161616' };
 const look = { base: 'navy', accents: ['cream', 'red', 'yellow'], patterns: {}, shapes: {}, variant: 1 };
@@ -103,7 +104,7 @@ test('text with `on` takes the dark or light colour that reads better on that ro
 });
 
 test('a variable font draws at the instance asked for', () => {
-  const bytes = readFileSync(new URL('../examples/fonts/AlbertSans.ttf', import.meta.url).pathname);
+  const bytes = readFileSync(fileURLToPath(new URL('../examples/fonts/AlbertSans.ttf', import.meta.url)));
   const regular = loadFont(bytes), bold = loadFont(bytes, { variation: { wght: 800 } });
   assert.notDeepEqual(bold.layout('Ostra', 40).commands, regular.layout('Ostra', 40).commands);
   assert.ok(bold.layout('Ostra', 40).advance > regular.layout('Ostra', 40).advance);

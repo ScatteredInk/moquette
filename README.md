@@ -2,7 +2,7 @@
 
 One look. Endless patterns. For whatever you make.
 
-moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items: records, books, packaging, link cards, posts. A generator is built from a palette, fonts, and a selection of shapes, patterns and layouts. `compose` assigns each item a **look**: a record of colour and pattern choices. `draw` renders a look into a named layout at a given size, so the same item looks like itself as a sleeve, a cover, a carton or a 16-pixel favicon. The same look, layout and size produce byte-identical SVG in Node, Bun, Deno and browsers.
+moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items: records, books, packaging, link cards, posts. A generator is built from a palette, fonts, and a selection of shapes, patterns and layouts. `compose` assigns each item a **look**: a record of colour and pattern choices. `draw` renders a look into a named layout at a given size, so the same item looks like itself as a sleeve, a cover, a carton or a 16-pixel favicon. The same look, layout and size produce the same SVG, byte for byte; this is tested in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit (see [Looks and determinism](https://scatteredink.github.io/moquette/guide/looks)).
 
 Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/moquette/) (source in `docs/`).
 

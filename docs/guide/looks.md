@@ -23,16 +23,18 @@ Every field is a name or an integer, so a look can be stored as JSON or YAML and
 - the look;
 - the generator's palette, recipes, shapes and layouts;
 - the layout name and size;
-- the `id` and `params` options.
+- the `id`, `params`, `content`, `text` and `minCell` options, and the generator's fonts.
 
-The output doesn't depend on the JavaScript engine, the time, or what else has been drawn. Four things make this hold:
+The output doesn't depend on the time or on what else has been drawn. It is designed not to depend on the JavaScript engine either:
 
 - **Seeded randomness:** a 32-bit seed (FNV-1a) feeds a mulberry32 generator. The seed for each random value is built from the look's `variant`, the role, the node's path in the pattern, the cell's index and the option name. Changing one part of a pattern therefore doesn't change random values elsewhere.
-- **Rounding:** coordinates are rounded to two decimal places, so tiny floating-point differences between engines don't change the output.
+- **Rounding:** coordinates are rounded to two decimal places, so tiny floating-point differences between engines almost never change the output.
 - **Exact rotations:** right-angle rotations use exact values, not `Math.cos`.
-- **Ordering:** no sorting depends on engine behaviour. Shuffles use Fisher-Yates with the seeded generator.
+- **Ordering:** no sorting depends on engine behaviour. Colour distances are exact integers, and shuffles use Fisher-Yates with the seeded generator.
 
-The test suite pins an SVG hash for every recipe at four sizes, and a snapshot of composed looks. It runs under Node, Bun and Deno, and all three must produce the same hashes.
+**Limits.** `Math.sin`, `Math.cos`, `Math.tan`, `Math.hypot` and `**` are approximated by each engine, and the ECMAScript specification allows the results to differ in the last bit. Rounding hides such differences except when a coordinate falls exactly on a rounding boundary, which is rare but possible.
+
+**Tested.** The test suite pins an SVG hash for every recipe at several sizes, and a snapshot of composed looks. CI runs it on Linux, macOS and Windows under Node, Bun and Deno, and compares the recipe hashes rendered in Chromium, Firefox and WebKit. Byte-identical output is guaranteed for those combinations; elsewhere it is very likely but not guaranteed.
 
 ## Spread
 

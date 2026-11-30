@@ -229,7 +229,7 @@ The side-projects site is one user of this library. Its spine, face, header, fra
 - **Output coordinates are rounded to 2 dp.** Right-angle rotations come from a table rather than `Math.cos`. Together these keep tiny differences in floating point between engines out of the SVG.
 - **Output size has a budget.** Identical lattice cells are written once and placed with `<use>`; cells drawn wholly outside the region are dropped; recursion stops at a pixel floor. Every recipe at every test size stays within 100 KB, and a test holds it there.
 - Ids are stable for each call, and the `id` option keeps two copies on a page apart.
-- **Tests** run under Node, Bun and Deno (`npm run test:engines`). They pin an SVG hash for every recipe and a snapshot of composed looks, so any change to drawing has to be deliberate (`npm run snapshot` refreshes after one).
+- **Tests** run under Node, Bun and Deno (`npm run test:engines`), and in CI on Linux, macOS and Windows and in browsers. They pin an SVG hash for every recipe and a snapshot of composed looks, so any change to drawing has to be deliberate (`npm run snapshot` refreshes after one).
 
 ## Acceptance targets
 
