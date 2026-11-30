@@ -410,7 +410,7 @@ function draw(node, cell, ctx) {
       if (!target) throw new Error(`"${node.name}" is not a pattern`);
       const depth = (ctx.depth || 0) + 1;
       if (!(Number.isInteger(node.depth) && node.depth >= 1 && node.depth <= MAX_DEPTH)) throw new Error(`ref("${node.name}") needs a depth from 1 to ${MAX_DEPTH}`);
-      if (depth > node.depth || short(cell) * scaleOf(cell.m) < ctx.minCell) return node.else ? draw(node.else, cell, ctx) : '';
+      if (depth > node.depth || short(cell) * scaleOf(cell.m) < ctx.minCell * 2) return node.else ? draw(node.else, cell, ctx) : '';
       return draw(target, cell, { ...nested(ctx, '@'), depth });
     }
   }

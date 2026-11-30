@@ -423,7 +423,7 @@ export type DrawOptions = {
      */
     preserveAspectRatio?: string;
     /**
-     * smallest cell, in pixels, that recursion draws into (default 1)
+     * subdivide and ref stop at a cell smaller than twice this, in pixels (default 1)
      */
     minCell?: number;
 };

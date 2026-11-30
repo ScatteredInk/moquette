@@ -640,7 +640,10 @@ test('params, text and content are read as plain objects; a number param must be
 test('carpet draws in a border, in panels and in a strip without reaching the node limit', () => {
   const g = createGenerator({ palette, layouts: { card: over(fill('p'), border({ slot: 'edge' })), run: panels({ slots: ['p'], count: { 0: 5 } }), strip: fill('p') } });
   const [L] = g.compose([{ seed: 'c', pinned: { patterns: { p: 'carpet', edge: 'carpet' } } }]);
-  for (const [name, w, h] of [['card', 400, 300], ['run', 400, 300], ['strip', 1200, 14]]) assert.doesNotThrow(() => g.draw(L, name, w, h), `${name} ${w}×${h}`);
+  for (const [name, w, h] of [['card', 400, 300], ['card', 1200, 630], ['card', 1920, 1080], ['run', 400, 300], ['strip', 1200, 14]]) {
+    const { svg } = g.draw(L, name, w, h);
+    assert.ok(svg.length < 250000, `${name} ${w}×${h}: ${svg.length} bytes`);
+  }
 });
 
 test('pinned patterns, windows and layouts must be objects', () => {
