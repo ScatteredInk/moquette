@@ -101,9 +101,11 @@ export const LATTICES = ['row', 'square', 'rect', 'brick', 'hex', 'tri'];
 
 const SQRT3 = Math.sqrt(3);
 const MAX_CELLS = 20000;
-// the most pattern nodes one drawing may visit, across every pattern it paints: deep recursion, nested lattices or huge
-// counts stop with a clear error instead of running out of memory
-const MAX_NODES = 250000;
+// the most pattern nodes one drawing may write, across every pattern it paints: deep recursion, nested lattices or huge
+// counts stop with a clear error instead of running out of memory. Nodes drawn for a lattice cell that is left out (outside
+// the region) or written as a <use> of an identical cell are not counted; every node visited counts against MAX_VISITS,
+// which bounds the time a drawing takes
+const MAX_NODES = 250000, MAX_VISITS = 10 * MAX_NODES;
 const MAX_SYMMETRY = 360, MAX_RAYS = 3600;
 /** the deepest recursion subdivide and ref may ask for */
 export const MAX_DEPTH = 64;
@@ -243,7 +245,9 @@ function colourOf(node, name, ctx) {
 
 function draw(node, cell, ctx) {
   if (!node || typeof node !== 'object') throw new Error('a pattern node must be an object');
-  if (++ctx.budget.n > MAX_NODES) throw new Error(`this drawing would visit more than ${MAX_NODES} pattern nodes; reduce recursion depth, nesting or counts`);
+  if (++ctx.budget.n > MAX_NODES) throw new Error(`this drawing would write more than ${MAX_NODES} pattern nodes; reduce recursion depth, nesting or counts`);
+  ctx.budget.all = (ctx.budget.all ?? 0) + 1;
+  if (ctx.budget.all > MAX_VISITS) throw new Error(`this drawing would visit more than ${MAX_VISITS} pattern nodes; reduce recursion depth, nesting or counts`);
   if (node.when !== undefined && !resolve(node.when, ctx, 'when')) return '';
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
   // a number option, checked once resolved: a value from a param can be anything
@@ -310,22 +314,24 @@ function draw(node, cell, ctx) {
       for (const { cell: c, idx } of latticeCells(node, lattice, cell, ctx)) {
         if (!near(c, ctx.view, reach)) continue;   // a cell too far outside the region to show; nested lattices and recursion stop there
         const kc = child(inner, 'g', idx);
+        // the nodes of a drawing that is left out, or written as a <use>, are not counted against MAX_NODES
+        const before = ctx.budget.n, uncount = () => { ctx.budget.n = before; };
         // clip: true keeps each cell's drawing inside its own box (used when a strip tiles a pattern that doesn't repeat)
         // the clip box is a quarter pixel larger all round, so neighbouring cells overlap and leave no antialiased seam
         const clipped = (out, box, cid) => (node.clip ? `<clipPath id="${cid}"><path d="${boxPath(grow(box, .25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>` : out);
         const fresh = () => `${ctx.ids.prefix}-k${(ctx.ids.n++).toString(36)}`;
         if (!reuse) {
           const out = drawCell(c, kc, idx);
-          if (!ctx.inLattice && misses(drawnBounds(out), ctx.view)) continue;   // drawn, but wholly outside the region
+          if (!ctx.inLattice && misses(drawnBounds(out), ctx.view)) { uncount(); continue; }   // drawn, but wholly outside the region
           s += clipped(out, c, node.clip && fresh());
           continue;
         }
         const [e, f] = [round(c.m[4]), round(c.m[5])], local = { ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] };
         const body = drawCell(local, { ...kc, view: shift(kc.view, -e, -f) }, idx);
-        if (misses(drawnBounds(body), shift(ctx.view, -e, -f))) continue;   // drawn, but wholly outside the region
-        if (body.length < 64) { s += clipped(drawCell(c, kc, idx), c, node.clip && fresh()); continue; }   // shorter than a <use> would save
+        if (misses(drawnBounds(body), shift(ctx.view, -e, -f))) { uncount(); continue; }   // drawn, but wholly outside the region
+        if (body.length < 64) { uncount(); s += clipped(drawCell(c, kc, idx), c, node.clip && fresh()); continue; }   // shorter than a <use> would save
         const seen = reuse.seen.get(body);
-        if (seen) { s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`; continue; }
+        if (seen) { uncount(); s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`; continue; }
         const id = `${reuse.prefix}-${(reuse.n++).toString(36)}`;
         reuse.seen.set(body, { id, e, f });
         s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(body, local, `${id}c`)}</g>`;

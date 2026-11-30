@@ -239,7 +239,7 @@ createGenerator({
 
 ## Output
 
-**Limits.** One drawing may visit at most 250,000 pattern nodes across all its patterns; a symmetry has at most 360 copies, `rays` at most 3600 rays, and a lattice at most 20,000 cells. Beyond these, drawing stops with an error that says which limit was reached.
+**Limits.** One drawing may write at most 250,000 pattern nodes across all its patterns, not counting lattice cells drawn outside the region or written as copies of an identical cell, and may visit at most 2,500,000; a symmetry has at most 360 copies, `rays` at most 3600 rays, and a lattice at most 20,000 cells. Beyond these, drawing stops with an error that says which limit was reached.
 
 - Coordinates are rounded to two decimal places, and right-angle rotations use exact values.
 - Filled shapes, and grounds inside `subdivide`, carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.
