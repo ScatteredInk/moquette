@@ -4,7 +4,7 @@ import { data as ex } from './patterns.data.js'
 
 # Patterns
 
-A pattern fills a region with shapes and colour. It is built from nodes: a ground colour, a single shape or line, shapes repeated on a lattice, in rings or in rays, frames that turn or shear, subdivision and recursion. Its settings can vary from cell to cell or from design to design, and the same pattern fits a region of any shape, from a square to a thin strip.
+This page describes the grammar patterns are written in. A pattern fills a region with shapes and colour, and it is built from nodes that draw shapes, repeat them, and turn or divide the space they sit in. The page covers how a pattern is measured, each kind of node, the values that vary a pattern from cell to cell and from design to design, and how to add patterns of your own. The built-in patterns are written in the same grammar; the [Pattern library](/reference/patterns) shows each one with its source.
 
 The examples below are written with the constructor functions, which return the same objects you would write in a JSON config: `shape('circle', { colour: 'a' })` is `{ "type": "shape", "kind": "circle", "colour": "a" }`. Their colour slots are `base` navy, `a` amber, `b` cream and `c` red.
 
@@ -235,7 +235,7 @@ createGenerator({
 - Every pattern given is a choice for every pattern slot; `config.slots` limits a slot to some of them.
 - Using `'$motif'` makes the pattern open; designs record it as `kites(diamond)` and so on.
 - Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast` and `ink`.
-- [Patterns](/reference/patterns) shows the source of every built-in pattern.
+- The [Pattern library](/reference/patterns) shows the source of every built-in pattern.
 
 ## Output
 

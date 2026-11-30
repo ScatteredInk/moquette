@@ -32,8 +32,8 @@ export default defineConfig({
       ] },
       { text: 'Reference', items: [
         { text: 'API', link: '/reference/api/', collapsed: true, items: apiSidebar },
-        { text: 'Patterns', link: '/reference/patterns' },
-        { text: 'Shapes', link: '/reference/shapes' },
+        { text: 'Pattern library', link: '/reference/patterns' },
+        { text: 'Shape library', link: '/reference/shapes' },
       ] },
       { text: 'Examples', items: [
         { text: 'Records', link: '/examples/records' },

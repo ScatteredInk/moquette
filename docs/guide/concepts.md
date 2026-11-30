@@ -40,13 +40,13 @@ Each design assigns palette colours to the colour slots. See [Colour](/guide/col
 
 ## Shapes
 
-A shape is a closed path in the unit box `[-.5, .5]²` made of straight lines and circular arcs. Because arcs stay circular under rotation, mirroring and uniform scaling, every shape transforms exactly. See [Shapes](/reference/shapes) for the built-in set; `star(n,k)` and `polygon(n)` are parametric, and `config.userShapes` adds more.
+A shape is a closed path in the unit box `[-.5, .5]²` made of straight lines and circular arcs. Because arcs stay circular under rotation, mirroring and uniform scaling, every shape transforms exactly. See the [Shape library](/reference/shapes) for the built-in set; `star(n,k)` and `polygon(n)` are parametric, and `config.userShapes` adds more.
 
 ## Patterns
 
 A pattern is a tree of plain objects that places shapes in a region: lattices with symmetries, concentric copies, rays, rotated or sheared frames, subdivision and recursion. Settings can vary by cell index or by seeded randomness. See [Patterns](/guide/patterns).
 
-Patterns are chosen by name. The library has a catalogue of built-in patterns ([Patterns](/reference/patterns)), and `config.patterns` can add more. An **open** pattern uses the shape `'$motif'`, which is filled from `config.motifs`; the design records the filled name, for example `tiles(triangle)`.
+Patterns are chosen by name. moquette has a library of built-in patterns ([Pattern library](/reference/patterns)), and `config.patterns` can add more. An **open** pattern uses the shape `'$motif'`, which is filled from `config.motifs`; the design records the filled name, for example `tiles(triangle)`.
 
 ## Layouts and slots
 
