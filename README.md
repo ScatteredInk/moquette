@@ -24,11 +24,11 @@ const gen = createGenerator({
     ink: '#14161b',
   },
   patterns: ['seigaiha', 'asanoha', 'dots', 'tiles'],
-  shapes: ['semi', 'quarter', 'diamond'],
-  outlines: ['circle', 'hexagon'],
+  motifs: ['semi', 'quarter', 'diamond'],
+  windows: ['circle', 'hexagon'],
   layouts: {
     poster: split('y', [[.62, over(fill('primary'), cutout({ size: .6, stroke: 'ink', strokeWidth: 8 }, fill('secondary')))], ['*', solid('base', { anchor: 'text' })]], { rule: 6 }),
-    edge: border({ thickness: 18, role: 'trim' }),
+    edge: border({ thickness: 18, slot: 'trim' }),
     divider: fill('trim'),
   },
 });
@@ -60,7 +60,7 @@ A design is JSON-serialisable and redraws identically:
 base: indigo
 accents: [kinari, shu, sora]
 patterns: { primary: asanoha, secondary: tiles(diamond), trim: dots }
-shapes: { window: hexagon }
+windows: { window: hexagon }
 variant: 412093
 ```
 
@@ -96,21 +96,21 @@ Complete configs in `examples/`, each with its own palette, fonts and recipes:
 | term | definition |
 |---|---|
 | palette | `colours` (name → hex), optional `loud` (names) and `ink` (hex, used for rules and outlines). Designs refer to colours by name. |
-| colour roles | `base`, accents `a`, `b`, `c` …, `contrast`, `ink`. Patterns refer to roles, never to colour names. |
+| colour slots | `base`, accents `a`, `b`, `c` …, `contrast`, `ink`. Patterns refer to slots, never to colour names. |
 | shape | a closed path in the unit box `[-.5, .5]²`, made of lines and circular arcs (and curves, for type). Built in: `square`, `circle`, `triangle`, `half`, `quarter`, `semi`, `diamond`, `chevron`, `bar`, `band`, `arc`, `hexagon`, `arch`, `star(n,k)`, `polygon(n)`. Further shapes can be supplied as path commands. |
 | pattern | a tree of plain-object nodes that places shapes in a region: lattices (`row`, `square`, `rect`, `brick`, `hex`, `tri`) with symmetries (`cN`, `dN`), `concentric`, `rays`, `turn`, `skew`, `subdivide`, `ref`. Node settings accept values that vary by cell index or by seeded randomness. |
-| recipe | a named pattern. The catalogue is built in; `config.recipes` adds more. An open recipe has a shape slot that the generator's `shapes` fill, recorded in the design as e.g. `tiles(triangle)`. |
+| recipe | a named pattern. The catalogue is built in; `config.recipes` adds more. An open recipe has a motif that the generator's `motifs` fill, recorded in the design as e.g. `tiles(triangle)`. |
 | layout | a tree of plain-object nodes that divides a surface into regions: `split`, `fill`, `solid`, `over`, `edge`, `cutout`, `panels`, `border`, `anchor`, `box`, `text`. A cutout can show an image from `draw(…, { content })`, optionally in duotone from two of the design's colours. |
 | font | an object from `loadFont(bytes)`, given to the generator in `fonts`. The `text` node sets a field of `draw(…, { text })` in it, wrapped and fitted to its region. |
-| pattern role | a name used by `fill(role)` in layouts. The design maps each pattern role to a recipe, so every layout draws the same patterns. |
-| design | `base`, `accents`, `patterns` (role → recipe), `shapes` (cutout role → shape), `layouts` (layout → alternative, if any) and `variant`, an integer seeding all other numbers. |
+| pattern slot | a name used by `fill(slot)` in layouts. The design maps each pattern slot to a recipe, so every layout draws the same patterns. |
+| design | `base`, `accents`, `patterns` (slot → recipe), `windows` (window slot → shape), `layouts` (layout → alternative, if any) and `variant`, an integer seeding all other numbers. |
 
 ## Colour assignment
 
 - **Base:** `rules.rhythm` (default `[0,1,0,0,1,0,1,0]`, where 1 = loud) sets whether the base is loud or quiet. The base is drawn at random from the three unused colours of that kind furthest (RGB distance) from the previous design's base. Bases don't repeat until every colour of that kind has been used.
 - **Accents:** `accents` colours (default 3), each with WCAG contrast above `rules.minContrast` (default 1.5) against the base. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents` (default 2). Accents exclude the previous design's base and accents unless `rules.neighboursShare` is true.
 - **Contrast:** the remaining palette colour furthest from the base and accents.
-- **Fixed colours:** `palette.fixed` names colours every design may use as roles (paper, vinyl) but that are never chosen as a base or accent.
+- **Fixed colours:** `palette.fixed` names colours every design may use as colour slots (paper, vinyl) but that are never chosen as a base or accent.
 - **Palette size:** the palette must contain at least `accents + 3` colours; `createGenerator` throws otherwise.
 
 `docs/internals.md` specifies the full grammar.

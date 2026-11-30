@@ -12,7 +12,7 @@ import { main } from '../cli/main.js';
 const FONT = fileURLToPath(new URL('../examples/fonts/ArchivoBlack-Regular.ttf', import.meta.url));
 const font = loadFont(readFileSync(FONT));
 const palette = { colours: { cream: '#f4f1ea', navy: '#1d2a6b', red: '#d7261e', yellow: '#f5c518', teal: '#0fa3a3', black: '#161616' }, ink: '#161616' };
-const design = { base: 'navy', accents: ['cream', 'red', 'yellow'], patterns: {}, shapes: {}, variant: 1 };
+const design = { base: 'navy', accents: ['cream', 'red', 'yellow'], patterns: {}, windows: {}, variant: 1 };
 const gen = (layout, fonts = { display: font }) => createGenerator({ palette, patterns: ['dots'], fonts, layouts: { x: layout } });
 const draw = (layout, t, w = 300, h = 300) => gen(layout).draw(design, 'x', w, h, { text: t }).svg;
 // the x extent of the drawn text, from its path data

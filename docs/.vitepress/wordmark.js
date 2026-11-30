@@ -44,7 +44,7 @@ const LETTERS = [
 
 /** the wordmark as an SVG string; `id` keeps two copies on one page apart */
 export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette', id = 'wm' } = {}) {
-  const gen = createGenerator({ palette: PALETTE, patterns: PATTERNS, layouts: { letter: { type: 'fill', role: 'letter' } } });
+  const gen = createGenerator({ palette: PALETTE, patterns: PATTERNS, layouts: { letter: { type: 'fill', slot: 'letter' } } });
   const pin = (i) => (word === 'MOQUETTE' && seed === 'moquette' ? { base: LETTERS[i][0], accents: LETTERS[i][1], patterns: { letter: LETTERS[i][2] }, variant: LETTERS[i][3] } : undefined);
   const designs = gen.compose([...word].map((ch, i) => ({ seed: `${seed}-${i}-${ch}`, pinned: pin(i) })));
   let x = 0, body = '';
@@ -59,7 +59,7 @@ export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette'
 
 /** a short patterned strip in the wordmark's palette, for underlining the home page's tabs */
 export function strip(pattern, { id = 'strip', w = 240, h = 10, seed = 'tab' } = {}) {
-  const gen = createGenerator({ palette: PALETTE, patterns: [pattern], layouts: { strip: { type: 'fill', role: 'strip' } } });
+  const gen = createGenerator({ palette: PALETTE, patterns: [pattern], layouts: { strip: { type: 'fill', slot: 'strip' } } });
   const [design] = gen.compose([{ seed }]);
   return gen.draw({ ...design, patterns: { strip: pattern } }, 'strip', w, h, { id }).svg.replace(/ width="\d+" height="\d+"/, ' preserveAspectRatio="none"');
 }

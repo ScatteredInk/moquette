@@ -16,7 +16,7 @@ out('label', {
   fonts: { anton: 'fonts/Anton-Regular.ttf' },
   patterns: ['rainbow', 'fan', 'arches', 'wave', 'petals', 'field', 'grille', 'grooves'],
   // stripes only ever fill the block above the type, and nothing else does
-  roles: { primary: ['rainbow', 'fan', 'arches', 'wave', 'petals', 'field'], secondary: ['grille'], grooves: ['grooves'] },
+  slots: { primary: ['rainbow', 'fan', 'arches', 'wave', 'petals', 'field'], secondary: ['grille'], grooves: ['grooves'] },
   recipes: {
     // rings from a bottom corner or the middle of the bottom edge
     rainbow: layers(ground('base'), concentric({ at: [once(pick(0, .5, 1)), 1], from: 'cover', step: once(range(.1, .18)) }, shape('circle', { colour: cycle('a', 'b', 'c', 'base') }))),
@@ -94,7 +94,7 @@ out('press', {
   fonts: { gloock: 'fonts/Gloock-Regular.ttf' },
   userShapes: { ant },
   patterns: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets', 'target-cell'],
-  roles: { primary: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets'] },
+  slots: { primary: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets'] },
   recipes: {
     // two ring systems from different centres
     moire: layers(rings([.5, .4], .026, 'base'), rings([once(pick(.1, .9)), once(range(.75, 1))], .03, 'a')),
@@ -169,7 +169,7 @@ const social = (() => {
     rules: { minContrast: 1.6 },
     fonts: { barlow: 'fonts/Barlow-Black.ttf' },
     patterns: ['route', 'volumes', 'panels', 'macro', 'blank', 'badge'],
-    roles: { primary: ['route', 'volumes', 'panels', 'macro'], photo: ['blank'], mark: ['badge'] },
+    slots: { primary: ['route', 'volumes', 'panels', 'macro'], photo: ['blank'], mark: ['badge'] },
     recipes: {
       // a wall of bolt holes with one route set on it, every hold in the route's colour
       route: layers(ground('base'), bolts(once(pick(7, 9))), repeat({ lattice: 'brick', across: once(pick(4, 5)) }, hold(range(.5, .8), { when: chance(.8) }))),
@@ -180,7 +180,7 @@ const social = (() => {
         repeat({ lattice: 'brick', across: 3 }, hold(range(.4, .6), { when: chance(.35) }))),
       // big holds close up, all on one route
       macro: layers(ground('base'), bolts(12), repeat({ lattice: 'hex', across: once(pick(2, 3)) }, hold(range(.6, .9), { when: chance(.8) }))),
-      // the photo's role: a plain ground, shown only when a post has no photo
+      // the photo's slot: a plain ground, shown only when a post has no photo
       blank: ground('a'),
       // the mark: a grid of bolt holes
       badge: layers(ground('base'), repeat({ lattice: 'square', across: 5 }, shape('circle', { size: .12, colour: 'c' }))),
@@ -235,7 +235,7 @@ const concerts = (() => {
     return box({ at: [x / fw, y / fh], size: [w / fw, h / fh] }, text({ field, colour: 'base', ...opts, font: f, size: round(cap / h), lines, leading }));
   };
   // the photo, in the design's window shape, in duotone from the concert's ink to its stock
-  const photo = (at, size) => cutout({ shapeRole: 'window', at, size, duotone: ['base', 'a'] }, fill('photo'));
+  const photo = (at, size) => cutout({ windowSlot: 'window', at, size, duotone: ['base', 'a'] }, fill('photo'));
   const SIZES = { poster: [600, 850], handout: [420, 690], ticket: [640, 224], tile: [480, 480], screen: [1280, 720] };
   const layouts = {};
   {
@@ -310,9 +310,9 @@ const concerts = (() => {
     rules: { rhythm: [1], minContrast: 6 },
     fonts: FONTS,
     userShapes: { tall: [['M', -.35, -.5], ['L', .35, -.5], ['L', .35, .5], ['L', -.35, .5], ['Z']] },
-    outlines: ['circle', 'square', 'tall'],
+    windows: ['circle', 'square', 'tall'],
     patterns: ['stave', 'melody', 'phrases', 'metre', 'modes', 'perf', 'plate'],
-    roles: { primary: ['stave', 'melody', 'phrases', 'metre', 'modes'], perf: ['perf'], photo: ['plate'] },
+    slots: { primary: ['stave', 'melody', 'phrases', 'metre', 'modes'], perf: ['perf'], photo: ['plate'] },
     recipes: {
       // manuscript paper: staves of five hairlines
       stave: layers(ground('a'), staves),

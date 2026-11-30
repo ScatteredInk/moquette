@@ -31,9 +31,9 @@
   "userShapes": {
     "tall": [["M", -0.35, -0.5], ["L", 0.35, -0.5], ["L", 0.35, 0.5], ["L", -0.35, 0.5], ["Z"]]
   },
-  "outlines": ["circle", "square", "tall"],
+  "windows": ["circle", "square", "tall"],
   "patterns": ["stave", "melody", "phrases", "metre", "modes", "perf", "plate"],
-  "roles": { "primary": ["stave", "melody", "phrases", "metre", "modes"], "perf": ["perf"], "photo": ["plate"] },
+  "slots": { "primary": ["stave", "melody", "phrases", "metre", "modes"], "perf": ["perf"], "photo": ["plate"] },
   "recipes": {
     "stave": {
       "type": "layers",
@@ -1757,17 +1757,17 @@
           "child": {
             "type": "over",
             "children": [
-              { "type": "fill", "role": "primary" },
+              { "type": "fill", "slot": "primary" },
               {
                 "type": "cutout",
-                "shapeRole": "window",
+                "windowSlot": "window",
                 "at": [
                   { "value": "pick", "values": [0.38, 0.5, 0.62] },
                   0.5
                 ],
                 "size": 0.86,
                 "duotone": ["base", "a"],
-                "child": { "type": "fill", "role": "photo" }
+                "child": { "type": "fill", "slot": "photo" }
               }
             ]
           }
@@ -1853,7 +1853,7 @@
           "type": "box",
           "at": [0, 0.6347826086956522],
           "size": [1, 0.3652173913043478],
-          "child": { "type": "fill", "role": "primary", "strip": false }
+          "child": { "type": "fill", "slot": "primary", "strip": false }
         },
         {
           "type": "box",
@@ -2048,13 +2048,13 @@
           "type": "box",
           "at": [0, 0],
           "size": [0.78125, 0.28125],
-          "child": { "type": "fill", "role": "primary", "strip": false }
+          "child": { "type": "fill", "slot": "primary", "strip": false }
         },
         {
           "type": "box",
           "at": [0.771875, 0],
           "size": [0.01875, 1],
-          "child": { "type": "fill", "role": "perf", "strip": false }
+          "child": { "type": "fill", "slot": "perf", "strip": false }
         },
         {
           "type": "box",
@@ -2336,14 +2336,14 @@
           "child": {
             "type": "over",
             "children": [
-              { "type": "fill", "role": "primary" },
+              { "type": "fill", "slot": "primary" },
               {
                 "type": "cutout",
-                "shapeRole": "window",
+                "windowSlot": "window",
                 "at": [0.5, 0.42],
                 "size": 0.84,
                 "duotone": ["base", "a"],
-                "child": { "type": "fill", "role": "photo" }
+                "child": { "type": "fill", "slot": "photo" }
               }
             ]
           }
@@ -2431,14 +2431,14 @@
           "child": {
             "type": "over",
             "children": [
-              { "type": "fill", "role": "primary" },
+              { "type": "fill", "slot": "primary" },
               {
                 "type": "cutout",
-                "shapeRole": "window",
+                "windowSlot": "window",
                 "at": [0.5, 0.5],
                 "size": 0.76,
                 "duotone": ["base", "a"],
-                "child": { "type": "fill", "role": "photo" }
+                "child": { "type": "fill", "slot": "photo" }
               }
             ]
           }

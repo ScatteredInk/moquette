@@ -24,18 +24,18 @@ const PATTERN_REQUIRED = { shape: ['kind'], line: ['points'], layers: ['children
 
 const LAYOUT_OPTIONS = {
   split: ['axis', 'parts', 'rule', 'ruleColour'],
-  fill: ['role', 'strip'],
+  fill: ['slot', 'strip'],
   solid: ['colour'],
   over: ['children'],
   edge: ['side', 'thickness', 'colour'],
-  cutout: ['shape', 'shapeRole', 'at', 'size', 'stroke', 'strokeWidth', 'colour', 'duotone', 'child'],
-  panels: ['roles', 'count', 'jitter', 'rule', 'ruleColour'],
-  border: ['thickness', 'role', 'join', 'corner'],
+  cutout: ['shape', 'windowSlot', 'at', 'size', 'stroke', 'strokeWidth', 'colour', 'duotone', 'child'],
+  panels: ['slots', 'count', 'jitter', 'rule', 'ruleColour'],
+  border: ['thickness', 'slot', 'join', 'corner'],
   anchor: [],
   text: ['field', 'font', 'size', 'colour', 'on', 'light', 'align', 'valign', 'case', 'tracking', 'leading', 'lines', 'fit', 'pad', 'rotate'],
   box: ['at', 'size', 'child'],
 };
-const LAYOUT_REQUIRED = { split: ['axis', 'parts'], fill: ['role'], over: ['children'], panels: ['roles'], border: ['role'], text: ['field'], box: ['child'] };
+const LAYOUT_REQUIRED = { split: ['axis', 'parts'], fill: ['slot'], over: ['children'], panels: ['slots'], border: ['slot'], text: ['field'], box: ['child'] };
 // fixed choices, checked when the option is a plain value (a value node is checked when it resolves)
 const CHOICES = {
   'split.axis': ['x', 'y'], 'edge.side': ['left', 'right', 'top', 'bottom'], 'border.join': ['mitre', 'butt', 'corner'],
@@ -114,9 +114,9 @@ export function checkLayout(node, path) {
         if (p[0] !== '*') checkValue(p[0], `${path}.parts[${i}][0]`);
         checkLayout(p[1], `${path}.parts[${i}][1]`);
       });
-    } else if (k === 'roles') {
-      if (!Array.isArray(x) || !x.length || x.some((r) => typeof r !== 'string')) fail(`${path}.roles`, 'must be a list of pattern role names');
-    } else if (k === 'role' || k === 'field') {
+    } else if (k === 'slots') {
+      if (!Array.isArray(x) || !x.length || x.some((r) => typeof r !== 'string')) fail(`${path}.roles`, 'must be a list of pattern slot names');
+    } else if (k === 'slot' || k === 'field') {
       if (typeof x !== 'string' || !x) fail(`${path}.${k}`, 'must be a name');
     } else if (k === 'corner' && isObject(x) && typeof x.type === 'string') checkPattern(x, `${path}.corner`);
     else { checkChoice(node.type, k, x, path); checkValue(x, `${path}.${k}`); }

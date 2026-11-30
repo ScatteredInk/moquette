@@ -5,9 +5,9 @@
 ```ts
 interface Design {
   base: string;                      // colour name
-  accents: string[];                 // colour names, roles a, b, c …
-  patterns: Record<string, string>;  // pattern role → recipe ("dots", "tiles(triangle)")
-  shapes?: Record<string, string>;   // cutout shape role → shape
+  accents: string[];                 // colour names, slots a, b, c …
+  patterns: Record<string, string>;  // pattern slot → recipe ("dots", "tiles(triangle)")
+  windows?: Record<string, string>;  // window slot → shape, for cutouts shaped by the design
   layouts?: Record<string, string>;  // layout → alternative, for layouts with alternatives
   variant: number;                   // integer seed for every other number
   contrast?: string;                 // pinned contrast colour
@@ -21,13 +21,13 @@ Every field is a name or an integer, so a design can be stored as JSON or YAML a
 `draw(design, layout, w, h)` depends only on:
 
 - the design;
-- the generator's palette, recipes, shapes and layouts;
+- the generator's palette, recipes, motifs, windows and layouts;
 - the layout name and size;
 - the `id`, `params`, `content`, `text` and `minCell` options, and the generator's fonts.
 
 The output doesn't depend on the time or on what else has been drawn. It is designed not to depend on the JavaScript engine either:
 
-- **Seeded randomness:** a 32-bit seed (FNV-1a) feeds a mulberry32 generator. The seed for each random value is built from the design's `variant`, the role, the node's path in the pattern, the cell's index and the option name. Changing one part of a pattern therefore doesn't change random values elsewhere.
+- **Seeded randomness:** a 32-bit seed (FNV-1a) feeds a mulberry32 generator. The seed for each random value is built from the design's `variant`, the slot, the node's path in the pattern, the cell's index and the option name. Changing one part of a pattern therefore doesn't change random values elsewhere.
 - **Rounding:** coordinates are rounded to two decimal places, so tiny floating-point differences between engines almost never change the output.
 - **Exact rotations:** right-angle rotations use exact values, not `Math.cos`.
 - **Ordering:** no sorting depends on engine behaviour. Colour distances are exact integers, and shuffles use Fisher-Yates with the seeded generator.
@@ -38,7 +38,7 @@ The output doesn't depend on the time or on what else has been drawn. It is desi
 
 ## Spread
 
-By default, for each pattern role, shape role and layout with alternatives, `compose` picks among the options used least by the earlier items, never repeating the previous item's choice when another exists. The design's random draw breaks ties. Over a sequence, every option is used before any is used again: a role with six patterns gives six different patterns to the first six items.
+By default, for each pattern slot, window slot and layout with alternatives, `compose` picks among the options used least by the earlier items, never repeating the previous item's choice when another exists. The design's random draw breaks ties. Over a sequence, every option is used before any is used again: a slot with six patterns gives six different patterns to the first six items.
 
 `spread` is on by default. With `spread: false` in the config, `compose` picks at random among all options except the previous item's choice.
 
@@ -52,14 +52,14 @@ By default, for each pattern role, shape role and layout with alternatives, `com
 
 ## Stability under config changes
 
-Each choice in a design is drawn from its own random stream, keyed by the item's seed and the name of what is chosen: the base, the accents, each pattern role, each shape role, each layout's alternatives, and the variant.
+Each choice in a design is drawn from its own random stream, keyed by the item's seed and the name of what is chosen: the base, the accents, each pattern slot, each window slot, each layout's alternatives, and the variant.
 
 | config change | effect on existing designs |
 |---|---|
-| a layout that uses no new role | none |
-| a layout with a new pattern role, shape role or alternatives | the design gains that choice; its other choices are unchanged |
-| a layout removed | the choices for roles no other layout uses are dropped; the rest are unchanged |
-| a recipe added to or removed from a role's choices, or `patterns`, `shapes`, `outlines` changed | that role's choice can change, and through the spread rule so can the same role in later designs |
+| a layout that uses no new slot | none |
+| a layout with a new pattern slot, window slot or alternatives | the design gains that choice; its other choices are unchanged |
+| a layout removed | the choices for slots no other layout uses are dropped; the rest are unchanged |
+| a recipe added to or removed from a slot's choices, or `patterns`, `motifs`, `windows` changed | that slot's choice can change, and through the spread rule so can the same slot in later designs |
 | palette colours, `loud`, `accents` or `rules` changed | colours can change |
 
 Pinned fields are never changed.

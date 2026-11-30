@@ -53,7 +53,7 @@
   "rules": { "minContrast": 1.6 },
   "fonts": { "barlow": "fonts/Barlow-Black.ttf" },
   "patterns": ["route", "volumes", "panels", "macro", "blank", "badge"],
-  "roles": { "primary": ["route", "volumes", "panels", "macro"], "photo": ["blank"], "mark": ["badge"] },
+  "slots": { "primary": ["route", "volumes", "panels", "macro"], "photo": ["blank"], "mark": ["badge"] },
   "recipes": {
     "route": {
       "type": "layers",
@@ -221,14 +221,14 @@
     "card": {
       "type": "over",
       "children": [
-        { "type": "fill", "role": "primary" },
+        { "type": "fill", "slot": "primary" },
         {
           "type": "cutout",
           "shape": "tile",
           "at": [0.775, 0.5],
           "size": 0.76,
           "duotone": ["ink", ["a", "b", "c"]],
-          "child": { "type": "fill", "role": "photo" },
+          "child": { "type": "fill", "slot": "photo" },
           "when": { "value": "param", "name": "photo", "otherwise": false }
         },
         {
@@ -293,14 +293,14 @@
     "square": {
       "type": "over",
       "children": [
-        { "type": "fill", "role": "primary" },
+        { "type": "fill", "slot": "primary" },
         {
           "type": "cutout",
           "shape": "tile",
           "at": [0.67, 0.31],
           "size": 0.5,
           "duotone": ["ink", ["a", "b", "c"]],
-          "child": { "type": "fill", "role": "photo" },
+          "child": { "type": "fill", "slot": "photo" },
           "when": { "value": "param", "name": "photo", "otherwise": false }
         },
         {
@@ -365,14 +365,14 @@
     "story": {
       "type": "over",
       "children": [
-        { "type": "fill", "role": "primary" },
+        { "type": "fill", "slot": "primary" },
         {
           "type": "cutout",
           "shape": "tile",
           "at": [0.5, 0.29],
           "size": 0.76,
           "duotone": ["ink", ["a", "b", "c"]],
-          "child": { "type": "fill", "role": "photo" },
+          "child": { "type": "fill", "slot": "photo" },
           "when": { "value": "param", "name": "photo", "otherwise": false }
         },
         {
@@ -437,14 +437,14 @@
     "banner": {
       "type": "over",
       "children": [
-        { "type": "fill", "role": "primary" },
+        { "type": "fill", "slot": "primary" },
         {
           "type": "cutout",
           "shape": "tile",
           "at": [0.8, 0.5],
           "size": 0.8,
           "duotone": ["ink", ["a", "b", "c"]],
-          "child": { "type": "fill", "role": "photo" },
+          "child": { "type": "fill", "slot": "photo" },
           "when": { "value": "param", "name": "photo", "otherwise": false }
         },
         {
@@ -509,7 +509,7 @@
     "mark": {
       "type": "over",
       "children": [
-        { "type": "fill", "role": "mark" },
+        { "type": "fill", "slot": "mark" },
         {
           "type": "box",
           "at": [0.2, 0.18],

@@ -26,7 +26,7 @@ test('the declarations type-check a TypeScript consumer', { skip: !node }, () =>
   const dir = mkdtempSync(join(tmpdir(), 'cc-consumer-'));
   writeFileSync(join(dir, 'use.ts'), `
 import { createGenerator, fill, border, shape, text, type Design, type GeneratorConfig } from '${root}types/index.js';
-const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ thickness: 10, role: 'trim' }), divider: fill('trim') } };
+const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ thickness: 10, slot: 'trim' }), divider: fill('trim') } };
 const gen = createGenerator(config);
 const designs: Design[] = gen.compose([{ seed: 'x' }]);
 const svg: string = gen.draw(designs[0], 'divider', 100, 10).svg;

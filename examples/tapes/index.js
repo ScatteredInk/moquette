@@ -13,8 +13,8 @@ export const LAYOUTS = {
   face: over(
     split('y', [[.3, fill('band')], ['*', solid('base')]], { rule: rules }),
     cutout({ at: [.5, param('windowY', .332)], size: .68, stroke: 'contrast', strokeWidth: 7, anchor: 'window' }, fill('window'))),
-  header: panels({ roles: ['band', 'top', 'window', 'bottom'], count: { 0: 2, 600: 3, 1000: 4 }, jitter: .14, rule: 6 }),
-  frame: border({ thickness: param('t', 14), role: 'top' }),
+  header: panels({ slots: ['band', 'top', 'window', 'bottom'], count: { 0: 2, 600: 3, 1000: 4 }, jitter: .14, rule: 6 }),
+  frame: border({ thickness: param('t', 14), slot: 'top' }),
   rule: fill('top'),
 };
 
@@ -26,7 +26,7 @@ export const OUTLINES = ['circle', 'square', 'diamond', 'hexagon', 'arch'];
  * called exactly as the site calls the generator today. Designs are in the new format (see migrate.js).
  */
 export function createTapes(palette) {
-  const gen = createGenerator({ palette, layouts: LAYOUTS, patterns: PATTERNS, outlines: OUTLINES });
+  const gen = createGenerator({ palette, layouts: LAYOUTS, patterns: PATTERNS, windows: OUTLINES });
   const draw = (design, name, w, h, opts = {}, params = {}) => gen.draw(design, name, w, h, { id: opts.id, inner: opts.inner, params, ...opts.draw });
   return {
     compose: gen.compose,
@@ -42,6 +42,6 @@ export function createTapes(palette) {
     frame: (design, w, h, t = 14, opts = {}) => draw(design, 'frame', w, h, opts, { t }).svg,
     rule: (design, w, t = 14, opts = {}) => draw(design, 'rule', w, t, opts).svg,
     hex: gen.hex,
-    vocabulary: { colours: gen.vocabulary.colours, patterns: gen.vocabulary.patterns, outlines: gen.vocabulary.outlines },
+    vocabulary: { colours: gen.vocabulary.colours, patterns: gen.vocabulary.patterns, windows: gen.vocabulary.windows },
   };
 }

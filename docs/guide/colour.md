@@ -6,14 +6,14 @@ import { data } from './colour.data.js'
 
 ## Roles
 
-| role | value |
+| slot | value |
 |---|---|
 | `base` | `design.base` |
 | `a`, `b`, `c` … | `design.accents[0]`, `[1]`, `[2]` …; the count is `config.accents` (default 3) |
 | `contrast` | `design.contrast` if pinned; otherwise the palette colour, other than the base and accents, with the greatest minimum RGB distance to them |
 | `ink` | `palette.ink` (default `#000000`) |
 
-A pattern or layout that refers to a role the generator doesn't define throws when drawn.
+A pattern or layout that refers to a colour slot the generator doesn't define throws when drawn.
 
 ## Palette
 

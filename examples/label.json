@@ -21,7 +21,7 @@
   },
   "fonts": { "anton": "fonts/Anton-Regular.ttf" },
   "patterns": ["rainbow", "fan", "arches", "wave", "petals", "field", "grille", "grooves"],
-  "roles": {
+  "slots": {
     "primary": ["rainbow", "fan", "arches", "wave", "petals", "field"],
     "secondary": ["grille"],
     "grooves": ["grooves"]
@@ -185,14 +185,14 @@
         "type": "split",
         "axis": "x",
         "parts": [
-          [0.6, { "type": "fill", "role": "primary" }],
+          [0.6, { "type": "fill", "slot": "primary" }],
           [
             "*",
             {
               "type": "split",
               "axis": "y",
               "parts": [
-                [0.4, { "type": "fill", "role": "secondary" }],
+                [0.4, { "type": "fill", "slot": "secondary" }],
                 [
                   "*",
                   {
@@ -255,7 +255,7 @@
               "type": "split",
               "axis": "y",
               "parts": [
-                [0.4, { "type": "fill", "role": "secondary" }],
+                [0.4, { "type": "fill", "slot": "secondary" }],
                 [
                   "*",
                   {
@@ -305,7 +305,7 @@
               "rule": 6
             }
           ],
-          ["*", { "type": "fill", "role": "primary" }]
+          ["*", { "type": "fill", "slot": "primary" }]
         ],
         "rule": 6
       }
@@ -314,8 +314,8 @@
       "type": "over",
       "children": [
         { "type": "cutout", "shape": "circle", "size": 1, "colour": "vinyl" },
-        { "type": "cutout", "shape": "circle", "size": 0.97, "child": { "type": "fill", "role": "grooves" } },
-        { "type": "cutout", "shape": "circle", "size": 0.38, "child": { "type": "fill", "role": "primary" } },
+        { "type": "cutout", "shape": "circle", "size": 0.97, "child": { "type": "fill", "slot": "grooves" } },
+        { "type": "cutout", "shape": "circle", "size": 0.38, "child": { "type": "fill", "slot": "primary" } },
         { "type": "cutout", "shape": "circle", "size": 0.27, "colour": "paper" },
         {
           "type": "box",

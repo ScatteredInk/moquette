@@ -1,5 +1,5 @@
 // Recipes: named patterns, written as plain data with the grammar's constructors.
-// Colour roles: base, a, b, c (accents), ink. An open pattern uses the shape '$shape', which a design fills in: "tiles(triangle)".
+// Colour slots: base, a, b, c (accents), ink. An open pattern uses the shape '$motif', which the generator's motifs fill: "tiles(triangle)".
 
 import { cycle, cycleBy, pick, range, step, chance, once } from './values.js';
 import { hankin, checkShape } from './geometry.js';
@@ -7,7 +7,7 @@ import { own, deepFreeze } from './util.js';
 import { ground, shape, line, layers, repeat, row, concentric, rays, skew, subdivide, ref } from './patterns.js';
 
 const ring4 = cycle('a', 'b', 'c', 'base');
-const $ = '$shape';
+const $ = '$motif';
 
 /** shapes the recipes need beyond the built-in set */
 export const RECIPE_SHAPES = {
@@ -41,7 +41,7 @@ export const RECIPES = deepFreeze({
   scales: layers(ground('a'), repeat({ lattice: 'brick', across: once(pick(3, 4)), aspect: .5, bleed: 2 }, shape('circle', { at: [.5, 1], size: 2, colour: cycleBy('j', 'b', 'c', 'base') }))),
   progression: layers(ground('a'), row({ of: 'along', size: step(.04, .03), overlap: true }, ground(cycle('b', 'c')))),
 
-  /* open patterns: the generator's shapes fill $shape */
+  /* open patterns: the generator's motifs fill $motif */
   tiles: layers(ground('base'), repeat({ lattice: 'square', across: once(pick(2, 3, 4)) }, shape($, { rotate: pick(0, 90, 180, 270), colour: pick('a', 'b', null) }))),
   scatter: layers(ground('b'), repeat({ lattice: 'brick', across: once(pick(3, 4)) }, shape($, { size: range(.3, .8), rotate: pick(0, 90, 180, 270), colour: pick('a', 'c') }))),
   brick: layers(ground('c'), repeat({ lattice: 'brick', across: once(pick(2, 3)), aspect: .5 }, shape($, { stretch: true, colour: cycleBy('j', 'a', 'base') }))),
@@ -77,7 +77,7 @@ export const RECIPES = deepFreeze({
     ground(cycleBy('i', null, cycleBy('j', null, 'a', null), null)))),
 });
 
-const usesSlot = (node) => JSON.stringify(node).includes('"$shape"');
+const usesSlot = (node) => JSON.stringify(node).includes('"$motif"');
 
 /** replace the shape slot throughout a pattern */
 function fillSlot(node, kind) {
@@ -87,18 +87,18 @@ function fillSlot(node, kind) {
 }
 
 /**
- * Design a pattern up by the name a design stores: "dots", or "tiles(triangle)" for an open pattern.
- * recipes: the generator's recipe set (built-in plus the user's); shapes: shape names allowed to fill a slot (optional).
+ * Look a pattern up by the name a design stores: "dots", or "tiles(triangle)" for an open pattern.
+ * recipes: the generator's recipe set (built-in plus the user's); motifs: shape names allowed to fill the motif (optional).
  */
-export function recipe(name, recipes = RECIPES, shapes) {
+export function recipe(name, recipes = RECIPES, motifs) {
   const m = /^([\w-]+)\(([\w(),]+)\)$/.exec(name);
   const base = m ? m[1] : name, pattern = own(recipes, base);
   if (!pattern) throw new Error(`"${base}" is not a pattern here`);
   const open = usesSlot(pattern);
-  if (open && !m) throw new Error(`"${base}" needs a shape, like "${base}(circle)"`);
-  if (!open && m) throw new Error(`"${base}" doesn't take a shape`);
+  if (open && !m) throw new Error(`"${base}" needs a motif, like "${base}(circle)"`);
+  if (!open && m) throw new Error(`"${base}" doesn't take a motif`);
   if (!m) return pattern;
-  if (shapes && !shapes.includes(m[2])) throw new Error(`"${m[2]}" is not one of this generator's shapes`);
+  if (motifs && !motifs.includes(m[2])) throw new Error(`"${m[2]}" is not one of this generator's motifs`);
   return fillSlot(pattern, m[2]);
 }
 export const isOpen = (name, recipes = RECIPES) => !!own(recipes, name) && usesSlot(recipes[name]);

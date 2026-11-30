@@ -7,12 +7,12 @@
  * @property {Record<string, string>} colours  colour name → hex (#rrggbb). Designs store names, not hex values.
  * @property {string[]} [loud]  names of loud colours, limited by ColourRules.rhythm and ColourRules.maxLoudAccents
  * @property {string} [ink]  hex colour for rules and outlines (default #000000)
- * @property {Record<string, string>} [fixed]  role → hex: colours of the style itself (e.g. vinyl black, paper white), usable as
- *   colour roles in patterns and layouts but never chosen as a design's base or accents
+ * @property {Record<string, string>} [fixed]  name → hex: colours of the style itself (e.g. vinyl black, paper white), usable as
+ *   colour slots in patterns and layouts but never chosen as a design's base or accents
  */
 
 /**
- * Rules for assigning palette colours to a design's colour roles.
+ * Rules for assigning palette colours to a design's colour slots.
  * @typedef {object} ColourRules
  * @property {number[]} [rhythm]  1 = a loud base, 0 = a quiet one, cycled through the sequence (default [0,1,0,0,1,0,1,0])
  * @property {number} [maxLoudAccents]  loud accents allowed on a quiet base (default 2; a loud base takes at most one)
@@ -43,7 +43,7 @@
  * @typedef {{ type: string, anchor?: string, [key: string]: any }} LayoutNode
  */
 
-/** a colour role, or null to draw nothing @typedef {string | null} Role */
+/** a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null to draw nothing @typedef {string | null} Role */
 /** a point as fractions of the cell or region @typedef {[Value<number>, Value<number>]} Point */
 
 /**
@@ -65,9 +65,9 @@
  * @typedef {LayoutOptions & { rule?: Value<number | boolean>, ruleColour?: Role }} SplitOptions
  * @typedef {LayoutOptions & { strip?: boolean }} FillOptions
  * @typedef {LayoutOptions & { side?: Value<'left' | 'right' | 'top' | 'bottom'>, thickness?: Value<number>, colour?: Value<Role> }} EdgeOptions
- * @typedef {LayoutOptions & { shape?: string, shapeRole?: string, at?: Point, size?: Value<number>, stroke?: Value<Role>, strokeWidth?: Value<number>, colour?: Value<Role>, duotone?: [Role | Role[], Role | Role[]] }} CutoutOptions
- * @typedef {LayoutOptions & { roles: string[], count?: Record<number, number>, jitter?: Value<number>, rule?: Value<number | boolean>, ruleColour?: Role }} PanelsOptions
- * @typedef {LayoutOptions & { thickness?: Value<number>, role: string, join?: 'mitre' | 'butt' | 'corner', corner?: Role | 'pattern' | PatternNode }} BorderOptions
+ * @typedef {LayoutOptions & { shape?: string, windowSlot?: string, at?: Point, size?: Value<number>, stroke?: Value<Role>, strokeWidth?: Value<number>, colour?: Value<Role>, duotone?: [Role | Role[], Role | Role[]] }} CutoutOptions
+ * @typedef {LayoutOptions & { slots: string[], count?: Record<number, number>, jitter?: Value<number>, rule?: Value<number | boolean>, ruleColour?: Role }} PanelsOptions
+ * @typedef {LayoutOptions & { thickness?: Value<number>, slot: string, join?: 'mitre' | 'butt' | 'corner', corner?: Role | 'pattern' | PatternNode }} BorderOptions
  * @typedef {LayoutOptions & { field: string, font?: string, size?: Value<number>, colour?: Value<Role>, on?: Role, light?: Role, align?: 'left' | 'centre' | 'right', valign?: 'top' | 'middle' | 'bottom', case?: 'none' | 'upper', tracking?: Value<number>, leading?: Value<number>, lines?: number, fit?: 'shrink' | 'none', pad?: Value<number>, rotate?: 0 | 90 | 270 }} TextOptions
  * @typedef {LayoutOptions & { at: Point, size: Point }} BoxOptions
  */
@@ -82,25 +82,25 @@
  * @typedef {object} GeneratorConfig
  * @property {Palette} palette
  * @property {Record<string, LayoutNode | Record<string, LayoutNode>>} layouts  layout name → layout, or → { alternative: layout } for a choice the design records
- * @property {string[]} [patterns]  recipe names to choose from (default: all). Open patterns such as "tiles" are filled from `shapes`.
- * @property {string[]} [shapes]  shapes that fill open patterns' shape slots
- * @property {string[]} [outlines]  shapes a cutout may take from the design (default: `shapes`)
+ * @property {string[]} [patterns]  recipe names to choose from (default: every recipe, leaving out open ones when there are no motifs). Open patterns such as "tiles" are filled from `motifs`.
+ * @property {string[]} [motifs]  shapes that fill open patterns' motif
+ * @property {string[]} [windows]  shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens)
  * @property {Record<string, Font>} [fonts]  fonts for `text` layout nodes, by name, loaded with loadFont
- * @property {Record<string, string[]>} [roles]  limit a role to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
+ * @property {Record<string, string[]>} [slots]  limit a pattern slot to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
  * @property {Record<string, PatternNode>} [recipes]  additional recipes, by name
  * @property {Record<string, ShapeCommands>} [userShapes]  additional shapes, by name
  * @property {number} [accents]  accent colours per design (default 3; the palette needs at least accents + 3 colours)
  * @property {ColourRules} [rules]  colour rules
- * @property {boolean} [spread]  give each item the patterns, shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
+ * @property {boolean} [spread]  give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
  */
 
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output.
  * @typedef {object} Design
  * @property {string} base  the base colour's name
- * @property {string[]} accents  accent colour names, in role order a, b, c …
- * @property {Record<string, string>} patterns  pattern role → pattern name ("dots", or "tiles(triangle)" for an open pattern)
- * @property {Record<string, string>} [shapes]  shape role (e.g. "window") → shape name, for cutouts shaped by the design
+ * @property {string[]} accents  accent colour names, in slot order a, b, c …
+ * @property {Record<string, string>} patterns  pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
+ * @property {Record<string, string>} [windows]  window slot (e.g. "window") → shape name, for cutouts shaped by the design
  * @property {Record<string, string>} [layouts]  layout name → chosen alternative, for layouts that have alternatives
  * @property {number} variant  integer seed for all other numbers (layout proportions, pattern details)
  * @property {string} [contrast]  pin the contrast colour instead of deriving it
@@ -110,13 +110,13 @@
  * An item to compose a design for. Pinned fields override generated ones.
  * @typedef {object} Item
  * @property {string | number} seed  stable identifier for the item, e.g. a post slug
- * @property {Partial<Design>} [pinned]  fields to fix; `patterns`, `shapes` and `layouts` may be partial
+ * @property {Partial<Design>} [pinned]  fields to fix; `patterns`, `windows` and `layouts` may be partial
  */
 
 /**
  * @typedef {object} DrawOptions
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
- * @property {Record<string, string>} [content]  role → image URL, shown in that role's cutout instead of its pattern
+ * @property {Record<string, string>} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
  * @property {Record<string, any>} [params]  values for param() in the layout
  * @property {Record<string, string>} [text]  field → text, set by the layout's `text` nodes
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
@@ -143,11 +143,11 @@
  * @typedef {object} Vocabulary
  * @property {string[]} colours
  * @property {string[]} patterns  every pattern a design can choose, open ones once per shape
- * @property {string[]} shapes
- * @property {string[]} outlines
+ * @property {string[]} motifs
+ * @property {string[]} windows
  * @property {string[]} layouts
  * @property {string[]} fonts
- * @property {{ patterns: string[], shapes: string[] }} roles  the roles the layouts use
+ * @property {{ patterns: string[], windows: string[] }} slots  the pattern slots and window slots the layouts use
  */
 
 /**

@@ -1,6 +1,6 @@
 // Converts the site's saved covers from the first generator's format to the composer's.
 //   v1: { base, accents, motifs: { top, bottom, band, window }, shape, variant }
-//   v2: { base, accents, patterns: { top, bottom, band, window }, shapes: { window }, variant }
+//   v2: { base, accents, patterns: { top, bottom, band, window }, windows: { window }, variant }
 // Colours and the variant carry over. Names and proportions are kept; pattern details are drawn afresh.
 //
 //   node examples/tapes/migrate.js path/to/post/index.md …   rewrites each file's cover: block in place
@@ -26,7 +26,7 @@ export function migrateCover(v1) {
       v2.patterns[role] = MOTIF_TO_PATTERN[motif];
     }
   }
-  if (v1.shape !== undefined) v2.shapes = { window: v1.shape };
+  if (v1.shape !== undefined) v2.windows = { window: v1.shape };
   if (v1.variant !== undefined) v2.variant = v1.variant;
   return v2;
 }

@@ -224,7 +224,7 @@ function colourOf(node, name, ctx) {
   const role = resolve(node[name], ctx, name);
   if (role == null || role === false) return null;
   const hex = own(ctx.colours, role);
-  if (!hex) throw new Error(`"${role}" is not a colour role here; roles are ${Object.keys(ctx.colours).join(', ')}`);
+  if (!hex) throw new Error(`"${role}" is not a colour slot here; slots are ${Object.keys(ctx.colours).join(', ')}`);
   return hex;
 }
 
@@ -359,7 +359,7 @@ function draw(node, cell, ctx) {
     case 'subdivide': {
       if (!(node.depth >= 1)) throw new Error('subdivide needs a depth of at least 1');
       const lw = node.rule ? node.rule * short(cell) : 0, ink = lw ? own(ctx.colours, node.ruleColour || 'ink') : '';
-      if (lw && !ink) throw new Error(`"${node.ruleColour || 'ink'}" is not a colour role here`);
+      if (lw && !ink) throw new Error(`"${node.ruleColour || 'ink'}" is not a colour slot here`);
       const bar = (c, x, y, w, h) => (lw ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>` : '');
       let leaf = 0;
       const go = (c, d, path) => {

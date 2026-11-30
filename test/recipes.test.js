@@ -29,11 +29,11 @@ test('every recipe stays within the output budget', () => {
 
 test('open patterns need a shape, and fixed ones refuse one', () => {
   assert.ok(isOpen('tiles') && !isOpen('dots'));
-  assert.throws(() => recipe('tiles'), /needs a shape, like "tiles\(circle\)"/);
-  assert.throws(() => recipe('dots(circle)'), /doesn't take a shape/);
+  assert.throws(() => recipe('tiles'), /needs a motif, like "tiles\(circle\)"/);
+  assert.throws(() => recipe('dots(circle)'), /doesn't take a motif/);
   assert.throws(() => recipe('plaid'), /"plaid" is not a pattern/);
-  assert.throws(() => recipe('tiles(blob)', RECIPES, ['circle']), /"blob" is not one of this generator's shapes/);
-  assert.equal(JSON.stringify(recipe('tiles(star(5,2))')).includes('$shape'), false);
+  assert.throws(() => recipe('tiles(blob)', RECIPES, ['circle']), /"blob" is not one of this generator's motifs/);
+  assert.equal(JSON.stringify(recipe('tiles(star(5,2))')).includes('$motif'), false);
 });
 
 test('recipes are plain data', () => {

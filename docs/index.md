@@ -63,13 +63,13 @@ moquette is a JavaScript library and command-line tool that generates SVG artwor
 
 - **Every item gets its own design.** Each record, book, post or concert gets its own combination of colours and patterns, chosen so that neighbouring items design different from each other.
 - **The design matches everywhere it appears.** The same item looks like itself as a sleeve, a record label, a card, a badge or a 16-pixel favicon.
-- **The style is yours.** You supply the palette and the fonts, choose which patterns and shapes may be used, and lay out each surface.
+- **The style is yours.** You supply the palette and the fonts, choose which patterns and motifs may be used, and lay out each surface.
 - **Designs don't change once made.** An item's design is a small saved record. It redraws exactly the same every time, and adding new items never changes old ones. A design you like can be pinned, and any part of it overridden.
 - **The output is plain SVG,** with text as outlines, so it looks the same everywhere. It runs in Node, Bun, Deno or the browser, or from the command line.
 
 ## How it works
 
-**1. Describe your style once.** A generator is a palette, fonts, the patterns and shapes it may use, and the surfaces it draws: a sleeve, a cover, a card, and so on. This is plain data, so it can live in a JSON file.
+**1. Describe your style once.** A generator is a palette, fonts, the patterns and motifs it may use, and the surfaces it draws: a sleeve, a cover, a card, and so on. This is plain data, so it can live in a JSON file.
 
 **2. Each item gets a design.** Give the generator your items, for example by their URL slugs. For each one it picks colours and patterns and records them as a design:
 

@@ -10,13 +10,13 @@ The library defines no surfaces or region names of its own. Book spines, cover f
 
 ## The model
 
-- **Generator** = a palette + a chosen subset of shapes, patterns and layouts + colour rules.
-- **Design** = colour choices, a pattern for each **role**, and a `variant` number. Every other number comes from the variant, so the design alone redraws any layout.
-- **Role** = a name the user picks, such as `primary` or `trim`. Layouts fill regions by role, and the design says which pattern plays each role. The generator's roles are the union of the roles its layouts use.
+- **Generator** (your look) = a palette + fonts + a chosen subset of motifs, window shapes, patterns and layouts + colour rules.
+- **Design** = colour choices, a pattern for each **slot**, and a `variant` number. Every other number comes from the variant, so the design alone redraws any layout.
+- **Slot** = a name the user picks, such as `primary` or `trim`. Layouts fill regions by slot, and the design says which pattern goes in each slot. The generator's roles are the union of the roles its layouts use.
 
 ```
 palette ──┐                               ┌─ draw(design, 'spine',  60, 300)
-shapes ───┤                               ├─ draw(design, 'banner', 1200, 300)
+motifs ───┤                               ├─ draw(design, 'banner', 1200, 300)
 patterns ─┼─ createGenerator(...) ─ design ─┼─ draw(design, 'border', 400, 300)
 layouts ──┤          │                    └─ … any layout the generator has
 rules ────┘    compose(items) → designs
@@ -130,11 +130,11 @@ Stripes are a `row` inside a `turn` or a `skew`.
 - **Lengths are fractions of the cell's short side.**
 - **Strips tile patterns that don't repeat.** In a region more than three times longer than it is wide, a pattern that doesn't repeat by itself (`disc`, `target`, `split`) is tiled in square cells. Patterns that repeat (rows, lattices, stripes, subdivisions) just carry on.
 - **Strips are one cell deep.** In a region more than five times longer than it is wide (a border, a divider), the outermost lattice puts one cell across the strip's thickness: the largest motif that fits whole, so the pattern reads as a motif rather than texture. Lines are never drawn thinner than 1 px.
-- **Roles can be limited.** A generator can restrict a role to some of its patterns (`roles: { trim: [...] }`), for instance to keep fine patterns out of a role that only appears in strips.
+- **Slots can be limited.** A generator can restrict a slot to some of its patterns (`slots: { trim: [...] }`), for instance to keep fine patterns out of a role that only appears in strips.
 
 So one pattern fills a square, a tall panel, a wide band or a 16-unit border strip and stays recognisably the same. There are no separate strip versions of patterns; a test draws every recipe as a square, a tall panel, a strip and a banner.
 
-**Open patterns** have a shape slot that the generator's shape set fills. The design records the pattern with its shape filled in, for example `tiles(triangle)`. The same pattern therefore designs different in a generator whose shapes differ, which is where most of each generator's uniqueness comes from.
+**Open patterns** have a motif that the generator's motifs fill. The design records the pattern with its shape filled in, for example `tiles(triangle)`. The same pattern therefore designs different in a generator whose shapes differ, which is where most of each generator's uniqueness comes from.
 
 **Recipes** are named patterns. The library ships a starter set:
 - `bands`, `disc`, `target`, `zigzag`, `checker`, `sunrise`, `stripes`, `quarters`, `dots` and `split`;
@@ -153,16 +153,16 @@ concentric({ at: [once(pick(.5, range(0, 1))), once(range(.2, .8))], from: 'cove
 
 ## Layouts
 
-A layout divides a surface into regions. Each region is filled by a role (`fill('primary')`) or a colour.
+A layout divides a surface into regions. Each region is filled by a pattern slot (`fill('primary')`) or a colour.
 
 | node | what it does |
 |---|---|
 | `split(axis, [[size, child], …, ['*', child]], {rule, ruleColour})` | cut the surface; `rule` draws lines on the cuts |
-| `fill(role)` / `solid(colour)` / `over(...)` | fill a region with a role's pattern or a colour, or stack layout nodes |
+| `fill(slot)` / `solid(colour)` / `over(...)` | fill a region with a slot's pattern or a colour, or stack layout nodes |
 | `edge({side, size, colour})` | a stripe along one side |
-| `cutout({shape \| shapeRole, at, size, stroke, strokeWidth}, child)` | a region outlined by a shape, filled by a role's pattern (or, with no child, a colour). Content passed in for that role, such as an image, replaces the pattern |
-| `panels({roles, count: {minWidth: n}, jitter, rule, ruleColour})` | a run of panels along the long axis; the count depends on length |
-| `border({thickness, role, join})` | strips round all four sides. They meet mitred at 45° by default, or butted, or at corner squares (a colour, or a cell of the strip's pattern). Each strip starts from a corner, so a larger border shows more of the same pattern |
+| `cutout({shape \| windowSlot, at, size, stroke, strokeWidth}, child)` | a region outlined by a shape, filled by a slot's pattern (or, with no child, a colour). Content passed in for that role, such as an image, replaces the pattern |
+| `panels({slots, count: {minWidth: n}, jitter, rule, ruleColour})` | a run of panels along the long axis; the count depends on length |
+| `border({thickness, slot, join})` | strips round all four sides. They meet mitred at 45° by default, or butted, or at corner squares (a colour, or a cell of the strip's pattern). Each strip starts from a corner, so a larger border shows more of the same pattern |
 | `anchor(name)` | an empty region that only reports its box |
 
 Any layout node can carry `anchor: 'name'`; `draw` returns that region's box (a cutout reports its outline's box), e.g. where text can go.
@@ -171,18 +171,18 @@ A generator's layout can also be a set of named alternatives (`card: { tall: …
 
 Layout settings take the same values as patterns: `range`, `pick`, `param` and so on. They draw from the design's variant, so a design always gets the same proportions in the same layout.
 
-The cutout's shape is either fixed in the layout or a role-like choice in the design (`shapes: { window: 'arch' }`), so a design can carry its outline across every layout that has a cutout.
+The cutout's shape is either fixed in the layout or a slot-like choice in the design (`windows: { window: 'arch' }`), so a design can carry its outline across every layout that has a cutout.
 
 ## Colour
 
-Patterns never name colours. They use roles:
+Patterns never name colours. They use colour slots:
 - `base`;
 - the accents `a`, `b`, `c` …, whose count the generator sets (default 3);
 - `contrast`: derived, the palette colour furthest from all the others;
 - `ink`: rules and outlines;
 - `null`: draw nothing.
 
-The design maps these roles to palette names.
+The design maps these slots to palette names.
 
 **Palette size**: a generator needs at least `accents + 3` colours: base, the accents, contrast, and one spare, so that neighbours can differ. With 3 accents that is 6. `createGenerator` refuses a smaller palette and says how many colours it needs.
 
@@ -200,7 +200,7 @@ rules: { rhythm: [0,1,0,0,1,0,1,0], maxLoudAccents: 2, minContrast: 1.5, neighbo
 base: orange
 accents: [violet, white, lemon]
 patterns: { primary: disc, secondary: split, trim: tiles(quarter) }
-shapes: { window: circle }
+windows: { window: circle }
 variant: 993049
 # layouts: { card: wide }   only for layouts with alternatives
 ```
@@ -210,19 +210,19 @@ variant: 993049
 ```js
 const gen = createGenerator({
   palette:    { colours, loud, ink },
-  shapes:     ['triangle', 'chevron', 'square'],     // fill open patterns' shape slots
-  outlines:   ['diamond', 'arch'],                   // shapes a cutout may take (defaults to shapes)
+  motifs:     ['triangle', 'chevron', 'square'],     // fill open patterns' motif
+  windows:    ['diamond', 'arch'],                   // shapes a cutout may take (defaults to motifs)
   patterns:   ['zigzag', 'tiles', 'mirrored', 'kites'],
-  roles:      { trim: ['zigzag', 'tiles'] },         // optional: limit a role to some patterns
+  slots:      { trim: ['zigzag', 'tiles'] },         // optional: limit a slot to some patterns
   recipes:    { kites: … },                          // optional: the user's own patterns, as data
   userShapes: { kite: [['M', 0, -.5], …] },          // optional: the user's own shapes
-  layouts:    { spine: mySpine, banner: myBanner, edge: border({ thickness: 18, role: 'trim' }) },
+  layouts:    { spine: mySpine, banner: myBanner, edge: border({ thickness: 18, slot: 'trim' }) },
   accents:    3,
   rules:      { … },
 });
 gen.compose(items) → designs
 gen.draw(design, layoutName, w, h, { id, content, params, inner, preserveAspectRatio }) → { svg, anchors }
-gen.vocabulary → { colours, patterns, shapes, outlines, layouts, roles }
+gen.vocabulary → { colours, patterns, motifs, windows, layouts, fonts, slots }
 ```
 
 The side-projects site is one user of this library. Its spine, face, header, frame and rule become layouts defined in the site, with a thin adapter that keeps its current calls (`spine(design, w, h)` and so on). Its saved covers are migrated at switch-over. This repo keeps a copy of that generator as an example and test fixture, not as library definitions.
@@ -270,4 +270,4 @@ Found while reviewing rendered output, and settled in the grammar rather than in
 - **Strips.** Patterns that don't repeat are tiled in square cells, each clipped to its square; lattices are one cell deep; lines are at least 1 px wide.
 - **Borders** meet mitred at the corners by default.
 - **Flush shapes.** `band` is a diagonal band cut flush with the cell's edges, so neighbouring cells join without notches (herringbone).
-- **Small additions.** `param(name, otherwise)`; `roles` to limit a role's patterns; layout alternatives; `outlines`; `anchor` on any layout node; `rules` may be a value.
+- **Small additions.** `param(name, otherwise)`; `slots` to limit a slot's patterns; layout alternatives; `windows`; `anchor` on any layout node; `rules` may be a value.

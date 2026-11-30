@@ -89,7 +89,7 @@
     ]
   },
   "patterns": ["moire", "lines", "rays", "squares", "ring-lines", "targets", "target-cell"],
-  "roles": { "primary": ["moire", "lines", "rays", "squares", "ring-lines", "targets"] },
+  "slots": { "primary": ["moire", "lines", "rays", "squares", "ring-lines", "targets"] },
   "recipes": {
     "moire": {
       "type": "layers",
@@ -285,7 +285,7 @@
       "type": "over",
       "children": [
         { "type": "solid", "colour": "paper" },
-        { "type": "fill", "role": "primary" },
+        { "type": "fill", "slot": "primary" },
         { "type": "cutout", "shape": "circle", "at": [0.5, 0.4], "size": 0.72, "colour": "paper" },
         {
           "type": "box",

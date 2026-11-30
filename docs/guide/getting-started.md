@@ -13,7 +13,7 @@ npm install moquette
 
 ## Create a generator
 
-`createGenerator` takes a palette and the shapes, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(role)` names a pattern role, and every design assigns a recipe to each role.
+`createGenerator` takes a palette and the motifs, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(slot)` names a pattern slot, and every design assigns a recipe to each slot.
 
 ```js
 import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
@@ -25,14 +25,14 @@ const gen = createGenerator({
     ink: '#14161b',
   },
   patterns: ['seigaiha', 'asanoha', 'dots', 'tiles'],
-  shapes: ['semi', 'quarter', 'diamond'],   // fill the shape slot of open recipes such as `tiles`
-  outlines: ['circle', 'hexagon'],          // shapes a cutout may take
+  motifs: ['semi', 'quarter', 'diamond'],   // fill the motif of open recipes such as `tiles`
+  windows: ['circle', 'hexagon'],           // shapes a cutout may take
   layouts: {
     poster: split('y', [
       [.62, over(fill('primary'), cutout({ size: .6, stroke: 'ink', strokeWidth: 8 }, fill('secondary')))],
       ['*', solid('base', { anchor: 'text' })],
     ], { rule: 6 }),
-    edge: border({ thickness: 18, role: 'trim' }),
+    edge: border({ thickness: 18, slot: 'trim' }),
     divider: fill('trim'),
   },
 });
@@ -66,7 +66,7 @@ const { svg, anchors } = gen.draw(designs[0], 'poster', 420, 594);
 | option | type | effect |
 |---|---|---|
 | `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout, the design and the size, so one design drawn at two sizes on a page doesn't clash; give an `id` to place two copies of the same drawing on one page |
-| `content` | `{ role: url }` | an image shown in that role's cutout instead of its pattern |
+| `content` | `{ slot: url }` | an image shown in the cutout filled by that pattern slot, instead of its pattern |
 | `params` | object | values for `param()` in the layout and its patterns |
 | `text` | `{ field: string }` | text for the layout's `text` nodes |
 | `minCell` | number | the smallest cell, in px, that patterns subdivide or recurse into (default 1); larger values give smaller files |
@@ -81,7 +81,7 @@ A design is plain data. Store it, for example in a post's frontmatter, and pass 
 base: indigo
 accents: [kinari, shu, sora]
 patterns: { primary: asanoha, secondary: tiles(diamond), trim: dots }
-shapes: { window: hexagon }
+windows: { window: hexagon }
 variant: 412093
 ```
 

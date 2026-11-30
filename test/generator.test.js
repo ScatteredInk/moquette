@@ -15,12 +15,12 @@ const palette = {
 const layouts = {
   spine: over(split('y', [[range(.15, .29), fill('primary')], ['*', solid('base')], [range(.2, .37), fill('secondary')]], { rule: true }),
     edge({ side: pick('left', 'right'), thickness: .1, colour: 'contrast', when: param('stripe') })),
-  banner: panels({ roles: ['primary', 'secondary', 'trim'], count: { 0: 2, 600: 3, 1000: 4 }, jitter: .14, rule: true }),
+  banner: panels({ slots: ['primary', 'secondary', 'trim'], count: { 0: 2, 600: 3, 1000: 4 }, jitter: .14, rule: true }),
   badge: over(solid('base'), cutout({ at: [.5, .45], size: .7, stroke: 'contrast', strokeWidth: 6, anchor: 'window' }, fill('primary'))),
-  border: border({ thickness: 14, role: 'trim', corner: layers(ground('c'), shape('circle', { size: .6, colour: 'a' })) }),
+  border: border({ thickness: 14, slot: 'trim', corner: layers(ground('c'), shape('circle', { size: .6, colour: 'a' })) }),
   divider: fill('trim'),
 };
-const config = { palette, layouts, shapes: ['triangle', 'quarter', 'diamond', 'circle', 'arch'], patterns: ['dots', 'checker', 'zigzag', 'target', 'tiles', 'seigaiha', 'asanoha'] };
+const config = { palette, layouts, motifs: ['triangle', 'quarter', 'diamond', 'circle', 'arch'], patterns: ['dots', 'checker', 'zigzag', 'target', 'tiles', 'seigaiha', 'asanoha'] };
 const gen = createGenerator(config);
 const items = (n) => Array.from({ length: n }, (_, i) => ({ seed: `post-${i}` }));
 const SIZES = { spine: [60, 300], banner: [1200, 300], badge: [200, 200], border: [400, 300], divider: [600, 16] };
@@ -49,12 +49,12 @@ test('a new item leaves earlier designs unchanged', () => {
 });
 
 test('pinned fields win, and a pinned design still counts as a neighbour', () => {
-  const pinned = { base: 'navy', accents: ['lemon', 'pink', 'mint'], patterns: { primary: 'tiles(arch)' }, shapes: { window: 'diamond' }, variant: 7 };
+  const pinned = { base: 'navy', accents: ['lemon', 'pink', 'mint'], patterns: { primary: 'tiles(arch)' }, windows: { window: 'diamond' }, variant: 7 };
   const out = gen.compose([{ seed: 'a' }, { seed: 'b', pinned }, { seed: 'c' }]);
   assert.equal(out[1].base, 'navy');
   assert.deepEqual(out[1].accents, ['lemon', 'pink', 'mint']);
   assert.equal(out[1].patterns.primary, 'tiles(arch)');
-  assert.equal(out[1].shapes.window, 'diamond');
+  assert.equal(out[1].windows.window, 'diamond');
   assert.equal(out[1].variant, 7);
   assert.notEqual(out[2].base, 'navy');
   for (const c of out[2].accents) assert.ok(![out[1].base, ...out[1].accents].includes(c));
@@ -72,10 +72,10 @@ test('neighbours share no colours, backgrounds do not repeat early, and roles ch
 });
 
 test('every pattern role and shape role the layouts use is filled', () => {
-  assert.deepEqual(gen.vocabulary.roles, { patterns: ['primary', 'secondary', 'trim'], shapes: ['window'] });
+  assert.deepEqual(gen.vocabulary.slots, { patterns: ['primary', 'secondary', 'trim'], windows: ['window'] });
   for (const L of gen.compose(items(5))) {
     assert.deepEqual(Object.keys(L.patterns).sort(), ['primary', 'secondary', 'trim']);
-    assert.ok(gen.vocabulary.outlines.includes(L.shapes.window));
+    assert.ok(gen.vocabulary.windows.includes(L.windows.window));
   }
 });
 
@@ -84,8 +84,8 @@ test('names outside the generator are refused', () => {
   assert.throws(() => gen.compose([{ seed: 'x', pinned: { base: 'teel' } }]), /"teel" is not a colour/);
   assert.throws(() => gen.draw({ ...L, patterns: { ...L.patterns, primary: 'plaid' } }, 'spine', 60, 300), /"plaid" is not a pattern/);
   assert.throws(() => gen.draw({ ...L, patterns: { ...L.patterns, primary: 'stripes' } }, 'spine', 60, 300), /"stripes" is not one of this generator's patterns/);
-  assert.throws(() => gen.draw({ ...L, patterns: { ...L.patterns, primary: 'tiles(chevron)' } }, 'spine', 60, 300), /"chevron" is not one of this generator's shapes/);
-  assert.throws(() => gen.draw({ ...L, shapes: { window: 'hexagon' } }, 'badge', 200, 200), /"hexagon" is not one of this generator's outlines/);
+  assert.throws(() => gen.draw({ ...L, patterns: { ...L.patterns, primary: 'tiles(chevron)' } }, 'spine', 60, 300), /"chevron" is not one of this generator's motifs/);
+  assert.throws(() => gen.draw({ ...L, windows: { window: 'hexagon' } }, 'badge', 200, 200), /"hexagon" is not one of this generator's windows/);
   assert.throws(() => gen.draw(L, 'poster', 200, 300), /"poster" is not one of this generator's layouts/);
   assert.throws(() => gen.draw({ ...L, accents: ['red', 'blue'] }, 'spine', 60, 300), /exactly 3 accents/);
 });
@@ -116,17 +116,17 @@ test('a palette below the minimum is refused, saying how many colours it needs',
 });
 
 test('open patterns need shapes, and every chosen pattern must exist', () => {
-  assert.throws(() => createGenerator({ ...config, shapes: [], outlines: ['circle'] }), /"tiles" needs shapes/);
+  assert.throws(() => createGenerator({ ...config, motifs: [], windows: ['circle'] }), /"tiles" needs motifs/);
   assert.throws(() => createGenerator({ ...config, patterns: ['dots', 'plaid'] }), /"plaid" is not a pattern/);
-  assert.throws(() => createGenerator({ ...config, shapes: ['blob'] }), /"blob" is not a shape/);
+  assert.throws(() => createGenerator({ ...config, motifs: ['blob'] }), /"blob" is not a shape/);
 });
 
 test('a generator can take its own recipes, shapes and layout alternatives', () => {
   const g = createGenerator({
     ...config,
     userShapes: { kite: [['M', 0, -.5], ['L', .35, 0], ['L', 0, .5], ['L', -.35, 0], ['Z']] },
-    shapes: ['kite', 'triangle'],
-    recipes: { kites: { type: 'layers', children: [{ type: 'ground', colour: 'base' }, { type: 'repeat', lattice: 'brick', across: 3, child: { type: 'shape', kind: '$shape', colour: 'a' } }] } },
+    motifs: ['kite', 'triangle'],
+    recipes: { kites: { type: 'layers', children: [{ type: 'ground', colour: 'base' }, { type: 'repeat', lattice: 'brick', across: 3, child: { type: 'shape', kind: '$motif', colour: 'a' } }] } },
     patterns: ['kites', 'dots', 'checker'],
     layouts: { ...layouts, card: { tall: split('y', [[.5, fill('primary')], ['*', fill('secondary')]]), wide: split('x', [[.5, fill('primary')], ['*', fill('secondary')]]) } },
   });
@@ -139,7 +139,7 @@ test('a generator can take its own recipes, shapes and layout alternatives', () 
 });
 
 test('designs match a fixed snapshot', () => {
-  const out = gen.compose(items(4)).map((L) => [L.base, ...L.accents, L.patterns.primary, L.shapes.window, L.variant]);
+  const out = gen.compose(items(4)).map((L) => [L.base, ...L.accents, L.patterns.primary, L.windows.window, L.variant]);
   assert.deepEqual(out, SNAPSHOT);
 });
 const SNAPSHOT = [
@@ -150,37 +150,37 @@ const SNAPSHOT = [
 ];
 
 test('choices are spread evenly over a sequence', () => {
-  const g = createGenerator({ ...config, roles: { primary: ['dots', 'checker', 'zigzag'] } });
+  const g = createGenerator({ ...config, slots: { primary: ['dots', 'checker', 'zigzag'] } });
   const designs = g.compose(items(9));
   const count = (pick) => designs.reduce((m, L) => m.set(pick(L), (m.get(pick(L)) || 0) + 1), new Map());
   assert.deepEqual([...count((L) => L.patterns.primary).values()], [3, 3, 3]);
-  assert.ok([...count((L) => L.shapes.window).values()].every((n) => n >= 1 && n <= 2));
+  assert.ok([...count((L) => L.windows.window).values()].every((n) => n >= 1 && n <= 2));
   designs.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, designs[i].patterns.primary));
   // a new item still never changes an earlier design
   assert.deepEqual(g.compose(items(10)).slice(0, 9), designs);
   // spread: false picks at random, avoiding only the previous item's choice
-  const loose = createGenerator({ ...config, roles: { primary: ['dots', 'checker', 'zigzag'] }, spread: false }).compose(items(9));
+  const loose = createGenerator({ ...config, slots: { primary: ['dots', 'checker', 'zigzag'] }, spread: false }).compose(items(9));
   assert.notDeepEqual(loose.map((L) => L.patterns.primary), designs.map((L) => L.patterns.primary));
   loose.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, loose[i].patterns.primary));
 });
 
 test('a role can be limited to some of the patterns', () => {
-  const g = createGenerator({ ...config, roles: { trim: ['dots', 'zigzag'] } });
+  const g = createGenerator({ ...config, slots: { trim: ['dots', 'zigzag'] } });
   for (const L of g.compose(items(10))) assert.ok(['dots', 'zigzag'].includes(L.patterns.trim), L.patterns.trim);
   const [L] = g.compose(items(1));
   assert.throws(() => g.draw({ ...L, patterns: { ...L.patterns, trim: 'checker' } }, 'divider', 600, 16), /"checker" isn't one of the patterns allowed for "trim"/);
-  assert.throws(() => createGenerator({ ...config, roles: { trim: ['plaid'] } }), /role "trim" lists "plaid"/);
+  assert.throws(() => createGenerator({ ...config, slots: { trim: ['plaid'] } }), /slots: "trim" lists "plaid"/);
 });
 
 test('a border\'s strips can meet mitred, butted or at corner squares', () => {
-  const ways = { mitre: border({ thickness: 14, role: 'trim', join: 'mitre' }), butt: border({ thickness: 14, role: 'trim', join: 'butt' }), stone: border({ thickness: 14, role: 'trim', corner: 'a' }), cell: border({ thickness: 14, role: 'trim', corner: 'pattern' }) };
+  const ways = { mitre: border({ thickness: 14, slot: 'trim', join: 'mitre' }), butt: border({ thickness: 14, slot: 'trim', join: 'butt' }), stone: border({ thickness: 14, slot: 'trim', corner: 'a' }), cell: border({ thickness: 14, slot: 'trim', corner: 'pattern' }) };
   const g = createGenerator({ ...config, layouts: { ...layouts, ...ways } });
   const [L] = g.compose(items(1));
   const svgs = Object.keys(ways).map((k) => g.draw(L, k, 300, 200).svg);
   assert.equal(new Set(svgs).size, 4);
   assert.match(svgs[0], /M300 0L0 0L14 14L286 14Z/);   // the top strip's clip is a trapezoid, cut at 45° at both ends
   assert.match(svgs[2], new RegExp(`<rect x="0" y="0" width="14" height="14" fill="${palette.colours[L.accents[0]]}"`));
-  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ role: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a choice for border's join/);
+  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ slot: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a choice for border's join/);
 });
 
 test('fixed colours are roles for patterns and layouts, and are never given to a design', () => {
@@ -201,7 +201,7 @@ test('a cutout can show its content image in duotone, from two of the design\'s 
   assert.match(svg, /<image href="p\.jpg"[^>]* filter="url\(#[^)]+\)"\/>/);
   // without content the pattern is drawn and no filter is written
   assert.doesNotMatch(g.draw(L, 'photo', 200, 200).svg, /<filter/);
-  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ duotone: ['ink'] }, fill('primary')) } }).draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }), /two colour roles/);
+  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ duotone: ['ink'] }, fill('primary')) } }).draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }), /two colour slots/);
   // a list end takes the first role that stands off the other end
   const listed = createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ size: .8, duotone: ['ink', ['ink', 'a']] }, fill('primary')) } });
   assert.match(listed.draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }).svg, new RegExp(`tableValues="${ink[0]} ${a[0]}"`));
@@ -210,7 +210,7 @@ test('a cutout can show its content image in duotone, from two of the design\'s 
 test('draw params reach patterns, fill can skip the strip rules, and a cutout fills a shape wider than its box', () => {
   const recipes = { sized: layers(ground('base'), repeat({ lattice: 'square', across: param('n', 2) }, shape('circle', { colour: 'a' }))) };
   const wide = [['M', -1.5, -.25], ['L', 1.5, -.25], ['L', 1.5, .25], ['L', -1.5, .25], ['Z']];
-  const g = createGenerator({ ...config, recipes, patterns: [...config.patterns, 'sized'], roles: { primary: ['sized'] }, userShapes: { wide },
+  const g = createGenerator({ ...config, recipes, patterns: [...config.patterns, 'sized'], slots: { primary: ['sized'] }, userShapes: { wide },
     layouts: { ...layouts, sq: fill('primary'), long: fill('primary', { strip: false }), longStrip: fill('primary'), slot: cutout({ shape: 'wide', size: .2 }, fill('primary')) } });
   const [L] = g.compose(items(1));
   const radius = (svg) => +svg.match(/A([\d.]+) /)[1];
@@ -247,7 +247,7 @@ test('adding a layout with a new role or alternatives leaves existing choices as
     const B = before[i];
     assert.equal(L.base, B.base); assert.deepEqual(L.accents, B.accents); assert.equal(L.variant, B.variant);
     for (const role of Object.keys(B.patterns)) if (role in L.patterns) assert.equal(L.patterns[role], B.patterns[role], role);
-    assert.deepEqual(L.shapes, B.shapes);
+    assert.deepEqual(L.windows, B.windows);
   });
 });
 
@@ -265,7 +265,7 @@ test('compose checks its items', () => {
   assert.throws(() => gen.compose([null]), /item 0 must be an object/);
   assert.throws(() => gen.compose([{ seed: 'a', pin: {} }]), /has "pin"/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { pattern: 'dots' } }]), /"pattern" can't be pinned/);
-  assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: { nope: 'dots' } } }]), /"nope" is not one of this generator's pattern roles/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: { nope: 'dots' } } }]), /"nope" is not one of this generator's pattern slots/);
   assert.throws(() => gen.check(null), /a design must be an object/);
 });
 
@@ -301,8 +301,8 @@ test('configs are validated when the generator is made, with the path of the pro
   assert.throws(make({ layouts: { ...layouts, x: over(fill('primary'), { type: 'nope' }) } }), /layouts\.x\.children\[1\]: "nope" is not a kind of layout node/);
   assert.throws(make({ layouts: { ...layouts, x: split('z', [[.5, fill('primary')], ['*', fill('secondary')]]) } }), /"z" is not a choice for split's axis/);
   assert.throws(make({ layouts: { ...layouts, x: split('x', [fill('primary')]) } }), /layouts\.x\.parts\[0\]: must be a \[size, layout node\] pair/);
-  assert.throws(make({ layouts: { ...layouts, x: panels({}) } }), /layouts\.x: layout node "panels" needs "roles"/);
-  assert.throws(make({ layouts: { ...layouts, x: fill() } }), /layouts\.x: layout node "fill" needs "role"/);
+  assert.throws(make({ layouts: { ...layouts, x: panels({}) } }), /layouts\.x: layout node "panels" needs "slots"/);
+  assert.throws(make({ layouts: { ...layouts, x: fill() } }), /layouts\.x: layout node "fill" needs "slot"/);
   assert.throws(make({ layouts: { ...layouts, x: cutout({}, solid('a')) } }), /a cutout is filled by a fill node/);
   assert.throws(make({ recipes: { mine: layers(ground('a'), shape('circle', { color: 'b', colr: 'c' })) }, patterns: ['dots', 'mine'] }), /recipes\.mine\.children\[1\]: pattern node "shape" has no option "colr"/);
   assert.throws(make({ recipes: { mine: { type: 'layers' } }, patterns: ['dots'] }), /recipes\.mine: pattern node "layers" needs "children"/);
@@ -316,5 +316,5 @@ test('names from the object prototype are not mistaken for shapes, colours, reci
   assert.throws(() => gen.hex('toString'), /"toString" is not a colour/);
   assert.throws(() => gen.draw(L, 'constructor', 100, 100), /"constructor" is not one of this generator's layouts/);
   assert.throws(() => createGenerator({ ...config, patterns: ['constructor'] }), /"constructor" is not a pattern/);
-  assert.throws(() => createGenerator({ ...config, shapes: ['constructor'] }), /"constructor" is not a shape/);
+  assert.throws(() => createGenerator({ ...config, motifs: ['constructor'] }), /"constructor" is not a shape/);
 });

@@ -13,13 +13,13 @@ Design used in the examples: base `kinari`; accents `indigo`, `shu`, `kin`; patt
 | node | effect |
 |---|---|
 | `split(axis, parts, { rule, ruleColour })` | cuts the region along `'x'` or `'y'`. Each part is `[size, child]`; `size` is a fraction of the length (or a value), and `'*'` parts share whatever is left. `rule` draws a line of that width in px on each cut (`true` = 4), in `ruleColour` (default `'ink'`) |
-| `fill(role, { strip })` | fills the region with the design's pattern for `role`. In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
-| `solid(colour)` | fills the region with a colour role |
+| `fill(slot, { strip })` | fills the region with the design's pattern for `slot`. In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
+| `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'`; `thickness` is a fraction of the region's width (or height) |
-| `cutout({ shape \| shapeRole, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's short side (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre. The shape is `shape`, or the design's shape for `shapeRole` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` when there is no child. `stroke` (a colour role) and `strokeWidth` (px) draw its edge |
-| `panels({ roles, count, jitter, rule, ruleColour })` | a row of panels along the long axis, filled with `roles` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`. `jitter` moves each cut by up to ±jitter/2 of the length. `rule` draws a line of that width in px between panels (`true` = 6) |
-| `border({ thickness, role, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `role`. See [Borders](#borders) |
+| `cutout({ shape \| windowSlot, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's short side (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` when there is no child. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
+| `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the long axis, filled with `slots` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`. `jitter` moves each cut by up to ±jitter/2 of the length. `rule` draws a line of that width in px between panels (`true` = 6) |
+| `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`. See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, font, … })` | text from `draw(…, { text })`, set in one of the generator's fonts. See [Text](#text) |
@@ -63,8 +63,8 @@ gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
 | `field` | (required) | key in `draw(…, { text })`. A missing or empty field draws nothing; a field longer than 2000 characters is refused |
 | `font` | the first font | name in `config.fonts` |
 | `size` | `.5` | cap height, as a fraction of the region's height (less padding) |
-| `colour` | `'ink'` | colour role |
-| `on` | none | a colour role the text sits on. The text takes `colour` or `light`, whichever contrasts more with it |
+| `colour` | `'ink'` | colour slot |
+| `on` | none | a colour slot the text sits on. The text takes `colour` or `light`, whichever contrasts more with it |
 | `light` | `'paper'` if the palette fixes one, else `'base'` | the light alternative for `on` |
 | `align` | `'left'` | `'left'`, `'centre'` or `'right'` |
 | `valign` | `'top'` | `'top'`, `'middle'` or `'bottom'` |
@@ -101,9 +101,9 @@ Any layout node can carry `anchor: 'name'`. `draw` then returns that region's bo
 
 `draw(design, layout, w, h, { content: { primary: '/photo.jpg' } })` puts an image (`preserveAspectRatio="xMidYMid slice"`) in the cutout filled by `primary`, in place of the pattern.
 
-`duotone: [dark, light]` on the cutout recolours the image in two of the design's colour roles: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights). Each design's image then matches its own colours.
+`duotone: [dark, light]` on the cutout recolours the image in two of the design's colour slots: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights). Each design's image then matches its own colours.
 
-One end may be a list of roles. The first role in the list whose contrast with the other end is at least 3 is used (if none is, the one with the highest contrast), so a design whose first accent is dark still gets a readable image: `duotone: ['ink', ['a', 'b', 'c']]`.
+One end may be a list of slots. The first slot in the list whose contrast with the other end is at least 3 is used (if none is, the one with the highest contrast), so a design whose first accent is dark still gets a readable image: `duotone: ['ink', ['a', 'b', 'c']]`.
 
 ```js
 cutout({ shape: 'circle', size: .6, duotone: ['ink', 'a'] }, fill('primary'))
@@ -117,7 +117,7 @@ The strips run from the corners. A larger border shows more of the same pattern 
 |---|---|
 | `'mitre'` (default) | full-length strips cut at 45° where they meet |
 | `'butt'` | the top and bottom strips run the full width; the sides stop at them |
-| `'corner'` | the strips stop at `t × t` corner squares. `corner` is a colour role, `'pattern'` (one cell of the strip's pattern), or a pattern node. Setting `corner` implies `join: 'corner'` |
+| `'corner'` | the strips stop at `t × t` corner squares. `corner` is a colour slot, `'pattern'` (one cell of the strip's pattern), or a pattern node. Setting `corner` implies `join: 'corner'` |
 
 <div class="art-grid">
   <figure><div v-html="ex.mitre.svg"></div><figcaption>join: 'mitre'</figcaption></figure>
@@ -144,10 +144,10 @@ layouts: {
 
 ## Roles
 
-The generator's pattern roles are every `role` used by `fill`, `panels` and `border` across its layouts. Its shape roles are every `shapeRole` used by a cutout without a fixed `shape`. `compose` fills each role for every design; `gen.vocabulary.roles` lists them.
+The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`. `compose` fills each slot for every design; `gen.vocabulary.slots` lists them.
 
-`config.roles` limits a pattern role to some of the patterns:
+`config.slots` limits a pattern slot to some of the patterns:
 
 ```js
-roles: { trim: ['dots', 'zigzag'] }
+slots: { trim: ['dots', 'zigzag'] }
 ```

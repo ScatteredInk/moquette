@@ -19,7 +19,7 @@ test('a v1 cover migrates to v2, keeping colours, names and variant', () => {
   assert.deepEqual(migrateCover(SITE_COVER), {
     base: 'orange', accents: ['violet', 'white', 'lemon'],
     patterns: { top: 'disc', bottom: 'split', band: 'quarters', window: 'disc' },
-    shapes: { window: 'circle' }, variant: 993049,
+    windows: { window: 'circle' }, variant: 993049,
   });
   assert.deepEqual(migrateCover(PARTIAL[1]), { patterns: { top: 'target', band: 'sunrise' } });
   assert.throws(() => migrateCover({ motifs: { top: 'plaid' } }), /"plaid" isn't a motif/);
@@ -31,7 +31,7 @@ test('the site\'s saved cover and partial pins migrate and draw through every ca
   const designs = covers.compose(posts);
   assert.equal(designs[0].variant, 993049);
   assert.equal(designs[1].base, 'navy');
-  assert.equal(designs[3].shapes.window, 'arch');
+  assert.equal(designs[3].windows.window, 'arch');
   designs.forEach((L, i) => {
     const spine = covers.spine(L, 60, 300, { inner: true, id: `s-${i}` });
     assert.ok(!spine.startsWith('<svg') && spine.includes('id="s-'));
@@ -55,7 +55,7 @@ test('the spine\'s end heights can be overridden, as the site does when it fits 
 
 test('vocabulary gives the names the site\'s content schema checks against', () => {
   assert.deepEqual(covers.vocabulary.patterns, ['bands', 'disc', 'target', 'zigzag', 'checker', 'sunrise', 'stripes', 'quarters', 'dots', 'split']);
-  assert.deepEqual(covers.vocabulary.outlines, ['circle', 'square', 'diamond', 'hexagon', 'arch']);
+  assert.deepEqual(covers.vocabulary.windows, ['circle', 'square', 'diamond', 'hexagon', 'arch']);
   assert.equal(covers.vocabulary.colours.length, 20);
 });
 
@@ -64,7 +64,7 @@ test('the migration rewrites only the cover: block of a post', () => {
   const lines = after.split('\n');
   assert.deepEqual(lines.slice(lines.indexOf('cover:'), lines.indexOf('cover:') + 6), [
     'cover:', '  base: orange', '  accents: [ violet, white, lemon ]',
-    '  patterns: { top: disc, bottom: split, band: quarters, window: disc }', '  shapes: { window: circle }', '  variant: 993049',
+    '  patterns: { top: disc, bottom: split, band: quarters, window: disc }', '  windows: { window: circle }', '  variant: 993049',
   ]);
   assert.equal(after.replace(/cover:[\s\S]*?\n---/, ''), before.replace(/cover:[\s\S]*?\n---/, ''));
   assert.equal(migrateFrontmatter(after.replace(/cover:[\s\S]*?(?=\n---)/, 'draft: false')), after.replace(/cover:[\s\S]*?(?=\n---)/, 'draft: false'));

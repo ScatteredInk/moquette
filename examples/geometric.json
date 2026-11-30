@@ -13,8 +13,8 @@
     "loud": ["cobalt", "saffron", "terracotta", "teal"],
     "ink": "#111111"
   },
-  "shapes": ["triangle", "chevron", "star(8,2)", "band"],
-  "outlines": ["polygon(8)", "star(8,2)", "diamond", "arch"],
+  "motifs": ["triangle", "chevron", "star(8,2)", "band"],
+  "windows": ["polygon(8)", "star(8,2)", "diamond", "arch"],
   "patterns": [
     "hankin-8",
     "hankin-6",
@@ -36,14 +36,14 @@
           {
             "type": "over",
             "children": [
-              { "type": "fill", "role": "primary" },
+              { "type": "fill", "slot": "primary" },
               {
                 "type": "cutout",
                 "at": [0.5, 0.5],
                 "size": 0.62,
                 "stroke": "ink",
                 "strokeWidth": 8,
-                "child": { "type": "fill", "role": "secondary" }
+                "child": { "type": "fill", "slot": "secondary" }
               }
             ]
           }
@@ -56,7 +56,7 @@
       "type": "split",
       "axis": "x",
       "parts": [
-        [0.36, { "type": "fill", "role": "primary" }],
+        [0.36, { "type": "fill", "slot": "primary" }],
         [
           "*",
           {
@@ -64,7 +64,7 @@
             "axis": "y",
             "parts": [
               ["*", { "type": "solid", "colour": "base", "anchor": "text" }],
-              [0.22, { "type": "fill", "role": "trim" }]
+              [0.22, { "type": "fill", "slot": "trim" }]
             ],
             "rule": 3
           }
@@ -74,7 +74,7 @@
     },
     "card-back": {
       "type": "panels",
-      "roles": ["secondary", "primary", "trim"],
+      "slots": ["secondary", "primary", "trim"],
       "count": { "0": 3 },
       "jitter": 0.3,
       "rule": 3
@@ -82,20 +82,20 @@
     "badge": {
       "type": "over",
       "children": [
-        { "type": "cutout", "shape": "circle", "size": 1, "child": { "type": "fill", "role": "trim" } },
+        { "type": "cutout", "shape": "circle", "size": 1, "child": { "type": "fill", "slot": "trim" } },
         {
           "type": "cutout",
           "shape": "circle",
           "size": 0.74,
           "stroke": "ink",
           "strokeWidth": 6,
-          "child": { "type": "fill", "role": "primary" }
+          "child": { "type": "fill", "slot": "primary" }
         }
       ]
     },
     "banner": {
       "type": "panels",
-      "roles": ["primary", "secondary", "trim"],
+      "slots": ["primary", "secondary", "trim"],
       "count": { "0": 3, "900": 4, "1400": 5 },
       "jitter": 0.2,
       "rule": 5
@@ -103,14 +103,14 @@
     "tile": {
       "type": "over",
       "children": [
-        { "type": "fill", "role": "secondary" },
+        { "type": "fill", "slot": "secondary" },
         {
           "type": "cutout",
           "at": [0.5, 0.5],
           "size": 0.7,
           "stroke": "contrast",
           "strokeWidth": 10,
-          "child": { "type": "fill", "role": "primary" }
+          "child": { "type": "fill", "slot": "primary" }
         }
       ]
     },
@@ -118,8 +118,8 @@
       "type": "over",
       "children": [{ "type": "solid", "colour": "base" }, { "type": "cutout", "size": 0.82, "colour": "a" }]
     },
-    "divider": { "type": "fill", "role": "trim" },
-    "page-edge": { "type": "border", "thickness": 24, "role": "trim" }
+    "divider": { "type": "fill", "slot": "trim" },
+    "page-edge": { "type": "border", "thickness": 24, "slot": "trim" }
   },
   "sizes": {
     "poster": [420, 594],

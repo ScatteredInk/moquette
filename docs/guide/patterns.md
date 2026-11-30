@@ -6,7 +6,7 @@ import { data as ex } from './patterns.data.js'
 
 A pattern is a tree of plain objects. The constructors (`ground`, `shape`, `repeat` …) return those objects, so a pattern can equally be written as JSON.
 
-Colour roles in the examples: `base` navy, `a` amber, `b` cream, `c` red.
+Colour slots in the examples: `base` navy, `a` amber, `b` cream, `c` red.
 
 ## Cells and units
 
@@ -224,14 +224,14 @@ A recipe is any pattern node, registered by name in `config.recipes` and listed 
 ```js
 createGenerator({
   …,
-  recipes: { kites: layers(ground('base'), repeat({ lattice: 'brick', across: 3 }, shape('$shape', { colour: 'a' }))) },
-  shapes: ['diamond', 'triangle'],
+  recipes: { kites: layers(ground('base'), repeat({ lattice: 'brick', across: 3 }, shape('$motif', { colour: 'a' }))) },
+  motifs: ['diamond', 'triangle'],
   patterns: ['kites', 'dots'],
 });
 ```
 
-- Using `'$shape'` makes the recipe open; designs record it as `kites(diamond)` and so on.
-- Recipes can use only the colour roles the generator defines: `base`, the accent roles, `contrast` and `ink`.
+- Using `'$motif'` makes the recipe open; designs record it as `kites(diamond)` and so on.
+- Recipes can use only the colour slots the generator defines: `base`, the accent slots, `contrast` and `ink`.
 - [Recipes](/reference/recipes) shows the source of every built-in recipe.
 
 ## Output

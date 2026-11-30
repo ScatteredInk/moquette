@@ -15,13 +15,13 @@ export type Palette = {
      */
     ink?: string;
     /**
-     * role → hex: colours of the style itself (e.g. vinyl black, paper white), usable as
-     * colour roles in patterns and layouts but never chosen as a design's base or accents
+     * name → hex: colours of the style itself (e.g. vinyl black, paper white), usable as
+     * colour slots in patterns and layouts but never chosen as a design's base or accents
      */
     fixed?: Record<string, string>;
 };
 /**
- * Rules for assigning palette colours to a design's colour roles.
+ * Rules for assigning palette colours to a design's colour slots.
  */
 export type ColourRules = {
     /**
@@ -70,7 +70,7 @@ export type LayoutNode = {
     [key: string]: any;
 };
 /**
- * a colour role, or null to draw nothing
+ * a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null to draw nothing
  */
 export type Role = string | null;
 /**
@@ -204,7 +204,7 @@ export type EdgeOptions = LayoutOptions & {
  */
 export type CutoutOptions = LayoutOptions & {
     shape?: string;
-    shapeRole?: string;
+    windowSlot?: string;
     at?: Point;
     size?: Value<number>;
     stroke?: Value<Role>;
@@ -216,7 +216,7 @@ export type CutoutOptions = LayoutOptions & {
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
  */
 export type PanelsOptions = LayoutOptions & {
-    roles: string[];
+    slots: string[];
     count?: Record<number, number>;
     jitter?: Value<number>;
     rule?: Value<number | boolean>;
@@ -227,7 +227,7 @@ export type PanelsOptions = LayoutOptions & {
  */
 export type BorderOptions = LayoutOptions & {
     thickness?: Value<number>;
-    role: string;
+    slot: string;
     join?: "mitre" | "butt" | "corner";
     corner?: Role | "pattern" | PatternNode;
 };
@@ -272,25 +272,25 @@ export type GeneratorConfig = {
      */
     layouts: Record<string, LayoutNode | Record<string, LayoutNode>>;
     /**
-     * recipe names to choose from (default: all). Open patterns such as "tiles" are filled from `shapes`.
+     * recipe names to choose from (default: every recipe, leaving out open ones when there are no motifs). Open patterns such as "tiles" are filled from `motifs`.
      */
     patterns?: string[];
     /**
-     * shapes that fill open patterns' shape slots
+     * shapes that fill open patterns' motif
      */
-    shapes?: string[];
+    motifs?: string[];
     /**
-     * shapes a cutout may take from the design (default: `shapes`)
+     * shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens)
      */
-    outlines?: string[];
+    windows?: string[];
     /**
      * fonts for `text` layout nodes, by name, loaded with loadFont
      */
     fonts?: Record<string, Font>;
     /**
-     * limit a role to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
+     * limit a pattern slot to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
      */
-    roles?: Record<string, string[]>;
+    slots?: Record<string, string[]>;
     /**
      * additional recipes, by name
      */
@@ -308,7 +308,7 @@ export type GeneratorConfig = {
      */
     rules?: ColourRules;
     /**
-     * give each item the patterns, shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
+     * give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
      */
     spread?: boolean;
 };
@@ -321,17 +321,17 @@ export type Design = {
      */
     base: string;
     /**
-     * accent colour names, in role order a, b, c …
+     * accent colour names, in slot order a, b, c …
      */
     accents: string[];
     /**
-     * pattern role → pattern name ("dots", or "tiles(triangle)" for an open pattern)
+     * pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
      */
     patterns: Record<string, string>;
     /**
-     * shape role (e.g. "window") → shape name, for cutouts shaped by the design
+     * window slot (e.g. "window") → shape name, for cutouts shaped by the design
      */
-    shapes?: Record<string, string>;
+    windows?: Record<string, string>;
     /**
      * layout name → chosen alternative, for layouts that have alternatives
      */
@@ -354,7 +354,7 @@ export type Item = {
      */
     seed: string | number;
     /**
-     * fields to fix; `patterns`, `shapes` and `layouts` may be partial
+     * fields to fix; `patterns`, `windows` and `layouts` may be partial
      */
     pinned?: Partial<Design>;
 };
@@ -364,7 +364,7 @@ export type DrawOptions = {
      */
     id?: string;
     /**
-     * role → image URL, shown in that role's cutout instead of its pattern
+     * pattern slot → image URL, shown in that slot's cutout instead of its pattern
      */
     content?: Record<string, string>;
     /**
@@ -413,16 +413,16 @@ export type Vocabulary = {
      * every pattern a design can choose, open ones once per shape
      */
     patterns: string[];
-    shapes: string[];
-    outlines: string[];
+    motifs: string[];
+    windows: string[];
     layouts: string[];
     fonts: string[];
     /**
-     * the roles the layouts use
+     * the pattern slots and window slots the layouts use
      */
-    roles: {
+    slots: {
         patterns: string[];
-        shapes: string[];
+        windows: string[];
     };
 };
 export type Generator = {

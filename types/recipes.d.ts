@@ -1,8 +1,8 @@
 /**
- * Design a pattern up by the name a design stores: "dots", or "tiles(triangle)" for an open pattern.
- * recipes: the generator's recipe set (built-in plus the user's); shapes: shape names allowed to fill a slot (optional).
+ * Look a pattern up by the name a design stores: "dots", or "tiles(triangle)" for an open pattern.
+ * recipes: the generator's recipe set (built-in plus the user's); motifs: shape names allowed to fill the motif (optional).
  */
-export function recipe(name: any, recipes: any, shapes: any): any;
+export function recipe(name: any, recipes: any, motifs: any): any;
 export namespace RECIPE_SHAPES {
     let lens: any[];
 }

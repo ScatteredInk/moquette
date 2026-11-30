@@ -16,23 +16,23 @@ Usage: moquette <command> [options]
 
 Commands:
   init [file]                 write a starter generator config to edit (default moquette.json)
-  vocabulary <config>         list the generator's colours, patterns, shapes, outlines, layouts and roles
+  vocabulary <config>         list the generator's colours, patterns, motifs, windows, layouts and slots
   compose <config> [seed…]    compose designs for items and print them as JSON
   draw <config>               draw one design into one layout as SVG
   render <config>             draw every item into every layout, as files in a folder
   gallery <config>            write an HTML page of designs across all the layouts
 
-A config is a JSON file (or a JS module exporting one) with palette, patterns, shapes, outlines, layouts,
+A config is a JSON file (or a JS module exporting one) with palette, patterns, motifs, windows, layouts,
 and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" } (or { path, variation: { wght: 700 } } for a variable font).
 
 Run moquette <command> --help for a command's options.`,
   init: `Usage: moquette init [file] [--force]
 
-Writes a starter generator config: a palette, some patterns and shapes, and layouts with sizes.
+Writes a starter generator config: a palette, some patterns and motifs, and layouts with sizes.
   --force   overwrite the file if it exists`,
   vocabulary: `Usage: moquette vocabulary <config> [--json]
 
-Lists what the generator can use: colours, patterns, shapes, outlines, layouts and roles.
+Lists what the generator can use: colours, patterns, motifs, windows, layouts and slots.
   --json    print as JSON`,
   compose: `Usage: moquette compose <config> [seed…] [--items file.json | --items -]
 
@@ -76,13 +76,13 @@ function starter() {
       ink: '#111111',
     },
     patterns: ['dots', 'checker', 'zigzag', 'stripes', 'tiles', 'seigaiha'],
-    shapes: ['triangle', 'quarter', 'circle'],
-    outlines: ['circle', 'arch'],
+    motifs: ['triangle', 'quarter', 'circle'],
+    windows: ['circle', 'arch'],
     layouts: {
       card: over(split('y', [[.4, fill('primary')], ['*', solid('base', { anchor: 'text' })]], { rule: 4 }),
         cutout({ at: [.5, .4], size: .5, stroke: 'ink', strokeWidth: 6 }, fill('secondary'))),
-      banner: panels({ roles: ['primary', 'secondary', 'trim'], count: { 0: 3, 1000: 4 }, jitter: .2, rule: 5 }),
-      edge: border({ thickness: 18, role: 'trim' }),
+      banner: panels({ slots: ['primary', 'secondary', 'trim'], count: { 0: 3, 1000: 4 }, jitter: .2, rule: 5 }),
+      edge: border({ thickness: 18, slot: 'trim' }),
       divider: fill('trim'),
     },
     sizes: { card: [300, 420], banner: [1200, 300], edge: [420, 594], divider: [800, 18] },
@@ -172,8 +172,8 @@ const COMMANDS = {
     const v = createGenerator(await loadConfig(positionals[0], io)).vocabulary;
     if (values.json) return write(io, null, compact(v));
     const line = (k, list) => `${k.padEnd(10)} ${list.join(', ')}`;
-    write(io, null, [line('colours', v.colours), line('patterns', v.patterns), line('shapes', v.shapes), line('outlines', v.outlines),
-      line('layouts', v.layouts), line('roles', [...v.roles.patterns, ...v.roles.shapes.map((s) => `${s} (shape)`)])].join('\n'));
+    write(io, null, [line('colours', v.colours), line('patterns', v.patterns), line('motifs', v.motifs), line('windows', v.windows),
+      line('layouts', v.layouts), line('slots', [...v.slots.patterns, ...v.slots.windows.map((s) => `${s} (window)`)])].join('\n'));
   },
   async compose(args, io) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { items: { type: 'string' } } });

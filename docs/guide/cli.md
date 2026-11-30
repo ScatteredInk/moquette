@@ -19,7 +19,7 @@ The CLI requires Node 20+. Every command except `init` reads a **config file**:
 moquette init [file] [--force]
 ```
 
-Writes a starter config (default `moquette.json`) with a palette, recipes, shapes, outlines and layouts with sizes. It refuses to overwrite an existing file unless `--force` is given.
+Writes a starter config (default `moquette.json`) with a palette, recipes, motifs, windows and layouts with sizes. It refuses to overwrite an existing file unless `--force` is given.
 
 ## vocabulary
 
@@ -27,7 +27,7 @@ Writes a starter config (default `moquette.json`) with a palette, recipes, shape
 moquette vocabulary <config> [--json]
 ```
 
-Lists the colours, patterns (with open recipes expanded per shape), shapes, outlines, layouts and roles. `--json` prints `gen.vocabulary`.
+Lists the colours, patterns (with open recipes expanded per motif), motifs, windows, layouts and slots. `--json` prints `gen.vocabulary`.
 
 ## compose
 
@@ -56,7 +56,7 @@ Prints one SVG, or writes it with `-o`.
 | `--design <file \| json \| ->` | the design: a file, inline JSON, or `-` for stdin. It must be a single design, not an array |
 | `--seed <seed>` | compose a design for this seed alone instead. It can differ from the same seed's design in a sequence, which also depends on the items before it |
 | `--size <W>x<H>` | surface size; default `sizes[layout]` from the config |
-| `--content <role>=<url>` | image for a cutout's role; repeatable |
+| `--content <slot>=<url>` | image for the cutout filled by that pattern slot; repeatable |
 | `--param <name>=<value>` | value for `param(name)` in the layout; numbers and `true`/`false` are converted; repeatable |
 | `--text <field>=<text>` | text for the layout's text nodes, kept as text; repeatable |
 | `--id <prefix>` | id prefix |

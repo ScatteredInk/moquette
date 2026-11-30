@@ -27,7 +27,7 @@ export const POSTS = [
 ];
 // the four concerts shown are pinned designs from the hall's season; each concert's text fills all of its pieces
 const concert = (performer, series, photo, [day, dayNum, month, time], players, works, times, [row, seat, price], [base, stock, primary, window, variant]) =>
-  ({ performer, series, photo, day, dayNum, month, time, players, works, times, row, seat, price, design: { base, accents: [stock], patterns: { primary, perf: 'perf', photo: 'plate' }, shapes: { window }, variant } });
+  ({ performer, series, photo, day, dayNum, month, time, players, works, times, row, seat, price, design: { base, accents: [stock], patterns: { primary, perf: 'perf', photo: 'plate' }, windows: { window }, variant } });
 export const HALL = 'Wrenfield Hall';
 export const CONCERTS = [
   concert('Aldous Quartet', 'String quartets', 'AAnoZVR6vm8', ['Thursday', '14', 'January', '7.30 pm'],

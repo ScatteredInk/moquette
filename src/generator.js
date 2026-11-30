@@ -1,4 +1,4 @@
-// A generator: the user's palette plus their chosen subset of shapes, patterns and layouts.
+// A generator: the user's look. Their palette plus their chosen motifs, window shapes, patterns and layouts.
 // compose() turns a sequence of items into designs; draw() renders a design into any of the generator's layouts.
 
 import { hash, rng, own } from './util.js';
@@ -27,7 +27,7 @@ const idPrefix = (given, name, design, w, h) => {
   return `${String(name).replace(/[^\w.-]/g, '_').replace(/^(?![A-Za-z_])/, 'm')}${design.variant.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
 };
 // an item: { seed, pinned }, or a bare string or number as its seed
-const PINNABLE = ['base', 'accents', 'patterns', 'shapes', 'layouts', 'variant', 'contrast'];
+const PINNABLE = ['base', 'accents', 'patterns', 'windows', 'layouts', 'variant', 'contrast'];
 const asItem = (item, i) => {
   if (typeof item === 'string' || typeof item === 'number') item = { seed: item };
   if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error(`item ${i} must be an object with a seed, or a seed`);
@@ -59,7 +59,7 @@ export function britishSpelling(x) {
 const isLayout = (x) => x && typeof x === 'object' && typeof x.type === 'string';
 
 /**
- * Creates a generator from a palette and a selection of shapes, patterns and layouts.
+ * Creates a generator from a palette and a selection of motifs, window shapes, patterns and layouts.
  * @param {import('./types.js').GeneratorConfig} config
  * @returns {import('./types.js').Generator}
  * @throws {Error} if the palette has fewer than accents + 3 colours, or the config names an unknown pattern, shape or layout
@@ -80,23 +80,24 @@ export function createGenerator(config) {
   const userShapes = Object.fromEntries(Object.entries(config.userShapes || {}).map(([k, v]) => [k, checkShape(k, v)]));
   const allShapes = { ...RECIPE_SHAPES, ...userShapes };
   const recipes = { ...RECIPES, ...(config.recipes || {}) };
-  const shapes = config.shapes || [];
-  for (const s of shapes) shapeCommands(s, allShapes);
-  const outlines = config.outlines || shapes.filter((s) => !['bar', 'arc', 'band', 'lens'].includes(s));
-  for (const s of outlines) shapeCommands(s, allShapes);
-  // by default every recipe, leaving out open ones when there are no shapes to fill them
-  const patterns = config.patterns || Object.keys(recipes).filter((p) => shapes.length || !isOpen(p, recipes));
+  // motifs fill the open recipes' shape slot; windows are the shapes a cutout may take from the design
+  const motifs = config.motifs || [];
+  for (const s of motifs) shapeCommands(s, allShapes);
+  const windows = config.windows || motifs.filter((s) => !['bar', 'arc', 'band', 'lens'].includes(s));
+  for (const s of windows) shapeCommands(s, allShapes);
+  // by default every recipe, leaving out open ones when there are no motifs to fill them
+  const patterns = config.patterns || Object.keys(recipes).filter((p) => motifs.length || !isOpen(p, recipes));
   for (const p of patterns) {
     if (!Object.hasOwn(recipes, p)) throw new Error(`"${p}" is not a pattern`);
-    if (isOpen(p, recipes) && !shapes.length) throw new Error(`"${p}" needs shapes to fill it: give the generator some shapes`);
+    if (isOpen(p, recipes) && !motifs.length) throw new Error(`"${p}" needs motifs to fill it: give the generator some motifs`);
   }
   // every pattern a design can choose: fixed ones by name, open ones once per shape
-  const expand = (list) => list.flatMap((p) => (isOpen(p, recipes) ? shapes.map((s) => `${p}(${s})`) : [p]));
+  const expand = (list) => list.flatMap((p) => (isOpen(p, recipes) ? motifs.map((s) => `${p}(${s})`) : [p]));
   const choices = expand(patterns);
-  // a role can be limited to some of the patterns, e.g. a border's role to ones that read in a thin strip
+  // a slot can be limited to some of the patterns, e.g. a border's slot to ones that read in a thin strip
   const roleChoices = {};
-  for (const [role, list] of Object.entries(config.roles || {})) {
-    for (const p of list) if (!patterns.includes(p)) throw new Error(`role "${role}" lists "${p}", which isn't one of this generator's patterns`);
+  for (const [role, list] of Object.entries(config.slots || {})) {
+    for (const p of list) if (!patterns.includes(p)) throw new Error(`slots: "${role}" lists "${p}", which isn't one of this generator's patterns`);
     roleChoices[role] = expand(list);
   }
 
@@ -111,11 +112,11 @@ export function createGenerator(config) {
     if (typeof f === 'string') throw new Error(`font "${name}" is a file path: load it with loadFont (the CLI loads paths in a config for you)`);
     if (!f || f.kind !== 'moquette-font') throw new Error(`font "${name}" must be a font loaded with loadFont`);
   }
-  const roles = { patterns: new Set(), shapes: new Set() };
+  const roles = { patterns: new Set(), windows: new Set() };
   for (const l of Object.values(layouts)) for (const one of isLayout(l) ? [l] : Object.values(l)) rolesOf(one, roles);
-  if (roles.shapes.size && !outlines.length) throw new Error('a layout has a cutout shaped by the design: give the generator outlines (or shapes)');
+  if (roles.windows.size && !windows.length) throw new Error('a layout has a cutout shaped by the design: give the generator windows (or motifs)');
 
-  const checkPattern = (name) => recipe(name, recipes, shapes) && choices.includes(name)
+  const checkPattern = (name) => recipe(name, recipes, motifs) && choices.includes(name)
     ? name : (() => { throw new Error(`"${name}" is not one of this generator's patterns`); })();
 
   /**
@@ -127,10 +128,10 @@ export function createGenerator(config) {
   function compose(items) {
     if (!Array.isArray(items)) throw new Error('compose takes an array of items, e.g. [{ seed: "first-post" }]');
     items = items.map(asItem);
-    // a pinned role must be one of this generator's (a design drawn later may carry extra roles; a pin can't add them)
+    // a pinned slot must be one of this generator's (a design drawn later may carry extra slots; a pin can't add them)
     items.forEach(({ pinned = {} }, i) => {
-      for (const role of Object.keys(pinned.patterns || {})) if (!roles.patterns.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's pattern roles: ${[...roles.patterns].sort().join(', ')}`);
-      for (const role of Object.keys(pinned.shapes || {})) if (!roles.shapes.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's shape roles${roles.shapes.size ? `: ${[...roles.shapes].sort().join(', ')}` : ' (it has none)'}`);
+      for (const role of Object.keys(pinned.patterns || {})) if (!roles.patterns.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's pattern slots: ${[...roles.patterns].sort().join(', ')}`);
+      for (const role of Object.keys(pinned.windows || {})) if (!roles.windows.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's window slots${roles.windows.size ? `: ${[...roles.whapes].sort().join(', ')}` : ' (it has none)'}`);
     });
     const used = new Set(), out = [], counts = new Map(), seen = (key) => (spread ? counts.get(key) || counts.set(key, new Map()).get(key) : undefined);
     items.forEach(({ seed, pinned = {} }, n) => {
@@ -143,13 +144,13 @@ export function createGenerator(config) {
       for (const role of [...roles.patterns].sort()) pats[role] = pickFrom(R(`pattern:${role}`), roleChoices[role] || choices, prev?.patterns[role], seen(`p:${role}`));
       Object.assign(pats, pinned.patterns);
       const shp = {};
-      for (const role of [...roles.shapes].sort()) shp[role] = pickFrom(R(`shape:${role}`), outlines, prev?.shapes[role], seen(`s:${role}`));
-      Object.assign(shp, pinned.shapes);
+      for (const role of [...roles.windows].sort()) shp[role] = pickFrom(R(`shape:${role}`), windows, prev?.windows[role], seen(`s:${role}`));
+      Object.assign(shp, pinned.windows);
       const lay = {};
       for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R(`layout:${name}`), alts, undefined, seen(`l:${name}`));
       Object.assign(lay, pinned.layouts);
       const variant = pinned.variant ?? Math.floor(R('variant')() * 1e6);
-      const design = { base, accents: acc, patterns: pats, shapes: shp, variant };
+      const design = { base, accents: acc, patterns: pats, windows: shp, variant };
       if (Object.keys(lay).length) design.layouts = lay;
       if (pinned.contrast) design.contrast = pinned.contrast;
       check(design);
@@ -177,8 +178,8 @@ export function createGenerator(config) {
       checkPattern(name);
       if (roleChoices[role] && !roleChoices[role].includes(name)) throw new Error(`"${name}" isn't one of the patterns allowed for "${role}"`);
     }
-    for (const role of roles.shapes) if (!design.shapes?.[role]) throw new Error(`the design has no shape for "${role}"`);
-    for (const s of Object.values(design.shapes || {})) if (!outlines.includes(s)) throw new Error(`"${s}" is not one of this generator's outlines`);
+    for (const role of roles.windows) if (!design.windows?.[role]) throw new Error(`the design has no window shape for "${role}"`);
+    for (const s of Object.values(design.windows || {})) if (!windows.includes(s)) throw new Error(`"${s}" is not one of this generator's windows`);
     for (const [name, alt] of Object.entries(design.layouts || {})) {
       if (!alternatives[name] || !alternatives[name].includes(alt)) throw new Error(`"${alt}" is not an alternative of layout "${name}"`);
     }
@@ -204,7 +205,7 @@ export function createGenerator(config) {
     const { body, anchors } = renderLayout(layout, w, h, {
       design, colours: scheme.roles(design), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
       idPrefix: idPrefix(opts.id, name, design, w, h),
-      pattern: (role) => recipe(design.patterns[role], recipes, shapes),
+      pattern: (role) => recipe(design.patterns[role], recipes, motifs),
       paintOpts: { recipes, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {}, budget: { n: 0 } },
     });
     if (opts.preserveAspectRatio && !/^(none|x(Min|Mid|Max)Y(Min|Mid|Max)( (meet|slice))?)$/.test(opts.preserveAspectRatio)) {
@@ -219,8 +220,8 @@ export function createGenerator(config) {
     compose, draw, check,
     hex: scheme.hex,
     vocabulary: {
-      colours: scheme.names.slice(), patterns: choices.slice(), shapes: shapes.slice(), outlines: outlines.slice(),
-      layouts: Object.keys(layouts), fonts: Object.keys(fonts), roles: { patterns: [...roles.patterns].sort(), shapes: [...roles.shapes].sort() },
+      colours: scheme.names.slice(), patterns: choices.slice(), motifs: motifs.slice(), windows: windows.slice(),
+      layouts: Object.keys(layouts), fonts: Object.keys(fonts), slots: { patterns: [...roles.patterns].sort(), windows: [...roles.windows].sort() },
     },
   };
 }
