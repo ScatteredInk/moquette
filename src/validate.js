@@ -254,7 +254,7 @@ export function checkLayout(node, path) {
     } else if (k === 'slots') {
       if (!Array.isArray(x) || !x.length || x.some((r) => typeof r !== 'string')) fail(`${path}.slots`, 'must be a list of pattern slot names');
     } else if (node.type === 'panels' && k === 'count') {
-      const ok = isObject(x) && Object.keys(x).length && Object.entries(x).every(([min, n]) => /^\d+(\.\d+)?$/.test(min) && Number.isInteger(n) && n >= 1 && n <= MAX_PANELS);
+      const ok = isObject(x) && Object.keys(x).length && Object.entries(x).every(([min, n]) => min.trim() !== '' && Number.isFinite(Number(min)) && Number(min) >= 0 && Number.isInteger(n) && n >= 1 && n <= MAX_PANELS);
       if (!ok) fail(`${path}.count`, `must map minimum lengths to panel counts, e.g. { 0: 2, 600: 3 }: lengths numbers of 0 or more, counts whole numbers from 1 to ${MAX_PANELS}; not ${JSON.stringify(x)}`);
     } else if (k === 'slot' || k === 'field') {
       if (typeof x !== 'string' || !x) fail(`${path}.${k}`, 'must be a name');

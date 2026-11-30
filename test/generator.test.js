@@ -541,6 +541,8 @@ test('panels\' count, recursion depths, concentric\'s from, dashes and sizes are
   const count = /layouts\.l\.count: must map minimum lengths to panel counts, e\.g\. \{ 0: 2, 600: 3 \}/;
   for (const c of [3, {}, { 0: 1e9 }, { 0: 'x' }, { 0: 0 }, { 0: 2.5 }, { wide: 2 }, [2]]) assert.throws(make(panels({ slots: ['p'], count: c })), count, JSON.stringify(c));
   assert.doesNotThrow(make(panels({ slots: ['p'], count: { 0: 2, 600: 3, 1000: 100 } })));
+  assert.doesNotThrow(make(panels({ slots: ['p'], count: JSON.parse('{"0": 2, "1e3": 4, "640.5": 3}') })));
+  for (const c of [{ '-1': 2 }, { '': 2 }, { Infinity: 2 }]) assert.throws(make(panels({ slots: ['p'], count: c })), count, JSON.stringify(c));
   const own = (p) => () => createGenerator({ palette, patterns: { mine: p }, layouts: { l: fill('p') } });
   assert.throws(own({ type: 'ref', name: 'mine', depth: 100000 }), /patterns\.mine\.depth: ref's depth must be a whole number from 1 to 64, not 100000/);
   assert.throws(own({ type: 'subdivide', depth: 65, child: ground('a') }), /patterns\.mine\.depth: subdivide's depth must be a whole number from 1 to 64/);
@@ -625,4 +627,6 @@ test('pinned patterns, windows and layouts must be objects', () => {
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: 'dots' } }]), /item 1: pinned patterns must be an object: \{ pattern slot: pattern name \}/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { windows: ['circle'] } }]), /item 1: pinned windows must be an object: \{ window slot: shape name \}/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { layouts: 'x' } }]), /item 1: pinned layouts must be an object: \{ layout: alternative \}/);
+  // null is ignored, as if left out
+  assert.deepEqual(gen.compose([{ seed: 'a', pinned: { patterns: null, windows: null, layouts: null } }]), gen.compose(['a']));
 });
