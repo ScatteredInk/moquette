@@ -28,7 +28,7 @@ const idPrefix = (given, name, design, w, h, opts) => {
     return String(given);
   }
   const drawn = hash(stable({ design, text: opts.text || {}, content: opts.content || {}, params: opts.params || {} }));
-  return `${String(name).replace(/[^\w.-]/g, '_').replace(/^(?![A-Za-z_])/, 'm')}${design.variant.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
+  return `${String(name).replace(/[^\w.-]/g, '_').replace(/^(?![A-Za-z_])/, 'm')}-${drawn.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
 };
 // an item: { seed, pinned }, or a bare string or number as its seed; items are numbered from 1 in messages
 const PINNABLE = ['base', 'accents', 'patterns', 'windows', 'layouts', 'variant', 'contrast'];

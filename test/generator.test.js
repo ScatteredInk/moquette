@@ -479,3 +479,14 @@ test('layout alternatives change from one item to the next', () => {
     designs.slice(1).forEach((L, i) => assert.notEqual(L.layouts.card, designs[i].layouts.card));
   }
 });
+test('default ids differ for drawings that differ in design, text, content or params', () => {
+  const [L] = gen.compose(items(1));
+  const prefix = (d, opts) => /id="([^"]+)-0"/.exec(gen.draw(d, 'divider', 300, 14, opts).svg)[1];
+  const base = prefix(L, {});
+  // two designs with the same variant drawn into the same layout at the same size
+  assert.notEqual(prefix({ ...L, contrast: L.contrast === 'white' ? 'navy' : 'white' }, {}), base);
+  assert.notEqual(prefix({ ...L, patterns: { ...L.patterns, primary: L.patterns.primary === 'dots' ? 'checker' : 'dots' } }, {}), base);
+  assert.notEqual(prefix(L, { text: { title: 'A' } }), base);
+  assert.notEqual(prefix(L, { params: { stripe: true } }), base);
+  assert.equal(prefix(L, { text: {}, params: {}, content: {} }), base);
+});
