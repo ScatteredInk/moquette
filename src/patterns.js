@@ -411,12 +411,38 @@ function draw(node, cell, ctx) {
       if (!target) throw new Error(`"${node.name}" is not a pattern`);
       const depth = (ctx.depth || 0) + 1;
       if (!(Number.isInteger(node.depth) && node.depth >= 1 && node.depth <= MAX_DEPTH)) throw new Error(`ref("${node.name}") needs a depth from 1 to ${MAX_DEPTH}`);
-      // the size floor stops recursion only: the first ref always draws
-      if (depth > node.depth || (depth > 1 && short(cell) * scaleOf(cell.m) < ctx.minCell * 2)) return node.else ? draw(node.else, cell, ctx) : '';
+      // the size floor applies only to a pattern that can reach itself: other refs draw at any size
+      if (depth > node.depth || (recurses(ctx.patterns, node.name) && short(cell) * scaleOf(cell.m) < ctx.minCell * 2)) return node.else ? draw(node.else, cell, ctx) : '';
       return draw(target, cell, { ...nested(ctx, '@'), depth });
     }
   }
   throw new Error(`"${node.type}" is not a kind of pattern node`);
+}
+
+// the names of the patterns a node refers to
+function refsIn(node, out = new Set()) {
+  if (Array.isArray(node)) node.forEach((k) => refsIn(k, out));
+  else if (node && typeof node === 'object') {
+    if (node.type === 'ref') out.add(node.name);
+    Object.values(node).forEach((k) => refsIn(k, out));
+  }
+  return out;
+}
+// whether the named pattern can reach a ref to itself, remembered per set of patterns
+const RECURSES = new WeakMap();
+function recurses(patterns, name) {
+  let known = RECURSES.get(patterns);
+  if (!known) RECURSES.set(patterns, (known = new Map()));
+  if (!known.has(name)) {
+    const seen = new Set(), todo = [name];
+    let found = false;
+    while (todo.length && !found) for (const r of refsIn(own(patterns, todo.pop()))) {
+      if (r === name) { found = true; break; }
+      if (!seen.has(r)) { seen.add(r); todo.push(r); }
+    }
+    known.set(name, found);
+  }
+  return known.get(name);
 }
 
 /** the cells a lattice lays over a w×h region, as page-space boxes with their index (for tests and tools) */

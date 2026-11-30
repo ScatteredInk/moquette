@@ -139,7 +139,7 @@
  * @property {Record<string, string>} [text]  field → text, set by the layout's `text` nodes
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element
- * @property {number} [minCell]  subdivide and a recursing ref stop at a cell smaller than twice this, in pixels (default 1)
+ * @property {number} [minCell]  subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
  */
 
 /**

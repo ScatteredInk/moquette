@@ -249,12 +249,15 @@ test('cycleBy("depth") counts the depth of ref recursion', () => {
   for (const hex of [colours.a, colours.b, colours.c]) assert.match(svg, new RegExp(`fill="${hex}"`));
 });
 
-test('the size floor stops ref recursion only: a first ref draws in a cell of any size', () => {
+test('the size floor applies only to patterns that refer to themselves: other refs draw at any size', () => {
   const patterns = { dot: shape('circle', { colour: 'a' }) };
   const grid = layers(ground('b'), repeat({ lattice: 'square', across: 40 }, ref('dot', { depth: 1 })));
   // 300 / 40 = 7.5 px cells, under twice minCell 4
   const svg = paint(grid, region(0, 0, 300, 300), { colours, seed: 's', id: 'x', patterns, minCell: 4 });
   assert.match(svg, new RegExp(`fill="${colours.a}"`));
+  // and the same grid reached through another ref
+  const via = paint(ref('grid', { depth: 2 }), region(0, 0, 300, 300), { colours, seed: 's', id: 'x', patterns: { ...patterns, grid: layers(ground('b'), repeat({ lattice: 'square', across: 40 }, ref('dot', { depth: 2 }))) }, minCell: 4 });
+  assert.match(via, new RegExp(`fill="${colours.a}"`));
   // recursion still stops there: a self-referring pattern goes no deeper than the floor allows
   const nest = { nest: layers(ground(cycleBy('depth', 'a', 'b', 'c')), repeat({ lattice: 'square', across: 2 }, ref('nest', { depth: 3 }))) };
   const small = paint(ref('nest', { depth: 3 }), region(0, 0, 12, 12), { colours, seed: 's', id: 'x', patterns: nest, minCell: 4 });
