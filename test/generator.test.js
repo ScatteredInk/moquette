@@ -554,9 +554,9 @@ test('panels\' count, recursion depths, concentric\'s from, dashes and sizes are
   assert.throws(own({ type: 'ref', name: 'mine', depth: 100000 }), /patterns\.mine\.depth: ref's depth must be a whole number from 1 to 64, not 100000/);
   assert.throws(own({ type: 'subdivide', depth: 65, child: ground('a') }), /patterns\.mine\.depth: subdivide's depth must be a whole number from 1 to 64/);
   assert.throws(own({ type: 'subdivide', depth: 2.5, child: ground('a') }), /subdivide's depth must be a whole number/);
-  // the deepest recursion allowed ends with the drawing's limit, not a stack overflow
+  // the deepest recursion allowed ends with a limit, not a stack overflow
   const deep = createGenerator({ palette, patterns: { mine: { type: 'subdivide', depth: 64, child: { type: 'ref', name: 'mine', depth: 64 } } }, layouts: { l: fill('p') } });
-  assert.throws(() => deep.draw(deep.compose(items(1))[0], 'l', 400, 400, { minCell: 0 }), /more than \d+ pattern nodes/);
+  assert.throws(() => deep.draw(deep.compose(items(1))[0], 'l', 400, 400, { minCell: 0 }), /more than \d+ (pattern nodes|levels deep)/);
   assert.throws(own({ type: 'concentric', step: .1, child: ground('a') }), /patterns\.mine: pattern node "concentric" needs "from"/);
   assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: ['x'] })), /patterns\.mine\.dash: line's dash must be a list of numbers of 0 or more, or null or false for none, not \["x"\]/);
   for (const none of [null, false, param('d', null)]) assert.doesNotThrow(own(line([[0, 0], [1, 1]], { colour: 'a', dash: none })));

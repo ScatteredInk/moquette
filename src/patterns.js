@@ -112,6 +112,12 @@ const MAX_NODES = 250000, MAX_VISITS = 10 * MAX_NODES;
 const MAX_SYMMETRY = 360, MAX_RAYS = 3600;
 /** the deepest recursion subdivide and ref may ask for */
 export const MAX_DEPTH = 64;
+// the deepest that subdivide's levels and refs may nest in total, so nested recursion ends with an error, not a stack overflow
+const MAX_NEST = 256;
+const nestedTo = (ctx, n) => {
+  if (n > MAX_NEST) throw new Error(`this drawing would nest subdivide and ref more than ${MAX_NEST} levels deep`);
+  return n;
+};
 const short = (c) => Math.min(c.w, c.h);
 const centreOf = (c) => c.c || [c.w / 2, c.h / 2];
 const sub = (cell, x, y, w, h) => ({ w, h, m: mul(cell.m, translate(x, y)) });
@@ -394,7 +400,7 @@ function draw(node, cell, ctx) {
       const bar = (c, x, y, w, h) => (lw ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>` : '');
       let leaf = 0;
       const go = (c, d, path) => {
-        const cc = { ...ctx, key: ctx.key + path, idx: { d }, seams: true };
+        const cc = { ...ctx, key: ctx.key + path, idx: { d }, seams: true, nest: nestedTo(ctx, (ctx.nest || 0) + d) };
         const tiny = short(c) * scaleOf(c.m) < ctx.minCell * 2;
         // each block is numbered `i` in drawing order, so `cycle` gives neighbouring blocks different values
         if (d >= node.depth || tiny || (d >= (node.min ?? 1) && resolve(node.stop, cc, 'stop'))) return draw(node.child, c, { ...cc, idx: { d, i: leaf++ } });
@@ -413,7 +419,7 @@ function draw(node, cell, ctx) {
       if (!(Number.isInteger(node.depth) && node.depth >= 1 && node.depth <= MAX_DEPTH)) throw new Error(`ref("${node.name}") needs a depth from 1 to ${MAX_DEPTH}`);
       // the size floor applies only to a pattern that can reach itself: other refs draw at any size
       if (depth > node.depth || (recurses(ctx.patterns, node.name) && short(cell) * scaleOf(cell.m) < ctx.minCell * 2)) return node.else ? draw(node.else, cell, ctx) : '';
-      return draw(target, cell, { ...nested(ctx, '@'), depth });
+      return draw(target, cell, { ...nested(ctx, '@'), depth, nest: nestedTo(ctx, (ctx.nest || 0) + 1) });
     }
   }
   throw new Error(`"${node.type}" is not a kind of pattern node`);
