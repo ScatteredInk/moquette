@@ -5,7 +5,7 @@ import { hash, rng } from './random.js';
 import { own, deepFreeze } from './util.js';
 import { colourScheme } from './colour.js';
 import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from './catalogue.js';
-import { checkConfig, britishSpelling, namesIn } from './validate.js';
+import { checkConfig, britishSpelling, britishPalette, namesIn } from './validate.js';
 import { SHAPES, checkShape, shapeCommands } from './geometry.js';
 import { renderLayout, slotsOf } from './layouts.js';
 
@@ -69,7 +69,7 @@ export function createGenerator(config) {
   for (const [name, s] of Object.entries(config.sizes || {})) {
     if (!Array.isArray(s) || s.length !== 2 || !s.every((n) => typeof n === 'number' && n > 0 && Number.isFinite(n))) throw new Error(`sizes.${name} must be [width, height], numbers above 0`);
   }
-  config = { ...config, palette: britishSpelling(config.palette), layouts: britishSpelling(config.layouts), patterns: britishSpelling(config.patterns) };
+  config = { ...config, palette: britishPalette(config.palette), layouts: britishSpelling(config.layouts), patterns: britishSpelling(config.patterns) };
   for (const name of Object.keys(config.userShapes || {})) {
     if (Object.hasOwn(SHAPES, name) || Object.hasOwn(PATTERN_SHAPES, name) || /^(star|polygon)\(/.test(name)) throw new Error(`userShapes: "${name}" is a built-in shape; give yours another name`);
     checkName(name, 'userShapes');

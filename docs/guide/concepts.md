@@ -106,5 +106,5 @@ From the command line, `moquette render records.json --items items.json -o out` 
 
 ## Names and spelling
 
-- Option names and values use British spelling; the American spelling is accepted too. Keys: `colour`/`color`, `colours`/`colors`, `ruleColour`/`ruleColor`. Values: text's `align` `'centre'`/`'center'` and border's `join` `'mitre'`/`'miter'`. Names of slots, colours, anchors and fields are used as given.
+- Option names and values use British spelling; the American spelling is accepted too. Keys of pattern, layout and value nodes: `colour`/`color`, `ruleColour`/`ruleColor`. The palette's own key: `colours`/`colors`. Values: text's `align` `'centre'`/`'center'` and border's `join` `'mitre'`/`'miter'`. Names of layouts, alternatives, patterns, slots, colours, fixed colours, fonts, shapes, anchors and fields are used as given.
 - A user shape or pattern may not have the name of a built-in shape or pattern. Its name uses letters, digits, `_`, `-` and `.`.

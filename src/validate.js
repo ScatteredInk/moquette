@@ -69,28 +69,40 @@ const VALUE_OPTIONS = {
 const VALUE_REQUIRED = { cycle: ['by', 'values'], pick: ['values'], range: ['min', 'max'], chance: ['probability'], step: ['from', 'increment', 'by'], once: ['of'], shared: ['of', 'key'], param: ['name'] };
 
 // Both spellings are accepted for every British/American pair; configs are normalised to the British spelling once,
-// when the generator is made. Keys: color → colour, ruleColor → ruleColour, colors → colours. Values, only for the options
-// that take them: text's align center → centre, border's join miter → mitre. Other strings (names of slots, colours,
-// anchors, fields) are never changed.
-const KEY_ALIASES = { color: 'colour', colors: 'colours', ruleColor: 'ruleColour' };
+// when the generator is made. Keys, only on nodes (objects with a `type` or a `value`): color → colour, ruleColor → ruleColour;
+// and the palette's own colors → colours. Values, only for the options that take them: text's align center → centre,
+// border's join miter → mitre. Names (of layouts, patterns, slots, colours, fonts, shapes, alternatives, anchors and fields)
+// are never changed.
+const KEY_ALIASES = { color: 'colour', ruleColor: 'ruleColour' };
 const VALUE_ALIASES = { 'text.align': { center: 'centre' }, 'border.join': { miter: 'mitre' } };
 /** an option's value with its American spelling replaced by the British one, for values that reach a node at draw time (e.g. params) */
 export const britishValue = (kind, k, x) => {
   const aliases = VALUE_ALIASES[`${kind}.${k}`];
   return aliases && typeof x === 'string' && Object.hasOwn(aliases, x) ? aliases[x] : x;
 };
-/** a config, or part of one, with American spellings of keys, and of the values of options that take them, replaced by British ones */
+const alias = (x, aliases) => {
+  const out = {};
+  for (const [k, v] of Object.entries(x)) {
+    const key = Object.hasOwn(aliases, k) ? aliases[k] : k;
+    if (key !== k && Object.hasOwn(x, key)) throw new Error(`both "${k}" and "${key}" are given; use one`);
+    out[key] = v;
+  }
+  return out;
+};
+/**
+ * Layouts or patterns, or part of them, with American spellings replaced by British ones: the keys of every node, and the
+ * values of the options that take them. The keys of other objects (layouts and patterns by name, alternatives) are kept.
+ */
 export function britishSpelling(x) {
   if (Array.isArray(x)) return x.map(britishSpelling);
   if (!x || typeof x !== 'object') return x;
+  const node = typeof x.type === 'string' || typeof x.value === 'string';
   const out = {};
-  for (const [k, v] of Object.entries(x)) {
-    const key = Object.hasOwn(KEY_ALIASES, k) ? KEY_ALIASES[k] : k;
-    if (key !== k && Object.hasOwn(x, key)) throw new Error(`both "${k}" and "${key}" are given; use one`);
-    out[key] = typeof x.type === 'string' ? britishValue(x.type, key, britishSpelling(v)) : britishSpelling(v);
-  }
+  for (const [k, v] of Object.entries(node ? alias(x, KEY_ALIASES) : x)) out[k] = typeof x.type === 'string' ? britishValue(x.type, k, britishSpelling(v)) : britishSpelling(v);
   return out;
 }
+/** a palette with its own `colors` key spelt `colours`; the names of its colours are kept */
+export const britishPalette = (p) => (isObject(p) ? alias(p, { colors: 'colours' }) : p);
 // A text node's options are checked whatever their source: plain values when the generator is made, and every resolved
 // value (from a value node or a param) when the node is drawn. Colour slots and font names are checked where they're used.
 const isNumber = (x) => typeof x === 'number' && Number.isFinite(x);

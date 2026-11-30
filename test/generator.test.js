@@ -413,6 +413,19 @@ test('American spellings are aliased only in the options that take them, never i
   assert.equal(g.draw(L, 'l', 200, 200).svg, mitre.draw(L, 'l', 200, 200).svg);
   const fixed = createGenerator({ ...config, palette: { ...palette, fixed: { miter: '#123456' } }, layouts: { l: solid('miter') } });
   assert.match(fixed.draw(fixed.compose(items(1))[0], 'l', 10, 10).svg, /fill="#123456"/);
+  // names that are spelt like aliased keys: a palette colour, a fixed colour, a layout, an alternative, a pattern, a slot
+  const named = createGenerator({
+    palette: { colors: { ...palette.colours, color: '#123456' }, fixed: { color: '#654321' } },
+    patterns: { dots: true, colors: ground('color') }, slots: { color: ['colors'] },
+    layouts: { colors: { color: over(solid('color'), fill('color')) } },
+  });
+  assert.ok(named.vocabulary.colours.includes('color') && !named.vocabulary.colours.includes('colour'));
+  assert.deepEqual(named.vocabulary.layouts, ['colors']);
+  assert.deepEqual(named.vocabulary.slots.patterns, ['color']);
+  const [N] = named.compose([{ seed: 'n', pinned: { layouts: { colors: 'color' } } }]);
+  assert.equal(N.patterns.color, 'colors');
+  assert.match(named.draw(N, 'colors', 10, 10).svg, /fill="#654321"/);
+  assert.throws(() => createGenerator({ ...config, palette: { colours: palette.colours, colors: palette.colours } }), /both "colors" and "colours"/);
 });
 
 test('options read as they are refuse value nodes, and number options refuse other values', () => {
