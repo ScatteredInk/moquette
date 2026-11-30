@@ -118,7 +118,7 @@ export function rolesOf(layout, out = { patterns: new Set(), windows: new Set() 
 export function renderLayout(layout, w, h, env) {
   let n = 0;
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
-  const anchors = {};
+  const anchors = {}, glyphs = new Map();
   const ctxFor = (path) => ({ seed: String(env.design.variant), key: path, pkey: path, idx: {}, params: env.params });
   const colour = (role) => { const c = own(env.colours, role); if (!c) throw new Error(`"${role}" is not a colour slot here`); return c; };
   const rect = (x, y, w, h, c) => `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
@@ -289,14 +289,27 @@ export function renderLayout(layout, w, h, env) {
     const valign = v('valign', 'top'), align = v('align', 'left');
     let base = pad + set.cap + (valign === 'middle' ? (maxH - block) / 2 : valign === 'bottom' ? maxH - block : 0);
     const frame = turn === 90 ? mul(translate(x + w, y), rotate(90)) : turn === 270 ? mul(translate(x, y + h), rotate(270)) : translate(x, y);
-    let d = '';
+    // each glyph's outline is written once per drawing, in font units, in <defs>; each line is a group placed and scaled by one
+    // transform, holding a <use> per glyph at its x in font units
+    const k = fs / font.unitsPerEm, fill = textColour(v);
+    let out = '';
     for (const row of shown) {
-      const { commands, advance } = font.layout(row, fs, { tracking });
+      const run = font.glyphRun(row, { tracking }), advance = run.advance * k;
       const dx = pad + (align === 'centre' || align === 'center' ? (maxW - advance) / 2 : align === 'right' ? maxW - advance : 0);
-      d += pathData(commands, mul(frame, translate(dx, base)));
+      const uses = run.glyphs.map(({ id: g, x: gx }) => { const ref = glyphRef(fontName, font, g); return ref ? `<use href="#${ref}" x="${round(gx)}"/>` : ''; }).join('');
+      if (uses) out += `<g transform="matrix(${mul(frame, mul(translate(dx, base), scale(k))).map((n) => +n.toFixed(5)).join(' ')})" fill="${fill}">${uses}</g>`;
       base += lineH;
     }
-    return d ? `<path d="${d}" fill="${textColour(v)}"/>` : '';
+    return out;
+  }
+  /** the id of a glyph's outline in this drawing's <defs>, adding it the first time; null for a glyph with no outline */
+  function glyphRef(fontName, font, g) {
+    const key = `${fontName}\u0000${g}`;
+    if (!glyphs.has(key)) {
+      const cmds = font.glyphOutline(g);
+      glyphs.set(key, cmds.length ? { id: id(), d: pathData(cmds, [1, 0, 0, 1, 0, 0]) } : null);
+    }
+    return glyphs.get(key)?.id ?? null;
   }
   /** `colour`, or with `on`, whichever of `colour` and `light` reads better on that slot's colour */
   function textColour(v) {
@@ -306,5 +319,7 @@ export function renderLayout(layout, w, h, env) {
     return contrast(light, colour(on)) > contrast(dark, colour(on)) ? light : dark;
   }
 
-  return { body: go(layout, 0, 0, w, h, 'L'), anchors };
+  const body = go(layout, 0, 0, w, h, 'L');
+  const defs = [...glyphs.values()].filter(Boolean).map((g) => `<path id="${g.id}" d="${g.d}"/>`).join('');
+  return { body: defs ? `<defs>${defs}</defs>${body}` : body, anchors };
 }

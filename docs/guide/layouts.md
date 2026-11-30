@@ -41,7 +41,7 @@ Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `
 
 ## Text
 
-`text` sets a field of `draw(…, { text: { field: '…' } })` in its region, using a font from `config.fonts`, and draws it as outlines. The output is the same wherever it is viewed and needs no fonts installed.
+`text` sets a field of `draw(…, { text: { field: '…' } })` in its region, using a font from `config.fonts`, and draws it as outlines. The output is the same wherever it is viewed and needs no fonts installed. Each glyph's outline is written once per drawing, in `<defs>`, and each line of text is a group of `<use>` references to it, so repeated letters cost little.
 
 ```js
 import { readFile } from 'node:fs/promises';

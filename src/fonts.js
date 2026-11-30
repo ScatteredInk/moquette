@@ -30,6 +30,7 @@ export function loadFont(bytes, { variation } = {}) {
   const kerning = (a, b) => (b ? f.getKerningValue(a, b) : 0);
   // opentype.js throws on some substitution lookups (e.g. GSUB type 6, formats 1 and 2) instead of skipping them;
   // such fonts are set one character at a time, without ligatures or contextual forms
+  const outlines = new Map();   // glyph id → outline in font units
   let substitutes = true;
   const glyphsOf = (text) => {
     if (substitutes) {
@@ -58,6 +59,32 @@ export function loadFont(bytes, { variation } = {}) {
         x += advanceOf(g) * scale + kerning(g, glyphs[i + 1]) * scale + (i < glyphs.length - 1 ? tracking * size : 0);
       });
       return { commands, advance: x };
+    },
+    /**
+     * The glyphs for one line of text, in font units: each glyph's id and its x position, and the line's advance.
+     * `tracking` is extra space between letters, as a fraction of the em.
+     */
+    glyphRun(text, { tracking = 0 } = {}) {
+      const glyphs = glyphsOf(text), out = [];
+      let x = 0;
+      glyphs.forEach((g, i) => {
+        out.push({ id: g.index, x });
+        x += advanceOf(g) + kerning(g, glyphs[i + 1]) + (i < glyphs.length - 1 ? tracking * unitsPerEm : 0);
+      });
+      return { glyphs: out, advance: x };
+    },
+    /** one glyph's outline in font units, baseline at y = 0, y increasing downwards; empty for a space */
+    glyphOutline(id) {
+      if (outlines.has(id)) return outlines.get(id);
+      const commands = [];
+      for (const c of outline(f.glyphs.get(id), 0, unitsPerEm).commands) {
+        if (c.type === 'M' || c.type === 'L') commands.push([c.type, c.x, c.y]);
+        else if (c.type === 'Q') commands.push(['Q', c.x1, c.y1, c.x, c.y]);
+        else if (c.type === 'C') commands.push(['C', c.x1, c.y1, c.x2, c.y2, c.x, c.y]);
+        else if (c.type === 'Z') commands.push(['Z']);
+      }
+      outlines.set(id, commands);
+      return commands;
     },
   };
 }

@@ -15,10 +15,19 @@ const palette = { colours: { cream: '#f4f1ea', navy: '#1d2a6b', red: '#d7261e', 
 const design = { base: 'navy', accents: ['cream', 'red', 'yellow'], patterns: {}, windows: {}, variant: 1 };
 const gen = (layout, fonts = { display: font }) => createGenerator({ palette, patterns: ['dots'], fonts, layouts: { x: layout } });
 const draw = (layout, t, w = 300, h = 300) => gen(layout).draw(design, 'x', w, h, { text: t }).svg;
-// the x extent of the drawn text, from its path data
-const extent = (svg) => {
-  const d = svg.match(/<path d="([^"]+)" fill="#f4f1ea"/)[1], xs = [], ys = [];
-  for (const m of d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) { xs.push(+m[1]); ys.push(+m[2]); }
+// the extent of the drawn text in one colour: each line is a group with a transform holding <use> of glyphs in <defs>
+const extent = (svg, fill = '#f4f1ea') => {
+  const defs = Object.fromEntries([...svg.matchAll(/<path id="([^"]+)" d="([^"]+)"\/>/g)].map((m) => [m[1], m[2]]));
+  const xs = [], ys = [];
+  for (const g of svg.matchAll(new RegExp(`<g transform="matrix\\(([^)]+)\\)" fill="${fill}">(.*?)</g>`, 'g'))) {
+    const [a, b, c, d, e, f] = g[1].split(' ').map(Number);
+    for (const u of g[2].matchAll(/<use href="#([^"]+)" x="(-?[\d.]+)"\/>/g)) {
+      for (const m of defs[u[1]].matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) {
+        const x = +m[1] + +u[2], y = +m[2];
+        xs.push(a * x + c * y + e); ys.push(b * x + d * y + f);
+      }
+    }
+  }
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
 };
 
@@ -37,7 +46,12 @@ test('text is drawn as outlines, the same every time', () => {
   const a = draw(layout, { title: 'Heat Wave' }), b = draw(layout, { title: 'Heat Wave' });
   assert.equal(a, b);
   assert.doesNotMatch(a, /<text/);
-  assert.match(a, /<path d="M[^"]+[QC][^"]*" fill="#f4f1ea"/);
+  // each glyph's outline once, in <defs>; the line a group of <use> in the text's colour
+  assert.match(a, /<defs><path id="[^"]+" d="M[^"]+"\/>/);
+  assert.match(a, /<path id="[^"]+" d="M[^"]*[QC][^"]*"\/>/);   // curves, for the round letters
+  assert.match(a, /<g transform="matrix\([^)]+\)" fill="#f4f1ea"><use href="#[^"]+" x="0"\/>/);
+  // "Heat Wave" has two a's and two e's: their outlines are written once
+  assert.equal((a.match(/<path id=/g) || []).length, new Set('HeatWave'.split('')).size);
   assert.equal(createHash('sha256').update(a).digest('hex').slice(0, 16), createHash('sha256').update(b).digest('hex').slice(0, 16));
 });
 
@@ -102,7 +116,7 @@ test('a font whose substitutions opentype.js cannot apply is set one character a
 test('text with `on` takes the dark or light colour that reads better on that role', () => {
   const g = (bg) => createGenerator({ palette: { colours: { a: '#111111', b: '#222222', c: '#eeeeee', d: '#dddddd', e: '#777777', f: bg }, ink: '#000000', fixed: { paper: '#ffffff', strip: bg } },
     patterns: ['dots'], fonts: { f: font }, layouts: { l: over(solid('strip'), text({ field: 't', on: 'strip' })) } });
-  const fill = (bg) => { const gen = g(bg); const [L] = gen.compose([{ seed: 'x' }]); return gen.draw(L, 'l', 300, 100, { text: { t: 'Hello' } }).svg.match(/<path d="[^"]+" fill="(#[0-9a-f]+)"\/>(?!.*<path)/)[1]; };
+  const fill = (bg) => { const gen = g(bg); const [L] = gen.compose([{ seed: 'x' }]); return gen.draw(L, 'l', 300, 100, { text: { t: 'Hello' } }).svg.match(/<g transform="matrix\([^)]+\)" fill="(#[0-9a-f]+)">/)[1]; };
   assert.equal(fill('#1a1a40'), '#ffffff');
   assert.equal(fill('#f2e6a0'), '#000000');
 });
