@@ -7,6 +7,11 @@ import { ref, onMounted } from 'vue'
 import { data } from './index.data.js'
 const tabs = [['records', 'Records'], ['books', 'Books'], ['socials', 'Socials'], ['concerts', 'Concerts']]
 const tab = ref('records')
+const steps = [['look', 'Look'], ['layouts', 'Layouts'], ['generator', 'Generator'], ['designs', 'Designs'], ['grammar', 'Grammar'], ['runs', 'Where it runs']]
+const how = ref('look')
+// the install command, copied on request; if the clipboard is refused the command stays selectable
+const copied = ref(false)
+const copy = async () => { try { await navigator.clipboard.writeText('npm install moquette'); copied.value = true; setTimeout(() => { copied.value = false }, 1600) } catch {} }
 // the open tab's drawings load first; once the page has loaded and the browser is idle, the other tabs' drawings load too,
 // so switching tabs shows them at once
 onMounted(() => {
@@ -66,56 +71,69 @@ onMounted(() => {
 
 ## How it works
 
-<p class="how-lede">moquette produces unique but visually consistent SVG designs across a series of items. Here is how one record from the series above is made.</p>
+<p class="how-lede">moquette produces unique but visually consistent SVG designs across a series of items.</p>
 
-<div class="how">
-  <section class="how-step">
-    <h3>Look</h3>
-    <div class="how-body">
+<div class="how showcase">
+  <div class="index" role="tablist">
+    <button v-for="[key, label] in steps" :key="key" role="tab" :id="'how-tab-' + key" :aria-controls="'how-panel-' + key" :aria-selected="how === key" :class="{ on: how === key }" @click="how = key">{{ label }}</button>
+  </div>
+  <div class="stage">
+    <div v-show="how === 'look'" id="how-panel-look" role="tabpanel" aria-labelledby="how-tab-look" class="how-body">
       <p>A look defines the visual elements shared across a series, as JSON: a palette, fonts, patterns, and the shapes that patterns and cutouts may use.</p>
       <div class="look-parts">
         <div class="chips"><span v-for="c in data.how.colours" :key="c.name" :style="{ background: c.hex }" :title="c.name"></span></div>
-        <figure class="specimen"><div v-html="data.how.font"></div><figcaption>Font: Anton</figcaption></figure>
+        <figure class="specimen"><div v-html="data.how.font"></div><figcaption>font: Anton</figcaption></figure>
         <div class="swatches"><figure v-for="p in data.how.patterns" :key="p.name"><div v-html="p.svg"></div><figcaption>{{ p.name }}</figcaption></figure></div>
       </div>
+      <button class="how-next" @click="how = 'layouts'">Next: Layouts →</button>
     </div>
-  </section>
-  <section class="how-step">
-    <h3>Layouts</h3>
-    <div class="how-body">
+    <div v-show="how === 'layouts'" id="how-panel-layouts" role="tabpanel" aria-labelledby="how-tab-layouts" class="how-body">
       <p>A layout defines where and how each item's patterns, colours, text and photos are placed. A series can have as many layouts as it needs.</p>
       <div class="how-pair blank"><figure v-for="b in data.how.blank" :key="b.layout" v-html="b.svg"></figure></div>
+      <button class="how-next" @click="how = 'generator'">Next: Generator →</button>
     </div>
-  </section>
-  <section class="how-step">
-    <h3>Generator</h3>
-    <div class="how-body">
-      <p>A generator is a look and its layouts together. Give it the list of items in a series, by title, slug or ID, and it composes a design for each one, so that neighbouring items differ. Items added later get designs of their own, and the earlier ones don't change.</p>
-      <pre class="record"><code>const generator = createGenerator(look)
-const designs = generator.compose([
-  'Second Shift',
-  'Telephone Exchange',
-  'For Auntie Lorna',
-  'Low Tide at Margate',
-])</code></pre>
-      <ol class="how-items"><li v-for="r in data.records" :key="r.title" :class="{ on: r.title === data.how.title }"><span>{{ r.title }}</span><div v-html="r.sleeve"></div></li></ol>
+    <div v-show="how === 'generator'" id="how-panel-generator" role="tabpanel" aria-labelledby="how-tab-generator" class="how-body">
+      <p>A generator applies a look and its layouts to a series of items. It composes a different design for each item, then draws it with the item's own text and photos. It also balances designs across the series: patterns are used evenly, and neighbouring items get different colours.</p>
+      <figure class="generator-diagram wide-only" v-html="data.how.generator"></figure>
+      <figure class="generator-diagram phone-only" v-html="data.how.generatorTall"></figure>
+      <button class="how-next" @click="how = 'designs'">Next: Designs →</button>
     </div>
-  </section>
-  <section class="how-step">
-    <h3>Designs</h3>
-    <div class="how-body">
-      <p>A design records the choices made for one item: its colours from the palette and a pattern for each slot. It draws the same way every time, in every layout. If you want a particular choice, such as this pattern for this release, you can set it yourself and the generator makes the rest.</p>
-      <pre class="record"><code>{{ data.how.design }}</code></pre>
-      <div class="how-pair"><figure v-for="b in data.how.drawn" :key="b.layout" v-html="b.svg"></figure></div>
+    <div v-show="how === 'designs'" id="how-panel-designs" role="tabpanel" aria-labelledby="how-tab-designs" class="how-body">
+      <p>A design is one item's set of choices: a base colour, accents, and a pattern for each slot. It draws the same in every layout, every time. Any choice can be fixed by hand.</p>
+      <figure class="annotated wide-only" v-html="data.how.annotated"></figure>
+      <div class="how-pair phone-only"><figure v-for="b in data.how.drawn" :key="b.layout" v-html="b.svg"></figure></div>
+      <button class="how-next" @click="how = 'grammar'">Next: Grammar →</button>
     </div>
-  </section>
-  <section class="how-step">
-    <h3>Library</h3>
-    <div class="how-body">
-      <p>Patterns, motifs, windows and layouts are all written in one grammar of plain data, so a look can add its own: this series uses only patterns written for it. The built-in <a href="/moquette/reference/patterns">pattern catalogue</a> is a starting point, with grids, stripes, Truchet tiles, seigaiha waves, Islamic star patterns and more.</p>
-      <p>The output is plain SVG, with text drawn as outlines, so it looks the same everywhere. moquette runs in Node, Bun, Deno or the browser, or from the command line.</p>
+    <div v-show="how === 'grammar'" id="how-panel-grammar" role="tabpanel" aria-labelledby="how-tab-grammar" class="how-body">
+      <p>Looks are built from a small grammar of plain data: shapes; patterns made of lattices, symmetries, rings, rays and recursion; and layouts. There is a library of built-in patterns and you can write your own, so the possibilities are almost endless.</p>
+      <div class="library"><figure v-for="g in data.grammar" :key="g.caption"><div v-html="g.svg"></div><figcaption>{{ g.caption }}</figcaption></figure></div>
+      <button class="how-next" @click="how = 'runs'">Next: Where it runs →</button>
     </div>
-  </section>
+    <div v-show="how === 'runs'" id="how-panel-runs" role="tabpanel" aria-labelledby="how-tab-runs" class="how-body">
+      <p>moquette is a JavaScript library and a command-line tool. It runs and produces consistent outputs in Node, Bun, Deno and the browser.</p>
+      <ul class="runtimes"><li v-for="r in data.runtimes" :key="r.name"><span v-html="r.svg"></span>{{ r.name }}</li></ul>
+    </div>
+  </div>
+</div>
+
+
+<div class="ending">
+<section class="cta">
+  <h2>Get started</h2>
+  <div class="cta-body">
+    <p class="install"><code>npm install moquette</code> <button @click="copy">{{ copied ? 'copied' : 'copy' }}</button></p>
+    <p class="docs"><a class="cta-docs" href="/moquette/guide/getting-started">Read the documentation <span class="arrow" aria-hidden="true">→</span></a></p>
+  </div>
+</section>
+<div class="enjoy" v-html="data.enjoy"></div>
+<footer class="colophon">
+  <p class="colophon-copy">© 2026 Jack Lord</p>
+  <ul class="colophon-links">
+    <li>Released under the <a href="https://github.com/ScatteredInk/moquette/blob/main/LICENSE">MIT licence</a></li>
+    <li><a href="https://github.com/ScatteredInk/moquette">GitHub</a></li>
+    <li><a href="https://github.com/ScatteredInk/moquette/blob/main/CHANGELOG.md">Changelog</a></li>
+  </ul>
+</footer>
 </div>
 
 </div>

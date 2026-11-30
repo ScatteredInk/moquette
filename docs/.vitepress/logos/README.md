@@ -1,0 +1,1 @@
+Icons for the home page's Where it runs step. nodedotjs.svg, bun.svg and deno.svg are from Simple Icons 13.21.0 (CC0 1.0, https://simpleicons.org), titles removed; the marks belong to their projects and are used to name the runtimes. browser.svg and terminal.svg are drawn for this site.

@@ -1,10 +1,32 @@
 // The home page: the wordmark, the four use cases, and one record followed from its look to its drawn sleeve and disc.
-import { artify } from './.vitepress/render.js';
+import { artify, svgOf, lib } from './.vitepress/render.js';
+import { readFileSync } from 'node:fs';
 import { wordmark } from './.vitepress/wordmark.js';
-import { records, books, posts, mark as siteMark, concerts, howItWorks } from './.vitepress/cases.js';
+import { records, books, posts, mark as siteMark, concerts, howItWorks, generatorDiagram, annotatedDesign } from './.vitepress/cases.js';
+
+// the grammar at work: a shape, the shape in a lattice, varied from cell to cell, and the pattern placed in a layout
+function grammar() {
+  const { layers, ground, shape, repeat, cycleBy, split, fill, over, solid, cutout } = lib;
+  const star = (opts) => shape('star(8,2)', opts);
+  const varied = layers(ground('b'), repeat({ lattice: 'square', across: 3 }, star({ colour: cycleBy('i+j', 'base', 'c'), rotate: cycleBy('j', 0, 22.5), size: cycleBy('i', .9, .62) })));
+  const steps = [
+    ['a shape', layers(ground('b'), star({ colour: 'base', size: .8 }))],
+    ['in a lattice', layers(ground('b'), repeat({ lattice: 'square', across: 3 }, star({ colour: 'base' })))],
+    ['varied by cell', varied],
+  ].map(([caption, pattern], i) => ({ caption, svg: svgOf(pattern, 160, 160, { seed: `grammar-${i}` }) }));
+  const gen = lib.createGenerator({ palette: { colours: { navy: '#22356b', amber: '#e9a23b', cream: '#f3ecdc', red: '#d9452b', sky: '#7fa7c9', coal: '#14161b' }, ink: '#14161b' },
+    patterns: { stars: varied }, layouts: { card: split('y', [[.74, over(solid('a'), cutout({ shape: 'circle', size: .84 }, fill('main')))], ['*', fill('main')]], { rule: 3 }) } });
+  const [design] = gen.compose([{ seed: 'grammar', pinned: { base: 'navy', accents: ['amber', 'cream', 'red'] } }]);
+  steps.push({ caption: 'in a layout', svg: gen.draw(design, 'card', 160, 160, { id: 'grammar-layout' }).svg.replace(/ width="[\d.]+" height="[\d.]+"/, '') });
+  return steps;
+}
+
+// where it runs: each runtime's mark, inlined so it takes the text colour
+const RUNTIMES = [['nodedotjs', 'Node.js'], ['bun', 'Bun'], ['deno', 'Deno'], ['browser', 'browsers'], ['terminal', 'command line']]
+  .map(([file, name]) => ({ name, svg: readFileSync(new URL(`./.vitepress/logos/${file}.svg`, import.meta.url), 'utf8').trim().replace('<svg ', '<svg aria-hidden="true" fill="currentColor" ') }));
 
 export default {
   load() {
-    return { mark: wordmark({ id: 'hero' }), ...artify({ records: records(), books: books(), posts: posts(), concerts: concerts(['poster', 'handout', 'ticket']), how: howItWorks() }), siteMark: siteMark() };
+    return { mark: wordmark({ id: 'hero' }), ...artify({ records: records(), books: books(), posts: posts(), concerts: concerts(['poster', 'handout', 'ticket']), how: { ...howItWorks(), generator: generatorDiagram(), generatorTall: generatorDiagram({ tall: true }), annotated: annotatedDesign() }, grammar: grammar() }), siteMark: siteMark(), runtimes: RUNTIMES, enjoy: artify(wordmark({ word: 'ENJOY!', seed: 'fin', id: 'enjoy' })) };   // a seed whose letters read on the ink ground
   },
 };
