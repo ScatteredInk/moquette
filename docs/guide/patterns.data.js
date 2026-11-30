@@ -56,11 +56,11 @@ const EXAMPLES = {
   subdivide: `subdivide({ depth: 5, min: 2, ratio: range(.3, .7), stop: chance(.4), rule: .03 },
   ground(pick('b', 'b', 'b', 'a', 'c', 'base')))`,
   recursion: `const patterns = {
-  carpet: repeat({ lattice: 'square', across: 3 }, layers(
-    ref('carpet', { depth: 2, else: ground('b'),
+  carpet: layers(ground('b'), repeat({ lattice: 'square', across: 3 }, layers(
+    ref('carpet', { depth: 2,
       when: cycleBy('column', true, cycleBy('row', true, false, true), true) }),
     ground(cycleBy('column', null, cycleBy('row', null, 'base', null), null)),
-  )),
+  ))),
 };
 return { pattern: patterns.carpet, patterns };`,
   once: `layers(

@@ -76,9 +76,10 @@ export const PATTERNS = deepFreeze({
     shape('lens', { at: [0, .5], colour: 'a' }), shape('lens', { at: [.5, 0], rotate: 90, colour: 'c' }),
     shape('circle', { size: 1.414, strokeWidth: .03, colour: 'b' })))),
   mondrian: subdivide({ depth: 5, min: 2, ratio: range(.28, .72), stop: chance(.4), rule: .03 }, ground(pick('b', 'b', 'b', 'a', 'c', 'base'))),
-  carpet: repeat({ lattice: 'square', across: 3 }, layers(
-    ref('carpet', { depth: 3, else: ground('b'), when: cycle(true, cycleBy('row', true, false, true), true) }),
-    ground(cycle(null, cycleBy('row', null, 'a', null), null)))),
+  // one ground beneath, so the recursion's cells don't meet at fractional coordinates and show seams
+  carpet: layers(ground('b'), repeat({ lattice: 'square', across: 3 }, layers(
+    ref('carpet', { depth: 3, when: cycle(true, cycleBy('row', true, false, true), true) }),
+    ground(cycle(null, cycleBy('row', null, 'a', null), null))))),
 });
 
 const usesSlot = (node) => JSON.stringify(node).includes('"$motif"');
