@@ -38,12 +38,8 @@ export default defineConfig({
       { text: 'Examples', items: [
         { text: 'Records', link: '/examples/records' },
         { text: 'Books', link: '/examples/books' },
-        { text: 'Social cards', link: '/examples/social' },
+        { text: 'Socials', link: '/examples/social' },
         { text: 'Concerts', link: '/examples/concerts' },
-        { text: 'More examples', link: '/examples/more' },
-      ] },
-      { text: 'More', items: [
-        { text: 'Internals', link: '/internals' },
       ] },
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/ScatteredInk/moquette' }],

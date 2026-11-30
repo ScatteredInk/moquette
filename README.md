@@ -112,7 +112,7 @@ Complete configs in `examples/`, each with its own palette, fonts and patterns:
 - **Fixed colours:** `palette.fixed` names colours every design may use as colour slots (paper, vinyl) but that are never chosen as a base or accent.
 - **Palette size:** the palette must contain at least `accents + 3` colours; `createGenerator` throws otherwise.
 
-`docs/internals.md` specifies the full grammar.
+`DESIGN.md` records how the model and the grammar were designed.
 
 ## Development
 
