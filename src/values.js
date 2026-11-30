@@ -2,7 +2,7 @@
 // Randomness is keyed by where a value is used (seed | path | option name), never by the order things are drawn,
 // so adding a node to a pattern never changes the numbers another node gets.
 
-import { hash, rng } from './util.js';
+import { hash, rng } from './random.js';
 
 /**
  * Values in turn by the cell's position along the repetition (i).

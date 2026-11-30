@@ -252,7 +252,7 @@ test('adding a layout with a new role or alternatives leaves existing choices as
 });
 
 test('seeds differing only in characters beyond U+FFFF compose differently', async () => {
-  const { hash } = await import('../src/util.js');
+  const { hash } = await import('../src/random.js');
   assert.notEqual(hash('post-😀'), hash('post-😁'));
   assert.equal(hash('abc'), 440920331);   // characters below U+10000 hash as they always have
 });

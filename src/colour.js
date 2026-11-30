@@ -1,8 +1,29 @@
-// Colour: how a generator uses the palette it is given. The palette is always the user's; this decides
-// which colour is the base, which are accents, how many loud colours a design may carry, and what neighbours may share.
+// Colour: arithmetic on hex colours, and how a generator uses the palette it is given. The palette is always the user's; the
+// scheme decides which colour is the base, which are accents, how many loud colours a design may carry, and what neighbours
+// may share.
 
-import { contrast, dist, own } from './util.js';
+import { shuffle } from './random.js';
+import { own } from './util.js';
 
+/* ── arithmetic on #rrggbb colours ── */
+/**
+ * a hex colour's red, green and blue, 0–255
+ * @internal
+ */
+export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lum = (hex) => { const v = rgb(hex).map((c) => c / 255).map((c) => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+
+/** WCAG contrast ratio between two hex colours */
+export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+
+/**
+ * squared straight-line distance between two hex colours in RGB: an exact integer, so orderings are the same in every engine
+ * @internal
+ */
+export const dist = (a, b) => { const x = rgb(a), y = rgb(b); return (x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2 + (x[2] - y[2]) ** 2; };
+
+/* ── the colour scheme ── */
+/** the default ColourRules */
 export const DEFAULT_RULES = Object.freeze({
   rhythm: [0, 1, 0, 0, 1, 0, 1, 0], // 1 = a loud base; roughly 3 in 8 designs
   maxLoudAccents: 2,                // on a quiet base; a loud base takes at most one loud accent
@@ -10,12 +31,16 @@ export const DEFAULT_RULES = Object.freeze({
   neighboursShare: false,           // may a design reuse its predecessor's colours as accents?
 });
 
-/** accent role names: a, b, c, … */
+/**
+ * accent role names: a, b, c, …
+ * @internal
+ */
 export const accentRoles = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
 
-// Fisher-Yates; a random comparator in sort() orders differently in different JavaScript engines
-const shuffle = (a, R) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-
+/**
+ * The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots.
+ * @internal
+ */
 export function colourScheme(palette, accents = 3, rules = {}) {
   const r = { ...DEFAULT_RULES, ...rules };
   if (!palette || typeof palette.colours !== 'object') throw new Error('a palette needs colours: { name: "#rrggbb", … }');

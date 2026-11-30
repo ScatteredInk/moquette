@@ -1,35 +1,50 @@
 // Geometry: affine matrices, shapes in the unit box, and a path writer that rounds every coordinate.
 // Rounding to 2 dp keeps floating-point differences between JavaScript engines out of the SVG.
 
-/** round to 2 dp, never "-0" */
 import { own, deepFreeze } from './util.js';
 
+/**
+ * round to 2 dp, never "-0"
+ * @internal
+ */
 export const round = (n) => { const r = Math.round(n * 100) / 100; return r === 0 ? 0 : r; };
 
 /* ── matrices, in SVG order [a b c d e f]: x' = a x + c y + e, y' = b x + d y + f ── */
+/** @internal */
 export const IDENTITY = [1, 0, 0, 1, 0, 0];
+/** @internal */
 export const mul = (m, n) => [
   m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
   m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
   m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
 ];
+/** @internal */
 export const translate = (x, y) => [1, 0, 0, 1, x, y];
+/** @internal */
 export const scale = (x, y = x) => [x, 0, 0, y, 0, 0];
+/** @internal */
 export const shear = (t) => [1, 0, t, 1, 0, 0];
 // right angles come from a table, so the commonest rotations are exact in every engine
 const RIGHT = { 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] };
+/** @internal */
 export const rotate = (deg) => {
   const d = ((deg % 360) + 360) % 360;
   const [c, s] = RIGHT[d] || [Math.cos(d * Math.PI / 180), Math.sin(d * Math.PI / 180)];
   return [c, s, -s, c, 0, 0];
 };
+/** @internal */
 export const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+/** @internal */
 export const det = (m) => m[0] * m[3] - m[1] * m[2];
-/** how much a matrix scales lengths (exact for similarities) */
+/**
+ * how much a matrix scales lengths (exact for similarities)
+ * @internal
+ */
 export const scaleOf = (m) => Math.sqrt(Math.abs(det(m)));
 
 /* ── shapes: closed paths of lines and circular arcs in the unit box [-.5, .5]² ──
    commands: ['M', x, y], ['L', x, y], ['A', r, large, sweep, x, y], ['Z'] */
+/** @internal */
 export const polygonPath = (...pts) => [['M', ...pts[0]], ...pts.slice(1).map((p) => ['L', ...p]), ['Z']];
 const ring = (n, r, a0) => Array.from({ length: n }, (_, i) => [r * Math.cos(a0 + 2 * Math.PI * i / n), r * Math.sin(a0 + 2 * Math.PI * i / n)]);
 
@@ -74,7 +89,10 @@ export function checkShape(name, cmds) {
   return cmds;
 }
 
-/** design a shape up by name: built-in, parametric (star(n,k), polygon(n)) or one of the user's */
+/**
+ * look a shape up by name: built-in, parametric (star(n,k), polygon(n)) or one of the user's
+ * @internal
+ */
 export function shapeCommands(kind, user = {}) {
   const m = /^(star|polygon)\((\d+)(?:,\s*(\d+))?\)$/.exec(kind);
   if (m) return m[1] === 'star' ? star(+m[2], +m[3]) : polygon(+m[2]);
@@ -83,10 +101,29 @@ export function shapeCommands(kind, user = {}) {
   return c;
 }
 export const isCurved = (cmds) => cmds.some((c) => c[0] === 'A');
-/** shapes that keep their proportions when a pattern stretches them: anything curved or with rotational symmetry */
+/**
+ * shapes that keep their proportions when a pattern stretches them: anything curved or with rotational symmetry
+ * @internal
+ */
 export const isRigid = (kind, cmds) => isCurved(cmds) || /^(star|polygon)\(/.test(kind) || kind === 'hexagon';
 
-/** SVG path data for commands under a matrix; arcs need a similarity (uniform scale), which callers guarantee */
+/**
+ * the extent of shape commands' points, in the unit box's coordinates (arcs counted by their end points)
+ * @internal
+ */
+export const extent = (cmds) => {
+  let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  for (const c of cmds) {
+    const pts = c[0] === 'A' ? [[c[4], c[5]]] : c[0] === 'Z' ? [] : c.slice(1).reduce((a, n, i, all) => (i % 2 ? a : [...a, [n, all[i + 1]]]), []);
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  return [x0, y0, x1, y1];
+};
+
+/**
+ * SVG path data for commands under a matrix; arcs need a similarity (uniform scale), which callers guarantee
+ * @internal
+ */
 export function pathData(cmds, m) {
   const d = det(m), s = Math.sqrt(Math.abs(d));
   let out = '';
@@ -108,7 +145,10 @@ export function pathData(cmds, m) {
   }
   return out;
 }
-/** an open polyline as path data */
+/**
+ * an open polyline as path data
+ * @internal
+ */
 export const lineData = (points, m) => points.map((p, i) => { const [x, y] = apply(m, p[0], p[1]); return `${i ? 'L' : 'M'}${round(x)} ${round(y)}`; }).join('');
 
 /**

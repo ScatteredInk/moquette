@@ -1,7 +1,8 @@
 // A generator: the user's look. Their palette plus their chosen motifs, window shapes, patterns and layouts.
 // compose() turns a sequence of items into designs; draw() renders a design into any of the generator's layouts.
 
-import { hash, rng, own } from './util.js';
+import { hash, rng } from './random.js';
+import { own } from './util.js';
 import { colourScheme } from './colour.js';
 import { RECIPES, RECIPE_SHAPES, recipe, isOpen } from './recipes.js';
 import { checkConfig } from './validate.js';
