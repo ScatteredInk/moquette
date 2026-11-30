@@ -14,3 +14,6 @@ export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.m
 
 /** straight-line distance between two hex colours in RGB */
 export const dist = (a, b) => { const x = rgb(a), y = rgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+
+/** a value made safe for an XML attribute in double quotes */
+export const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');

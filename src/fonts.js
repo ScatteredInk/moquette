@@ -1,7 +1,10 @@
 // Fonts: a font file (TrueType, OpenType/CFF or WOFF) read with opentype.js into an object the `text` layout node can set
 // type with. Text is drawn as outlines, so the output is the same wherever it is viewed and needs no fonts installed.
 
-import opentype from 'opentype.js';
+import * as ot from 'opentype.js';
+
+// opentype.js's CommonJS build has a default export and its ES build only named ones; take parse from whichever is present
+const parse = ot.parse ?? ot.default.parse;
 
 /**
  * Read a font file.
@@ -14,7 +17,7 @@ import opentype from 'opentype.js';
 export function loadFont(bytes, { variation } = {}) {
   const buffer = bytes instanceof ArrayBuffer ? bytes : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   let f;
-  try { f = opentype.parse(buffer); } catch (e) { throw new Error(`not a font file opentype.js can read: ${e.message}`); }
+  try { f = parse(buffer); } catch (e) { throw new Error(`not a font file opentype.js can read: ${e.message}`); }
   if (variation) {
     if (!f.variation || !f.tables.fvar) throw new Error('variation is set, but this is not a variable font');
     const axes = f.tables.fvar.axes.map((a) => a.tag);

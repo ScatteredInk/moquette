@@ -10,7 +10,7 @@ Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/
 - The library is ES modules. Its one dependency is [opentype.js](https://github.com/opentypejs/opentype.js) (2.0.0), used to read fonts. It runs in Node 20+, Bun, Deno and browsers.
 - The CLI requires Node 20+.
 
-**Install:** `npm install github:ScatteredInk/moquette`
+**Install:** `npm install moquette`
 
 ## Usage
 
@@ -125,11 +125,7 @@ npm run gallery          # writes examples/out/review.html
 npm run docs:dev         # the documentation site, locally
 ```
 
-**Other examples:**
-- `examples/alternatives/`: two generators drawn across the same layouts.
-- `examples/tapes/`: the side-projects site's covers as a generator, with an adapter for the site's current API and `migrate.js` for converting its saved covers.
-
-The previous generator is exported as `moquette/legacy` until the site migrates.
+`examples/alternatives/` draws two generators across the same layouts.
 
 ## Licence
 

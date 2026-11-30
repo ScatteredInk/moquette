@@ -5,7 +5,7 @@
 import { resolve } from './values.js';
 import { paint, fit } from './patterns.js';
 import { mul, translate, scale, rotate, round, pathData, shapeCommands } from './geometry.js';
-import { contrast, rgb } from './util.js';
+import { contrast, rgb, attr } from './util.js';
 
 /** the extent of shape commands' points, in the unit box's coordinates (arcs counted by their end points) */
 const extent = (cmds) => {
@@ -178,7 +178,7 @@ export function renderLayout(layout, w, h, env) {
             filter = `<filter id="${fid}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" ${table(0)}/><feFuncG type="table" ${table(1)}/><feFuncB type="table" ${table(2)}/></feComponentTransfer></filter>`;
             use = ` filter="url(#${fid})"`;
           }
-          s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${content}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"${use}/></g>`;
+          s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(content)}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"${use}/></g>`;
         } else if (role) {
           s = paint(fit(env.pattern(role), box[2], box[3]), { w: box[2], h: box[3], m: translate(box[0], box[1]) },
             { ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${role}`, id: id(), clip: outline });

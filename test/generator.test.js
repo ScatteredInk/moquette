@@ -224,3 +224,17 @@ test('draw params reach patterns, fill can skip the strip rules, and a cutout fi
   const box = slot.match(/<clipPath id="[^"]+"><path d="M([\d.]+) [\d.]+L([\d.]+) /);
   assert.ok(box && +box[1] <= 200 - 120 && +box[2] >= 200 + 120, 'the box covers x 80…320');
 });
+
+test('values written into SVG attributes are escaped or refused', () => {
+  const g = createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ size: .8 }, fill('primary')), 'poster "x"': fill('primary') } });
+  const [L] = g.compose(items(1));
+  const svg = g.draw(L, 'photo', 100, 100, { content: { primary: 'p.jpg?w=1&h=2"onload="x' } }).svg;
+  assert.match(svg, /href="p\.jpg\?w=1&amp;h=2&quot;onload=&quot;x"/);
+  assert.doesNotMatch(g.draw(L, 'poster "x"', 100, 100).svg, /id="[^"]*"x/);
+  assert.throws(() => g.draw(L, 'photo', 100, 100, { id: 'a"b' }), /can't be an SVG id/);
+  assert.throws(() => g.draw(L, 'photo', 100, 100, { preserveAspectRatio: 'none" onload="x' }), /preserveAspectRatio/);
+  // one look drawn at two sizes gets distinct ids
+  const ids = (s) => [...s.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+  const a = ids(g.draw(L, 'photo', 100, 100).svg), b = ids(g.draw(L, 'photo', 300, 300).svg);
+  assert.equal(a.filter((x) => b.includes(x)).length, 0);
+});

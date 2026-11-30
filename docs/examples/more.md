@@ -14,12 +14,3 @@ import { data } from './more.data.js'
 
 <component is="style">{{ data.alternativesCss }}</component>
 <div v-html="data.alternatives"></div>
-
-## Migrating the side-projects tapes
-
-`examples/tapes/` rebuilds the side-projects site's covers as a generator, with layouts for the spine, face, header, frame and rule. It includes an adapter that keeps the site's current calls and `migrate.js`, which converts saved covers from the previous format.
-
-Each pair: the previous generator first, then the migrated look drawn by moquette.
-
-<component is="style">{{ data.tapesCss }}</component>
-<div v-html="data.tapes"></div>

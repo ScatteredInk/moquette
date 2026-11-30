@@ -15,6 +15,16 @@ const pickFrom = (R, list, avoid, counts) => {
   return pool[Math.floor(R() * pool.length)];
 };
 const tally = (counts, key, value) => { const m = counts.get(key) || counts.set(key, new Map()).get(key); m.set(value, (m.get(value) || 0) + 1); return m; };
+// SVG ids: an id given to draw must be a valid name; the default is built from the layout, the look and the size,
+// so one look drawn at two sizes on one page gets distinct ids
+const ID = /^[A-Za-z_][\w.-]*$/;
+const idPrefix = (given, name, look, w, h) => {
+  if (given !== undefined) {
+    if (!ID.test(String(given))) throw new Error(`"${given}" can't be an SVG id: use letters, digits, _ . and -, starting with a letter or _`);
+    return String(given);
+  }
+  return `${String(name).replace(/[^\w.-]/g, '_').replace(/^(?![A-Za-z_])/, 'm')}${look.variant.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
+};
 const isLayout = (x) => x && typeof x === 'object' && typeof x.l === 'string';
 
 /**
@@ -141,10 +151,13 @@ export function createGenerator(config) {
     const layout = isLayout(l) ? l : l[look.layouts?.[name] ?? Object.keys(l)[0]];
     const { body, anchors } = renderLayout(layout, w, h, {
       look, colours: scheme.roles(look), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
-      idPrefix: opts.id || `${name}${look.variant.toString(36)}`,
+      idPrefix: idPrefix(opts.id, name, look, w, h),
       pattern: (role) => recipe(look.patterns[role], recipes, shapes),
       paintOpts: { recipes, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {} },
     });
+    if (opts.preserveAspectRatio && !/^(none|x(Min|Mid|Max)Y(Min|Mid|Max)( (meet|slice))?)$/.test(opts.preserveAspectRatio)) {
+      throw new Error(`"${opts.preserveAspectRatio}" is not a preserveAspectRatio value`);
+    }
     const par = opts.preserveAspectRatio ? ` preserveAspectRatio="${opts.preserveAspectRatio}"` : '';
     const svg = opts.inner ? body : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"${par}>${body}</svg>`;
     return { svg, anchors };
@@ -160,4 +173,3 @@ export function createGenerator(config) {
   };
 }
 
-export { SHAPES };

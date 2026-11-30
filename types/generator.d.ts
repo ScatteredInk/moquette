@@ -5,5 +5,3 @@
  * @throws {Error} if the palette has fewer than accents + 3 colours, or the config names an unknown pattern, shape or layout
  */
 export function createGenerator(config: import("./types.js").GeneratorConfig): import("./types.js").Generator;
-export { SHAPES };
-import { SHAPES } from './geometry.js';

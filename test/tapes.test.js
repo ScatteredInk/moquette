@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createTapes } from '../examples/tapes/index.js';
 import { migrateCover, migrateFrontmatter, parseCoverBlock } from '../examples/tapes/migrate.js';
-import { createGenerator as createLegacy } from '../src/legacy/index.js';
 
 // the site's palette (src/palette.js in side-projects)
 const C = {
@@ -13,7 +12,6 @@ const C = {
 };
 const covers = createTapes({ colours: C, loud: ['red', 'vermilion', 'orange', 'yellow', 'magenta', 'blue', 'green', 'violet', 'teal', 'cyan', 'lime'], ink: '#000000' });
 
-const legacy = createLegacy({ colours: C, loud: ['red', 'blue'] });
 const SITE_COVER = { base: 'orange', accents: ['violet', 'white', 'lemon'], motifs: { top: 'circle', bottom: 'split', band: 'quarters', window: 'circle' }, shape: 'circle', variant: 993049 };
 const PARTIAL = [{ base: 'navy' }, { motifs: { top: 'rings', band: 'sunset' } }, { shape: 'arch', variant: 12 }, { accents: ['lemon', 'pink', 'mint'], motifs: { window: 'diagonal' } }];
 
@@ -39,10 +37,6 @@ test('the site\'s saved cover and partial pins migrate and draw through every ca
     assert.ok(!spine.startsWith('<svg') && spine.includes('id="s-'));
     assert.match(covers.spine(L, 60, 300, { t: .2, b: .3 }), /^<svg[^>]*preserveAspectRatio="none"/);
     const face = covers.face(L, 200, 320, i ? undefined : '/cover.jpg', { inner: true, id: `t-${i}` });
-    for (const [w, h] of [[200, 320], [150, 260]]) {   // the title starts where it does today
-      const old = legacy.face(legacy.compose([{ seed: 'any' }])[0], w, h).titleTop, now = covers.face(L, w, h).titleTop;
-      assert.ok(Math.abs(old - now) < .05, `${w}×${h}: titleTop ${now}, was ${old}`);
-    }
     if (!i) assert.match(face.svg, /<image href="\/cover\.jpg"/);
     assert.match(covers.header(L, 1200, 300), /preserveAspectRatio="xMidYMid slice"/);
     assert.match(covers.frame(L, 400, 300, 10, { inner: true, id: 'sc' }), /id="sc-/);

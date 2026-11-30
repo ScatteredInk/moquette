@@ -3,10 +3,10 @@
 ## Install
 
 ```sh
-npm install github:ScatteredInk/moquette
+npm install moquette
 ```
 
-- **Library:** ES modules with no dependencies. It runs in Node 20+, Bun, Deno and browsers.
+- **Library:** ES modules. Its one dependency is [opentype.js](https://github.com/opentypejs/opentype.js), used to read fonts. It runs in Node 20+, Bun, Deno and browsers.
 - **CLI:** requires Node 20+.
 - **Types:** TypeScript declarations are included (`types/`).
 

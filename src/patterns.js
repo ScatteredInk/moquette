@@ -94,6 +94,8 @@ const grow = (c, px) => { const g = px / scaleOf(c.m); return { ...c, w: c.w + 2
 /** a cell for a rectangle on the page */
 export const region = (x, y, w, h) => ({ w, h, m: translate(x, y) });
 
+const CAPS = new Set(['butt', 'round', 'square']);
+
 /* ── lattices: yield cells covering the region, rows top to bottom, then along each row ── */
 function* latticeCells(node, kind, cell, ctx) {
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
@@ -223,7 +225,7 @@ function draw(node, cell, ctx) {
         // dash: [on, off, …] in the same units as width; dashOffset shifts the pattern along the line
         const dash = v('dash'), dashes = Array.isArray(dash) && dash.length
           ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(' ')}"${node.dashOffset ? ` stroke-dashoffset="${round(v('dashOffset') * scaleOf(m))}"` : ''}` : '';
-        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, v('width', .06) * scaleOf(m)))}" stroke-linecap="${node.cap || 'butt'}" stroke-linejoin="miter"${dashes}/>`;
+        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, v('width', .06) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : 'butt'}" stroke-linejoin="miter"${dashes}/>`;
       }
       const kind = v('kind'), cmds = shapeCommands(kind, ctx.shapes);
       if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy);   // circles stay round and stars stay regular, even when stretched
