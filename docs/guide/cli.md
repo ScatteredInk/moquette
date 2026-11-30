@@ -35,7 +35,7 @@ Lists the colours, patterns (with open patterns expanded per motif), motifs, win
 moquette compose <config> [seed …] [--items <file | ->]
 ```
 
-Prints the designs as a JSON array. Items are either the seeds given as arguments, or a JSON array read from a file (or from stdin with `-`). Each array entry is a seed or an item (`{ "seed": …, "pinned": { … } }`).
+Prints the designs as a JSON array. Items are either the seeds given as arguments, or a JSON array read from a file (or from stdin with `-`). Each array entry is a seed or an item (`{ "seed": …, "pinned": { … } }`). An item's `text`, `content` and `params`, used by `render` and `gallery`, are ignored here.
 
 ```sh
 moquette compose examples/indigo.json first-post second-post > designs.json
@@ -73,7 +73,16 @@ moquette compose examples/indigo.json a b | jq '.[1]' | moquette draw examples/i
 moquette render <config> (--items <file | -> | seed …) -o <folder> [--layouts a,b]
 ```
 
-Composes the items, then writes `<seed>-<layout>.svg` for every item and layout, plus `designs.json`. By default it draws every layout that has an entry in `sizes`. Characters other than letters, digits, `.` and `-` in a seed or layout name become `-` in file names. Every layout and file name is checked before anything is written: an unknown layout, or two seeds that would share a file name, is an error.
+Composes the items, then writes `<seed>-<layout>.svg` for every item and layout, plus `designs.json`. An item in `--items` may also carry what it is drawn with, as `draw` takes it: `text`, `content` and `params`. `compose` ignores these, so one file serves both:
+
+```json
+[
+  { "seed": "heat-wave", "text": { "title": "Heat Wave", "artist": "The Sundown Players" } },
+  { "seed": "cold-snap", "text": { "title": "Cold Snap", "artist": "Mavis Tull" } }
+]
+```
+
+ By default it draws every layout that has an entry in `sizes`. Characters other than letters, digits, `.` and `-` in a seed or layout name become `-` in file names. Every layout and file name is checked before anything is written: an unknown layout, or two seeds that would share a file name, is an error.
 
 ## gallery
 

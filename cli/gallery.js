@@ -3,10 +3,11 @@
 const fitWidth = ([w, h]) => Math.round(Math.max(32, Math.min(560, 180 * w / h)));
 
 /** @returns {string} a complete HTML page */
-export function galleryPage(gen, designs, sizes, title = 'Designs') {
+/** options: each design's draw options (text, content, params), in order */
+export function galleryPage(gen, designs, sizes, title = 'Designs', options = []) {
   const rows = designs.map((design, i) => {
     const cells = Object.entries(sizes).map(([name, [w, h]]) => {
-      const svg = gen.draw(design, name, w, h, { id: `r${i}-${name}` }).svg.replace(/ width="\d+(\.\d+)?" height="\d+(\.\d+)?"/, '');
+      const svg = gen.draw(design, name, w, h, { ...options[i], id: `r${i}-${name}` }).svg.replace(/ width="\d+(\.\d+)?" height="\d+(\.\d+)?"/, '');
       return `<figure style="width:${fitWidth([w, h])}px">${svg}</figure>`;
     }).join('');
     return `<section>${cells}</section>`;

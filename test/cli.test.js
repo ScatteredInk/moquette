@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { spawn, spawnSync } from 'node:child_process';
 import { main } from '../cli/main.js';
-import { createGenerator } from '../src/index.js';
+import { createGenerator, loadFont } from '../src/index.js';
 
 const EXAMPLE = fileURLToPath(new URL('../examples/indigo.json', import.meta.url));
 const config = JSON.parse(readFileSync(EXAMPLE, 'utf8'));
@@ -70,6 +70,27 @@ test('render writes every item in every layout, plus the designs', async () => {
   assert.deepEqual(files, ['designs.json', 'one-divider.svg', 'one-poster.svg', 'two-divider.svg', 'two-poster.svg']);
   const designs = JSON.parse(readFileSync(join(r.cwd, 'out', 'designs.json'), 'utf8'));
   assert.equal(readFileSync(join(r.cwd, 'out', 'two-poster.svg'), 'utf8').trim(), gen.draw(designs[1], 'poster', 420, 594).svg);
+});
+
+test('items given to render can carry the text, content and params they are drawn with', async () => {
+  const LABEL = fileURLToPath(new URL('../examples/label.json', import.meta.url));
+  const label = JSON.parse(readFileSync(LABEL, 'utf8'));
+  label.fonts.anton = loadFont(readFileSync(fileURLToPath(new URL('../examples/fonts/Anton-Regular.ttf', import.meta.url))));
+  const items = [{ seed: 'Heat Wave', text: { title: 'Heat Wave', artist: 'The Sundown Players' } }, 'Cold Snap'];
+  const cwd = mkdtempSync(join(tmpdir(), 'cc-'));
+  writeFileSync(join(cwd, 'items.json'), JSON.stringify(items));
+  const r = await cli(['render', LABEL, '--items', 'items.json', '--layouts', 'sleeve', '-o', 'out'], { cwd });
+  assert.equal(r.code, 0, r.err);
+  const g = createGenerator(label), designs = g.compose(['Heat Wave', 'Cold Snap']);
+  assert.equal(readFileSync(join(cwd, 'out', 'Heat-Wave-sleeve.svg'), 'utf8').trim(), g.draw(designs[0], 'sleeve', 600, 600, { text: items[0].text }).svg);
+  assert.equal(readFileSync(join(cwd, 'out', 'Cold-Snap-sleeve.svg'), 'utf8').trim(), g.draw(designs[1], 'sleeve', 600, 600).svg);
+  // compose takes the same file, and leaves the drawing options out of the designs
+  const c = await cli(['compose', LABEL, '--items', 'items.json'], { cwd });
+  assert.deepEqual(JSON.parse(c.out), designs);
+  writeFileSync(join(cwd, 'bad.json'), JSON.stringify([{ seed: 'x', txt: {} }, { seed: 'y', text: { title: 3 } }]));
+  assert.match((await cli(['render', LABEL, '--items', 'bad.json', '-o', 'o'], { cwd })).err, /item 1 has "txt"; an item has seed, pinned, text, content, params/);
+  writeFileSync(join(cwd, 'bad.json'), JSON.stringify([{ seed: 'y', text: { title: 3 } }]));
+  assert.match((await cli(['render', LABEL, '--items', 'bad.json', '-o', 'o'], { cwd })).err, /item 1: "title" must be text/);
 });
 
 test('gallery writes a page with every design in every sized layout', async () => {

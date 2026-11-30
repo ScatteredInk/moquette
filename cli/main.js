@@ -54,13 +54,13 @@ Draws one design into one layout and prints the SVG (or writes it with -o).
   render: `Usage: moquette render <config> (--items <file|-> | seed…) -o <folder> [--layouts a,b]
 
 Composes the items, then writes <seed>-<layout>.svg for every item and layout, plus designs.json.
-  --items <file|->     items as in compose
+  --items <file|->     items as in compose; each may also carry text, content and params to draw it with
   --layouts <a,b>      only these layouts (default: all with a size)
   -o, --out <folder>   where to write`,
   gallery: `Usage: moquette gallery <config> [--items <file|-> | seed…] [--count n] [-o page.html]
 
 Writes an HTML page with every design drawn into every layout that has a size, one row per design.
-  --items <file|->   items as in compose (default: n generated seeds)
+  --items <file|->   items as in compose, with text, content and params if given (default: n generated seeds)
   --count <n>        how many designs when no items are given (default 6)
   -o, --out <file>   write to a file instead of stdout`,
 };
@@ -122,10 +122,21 @@ async function loadItems(values, positionals, io) {
   } else items = positionals;
   return items.map((it, i) => {
     if (typeof it === 'string' || typeof it === 'number') return { seed: String(it) };
-    if (it && typeof it === 'object' && it.seed !== undefined) return it;
-    throw new UsageError(`item ${i + 1} needs a seed`);
+    if (!it || typeof it !== 'object' || it.seed === undefined) throw new UsageError(`item ${i + 1} needs a seed`);
+    // besides seed and pinned (for compose), an item may carry what it is drawn with: text, content and params
+    for (const k of Object.keys(it)) if (!ITEM_KEYS.includes(k)) throw new UsageError(`item ${i + 1} has "${k}"; an item has ${ITEM_KEYS.join(', ')}`);
+    for (const k of ['text', 'content', 'params']) {
+      if (it[k] !== undefined && (!it[k] || typeof it[k] !== 'object' || Array.isArray(it[k]))) throw new UsageError(`item ${i + 1}: ${k} must be an object of name: value`);
+    }
+    for (const [k, v] of Object.entries({ ...it.text, ...it.content })) if (typeof v !== 'string') throw new UsageError(`item ${i + 1}: "${k}" must be text`);
+    return it;
   });
 }
+const ITEM_KEYS = ['seed', 'pinned', 'text', 'content', 'params'];
+/** the part of an item compose takes */
+const forCompose = (items) => items.map(({ seed, pinned }) => (pinned === undefined ? { seed } : { seed, pinned }));
+/** the draw options an item carries */
+const drawOptions = (item) => ({ text: item.text, content: item.content, params: item.params });
 
 const sizeOf = (config, layout, given) => {
   if (!config.layouts || !(layout in config.layouts)) throw new UsageError(`"${layout}" is not one of this config's layouts: ${Object.keys(config.layouts || {}).join(', ')}`);
@@ -181,7 +192,7 @@ const COMMANDS = {
     const gen = createGenerator(await loadConfig(file, io));
     const items = await loadItems(values, seeds, io);
     if (!items.length) throw new UsageError('give some seeds, or --items');
-    write(io, null, compact(gen.compose(items)));
+    write(io, null, compact(gen.compose(forCompose(items))));
   },
   async draw(args, io) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
@@ -220,12 +231,12 @@ const COMMANDS = {
       if (files.has(f)) throw new UsageError(`seeds "${files.get(f).seed}" and "${item.seed}" would both be written to ${f}; make them differ in letters or digits`);
       files.set(f, { seed: item.seed, i, name });
     }));
-    const designs = gen.compose(items), dir = resolvePath(io.cwd, values.out);
+    const designs = gen.compose(forCompose(items)), dir = resolvePath(io.cwd, values.out);
     mkdirSync(dir, { recursive: true });
     let n = 0;
     for (const [f, { i, name }] of files) {
       const [w, h] = sizes[name];
-      writeFileSync(join(dir, f), gen.draw(designs[i], name, w, h).svg + '\n');
+      writeFileSync(join(dir, f), gen.draw(designs[i], name, w, h, drawOptions(items[i])).svg + '\n');
       n++;
     }
     writeFileSync(join(dir, 'designs.json'), compact(designs) + '\n');
@@ -242,7 +253,7 @@ const COMMANDS = {
       if (!(Number.isInteger(count) && count > 0)) throw new UsageError('--count must be a whole number above 0');
       items = Array.from({ length: count }, (_, i) => ({ seed: `item-${i + 1}` }));
     }
-    write(io, values.out, galleryPage(gen, gen.compose(items), config.sizes, file));
+    write(io, values.out, galleryPage(gen, gen.compose(forCompose(items)), config.sizes, file, items.map(drawOptions)));
   },
 };
 
