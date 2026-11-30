@@ -157,6 +157,11 @@ test('a generator can take its own patterns, shapes and layout alternatives', ()
 test('designs match a fixed snapshot', () => {
   const out = gen.compose(items(4)).map((L) => [L.base, ...L.accents, L.patterns.primary, L.windows.window, L.variant]);
   assert.deepEqual(out, SNAPSHOT);
+  // layout alternatives, which never repeat the previous item's choice
+  for (const spread of [true, false]) {
+    const g = createGenerator({ palette, patterns: ['dots', 'checker'], spread, layouts: { card: { a: fill('p'), b: fill('q'), c: solid('base') } } });
+    assert.equal(g.compose(items(8)).map((L) => L.layouts.card).join(''), 'cabcabac');
+  }
 });
 const SNAPSHOT = [
   ["peach","coolgrey","blue","vermilion","tiles(circle)","quarter",459713],
@@ -467,3 +472,10 @@ test('the generator and its vocabulary are read-only', () => {
   assert.throws(() => { 'use strict'; gen.vocabulary.patterns.push('x'); });
 });
 
+
+test('layout alternatives change from one item to the next', () => {
+  for (const spread of [true, false]) {
+    const designs = createGenerator({ ...config, spread, layouts: { card: { a: fill('primary'), b: fill('secondary'), c: solid('base') } } }).compose(items(12));
+    designs.slice(1).forEach((L, i) => assert.notEqual(L.layouts.card, designs[i].layouts.card));
+  }
+});

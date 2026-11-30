@@ -213,7 +213,7 @@ export function createGenerator(config) {
       Object.assign(shp, pinned.windows);
       // a pinned alternative of a layout this generator doesn't have (or that has no alternatives) is dropped, as check() ignores it
       const lay = {};
-      for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R(`layout:${name}`), alts, undefined, seen(`l:${name}`));
+      for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R(`layout:${name}`), alts, prev?.layouts?.[name], seen(`l:${name}`));
       for (const [name, alt] of Object.entries(pinned.layouts || {})) if (alternatives[name]) lay[name] = alt;
       const variant = pinned.variant ?? Math.floor(R('variant')() * 1e6);
       // windows and layouts are written only when the generator has window slots or layout alternatives
