@@ -62,6 +62,18 @@ A design records the choices for one item:
 | `layouts` | layout name → alternative name; only for layouts with alternatives |
 | `variant` | integer that seeds every other number |
 
+For example, one release from the [records example](/examples/records):
+
+```json
+{
+  "base": "burnt",
+  "accents": ["denim", "chocolate", "pink"],
+  "patterns": { "primary": "petals", "secondary": "grille", "grooves": "grooves" },
+  "layouts": { "sleeve": "right" },
+  "variant": 922094
+}
+```
+
 A design is JSON-serialisable. Drawing it again with the same generator, layout and size gives the same SVG. See [Designs and determinism](/guide/designs).
 
 ## compose and draw
@@ -70,6 +82,20 @@ A series is composed as a sequence: each item's design depends only on the items
 
 - `compose(items)` returns one design per item. An item is `{ seed, pinned }`, or a bare string or number as its seed. Items are processed in order; each design depends only on the items before it, and pinned fields override generated ones. `compose` refuses items without a seed, unknown keys in `pinned`, and pinned slots the generator doesn't have.
 - `draw(design, layout, width, height, options)` returns `{ svg, anchors }`.
+
+```js
+import { readFileSync } from 'node:fs';
+import { createGenerator, loadFont } from 'moquette';
+
+const look = JSON.parse(readFileSync('label.json', 'utf8'));   // palette, fonts, patterns, layouts
+look.fonts.anton = loadFont(readFileSync('fonts/Anton-Regular.ttf'));
+const generator = createGenerator(look);
+
+const designs = generator.compose(['Second Shift', 'Telephone Exchange', 'For Auntie Lorna', 'Low Tide at Margate']);
+const { svg } = generator.draw(designs[2], 'sleeve', 600, 600, { text: { title: 'For Auntie Lorna', artist: 'Winston Abara Quintet' } });
+```
+
+From the command line, `moquette render label.json --items items.json -o out` does the same for every item and layout, loading the fonts named in the config, and writes `out/For-Auntie-Lorna-sleeve.svg` and so on. Each item in `items.json` can carry its own `text`. See [CLI](/guide/cli).
 
 ## Names and spelling
 
