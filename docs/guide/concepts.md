@@ -17,11 +17,11 @@ A generator is created by `createGenerator(config)`:
 | `palette` | the colours available |
 | `motifs` | shapes that fill the motif of open patterns |
 | `windows` | shapes a cutout may take (default: `motifs`, without `bar`, `arc`, `band` and `lens`) |
-| `patterns` | the patterns designs may use: built-in names, or `{ name: true \| pattern }` to add patterns of your own (default: every built-in pattern, leaving out open patterns when there are no `motifs`) |
+| `patterns` | the patterns designs may use: built-in names, or `{ name: true \| pattern \| { pattern, choice: false } }` to add patterns of your own (default: every built-in pattern the generator can draw, leaving out open patterns when there are no `motifs`, and patterns that need more accent slots than `accents`) |
 | `layouts` | named layouts |
 | `fonts` | fonts for text, by name, each loaded with `loadFont` |
 
-Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules`, `spread` (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)).
+Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules`, `spread`, and `sizes` (read by the CLI, not the generator); any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)).
 
 ## Palette and colour slots
 
@@ -87,7 +87,7 @@ A design is JSON-serialisable. Drawing it again with the same generator, layout 
 
 A series is composed as a sequence: each item's design depends only on the items before it.
 
-- `compose(items)` returns one design per item. An item is `{ seed, pinned }`, or a bare string or number as its seed. Items are processed in order; each design depends only on the items before it, and pinned fields override generated ones. `compose` refuses items without a seed, unknown keys in `pinned`, and pinned slots the generator doesn't have.
+- `compose(items)` returns one design per item. An item is `{ seed, pinned }`, or a bare string or number as its seed. Items are processed in order; each design depends only on the items before it, and pinned fields override generated ones. `compose` refuses items without a seed, unknown keys in `pinned`, and pinned slots the generator doesn't have; a pinned alternative for a layout the generator doesn't have is dropped. Messages number items from 1.
 - `draw(design, layout, width, height, options)` returns `{ svg, anchors }`.
 
 ```js
@@ -106,5 +106,5 @@ From the command line, `moquette render records.json --items items.json -o out` 
 
 ## Names and spelling
 
-- Option names and values use British spelling; the American spelling is accepted too. Keys: `colour`/`color`, `colours`/`colors`, `ruleColour`/`ruleColor`. Values: `'centre'`/`'center'`, `'mitre'`/`'miter'`.
-- A user shape or pattern may not have the name of a built-in shape or pattern.
+- Option names and values use British spelling; the American spelling is accepted too. Keys: `colour`/`color`, `colours`/`colors`, `ruleColour`/`ruleColor`. Values: text's `align` `'centre'`/`'center'` and border's `join` `'mitre'`/`'miter'`. Names of slots, colours, anchors and fields are used as given.
+- A user shape or pattern may not have the name of a built-in shape or pattern. Its name uses letters, digits, `_`, `-` and `.`.

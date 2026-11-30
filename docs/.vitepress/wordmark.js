@@ -55,7 +55,8 @@ const ENJOY = [
   ['red', ['yellow',  'teal',  'pink'], 'bands', 512927],
   ['orange', ['yellow',  'blue',  'pink'], 'truchet', 609809],
 ];
-const PINNED = { MOQUETTE: LETTERS, 'ENJOY!': ENJOY };
+// the M alone, for the favicon
+const PINNED = { MOQUETTE: LETTERS, 'ENJOY!': ENJOY, M: LETTERS.slice(0, 1) };
 
 /** the wordmark as an SVG string; `id` keeps two copies on one page apart */
 export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette', id = 'wm' } = {}) {

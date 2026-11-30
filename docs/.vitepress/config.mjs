@@ -5,13 +5,20 @@ const apiSidebar = existsSync(new URL('../reference/api/typedoc-sidebar.json', i
   ? JSON.parse(readFileSync(new URL('../reference/api/typedoc-sidebar.json', import.meta.url), 'utf8'))
   : [];
 
+const base = process.env.DOCS_BASE || '/moquette/';
+
 export default defineConfig({
   title: 'moquette',
   description: "One look. Endless designs. For whatever you make.",
-  base: process.env.DOCS_BASE || '/moquette/',
+  base,
   cleanUrls: false,
   lastUpdated: false,
   appearance: false,
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: base + 'favicon.svg' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: base + 'favicon-32.png' }],
+    ['link', { rel: 'apple-touch-icon', href: base + 'apple-touch-icon.png' }],
+  ],
   themeConfig: {
     logo: '/logo.svg',
     siteTitle: false,

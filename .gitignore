@@ -14,3 +14,6 @@ docs/public/art/
 
 # the README's pictures are committed (drawn by scripts/readme-images.mjs)
 !.github/readme/*.svg
+
+# the home page's runtime icons are committed
+!docs/.vitepress/logos/*.svg

@@ -24,7 +24,3 @@ First release.
 - The `moquette` CLI: `init`, `vocabulary`, `compose`, `draw`, `render`, `gallery`.
 - Layout alternatives, like patterns and window shapes, never repeat the previous item's choice when another exists.
 - A drawing's default SVG id prefix is the layout's name, a hash of the design, text, content and params, and the size, so two designs drawn on one page never share ids.
-
-Changed from the pre-release snapshots: composed designs for generators with layout alternatives (the previous item's
-alternative is no longer repeated), and the default ids in every SVG drawn without an `id` (`test/draw.snapshot.json`
-refreshed; the drawings themselves are unchanged).

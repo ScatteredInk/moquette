@@ -39,7 +39,7 @@ Stretching keeps curved shapes, stars, polygons and hexagons in proportion; othe
 
 ## Values
 
-Every setting accepts a constant or a value node:
+Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose entries can be values. Number settings must be numbers.
 
 | value | result |
 |---|---|
@@ -219,7 +219,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Adding your own
 
-Give `config.patterns` as an object to add patterns of your own. Each key is a name; the value is a pattern node, or `true` to choose the built-in pattern of that name:
+Give `config.patterns` as an object to add patterns of your own. Each key is a name; the value is a pattern node, `true` to choose the built-in pattern of that name, or `{ pattern, choice: false }` for a pattern drawn only through `ref` and never chosen for a slot. Names use letters, digits, `_`, `-` and `.`.
 
 ```js
 createGenerator({
@@ -234,7 +234,7 @@ createGenerator({
 
 - Every pattern given is a choice for every pattern slot; `config.slots` limits a slot to some of them.
 - Using `'$motif'` makes the pattern open; designs record it as `kites(diamond)` and so on.
-- Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast`, `ink`, and the palette's `fixed` colours.
+- Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast`, `ink`, and the palette's `fixed` colours. An unknown colour slot, shape or `ref` target is refused when the generator is made.
 - The [Pattern library](/reference/patterns) shows the source of every built-in pattern.
 
 ## Output

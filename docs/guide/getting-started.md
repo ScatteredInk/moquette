@@ -20,7 +20,7 @@ npm install moquette
 
 <div v-html="data.create"></div>
 
-`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), or if the config names an unknown pattern, shape or layout.
+`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), if the config has an unknown key, or if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target; the error gives the path in the config.
 
 ## Compose designs
 
@@ -42,7 +42,7 @@ The two designs drawn as posters, `first-post` on the left:
 
 | option | type | effect |
 |---|---|---|
-| `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout, the design and the size, so one design drawn at two sizes on a page doesn't clash; give an `id` to place two copies of the same drawing on one page |
+| `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, a hash of the design, text, content and params, and the size, so different drawings on one page don't clash; give an `id` to place two copies of the same drawing on one page |
 | `content` | `{ slot: url }` | an image shown in the cutout filled by that pattern slot, instead of its pattern |
 | `params` | object | values for `param()` in the layout and its patterns |
 | `text` | `{ field: string }` | text for the layout's `text` nodes |

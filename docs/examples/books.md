@@ -65,7 +65,7 @@ The others work the same way: stripes a few degrees apart (`lines`), two fans of
 
 ### Recursion
 
-`targets` draws rings over a grid of targets, and the grid draws itself inside its own cells. `ref` draws a named pattern in place: `target-cell` puts a target in each cell of a grid two across, and in some cells (`chance` 0.45) a smaller `target-cell` again, down to `depth` 4. Because `target-cell` is only ever drawn by `targets`, it is not in `slots`, so it never fills a cover on its own.
+`targets` draws rings over a grid of targets, and the grid draws itself inside its own cells. `ref` draws a named pattern in place: `target-cell` puts a target in each cell of a grid two across, and in some cells (`chance` 0.45) a smaller `target-cell` again, down to `depth` 4. `target-cell` is given with `choice: false`, so it is never chosen for a slot on its own.
 
 <details class="excerpt"><summary>the targets and target-cell patterns in books.json</summary><div v-html="data.booksParts.targets"></div></details>
 
