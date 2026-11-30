@@ -524,6 +524,18 @@ test('pinned accents are never drawn as the base', () => {
   for (const d of out) assert.ok(['b', 'e', 'f'].includes(d.base), d.base);
 });
 
+test('a pinned contrast is never drawn as the base or an accent', () => {
+  const g = createGenerator({ palette, patterns: ['dots'], layouts: { l: fill('p') } });
+  const out = g.compose(Array.from({ length: 300 }, (_, i) => ({ seed: `s${i}`, pinned: { contrast: 'navy' } })));
+  for (const d of out) assert.ok(d.base !== 'navy' && !d.accents.includes('navy') && d.contrast === 'navy', JSON.stringify(d));
+});
+
+test('a design\'s accents must be different colours', () => {
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { accents: ['navy', 'navy', 'red'] } }]), /a design's accents must be different colours; got navy, navy, red/);
+  const [L] = gen.compose(items(1));
+  assert.throws(() => gen.check({ ...L, accents: [L.accents[0], L.accents[0], L.accents[1]] }), /a design's accents must be different colours/);
+});
+
 test('panels\' count, recursion depths, concentric\'s from, dashes and sizes are checked when the generator is made', () => {
   const make = (l) => () => createGenerator({ palette, patterns: ['dots'], layouts: { l } });
   const count = /layouts\.l\.count: must map minimum lengths to panel counts, e\.g\. \{ 0: 2, 600: 3 \}/;

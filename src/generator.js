@@ -253,6 +253,7 @@ export function createGenerator(config) {
     scheme.hex(design.base);
     if (!Array.isArray(design.accents) || design.accents.length !== accents) throw new Error(`a design needs exactly ${accents} accents`);
     design.accents.forEach(scheme.hex);
+    if (new Set(design.accents).size !== design.accents.length) throw new Error(`a design's accents must be different colours; got ${design.accents.join(', ')}`);
     if (design.accents.includes(design.base)) throw new Error(`the design's base "${design.base}" is also one of its accents; a design's base and accents must be different colours`);
     if (design.contrast) scheme.hex(design.contrast);
     if (!isObject(design.patterns)) throw new Error('a design needs patterns: { pattern slot: pattern name }');

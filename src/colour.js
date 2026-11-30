@@ -62,8 +62,9 @@ export function colourScheme(palette, accents = 3, rules = {}) {
   const loud = (n) => LOUD.includes(n);
   const far = (n, from) => Math.min(...from.map((k) => dist(hex(n), hex(k))));
 
-  function accentsFor(R, base, avoid) {
-    const pool = shuffle(names.filter((c) => c !== base && !avoid.includes(c)), R), acc = [];
+  // `keep`: colours never given as accents (a pinned contrast)
+  function accentsFor(R, base, avoid, keep = []) {
+    const pool = shuffle(names.filter((c) => c !== base && !avoid.includes(c) && !keep.includes(c)), R), acc = [];
     for (const c of pool) {
       if (acc.length === accents) break;
       if (contrast(hex(c), hex(base)) <= r.minContrast) continue;
@@ -74,7 +75,7 @@ export function colourScheme(palette, accents = 3, rules = {}) {
     for (const c of pool) { if (acc.length === accents) break; if (!acc.includes(c) && contrast(hex(c), hex(base)) > 1.3) acc.push(c); }
     for (const c of pool) { if (acc.length === accents) break; if (!acc.includes(c)) acc.push(c); }
     // a small palette can run out once the neighbour's colours are excluded; then reuse them rather than fail
-    for (const c of shuffle(names.filter((x) => x !== base), R)) { if (acc.length === accents) break; if (!acc.includes(c)) acc.push(c); }
+    for (const c of shuffle(names.filter((x) => x !== base && !keep.includes(x)), R)) { if (acc.length === accents) break; if (!acc.includes(c)) acc.push(c); }
     return acc;
   }
 
@@ -88,11 +89,14 @@ export function colourScheme(palette, accents = 3, rules = {}) {
       if (pinned.accents) {
         if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents) throw new Error(`a design needs exactly ${accents} accents`);
         pinned.accents.forEach(hex);
+        if (new Set(pinned.accents).size !== accents) throw new Error(`a design's accents must be different colours; got ${pinned.accents.join(', ')}`);
       }
+      const keep = pinned.contrast ? [pinned.contrast] : [];
       let base = pinned.base;
       if (base === undefined) {
-        // pinned accents are never drawn as the base
-        const free = (list) => (pinned.accents ? list.filter((c) => !pinned.accents.includes(c)) : list);
+        // pinned accents and a pinned contrast are never drawn as the base
+        const taken = [...(pinned.accents || []), ...keep];
+        const free = (list) => (taken.length ? list.filter((c) => !taken.includes(c)) : list);
         const loudFree = free(LOUD), quietFree = free(QUIET);
         const want = r.rhythm[n % r.rhythm.length] && loudFree.length ? loudFree : quietFree.length ? quietFree : free(names);
         let pool = want.filter((c) => !used.has(c));
@@ -103,7 +107,7 @@ export function colourScheme(palette, accents = 3, rules = {}) {
       } else hex(base);
       let acc;
       if (pinned.accents) acc = pinned.accents.slice();
-      else acc = accentsFor(Ra, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : []);
+      else acc = accentsFor(Ra, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : [], keep);
       return { base, accents: acc };
     },
     /** the colour slot → hex map a design draws with */
