@@ -1,7 +1,7 @@
 {
   "name": "moquette",
   "version": "0.1.0",
-  "description": "One look, endless designs: deterministic SVG artwork for every item in a series, in your own style.",
+  "description": "One look. Endless designs. Unique but visually consistent SVG designs across a series of items.",
   "keywords": [
     "svg",
     "generative-art",

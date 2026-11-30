@@ -1,21 +1,36 @@
-# moquette
+<p><img src=".github/readme/wordmark.svg" alt="moquette" width="420"></p>
 
 One look. Endless designs. For whatever you make.
 
-moquette is a JavaScript library and command-line tool that generates SVG artwork for a series of items: records, books, link cards, posts, event posters. You define your **look** once, as a generator: a palette, fonts, and a selection of shapes, patterns and layouts. `compose` gives each item a **design**: a record of colour and pattern choices. `draw` renders a design into a named layout at a given size, so the same item looks like itself as a sleeve, a cover, a ticket or a 16-pixel favicon. The same design, layout and size produce the same SVG, byte for byte; the tests check this under Node, Bun and Deno (see [Designs and determinism](https://scatteredink.github.io/moquette/guide/designs)).
+Use moquette when things need to look consistently good. Define your look and layouts, then generate designs that belong together, from records and books to social shares and event posters.
 
-Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/moquette/) (source in `docs/`).
+<p><img src=".github/readme/records.svg" alt="Four record sleeves from one look" width="100%"></p>
 
-**Requirements:**
-- The library is ES modules. Its one dependency is [opentype.js](https://github.com/opentypejs/opentype.js) (2.0.0), used to read fonts. It runs in Node 20+, Bun, Deno and browsers.
-- The CLI requires Node 20+.
+moquette produces unique but visually consistent SVG designs across a series of items. It is a JavaScript library and a command-line tool, and it runs and produces consistent output in Node, Bun, Deno and the browser.
 
-**Install:** `npm install moquette`
+Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/moquette/)
 
-## Usage
+## How it works
+
+- **Look:** the visual elements shared across a series, as JSON: a palette, fonts, patterns, and the shapes that patterns and cutouts may use.
+- **Layouts:** where and how each item's patterns, colours, text and photos are placed. A series can have as many layouts as it needs: a sleeve and a disc, a poster and a ticket.
+- **Generator:** applies a look and its layouts to a series of items. It composes a different design for each item, then draws it with the item's own text and photos. It balances designs across the series: patterns are used evenly, and neighbouring items get different colours.
+- **Design:** one item's set of choices: a base colour, accents, and a pattern for each slot. It draws the same in every layout, every time, and any choice can be fixed by hand.
+- **Grammar:** shapes, patterns and layouts are all written in one grammar of plain data. There is a library of built-in patterns and shapes, and you can write your own.
+
+## Install
+
+```sh
+npm install moquette
+```
+
+The library is ES modules, with one dependency, [opentype.js](https://github.com/opentypejs/opentype.js), used to read fonts. The CLI needs Node 20 or later.
+
+## Quick start
 
 ```js
-import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
+import { writeFileSync } from 'node:fs';
+import { createGenerator, split, fill, solid, over, cutout } from 'moquette';
 
 const gen = createGenerator({
   palette: {
@@ -27,104 +42,50 @@ const gen = createGenerator({
   motifs: ['semi', 'quarter', 'diamond'],
   windows: ['circle', 'hexagon'],
   layouts: {
-    poster: split('y', [[.62, over(fill('primary'), cutout({ size: .6, stroke: 'ink', strokeWidth: 8 }, fill('secondary')))], ['*', solid('base', { anchor: 'text' })]], { rule: 6 }),
-    edge: border({ thickness: 18, slot: 'trim' }),
-    divider: fill('trim'),
+    poster: split('y', [
+      [.62, over(fill('primary'), cutout({ size: .6, stroke: 'ink', strokeWidth: 8 }, fill('secondary')))],
+      ['*', solid('base')],
+    ], { rule: 6 }),
   },
 });
 
-const designs = gen.compose([
-  { seed: 'first-post' },
-  { seed: 'second-post', pinned: { base: 'indigo', patterns: { primary: 'asanoha' } } },
-]);
-
-const { svg, anchors } = gen.draw(designs[0], 'poster', 420, 594);   // anchors.text = { x, y, w, h }
+const designs = gen.compose(['first-post', 'second-post']);
+writeFileSync('first-post.svg', gen.draw(designs[0], 'poster', 420, 594).svg);
 ```
 
-`compose` processes items in order. Each design depends only on the items before it, so appending an item leaves existing designs unchanged. Patterns, shapes and layout alternatives are spread evenly over the sequence (`spread: false` turns this off). Pinned fields override generated ones.
-
-Text is set in the user's own fonts and drawn as outlines:
-
-```js
-import { readFile } from 'node:fs/promises';
-import { loadFont, box, text } from 'moquette';
-
-const display = loadFont(await readFile('fonts/Anton-Regular.ttf'));
-// config: fonts: { display }, and in a layout: box({ at: [.5, .06], size: [.44, .3] }, text({ field: 'title', font: 'display', lines: 3 }))
-gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Second Shift' } });
-```
-
-A design is JSON-serialisable and redraws identically:
-
-```yaml
-base: indigo
-accents: [kinari, shu, sora]
-patterns: { primary: asanoha, secondary: tiles(diamond), trim: dots }
-windows: { window: hexagon }
-variant: 412093
-```
+A design is plain data, so it can be saved, for example in a post's frontmatter, and drawn again later with the same result. See [Getting started](https://scatteredink.github.io/moquette/guide/getting-started).
 
 ## CLI
 
 ```sh
-npx moquette init                                    # writes moquette.json
-npx moquette vocabulary moquette.json
+npx moquette init                                      # writes a starter moquette.json
 npx moquette compose moquette.json first-post second-post > designs.json
-npx moquette draw moquette.json --seed first-post --layout card -o card.svg
 npx moquette render moquette.json --items posts.json -o covers/
 npx moquette gallery moquette.json -o gallery.html
 ```
 
-A config file contains the object passed to `createGenerator`, as JSON or as the default export of a JS module. It may also contain `sizes: { <layout>: [width, height] }`, which the CLI uses when `--size` is omitted, and `fonts` as file paths relative to the config (or `{ path, variation }` for a variable font). `moquette <command> --help` lists each command's options.
+A config is the object passed to `createGenerator`, as JSON. It may also give `sizes` for each layout, and `fonts` as file paths relative to the config. Items given to `render` can carry their own `text`, `content` and `params`. `moquette <command> --help` lists each command's options; see [CLI](https://scatteredink.github.io/moquette/guide/cli).
 
 ## Examples
 
-Complete configs in `examples/`, each with its own palette, fonts and patterns:
+Each example is a complete config in `examples/`, explained on its page:
 
-| config | subject |
-|---|---|
-| `records.json` | a series of rare groove records: sleeve and disc |
-| `books.json` | a press publishing books about networks and systems: two-ink moiré covers and spines |
-| `socials.json` | a bouldering magazine's posts in several formats, with duotone photos |
-| `concerts.json` | a concert hall's season: poster, programme handout, ticket, tile and screen for each concert, with duotone photos |
-| `indigo.json`, `geometric.json` | two generators sharing the same layouts |
+- [Records](https://scatteredink.github.io/moquette/examples/records): a label's rare groove bootlegs, each a sleeve and a disc (`records.json`).
+- [Books](https://scatteredink.github.io/moquette/examples/books): a small press's covers and spines in two inks (`books.json`).
+- [Socials](https://scatteredink.github.io/moquette/examples/social): a bouldering magazine's posts in every format, with duotone photos (`socials.json`).
+- [Concerts](https://scatteredink.github.io/moquette/examples/concerts): a concert hall's posters, programmes, tickets, listing tiles and foyer screens (`concerts.json`).
 
-`node examples/make-configs.mjs` rebuilds `records.json`, `books.json`, `socials.json` and `concerts.json` from source. The fonts in `examples/fonts/` are under the SIL Open Font License.
-
-## Terms
-
-| term | definition |
-|---|---|
-| palette | `colours` (name → hex), optional `loud` (names) and `ink` (hex, used for rules and outlines). Designs refer to colours by name. |
-| colour slots | `base`, accents `a`, `b`, `c` …, `contrast`, `ink`. Patterns refer to slots, never to colour names. |
-| shape | a closed path in the unit box `[-.5, .5]²`, made of lines and circular arcs (and curves, for type). Built in: `square`, `circle`, `triangle`, `half`, `quarter`, `semi`, `diamond`, `chevron`, `bar`, `band`, `arc`, `hexagon`, `arch`, `star(n,k)`, `polygon(n)`. Further shapes can be supplied as path commands. |
-| pattern | a tree of plain-object nodes that places shapes in a region: lattices (`row`, `square`, `rect`, `brick`, `hex`, `tri`) with symmetries (`cN`, `dN`), `concentric`, `rays`, `turn`, `skew`, `subdivide`, `ref`. Node settings accept values that vary by cell index or by seeded randomness. Patterns are chosen by name: there is a library of built-in patterns, and `config.patterns` can add more. An open pattern has a motif that the generator's `motifs` fill, recorded in the design as e.g. `tiles(triangle)`. |
-| layout | a tree of plain-object nodes that divides a surface into regions: `split`, `fill`, `solid`, `over`, `edge`, `cutout`, `panels`, `border`, `anchor`, `box`, `text`. A cutout can show an image from `draw(…, { content })`, optionally in duotone from two of the design's colours. |
-| font | an object from `loadFont(bytes)`, given to the generator in `fonts`. The `text` node sets a field of `draw(…, { text })` in it, wrapped and fitted to its region. |
-| pattern slot | a name used by `fill(slot)` in layouts. The design maps each pattern slot to a pattern, so every layout draws the same patterns. |
-| design | `base`, `accents`, `patterns` (slot → pattern name), `windows` (window slot → shape), `layouts` (layout → alternative, if any) and `variant`, an integer seeding all other numbers. |
-
-## Colour assignment
-
-- **Base:** `rules.rhythm` (default `[0,1,0,0,1,0,1,0]`, where 1 = loud) sets whether the base is loud or quiet. The base is drawn at random from the three unused colours of that kind furthest (RGB distance) from the previous design's base. Bases don't repeat until every colour of that kind has been used.
-- **Accents:** `accents` colours (default 3), each with WCAG contrast above `rules.minContrast` (default 1.5) against the base. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents` (default 2). Accents exclude the previous design's base and accents unless `rules.neighboursShare` is true.
-- **Contrast:** the remaining palette colour furthest from the base and accents.
-- **Fixed colours:** `palette.fixed` names colours every design may use as colour slots (paper, vinyl) but that are never chosen as a base or accent.
-- **Palette size:** the palette must contain at least `accents + 3` colours; `createGenerator` throws otherwise.
-
-`DESIGN.md` records how the model and the grammar were designed.
+`node examples/make-configs.mjs` rebuilds them from source. The fonts in `examples/fonts/` are under the SIL Open Font License.
 
 ## Development
 
 ```sh
-npm test                 # Node
-npm run test:engines     # Node, Bun and Deno
-npm run snapshot         # re-pin the built-in patterns' SVG hashes after an intended rendering change
-npm run gallery          # writes examples/out/review.html
-npm run docs:dev         # the documentation site, locally
+npm test                       # Node
+npm run test:engines           # Node, Bun and Deno
+npm run snapshot               # re-pin the drawing snapshots after an intended change
+npm run docs:dev               # the documentation site, locally
+node scripts/readme-images.mjs # redraws this README's pictures
 ```
-
-`examples/alternatives/` draws two generators across the same layouts.
 
 ## Licence
 

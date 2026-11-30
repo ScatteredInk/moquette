@@ -11,3 +11,6 @@ docs/public/art/
 
 # VitePress leaves these behind when a data loader fails mid-build
 *.timestamp-*.mjs
+
+# the README's pictures are committed (drawn by scripts/readme-images.mjs)
+!.github/readme/*.svg
