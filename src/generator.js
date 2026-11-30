@@ -5,7 +5,7 @@ import { hash, rng } from './random.js';
 import { own } from './util.js';
 import { colourScheme } from './colour.js';
 import { RECIPES, RECIPE_SHAPES, recipe, isOpen } from './recipes.js';
-import { checkConfig } from './validate.js';
+import { checkConfig, britishSpelling } from './validate.js';
 import { SHAPES, checkShape, shapeCommands } from './geometry.js';
 import { renderLayout, rolesOf } from './layouts.js';
 
@@ -40,23 +40,6 @@ const asItem = (item, i) => {
   }
   return item;
 };
-// Both spellings are accepted for every British/American pair; configs are normalised to the British spelling once,
-// when the generator is made. Keys: color → colour, ruleColor → ruleColour, colors → colours. Values: center → centre,
-// miter → mitre.
-const KEY_ALIASES = { color: 'colour', colors: 'colours', ruleColor: 'ruleColour' };
-const VALUE_ALIASES = { center: 'centre', miter: 'mitre' };
-export function britishSpelling(x) {
-  if (Array.isArray(x)) return x.map(britishSpelling);
-  if (typeof x === 'string') return VALUE_ALIASES[x] ?? x;
-  if (!x || typeof x !== 'object') return x;
-  const out = {};
-  for (const [k, v] of Object.entries(x)) {
-    const key = KEY_ALIASES[k] ?? k;
-    if (key !== k && Object.hasOwn(x, key)) throw new Error(`both "${k}" and "${key}" are given; use one`);
-    out[key] = britishSpelling(v);
-  }
-  return out;
-}
 const isLayout = (x) => x && typeof x === 'object' && typeof x.type === 'string';
 
 /**

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { createHash } from 'node:crypto';
-import { createGenerator, loadFont, text, box, over, solid } from '../src/index.js';
+import { createGenerator, loadFont, text, box, over, solid, pick, param } from '../src/index.js';
 import { main } from '../cli/main.js';
 
 const FONT = fileURLToPath(new URL('../examples/fonts/ArchivoBlack-Regular.ttf', import.meta.url));
@@ -136,4 +136,32 @@ test('very long text and impossible sizes are refused', () => {
   assert.throws(() => g.draw(L, 'l', 300, 100, { text: { t: 'x'.repeat(5000) } }), /longer than 2000 characters/);
   assert.throws(() => g.draw(L, 'l', 0, 100), /width and height above 0/);
   assert.throws(() => g.draw(L, 'l', 300), /width and height above 0/);
+});
+
+test('text options are checked: plain values when the generator is made, values from value nodes and params when drawn', () => {
+  const tx = (opts) => over(solid('base'), text({ field: 't', colour: 'a', ...opts }));
+  // plain values, with the path of the problem
+  assert.throws(() => gen(tx({ align: 'justify' })), /layouts\.x\.children\[1\]\.align: "justify" is not a choice for text's align; use one of left, centre, right/);
+  assert.throws(() => gen(tx({ rotate: 180 })), /\.rotate: 180 is not a choice for text's rotate; use one of 0, 90, 270/);
+  assert.throws(() => gen(tx({ lines: 0 })), /\.lines: text's lines must be a whole number, 1 or more, not 0/);
+  assert.throws(() => gen(tx({ size: -1 })), /\.size: text's size must be a number above 0/);
+  assert.throws(() => gen(tx({ pad: .5 })), /\.pad: text's pad must be a number from 0 up to but not including 0\.5/);
+  assert.throws(() => gen(tx({ leading: '1.2' })), /\.leading: text's leading must be a number above 0, not "1\.2"/);
+  assert.throws(() => gen(tx({ tracking: { value: 'random' } })), /"random" is not a kind of value/);
+  // resolved values, at draw time, naming the field; even when the field is empty
+  const drawn = (opts, params = {}, t = { t: 'Hello' }) => () => gen(tx(opts)).draw(design, 'x', 300, 100, { text: t, params }).svg;
+  assert.throws(drawn({ align: pick('justify') }), /text "t": "justify" is not a choice for text's align; use one of left, centre, right/);
+  assert.throws(drawn({ valign: pick('centre') }), /text "t": "centre" is not a choice for text's valign/);
+  assert.throws(drawn({ rotate: param('turn') }, { turn: 180 }), /text "t": 180 is not a choice for text's rotate/);
+  assert.throws(drawn({ fit: param('fit') }, { fit: 'squash' }), /text "t": "squash" is not a choice for text's fit/);
+  assert.throws(drawn({ case: param('case') }, { case: 'title' }), /text "t": "title" is not a choice for text's case/);
+  assert.throws(drawn({ lines: param('lines') }, { lines: 1.5 }), /text "t": text's lines must be a whole number/);
+  assert.throws(drawn({ size: param('size') }, { size: 0 }), /text "t": text's size must be a number above 0/);
+  assert.throws(drawn({ pad: param('pad') }, { pad: -.1 }), /text "t": text's pad must be/);
+  assert.throws(drawn({ tracking: param('tracking') }, { tracking: 'wide' }), /text "t": text's tracking must be a number/);
+  assert.throws(drawn({ leading: param('leading') }, { leading: NaN }), /text "t": text's leading must be a number above 0/);
+  assert.throws(drawn({ align: pick('justify') }, {}, {}), /text "t": "justify" is not a choice/);
+  // good values from params draw, and an American spelling from a param is accepted like one in the config
+  assert.equal(drawn({ align: param('align') }, { align: 'center' })(), drawn({ align: 'centre' })());
+  assert.equal(drawn({ rotate: param('turn'), lines: param('lines') }, { turn: 90, lines: 2 })(), drawn({ rotate: 90, lines: 2 })());
 });

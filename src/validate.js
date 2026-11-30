@@ -1,5 +1,6 @@
 // Validation of a config's patterns and layouts when a generator is made, so a misspelt option or a malformed node is
-// refused with its path (e.g. `layouts.card.children[1]: shape has no option "colr"`) instead of drawing nothing.
+// refused with its path (e.g. `layouts.card.children[1]: shape has no option "colr"`) instead of drawing nothing; and the
+// normalisation of American spellings in a config to British ones.
 
 import { VALUE_KINDS, isValue } from './values.js';
 import { LATTICES, WALLPAPER } from './patterns.js';
@@ -49,6 +50,44 @@ const VALUE_OPTIONS = {
   step: ['from', 'increment', 'index'], once: ['of', 'key'], shared: ['of', 'key'], param: ['name', 'otherwise'],
 };
 const VALUE_REQUIRED = { cycle: ['values'], pick: ['values'], range: ['min', 'max'], chance: ['probability'], step: ['from', 'increment'], once: ['of'], shared: ['of', 'key'], param: ['name'] };
+
+// Both spellings are accepted for every British/American pair; configs are normalised to the British spelling once,
+// when the generator is made. Keys: color → colour, ruleColor → ruleColour, colors → colours. Values: center → centre,
+// miter → mitre.
+const KEY_ALIASES = { color: 'colour', colors: 'colours', ruleColor: 'ruleColour' };
+const VALUE_ALIASES = { center: 'centre', miter: 'mitre' };
+/** a value with its American spelling replaced by the British one, for values that reach a node at draw time (e.g. params) */
+export const britishValue = (x) => (typeof x === 'string' ? VALUE_ALIASES[x] ?? x : x);
+/** a config, or part of one, with American spellings of keys and values replaced by British ones */
+export function britishSpelling(x) {
+  if (Array.isArray(x)) return x.map(britishSpelling);
+  if (typeof x === 'string') return britishValue(x);
+  if (!x || typeof x !== 'object') return x;
+  const out = {};
+  for (const [k, v] of Object.entries(x)) {
+    const key = KEY_ALIASES[k] ?? k;
+    if (key !== k && Object.hasOwn(x, key)) throw new Error(`both "${k}" and "${key}" are given; use one`);
+    out[key] = britishSpelling(v);
+  }
+  return out;
+}
+// A text node's options are checked whatever their source: plain values when the generator is made, and every resolved
+// value (from a value node or a param) when the node is drawn. Colour slots and font names are checked where they're used.
+const isNumber = (x) => typeof x === 'number' && Number.isFinite(x);
+const TEXT_VALUES = {
+  size: [(x) => isNumber(x) && x > 0, 'a number above 0'],
+  tracking: [isNumber, 'a number'],
+  leading: [(x) => isNumber(x) && x > 0, 'a number above 0'],
+  lines: [(x) => Number.isInteger(x) && x >= 1, 'a whole number, 1 or more'],
+  pad: [(x) => isNumber(x) && x >= 0 && x < .5, 'a number from 0 up to but not including 0.5'],
+};
+/** why a text node's option can't take a value, or null if it can */
+export function textOptionProblem(k, x) {
+  const choices = CHOICES[`text.${k}`];
+  if (choices) return choices.includes(x) ? null : `${JSON.stringify(x)} is not a choice for text's ${k}; use one of ${choices.join(', ')}`;
+  const rule = TEXT_VALUES[k];
+  return rule && !rule[0](x) ? `text's ${k} must be ${rule[1]}, not ${JSON.stringify(x)}` : null;
+}
 
 const fail = (path, msg) => { throw new Error(`${path}: ${msg}`); };
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -119,7 +158,11 @@ export function checkLayout(node, path) {
     } else if (k === 'slot' || k === 'field') {
       if (typeof x !== 'string' || !x) fail(`${path}.${k}`, 'must be a name');
     } else if (k === 'corner' && isObject(x) && typeof x.type === 'string') checkPattern(x, `${path}.corner`);
-    else { checkChoice(node.type, k, x, path); checkValue(x, `${path}.${k}`); }
+    else if (node.type === 'text') {
+      checkValue(x, `${path}.${k}`);
+      const problem = isValue(x) ? null : textOptionProblem(k, x);
+      if (problem) fail(`${path}.${k}`, problem);
+    } else { checkChoice(node.type, k, x, path); checkValue(x, `${path}.${k}`); }
   }
 }
 

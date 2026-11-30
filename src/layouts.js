@@ -7,6 +7,7 @@ import { paint, fit } from './patterns.js';
 import { mul, translate, scale, rotate, round, pathData, shapeCommands, extent } from './geometry.js';
 import { contrast, rgb } from './colour.js';
 import { attr, own } from './util.js';
+import { britishValue, textOptionProblem } from './validate.js';
 
 /**
  * cut the region along x or y; parts are [size, child], size a fraction (or value) of the length, '*' for the rest;
@@ -242,20 +243,26 @@ export function renderLayout(layout, w, h, env) {
   }
   /** set a text node's field in its region: wrapped, fitted, aligned, and drawn as one path of outlines */
   function setText(node, x, y, w, h, v) {
+    // every option is resolved and checked, whether or not there is text to set, so a value node that can give a bad value
+    // is refused even for an empty field
+    const opt = (name, dflt) => {
+      const value = britishValue(v(name, dflt)), problem = textOptionProblem(name, value);
+      if (problem) throw new Error(`text "${node.field}": ${problem}`);
+      return value;
+    };
+    const textCase = opt('case', 'none'), turn = opt('rotate', 0), padFraction = opt('pad', 0), lines = opt('lines', 3), leading = opt('leading', 1.15);
+    const tracking = opt('tracking', 0), fit = opt('fit', 'shrink'), size = opt('size', .5), valign = opt('valign', 'top'), align = opt('align', 'left');
     let str = env.text?.[node.field];
     if (str == null || str === '') return '';
     str = String(str);
     if (str.length > MAX_TEXT) throw new Error(`text field "${node.field}" is longer than ${MAX_TEXT} characters`);
-    if (v('case', 'none') === 'upper') str = str.toUpperCase();
+    if (textCase === 'upper') str = str.toUpperCase();
     const fontName = v('font') ?? Object.keys(env.fonts)[0];
     const font = own(env.fonts, fontName);
     if (!font) throw new Error(`"${fontName}" is not one of this generator's fonts${Object.keys(env.fonts).length ? `: ${Object.keys(env.fonts).join(', ')}` : ' (it has none)'}`);
-    const turn = v('rotate', 0);
-    if (![0, 90, 270].includes(turn)) throw new Error('text can be rotated by 0, 90 or 270 degrees');
     const [W, H] = turn ? [h, w] : [w, h];
-    const pad = v('pad', 0) * Math.min(W, H), maxW = W - 2 * pad, maxH = H - 2 * pad;
-    const lines = v('lines', 3), leading = v('leading', 1.15), tracking = v('tracking', 0), fit = v('fit', 'shrink');
-    let cap = v('size', .5) * maxH;
+    const pad = padFraction * Math.min(W, H), maxW = W - 2 * pad, maxH = H - 2 * pad;
+    let cap = size * maxH;
     const sizeFor = (capPx) => capPx * font.unitsPerEm / font.capHeight;
     const wrap = (fs) => {
       const out = [];
@@ -277,7 +284,6 @@ export function renderLayout(layout, w, h, env) {
     }
     const { fs, rows } = set, lineH = fs * leading, shown = rows.slice(0, fit === 'shrink' ? rows.length : lines);
     const block = set.cap + (shown.length - 1) * lineH;
-    const valign = v('valign', 'top'), align = v('align', 'left');
     let base = pad + set.cap + (valign === 'middle' ? (maxH - block) / 2 : valign === 'bottom' ? maxH - block : 0);
     const frame = turn === 90 ? mul(translate(x + w, y), rotate(90)) : turn === 270 ? mul(translate(x, y + h), rotate(270)) : translate(x, y);
     // each glyph's outline is written once per drawing, in font units, in <defs>; each line is a group placed and scaled by one
@@ -286,7 +292,7 @@ export function renderLayout(layout, w, h, env) {
     let out = '';
     for (const row of shown) {
       const run = font.glyphRun(row, { tracking }), advance = run.advance * k;
-      const dx = pad + (align === 'centre' || align === 'center' ? (maxW - advance) / 2 : align === 'right' ? maxW - advance : 0);
+      const dx = pad + (align === 'centre' ? (maxW - advance) / 2 : align === 'right' ? maxW - advance : 0);
       const uses = run.glyphs.map(({ id: g, x: gx }) => { const ref = glyphRef(fontName, font, g); return ref ? `<use href="#${ref}" x="${round(gx)}"/>` : ''; }).join('');
       if (uses) out += `<g transform="matrix(${mul(frame, mul(translate(dx, base), scale(k))).map((n) => +n.toFixed(5)).join(' ')})" fill="${fill}">${uses}</g>`;
       base += lineH;
