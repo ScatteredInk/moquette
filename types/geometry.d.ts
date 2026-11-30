@@ -4,7 +4,7 @@ export function star(n: any, k: any): any[][];
 export function polygon(n: any): any[][];
 /** check a user shape: a list of M/L/A/Z commands with finite numbers */
 export function checkShape(name: any, cmds: any): any[];
-/** look a shape up by name: built-in, parametric (star(n,k), polygon(n)) or one of the user's */
+/** design a shape up by name: built-in, parametric (star(n,k), polygon(n)) or one of the user's */
 export function shapeCommands(kind: any, user?: {}): any;
 /** SVG path data for commands under a matrix; arcs need a similarity (uniform scale), which callers guarantee */
 export function pathData(cmds: any, m: any): string;

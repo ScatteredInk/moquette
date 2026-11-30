@@ -3,7 +3,7 @@
  */
 export type Palette = {
     /**
-     * colour name → hex (#rrggbb). Looks store names, not hex values.
+     * colour name → hex (#rrggbb). Designs store names, not hex values.
      */
     colours: Record<string, string>;
     /**
@@ -16,12 +16,12 @@ export type Palette = {
     ink?: string;
     /**
      * role → hex: colours of the style itself (e.g. vinyl black, paper white), usable as
-     * colour roles in patterns and layouts but never chosen as a look's base or accents
+     * colour roles in patterns and layouts but never chosen as a design's base or accents
      */
     fixed?: Record<string, string>;
 };
 /**
- * Rules for assigning palette colours to a look's colour roles.
+ * Rules for assigning palette colours to a design's colour roles.
  */
 export type ColourRules = {
     /**
@@ -37,7 +37,7 @@ export type ColourRules = {
      */
     minContrast?: number;
     /**
-     * may a look reuse its predecessor's colours as accents? (default false)
+     * may a design reuse its predecessor's colours as accents? (default false)
      */
     neighboursShare?: boolean;
 };
@@ -46,14 +46,14 @@ export type ColourRules = {
  */
 export type Value<T> = T | ValueNode;
 /**
- * A value node, as plain data: `{ $: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'param', … }`.
+ * A value node, as plain data: `{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param', … }`.
  */
 export type ValueNode = {
     $: string;
     [key: string]: any;
 };
 /**
- * A pattern node, as plain data: `{ n: 'ground' | 'shape' | 'line' | 'layers' | 'repeat' | 'concentric' | 'rays' | 'turn' | 'skew' | 'subdivide' | 'ref', … }`.
+ * A pattern node, as plain data: `{ type: 'ground' | 'shape' | 'line' | 'layers' | 'repeat' | 'concentric' | 'rays' | 'turn' | 'skew' | 'subdivide' | 'ref', … }`, with `child` or `children`.
  * Build them with the constructors (ground(), shape(), repeat() …) or write them as JSON.
  */
 export type PatternNode = {
@@ -61,7 +61,7 @@ export type PatternNode = {
     [key: string]: any;
 };
 /**
- * A layout node, as plain data: `{ l: 'split' | 'fill' | 'solid' | 'over' | 'edge' | 'cutout' | 'panels' | 'border' | 'anchor', … }`.
+ * A layout node, as plain data: `{ type: 'split' | 'fill' | 'solid' | 'over' | 'edge' | 'cutout' | 'panels' | 'border' | 'anchor' | 'text' | 'box', … }`, with `child`, `children` or `parts`.
  * Any layout node can carry `anchor: 'name'` to have its box reported by draw().
  */
 export type LayoutNode = {
@@ -79,7 +79,7 @@ export type ShapeCommands = Array<[string, ...number[]]>;
 export type GeneratorConfig = {
     palette: Palette;
     /**
-     * layout name → layout, or → { alternative: layout } for a choice the look records
+     * layout name → layout, or → { alternative: layout } for a choice the design records
      */
     layouts: Record<string, LayoutNode | Record<string, LayoutNode>>;
     /**
@@ -91,7 +91,7 @@ export type GeneratorConfig = {
      */
     shapes?: string[];
     /**
-     * shapes a cutout may take from the look (default: `shapes`)
+     * shapes a cutout may take from the design (default: `shapes`)
      */
     outlines?: string[];
     /**
@@ -111,7 +111,7 @@ export type GeneratorConfig = {
      */
     userShapes?: Record<string, ShapeCommands>;
     /**
-     * accent colours per look (default 3; the palette needs at least accents + 3 colours)
+     * accent colours per design (default 3; the palette needs at least accents + 3 colours)
      */
     accents?: number;
     /**
@@ -124,9 +124,9 @@ export type GeneratorConfig = {
     spread?: boolean;
 };
 /**
- * The choices for one item. JSON-serialisable; drawing the same look again gives identical output.
+ * The choices for one item. JSON-serialisable; drawing the same design again gives identical output.
  */
-export type Look = {
+export type Design = {
     /**
      * the base colour's name
      */
@@ -140,7 +140,7 @@ export type Look = {
      */
     patterns: Record<string, string>;
     /**
-     * shape role (e.g. "window") → shape name, for cutouts shaped by the look
+     * shape role (e.g. "window") → shape name, for cutouts shaped by the design
      */
     shapes?: Record<string, string>;
     /**
@@ -157,7 +157,7 @@ export type Look = {
     contrast?: string;
 };
 /**
- * An item to compose a look for. Pinned fields override generated ones.
+ * An item to compose a design for. Pinned fields override generated ones.
  */
 export type Item = {
     /**
@@ -167,7 +167,7 @@ export type Item = {
     /**
      * fields to fix; `patterns`, `shapes` and `layouts` may be partial
      */
-    pinned?: Partial<Look>;
+    pinned?: Partial<Design>;
 };
 export type DrawOptions = {
     /**
@@ -216,12 +216,12 @@ export type DrawResult = {
     anchors: Record<string, Box>;
 };
 /**
- * The names a generator accepts in a look.
+ * The names a generator accepts in a design.
  */
 export type Vocabulary = {
     colours: string[];
     /**
-     * every pattern a look can choose, open ones once per shape
+     * every pattern a design can choose, open ones once per shape
      */
     patterns: string[];
     shapes: string[];
@@ -238,17 +238,17 @@ export type Vocabulary = {
 };
 export type Generator = {
     /**
-     * looks for items in order; each look depends only on the items before it
+     * designs for items in order; each design depends only on the items before it
      */
-    compose: (items: Item[]) => Look[];
+    compose: (items: Item[]) => Design[];
     /**
-     * render a look into a named layout
+     * render a design into a named layout
      */
-    draw: (look: Look, layout: string, width: number, height: number, options?: DrawOptions) => DrawResult;
+    draw: (design: Design, layout: string, width: number, height: number, options?: DrawOptions) => DrawResult;
     /**
-     * returns the look; throws if it names a colour, pattern, shape or layout the generator doesn't have
+     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have
      */
-    check: (look: Look) => Look;
+    check: (design: Design) => Design;
     /**
      * a palette colour's hex value
      */

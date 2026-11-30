@@ -28,153 +28,153 @@
   },
   "recipes": {
     "rainbow": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "base" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
         {
-          "n": "concentric",
+          "type": "concentric",
           "at": [
             {
-              "$": "once",
-              "value": { "$": "pick", "values": [0, 0.5, 1] }
+              "value": "once",
+              "of": { "value": "pick", "values": [0, 0.5, 1] }
             },
             1
           ],
           "from": "cover",
-          "step": { "$": "once", "value": { "$": "range", "lo": 0.1, "hi": 0.18 } },
-          "kid": {
-            "n": "shape",
+          "step": { "value": "once", "of": { "value": "range", "min": 0.1, "max": 0.18 } },
+          "child": {
+            "type": "shape",
             "kind": "circle",
-            "colour": { "$": "cycle", "by": "i", "values": ["a", "b", "c", "base"] }
+            "colour": { "value": "cycle", "index": "i", "values": ["a", "b", "c", "base"] }
           }
         }
       ]
     },
     "fan": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "base" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
         {
-          "n": "rays",
+          "type": "rays",
           "at": [
             {
-              "$": "once",
-              "value": { "$": "pick", "values": [0, 1] }
+              "value": "once",
+              "of": { "value": "pick", "values": [0, 1] }
             },
             1
           ],
           "count": {
-            "$": "once",
-            "value": { "$": "pick", "values": [28, 36, 44] }
+            "value": "once",
+            "of": { "value": "pick", "values": [28, 36, 44] }
           },
-          "from": { "$": "once", "value": { "$": "range", "lo": 0, "hi": 10 } },
-          "colour": { "$": "cycle", "by": "i", "values": ["a", "b", "c"] }
+          "from": { "value": "once", "of": { "value": "range", "min": 0, "max": 10 } },
+          "colour": { "value": "cycle", "index": "i", "values": ["a", "b", "c"] }
         }
       ]
     },
     "arches": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "base" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": {
-            "$": "once",
-            "value": { "$": "pick", "values": ["rect", "brick"] }
+            "value": "once",
+            "of": { "value": "pick", "values": ["rect", "brick"] }
           },
           "across": {
-            "$": "once",
-            "value": { "$": "pick", "values": [2, 3] }
+            "value": "once",
+            "of": { "value": "pick", "values": [2, 3] }
           },
           "aspect": 1.1,
-          "kid": {
-            "n": "shape",
+          "child": {
+            "type": "shape",
             "kind": "arch",
-            "colour": { "$": "cycle", "by": "j", "values": ["a", "b", "c"] }
+            "colour": { "value": "cycle", "index": "j", "values": ["a", "b", "c"] }
           }
         }
       ]
     },
     "wave": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "a" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "a" },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "rect",
           "across": {
-            "$": "once",
-            "value": { "$": "pick", "values": [2, 3] }
+            "value": "once",
+            "of": { "value": "pick", "values": [2, 3] }
           },
           "aspect": 0.5,
-          "kid": {
-            "n": "shape",
+          "child": {
+            "type": "shape",
             "kind": "semi",
             "stretch": true,
-            "rotate": { "$": "cycle", "by": "i+j", "values": [0, 180] },
-            "colour": { "$": "cycle", "by": "j", "values": ["b", "c"] }
+            "rotate": { "value": "cycle", "index": "i+j", "values": [0, 180] },
+            "colour": { "value": "cycle", "index": "j", "values": ["b", "c"] }
           }
         }
       ]
     },
     "petals": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "base" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "square",
           "across": {
-            "$": "once",
-            "value": { "$": "pick", "values": [2, 3] }
+            "value": "once",
+            "of": { "value": "pick", "values": [2, 3] }
           },
-          "kid": {
-            "n": "shape",
+          "child": {
+            "type": "shape",
             "kind": "quarter",
-            "rotate": { "$": "cycle", "by": "i+j", "values": [0, 90, 180, 270] },
-            "colour": { "$": "cycle", "by": "i", "values": ["a", "b", "c"] }
+            "rotate": { "value": "cycle", "index": "i+j", "values": [0, 90, 180, 270] },
+            "colour": { "value": "cycle", "index": "i", "values": ["a", "b", "c"] }
           }
         }
       ]
     },
     "field": {
-      "n": "subdivide",
+      "type": "subdivide",
       "depth": 2,
       "min": 1,
-      "ratio": { "$": "once", "value": { "$": "range", "lo": 0.3, "hi": 0.7 } },
-      "stop": { "$": "chance", "p": 0.25 },
-      "leaf": {
-        "n": "ground",
-        "colour": { "$": "cycle", "by": "i", "values": ["a", "b", "c", "base"] }
+      "ratio": { "value": "once", "of": { "value": "range", "min": 0.3, "max": 0.7 } },
+      "stop": { "value": "chance", "probability": 0.25 },
+      "child": {
+        "type": "ground",
+        "colour": { "value": "cycle", "index": "i", "values": ["a", "b", "c", "base"] }
       }
     },
     "grille": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "b" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "b" },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "row",
           "size": {
-            "$": "once",
-            "value": { "$": "pick", "values": [0.1, 0.14] }
+            "value": "once",
+            "of": { "value": "pick", "values": [0.1, 0.14] }
           },
-          "kid": {
-            "n": "ground",
-            "colour": { "$": "cycle", "by": "i", "values": [null, "a"] }
+          "child": {
+            "type": "ground",
+            "colour": { "value": "cycle", "index": "i", "values": [null, "a"] }
           }
         }
       ]
     },
     "grooves": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "vinyl" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "vinyl" },
         {
-          "n": "concentric",
+          "type": "concentric",
           "from": "cover",
           "step": 0.018,
-          "kid": { "n": "shape", "kind": "circle", "outline": 0.004, "colour": "groove" }
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.004, "colour": "groove" }
         }
       ]
     }
@@ -182,35 +182,35 @@
   "layouts": {
     "sleeve": {
       "right": {
-        "l": "split",
+        "type": "split",
         "axis": "x",
         "parts": [
-          [0.6, { "l": "fill", "role": "primary" }],
+          [0.6, { "type": "fill", "role": "primary" }],
           [
             "*",
             {
-              "l": "split",
+              "type": "split",
               "axis": "y",
               "parts": [
-                [0.4, { "l": "fill", "role": "secondary" }],
+                [0.4, { "type": "fill", "role": "secondary" }],
                 [
                   "*",
                   {
-                    "l": "over",
-                    "kids": [
-                      { "l": "solid", "colour": "paper" },
+                    "type": "over",
+                    "children": [
+                      { "type": "solid", "colour": "paper" },
                       {
-                        "l": "box",
+                        "type": "box",
                         "at": [0.1, 0.08],
                         "size": [0.8, 0.84],
-                        "kid": {
-                          "l": "split",
+                        "child": {
+                          "type": "split",
                           "axis": "y",
                           "parts": [
                             [
                               "*",
                               {
-                                "l": "text",
+                                "type": "text",
                                 "field": "title",
                                 "font": "anton",
                                 "size": 0.2,
@@ -222,7 +222,7 @@
                             [
                               0.3,
                               {
-                                "l": "text",
+                                "type": "text",
                                 "field": "artist",
                                 "font": "anton",
                                 "size": 0.3,
@@ -239,41 +239,41 @@
                   }
                 ]
               ],
-              "rules": 6
+              "rule": 6
             }
           ]
         ],
-        "rules": 6
+        "rule": 6
       },
       "left": {
-        "l": "split",
+        "type": "split",
         "axis": "x",
         "parts": [
           [
             0.4,
             {
-              "l": "split",
+              "type": "split",
               "axis": "y",
               "parts": [
-                [0.4, { "l": "fill", "role": "secondary" }],
+                [0.4, { "type": "fill", "role": "secondary" }],
                 [
                   "*",
                   {
-                    "l": "over",
-                    "kids": [
-                      { "l": "solid", "colour": "paper" },
+                    "type": "over",
+                    "children": [
+                      { "type": "solid", "colour": "paper" },
                       {
-                        "l": "box",
+                        "type": "box",
                         "at": [0.1, 0.08],
                         "size": [0.8, 0.84],
-                        "kid": {
-                          "l": "split",
+                        "child": {
+                          "type": "split",
                           "axis": "y",
                           "parts": [
                             [
                               "*",
                               {
-                                "l": "text",
+                                "type": "text",
                                 "field": "title",
                                 "font": "anton",
                                 "size": 0.2,
@@ -285,7 +285,7 @@
                             [
                               0.3,
                               {
-                                "l": "text",
+                                "type": "text",
                                 "field": "artist",
                                 "font": "anton",
                                 "size": 0.3,
@@ -302,27 +302,27 @@
                   }
                 ]
               ],
-              "rules": 6
+              "rule": 6
             }
           ],
-          ["*", { "l": "fill", "role": "primary" }]
+          ["*", { "type": "fill", "role": "primary" }]
         ],
-        "rules": 6
+        "rule": 6
       }
     },
     "disc": {
-      "l": "over",
-      "kids": [
-        { "l": "cutout", "shape": "circle", "size": 1, "colour": "vinyl" },
-        { "l": "cutout", "shape": "circle", "size": 0.97, "kid": { "l": "fill", "role": "grooves" } },
-        { "l": "cutout", "shape": "circle", "size": 0.38, "kid": { "l": "fill", "role": "primary" } },
-        { "l": "cutout", "shape": "circle", "size": 0.27, "colour": "paper" },
+      "type": "over",
+      "children": [
+        { "type": "cutout", "shape": "circle", "size": 1, "colour": "vinyl" },
+        { "type": "cutout", "shape": "circle", "size": 0.97, "child": { "type": "fill", "role": "grooves" } },
+        { "type": "cutout", "shape": "circle", "size": 0.38, "child": { "type": "fill", "role": "primary" } },
+        { "type": "cutout", "shape": "circle", "size": 0.27, "colour": "paper" },
         {
-          "l": "box",
+          "type": "box",
           "at": [0.4, 0.405],
           "size": [0.2, 0.08],
-          "kid": {
-            "l": "text",
+          "child": {
+            "type": "text",
             "field": "title",
             "font": "anton",
             "size": 0.4,
@@ -333,11 +333,11 @@
           }
         },
         {
-          "l": "box",
+          "type": "box",
           "at": [0.41, 0.525],
           "size": [0.18, 0.045],
-          "kid": {
-            "l": "text",
+          "child": {
+            "type": "text",
             "field": "artist",
             "font": "anton",
             "size": 0.45,
@@ -346,7 +346,7 @@
             "case": "upper"
           }
         },
-        { "l": "cutout", "shape": "circle", "size": 0.022, "colour": "vinyl" }
+        { "type": "cutout", "shape": "circle", "size": 0.022, "colour": "vinyl" }
       ]
     }
   },

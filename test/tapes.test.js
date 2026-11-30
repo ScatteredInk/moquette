@@ -28,11 +28,11 @@ test('a v1 cover migrates to v2, keeping colours, names and variant', () => {
 
 test('the site\'s saved cover and partial pins migrate and draw through every call the site makes', () => {
   const posts = [SITE_COVER, ...PARTIAL].map((c, i) => ({ seed: `post-${i}`, pinned: migrateCover(c) }));
-  const looks = covers.compose(posts);
-  assert.equal(looks[0].variant, 993049);
-  assert.equal(looks[1].base, 'navy');
-  assert.equal(looks[3].shapes.window, 'arch');
-  looks.forEach((L, i) => {
+  const designs = covers.compose(posts);
+  assert.equal(designs[0].variant, 993049);
+  assert.equal(designs[1].base, 'navy');
+  assert.equal(designs[3].shapes.window, 'arch');
+  designs.forEach((L, i) => {
     const spine = covers.spine(L, 60, 300, { inner: true, id: `s-${i}` });
     assert.ok(!spine.startsWith('<svg') && spine.includes('id="s-'));
     assert.match(covers.spine(L, 60, 300, { t: .2, b: .3 }), /^<svg[^>]*preserveAspectRatio="none"/);
@@ -46,9 +46,9 @@ test('the site\'s saved cover and partial pins migrate and draw through every ca
 });
 
 test('the spine\'s end heights can be overridden, as the site does when it fits text', () => {
-  const looks = covers.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `p${i}` })));
-  const ruled = looks.find((L) => /width="60" height="4"/.test(covers.spine(L, 60, 300)));
-  assert.ok(ruled, 'no look with rules in eight');
+  const designs = covers.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `p${i}` })));
+  const ruled = designs.find((L) => /width="60" height="4"/.test(covers.spine(L, 60, 300)));
+  assert.ok(ruled, 'no design with rules in eight');
   const rules = [...covers.spine(ruled, 60, 300, { t: .2, b: .3 }).matchAll(/<rect x="0" y="([\d.]+)" width="60" height="4"/g)].map((m) => +m[1]);
   assert.deepEqual(rules, [58, 208]);   // cuts at 20% and 70% of 300, less half the rule's width
 });

@@ -12,7 +12,7 @@ npm install moquette
 
 ## Create a generator
 
-`createGenerator` takes a palette and the shapes, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(role)` names a pattern role, and every look assigns a recipe to each role.
+`createGenerator` takes a palette and the shapes, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(role)` names a pattern role, and every design assigns a recipe to each role.
 
 ```js
 import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
@@ -28,10 +28,10 @@ const gen = createGenerator({
   outlines: ['circle', 'hexagon'],          // shapes a cutout may take
   layouts: {
     poster: split('y', [
-      [.62, over(fill('primary'), cutout({ size: .6, outline: 'ink', width: 8 }, fill('secondary')))],
+      [.62, over(fill('primary'), cutout({ size: .6, stroke: 'ink', strokeWidth: 8 }, fill('secondary')))],
       ['*', solid('base', { anchor: 'text' })],
-    ], { rules: 6 }),
-    edge: border({ t: 18, role: 'trim' }),
+    ], { rule: 6 }),
+    edge: border({ thickness: 18, role: 'trim' }),
     divider: fill('trim'),
   },
 });
@@ -39,28 +39,28 @@ const gen = createGenerator({
 
 `createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), or if the config names an unknown recipe, shape or layout.
 
-## Compose looks
+## Compose designs
 
 ```js
-const looks = gen.compose([
+const designs = gen.compose([
   { seed: 'first-post' },
   { seed: 'second-post', pinned: { base: 'indigo', patterns: { primary: 'asanoha' } } },
 ]);
 ```
 
-- **Order:** items are processed in order, and each look depends only on the items before it. Appending an item leaves existing looks unchanged.
-- **Pinning:** `pinned` fields override generated ones. A pinned look still counts as the previous look for the next item's colour rules.
+- **Order:** items are processed in order, and each design depends only on the items before it. Appending an item leaves existing designs unchanged.
+- **Pinning:** `pinned` fields override generated ones. A pinned design still counts as the previous design for the next item's colour rules.
 - **Seeds:** `seed` should be stable for the item, for example a slug.
 
 ## Draw
 
 ```js
-const { svg, anchors } = gen.draw(looks[0], 'poster', 420, 594);
+const { svg, anchors } = gen.draw(designs[0], 'poster', 420, 594);
 // svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 594" …>…</svg>'
 // anchors: { text: { x: 0, y: 368.28, w: 420, h: 225.72 } }
 ```
 
-`draw(look, layout, width, height, options)` returns the SVG and the boxes of any regions the layout names with `anchor`. The options are:
+`draw(design, layout, width, height, options)` returns the SVG and the boxes of any regions the layout names with `anchor`. The options are:
 
 | option | type | effect |
 |---|---|---|
@@ -70,9 +70,9 @@ const { svg, anchors } = gen.draw(looks[0], 'poster', 420, 594);
 | `inner` | boolean | return the drawing without its `<svg>` wrapper |
 | `preserveAspectRatio` | string | set on the `<svg>` element |
 
-## Save a look
+## Save a design
 
-A look is plain data. Store it, for example in a post's frontmatter, and pass it to `draw` later, or pin it in `compose`:
+A design is plain data. Store it, for example in a post's frontmatter, and pass it to `draw` later, or pin it in `compose`:
 
 ```yaml
 base: indigo
@@ -82,4 +82,4 @@ shapes: { window: hexagon }
 variant: 412093
 ```
 
-`gen.check(look)` throws if a saved look names a colour, recipe, shape or layout alternative that the generator doesn't have. `gen.vocabulary` lists the accepted names.
+`gen.check(design)` throws if a saved design names a colour, recipe, shape or layout alternative that the generator doesn't have. `gen.vocabulary` lists the accepted names.

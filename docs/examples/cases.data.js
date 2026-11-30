@@ -11,39 +11,39 @@ config.fonts.anton = loadFont(await readFile('examples/fonts/Anton-Regular.ttf')
 const gen = createGenerator(config);
 
 const releases = [['Second Shift', 'Clarice Odom'], ['Telephone Exchange', 'Bev Lowery & Co.'] /* … */];
-const looks = gen.compose(releases.map(([title]) => ({ seed: title })));
+const designs = gen.compose(releases.map(([title]) => ({ seed: title })));
 
-looks.forEach((look, i) => {
+designs.forEach((design, i) => {
   const text = { title: releases[i][0], artist: releases[i][1] };
-  const sleeve = gen.draw(look, 'sleeve', 600, 600, { text }).svg;
-  const disc = gen.draw(look, 'disc', 600, 600, { text }).svg;
+  const sleeve = gen.draw(design, 'sleeve', 600, 600, { text }).svg;
+  const disc = gen.draw(design, 'disc', 600, 600, { text }).svg;
 });`,
   press: `const config = JSON.parse(await readFile('examples/press.json', 'utf8'));
 config.fonts.gloock = loadFont(await readFile('examples/fonts/Gloock-Regular.ttf'));
 const gen = createGenerator(config);
 
 const books = [['Feedback', 'Edwin Saar'], ['Many Hands', 'Hanna Kroll'] /* … */];
-const looks = gen.compose(books.map(([title]) => ({ seed: title })));
+const designs = gen.compose(books.map(([title]) => ({ seed: title })));
 const text = { title: books[0][0], author: books[0][1] };
-const cover = gen.draw(looks[0], 'cover', 400, 600, { text }).svg;
-const spine = gen.draw(looks[0], 'spine', 70, 600, { text }).svg;`,
+const cover = gen.draw(designs[0], 'cover', 400, 600, { text }).svg;
+const spine = gen.draw(designs[0], 'spine', 70, 600, { text }).svg;`,
   packaging: `const config = JSON.parse(await readFile('examples/packaging.json', 'utf8'));
 config.fonts.albert = loadFont(await readFile('examples/fonts/AlbertSans.ttf'));
 const gen = createGenerator(config);
 
 const teas = [{ name: 'Hojicha', kind: 'Roasted green tea', origin: 'Kyoto, Japan' /* … */ }, /* … */];
-const looks = gen.compose(teas.map((t) => ({ seed: t.name })));
+const designs = gen.compose(teas.map((t) => ({ seed: t.name })));
 const text = { brand: 'Ostra', weight: '100 g', ...teas[0] };
 // one SVG per face and flap, each at its own size
-const faces = Object.fromEntries(Object.entries(config.sizes).map(([face, [w, h]]) => [face, gen.draw(looks[0], face, w, h, { text }).svg]));`,
+const faces = Object.fromEntries(Object.entries(config.sizes).map(([face, [w, h]]) => [face, gen.draw(designs[0], face, w, h, { text }).svg]));`,
   social: `const config = JSON.parse(await readFile('examples/social.json', 'utf8'));
 config.fonts.barlow = loadFont(await readFile('examples/fonts/Barlow-Black.ttf'));
 const gen = createGenerator(config);
 
-const looks = gen.compose(posts.map(({ slug }) => ({ seed: slug })));
+const designs = gen.compose(posts.map(({ slug }) => ({ seed: slug })));
 const opts = { text: { title: 'A night shift with the route setters', site: 'Problems' }, params: { photo: true }, content: { photo: '/photos/setters.jpg' } };
-const card = gen.draw(looks[0], 'card', 1200, 630, opts).svg;
-const story = gen.draw(looks[0], 'story', 1080, 1920, opts).svg;`,
+const card = gen.draw(designs[0], 'card', 1200, 630, opts).svg;
+const story = gen.draw(designs[0], 'story', 1080, 1920, opts).svg;`,
 };
 
 export default {

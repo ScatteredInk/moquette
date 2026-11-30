@@ -1,5 +1,5 @@
 // The MOQUETTE wordmark, drawn by the library: each letter is built from the library's shapes on a 5-row grid, and filled
-// with the pattern of a composed look, so neighbouring letters always differ in colour and pattern.
+// with the pattern of a composed design, so neighbouring letters always differ in colour and pattern.
 import { createGenerator, paint, region, recipe, RECIPES } from '../../src/index.js';
 import { RECIPE_SHAPES } from '../../src/recipes.js';
 import { pathData, shapeCommands, mul, translate, rotate, scale } from '../../src/geometry.js';
@@ -43,14 +43,14 @@ const LETTERS = [
 
 /** the wordmark as an SVG string; `id` keeps two copies on one page apart */
 export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette', id = 'wm' } = {}) {
-  const gen = createGenerator({ palette: PALETTE, patterns: PATTERNS, layouts: { letter: { l: 'fill', role: 'letter' } } });
+  const gen = createGenerator({ palette: PALETTE, patterns: PATTERNS, layouts: { letter: { type: 'fill', role: 'letter' } } });
   const pin = (i) => (word === 'MOQUETTE' && seed === 'moquette' ? { base: LETTERS[i][0], accents: LETTERS[i][1], patterns: { letter: LETTERS[i][2] }, variant: LETTERS[i][3] } : undefined);
-  const looks = gen.compose([...word].map((ch, i) => ({ seed: `${seed}-${i}-${ch}`, pinned: pin(i) })));
+  const designs = gen.compose([...word].map((ch, i) => ({ seed: `${seed}-${i}-${ch}`, pinned: pin(i) })));
   let x = 0, body = '';
   [...word].forEach((ch, i) => {
-    const rows = GLYPHS[ch], w = rows[0].length * u, h = rows.length * u, look = looks[i];
-    const colours = { base: gen.hex(look.base), a: gen.hex(look.accents[0]), b: gen.hex(look.accents[1]), c: gen.hex(look.accents[2]), ink: PALETTE.ink, contrast: gen.hex(look.accents[0]) };
-    body += paint(recipe(look.patterns.letter), region(x, 0, w, h), { colours, seed: String(look.variant), id: `${id}-${i}`, clip: glyphPath(rows, x, u), recipes: RECIPES, shapes: RECIPE_SHAPES });
+    const rows = GLYPHS[ch], w = rows[0].length * u, h = rows.length * u, design = designs[i];
+    const colours = { base: gen.hex(design.base), a: gen.hex(design.accents[0]), b: gen.hex(design.accents[1]), c: gen.hex(design.accents[2]), ink: PALETTE.ink, contrast: gen.hex(design.accents[0]) };
+    body += paint(recipe(design.patterns.letter), region(x, 0, w, h), { colours, seed: String(design.variant), id: `${id}-${i}`, clip: glyphPath(rows, x, u), recipes: RECIPES, shapes: RECIPE_SHAPES });
     x += w + gap * u;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x - gap * u} ${5 * u}" role="img" aria-label="${word.toLowerCase()}">${body}</svg>`;
@@ -58,7 +58,7 @@ export function wordmark({ word = 'MOQUETTE', u = 24, gap = 1, seed = 'moquette'
 
 /** a short patterned strip in the wordmark's palette, for underlining the home page's tabs */
 export function strip(pattern, { id = 'strip', w = 240, h = 10, seed = 'tab' } = {}) {
-  const gen = createGenerator({ palette: PALETTE, patterns: [pattern], layouts: { strip: { l: 'fill', role: 'strip' } } });
-  const [look] = gen.compose([{ seed }]);
-  return gen.draw({ ...look, patterns: { strip: pattern } }, 'strip', w, h, { id }).svg.replace(/ width="\d+" height="\d+"/, ' preserveAspectRatio="none"');
+  const gen = createGenerator({ palette: PALETTE, patterns: [pattern], layouts: { strip: { type: 'fill', role: 'strip' } } });
+  const [design] = gen.compose([{ seed }]);
+  return gen.draw({ ...design, patterns: { strip: pattern } }, 'strip', w, h, { id }).svg.replace(/ width="\d+" height="\d+"/, ' preserveAspectRatio="none"');
 }

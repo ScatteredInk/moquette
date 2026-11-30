@@ -4,27 +4,27 @@ import { data as ex } from './layouts.data.js'
 
 # Layouts
 
-A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `config.layouts` and drawn with `gen.draw(look, name, width, height)`.
+A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `config.layouts` and drawn with `gen.draw(design, name, width, height)`.
 
-Look used in the examples: base `kinari`; accents `indigo`, `shu`, `kin`; patterns `seigaiha` (primary), `dots` (secondary), `zigzag` (trim).
+Design used in the examples: base `kinari`; accents `indigo`, `shu`, `kin`; patterns `seigaiha` (primary), `dots` (secondary), `zigzag` (trim).
 
 ## Nodes
 
 | node | effect |
 |---|---|
-| `split(axis, parts, { rules })` | cuts the region along `'x'` or `'y'`. Each part is `[size, child]`; `size` is a fraction of the length (or a value), and `'*'` parts share whatever is left. `rules` draws an `ink` line of that width on each cut (`true` = 4) |
-| `fill(role, { strip })` | fills the region with the look's pattern for `role`. In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
+| `split(axis, parts, { rule, ruleColour })` | cuts the region along `'x'` or `'y'`. Each part is `[size, child]`; `size` is a fraction of the length (or a value), and `'*'` parts share whatever is left. `rule` draws a line of that width in px on each cut (`true` = 4), in `ruleColour` (default `'ink'`) |
+| `fill(role, { strip })` | fills the region with the design's pattern for `role`. In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
 | `solid(colour)` | fills the region with a colour role |
 | `over(...children)` | draws the children over the same region, in order |
-| `edge({ side, size, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'`; `size` is a fraction of the region's width (or height) |
-| `cutout({ shape \| shapeRole, at, size, outline, width, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's short side (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre. The shape is `shape`, or the look's shape for `shapeRole` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` when there is no child. `outline` and `width` stroke the edge |
-| `panels({ roles, count, jitter, rules })` | a row of panels along the long axis, filled with `roles` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`. `jitter` moves each cut by up to ±jitter/2 of the length |
-| `border({ t, role, join, corner })` | four strips `t` thick around the region, filled with `role`. See [Borders](#borders) |
+| `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'`; `thickness` is a fraction of the region's width (or height) |
+| `cutout({ shape \| shapeRole, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's short side (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre. The shape is `shape`, or the design's shape for `shapeRole` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` when there is no child. `stroke` (a colour role) and `strokeWidth` (px) draw its edge |
+| `panels({ roles, count, jitter, rule, ruleColour })` | a row of panels along the long axis, filled with `roles` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`. `jitter` moves each cut by up to ±jitter/2 of the length. `rule` draws a line of that width in px between panels (`true` = 6) |
+| `border({ thickness, role, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `role`. See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, font, … })` | text from `draw(…, { text })`, set in one of the generator's fonts. See [Text](#text) |
 
-Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param` …). They are seeded by the look's `variant`, so a look always gets the same proportions in a given layout.
+Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param` …). They are seeded by the design's `variant`, so a design always gets the same proportions in a given layout.
 
 <div class="example">
 <div v-html="ex.split.code"></div>
@@ -55,7 +55,7 @@ const gen = createGenerator({
     sleeve: over(fill('primary'), box({ at: [.52, .06], size: [.42, .3] }, text({ field: 'title', font: 'display', size: .3, lines: 3, align: 'right' }))),
   },
 });
-gen.draw(look, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
+gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
 ```
 
 | option | default | meaning |
@@ -99,11 +99,11 @@ Any layout node can carry `anchor: 'name'`. `draw` then returns that region's bo
 
 ## Cutout content
 
-`draw(look, layout, w, h, { content: { primary: '/photo.jpg' } })` puts an image (`preserveAspectRatio="xMidYMid slice"`) in the cutout filled by `primary`, in place of the pattern.
+`draw(design, layout, w, h, { content: { primary: '/photo.jpg' } })` puts an image (`preserveAspectRatio="xMidYMid slice"`) in the cutout filled by `primary`, in place of the pattern.
 
-`duotone: [dark, light]` on the cutout recolours the image in two of the look's colour roles: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights). Each look's image then matches its own colours.
+`duotone: [dark, light]` on the cutout recolours the image in two of the design's colour roles: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights). Each design's image then matches its own colours.
 
-One end may be a list of roles. The first role in the list whose contrast with the other end is at least 3 is used (if none is, the one with the highest contrast), so a look whose first accent is dark still gets a readable image: `duotone: ['ink', ['a', 'b', 'c']]`.
+One end may be a list of roles. The first role in the list whose contrast with the other end is at least 3 is used (if none is, the one with the highest contrast), so a design whose first accent is dark still gets a readable image: `duotone: ['ink', ['a', 'b', 'c']]`.
 
 ```js
 cutout({ shape: 'circle', size: .6, duotone: ['ink', 'a'] }, fill('primary'))
@@ -140,11 +140,11 @@ layouts: {
 }
 ```
 
-`compose` chooses an alternative for each look and records it (`layouts: { card: 'wide' }`). It can be pinned like any other field.
+`compose` chooses an alternative for each design and records it (`layouts: { card: 'wide' }`). It can be pinned like any other field.
 
 ## Roles
 
-The generator's pattern roles are every `role` used by `fill`, `panels` and `border` across its layouts. Its shape roles are every `shapeRole` used by a cutout without a fixed `shape`. `compose` fills each role for every look; `gen.vocabulary.roles` lists them.
+The generator's pattern roles are every `role` used by `fill`, `panels` and `border` across its layouts. Its shape roles are every `shapeRole` used by a cutout without a fixed `shape`. `compose` fills each role for every design; `gen.vocabulary.roles` lists them.
 
 `config.roles` limits a pattern role to some of the patterns:
 

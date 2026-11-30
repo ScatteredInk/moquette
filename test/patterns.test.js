@@ -24,7 +24,7 @@ test('a pattern survives a JSON round trip unchanged', () => {
 });
 
 test('adding a layer on top leaves the layers below exactly as they were', () => {
-  const before = draw(busy), after = draw({ ...busy, kids: [...busy.kids, shape('star(8,3)', { colour: 'a' })] });
+  const before = draw(busy), after = draw({ ...busy, children: [...busy.children, shape('star(8,3)', { colour: 'a' })] });
   assert.ok(after.startsWith(before.slice(0, before.lastIndexOf('</g>'))));
 });
 
@@ -151,10 +151,10 @@ test('once() decides a value once per pattern, and a key shares it between nodes
 test('strips tile patterns that do not repeat by themselves', () => {
   const disc = layers(ground('base'), concentric({ from: .5, ratio: .5, count: 2 }, shape('circle', { colour: cycleBy('k', 'a', 'b') })));
   assert.equal(flows(disc), false);
-  assert.equal(fit(disc, 400, 20).n, 'repeat');
+  assert.equal(fit(disc, 400, 20).type, 'repeat');
   assert.equal(fit(disc, 100, 80), disc);
   const dots = repeat({ lattice: 'square', across: 2 }, shape('circle', { colour: 'a' }));
-  assert.deepEqual(fit(dots, 400, 20), { n: 'strip', kid: dots });
+  assert.deepEqual(fit(dots, 400, 20), { type: 'strip', child: dots });
   assert.equal(fit(dots, 50, 160), dots);   // a tall panel is not a strip
   // in a strip the lattice is one cell deep, whatever `across` says
   const circles = (svg) => [...svg.matchAll(/A(\d+(\.\d+)?) /g)].map((m) => +m[1]);
@@ -164,7 +164,7 @@ test('strips tile patterns that do not repeat by themselves', () => {
 
 test('every node kind draws', () => {
   for (const p of [rays({ count: 12, colour: cycle('a', null) }), skew(45, row({ size: .3 }, ground(cycle('a', null)))),
-    concentric({ from: 'cover', step: .2 }, shape('circle', { colour: cycle('a', 'b') })), shape('star(8,3)', { colour: 'a', outline: .05 }),
+    concentric({ from: 'cover', step: .2 }, shape('circle', { colour: cycle('a', 'b') })), shape('star(8,3)', { colour: 'a', strokeWidth: .05 }),
     repeat({ group: 'p3m1', across: 3 }, line([[0, 0], [0, -.6]], { colour: 'a' })), shape('polygon(7)', { colour: 'b' })]) {
     assert.ok(paths(draw(p)).length > 0);
   }
@@ -172,7 +172,7 @@ test('every node kind draws', () => {
 
 test('names that are not in the grammar are refused', () => {
   assert.throws(() => draw(shape('blob', { colour: 'a' })), /"blob" is not a shape/);
-  assert.throws(() => draw({ n: 'spiral' }), /"spiral" is not a kind of pattern node/);
+  assert.throws(() => draw({ type: 'spiral' }), /"spiral" is not a kind of pattern node/);
   assert.throws(() => draw(repeat({ lattice: 'penrose' }, ground('a'))), /"penrose" is not a lattice/);
   assert.throws(() => draw(repeat({ symmetry: 'x5' }, ground('a'))), /"x5" is not a symmetry/);
   assert.throws(() => draw(repeat({ group: 'p2' }, ground('a'))), /"p2" is not a wallpaper group/);
@@ -265,4 +265,11 @@ test('lines can be dashed, in the same units as their width', () => {
   const svg = draw(line([[0, -.5], [0, .5]], { width: .05, dash: [.1, .05], dashOffset: .02, colour: 'a' }), 100, 100);
   assert.match(svg, /stroke-dasharray="10 5" stroke-dashoffset="2"/);
   assert.doesNotMatch(draw(line([[0, -.5], [0, .5]], { colour: 'a' }), 100, 100), /dasharray/);
+});
+
+test('a shape with strokeWidth is an outline in its stroke colour, or its own colour', () => {
+  assert.match(draw(shape('circle', { colour: 'a', stroke: 'b', strokeWidth: .1 })), /fill="none" stroke="#00aa00"/);
+  assert.match(draw(shape('circle', { colour: 'a', strokeWidth: .1 })), /fill="none" stroke="#aa0000"/);
+  assert.equal(range(.2, .8).min, .2);
+  assert.throws(() => draw(shape('circle', { colour: pick() })), /pick needs at least one value/);
 });

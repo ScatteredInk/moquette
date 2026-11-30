@@ -25,7 +25,7 @@ The font is Gloock on every book.
 - **Two inks.** `accents: 1` gives each book a base colour and one accent: two inks, from a palette of nine. `palette.fixed` gives every book the same `paper`.
 - **Moiré patterns.** Each recipe is two constructions, one per ink, and their interference is the image: two ring systems from different centres (`moire`), two fields of stripes a few degrees apart (`lines`), two fans of rays (`rays`), two sets of concentric squares (`squares`), rings over stripes (`ring-lines`), and recursive targets under rings (`targets`, through `ref`).
 - **The mark.** `userShapes.ant` is an ant in shape commands, cut out of the spine in the first ink.
-- **Pinned looks.** The books shown are pinned, so they draw the same whatever comes before them.
+- **Pinned designs.** The books shown are pinned, so they draw the same whatever comes before them.
 
 ## Config
 

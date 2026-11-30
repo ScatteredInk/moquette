@@ -13,11 +13,11 @@ const palette = {
   ink: '#000000',
 };
 const layouts = {
-  spine: over(split('y', [[range(.15, .29), fill('primary')], ['*', solid('base')], [range(.2, .37), fill('secondary')]], { rules: true }),
+  spine: over(split('y', [[range(.15, .29), fill('primary')], ['*', solid('base')], [range(.2, .37), fill('secondary')]], { rule: true }),
     edge({ side: pick('left', 'right'), size: .1, colour: 'contrast', when: param('stripe') })),
   banner: panels({ roles: ['primary', 'secondary', 'trim'], count: { 0: 2, 600: 3, 1000: 4 }, jitter: .14, rules: true }),
-  badge: over(solid('base'), cutout({ at: [.5, .45], size: .7, outline: 'contrast', width: 6, anchor: 'window' }, fill('primary'))),
-  border: border({ t: 14, role: 'trim', corner: layers(ground('c'), shape('circle', { size: .6, colour: 'a' })) }),
+  badge: over(solid('base'), cutout({ at: [.5, .45], size: .7, stroke: 'contrast', strokeWidth: 6, anchor: 'window' }, fill('primary'))),
+  border: border({ thickness: 14, role: 'trim', corner: layers(ground('c'), shape('circle', { size: .6, colour: 'a' })) }),
   divider: fill('trim'),
 };
 const config = { palette, layouts, shapes: ['triangle', 'quarter', 'diamond', 'circle', 'arch'], patterns: ['dots', 'checker', 'zigzag', 'target', 'tiles', 'seigaiha', 'asanoha'] };
@@ -26,29 +26,29 @@ const items = (n) => Array.from({ length: n }, (_, i) => ({ seed: `post-${i}` })
 const SIZES = { spine: [60, 300], banner: [1200, 300], badge: [200, 200], border: [400, 300], divider: [600, 16] };
 const drawAll = (L, g = gen) => Object.entries(SIZES).map(([name, [w, h]]) => g.draw(L, name, w, h, { params: { stripe: true } }).svg);
 
-test('the same look gives the same SVG in every layout', () => {
+test('the same design gives the same SVG in every layout', () => {
   const [a] = gen.compose(items(1)), [b] = gen.compose(items(1));
   assert.deepEqual(a, b);
   assert.deepEqual(drawAll(a), drawAll(b));
 });
 
-test('a look is plain data and survives a JSON round trip', () => {
+test('a design is plain data and survives a JSON round trip', () => {
   const [L] = gen.compose(items(1));
   assert.deepEqual(drawAll(JSON.parse(JSON.stringify(L))), drawAll(L));
 });
 
-test('a look rebuilt from its saved fields draws identically', () => {
+test('a design rebuilt from its saved fields draws identically', () => {
   const [L] = gen.compose(items(1));
   const [again] = gen.compose([{ seed: 'renamed', pinned: L }]);
   assert.deepEqual(again, L);
   assert.deepEqual(drawAll(again), drawAll(L));
 });
 
-test('a new item leaves earlier looks unchanged', () => {
+test('a new item leaves earlier designs unchanged', () => {
   assert.deepEqual(gen.compose(items(13)).slice(0, 12), gen.compose(items(12)));
 });
 
-test('pinned fields win, and a pinned look still counts as a neighbour', () => {
+test('pinned fields win, and a pinned design still counts as a neighbour', () => {
   const pinned = { base: 'navy', accents: ['lemon', 'pink', 'mint'], patterns: { primary: 'tiles(arch)' }, shapes: { window: 'diamond' }, variant: 7 };
   const out = gen.compose([{ seed: 'a' }, { seed: 'b', pinned }, { seed: 'c' }]);
   assert.equal(out[1].base, 'navy');
@@ -60,7 +60,7 @@ test('pinned fields win, and a pinned look still counts as a neighbour', () => {
   for (const c of out[2].accents) assert.ok(![out[1].base, ...out[1].accents].includes(c));
 });
 
-test('neighbours share no colours, backgrounds do not repeat early, and roles change pattern from one look to the next', () => {
+test('neighbours share no colours, backgrounds do not repeat early, and roles change pattern from one design to the next', () => {
   const out = gen.compose(items(8));
   out.forEach((L, i) => {
     assert.equal(L.accents.length, 3);
@@ -126,19 +126,19 @@ test('a generator can take its own recipes, shapes and layout alternatives', () 
     ...config,
     userShapes: { kite: [['M', 0, -.5], ['L', .35, 0], ['L', 0, .5], ['L', -.35, 0], ['Z']] },
     shapes: ['kite', 'triangle'],
-    recipes: { kites: { n: 'layers', kids: [{ n: 'ground', colour: 'base' }, { n: 'repeat', lattice: 'brick', across: 3, kid: { n: 'shape', kind: '$shape', colour: 'a' } }] } },
+    recipes: { kites: { type: 'layers', children: [{ type: 'ground', colour: 'base' }, { type: 'repeat', lattice: 'brick', across: 3, child: { type: 'shape', kind: '$shape', colour: 'a' } }] } },
     patterns: ['kites', 'dots', 'checker'],
     layouts: { ...layouts, card: { tall: split('y', [[.5, fill('primary')], ['*', fill('secondary')]]), wide: split('x', [[.5, fill('primary')], ['*', fill('secondary')]]) } },
   });
   assert.ok(g.vocabulary.patterns.includes('kites(kite)'));
-  const looks = g.compose(items(6));
-  assert.ok(looks.every((L) => ['tall', 'wide'].includes(L.layouts.card)));
-  const tall = { ...looks[0], layouts: { card: 'tall' } }, wide = { ...looks[0], layouts: { card: 'wide' } };
+  const designs = g.compose(items(6));
+  assert.ok(designs.every((L) => ['tall', 'wide'].includes(L.layouts.card)));
+  const tall = { ...designs[0], layouts: { card: 'tall' } }, wide = { ...designs[0], layouts: { card: 'wide' } };
   assert.notEqual(g.draw(tall, 'card', 200, 300).svg, g.draw(wide, 'card', 200, 300).svg);
-  assert.throws(() => g.draw({ ...looks[0], layouts: { card: 'square' } }, 'card', 200, 300), /"square" is not an alternative/);
+  assert.throws(() => g.draw({ ...designs[0], layouts: { card: 'square' } }, 'card', 200, 300), /"square" is not an alternative/);
 });
 
-test('looks match a fixed snapshot', () => {
+test('designs match a fixed snapshot', () => {
   const out = gen.compose(items(4)).map((L) => [L.base, ...L.accents, L.patterns.primary, L.shapes.window, L.variant]);
   assert.deepEqual(out, SNAPSHOT);
 });
@@ -151,16 +151,16 @@ const SNAPSHOT = [
 
 test('choices are spread evenly over a sequence', () => {
   const g = createGenerator({ ...config, roles: { primary: ['dots', 'checker', 'zigzag'] } });
-  const looks = g.compose(items(9));
-  const count = (pick) => looks.reduce((m, L) => m.set(pick(L), (m.get(pick(L)) || 0) + 1), new Map());
+  const designs = g.compose(items(9));
+  const count = (pick) => designs.reduce((m, L) => m.set(pick(L), (m.get(pick(L)) || 0) + 1), new Map());
   assert.deepEqual([...count((L) => L.patterns.primary).values()], [3, 3, 3]);
   assert.ok([...count((L) => L.shapes.window).values()].every((n) => n >= 1 && n <= 2));
-  looks.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, looks[i].patterns.primary));
-  // a new item still never changes an earlier look
-  assert.deepEqual(g.compose(items(10)).slice(0, 9), looks);
+  designs.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, designs[i].patterns.primary));
+  // a new item still never changes an earlier design
+  assert.deepEqual(g.compose(items(10)).slice(0, 9), designs);
   // spread: false picks at random, avoiding only the previous item's choice
   const loose = createGenerator({ ...config, roles: { primary: ['dots', 'checker', 'zigzag'] }, spread: false }).compose(items(9));
-  assert.notDeepEqual(loose.map((L) => L.patterns.primary), looks.map((L) => L.patterns.primary));
+  assert.notDeepEqual(loose.map((L) => L.patterns.primary), designs.map((L) => L.patterns.primary));
   loose.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, loose[i].patterns.primary));
 });
 
@@ -173,7 +173,7 @@ test('a role can be limited to some of the patterns', () => {
 });
 
 test('a border\'s strips can meet mitred, butted or at corner squares', () => {
-  const ways = { mitre: border({ t: 14, role: 'trim', join: 'mitre' }), butt: border({ t: 14, role: 'trim', join: 'butt' }), stone: border({ t: 14, role: 'trim', corner: 'a' }), cell: border({ t: 14, role: 'trim', corner: 'pattern' }) };
+  const ways = { mitre: border({ thickness: 14, role: 'trim', join: 'mitre' }), butt: border({ thickness: 14, role: 'trim', join: 'butt' }), stone: border({ thickness: 14, role: 'trim', corner: 'a' }), cell: border({ thickness: 14, role: 'trim', corner: 'pattern' }) };
   const g = createGenerator({ ...config, layouts: { ...layouts, ...ways } });
   const [L] = g.compose(items(1));
   const svgs = Object.keys(ways).map((k) => g.draw(L, k, 300, 200).svg);
@@ -183,7 +183,7 @@ test('a border\'s strips can meet mitred, butted or at corner squares', () => {
   assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ role: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a border join/);
 });
 
-test('fixed colours are roles for patterns and layouts, and are never given to a look', () => {
+test('fixed colours are roles for patterns and layouts, and are never given to a design', () => {
   const g = createGenerator({ ...config, palette: { ...palette, fixed: { vinyl: '#1a1a1a', paper: '#f4f1ea' } }, layouts: { ...layouts, plate: solid('paper') } });
   for (const L of g.compose(items(12))) assert.ok(![L.base, ...L.accents].some((c) => ['vinyl', 'paper'].includes(c)));
   const [L] = g.compose(items(1));
@@ -192,7 +192,7 @@ test('fixed colours are roles for patterns and layouts, and are never given to a
   assert.throws(() => createGenerator({ ...config, palette: { ...palette, fixed: { vinyl: 'black' } } }), /must be a hex colour/);
 });
 
-test('a cutout can show its content image in duotone, from two of the look\'s colours', () => {
+test('a cutout can show its content image in duotone, from two of the design\'s colours', () => {
   const g = createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ size: .8, duotone: ['ink', 'a'] }, fill('primary')) } });
   const [L] = g.compose(items(1));
   const svg = g.draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }).svg;
@@ -233,7 +233,7 @@ test('values written into SVG attributes are escaped or refused', () => {
   assert.doesNotMatch(g.draw(L, 'poster "x"', 100, 100).svg, /id="[^"]*"x/);
   assert.throws(() => g.draw(L, 'photo', 100, 100, { id: 'a"b' }), /can't be an SVG id/);
   assert.throws(() => g.draw(L, 'photo', 100, 100, { preserveAspectRatio: 'none" onload="x' }), /preserveAspectRatio/);
-  // one look drawn at two sizes gets distinct ids
+  // one design drawn at two sizes gets distinct ids
   const ids = (s) => [...s.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   const a = ids(g.draw(L, 'photo', 100, 100).svg), b = ids(g.draw(L, 'photo', 300, 300).svg);
   assert.equal(a.filter((x) => b.includes(x)).length, 0);
@@ -266,5 +266,31 @@ test('compose checks its items', () => {
   assert.throws(() => gen.compose([{ seed: 'a', pin: {} }]), /has "pin"/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { pattern: 'dots' } }]), /"pattern" can't be pinned/);
   assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: { nope: 'dots' } } }]), /"nope" is not one of this generator's pattern roles/);
-  assert.throws(() => gen.check(null), /a look must be an object/);
+  assert.throws(() => gen.check(null), /a design must be an object/);
+});
+
+test('American spellings are accepted, and both spellings of one key are refused', () => {
+  const brit = createGenerator({ ...config, layouts: { ...layouts, ruled: split('x', [[.5, solid('a')], ['*', solid('b')]], { rule: 4, ruleColour: 'c' }) } });
+  const us = createGenerator({ ...config, layouts: { ...layouts, ruled: split('x', [[.5, solid('a')], ['*', solid('b')]], { rule: 4, ruleColor: 'c' }) } });
+  const [L] = brit.compose(items(1));
+  assert.equal(us.draw(L, 'ruled', 100, 100).svg, brit.draw(L, 'ruled', 100, 100).svg);
+  assert.match(brit.draw(L, 'ruled', 100, 100).svg, new RegExp(brit.hex(L.accents[2])));
+  assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, x: solid('a', { colour: 'a', color: 'b' }) } }), /both "color" and "colour"/);
+});
+
+test('user shapes and recipes may not reuse built-in names', () => {
+  assert.throws(() => createGenerator({ ...config, userShapes: { circle: [['M', 0, 0], ['L', .1, 0], ['L', 0, .1], ['Z']] } }), /"circle" is a built-in shape/);
+  assert.throws(() => createGenerator({ ...config, recipes: { dots: ground('a') } }), /"dots" is a built-in recipe/);
+});
+
+test('without shapes, the default patterns leave out open recipes', () => {
+  const g = createGenerator({ palette, layouts: { plain: fill('primary') } });
+  assert.ok(g.vocabulary.patterns.length > 0);
+  assert.ok(!g.vocabulary.patterns.some((p) => p.includes('(')));
+});
+
+test('stroke and strokeWidth draw outlines on shapes and cutouts', () => {
+  const g = createGenerator({ ...config, layouts: { ...layouts, ring: cutout({ size: .5, stroke: 'c', strokeWidth: 3 }, fill('primary')) } });
+  const [L] = g.compose(items(1));
+  assert.match(g.draw(L, 'ring', 100, 100).svg, new RegExp(`fill="none" stroke="${g.hex(L.accents[2])}" stroke-width="3"`));
 });

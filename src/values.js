@@ -9,48 +9,48 @@ import { hash, rng } from './util.js';
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
-export const cycle = (...values) => ({ $: 'cycle', by: 'i', values });
+export const cycle = (...values) => ({ value: 'cycle', index: 'i', values });
 /**
  * Values in turn by another index: 'i' column (inside subdivide, the block number), 'j' row, 'k' copy number, 'd' depth (subdivide's, or ref recursion's), 'p' triangle parity, 'i+j' checkerboard parity.
- * @param {'i'|'j'|'k'|'d'|'p'|'i+j'} by
+ * @param {'i'|'j'|'k'|'d'|'p'|'i+j'} index
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
-export const cycleBy = (by, ...values) => ({ $: 'cycle', by, values });
+export const cycleBy = (index, ...values) => ({ value: 'cycle', index, values });
 /**
  * A seeded random choice per cell.
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
-export const pick = (...values) => ({ $: 'pick', values });
+export const pick = (...values) => ({ value: 'pick', values });
 /**
- * A seeded random number in [lo, hi) per cell.
- * @param {number} lo
- * @param {number} hi
+ * A seeded random number in [min, max) per cell.
+ * @param {number} min
+ * @param {number} max
  * @returns {import('./types.js').ValueNode}
  */
-export const range = (lo, hi) => ({ $: 'range', lo, hi });
+export const range = (min, max) => ({ value: 'range', min, max });
 /**
- * Progression: from + by × index.
+ * Progression: from + increment × the value of `index`.
  * @param {number | import('./types.js').ValueNode} from
- * @param {number} by
- * @param {'i'|'j'|'k'|'d'} [axis]
+ * @param {number} increment
+ * @param {'i'|'j'|'k'|'d'|'p'|'i+j'} [index]
  * @returns {import('./types.js').ValueNode}
  */
-export const step = (from, by, axis = 'i') => ({ $: 'step', from, by, axis });
+export const step = (from, increment, index = 'i') => ({ value: 'step', from, increment, index });
 /**
- * True with probability p, per cell.
- * @param {number} p
+ * True with the given probability, per cell.
+ * @param {number} probability
  * @returns {import('./types.js').ValueNode}
  */
-export const chance = (p) => ({ $: 'chance', p });
+export const chance = (probability) => ({ value: 'chance', probability });
 /**
  * Decided once per pattern rather than per cell; a key shares the decision between nodes.
  * @param {any} value
  * @param {string} [key]
  * @returns {import('./types.js').ValueNode}
  */
-export const once = (value, key) => (key === undefined ? { $: 'once', value } : { $: 'once', value, key });
+export const once = (value, key) => (key === undefined ? { value: 'once', of: value } : { value: 'once', of: value, key });
 /**
  * A random value drawn once per lattice cell and key: every node in the same cell that uses the same key gets the same value
  * (e.g. one corner shared by two ring systems). Outside any lattice, once per pattern.
@@ -58,14 +58,14 @@ export const once = (value, key) => (key === undefined ? { $: 'once', value } : 
  * @param {string} key
  * @returns {import('./types.js').ValueNode}
  */
-export const shared = (value, key) => ({ $: 'shared', value, key });
+export const shared = (value, key) => ({ value: 'shared', of: value, key });
 /**
  * A value the caller supplies at draw time (DrawOptions.params), or `otherwise` (itself a value) when it doesn't.
  * @param {string} name
  * @param {any} [otherwise]
  * @returns {import('./types.js').ValueNode}
  */
-export const param = (name, otherwise) => (otherwise === undefined ? { $: 'param', name } : { $: 'param', name, otherwise });
+export const param = (name, otherwise) => (otherwise === undefined ? { value: 'param', name } : { value: 'param', name, otherwise });
 
 const INDEX = {
   i: (x) => x.i, j: (x) => x.j, k: (x) => x.k, d: (x) => x.d, p: (x) => x.p,
@@ -75,7 +75,8 @@ const INDEX = {
 // `d` is subdivide's depth, or failing that the depth of ref recursion
 const indices = (ctx) => (ctx.idx?.d === undefined && ctx.depth ? { ...ctx.idx, d: ctx.depth } : ctx.idx || {});
 
-const isValue = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && typeof v.$ === 'string';
+export const VALUE_KINDS = ['cycle', 'pick', 'range', 'chance', 'step', 'once', 'shared', 'param'];
+export const isValue = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && VALUE_KINDS.includes(v.value);
 
 /**
  * Resolve a value in a context: `{ seed, key, pkey, idx, params }`.
@@ -84,24 +85,31 @@ const isValue = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) 
 export function resolve(v, ctx, name) {
   if (!isValue(v)) return v;
   const rand = () => rng(hash(`${ctx.seed}|${ctx.key}|${name}`))();
-  switch (v.$) {
+  switch (v.value) {
     case 'cycle': {
-      const by = INDEX[v.by];
-      if (!by) throw new Error(`"${v.by}" is not an index to cycle by`);
+      const by = INDEX[v.index];
+      if (!by) throw new Error(`"${v.index}" is not an index to cycle by; use one of ${Object.keys(INDEX).join(', ')}`);
+      if (!v.values?.length) throw new Error('cycle needs at least one value');
       const n = by(indices(ctx)) ?? 0, len = v.values.length;
       return resolve(v.values[((n % len) + len) % len], ctx, name);
     }
-    case 'pick': return resolve(v.values[Math.floor(rand() * v.values.length)], ctx, name);
-    case 'range': return v.lo + rand() * (v.hi - v.lo);
-    case 'chance': return rand() < v.p;
-    case 'step': return resolve(v.from, ctx, name) + v.by * (INDEX[v.axis](indices(ctx)) ?? 0);
-    case 'once': return resolve(v.value, { ...ctx, key: v.key === undefined ? ctx.pkey : '#', idx: {} }, v.key ?? name);
-    case 'shared': return resolve(v.value, { ...ctx, key: `${ctx.ckey ?? ''}#` }, v.key);
+    case 'pick':
+      if (!v.values?.length) throw new Error('pick needs at least one value');
+      return resolve(v.values[Math.floor(rand() * v.values.length)], ctx, name);
+    case 'range': return v.min + rand() * (v.max - v.min);
+    case 'chance': return rand() < v.probability;
+    case 'step': {
+      const by = INDEX[v.index ?? 'i'];
+      if (!by) throw new Error(`"${v.index}" is not an index to step by; use one of ${Object.keys(INDEX).join(', ')}`);
+      return resolve(v.from, ctx, name) + v.increment * (by(indices(ctx)) ?? 0);
+    }
+    case 'once': return resolve(v.of, { ...ctx, key: v.key === undefined ? ctx.pkey : '#', idx: {} }, v.key ?? name);
+    case 'shared': return resolve(v.of, { ...ctx, key: `${ctx.ckey ?? ''}#` }, v.key);
     case 'param': {
       if (ctx.params && ctx.params[v.name] !== undefined) return ctx.params[v.name];
       if (v.otherwise !== undefined) return resolve(v.otherwise, ctx, name);
       throw new Error(`no value supplied for param "${v.name}"`);
     }
   }
-  throw new Error(`"${v.$}" is not a kind of value`);
+  throw new Error(`"${v.value}" is not a kind of value`);
 }

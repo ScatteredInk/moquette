@@ -25,13 +25,13 @@ test('types/ is up to date with the source', { skip: !node }, () => {
 test('the declarations type-check a TypeScript consumer', { skip: !node }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'cc-consumer-'));
   writeFileSync(join(dir, 'use.ts'), `
-import { createGenerator, fill, border, type Look, type GeneratorConfig } from '${root}types/index.js';
+import { createGenerator, fill, border, type Design, type GeneratorConfig } from '${root}types/index.js';
 const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ t: 10, role: 'trim' }), divider: fill('trim') } };
 const gen = createGenerator(config);
-const looks: Look[] = gen.compose([{ seed: 'x' }]);
-const svg: string = gen.draw(looks[0], 'divider', 100, 10).svg;
+const designs: Design[] = gen.compose([{ seed: 'x' }]);
+const svg: string = gen.draw(designs[0], 'divider', 100, 10).svg;
 // @ts-expect-error: draw needs a size
-gen.draw(looks[0], 'divider');
+gen.draw(designs[0], 'divider');
 export { svg };
 `);
   const r = spawnSync(tsc, ['--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--skipLibCheck', join(dir, 'use.ts')], { encoding: 'utf8' });

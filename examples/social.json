@@ -56,208 +56,208 @@
   "roles": { "primary": ["route", "volumes", "panels", "macro"], "photo": ["blank"], "mark": ["badge"] },
   "recipes": {
     "route": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "base" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "square",
           "across": {
-            "$": "once",
-            "value": { "$": "pick", "values": [7, 9] }
+            "value": "once",
+            "of": { "value": "pick", "values": [7, 9] }
           },
-          "kid": { "n": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
+          "child": { "type": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
         },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "brick",
           "across": {
-            "$": "once",
-            "value": { "$": "pick", "values": [4, 5] }
+            "value": "once",
+            "of": { "value": "pick", "values": [4, 5] }
           },
-          "kid": {
-            "n": "layers",
-            "kids": [
+          "child": {
+            "type": "layers",
+            "children": [
               {
-                "n": "shape",
-                "kind": { "$": "pick", "values": ["crimp", "sloper", "pinch", "sloper", "pinch"] },
-                "size": { "$": "range", "lo": 0.5, "hi": 0.8 },
-                "rotate": { "$": "pick", "values": [0, 30, 90, 150, 210, 270, 330] },
+                "type": "shape",
+                "kind": { "value": "pick", "values": ["crimp", "sloper", "pinch", "sloper", "pinch"] },
+                "size": { "value": "range", "min": 0.5, "max": 0.8 },
+                "rotate": { "value": "pick", "values": [0, 30, 90, 150, 210, 270, 330] },
                 "colour": "a"
               },
-              { "n": "shape", "kind": "circle", "size": 0.07, "colour": "c" }
+              { "type": "shape", "kind": "circle", "size": 0.07, "colour": "c" }
             ],
-            "when": { "$": "chance", "p": 0.8 }
+            "when": { "value": "chance", "probability": 0.8 }
           }
         }
       ]
     },
     "volumes": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "base" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "tri",
           "across": {
-            "$": "once",
-            "value": { "$": "pick", "values": [1, 2] }
+            "value": "once",
+            "of": { "value": "pick", "values": [1, 2] }
           },
-          "kid": {
-            "n": "shape",
+          "child": {
+            "type": "shape",
             "kind": "triangle",
             "at": [0.5, 0.5],
             "stretch": true,
-            "colour": { "$": "pick", "values": ["base", "a", "b", "base"] }
+            "colour": { "value": "pick", "values": ["base", "a", "b", "base"] }
           }
         },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "square",
           "across": 8,
-          "kid": { "n": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
+          "child": { "type": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
         }
       ]
     },
     "panels": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "base" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
         {
-          "n": "turn",
+          "type": "turn",
           "angle": 0,
-          "kid": {
-            "n": "repeat",
+          "child": {
+            "type": "repeat",
             "lattice": "row",
             "size": {
-              "$": "once",
-              "value": { "$": "pick", "values": [0.25, 0.34] }
+              "value": "once",
+              "of": { "value": "pick", "values": [0.25, 0.34] }
             },
-            "kid": {
-              "n": "ground",
-              "colour": { "$": "cycle", "by": "i", "values": [null, "b"] }
+            "child": {
+              "type": "ground",
+              "colour": { "value": "cycle", "index": "i", "values": [null, "b"] }
             }
           }
         },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "square",
           "across": {
-            "$": "once",
-            "value": { "$": "pick", "values": [8, 12] }
+            "value": "once",
+            "of": { "value": "pick", "values": [8, 12] }
           },
-          "kid": { "n": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
+          "child": { "type": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
         },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "brick",
           "across": 3,
-          "kid": {
-            "n": "layers",
-            "kids": [
+          "child": {
+            "type": "layers",
+            "children": [
               {
-                "n": "shape",
-                "kind": { "$": "pick", "values": ["crimp", "sloper", "pinch", "sloper", "pinch"] },
-                "size": { "$": "range", "lo": 0.4, "hi": 0.6 },
-                "rotate": { "$": "pick", "values": [0, 30, 90, 150, 210, 270, 330] },
+                "type": "shape",
+                "kind": { "value": "pick", "values": ["crimp", "sloper", "pinch", "sloper", "pinch"] },
+                "size": { "value": "range", "min": 0.4, "max": 0.6 },
+                "rotate": { "value": "pick", "values": [0, 30, 90, 150, 210, 270, 330] },
                 "colour": "a"
               },
-              { "n": "shape", "kind": "circle", "size": 0.07, "colour": "c" }
+              { "type": "shape", "kind": "circle", "size": 0.07, "colour": "c" }
             ],
-            "when": { "$": "chance", "p": 0.35 }
+            "when": { "value": "chance", "probability": 0.35 }
           }
         }
       ]
     },
     "macro": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "base" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "square",
           "across": 12,
-          "kid": { "n": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
+          "child": { "type": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
         },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "hex",
           "across": {
-            "$": "once",
-            "value": { "$": "pick", "values": [2, 3] }
+            "value": "once",
+            "of": { "value": "pick", "values": [2, 3] }
           },
-          "kid": {
-            "n": "layers",
-            "kids": [
+          "child": {
+            "type": "layers",
+            "children": [
               {
-                "n": "shape",
-                "kind": { "$": "pick", "values": ["crimp", "sloper", "pinch", "sloper", "pinch"] },
-                "size": { "$": "range", "lo": 0.6, "hi": 0.9 },
-                "rotate": { "$": "pick", "values": [0, 30, 90, 150, 210, 270, 330] },
+                "type": "shape",
+                "kind": { "value": "pick", "values": ["crimp", "sloper", "pinch", "sloper", "pinch"] },
+                "size": { "value": "range", "min": 0.6, "max": 0.9 },
+                "rotate": { "value": "pick", "values": [0, 30, 90, 150, 210, 270, 330] },
                 "colour": "a"
               },
-              { "n": "shape", "kind": "circle", "size": 0.07, "colour": "c" }
+              { "type": "shape", "kind": "circle", "size": 0.07, "colour": "c" }
             ],
-            "when": { "$": "chance", "p": 0.8 }
+            "when": { "value": "chance", "probability": 0.8 }
           }
         }
       ]
     },
-    "blank": { "n": "ground", "colour": "a" },
+    "blank": { "type": "ground", "colour": "a" },
     "badge": {
-      "n": "layers",
-      "kids": [
-        { "n": "ground", "colour": "base" },
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
         {
-          "n": "repeat",
+          "type": "repeat",
           "lattice": "square",
           "across": 5,
-          "kid": { "n": "shape", "kind": "circle", "size": 0.12, "colour": "c" }
+          "child": { "type": "shape", "kind": "circle", "size": 0.12, "colour": "c" }
         }
       ]
     }
   },
   "layouts": {
     "card": {
-      "l": "over",
-      "kids": [
-        { "l": "fill", "role": "primary" },
+      "type": "over",
+      "children": [
+        { "type": "fill", "role": "primary" },
         {
-          "l": "cutout",
+          "type": "cutout",
           "shape": "tile",
           "at": [0.775, 0.5],
           "size": 0.76,
           "duotone": ["ink", ["a", "b", "c"]],
-          "kid": { "l": "fill", "role": "photo" },
-          "when": { "$": "param", "name": "photo", "otherwise": false }
+          "child": { "type": "fill", "role": "photo" },
+          "when": { "value": "param", "name": "photo", "otherwise": false }
         },
         {
-          "l": "box",
+          "type": "box",
           "at": [0.05, 0.09],
           "size": [0.5, 0.82],
-          "kid": {
-            "l": "over",
-            "kids": [
-              { "l": "solid", "colour": "paper" },
+          "child": {
+            "type": "over",
+            "children": [
+              { "type": "solid", "colour": "paper" },
               {
-                "l": "split",
+                "type": "split",
                 "axis": "y",
                 "parts": [
-                  [0.09, { "l": "solid", "colour": "a" }],
+                  [0.09, { "type": "solid", "colour": "a" }],
                   [
                     "*",
                     {
-                      "l": "box",
+                      "type": "box",
                       "at": [0.08, 0.13],
                       "size": [0.84, 0.76],
-                      "kid": {
-                        "l": "split",
+                      "child": {
+                        "type": "split",
                         "axis": "y",
                         "parts": [
                           [
                             "*",
                             {
-                              "l": "text",
+                              "type": "text",
                               "field": "title",
                               "font": "barlow",
                               "size": 0.26,
@@ -266,11 +266,11 @@
                               "colour": "ink"
                             }
                           ],
-                          [0.11, { "l": "anchor", "anchor": "gap" }],
+                          [0.11, { "type": "anchor", "anchor": "gap" }],
                           [
                             0.1,
                             {
-                              "l": "text",
+                              "type": "text",
                               "field": "site",
                               "font": "barlow",
                               "size": 0.9,
@@ -291,45 +291,45 @@
       ]
     },
     "square": {
-      "l": "over",
-      "kids": [
-        { "l": "fill", "role": "primary" },
+      "type": "over",
+      "children": [
+        { "type": "fill", "role": "primary" },
         {
-          "l": "cutout",
+          "type": "cutout",
           "shape": "tile",
           "at": [0.67, 0.31],
           "size": 0.5,
           "duotone": ["ink", ["a", "b", "c"]],
-          "kid": { "l": "fill", "role": "photo" },
-          "when": { "$": "param", "name": "photo", "otherwise": false }
+          "child": { "type": "fill", "role": "photo" },
+          "when": { "value": "param", "name": "photo", "otherwise": false }
         },
         {
-          "l": "box",
+          "type": "box",
           "at": [0.07, 0.5],
           "size": [0.64, 0.43],
-          "kid": {
-            "l": "over",
-            "kids": [
-              { "l": "solid", "colour": "paper" },
+          "child": {
+            "type": "over",
+            "children": [
+              { "type": "solid", "colour": "paper" },
               {
-                "l": "split",
+                "type": "split",
                 "axis": "y",
                 "parts": [
-                  [0.09, { "l": "solid", "colour": "a" }],
+                  [0.09, { "type": "solid", "colour": "a" }],
                   [
                     "*",
                     {
-                      "l": "box",
+                      "type": "box",
                       "at": [0.08, 0.13],
                       "size": [0.84, 0.76],
-                      "kid": {
-                        "l": "split",
+                      "child": {
+                        "type": "split",
                         "axis": "y",
                         "parts": [
                           [
                             "*",
                             {
-                              "l": "text",
+                              "type": "text",
                               "field": "title",
                               "font": "barlow",
                               "size": 0.26,
@@ -338,11 +338,11 @@
                               "colour": "ink"
                             }
                           ],
-                          [0.11, { "l": "anchor", "anchor": "gap" }],
+                          [0.11, { "type": "anchor", "anchor": "gap" }],
                           [
                             0.1,
                             {
-                              "l": "text",
+                              "type": "text",
                               "field": "site",
                               "font": "barlow",
                               "size": 0.9,
@@ -363,45 +363,45 @@
       ]
     },
     "story": {
-      "l": "over",
-      "kids": [
-        { "l": "fill", "role": "primary" },
+      "type": "over",
+      "children": [
+        { "type": "fill", "role": "primary" },
         {
-          "l": "cutout",
+          "type": "cutout",
           "shape": "tile",
           "at": [0.5, 0.29],
           "size": 0.76,
           "duotone": ["ink", ["a", "b", "c"]],
-          "kid": { "l": "fill", "role": "photo" },
-          "when": { "$": "param", "name": "photo", "otherwise": false }
+          "child": { "type": "fill", "role": "photo" },
+          "when": { "value": "param", "name": "photo", "otherwise": false }
         },
         {
-          "l": "box",
+          "type": "box",
           "at": [0.08, 0.58],
           "size": [0.84, 0.32],
-          "kid": {
-            "l": "over",
-            "kids": [
-              { "l": "solid", "colour": "paper" },
+          "child": {
+            "type": "over",
+            "children": [
+              { "type": "solid", "colour": "paper" },
               {
-                "l": "split",
+                "type": "split",
                 "axis": "y",
                 "parts": [
-                  [0.09, { "l": "solid", "colour": "a" }],
+                  [0.09, { "type": "solid", "colour": "a" }],
                   [
                     "*",
                     {
-                      "l": "box",
+                      "type": "box",
                       "at": [0.08, 0.13],
                       "size": [0.84, 0.76],
-                      "kid": {
-                        "l": "split",
+                      "child": {
+                        "type": "split",
                         "axis": "y",
                         "parts": [
                           [
                             "*",
                             {
-                              "l": "text",
+                              "type": "text",
                               "field": "title",
                               "font": "barlow",
                               "size": 0.26,
@@ -410,11 +410,11 @@
                               "colour": "ink"
                             }
                           ],
-                          [0.11, { "l": "anchor", "anchor": "gap" }],
+                          [0.11, { "type": "anchor", "anchor": "gap" }],
                           [
                             0.08,
                             {
-                              "l": "text",
+                              "type": "text",
                               "field": "site",
                               "font": "barlow",
                               "size": 0.9,
@@ -435,45 +435,45 @@
       ]
     },
     "banner": {
-      "l": "over",
-      "kids": [
-        { "l": "fill", "role": "primary" },
+      "type": "over",
+      "children": [
+        { "type": "fill", "role": "primary" },
         {
-          "l": "cutout",
+          "type": "cutout",
           "shape": "tile",
           "at": [0.8, 0.5],
           "size": 0.8,
           "duotone": ["ink", ["a", "b", "c"]],
-          "kid": { "l": "fill", "role": "photo" },
-          "when": { "$": "param", "name": "photo", "otherwise": false }
+          "child": { "type": "fill", "role": "photo" },
+          "when": { "value": "param", "name": "photo", "otherwise": false }
         },
         {
-          "l": "box",
+          "type": "box",
           "at": [0.03, 0.1],
           "size": [0.42, 0.8],
-          "kid": {
-            "l": "over",
-            "kids": [
-              { "l": "solid", "colour": "paper" },
+          "child": {
+            "type": "over",
+            "children": [
+              { "type": "solid", "colour": "paper" },
               {
-                "l": "split",
+                "type": "split",
                 "axis": "y",
                 "parts": [
-                  [0.09, { "l": "solid", "colour": "a" }],
+                  [0.09, { "type": "solid", "colour": "a" }],
                   [
                     "*",
                     {
-                      "l": "box",
+                      "type": "box",
                       "at": [0.08, 0.13],
                       "size": [0.84, 0.76],
-                      "kid": {
-                        "l": "split",
+                      "child": {
+                        "type": "split",
                         "axis": "y",
                         "parts": [
                           [
                             "*",
                             {
-                              "l": "text",
+                              "type": "text",
                               "field": "title",
                               "font": "barlow",
                               "size": 0.26,
@@ -482,11 +482,11 @@
                               "colour": "ink"
                             }
                           ],
-                          [0.11, { "l": "anchor", "anchor": "gap" }],
+                          [0.11, { "type": "anchor", "anchor": "gap" }],
                           [
                             0.12,
                             {
-                              "l": "text",
+                              "type": "text",
                               "field": "site",
                               "font": "barlow",
                               "size": 0.9,
@@ -507,15 +507,15 @@
       ]
     },
     "mark": {
-      "l": "over",
-      "kids": [
-        { "l": "fill", "role": "mark" },
+      "type": "over",
+      "children": [
+        { "type": "fill", "role": "mark" },
         {
-          "l": "box",
+          "type": "box",
           "at": [0.2, 0.18],
           "size": [0.6, 0.64],
-          "kid": {
-            "l": "text",
+          "child": {
+            "type": "text",
             "field": "initial",
             "font": "barlow",
             "size": 1,

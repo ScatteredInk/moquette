@@ -1,5 +1,5 @@
 // Recipes: named patterns, written as plain data with the grammar's constructors.
-// Colour roles: base, a, b, c (accents), ink. An open pattern uses the shape '$shape', which a look fills in: "tiles(triangle)".
+// Colour roles: base, a, b, c (accents), ink. An open pattern uses the shape '$shape', which a design fills in: "tiles(triangle)".
 
 import { cycle, cycleBy, pick, range, step, chance, once } from './values.js';
 import { hankin, checkShape } from './geometry.js';
@@ -57,11 +57,11 @@ export const RECIPES = {
   // 8-point stars {8/2} with every tip on the cell's inscribed circle: the diagonal tips (90°) sit in the crosses' inner corners,
   // so the crosses are simply the ground showing between the stars
   'star-and-cross': layers(ground('b'), repeat({ lattice: 'square', across: 3 }, layers(
-    shape('star(8,2)', { colour: 'a' }), shape('star(8,2)', { colour: 'ink', outline: .02 }), shape('star(8,2)', { colour: 'c', size: .42 })))),
+    shape('star(8,2)', { colour: 'a' }), shape('star(8,2)', { colour: 'ink', strokeWidth: .02 }), shape('star(8,2)', { colour: 'c', size: .42 })))),
   'hankin-8': layers(ground('base'), repeat({ group: 'p4m', across: 3 }, line(hankin(4, 67.5), { width: .07, colour: 'a', cap: 'square' }))),
   'hankin-6': layers(ground('a'), repeat({ group: 'p6m', across: 3 }, line(hankin(6, 60), { width: .06, colour: 'b', cap: 'square' }))),
   'rosette-12': layers(ground('base'),
-    repeat({ lattice: 'hex', across: 3 }, layers(shape('star(12,5)', { colour: 'a' }), shape('star(12,5)', { colour: 'ink', outline: .02 }), shape('polygon(12)', { size: .42, colour: 'c' }))),
+    repeat({ lattice: 'hex', across: 3 }, layers(shape('star(12,5)', { colour: 'a' }), shape('star(12,5)', { colour: 'ink', strokeWidth: .02 }), shape('polygon(12)', { size: .42, colour: 'c' }))),
     repeat({ lattice: 'hex', across: 3, symmetry: 'c6' }, shape('star(6,2)', { at: [.5, 0], size: .3, colour: 'b' }))),
   seigaiha: layers(ground('base'), repeat({ lattice: 'brick', across: 3, aspect: .25, bleed: 4 },
     concentric({ at: [.5, 1], from: 2, step: .45, count: 4 }, shape('circle', { colour: cycleBy('k', 'b', 'base', 'a', 'base') })))),
@@ -69,7 +69,7 @@ export const RECIPES = {
     layers(line([[0, 0], [0, -.667]], { width: .035, colour: 'b' }), line(triangleEdge(.667), { width: .035, colour: 'b' })))),
   shippo: layers(ground('base'), repeat({ lattice: 'square', across: 3 }, layers(
     shape('lens', { at: [0, .5], colour: 'a' }), shape('lens', { at: [.5, 0], rotate: 90, colour: 'c' }),
-    shape('circle', { size: 1.414, outline: .03, colour: 'b' })))),
+    shape('circle', { size: 1.414, strokeWidth: .03, colour: 'b' })))),
   mondrian: subdivide({ depth: 5, min: 2, ratio: range(.28, .72), stop: chance(.4), rule: .03 }, ground(pick('b', 'b', 'b', 'a', 'c', 'base'))),
   carpet: repeat({ lattice: 'square', across: 3 }, layers(
     ref('carpet', { depth: 3, else: ground('b'), when: cycleBy('i', true, cycleBy('j', true, false, true), true) }),
@@ -86,7 +86,7 @@ function fillSlot(node, kind) {
 }
 
 /**
- * Look a pattern up by the name a look stores: "dots", or "tiles(triangle)" for an open pattern.
+ * Design a pattern up by the name a design stores: "dots", or "tiles(triangle)" for an open pattern.
  * recipes: the generator's recipe set (built-in plus the user's); shapes: shape names allowed to fill a slot (optional).
  */
 export function recipe(name, recipes = RECIPES, shapes) {

@@ -8,7 +8,7 @@ import { data } from './recipes.data.js'
 
 # Recipes
 
-Every built-in recipe, drawn as a 160 × 160 square and a 480 × 24 strip, with its source. Open recipes, those with a shape slot (`'$shape'`), are shown filled with one shape; looks name them as `name(shape)`. The colours are the roles `base`, `a`, `b`, `c` and `ink`.
+Every built-in recipe, drawn as a 160 × 160 square and a 480 × 24 strip, with its source. Open recipes, those with a shape slot (`'$shape'`), are shown filled with one shape; designs name them as `name(shape)`. The colours are the roles `base`, `a`, `b`, `c` and `ink`.
 
 The sources are taken from `src/recipes.js`, where `ring4` is `cycle('a', 'b', 'c', 'base')` and `$` is the shape slot `'$shape'`.
 

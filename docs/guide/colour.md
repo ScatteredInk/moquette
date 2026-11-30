@@ -8,9 +8,9 @@ import { data } from './colour.data.js'
 
 | role | value |
 |---|---|
-| `base` | `look.base` |
-| `a`, `b`, `c` … | `look.accents[0]`, `[1]`, `[2]` …; the count is `config.accents` (default 3) |
-| `contrast` | `look.contrast` if pinned; otherwise the palette colour, other than the base and accents, with the greatest minimum RGB distance to them |
+| `base` | `design.base` |
+| `a`, `b`, `c` … | `design.accents[0]`, `[1]`, `[2]` …; the count is `config.accents` (default 3) |
+| `contrast` | `design.contrast` if pinned; otherwise the palette colour, other than the base and accents, with the greatest minimum RGB distance to them |
 | `ink` | `palette.ink` (default `#000000`) |
 
 A pattern or layout that refers to a role the generator doesn't define throws when drawn.
@@ -25,16 +25,16 @@ palette: {
 }
 ```
 
-The palette must contain at least `accents + 3` colours: the base, the accents, the contrast and one spare, so that consecutive looks can differ. `createGenerator` throws with the required number otherwise.
+The palette must contain at least `accents + 3` colours: the base, the accents, the contrast and one spare, so that consecutive designs can differ. `createGenerator` throws with the required number otherwise.
 
 ## Assignment
 
-`compose` assigns colours to each look in order:
+`compose` assigns colours to each design in order:
 
-1. **Loud or quiet.** `rules.rhythm[n % rhythm.length]` decides whether look `n` has a loud base (1) or a quiet one (0). If the palette has no loud colours, every base is quiet.
-2. **Base.** It is drawn at random from the three unused colours of that kind that are furthest (RGB distance) from the previous look's base; the first look draws from all of them. Once every colour of a kind has been used, the record of used colours is reset.
-3. **Accents.** They are drawn from the palette in a seeded order, excluding the base and, unless `rules.neighboursShare` is true, the previous look's base and accents. Each accent must have a WCAG contrast ratio against the base above `rules.minContrast`. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents`. When the rules leave too few candidates, the contrast threshold is relaxed to 1.3, and then dropped.
-4. **Pinned colours** (`base`, `accents`, `contrast`) replace the generated ones. A pinned look still counts as the previous look for the next item.
+1. **Loud or quiet.** `rules.rhythm[n % rhythm.length]` decides whether design `n` has a loud base (1) or a quiet one (0). If the palette has no loud colours, every base is quiet.
+2. **Base.** It is drawn at random from the three unused colours of that kind that are furthest (RGB distance) from the previous design's base; the first design draws from all of them. Once every colour of a kind has been used, the record of used colours is reset.
+3. **Accents.** They are drawn from the palette in a seeded order, excluding the base and, unless `rules.neighboursShare` is true, the previous design's base and accents. Each accent must have a WCAG contrast ratio against the base above `rules.minContrast`. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents`. When the rules leave too few candidates, the contrast threshold is relaxed to 1.3, and then dropped.
+4. **Pinned colours** (`base`, `accents`, `contrast`) replace the generated ones. A pinned design still counts as the previous design for the next item.
 
 ## Rules
 
@@ -43,11 +43,11 @@ The palette must contain at least `accents + 3` colours: the base, the accents, 
 | `rhythm` | `[0, 1, 0, 0, 1, 0, 1, 0]` | loud (1) or quiet (0) base, by position in the sequence |
 | `maxLoudAccents` | `2` | loud accents allowed on a quiet base |
 | `minContrast` | `1.5` | minimum WCAG contrast ratio between an accent and the base |
-| `neighboursShare` | `false` | allow a look's accents to include the previous look's colours |
+| `neighboursShare` | `false` | allow a design's accents to include the previous design's colours |
 
 ## Example
 
-Eight consecutive looks from `examples/geometric.json`: base, then accents. A loud base is marked with ●.
+Eight consecutive designs from `examples/geometric.json`: base, then accents. A loud base is marked with ●.
 
 <table>
 <thead><tr><th></th><th>base</th><th>accents</th></tr></thead>

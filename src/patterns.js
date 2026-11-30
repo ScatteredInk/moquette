@@ -13,64 +13,65 @@ import {
  * fill the cell with a colour role
  * @returns {import('./types.js').PatternNode}
  */
-export const ground = (colour) => ({ n: 'ground', colour });
+export const ground = (colour) => ({ type: 'ground', colour });
 /**
- * one shape: `{ colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', outline }` — any of them can be a value
+ * one shape: `{ colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', stroke, strokeWidth }` — any of them can be a value;
+ * with `strokeWidth` (a fraction of the cell's short side) the shape is drawn as an outline in `stroke` (default: `colour`)
  * @returns {import('./types.js').PatternNode}
  */
-export const shape = (kind, opts = {}) => ({ n: 'shape', kind, ...opts });
+export const shape = (kind, opts = {}) => ({ type: 'shape', kind, ...opts });
 /**
  * a band of fixed width along an open path, points relative to the cell's centre in units of its short side;
  * `{ colour, width, cap, dash, dashOffset }`, with `dash: [on, off, …]` in the units of `width`
  * @returns {import('./types.js').PatternNode}
  */
-export const line = (points, opts = {}) => ({ n: 'line', points, ...opts });
+export const line = (points, opts = {}) => ({ type: 'line', points, ...opts });
 /**
  * draw nodes in z-order
  * @returns {import('./types.js').PatternNode}
  */
-export const layers = (...kids) => ({ n: 'layers', kids });
+export const layers = (...children) => ({ type: 'layers', children });
 /**
  * lattice × symmetry: `{ lattice, across, cell, aspect, offset, bleed, symmetry }` or `{ group: 'p6m' }`;
  * `cell` fixes the cell's width in page pixels, in place of `across`
  * @returns {import('./types.js').PatternNode}
  */
-export const repeat = (opts, kid) => ({ n: 'repeat', ...opts, kid });
+export const repeat = (opts, child) => ({ type: 'repeat', ...opts, child });
 /**
  * cells along the long axis: `{ size, of: 'along' }`
  * @returns {import('./types.js').PatternNode}
  */
-export const row = (opts, kid) => ({ n: 'repeat', lattice: 'row', ...opts, kid });
+export const row = (opts, child) => ({ type: 'repeat', lattice: 'row', ...opts, child });
 /**
  * nested copies, largest first: `{ at, from: number | 'cover', step | ratio, count }`
  * @returns {import('./types.js').PatternNode}
  */
-export const concentric = (opts, kid) => ({ n: 'concentric', ...opts, kid });
+export const concentric = (opts, child) => ({ type: 'concentric', ...opts, child });
 /**
  * wedges from a point: `{ at, count, from, colour }`
  * @returns {import('./types.js').PatternNode}
  */
-export const rays = (opts) => ({ n: 'rays', ...opts });
+export const rays = (opts) => ({ type: 'rays', ...opts });
 /**
  * rotate the frame, growing it to cover the cell
  * @returns {import('./types.js').PatternNode}
  */
-export const turn = (angle, kid) => ({ n: 'turn', angle, kid });
+export const turn = (angle, child) => ({ type: 'turn', angle, child });
 /**
  * shear the frame along the long axis, growing it to cover the cell
  * @returns {import('./types.js').PatternNode}
  */
-export const skew = (angle, kid) => ({ n: 'skew', angle, kid });
+export const skew = (angle, child) => ({ type: 'skew', angle, child });
 /**
  * split in two across the long axis and recurse: `{ ratio, depth, min, stop, rule, ruleColour }`
  * @returns {import('./types.js').PatternNode}
  */
-export const subdivide = (opts, leaf) => ({ n: 'subdivide', ...opts, leaf });
+export const subdivide = (opts, child) => ({ type: 'subdivide', ...opts, child });
 /**
  * draw a named recipe here (recursion when it names itself): `{ depth, else }`
  * @returns {import('./types.js').PatternNode}
  */
-export const ref = (name, opts = {}) => ({ n: 'ref', name, ...opts });
+export const ref = (name, opts = {}) => ({ type: 'ref', name, ...opts });
 
 /** wallpaper groups as lattice + symmetry shorthands */
 export const WALLPAPER = { p4m: ['square', 'd4'], p4: ['square', 'c4'], p6m: ['hex', 'd6'], p6: ['hex', 'c6'], p3m1: ['tri', 'd3'], p3: ['tri', 'c3'] };
@@ -203,14 +204,14 @@ function draw(node, cell, ctx) {
   if (!node || typeof node !== 'object') throw new Error('a pattern node must be an object');
   if (node.when !== undefined && !resolve(node.when, ctx, 'when')) return '';
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
-  switch (node.n) {
+  switch (node.type) {
     case 'ground': {
       const c = colourOf(node, 'colour', ctx);
       // inside subdivide, blocks of one colour meet edge to edge: the same hairline as shapes closes the seam
       return c ? `<path d="${boxPath(cell)}" fill="${c}"${ctx.seams ? ` stroke="${c}" stroke-width=".5"` : ''}/>` : '';
     }
     // a layer's randomness is keyed by its position, or by its own `key` if it has one, so layers can be added without repainting others
-    case 'layers': return node.kids.map((k, n) => draw(k, cell, nested(ctx, `.${k && k.key !== undefined ? k.key : n}`))).join('');
+    case 'layers': return node.children.map((k, n) => draw(k, cell, nested(ctx, `.${k && k.key !== undefined ? k.key : n}`))).join('');
     case 'shape': case 'line': {
       const c = colourOf(node, 'colour', ctx);
       if (!c) return '';
@@ -219,7 +220,7 @@ function draw(node, cell, ctx) {
       const size = v('size', 1), mir = v('mirror'), rot = rotate(v('rotate', 0));
       let sx = size * short(cell), sy = sx;
       if (node.stretch) { sx = size * cell.w; sy = size * cell.h; }
-      if (node.n === 'line') {
+      if (node.type === 'line') {
         const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sx : sx))));
         // never thinner than a pixel, so a fine line pattern in a small region still shows
         // dash: [on, off, …] in the same units as width; dashOffset shifts the pattern along the line
@@ -230,9 +231,10 @@ function draw(node, cell, ctx) {
       const kind = v('kind'), cmds = shapeCommands(kind, ctx.shapes);
       if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy);   // circles stay round and stars stay regular, even when stretched
       const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sy : sy))));
-      const ow = v('outline');
-      return ow
-        ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${c}" stroke-width="${round(ow * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`
+      const sw = v('strokeWidth');
+      const sc = sw && node.stroke !== undefined ? colourOf(node, 'stroke', ctx) : c;
+      return sw
+        ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${sc}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`
         // a hairline of the fill colour closes the antialiasing seams where shapes in neighbouring cells meet
         : `<path d="${pathData(cmds, m)}" fill="${c}" stroke="${c}" stroke-width=".5"/>`;
     }
@@ -244,12 +246,12 @@ function draw(node, cell, ctx) {
       }
       const { N, mirror } = parseSymmetry(resolve(symmetry, ctx, 'symmetry'));
       const drawCell = (c, kc, idx) => {
-        if (N === 1 && !mirror) return draw(node.kid, c, kc);
+        if (N === 1 && !mirror) return draw(node.child, c, kc);
         const [cx, cy] = centreOf(c);
         let out = '';
         for (let r = 0; r < N; r++) for (const flip of mirror ? [1, -1] : [1]) {
           const m = mul(c.m, mul(translate(cx, cy), mul(rotate(360 / N * r), mul(scale(1, flip), translate(-cx, -cy)))));
-          out += draw(node.kid, { ...c, m }, { ...kc, idx: { ...idx, k: r } });   // copies share the cell's randomness, so a symmetric cell stays symmetric
+          out += draw(node.child, { ...c, m }, { ...kc, idx: { ...idx, k: r } });   // copies share the cell's randomness, so a symmetric cell stays symmetric
         }
         return out;
       };
@@ -294,7 +296,7 @@ function draw(node, cell, ctx) {
       let s = '';
       for (let k = 0; r > floor && k < count; k++) {
         const kc = child(ctx, 'c', { i: k, k });
-        s += draw(node.kid, sub(cell, cx - r, cy - r, 2 * r, 2 * r), kc);
+        s += draw(node.child, sub(cell, cx - r, cy - r, 2 * r, 2 * r), kc);
         const next = node.ratio !== undefined ? r * resolve(node.ratio, kc, 'ratio') : r - resolve(node.step, kc, 'step') * short(cell);
         if (!(next < r)) throw new Error('concentric copies must get smaller');
         r = next;
@@ -316,13 +318,13 @@ function draw(node, cell, ctx) {
     case 'turn': {
       const D = Math.hypot(cell.w, cell.h);
       const m = mul(cell.m, mul(translate(cell.w / 2, cell.h / 2), mul(rotate(v('angle')), translate(-D / 2, -D / 2))));
-      return draw(node.kid, { w: D, h: D, m }, nested(ctx, '~'));
+      return draw(node.child, { w: D, h: D, m }, nested(ctx, '~'));
     }
     case 'skew': {
       const t = Math.tan(v('angle') * Math.PI / 180);
       const base = cell.w >= cell.h ? cell : { w: cell.h, h: cell.w, m: mul(cell.m, [0, 1, 1, 0, 0, 0]) };
       const m = mul(base.m, mul(translate(t > 0 ? -base.h * t : 0, 0), shear(t)));
-      return draw(node.kid, { w: base.w + base.h * Math.abs(t), h: base.h, m }, nested(ctx, '/'));
+      return draw(node.child, { w: base.w + base.h * Math.abs(t), h: base.h, m }, nested(ctx, '/'));
     }
     case 'subdivide': {
       if (!(node.depth >= 1)) throw new Error('subdivide needs a depth of at least 1');
@@ -334,7 +336,7 @@ function draw(node, cell, ctx) {
         const cc = { ...ctx, key: ctx.key + path, idx: { d }, seams: true };
         const tiny = short(c) * scaleOf(c.m) < ctx.minCell * 2;
         // each block is numbered `i` in drawing order, so `cycle` gives neighbouring blocks different values
-        if (d >= node.depth || tiny || (d >= (node.min ?? 1) && resolve(node.stop, cc, 'stop'))) return draw(node.leaf, c, { ...cc, idx: { d, i: leaf++ } });
+        if (d >= node.depth || tiny || (d >= (node.min ?? 1) && resolve(node.stop, cc, 'stop'))) return draw(node.child, c, { ...cc, idx: { d, i: leaf++ } });
         const r = resolve(node.ratio ?? .5, cc, 'ratio');
         return c.w >= c.h
           ? go(sub(c, 0, 0, c.w * r, c.h), d + 1, path + 'a') + go(sub(c, c.w * r, 0, c.w * (1 - r), c.h), d + 1, path + 'b') + bar(c, c.w * r - lw / 2, 0, lw, c.h)
@@ -342,7 +344,7 @@ function draw(node, cell, ctx) {
       };
       return go(cell, 0, '|');
     }
-    case 'strip': return draw(node.kid, cell, { ...ctx, strip: true });
+    case 'strip': return draw(node.child, cell, { ...ctx, strip: true });
     case 'ref': {
       const target = ctx.recipes[node.name];
       if (!target) throw new Error(`"${node.name}" is not a recipe`);
@@ -352,7 +354,7 @@ function draw(node, cell, ctx) {
       return draw(target, cell, { ...nested(ctx, '@'), depth });
     }
   }
-  throw new Error(`"${node.n}" is not a kind of pattern node`);
+  throw new Error(`"${node.type}" is not a kind of pattern node`);
 }
 
 /** the cells a lattice lays over a w×h region, as page-space boxes with their index (for tests and tools) */
@@ -364,8 +366,8 @@ export function cellsOf(opts, w, h) {
 /** does a pattern repeat along its region by itself? If not, a long strip tiles it in square cells. */
 export function flows(node) {
   if (!node || typeof node !== 'object') return false;
-  if (['repeat', 'skew', 'turn', 'subdivide', 'ref'].includes(node.n)) return true;
-  if (node.n === 'layers') return node.kids.some(flows);
+  if (['repeat', 'skew', 'turn', 'subdivide', 'ref'].includes(node.type)) return true;
+  if (node.type === 'layers') return node.children.some(flows);
   return false;
 }
 /**
@@ -375,7 +377,7 @@ export function flows(node) {
 export const fit = (pattern, w, h) => {
   const aspect = Math.max(w, h) / Math.min(w, h);
   if (!flows(pattern)) return aspect > 3 ? row({ size: 1, clip: true }, pattern) : pattern;   // each tile clipped to its square
-  return aspect > 5 ? { n: 'strip', kid: pattern } : pattern;
+  return aspect > 5 ? { type: 'strip', child: pattern } : pattern;
 };
 
 /**

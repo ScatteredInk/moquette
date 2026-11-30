@@ -32,7 +32,7 @@ out('label', {
     field: subdivide({ depth: 2, min: 1, ratio: once(range(.3, .7)), stop: chance(.25) }, ground(cycle('a', 'b', 'c', 'base'))),
     // stripes, for the block above the type
     grille: layers(ground('b'), row({ size: once(pick(.1, .14)) }, ground(cycle(null, 'a')))),
-    grooves: layers(ground('vinyl'), concentric({ from: 'cover', step: .018 }, shape('circle', { outline: .004, colour: 'groove' }))),
+    grooves: layers(ground('vinyl'), concentric({ from: 'cover', step: .018 }, shape('circle', { strokeWidth: .004, colour: 'groove' }))),
   },
   layouts: {
     // the pattern beside a label panel: stripes above, the title and artist below, ruled in ink; the panel sits left or right
@@ -41,10 +41,10 @@ out('label', {
         ['*', text({ field: 'title', font: 'anton', size: .2, lines: 4, valign: 'bottom', case: 'upper' })],
         [.3, text({ field: 'artist', font: 'anton', size: .3, lines: 2, leading: 1.05, valign: 'bottom', case: 'upper' })],
       ]);
-      const panel = split('y', [[.4, fill('secondary')], ['*', over(solid('paper'), box({ at: [.1, .08], size: [.8, .84] }, type))]], { rules: 6 });
+      const panel = split('y', [[.4, fill('secondary')], ['*', over(solid('paper'), box({ at: [.1, .08], size: [.8, .84] }, type))]], { rule: 6 });
       return {
-        right: split('x', [[.6, fill('primary')], ['*', panel]], { rules: 6 }),
-        left: split('x', [[.4, panel], ['*', fill('primary')]], { rules: 6 }),
+        right: split('x', [[.6, fill('primary')], ['*', panel]], { rule: 6 }),
+        left: split('x', [[.4, panel], ['*', fill('primary')]], { rule: 6 }),
       };
     })(),
     disc: over(
@@ -80,7 +80,7 @@ const ant = (() => {
 })();
 
 // two inks per book: every pattern is two constructions, one per ink, whose interference is the picture
-const rings = (at, step, colour) => concentric({ at, from: 'cover', step }, shape('circle', { outline: step * .38, colour }));
+const rings = (at, step, colour) => concentric({ at, from: 'cover', step }, shape('circle', { strokeWidth: step * .38, colour }));
 const stripes = (angle, size, colour) => turn(angle, row({ size }, ground(cycle(null, colour))));
 out('press', {
   accents: 1,
@@ -93,7 +93,7 @@ out('press', {
   rules: { minContrast: 1.3 },
   fonts: { gloock: 'fonts/Gloock-Regular.ttf' },
   userShapes: { ant },
-  patterns: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets', 'target'],
+  patterns: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets', 'target-cell'],
   roles: { primary: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets'] },
   recipes: {
     // two ring systems from different centres
@@ -104,16 +104,16 @@ out('press', {
     rays: layers(rays({ at: [once(range(.2, .8)), -.1], count: 140, colour: cycle('base', null) }), rays({ at: [once(pick(-.1, 1.1)), once(range(.6, 1.1))], count: 120, colour: cycle('a', null) })),
     // two sets of concentric squares, the second turned
     squares: layers(
-      concentric({ at: [.5, .4], from: 'cover', step: .03 }, shape('square', { outline: .012, colour: 'base' })),
-      concentric({ at: [once(range(.3, .7)), once(range(.5, .8))], from: 'cover', step: .034 }, shape('square', { outline: .013, rotate: once(pick(8, 12, 45)), colour: 'a' }))),
+      concentric({ at: [.5, .4], from: 'cover', step: .03 }, shape('square', { strokeWidth: .012, colour: 'base' })),
+      concentric({ at: [once(range(.3, .7)), once(range(.5, .8))], from: 'cover', step: .034 }, shape('square', { strokeWidth: .013, rotate: once(pick(8, 12, 45)), colour: 'a' }))),
     // rings in one ink over fine stripes in the other
     'ring-lines': layers(stripes(once(pick(0, 90, 45)), .016, 'a'), rings([once(range(.25, .75)), once(range(.3, .7))], .03, 'base')),
     // recursive targets in the first ink under a ring system in the second
-    targets: layers(ref('target', { depth: 4 }), rings([.5, .4], .028, 'a')),
-    target: repeat({ lattice: 'square', across: 2 }, layers(
+    targets: layers(ref('target-cell', { depth: 4 }), rings([.5, .4], .028, 'a')),
+    'target-cell': repeat({ lattice: 'square', across: 2 }, layers(
       ground('paper'),
-      concentric({ from: .48, step: .1, count: 5 }, shape('circle', { outline: .04, colour: 'base' })),
-      ref('target', { depth: 4, when: chance(.45) }))),
+      concentric({ from: .48, step: .1, count: 5 }, shape('circle', { strokeWidth: .04, colour: 'base' })),
+      ref('target-cell', { depth: 4, when: chance(.45) }))),
   },
   layouts: {
     // a paper disc on the pattern; the title centred in the disc at one size on every book, the author on a fixed line below
@@ -131,7 +131,7 @@ out('press', {
   sizes: { cover: [400, 600], spine: [70, 600] },
 });
 
-// a bouldering magazine: holds bolted to a wall, the title on a route tag, each post drawn in several formats from one look
+// a bouldering magazine: holds bolted to a wall, the title on a route tag, each post drawn in several formats from one design
 const social = (() => {
   const pebble = (r) => [['M', -.5 + r, -.5], ['L', .5 - r, -.5], ['A', r, 0, 1, .5, -.5 + r], ['L', .5, .5 - r], ['A', r, 0, 1, .5 - r, .5],
     ['L', -.5 + r, .5], ['A', r, 0, 1, -.5, .5 - r], ['L', -.5, -.5 + r], ['A', r, 0, 1, -.5 + r, -.5], ['Z']];
@@ -197,7 +197,7 @@ const social = (() => {
   };
 })();
 out('social', social);
-// tea cartons for a blender: one look per tea, drawn into every face and flap of a reverse tuck end carton.
+// tea cartons for a blender: one design per tea, drawn into every face and flap of a reverse tuck end carton.
 // Every pattern sits on a lattice with a 12 px cell. Every face edge is a multiple of four cells and every pattern repeats
 // every two or four cells, so a pattern runs on unbroken across the folds.
 const packaging = (() => {

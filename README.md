@@ -2,7 +2,7 @@
 
 One look. Endless patterns. For whatever you make.
 
-moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items: records, books, packaging, link cards, posts. A generator is built from a palette, fonts, and a selection of shapes, patterns and layouts. `compose` assigns each item a **look**: a record of colour and pattern choices. `draw` renders a look into a named layout at a given size, so the same item looks like itself as a sleeve, a cover, a carton or a 16-pixel favicon. The same look, layout and size produce the same SVG, byte for byte; this is tested in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit (see [Looks and determinism](https://scatteredink.github.io/moquette/guide/looks)).
+moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items: records, books, packaging, link cards, posts. You define your **look** once, as a generator: a palette, fonts, and a selection of shapes, patterns and layouts. `compose` gives each item a **design**: a record of colour and pattern choices. `draw` renders a design into a named layout at a given size, so the same item looks like itself as a sleeve, a cover, a carton or a 16-pixel favicon. The same design, layout and size produce the same SVG, byte for byte; this is tested in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit (see [Designs and determinism](https://scatteredink.github.io/moquette/guide/designs)).
 
 Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/moquette/) (source in `docs/`).
 
@@ -27,21 +27,21 @@ const gen = createGenerator({
   shapes: ['semi', 'quarter', 'diamond'],
   outlines: ['circle', 'hexagon'],
   layouts: {
-    poster: split('y', [[.62, over(fill('primary'), cutout({ size: .6, outline: 'ink', width: 8 }, fill('secondary')))], ['*', solid('base', { anchor: 'text' })]], { rules: 6 }),
-    edge: border({ t: 18, role: 'trim' }),
+    poster: split('y', [[.62, over(fill('primary'), cutout({ size: .6, stroke: 'ink', strokeWidth: 8 }, fill('secondary')))], ['*', solid('base', { anchor: 'text' })]], { rule: 6 }),
+    edge: border({ thickness: 18, role: 'trim' }),
     divider: fill('trim'),
   },
 });
 
-const looks = gen.compose([
+const designs = gen.compose([
   { seed: 'first-post' },
   { seed: 'second-post', pinned: { base: 'indigo', patterns: { primary: 'asanoha' } } },
 ]);
 
-const { svg, anchors } = gen.draw(looks[0], 'poster', 420, 594);   // anchors.text = { x, y, w, h }
+const { svg, anchors } = gen.draw(designs[0], 'poster', 420, 594);   // anchors.text = { x, y, w, h }
 ```
 
-`compose` processes items in order. Each look depends only on the items before it, so appending an item leaves existing looks unchanged. Patterns, shapes and layout alternatives are spread evenly over the sequence (`spread: false` turns this off). Pinned fields override generated ones.
+`compose` processes items in order. Each design depends only on the items before it, so appending an item leaves existing designs unchanged. Patterns, shapes and layout alternatives are spread evenly over the sequence (`spread: false` turns this off). Pinned fields override generated ones.
 
 Text is set in the user's own fonts and drawn as outlines:
 
@@ -51,10 +51,10 @@ import { loadFont, box, text } from 'moquette';
 
 const display = loadFont(await readFile('fonts/Anton-Regular.ttf'));
 // config: fonts: { display }, and in a layout: box({ at: [.5, .06], size: [.44, .3] }, text({ field: 'title', font: 'display', lines: 3 }))
-gen.draw(look, 'sleeve', 600, 600, { text: { title: 'Second Shift' } });
+gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Second Shift' } });
 ```
 
-A look is JSON-serialisable and redraws identically:
+A design is JSON-serialisable and redraws identically:
 
 ```yaml
 base: indigo
@@ -69,7 +69,7 @@ variant: 412093
 ```sh
 npx moquette init                                    # writes moquette.json
 npx moquette vocabulary moquette.json
-npx moquette compose moquette.json first-post second-post > looks.json
+npx moquette compose moquette.json first-post second-post > designs.json
 npx moquette draw moquette.json --seed first-post --layout card -o card.svg
 npx moquette render moquette.json --items posts.json -o covers/
 npx moquette gallery moquette.json -o gallery.html
@@ -95,25 +95,25 @@ Complete configs in `examples/`, each with its own palette, fonts and recipes:
 
 | term | definition |
 |---|---|
-| palette | `colours` (name → hex), optional `loud` (names) and `ink` (hex, used for rules and outlines). Looks refer to colours by name. |
+| palette | `colours` (name → hex), optional `loud` (names) and `ink` (hex, used for rules and outlines). Designs refer to colours by name. |
 | colour roles | `base`, accents `a`, `b`, `c` …, `contrast`, `ink`. Patterns refer to roles, never to colour names. |
 | shape | a closed path in the unit box `[-.5, .5]²`, made of lines and circular arcs (and curves, for type). Built in: `square`, `circle`, `triangle`, `half`, `quarter`, `semi`, `diamond`, `chevron`, `bar`, `band`, `arc`, `hexagon`, `arch`, `star(n,k)`, `polygon(n)`. Further shapes can be supplied as path commands. |
 | pattern | a tree of plain-object nodes that places shapes in a region: lattices (`row`, `square`, `rect`, `brick`, `hex`, `tri`) with symmetries (`cN`, `dN`), `concentric`, `rays`, `turn`, `skew`, `subdivide`, `ref`. Node settings accept values that vary by cell index or by seeded randomness. |
-| recipe | a named pattern. The catalogue is built in; `config.recipes` adds more. An open recipe has a shape slot that the generator's `shapes` fill, recorded in the look as e.g. `tiles(triangle)`. |
-| layout | a tree of plain-object nodes that divides a surface into regions: `split`, `fill`, `solid`, `over`, `edge`, `cutout`, `panels`, `border`, `anchor`, `box`, `text`. A cutout can show an image from `draw(…, { content })`, optionally in duotone from two of the look's colours. |
+| recipe | a named pattern. The catalogue is built in; `config.recipes` adds more. An open recipe has a shape slot that the generator's `shapes` fill, recorded in the design as e.g. `tiles(triangle)`. |
+| layout | a tree of plain-object nodes that divides a surface into regions: `split`, `fill`, `solid`, `over`, `edge`, `cutout`, `panels`, `border`, `anchor`, `box`, `text`. A cutout can show an image from `draw(…, { content })`, optionally in duotone from two of the design's colours. |
 | font | an object from `loadFont(bytes)`, given to the generator in `fonts`. The `text` node sets a field of `draw(…, { text })` in it, wrapped and fitted to its region. |
-| pattern role | a name used by `fill(role)` in layouts. The look maps each pattern role to a recipe, so every layout draws the same patterns. |
-| look | `base`, `accents`, `patterns` (role → recipe), `shapes` (cutout role → shape), `layouts` (layout → alternative, if any) and `variant`, an integer seeding all other numbers. |
+| pattern role | a name used by `fill(role)` in layouts. The design maps each pattern role to a recipe, so every layout draws the same patterns. |
+| design | `base`, `accents`, `patterns` (role → recipe), `shapes` (cutout role → shape), `layouts` (layout → alternative, if any) and `variant`, an integer seeding all other numbers. |
 
 ## Colour assignment
 
-- **Base:** `rules.rhythm` (default `[0,1,0,0,1,0,1,0]`, where 1 = loud) sets whether the base is loud or quiet. The base is drawn at random from the three unused colours of that kind furthest (RGB distance) from the previous look's base. Bases don't repeat until every colour of that kind has been used.
-- **Accents:** `accents` colours (default 3), each with WCAG contrast above `rules.minContrast` (default 1.5) against the base. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents` (default 2). Accents exclude the previous look's base and accents unless `rules.neighboursShare` is true.
+- **Base:** `rules.rhythm` (default `[0,1,0,0,1,0,1,0]`, where 1 = loud) sets whether the base is loud or quiet. The base is drawn at random from the three unused colours of that kind furthest (RGB distance) from the previous design's base. Bases don't repeat until every colour of that kind has been used.
+- **Accents:** `accents` colours (default 3), each with WCAG contrast above `rules.minContrast` (default 1.5) against the base. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents` (default 2). Accents exclude the previous design's base and accents unless `rules.neighboursShare` is true.
 - **Contrast:** the remaining palette colour furthest from the base and accents.
-- **Fixed colours:** `palette.fixed` names colours every look may use as roles (paper, vinyl) but that are never chosen as a base or accent.
+- **Fixed colours:** `palette.fixed` names colours every design may use as roles (paper, vinyl) but that are never chosen as a base or accent.
 - **Palette size:** the palette must contain at least `accents + 3` colours; `createGenerator` throws otherwise.
 
-`docs/design.md` specifies the full grammar.
+`docs/internals.md` specifies the full grammar.
 
 ## Development
 

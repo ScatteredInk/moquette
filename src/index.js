@@ -13,7 +13,7 @@ export { hash, rng, contrast } from './util.js';
 /** @typedef {import('./types.js').Generator} Generator */
 /** @typedef {import('./types.js').Palette} Palette */
 /** @typedef {import('./types.js').ColourRules} ColourRules */
-/** @typedef {import('./types.js').Look} Look */
+/** @typedef {import('./types.js').Design} Design */
 /** @typedef {import('./types.js').Item} Item */
 /** @typedef {import('./types.js').DrawOptions} DrawOptions */
 /** @typedef {import('./types.js').DrawResult} DrawResult */

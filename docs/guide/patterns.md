@@ -24,7 +24,7 @@ Because sizes are relative to the short side and repetition follows the long axi
 | node | draws |
 |---|---|
 | `ground(colour)` | fills the cell |
-| `shape(kind, { colour, at, size, rotate, mirror, stretch, outline })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its short side; `outline` draws a stroke of that width (a fraction of the short side) instead of a fill |
+| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its short side; `strokeWidth` draws the shape as an outline of that width (a fraction of the short side) in `stroke` (default: `colour`) instead of a fill |
 | `line(points, { colour, width, cap, dash, dashOffset })` | an open polyline. Points are relative to the cell's centre, in units of its short side. The width is never less than 1 px. `dash: [on, off, …]` dashes it, in the same units as `width`; `dashOffset` shifts the dashes along the line |
 | `layers(...nodes)` | the nodes in order, later ones on top |
 
@@ -46,7 +46,7 @@ Every setting accepts a constant or a value node:
 | `cycle(v1, v2, …)` | the values in turn, by the cell's index along the repetition (`i`) |
 | `cycleBy(index, v1, …)` | the same by another index: `'j'` (row), `'k'` (copy number), `'d'` (depth: `subdivide`'s, or the level of `ref` recursion), `'p'` (triangle parity), `'i+j'` (checkerboard parity) |
 | `pick(v1, v2, …)` | a seeded random choice per cell |
-| `range(lo, hi)` | a seeded random number in `[lo, hi)` per cell |
+| `range(min, max)` | a seeded random number in `[min, max)` per cell |
 | `chance(p)` | `true` with probability `p`, per cell |
 | `step(from, by, index)` | `from + by × index`, which grows without bound |
 | `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision |
@@ -106,7 +106,7 @@ Randomness is keyed by the value's position in the pattern and the cell's index,
 | `cN` | the child is drawn N times, rotated by 360°/N about the cell's centre (a triangle's centroid on `tri`) |
 | `dN` | as `cN`, plus a mirror image of each copy. The child is drawn in one wedge of the cell |
 
-`lattice` and `symmetry` accept values, so `lattice: once(pick('rect', 'brick'))` chooses one per look.
+`lattice` and `symmetry` accept values, so `lattice: once(pick('rect', 'brick'))` chooses one per design.
 
 Copies made by a symmetry share the cell's random values, so a symmetric cell stays symmetric. `group` names a wallpaper group as shorthand: `p4m` (square + d4), `p4` (square + c4), `p6m` (hex + d6), `p6` (hex + c6), `p3m1` (tri + d3), `p3` (tri + c3).
 
@@ -184,7 +184,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Recursion
 
-- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, leaf)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `leaf` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut. Inside `leaf`, `d` is the depth and `i` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
+- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut. Inside `child`, `d` is the depth and `i` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
 - `ref(name, { depth, else })` draws the named recipe in the current cell. A recipe that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, the index `d` is the level of recursion (1 for the first `ref`), so `cycleBy('d', …)` varies colours or sizes by level.
 
 <div class="example">
@@ -230,7 +230,7 @@ createGenerator({
 });
 ```
 
-- Using `'$shape'` makes the recipe open; looks record it as `kites(diamond)` and so on.
+- Using `'$shape'` makes the recipe open; designs record it as `kites(diamond)` and so on.
 - Recipes can use only the colour roles the generator defines: `base`, the accent roles, `contrast` and `ink`.
 - [Recipes](/reference/recipes) shows the source of every built-in recipe.
 

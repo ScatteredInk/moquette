@@ -6,7 +6,7 @@ import { INDIGO, GEOMETRIC, SIZES } from '../examples/alternatives/index.js';
 const GENERATORS = { indigo: INDIGO, geometric: GEOMETRIC };
 const run = (gen, name) => gen.compose(Array.from({ length: 12 }, (_, i) => ({ seed: `${name}-${i}` })));
 
-test('every layout draws every look in a composed run, and anchors fall inside the surface', () => {
+test('every layout draws every design in a composed run, and anchors fall inside the surface', () => {
   for (const [name, config] of Object.entries(GENERATORS)) {
     const gen = createGenerator(config);
     for (const L of run(gen, name)) for (const [layout, [w, h]] of Object.entries(SIZES)) {
@@ -22,9 +22,9 @@ test('every layout draws every look in a composed run, and anchors fall inside t
 test('layouts written as plain data draw identically to ones built in JS', () => {
   for (const [name, config] of Object.entries(GENERATORS)) {
     const js = createGenerator(config), data = createGenerator(JSON.parse(JSON.stringify(config)));
-    const looks = run(js, name);
-    assert.deepEqual(run(data, name), looks);
-    for (const L of looks.slice(0, 4)) for (const [layout, [w, h]] of Object.entries(SIZES)) {
+    const designs = run(js, name);
+    assert.deepEqual(run(data, name), designs);
+    for (const L of designs.slice(0, 4)) for (const [layout, [w, h]] of Object.entries(SIZES)) {
       assert.equal(data.draw(L, layout, w, h).svg, js.draw(L, layout, w, h).svg, `${name} ${layout}`);
     }
   }

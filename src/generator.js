@@ -1,5 +1,5 @@
 // A generator: the user's palette plus their chosen subset of shapes, patterns and layouts.
-// compose() turns a sequence of items into looks; draw() renders a look into any of the generator's layouts.
+// compose() turns a sequence of items into designs; draw() renders a design into any of the generator's layouts.
 
 import { hash, rng } from './util.js';
 import { colourScheme } from './colour.js';
@@ -15,15 +15,15 @@ const pickFrom = (R, list, avoid, counts) => {
   return pool[Math.floor(R() * pool.length)];
 };
 const tally = (counts, key, value) => { const m = counts.get(key) || counts.set(key, new Map()).get(key); m.set(value, (m.get(value) || 0) + 1); return m; };
-// SVG ids: an id given to draw must be a valid name; the default is built from the layout, the look and the size,
-// so one look drawn at two sizes on one page gets distinct ids
+// SVG ids: an id given to draw must be a valid name; the default is built from the layout, the design and the size,
+// so one design drawn at two sizes on one page gets distinct ids
 const ID = /^[A-Za-z_][\w.-]*$/;
-const idPrefix = (given, name, look, w, h) => {
+const idPrefix = (given, name, design, w, h) => {
   if (given !== undefined) {
     if (!ID.test(String(given))) throw new Error(`"${given}" can't be an SVG id: use letters, digits, _ . and -, starting with a letter or _`);
     return String(given);
   }
-  return `${String(name).replace(/[^\w.-]/g, '_').replace(/^(?![A-Za-z_])/, 'm')}${look.variant.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
+  return `${String(name).replace(/[^\w.-]/g, '_').replace(/^(?![A-Za-z_])/, 'm')}${design.variant.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
 };
 // an item: { seed, pinned }, or a bare string or number as its seed
 const PINNABLE = ['base', 'accents', 'patterns', 'shapes', 'layouts', 'variant', 'contrast'];
@@ -34,11 +34,28 @@ const asItem = (item, i) => {
   for (const k of Object.keys(item)) if (k !== 'seed' && k !== 'pinned') throw new Error(`item ${i} has "${k}"; an item has only seed and pinned`);
   if (item.pinned !== undefined) {
     if (!item.pinned || typeof item.pinned !== 'object') throw new Error(`item ${i}: pinned must be an object`);
-    for (const k of Object.keys(item.pinned)) if (!PINNABLE.includes(k)) throw new Error(`item ${i}: "${k}" can't be pinned; a look has ${PINNABLE.join(', ')}`);
+    for (const k of Object.keys(item.pinned)) if (!PINNABLE.includes(k)) throw new Error(`item ${i}: "${k}" can't be pinned; a design has ${PINNABLE.join(', ')}`);
   }
   return item;
 };
-const isLayout = (x) => x && typeof x === 'object' && typeof x.l === 'string';
+// Both spellings are accepted for every British/American pair; configs are normalised to the British spelling once,
+// when the generator is made. Keys: color → colour, ruleColor → ruleColour, colors → colours. Values: center → centre,
+// miter → mitre.
+const KEY_ALIASES = { color: 'colour', colors: 'colours', ruleColor: 'ruleColour' };
+const VALUE_ALIASES = { center: 'centre', miter: 'mitre' };
+export function britishSpelling(x) {
+  if (Array.isArray(x)) return x.map(britishSpelling);
+  if (typeof x === 'string') return VALUE_ALIASES[x] ?? x;
+  if (!x || typeof x !== 'object') return x;
+  const out = {};
+  for (const [k, v] of Object.entries(x)) {
+    const key = KEY_ALIASES[k] ?? k;
+    if (key !== k && Object.hasOwn(x, key)) throw new Error(`both "${k}" and "${key}" are given; use one`);
+    out[key] = britishSpelling(v);
+  }
+  return out;
+}
+const isLayout = (x) => x && typeof x === 'object' && typeof x.type === 'string';
 
 /**
  * Creates a generator from a palette and a selection of shapes, patterns and layouts.
@@ -47,6 +64,14 @@ const isLayout = (x) => x && typeof x === 'object' && typeof x.l === 'string';
  * @throws {Error} if the palette has fewer than accents + 3 colours, or the config names an unknown pattern, shape or layout
  */
 export function createGenerator(config) {
+  if (!config || typeof config !== 'object') throw new Error('createGenerator needs a config: { palette, layouts, … }');
+  config = { ...config, palette: britishSpelling(config.palette), layouts: britishSpelling(config.layouts), recipes: britishSpelling(config.recipes) };
+  for (const name of Object.keys(config.userShapes || {})) {
+    if (Object.hasOwn(SHAPES, name) || Object.hasOwn(RECIPE_SHAPES, name) || /^(star|polygon)\(/.test(name)) throw new Error(`userShapes: "${name}" is a built-in shape; give yours another name`);
+  }
+  for (const name of Object.keys(config.recipes || {})) {
+    if (Object.hasOwn(RECIPES, name)) throw new Error(`recipes: "${name}" is a built-in recipe; give yours another name`);
+  }
   const { palette, layouts, accents = 3, rules, spread = true } = config;
   const scheme = colourScheme(palette, accents, rules);
 
@@ -57,12 +82,13 @@ export function createGenerator(config) {
   for (const s of shapes) shapeCommands(s, allShapes);
   const outlines = config.outlines || shapes.filter((s) => !['bar', 'arc', 'band', 'lens'].includes(s));
   for (const s of outlines) shapeCommands(s, allShapes);
-  const patterns = config.patterns || Object.keys(recipes);
+  // by default every recipe, leaving out open ones when there are no shapes to fill them
+  const patterns = config.patterns || Object.keys(recipes).filter((p) => shapes.length || !isOpen(p, recipes));
   for (const p of patterns) {
-    if (!recipes[p]) throw new Error(`"${p}" is not a pattern`);
+    if (!Object.hasOwn(recipes, p)) throw new Error(`"${p}" is not a pattern`);
     if (isOpen(p, recipes) && !shapes.length) throw new Error(`"${p}" needs shapes to fill it: give the generator some shapes`);
   }
-  // every pattern a look can choose: fixed ones by name, open ones once per shape
+  // every pattern a design can choose: fixed ones by name, open ones once per shape
   const expand = (list) => list.flatMap((p) => (isOpen(p, recipes) ? shapes.map((s) => `${p}(${s})`) : [p]));
   const choices = expand(patterns);
   // a role can be limited to some of the patterns, e.g. a border's role to ones that read in a thin strip
@@ -85,21 +111,21 @@ export function createGenerator(config) {
   }
   const roles = { patterns: new Set(), shapes: new Set() };
   for (const l of Object.values(layouts)) for (const one of isLayout(l) ? [l] : Object.values(l)) rolesOf(one, roles);
-  if (roles.shapes.size && !outlines.length) throw new Error('a layout has a cutout shaped by the look: give the generator outlines (or shapes)');
+  if (roles.shapes.size && !outlines.length) throw new Error('a layout has a cutout shaped by the design: give the generator outlines (or shapes)');
 
   const checkPattern = (name) => recipe(name, recipes, shapes) && choices.includes(name)
     ? name : (() => { throw new Error(`"${name}" is not one of this generator's patterns`); })();
 
   /**
-   * Looks, composed oldest first: each depends only on the items before it, so a new item never changes an earlier look.
-   * Anything pinned wins, and a pinned look still counts as a neighbour.
+   * Designs, composed oldest first: each depends only on the items before it, so a new item never changes an earlier design.
+   * Anything pinned wins, and a pinned design still counts as a neighbour.
    * @param {import('./types.js').Item[]} items
-   * @returns {import('./types.js').Look[]}
+   * @returns {import('./types.js').Design[]}
    */
   function compose(items) {
     if (!Array.isArray(items)) throw new Error('compose takes an array of items, e.g. [{ seed: "first-post" }]');
     items = items.map(asItem);
-    // a pinned role must be one of this generator's (a look drawn later may carry extra roles; a pin can't add them)
+    // a pinned role must be one of this generator's (a design drawn later may carry extra roles; a pin can't add them)
     items.forEach(({ pinned = {} }, i) => {
       for (const role of Object.keys(pinned.patterns || {})) if (!roles.patterns.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's pattern roles: ${[...roles.patterns].sort().join(', ')}`);
       for (const role of Object.keys(pinned.shapes || {})) if (!roles.shapes.has(role)) throw new Error(`item ${i}: "${role}" is not one of this generator's shape roles${roles.shapes.size ? `: ${[...roles.shapes].sort().join(', ')}` : ' (it has none)'}`);
@@ -107,7 +133,7 @@ export function createGenerator(config) {
     const used = new Set(), out = [], counts = new Map(), seen = (key) => (spread ? counts.get(key) || counts.set(key, new Map()).get(key) : undefined);
     items.forEach(({ seed, pinned = {} }, n) => {
       // every choice draws from its own stream, keyed by the seed and what is being chosen, so adding a role, a shape role or
-      // a layout with alternatives to the config leaves every other choice of every look as it was
+      // a layout with alternatives to the config leaves every other choice of every design as it was
       const R = (key) => rng(hash(`${seed}\u0000${key}`)), prev = out[n - 1];
       const { base, accents: acc } = scheme.choose(R('base'), R('accents'), n, used, prev, pinned);
       used.add(base);
@@ -121,61 +147,61 @@ export function createGenerator(config) {
       for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R(`layout:${name}`), alts, undefined, seen(`l:${name}`));
       Object.assign(lay, pinned.layouts);
       const variant = pinned.variant ?? Math.floor(R('variant')() * 1e6);
-      const look = { base, accents: acc, patterns: pats, shapes: shp, variant };
-      if (Object.keys(lay).length) look.layouts = lay;
-      if (pinned.contrast) look.contrast = pinned.contrast;
-      check(look);
+      const design = { base, accents: acc, patterns: pats, shapes: shp, variant };
+      if (Object.keys(lay).length) design.layouts = lay;
+      if (pinned.contrast) design.contrast = pinned.contrast;
+      check(design);
       for (const [role, p] of Object.entries(pats)) tally(counts, `p:${role}`, p);
       for (const [role, p] of Object.entries(shp)) tally(counts, `s:${role}`, p);
       for (const [name, a] of Object.entries(lay)) tally(counts, `l:${name}`, a);
-      out.push(look);
+      out.push(design);
     });
     return out;
   }
 
   /**
-   * Refuse a look that names anything outside this generator.
-   * @param {import('./types.js').Look} look
-   * @returns {import('./types.js').Look}
+   * Refuse a design that names anything outside this generator.
+   * @param {import('./types.js').Design} design
+   * @returns {import('./types.js').Design}
    */
-  function check(look) {
-    if (!look || typeof look !== 'object') throw new Error('a look must be an object, as compose returns');
-    scheme.hex(look.base);
-    if (!Array.isArray(look.accents) || look.accents.length !== accents) throw new Error(`a look needs exactly ${accents} accents`);
-    look.accents.forEach(scheme.hex);
-    if (look.contrast) scheme.hex(look.contrast);
-    for (const role of roles.patterns) if (!look.patterns?.[role]) throw new Error(`the look has no pattern for "${role}"`);
-    for (const [role, name] of Object.entries(look.patterns)) {
+  function check(design) {
+    if (!design || typeof design !== 'object') throw new Error('a design must be an object, as compose returns');
+    scheme.hex(design.base);
+    if (!Array.isArray(design.accents) || design.accents.length !== accents) throw new Error(`a design needs exactly ${accents} accents`);
+    design.accents.forEach(scheme.hex);
+    if (design.contrast) scheme.hex(design.contrast);
+    for (const role of roles.patterns) if (!design.patterns?.[role]) throw new Error(`the design has no pattern for "${role}"`);
+    for (const [role, name] of Object.entries(design.patterns)) {
       checkPattern(name);
       if (roleChoices[role] && !roleChoices[role].includes(name)) throw new Error(`"${name}" isn't one of the patterns allowed for "${role}"`);
     }
-    for (const role of roles.shapes) if (!look.shapes?.[role]) throw new Error(`the look has no shape for "${role}"`);
-    for (const s of Object.values(look.shapes || {})) if (!outlines.includes(s)) throw new Error(`"${s}" is not one of this generator's outlines`);
-    for (const [name, alt] of Object.entries(look.layouts || {})) {
+    for (const role of roles.shapes) if (!design.shapes?.[role]) throw new Error(`the design has no shape for "${role}"`);
+    for (const s of Object.values(design.shapes || {})) if (!outlines.includes(s)) throw new Error(`"${s}" is not one of this generator's outlines`);
+    for (const [name, alt] of Object.entries(design.layouts || {})) {
       if (!alternatives[name] || !alternatives[name].includes(alt)) throw new Error(`"${alt}" is not an alternative of layout "${name}"`);
     }
-    if (!Number.isInteger(look.variant)) throw new Error('a look needs a whole-number variant');
-    return look;
+    if (!Number.isInteger(design.variant)) throw new Error('a design needs a whole-number variant');
+    return design;
   }
 
   /**
-   * Draw a look into one of the generator's layouts.
-   * @param {import('./types.js').Look} look
+   * Draw a design into one of the generator's layouts.
+   * @param {import('./types.js').Design} design
    * @param {string} name
    * @param {number} w
    * @param {number} h
    * @param {import('./types.js').DrawOptions} [opts]
    * @returns {import('./types.js').DrawResult}
    */
-  function draw(look, name, w, h, opts = {}) {
-    check(look);
+  function draw(design, name, w, h, opts = {}) {
+    check(design);
     const l = layouts[name];
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
-    const layout = isLayout(l) ? l : l[look.layouts?.[name] ?? Object.keys(l)[0]];
+    const layout = isLayout(l) ? l : l[design.layouts?.[name] ?? Object.keys(l)[0]];
     const { body, anchors } = renderLayout(layout, w, h, {
-      look, colours: scheme.roles(look), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
-      idPrefix: idPrefix(opts.id, name, look, w, h),
-      pattern: (role) => recipe(look.patterns[role], recipes, shapes),
+      design, colours: scheme.roles(design), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
+      idPrefix: idPrefix(opts.id, name, design, w, h),
+      pattern: (role) => recipe(design.patterns[role], recipes, shapes),
       paintOpts: { recipes, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {} },
     });
     if (opts.preserveAspectRatio && !/^(none|x(Min|Mid|Max)Y(Min|Mid|Max)( (meet|slice))?)$/.test(opts.preserveAspectRatio)) {

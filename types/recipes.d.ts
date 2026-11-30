@@ -1,5 +1,5 @@
 /**
- * Look a pattern up by the name a look stores: "dots", or "tiles(triangle)" for an open pattern.
+ * Design a pattern up by the name a design stores: "dots", or "tiles(triangle)" for an open pattern.
  * recipes: the generator's recipe set (built-in plus the user's); shapes: shape names allowed to fill a slot (optional).
  */
 export function recipe(name: any, recipes: {

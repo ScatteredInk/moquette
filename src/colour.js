@@ -1,13 +1,13 @@
 // Colour: how a generator uses the palette it is given. The palette is always the user's; this decides
-// which colour is the base, which are accents, how many loud colours a look may carry, and what neighbours may share.
+// which colour is the base, which are accents, how many loud colours a design may carry, and what neighbours may share.
 
 import { contrast, dist } from './util.js';
 
 export const DEFAULT_RULES = {
-  rhythm: [0, 1, 0, 0, 1, 0, 1, 0], // 1 = a loud base; roughly 3 in 8 looks
+  rhythm: [0, 1, 0, 0, 1, 0, 1, 0], // 1 = a loud base; roughly 3 in 8 designs
   maxLoudAccents: 2,                // on a quiet base; a loud base takes at most one loud accent
   minContrast: 1.5,                 // accents should stand off the base at least this much (WCAG ratio)
-  neighboursShare: false,           // may a look reuse its predecessor's colours as accents?
+  neighboursShare: false,           // may a design reuse its predecessor's colours as accents?
 };
 
 /** accent role names: a, b, c, … */
@@ -27,7 +27,7 @@ export function colourScheme(palette, accents = 3, rules = {}) {
   for (const n of palette.loud || []) hex(n);
   const ink = palette.ink || '#000000';
   if (!/^#[0-9a-f]{6}$/i.test(ink)) throw new Error('palette.ink must be a hex colour');
-  // fixed colours: roles of their own (vinyl black, paper white …), available to patterns and layouts but never given to a look
+  // fixed colours: roles of their own (vinyl black, paper white …), available to patterns and layouts but never given to a design
   const fixed = palette.fixed || {};
   const reserved = new Set(['base', 'contrast', 'ink', ...accentRoles(accents)]);
   for (const [role, hex] of Object.entries(fixed)) {
@@ -56,7 +56,7 @@ export function colourScheme(palette, accents = 3, rules = {}) {
 
   return {
     names, ink, hex, rules: r, accents,
-    /** choose base and accents for the n-th look, given what has been used and the look before */
+    /** choose base and accents for the n-th design, given what has been used and the design before */
     // Rb draws the base and Ra the accents: separate streams, so a pinned base doesn't shift the accents' draws
     choose(Rb, Ra, n, used, prev, pinned = {}) {
       let base = pinned.base;
@@ -70,17 +70,17 @@ export function colourScheme(palette, accents = 3, rules = {}) {
       } else hex(base);
       let acc;
       if (pinned.accents) {
-        if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents) throw new Error(`a look needs exactly ${accents} accents`);
+        if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents) throw new Error(`a design needs exactly ${accents} accents`);
         acc = pinned.accents.map((c) => (hex(c), c));
       } else acc = accentsFor(Ra, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : []);
       return { base, accents: acc };
     },
-    /** the role → hex map a look draws with */
-    roles(look) {
-      const out = { ...fixed, base: hex(look.base), ink };
-      accentRoles(accents).forEach((role, i) => { out[role] = hex(look.accents[i]); });
-      const contrastName = look.contrast ?? names.filter((c) => c !== look.base && !look.accents.includes(c))
-        .sort((x, y) => far(y, [look.base, ...look.accents]) - far(x, [look.base, ...look.accents]) || (x < y ? -1 : 1))[0];
+    /** the role → hex map a design draws with */
+    roles(design) {
+      const out = { ...fixed, base: hex(design.base), ink };
+      accentRoles(accents).forEach((role, i) => { out[role] = hex(design.accents[i]); });
+      const contrastName = design.contrast ?? names.filter((c) => c !== design.base && !design.accents.includes(c))
+        .sort((x, y) => far(y, [design.base, ...design.accents]) - far(x, [design.base, ...design.accents]) || (x < y ? -1 : 1))[0];
       out.contrast = hex(contrastName);
       return out;
     },

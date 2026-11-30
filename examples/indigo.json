@@ -18,98 +18,98 @@
   "patterns": ["seigaiha", "asanoha", "shippo", "scales", "dots", "quarters", "tiles", "nested"],
   "layouts": {
     "poster": {
-      "l": "split",
+      "type": "split",
       "axis": "y",
       "parts": [
         [
           0.62,
           {
-            "l": "over",
-            "kids": [
-              { "l": "fill", "role": "primary" },
+            "type": "over",
+            "children": [
+              { "type": "fill", "role": "primary" },
               {
-                "l": "cutout",
+                "type": "cutout",
                 "at": [0.5, 0.5],
                 "size": 0.62,
-                "outline": "ink",
-                "width": 8,
-                "kid": { "l": "fill", "role": "secondary" }
+                "stroke": "ink",
+                "strokeWidth": 8,
+                "child": { "type": "fill", "role": "secondary" }
               }
             ]
           }
         ],
-        ["*", { "l": "solid", "colour": "base", "anchor": "text" }]
+        ["*", { "type": "solid", "colour": "base", "anchor": "text" }]
       ],
-      "rules": 6
+      "rule": 6
     },
     "card-front": {
-      "l": "split",
+      "type": "split",
       "axis": "x",
       "parts": [
-        [0.36, { "l": "fill", "role": "primary" }],
+        [0.36, { "type": "fill", "role": "primary" }],
         [
           "*",
           {
-            "l": "split",
+            "type": "split",
             "axis": "y",
             "parts": [
-              ["*", { "l": "solid", "colour": "base", "anchor": "text" }],
-              [0.22, { "l": "fill", "role": "trim" }]
+              ["*", { "type": "solid", "colour": "base", "anchor": "text" }],
+              [0.22, { "type": "fill", "role": "trim" }]
             ],
-            "rules": 3
+            "rule": 3
           }
         ]
       ],
-      "rules": 3
+      "rule": 3
     },
     "card-back": {
-      "l": "panels",
+      "type": "panels",
       "roles": ["secondary", "primary", "trim"],
       "count": { "0": 3 },
       "jitter": 0.3,
-      "rules": 3
+      "rule": 3
     },
     "badge": {
-      "l": "over",
-      "kids": [
-        { "l": "cutout", "shape": "circle", "size": 1, "kid": { "l": "fill", "role": "trim" } },
+      "type": "over",
+      "children": [
+        { "type": "cutout", "shape": "circle", "size": 1, "child": { "type": "fill", "role": "trim" } },
         {
-          "l": "cutout",
+          "type": "cutout",
           "shape": "circle",
           "size": 0.74,
-          "outline": "ink",
-          "width": 6,
-          "kid": { "l": "fill", "role": "primary" }
+          "stroke": "ink",
+          "strokeWidth": 6,
+          "child": { "type": "fill", "role": "primary" }
         }
       ]
     },
     "banner": {
-      "l": "panels",
+      "type": "panels",
       "roles": ["primary", "secondary", "trim"],
       "count": { "0": 3, "900": 4, "1400": 5 },
       "jitter": 0.2,
-      "rules": 5
+      "rule": 5
     },
     "tile": {
-      "l": "over",
-      "kids": [
-        { "l": "fill", "role": "secondary" },
+      "type": "over",
+      "children": [
+        { "type": "fill", "role": "secondary" },
         {
-          "l": "cutout",
+          "type": "cutout",
           "at": [0.5, 0.5],
           "size": 0.7,
-          "outline": "contrast",
-          "width": 10,
-          "kid": { "l": "fill", "role": "primary" }
+          "stroke": "contrast",
+          "strokeWidth": 10,
+          "child": { "type": "fill", "role": "primary" }
         }
       ]
     },
     "favicon": {
-      "l": "over",
-      "kids": [{ "l": "solid", "colour": "base" }, { "l": "cutout", "size": 0.82, "colour": "a" }]
+      "type": "over",
+      "children": [{ "type": "solid", "colour": "base" }, { "type": "cutout", "size": 0.82, "colour": "a" }]
     },
-    "divider": { "l": "fill", "role": "trim" },
-    "page-edge": { "l": "border", "t": 24, "role": "trim" }
+    "divider": { "type": "fill", "role": "trim" },
+    "page-edge": { "type": "border", "thickness": 24, "role": "trim" }
   },
   "sizes": {
     "poster": [420, 594],

@@ -88,66 +88,66 @@
       ["Z"]
     ]
   },
-  "patterns": ["moire", "lines", "rays", "squares", "ring-lines", "targets", "target"],
+  "patterns": ["moire", "lines", "rays", "squares", "ring-lines", "targets", "target-cell"],
   "roles": { "primary": ["moire", "lines", "rays", "squares", "ring-lines", "targets"] },
   "recipes": {
     "moire": {
-      "n": "layers",
-      "kids": [
+      "type": "layers",
+      "children": [
         {
-          "n": "concentric",
+          "type": "concentric",
           "at": [0.5, 0.4],
           "from": "cover",
           "step": 0.026,
-          "kid": { "n": "shape", "kind": "circle", "outline": 0.00988, "colour": "base" }
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.00988, "colour": "base" }
         },
         {
-          "n": "concentric",
+          "type": "concentric",
           "at": [
             {
-              "$": "once",
-              "value": { "$": "pick", "values": [0.1, 0.9] }
+              "value": "once",
+              "of": { "value": "pick", "values": [0.1, 0.9] }
             },
-            { "$": "once", "value": { "$": "range", "lo": 0.75, "hi": 1 } }
+            { "value": "once", "of": { "value": "range", "min": 0.75, "max": 1 } }
           ],
           "from": "cover",
           "step": 0.03,
-          "kid": { "n": "shape", "kind": "circle", "outline": 0.0114, "colour": "a" }
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.0114, "colour": "a" }
         }
       ]
     },
     "lines": {
-      "n": "layers",
-      "kids": [
+      "type": "layers",
+      "children": [
         {
-          "n": "turn",
-          "angle": { "$": "once", "value": { "$": "range", "lo": -30, "hi": 30 }, "key": "la" },
-          "kid": {
-            "n": "repeat",
+          "type": "turn",
+          "angle": { "value": "once", "of": { "value": "range", "min": -30, "max": 30 }, "key": "la" },
+          "child": {
+            "type": "repeat",
             "lattice": "row",
             "size": 0.016,
-            "kid": {
-              "n": "ground",
-              "colour": { "$": "cycle", "by": "i", "values": [null, "base"] }
+            "child": {
+              "type": "ground",
+              "colour": { "value": "cycle", "index": "i", "values": [null, "base"] }
             }
           }
         },
         {
-          "n": "turn",
-          "angle": { "$": "once", "value": { "$": "range", "lo": -30, "hi": 30 }, "key": "la" },
-          "kid": {
-            "n": "turn",
+          "type": "turn",
+          "angle": { "value": "once", "of": { "value": "range", "min": -30, "max": 30 }, "key": "la" },
+          "child": {
+            "type": "turn",
             "angle": {
-              "$": "once",
-              "value": { "$": "pick", "values": [-8, -6, -4, 4, 6, 8] }
+              "value": "once",
+              "of": { "value": "pick", "values": [-8, -6, -4, 4, 6, 8] }
             },
-            "kid": {
-              "n": "repeat",
+            "child": {
+              "type": "repeat",
               "lattice": "row",
               "size": 0.016,
-              "kid": {
-                "n": "ground",
-                "colour": { "$": "cycle", "by": "i", "values": [null, "a"] }
+              "child": {
+                "type": "ground",
+                "colour": { "value": "cycle", "index": "i", "values": [null, "a"] }
               }
             }
           }
@@ -155,56 +155,56 @@
       ]
     },
     "rays": {
-      "n": "layers",
-      "kids": [
+      "type": "layers",
+      "children": [
         {
-          "n": "rays",
+          "type": "rays",
           "at": [
-            { "$": "once", "value": { "$": "range", "lo": 0.2, "hi": 0.8 } },
+            { "value": "once", "of": { "value": "range", "min": 0.2, "max": 0.8 } },
             -0.1
           ],
           "count": 140,
-          "colour": { "$": "cycle", "by": "i", "values": ["base", null] }
+          "colour": { "value": "cycle", "index": "i", "values": ["base", null] }
         },
         {
-          "n": "rays",
+          "type": "rays",
           "at": [
             {
-              "$": "once",
-              "value": { "$": "pick", "values": [-0.1, 1.1] }
+              "value": "once",
+              "of": { "value": "pick", "values": [-0.1, 1.1] }
             },
-            { "$": "once", "value": { "$": "range", "lo": 0.6, "hi": 1.1 } }
+            { "value": "once", "of": { "value": "range", "min": 0.6, "max": 1.1 } }
           ],
           "count": 120,
-          "colour": { "$": "cycle", "by": "i", "values": ["a", null] }
+          "colour": { "value": "cycle", "index": "i", "values": ["a", null] }
         }
       ]
     },
     "squares": {
-      "n": "layers",
-      "kids": [
+      "type": "layers",
+      "children": [
         {
-          "n": "concentric",
+          "type": "concentric",
           "at": [0.5, 0.4],
           "from": "cover",
           "step": 0.03,
-          "kid": { "n": "shape", "kind": "square", "outline": 0.012, "colour": "base" }
+          "child": { "type": "shape", "kind": "square", "strokeWidth": 0.012, "colour": "base" }
         },
         {
-          "n": "concentric",
+          "type": "concentric",
           "at": [
-            { "$": "once", "value": { "$": "range", "lo": 0.3, "hi": 0.7 } },
-            { "$": "once", "value": { "$": "range", "lo": 0.5, "hi": 0.8 } }
+            { "value": "once", "of": { "value": "range", "min": 0.3, "max": 0.7 } },
+            { "value": "once", "of": { "value": "range", "min": 0.5, "max": 0.8 } }
           ],
           "from": "cover",
           "step": 0.034,
-          "kid": {
-            "n": "shape",
+          "child": {
+            "type": "shape",
             "kind": "square",
-            "outline": 0.013,
+            "strokeWidth": 0.013,
             "rotate": {
-              "$": "once",
-              "value": { "$": "pick", "values": [8, 12, 45] }
+              "value": "once",
+              "of": { "value": "pick", "values": [8, 12, 45] }
             },
             "colour": "a"
           }
@@ -212,82 +212,87 @@
       ]
     },
     "ring-lines": {
-      "n": "layers",
-      "kids": [
+      "type": "layers",
+      "children": [
         {
-          "n": "turn",
+          "type": "turn",
           "angle": {
-            "$": "once",
-            "value": { "$": "pick", "values": [0, 90, 45] }
+            "value": "once",
+            "of": { "value": "pick", "values": [0, 90, 45] }
           },
-          "kid": {
-            "n": "repeat",
+          "child": {
+            "type": "repeat",
             "lattice": "row",
             "size": 0.016,
-            "kid": {
-              "n": "ground",
-              "colour": { "$": "cycle", "by": "i", "values": [null, "a"] }
+            "child": {
+              "type": "ground",
+              "colour": { "value": "cycle", "index": "i", "values": [null, "a"] }
             }
           }
         },
         {
-          "n": "concentric",
+          "type": "concentric",
           "at": [
-            { "$": "once", "value": { "$": "range", "lo": 0.25, "hi": 0.75 } },
-            { "$": "once", "value": { "$": "range", "lo": 0.3, "hi": 0.7 } }
+            { "value": "once", "of": { "value": "range", "min": 0.25, "max": 0.75 } },
+            { "value": "once", "of": { "value": "range", "min": 0.3, "max": 0.7 } }
           ],
           "from": "cover",
           "step": 0.03,
-          "kid": { "n": "shape", "kind": "circle", "outline": 0.0114, "colour": "base" }
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.0114, "colour": "base" }
         }
       ]
     },
     "targets": {
-      "n": "layers",
-      "kids": [
-        { "n": "ref", "name": "target", "depth": 4 },
+      "type": "layers",
+      "children": [
+        { "type": "ref", "name": "target-cell", "depth": 4 },
         {
-          "n": "concentric",
+          "type": "concentric",
           "at": [0.5, 0.4],
           "from": "cover",
           "step": 0.028,
-          "kid": { "n": "shape", "kind": "circle", "outline": 0.01064, "colour": "a" }
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.01064, "colour": "a" }
         }
       ]
     },
-    "target": {
-      "n": "repeat",
+    "target-cell": {
+      "type": "repeat",
       "lattice": "square",
       "across": 2,
-      "kid": {
-        "n": "layers",
-        "kids": [
-          { "n": "ground", "colour": "paper" },
+      "child": {
+        "type": "layers",
+        "children": [
+          { "type": "ground", "colour": "paper" },
           {
-            "n": "concentric",
+            "type": "concentric",
             "from": 0.48,
             "step": 0.1,
             "count": 5,
-            "kid": { "n": "shape", "kind": "circle", "outline": 0.04, "colour": "base" }
+            "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.04, "colour": "base" }
           },
-          { "n": "ref", "name": "target", "depth": 4, "when": { "$": "chance", "p": 0.45 } }
+          {
+            "type": "ref",
+            "name": "target-cell",
+            "depth": 4,
+            "when": { "value": "chance", "probability": 0.45 }
+          }
         ]
       }
     }
   },
   "layouts": {
     "cover": {
-      "l": "over",
-      "kids": [
-        { "l": "solid", "colour": "paper" },
-        { "l": "fill", "role": "primary" },
-        { "l": "cutout", "shape": "circle", "at": [0.5, 0.4], "size": 0.72, "colour": "paper" },
+      "type": "over",
+      "children": [
+        { "type": "solid", "colour": "paper" },
+        { "type": "fill", "role": "primary" },
+        { "type": "cutout", "shape": "circle", "at": [0.5, 0.4], "size": 0.72, "colour": "paper" },
         {
-          "l": "box",
+          "type": "box",
           "at": [0.19, 0.2833333333333333],
           "size": [0.62, 0.2],
-          "kid": {
-            "l": "text",
+          "child": {
+            "type": "text",
             "field": "title",
             "font": "gloock",
             "size": 0.225,
@@ -299,11 +304,11 @@
           }
         },
         {
-          "l": "box",
+          "type": "box",
           "at": [0.24, 0.5233333333333333],
           "size": [0.52, 0.04666666666666667],
-          "kid": {
-            "l": "text",
+          "child": {
+            "type": "text",
             "field": "author",
             "font": "gloock",
             "size": 0.62,
@@ -316,17 +321,17 @@
       ]
     },
     "spine": {
-      "l": "over",
-      "kids": [
-        { "l": "solid", "colour": "paper" },
+      "type": "over",
+      "children": [
+        { "type": "solid", "colour": "paper" },
         {
-          "l": "split",
+          "type": "split",
           "axis": "y",
           "parts": [
             [
               "*",
               {
-                "l": "text",
+                "type": "text",
                 "field": "title",
                 "font": "gloock",
                 "size": 0.36,
@@ -340,7 +345,7 @@
             [
               0.26,
               {
-                "l": "text",
+                "type": "text",
                 "field": "author",
                 "font": "gloock",
                 "size": 0.3,
@@ -352,7 +357,7 @@
                 "colour": "a"
               }
             ],
-            [0.13, { "l": "cutout", "shape": "ant", "size": 0.62, "colour": "base" }]
+            [0.13, { "type": "cutout", "shape": "ant", "size": 0.62, "colour": "base" }]
           ]
         }
       ]

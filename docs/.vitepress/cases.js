@@ -1,15 +1,15 @@
 // The use cases shown on the home page and the examples pages: the items, and how each set is drawn.
 import { loadExample, fluid, lib } from './render.js';
 
-// the four releases shown are pinned looks, chosen from a longer run of the series
-const look = (base, accents, primary, sleeve, variant) => ({ base, accents, patterns: { primary, secondary: 'grille', grooves: 'grooves' }, layouts: { sleeve }, variant });
+// the four releases shown are pinned designs, chosen from a longer run of the series
+const design = (base, accents, primary, sleeve, variant) => ({ base, accents, patterns: { primary, secondary: 'grille', grooves: 'grooves' }, layouts: { sleeve }, variant });
 export const RECORDS = [
-  ['Second Shift', 'Clarice Odom', look('pink', ['teal', 'brick', 'chocolate'], 'wave', 'right', 377890)],
-  ['Telephone Exchange', 'Bev Lowery & Co.', look('plum', ['sky', 'tan', 'burnt'], 'rainbow', 'right', 446444)],
-  ['For Auntie Lorna', 'Winston Abara Quintet', look('burnt', ['denim', 'chocolate', 'pink'], 'petals', 'right', 922094)],
-  ['Low Tide at Margate', 'Gerald Pike Trio', look('cream', ['forest', 'denim', 'pink'], 'arches', 'left', 844601)],
+  ['Second Shift', 'Clarice Odom', design('pink', ['teal', 'brick', 'chocolate'], 'wave', 'right', 377890)],
+  ['Telephone Exchange', 'Bev Lowery & Co.', design('plum', ['sky', 'tan', 'burnt'], 'rainbow', 'right', 446444)],
+  ['For Auntie Lorna', 'Winston Abara Quintet', design('burnt', ['denim', 'chocolate', 'pink'], 'petals', 'right', 922094)],
+  ['Low Tide at Margate', 'Gerald Pike Trio', design('cream', ['forest', 'denim', 'pink'], 'arches', 'left', 844601)],
 ];
-// the four books shown are pinned looks
+// the four books shown are pinned designs
 const book = (base, ink, primary, variant) => ({ base, accents: [ink], patterns: { primary }, variant });
 export const BOOKS = [
   ['Feedback', 'Edwin Saar', book('black', 'federal', 'rays', 650538)],
@@ -17,7 +17,7 @@ export const BOOKS = [
   ['How Ideas Spread', 'Mila Ferrante', book('burgundy', 'teal', 'targets', 396148)],
   ['Open Standards', 'Lena Moravec', book('federal', 'orange', 'moire', 348652)],
 ];
-// the four posts shown are pinned looks; three carry a photo (Unsplash), shown in duotone
+// the four posts shown are pinned designs; three carry a photo (Unsplash), shown in duotone
 const post = (base, accents, primary, variant) => ({ base, accents, patterns: { primary, photo: 'blank', mark: 'badge' }, variant });
 export const POSTS = [
   ['A night shift with the route setters', 'xpkVVBbVk9U', post('blue', ['tangerine', 'cyan', 'white'], 'route', 563004)],
@@ -25,9 +25,9 @@ export const POSTS = [
   ['What chalk actually does to your skin', 'ZHsG61qr5ak', post('violet', ['pink', 'lime', 'night'], 'volumes', 376057)],
   ['Should the grades go on the wall at all?', null, post('green', ['violet', 'stone', 'lime'], 'route', 78977)],
 ];
-// the four tea cartons shown are pinned looks; each tea's text fills the faces of its carton
+// the four tea cartons shown are pinned designs; each tea's text fills the faces of its carton
 const tea = (name, kind, origin, notes, [dose, temp, time], base, ink, primary, variant) => ({
-  look: { base, accents: [ink], patterns: { primary }, variant },
+  design: { base, accents: [ink], patterns: { primary }, variant },
   text: {
     brand: 'Ostra', weight: '100 g', name, kind, origin, notes, dose, temp, time,
     ingredients: `${kind} from ${origin}.`, maker: 'Ostra, Lund, Sweden',
@@ -47,51 +47,51 @@ const BASE = process.env.DOCS_BASE || '/moquette/';
 let n = 0;
 const id = (p) => `${p}${(n++).toString(36)}`;
 
-/** each record: its sleeve and its disc, drawn from one look */
+/** each record: its sleeve and its disc, drawn from one design */
 export function records() {
   const config = loadExample('label'), gen = lib.createGenerator(config);
-  return gen.compose(RECORDS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((look, i) => {
+  return gen.compose(RECORDS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((design, i) => {
     const text = { title: RECORDS[i][0], artist: RECORDS[i][1] };
-    return { title: text.title, look,
-      sleeve: fluid(gen.draw(look, 'sleeve', ...config.sizes.sleeve, { text, id: id('rs') }).svg),
-      disc: fluid(gen.draw(look, 'disc', ...config.sizes.disc, { text, id: id('rd') }).svg) };
+    return { title: text.title, design,
+      sleeve: fluid(gen.draw(design, 'sleeve', ...config.sizes.sleeve, { text, id: id('rs') }).svg),
+      disc: fluid(gen.draw(design, 'disc', ...config.sizes.disc, { text, id: id('rd') }).svg) };
   });
 }
 /** each book: its cover and its spine */
 export function books() {
   const config = loadExample('press'), gen = lib.createGenerator(config);
-  return gen.compose(BOOKS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((look, i) => {
+  return gen.compose(BOOKS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((design, i) => {
     const text = { title: BOOKS[i][0], author: BOOKS[i][1] };
-    return { title: text.title, look,
-      cover: fluid(gen.draw(look, 'cover', ...config.sizes.cover, { text, id: id('bc'), minCell: 6 }).svg),
-      spine: fluid(gen.draw(look, 'spine', ...config.sizes.spine, { text, id: id('bs'), minCell: 6 }).svg) };
+    return { title: text.title, design,
+      cover: fluid(gen.draw(design, 'cover', ...config.sizes.cover, { text, id: id('bc'), minCell: 6 }).svg),
+      spine: fluid(gen.draw(design, 'spine', ...config.sizes.spine, { text, id: id('bs'), minCell: 6 }).svg) };
   });
 }
-/** each post in the four formats a publisher needs, from one look; and the site's mark */
+/** each post in the four formats a publisher needs, from one design; and the site's mark */
 export const FORMATS = ['card', 'square', 'story', 'banner'];
 export function posts() {
   const config = loadExample('social'), gen = lib.createGenerator(config);
-  return gen.compose(POSTS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((look, i) => {
+  return gen.compose(POSTS.map(([title, , pinned]) => ({ seed: title, pinned }))).map((design, i) => {
     const [title, photo] = POSTS[i];
     const opts = { text: { title, site: SITE }, params: { photo: !!photo }, content: photo ? { photo: `${BASE}photos/${photo}.jpg` } : {} };
-    return { title, look, ...Object.fromEntries(FORMATS.map((f) => [f, fluid(gen.draw(look, f, ...config.sizes[f], { ...opts, id: id(`p${f[0]}`) }).svg)])) };
+    return { title, design, ...Object.fromEntries(FORMATS.map((f) => [f, fluid(gen.draw(design, f, ...config.sizes[f], { ...opts, id: id(`p${f[0]}`) }).svg)])) };
   });
 }
 /** the site's mark */
 export function mark() {
   const config = loadExample('social'), gen = lib.createGenerator(config);
-  const look = { base: 'blue', accents: ['pink', 'lime', 'night'], patterns: { primary: 'route', photo: 'blank', mark: 'badge' }, variant: 1 };
-  return fluid(gen.draw(look, 'mark', ...config.sizes.mark, { text: { initial: SITE[0] }, id: id('pm') }).svg);
+  const design = { base: 'blue', accents: ['pink', 'lime', 'night'], patterns: { primary: 'route', photo: 'blank', mark: 'badge' }, variant: 1 };
+  return fluid(gen.draw(design, 'mark', ...config.sizes.mark, { text: { initial: SITE[0] }, id: id('pm') }).svg);
 }
 
-/** each tea's carton: one SVG per face and flap, all drawn from the tea's look */
+/** each tea's carton: one SVG per face and flap, all drawn from the tea's design */
 export const FACES = ['front', 'back', 'sideL', 'sideR', 'lid', 'base', 'tuck', 'dust', 'glue'];
 export function packs() {
   const config = loadExample('packaging'), gen = lib.createGenerator(config);
-  return gen.compose(PACKS.map(({ text, look }) => ({ seed: text.name, pinned: look }))).map((look, i) => {
+  return gen.compose(PACKS.map(({ text, design }) => ({ seed: text.name, pinned: design }))).map((design, i) => {
     const { text } = PACKS[i];
-    const face = (f) => fluid(gen.draw(look, f, ...config.sizes[f], { text, id: id('k'), preserveAspectRatio: 'none' }).svg).replace('<svg ', '<svg aria-hidden="true" ');
-    return { title: text.name, label: `${text.name}, ${text.kind.toLowerCase()}`, look, html: carton(face) };
+    const face = (f) => fluid(gen.draw(design, f, ...config.sizes[f], { text, id: id('k'), preserveAspectRatio: 'none' }).svg).replace('<svg ', '<svg aria-hidden="true" ');
+    return { title: text.name, label: `${text.name}, ${text.kind.toLowerCase()}`, design, html: carton(face) };
   });
 }
 /**

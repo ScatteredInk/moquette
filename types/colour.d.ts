@@ -9,13 +9,13 @@ export function colourScheme(palette: any, accents?: number, rules?: {}): {
         neighboursShare: boolean;
     };
     accents: number;
-    /** choose base and accents for the n-th look, given what has been used and the look before */
+    /** choose base and accents for the n-th design, given what has been used and the design before */
     choose(Rb: any, Ra: any, n: any, used: any, prev: any, pinned?: {}): {
         base: any;
         accents: any;
     };
-    /** the role → hex map a look draws with */
-    roles(look: any): any;
+    /** the role → hex map a design draws with */
+    roles(design: any): any;
 };
 export namespace DEFAULT_RULES {
     let rhythm: number[];

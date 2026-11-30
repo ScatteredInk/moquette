@@ -4,11 +4,13 @@
  */
 export function resolve(v: any, ctx: any, name: any): any;
 export function cycle(...values: any[]): import("./types.js").ValueNode;
-export function cycleBy(by: "i" | "j" | "k" | "d" | "p" | "i+j", ...values: any[]): import("./types.js").ValueNode;
+export function cycleBy(index: "i" | "j" | "k" | "d" | "p" | "i+j", ...values: any[]): import("./types.js").ValueNode;
 export function pick(...values: any[]): import("./types.js").ValueNode;
-export function range(lo: number, hi: number): import("./types.js").ValueNode;
-export function step(from: number | import("./types.js").ValueNode, by: number, axis?: "i" | "j" | "k" | "d"): import("./types.js").ValueNode;
-export function chance(p: number): import("./types.js").ValueNode;
+export function range(min: number, max: number): import("./types.js").ValueNode;
+export function step(from: number | import("./types.js").ValueNode, increment: number, index?: "i" | "j" | "k" | "d" | "p" | "i+j"): import("./types.js").ValueNode;
+export function chance(probability: number): import("./types.js").ValueNode;
 export function once(value: any, key?: string): import("./types.js").ValueNode;
 export function shared(value: any, key: string): import("./types.js").ValueNode;
 export function param(name: string, otherwise?: any): import("./types.js").ValueNode;
+export const VALUE_KINDS: string[];
+export function isValue(v: any): boolean;

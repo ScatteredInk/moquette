@@ -12,9 +12,9 @@ import { main } from '../cli/main.js';
 const FONT = fileURLToPath(new URL('../examples/fonts/ArchivoBlack-Regular.ttf', import.meta.url));
 const font = loadFont(readFileSync(FONT));
 const palette = { colours: { cream: '#f4f1ea', navy: '#1d2a6b', red: '#d7261e', yellow: '#f5c518', teal: '#0fa3a3', black: '#161616' }, ink: '#161616' };
-const look = { base: 'navy', accents: ['cream', 'red', 'yellow'], patterns: {}, shapes: {}, variant: 1 };
+const design = { base: 'navy', accents: ['cream', 'red', 'yellow'], patterns: {}, shapes: {}, variant: 1 };
 const gen = (layout, fonts = { display: font }) => createGenerator({ palette, patterns: ['dots'], fonts, layouts: { x: layout } });
-const draw = (layout, t, w = 300, h = 300) => gen(layout).draw(look, 'x', w, h, { text: t }).svg;
+const draw = (layout, t, w = 300, h = 300) => gen(layout).draw(design, 'x', w, h, { text: t }).svg;
 // the x extent of the drawn text, from its path data
 const extent = (svg) => {
   const d = svg.match(/<path d="([^"]+)" fill="#f4f1ea"/)[1], xs = [], ys = [];
@@ -70,7 +70,7 @@ test('case, rotation and box placement', () => {
 test('missing text draws nothing; unknown fonts and paths are refused', () => {
   const layout = over(solid('base'), text({ field: 'title', size: .2, colour: 'a' }));
   assert.doesNotMatch(draw(layout, {}), /fill="#f4f1ea"/);
-  assert.throws(() => gen(over(solid('base'), text({ field: 't', font: 'serif' }))).draw(look, 'x', 100, 100, { text: { t: 'x' } }), /"serif" is not one of this generator's fonts: display/);
+  assert.throws(() => gen(over(solid('base'), text({ field: 't', font: 'serif' }))).draw(design, 'x', 100, 100, { text: { t: 'x' } }), /"serif" is not one of this generator's fonts: display/);
   assert.throws(() => gen(layout, { display: 'fonts/a.ttf' }), /is a file path: load it with loadFont/);
   assert.throws(() => gen(layout, { display: {} }), /must be a font loaded with loadFont/);
 });
@@ -80,7 +80,7 @@ test('the CLI loads fonts named by path in a config, relative to the config file
   writeFileSync(join(dir, 'gen.json'), JSON.stringify({ palette, patterns: ['dots'], fonts: { display: FONT }, layouts: { x: over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })) } }));
   let out = '', err = '';
   const io = { cwd: dir, stdin: Readable.from(['']), stdout: { write: (s) => { out += s; } }, stderr: { write: (s) => { err += s; } } };
-  const code = await main(['draw', 'gen.json', '--look', JSON.stringify(look), '--layout', 'x', '--size', '300x300', '--text', 'title=Heat Wave'], io);
+  const code = await main(['draw', 'gen.json', '--design', JSON.stringify(design), '--layout', 'x', '--size', '300x300', '--text', 'title=Heat Wave'], io);
   assert.equal(code, 0, err);
   assert.equal(out.trim(), draw(over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })), { title: 'Heat Wave' }));
 });

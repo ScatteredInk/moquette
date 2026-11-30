@@ -17,10 +17,10 @@ Usage: moquette <command> [options]
 Commands:
   init [file]                 write a starter generator config to edit (default moquette.json)
   vocabulary <config>         list the generator's colours, patterns, shapes, outlines, layouts and roles
-  compose <config> [seed…]    compose looks for items and print them as JSON
-  draw <config>               draw one look into one layout as SVG
+  compose <config> [seed…]    compose designs for items and print them as JSON
+  draw <config>               draw one design into one layout as SVG
   render <config>             draw every item into every layout, as files in a folder
-  gallery <config>            write an HTML page of looks across all the layouts
+  gallery <config>            write an HTML page of designs across all the layouts
 
 A config is a JSON file (or a JS module exporting one) with palette, patterns, shapes, outlines, layouts,
 and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" } (or { path, variation: { wght: 700 } } for a variable font).
@@ -36,14 +36,14 @@ Lists what the generator can use: colours, patterns, shapes, outlines, layouts a
   --json    print as JSON`,
   compose: `Usage: moquette compose <config> [seed…] [--items file.json | --items -]
 
-Composes looks, oldest first, and prints them as a JSON array. Items are seeds given as arguments, or a JSON file
+Composes designs, oldest first, and prints them as a JSON array. Items are seeds given as arguments, or a JSON file
 (or stdin with -) holding an array of seeds or of { "seed": …, "pinned": { … } }.`,
-  draw: `Usage: moquette draw <config> --layout <name> (--look <file|json|-> | --seed <seed>) [options]
+  draw: `Usage: moquette draw <config> --layout <name> (--design <file|json|-> | --seed <seed>) [options]
 
-Draws one look into one layout and prints the SVG (or writes it with -o).
+Draws one design into one layout and prints the SVG (or writes it with -o).
   --layout <name>        the layout to draw
-  --look <file|json|->   a look, as a file, inline JSON, or - for stdin
-  --seed <seed>          compose a look from this seed instead
+  --design <file|json|->   a design, as a file, inline JSON, or - for stdin
+  --seed <seed>          compose a design from this seed instead
   --size <WxH>           the surface size (default: the config's sizes for the layout)
   --content <role=url>   put an image in a cutout's role; repeatable
   --param <name=value>   a value for param() in the layout; repeatable
@@ -52,15 +52,15 @@ Draws one look into one layout and prints the SVG (or writes it with -o).
   -o, --out <file>       write to a file instead of stdout`,
   render: `Usage: moquette render <config> (--items <file|-> | seed…) -o <folder> [--layouts a,b]
 
-Composes the items, then writes <seed>-<layout>.svg for every item and layout, plus looks.json.
+Composes the items, then writes <seed>-<layout>.svg for every item and layout, plus designs.json.
   --items <file|->     items as in compose
   --layouts <a,b>      only these layouts (default: all with a size)
   -o, --out <folder>   where to write`,
   gallery: `Usage: moquette gallery <config> [--items <file|-> | seed…] [--count n] [-o page.html]
 
-Writes an HTML page with every look drawn into every layout that has a size, one row per look.
+Writes an HTML page with every design drawn into every layout that has a size, one row per design.
   --items <file|->   items as in compose (default: n generated seeds)
-  --count <n>        how many looks when no items are given (default 6)
+  --count <n>        how many designs when no items are given (default 6)
   -o, --out <file>   write to a file instead of stdout`,
 };
 
@@ -78,10 +78,10 @@ function starter() {
     shapes: ['triangle', 'quarter', 'circle'],
     outlines: ['circle', 'arch'],
     layouts: {
-      card: over(split('y', [[.4, fill('primary')], ['*', solid('base', { anchor: 'text' })]], { rules: 4 }),
-        cutout({ at: [.5, .4], size: .5, outline: 'ink', width: 6 }, fill('secondary'))),
-      banner: panels({ roles: ['primary', 'secondary', 'trim'], count: { 0: 3, 1000: 4 }, jitter: .2, rules: 5 }),
-      edge: border({ t: 18, role: 'trim' }),
+      card: over(split('y', [[.4, fill('primary')], ['*', solid('base', { anchor: 'text' })]], { rule: 4 }),
+        cutout({ at: [.5, .4], size: .5, stroke: 'ink', strokeWidth: 6 }, fill('secondary'))),
+      banner: panels({ roles: ['primary', 'secondary', 'trim'], count: { 0: 3, 1000: 4 }, jitter: .2, rule: 5 }),
+      edge: border({ thickness: 18, role: 'trim' }),
       divider: fill('trim'),
     },
     sizes: { card: [300, 420], banner: [1200, 300], edge: [420, 594], divider: [800, 18] },
@@ -175,22 +175,22 @@ const COMMANDS = {
   },
   async draw(args, io) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-      layout: { type: 'string' }, look: { type: 'string' }, seed: { type: 'string' }, size: { type: 'string' },
+      layout: { type: 'string' }, design: { type: 'string' }, seed: { type: 'string' }, size: { type: 'string' },
       content: { type: 'string', multiple: true }, param: { type: 'string', multiple: true }, text: { type: 'string', multiple: true }, id: { type: 'string' }, out: { type: 'string', short: 'o' },
     } });
     const config = await loadConfig(positionals[0], io), gen = createGenerator(config);
     if (!values.layout) throw new UsageError('give --layout');
-    if (!values.look === !values.seed) throw new UsageError('give either --look or --seed');
-    let look;
-    if (values.seed) [look] = gen.compose([{ seed: values.seed }]);
+    if (!values.design === !values.seed) throw new UsageError('give either --design or --seed');
+    let design;
+    if (values.seed) [design] = gen.compose([{ seed: values.seed }]);
     else {
-      const src = values.look.trim().startsWith('{') ? values.look : await readText(values.look, io);
-      look = parseJSON(src, 'the look');
-      if (Array.isArray(look)) throw new UsageError('--look takes one look; compose prints an array, so pick one');
+      const src = values.design.trim().startsWith('{') ? values.design : await readText(values.design, io);
+      design = parseJSON(src, 'the design');
+      if (Array.isArray(design)) throw new UsageError('--design takes one design; compose prints an array, so pick one');
     }
     const [w, h] = sizeOf(config, values.layout, values.size);
     const text = Object.fromEntries(Object.entries(pairs(values.text, '--text')).map(([k, t]) => [k, String(t)]));
-    const { svg } = gen.draw(look, values.layout, w, h, { id: values.id, content: pairs(values.content, '--content'), params: pairs(values.param, '--param'), text });
+    const { svg } = gen.draw(design, values.layout, w, h, { id: values.id, content: pairs(values.content, '--content'), params: pairs(values.param, '--param'), text });
     write(io, values.out, svg);
   },
   async render(args, io) {
@@ -202,18 +202,18 @@ const COMMANDS = {
     if (!items.length) throw new UsageError('give some seeds, or --items');
     const names = values.layouts ? values.layouts.split(',').map((s) => s.trim()) : Object.keys(config.sizes || {});
     if (!names.length) throw new UsageError('no layouts to draw: give --layouts, or sizes in the config');
-    const looks = gen.compose(items), dir = resolvePath(io.cwd, values.out);
+    const designs = gen.compose(items), dir = resolvePath(io.cwd, values.out);
     mkdirSync(dir, { recursive: true });
     let n = 0;
-    looks.forEach((look, i) => {
+    designs.forEach((design, i) => {
       for (const name of names) {
         const [w, h] = sizeOf(config, name);
-        writeFileSync(join(dir, `${fileSafe(items[i].seed)}-${name}.svg`), gen.draw(look, name, w, h).svg + '\n');
+        writeFileSync(join(dir, `${fileSafe(items[i].seed)}-${name}.svg`), gen.draw(design, name, w, h).svg + '\n');
         n++;
       }
     });
-    writeFileSync(join(dir, 'looks.json'), compact(looks) + '\n');
-    io.stdout.write(`wrote ${n} SVG files and looks.json to ${values.out}\n`);
+    writeFileSync(join(dir, 'designs.json'), compact(designs) + '\n');
+    io.stdout.write(`wrote ${n} SVG files and designs.json to ${values.out}\n`);
   },
   async gallery(args, io) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { items: { type: 'string' }, count: { type: 'string' }, out: { type: 'string', short: 'o' } } });

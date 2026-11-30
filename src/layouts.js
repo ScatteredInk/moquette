@@ -1,4 +1,4 @@
-// Layouts: how a surface is divided into regions. Each region is filled by a role (the look's pattern for it) or a colour.
+// Layouts: how a surface is divided into regions. Each region is filled by a role (the design's pattern for it) or a colour.
 // The library defines no surfaces of its own: spines, banners, cards and borders are all layouts a user writes.
 // Any node can carry `anchor: 'name'`, and draw() reports that region's box, e.g. where text can go.
 
@@ -18,129 +18,131 @@ const extent = (cmds) => {
 };
 
 /**
- * cut the region along x or y; parts are [size, kid], size a fraction (or value) of the length, '*' for the rest
+ * cut the region along x or y; parts are [size, child], size a fraction (or value) of the length, '*' for the rest;
+ * `{ rule, ruleColour }` draws a line of that width in px (`true` = 4) on each cut, in `ruleColour` (default `ink`)
  * @returns {import('./types.js').LayoutNode}
  */
-export const split = (axis, parts, opts = {}) => ({ l: 'split', axis, parts, ...opts });
+export const split = (axis, parts, opts = {}) => ({ type: 'split', axis, parts, ...opts });
 /**
- * fill the region with the look's pattern for a role; `{ strip: false }` turns off the strip rules for long thin regions
+ * fill the region with the design's pattern for a role; `{ strip: false }` turns off the strip rules for long thin regions
  * @returns {import('./types.js').LayoutNode}
  */
-export const fill = (role, opts = {}) => ({ l: 'fill', role, ...opts });
+export const fill = (role, opts = {}) => ({ type: 'fill', role, ...opts });
 /**
  * fill the region with a colour role
  * @returns {import('./types.js').LayoutNode}
  */
-export const solid = (colour, opts = {}) => ({ l: 'solid', colour, ...opts });
+export const solid = (colour, opts = {}) => ({ type: 'solid', colour, ...opts });
 /**
  * stack layout nodes over the same region
  * @returns {import('./types.js').LayoutNode}
  */
-export const over = (...kids) => ({ l: 'over', kids });
+export const over = (...children) => ({ type: 'over', children });
 /**
- * a stripe along one side: `{ side: 'left'|'right'|'top'|'bottom', size, colour, when }`
+ * a stripe along one side: `{ side: 'left'|'right'|'top'|'bottom', thickness, colour, when }`; `thickness` is a fraction of the region's width or height
  * @returns {import('./types.js').LayoutNode}
  */
-export const edge = (opts) => ({ l: 'edge', ...opts });
+export const edge = (opts) => ({ type: 'edge', ...opts });
 /**
- * a region outlined by a shape: `{ shape | shapeRole, at, size, outline, width, duotone }`, filled by a role's pattern or by content;
+ * a region outlined by a shape: `{ shape | shapeRole, at, size, stroke, strokeWidth, duotone }`, filled by a role's pattern or by content;
+ * `stroke` (a colour role) and `strokeWidth` (px) draw its edge;
  * `duotone: [dark, light]` (two colour roles) recolours content images from the dark colour to the light one;
  * one end may be a list of roles, of which the first standing off the other end is used
  * @returns {import('./types.js').LayoutNode}
  */
-export const cutout = (opts, kid) => ({ l: 'cutout', ...opts, kid });
+export const cutout = (opts, child) => ({ type: 'cutout', ...opts, child });
 /**
- * a run of panels across the long axis: `{ roles, count: { minWidth: n, … }, jitter, rules }`
+ * a run of panels across the long axis: `{ roles, count: { minWidth: n, … }, jitter, rule, ruleColour }`; `rule` in px (`true` = 6)
  * @returns {import('./types.js').LayoutNode}
  */
-export const panels = (opts) => ({ l: 'panels', ...opts });
+export const panels = (opts) => ({ type: 'panels', ...opts });
 /**
- * strips round all four sides: `{ t, role, join: 'mitre'|'butt'|'corner', corner }` — a larger border shows more of the same pattern
+ * strips round all four sides: `{ thickness, role, join: 'mitre'|'butt'|'corner', corner }`, `thickness` in px — a larger border shows more of the same pattern
  * @returns {import('./types.js').LayoutNode}
  */
-export const border = (opts) => ({ l: 'border', ...opts });
+export const border = (opts) => ({ type: 'border', ...opts });
 /**
  * an empty region that only reports its box
  * @returns {import('./types.js').LayoutNode}
  */
-export const anchor = (name) => ({ l: 'anchor', anchor: name });
+export const anchor = (name) => ({ type: 'anchor', anchor: name });
 /**
  * Text from `draw(…, { text: { [field]: '…' } })`, set in one of the generator's fonts and drawn as outlines:
  * `{ field, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour role), the text takes `colour` or `light`, whichever contrasts more with it
  * @returns {import('./types.js').LayoutNode}
  */
-export const text = (opts) => ({ l: 'text', ...opts });
+export const text = (opts) => ({ type: 'text', ...opts });
 /**
  * A child region placed within this one, as fractions of its box: `{ at: [x, y], size: [w, h] }` (top-left corner and size)
  * @returns {import('./types.js').LayoutNode}
  */
-export const box = (opts, kid) => ({ l: 'box', ...opts, kid });
+export const box = (opts, child) => ({ type: 'box', ...opts, child });
 
 const LAYOUT_NODES = ['split', 'fill', 'solid', 'over', 'edge', 'cutout', 'panels', 'border', 'anchor', 'text', 'box'];
 
-/** every role a layout fills with a pattern, and every shape role its cutouts take from the look */
+/** every role a layout fills with a pattern, and every shape role its cutouts take from the design */
 export function rolesOf(layout, out = { patterns: new Set(), shapes: new Set() }) {
   if (!layout || typeof layout !== 'object') return out;
-  if (layout.l === 'fill' || layout.l === 'border') out.patterns.add(layout.role);
-  if (layout.l === 'panels') for (const r of layout.roles) out.patterns.add(r);
-  if (layout.l === 'cutout') { if (layout.kid) rolesOf(layout.kid, out); if (!layout.shape) out.shapes.add(layout.shapeRole || 'window'); }
-  if (layout.l === 'box' && layout.kid) rolesOf(layout.kid, out);
-  for (const k of layout.kids || []) rolesOf(k, out);
+  if (layout.type === 'fill' || layout.type === 'border') out.patterns.add(layout.role);
+  if (layout.type === 'panels') for (const r of layout.roles) out.patterns.add(r);
+  if (layout.type === 'cutout') { if (layout.child) rolesOf(layout.child, out); if (!layout.shape) out.shapes.add(layout.shapeRole || 'window'); }
+  if (layout.type === 'box' && layout.child) rolesOf(layout.child, out);
+  for (const c of layout.children || []) rolesOf(c, out);
   for (const p of layout.parts || []) rolesOf(p[1], out);
   return out;
 }
 
 /**
- * Draw a layout. env: `{ look, colours, pattern(role) → pattern node, paintOpts, params, content, idPrefix }`
+ * Draw a layout. env: `{ design, colours, pattern(role) → pattern node, paintOpts, params, content, idPrefix }`
  * Returns `{ body, anchors }`.
  */
 export function renderLayout(layout, w, h, env) {
   let n = 0;
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
   const anchors = {};
-  const ctxFor = (path) => ({ seed: String(env.look.variant), key: path, pkey: path, idx: {}, params: env.params });
+  const ctxFor = (path) => ({ seed: String(env.design.variant), key: path, pkey: path, idx: {}, params: env.params });
   const colour = (role) => { const c = env.colours[role]; if (!c) throw new Error(`"${role}" is not a colour role here`); return c; };
   const rect = (x, y, w, h, c) => `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
   const fillRole = (role, x, y, w, h, path, node = {}) => paint(node.strip === false ? env.pattern(role) : fit(env.pattern(role), w, h), { w, h, m: translate(x, y) },
-    { ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${role}`, id: id() });
+    { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${role}`, id: id() });
 
   function go(node, x, y, w, h, path) {
-    if (!node || !LAYOUT_NODES.includes(node.l)) throw new Error(`"${node && node.l}" is not a kind of layout node`);
+    if (!node || !LAYOUT_NODES.includes(node.type)) throw new Error(`"${node && node.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(', ')}`);
     const ctx = ctxFor(path), v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
     if (node.when !== undefined && !v('when')) return '';
     if (node.anchor) anchors[node.anchor] = { x: round(x), y: round(y), w: round(w), h: round(h) };
-    switch (node.l) {
+    switch (node.type) {
       case 'anchor': return '';
       case 'box': {
         const at = node.at || [0, 0], size = node.size || [1, 1];
         const bx = x + resolve(at[0], ctx, 'x') * w, by = y + resolve(at[1], ctx, 'y') * h, bw = resolve(size[0], ctx, 'w') * w, bh = resolve(size[1], ctx, 'h') * h;
         if (node.anchor) anchors[node.anchor] = { x: round(bx), y: round(by), w: round(bw), h: round(bh) };
-        return node.kid ? go(node.kid, bx, by, bw, bh, `${path}/b`) : '';
+        return node.child ? go(node.child, bx, by, bw, bh, `${path}/b`) : '';
       }
       case 'text': return setText(node, x, y, w, h, v);
       case 'solid': return rect(x, y, w, h, colour(v('colour')));
       case 'fill': return fillRole(node.role, x, y, w, h, path, node);
-      case 'over': return node.kids.map((k, i) => go(k, x, y, w, h, `${path}+${i}`)).join('');
+      case 'over': return node.children.map((k, i) => go(k, x, y, w, h, `${path}+${i}`)).join('');
       case 'split': {
         const L = node.axis === 'y' ? h : w;
         const sizes = node.parts.map(([size], i) => (size === '*' ? null : resolve(size, ctx, `p${i}`) * L));
         const stars = sizes.filter((s) => s === null).length, rest = (L - sizes.reduce((a, s) => a + (s || 0), 0)) / (stars || 1);
         if (rest < -1e-6) throw new Error('split parts add up to more than the whole');
-        const rw = v('rules', 0), ruleW = rw === true ? 4 : rw || 0;
+        const rw = v('rule', 0), ruleW = rw === true ? 4 : rw || 0, ruleC = ruleW ? colour(v('ruleColour', 'ink')) : '';
         let s = '', p = 0;
         const cuts = [];
-        node.parts.forEach(([, kid], i) => {
+        node.parts.forEach(([, child], i) => {
           const len = sizes[i] ?? rest;
-          s += node.axis === 'y' ? go(kid, x, y + p, w, len, `${path}/${i}`) : go(kid, x + p, y, len, h, `${path}/${i}`);
+          s += node.axis === 'y' ? go(child, x, y + p, w, len, `${path}/${i}`) : go(child, x + p, y, len, h, `${path}/${i}`);
           p += len;
           if (i < node.parts.length - 1) cuts.push(p);
         });
-        if (ruleW) for (const c of cuts) s += node.axis === 'y' ? rect(x, y + c - ruleW / 2, w, ruleW, env.colours.ink) : rect(x + c - ruleW / 2, y, ruleW, h, env.colours.ink);
+        if (ruleW) for (const c of cuts) s += node.axis === 'y' ? rect(x, y + c - ruleW / 2, w, ruleW, ruleC) : rect(x + c - ruleW / 2, y, ruleW, h, ruleC);
         return s;
       }
       case 'edge': {
-        const side = v('side', 'left'), size = v('size', .1) * (side === 'left' || side === 'right' ? w : h), c = colour(v('colour', 'contrast'));
+        const side = v('side', 'left'), size = v('thickness', .1) * (side === 'left' || side === 'right' ? w : h), c = colour(v('colour', 'contrast'));
         if (side === 'left') return rect(x, y, size, h, c);
         if (side === 'right') return rect(x + w - size, y, size, h, c);
         if (side === 'top') return rect(x, y, w, size, c);
@@ -148,8 +150,8 @@ export function renderLayout(layout, w, h, env) {
         throw new Error(`"${side}" is not a side`);
       }
       case 'cutout': {
-        const kind = node.shape || env.look.shapes?.[node.shapeRole || 'window'];
-        if (!kind) throw new Error(`the look has no shape for "${node.shapeRole || 'window'}"`);
+        const kind = node.shape || env.design.shapes?.[node.shapeRole || 'window'];
+        if (!kind) throw new Error(`the design has no shape for "${node.shapeRole || 'window'}"`);
         const at = node.at || [.5, .5], d = v('size', .6) * Math.min(w, h);
         const cx = x + resolve(at[0], ctx, 'x') * w, cy = y + resolve(at[1], ctx, 'y') * h;
         const cmds = shapeCommands(kind, env.paintOpts.shapes);
@@ -158,7 +160,7 @@ export function renderLayout(layout, w, h, env) {
         const [bx0, by0, bx1, by1] = extent(cmds);
         const box = [cx + Math.min(-.6, bx0 - .1) * d, cy + Math.min(-.6, by0 - .1) * d, (Math.max(.6, bx1 + .1) - Math.min(-.6, bx0 - .1)) * d, (Math.max(.6, by1 + .1) - Math.min(-.6, by0 - .1)) * d];
         if (node.anchor) anchors[node.anchor] = { x: round(cx - d / 2), y: round(cy - d / 2), w: round(d), h: round(d) };
-        const role = node.kid && node.kid.role, content = role && env.content[role];
+        const role = node.child && node.child.role, content = role && env.content[role];
         let s;
         if (content) {
           const cid = id();
@@ -181,28 +183,28 @@ export function renderLayout(layout, w, h, env) {
           s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(content)}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"${use}/></g>`;
         } else if (role) {
           s = paint(fit(env.pattern(role), box[2], box[3]), { w: box[2], h: box[3], m: translate(box[0], box[1]) },
-            { ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${role}`, id: id(), clip: outline });
+            { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${role}`, id: id(), clip: outline });
         } else s = `<path d="${outline}" fill="${colour(v('colour', 'base'))}"/>`;
-        const width = v('width', 0);
-        if (node.outline && width) s += `<path d="${outline}" fill="none" stroke="${colour(node.outline)}" stroke-width="${round(width)}"/>`;
+        const strokeW = v('strokeWidth', 0);
+        if (node.stroke && strokeW) s += `<path d="${outline}" fill="none" stroke="${colour(v('stroke'))}" stroke-width="${round(strokeW)}"/>`;
         return s;
       }
       case 'panels': {
         const breaks = Object.entries(node.count || { 0: 3 }).map(([k, c]) => [Number(k), c]).sort((a, b) => a[0] - b[0]);
         const along = Math.max(w, h), alongX = w >= h, count = breaks.filter(([k]) => along >= k).pop()?.[1] ?? breaks[0][1];
-        const rw = v('rules', 0), jitter = v('jitter', 0), ruleW = rw === true ? 6 : rw || 0, cuts = [0];
-        for (let i = 1; i < count; i++) cuts.push(i / count + (resolve({ $: 'range', lo: -.5, hi: .5 }, ctxFor(`${path}#${i}`), 'jitter')) * jitter);
+        const rw = v('rule', 0), jitter = v('jitter', 0), ruleW = rw === true ? 6 : rw || 0, ruleC = ruleW ? colour(v('ruleColour', 'ink')) : '', cuts = [0];
+        for (let i = 1; i < count; i++) cuts.push(i / count + (resolve({ value: 'range', min: -.5, max: .5 }, ctxFor(`${path}#${i}`), 'jitter')) * jitter);
         cuts.push(1);
         let s = '';
         for (let i = 0; i < count; i++) {
           const a = cuts[i] * along, b = cuts[i + 1] * along, role = node.roles[i % node.roles.length];
           s += alongX ? fillRole(role, x + a, y, b - a, h, `${path}/${i}`) : fillRole(role, x, y + a, w, b - a, `${path}/${i}`);
-          if (i && ruleW) s += alongX ? rect(x + a - ruleW / 2, y, ruleW, h, env.colours.ink) : rect(x, y + a - ruleW / 2, w, ruleW, env.colours.ink);
+          if (i && ruleW) s += alongX ? rect(x + a - ruleW / 2, y, ruleW, h, ruleC) : rect(x, y + a - ruleW / 2, w, ruleW, ruleC);
         }
         return s;
       }
       case 'border': {
-        const t = v('t', 14), pattern = fit(env.pattern(node.role), 1000, t), join = v('join', node.corner !== undefined ? 'corner' : 'mitre');
+        const t = v('thickness', 14), pattern = fit(env.pattern(node.role), 1000, t), join = v('join', node.corner !== undefined ? 'corner' : 'mitre');
         // Each strip is drawn in its own coordinates: x along the strip from the corner it leaves (clockwise from the top-right),
         // y = 0 at the outer edge, so a larger border shows more of the same pattern. How the strips meet:
         //   mitre  — full-length strips cut at 45° where they meet, like a picture frame (the default)
@@ -214,14 +216,14 @@ export function renderLayout(layout, w, h, env) {
           : (() => { throw new Error(`"${join}" is not a border join; use mitre, butt or corner`); })();
         const outline = (L) => (join === 'mitre' ? [['M', 0, 0], ['L', L, 0], ['L', L - t, t], ['L', t, t], ['Z']] : [['M', 0, 0], ['L', L, 0], ['L', L, t], ['L', 0, t], ['Z']]);
         let s = strips.map(([L, m]) => paint(pattern, { w: L, h: t, m }, {
-          ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${node.role}`, id: id(), clip: pathData(outline(L), m),
+          ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${node.role}`, id: id(), clip: pathData(outline(L), m),
         })).join('');
         if (join === 'corner') {
           const corner = node.corner ?? 'ink';
           for (const [cx, cy] of [[x, y], [x + w - t, y], [x, y + h - t], [x + w - t, y + h - t]]) {
             if (typeof corner === 'string' && corner !== 'pattern') s += rect(cx, cy, t, t, colour(corner));
             else s += paint(corner === 'pattern' ? env.pattern(node.role) : corner, { w: t, h: t, m: translate(cx, cy) },
-              { ...env.paintOpts, colours: env.colours, seed: `${env.look.variant}/${node.role}`, id: id() });
+              { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${node.role}`, id: id() });
           }
         }
         return s;

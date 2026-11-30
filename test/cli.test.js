@@ -51,28 +51,28 @@ test('compose matches the library, from seeds, an items file or stdin', async ()
   assert.deepEqual(JSON.parse((await cli(['compose', EXAMPLE, '--items', '-'], { stdin: items })).out), expected);
 });
 
-test('draw gives exactly the library\'s SVG, from a look or a seed', async () => {
-  const [look] = gen.compose([{ seed: 'post-1' }]);
-  const expected = gen.draw(look, 'poster', 420, 594).svg;
+test('draw gives exactly the library\'s SVG, from a design or a seed', async () => {
+  const [design] = gen.compose([{ seed: 'post-1' }]);
+  const expected = gen.draw(design, 'poster', 420, 594).svg;
   assert.equal((await cli(['draw', EXAMPLE, '--seed', 'post-1', '--layout', 'poster'])).out.trim(), expected);
-  assert.equal((await cli(['draw', EXAMPLE, '--look', JSON.stringify(look), '--layout', 'poster'])).out.trim(), expected);
-  assert.equal((await cli(['draw', EXAMPLE, '--look', '-', '--layout', 'poster'], { stdin: JSON.stringify(look) })).out.trim(), expected);
+  assert.equal((await cli(['draw', EXAMPLE, '--design', JSON.stringify(design), '--layout', 'poster'])).out.trim(), expected);
+  assert.equal((await cli(['draw', EXAMPLE, '--design', '-', '--layout', 'poster'], { stdin: JSON.stringify(design) })).out.trim(), expected);
   const sized = await cli(['draw', EXAMPLE, '--seed', 'post-1', '--layout', 'tile', '--size', '100x100', '--id', 'x', '-o', 'tile.svg']);
-  assert.equal(readFileSync(join(sized.cwd, 'tile.svg'), 'utf8'), gen.draw(look, 'tile', 100, 100, { id: 'x' }).svg);
+  assert.equal(readFileSync(join(sized.cwd, 'tile.svg'), 'utf8'), gen.draw(design, 'tile', 100, 100, { id: 'x' }).svg);
   const withImage = await cli(['draw', EXAMPLE, '--seed', 'post-1', '--layout', 'tile', '--content', 'primary=/photo.jpg']);
   assert.match(withImage.out, /<image href="\/photo\.jpg"/);
 });
 
-test('render writes every item in every layout, plus the looks', async () => {
+test('render writes every item in every layout, plus the designs', async () => {
   const r = await cli(['render', EXAMPLE, 'one', 'two', '--layouts', 'poster,divider', '-o', 'out']);
   assert.equal(r.code, 0);
   const files = readdirSync(join(r.cwd, 'out')).sort();
-  assert.deepEqual(files, ['looks.json', 'one-divider.svg', 'one-poster.svg', 'two-divider.svg', 'two-poster.svg']);
-  const looks = JSON.parse(readFileSync(join(r.cwd, 'out', 'looks.json'), 'utf8'));
-  assert.equal(readFileSync(join(r.cwd, 'out', 'two-poster.svg'), 'utf8').trim(), gen.draw(looks[1], 'poster', 420, 594).svg);
+  assert.deepEqual(files, ['designs.json', 'one-divider.svg', 'one-poster.svg', 'two-divider.svg', 'two-poster.svg']);
+  const designs = JSON.parse(readFileSync(join(r.cwd, 'out', 'designs.json'), 'utf8'));
+  assert.equal(readFileSync(join(r.cwd, 'out', 'two-poster.svg'), 'utf8').trim(), gen.draw(designs[1], 'poster', 420, 594).svg);
 });
 
-test('gallery writes a page with every look in every sized layout', async () => {
+test('gallery writes a page with every design in every sized layout', async () => {
   const g = await cli(['gallery', EXAMPLE, '--count', '3', '-o', 'page.html']);
   const html = readFileSync(join(g.cwd, 'page.html'), 'utf8');
   assert.equal((html.match(/<section>/g) || []).length, 3);
@@ -89,9 +89,9 @@ test('a JS config gives the same output as its JSON', async () => {
 test('mistakes give a readable message and exit code 1', async () => {
   const cases = [
     [['draw', EXAMPLE, '--seed', 's', '--layout', 'nope'], /"nope" is not one of this config's layouts/],
-    [['draw', EXAMPLE, '--layout', 'poster'], /give either --look or --seed/],
+    [['draw', EXAMPLE, '--layout', 'poster'], /give either --design or --seed/],
     [['draw', EXAMPLE, '--seed', 's', '--layout', 'poster', '--size', 'big'], /--size must look like 300x420/],
-    [['draw', EXAMPLE, '--look', '{"base":"teel"}', '--layout', 'poster'], /"teel" is not a colour/],
+    [['draw', EXAMPLE, '--design', '{"base":"teel"}', '--layout', 'poster'], /"teel" is not a colour/],
     [['compose', 'missing.json', 'a'], /no config at missing.json/],
     [['compose', EXAMPLE], /give some seeds, or --items/],
     [['draw', EXAMPLE, '--bogus'], /Unknown option '--bogus'/],

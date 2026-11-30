@@ -1,25 +1,25 @@
-# Composer design
+# Internals
 
 Agreed and built 2026-11-29. A scratchpad sketch proved the grammar against the acceptance targets first; what changed while building is recorded at the end.
 
 ## What it is for
 
-The library draws **one consistent style across many layouts**. A **look** is a style identity: colours plus patterns. A **layout** is one way of dividing a surface. Drawing the same look into any layout, at any size, gives output that is clearly the same thing.
+The library draws **one consistent style across many layouts**. A **design** is a style identity: colours plus patterns. A **layout** is one way of dividing a surface. Drawing the same design into any layout, at any size, gives output that is clearly the same thing.
 
 The library defines no surfaces or region names of its own. Book spines, cover faces, banners, borders and dividers are all layouts a user writes or chooses.
 
 ## The model
 
 - **Generator** = a palette + a chosen subset of shapes, patterns and layouts + colour rules.
-- **Look** = colour choices, a pattern for each **role**, and a `variant` number. Every other number comes from the variant, so the look alone redraws any layout.
-- **Role** = a name the user picks, such as `primary` or `trim`. Layouts fill regions by role, and the look says which pattern plays each role. The generator's roles are the union of the roles its layouts use.
+- **Design** = colour choices, a pattern for each **role**, and a `variant` number. Every other number comes from the variant, so the design alone redraws any layout.
+- **Role** = a name the user picks, such as `primary` or `trim`. Layouts fill regions by role, and the design says which pattern plays each role. The generator's roles are the union of the roles its layouts use.
 
 ```
-palette ──┐                               ┌─ draw(look, 'spine',  60, 300)
-shapes ───┤                               ├─ draw(look, 'banner', 1200, 300)
-patterns ─┼─ createGenerator(...) ─ look ─┼─ draw(look, 'border', 400, 300, { t: 14 })
+palette ──┐                               ┌─ draw(design, 'spine',  60, 300)
+shapes ───┤                               ├─ draw(design, 'banner', 1200, 300)
+patterns ─┼─ createGenerator(...) ─ design ─┼─ draw(design, 'border', 400, 300)
 layouts ──┤          │                    └─ … any layout the generator has
-rules ────┘    compose(items) → looks
+rules ────┘    compose(items) → designs
 ```
 
 `draw` returns the SVG plus any **anchors** the layout names, such as the box text can go in.
@@ -42,11 +42,15 @@ Each shape is a closed path in the unit box `[-.5, .5]²`, made of lines and cir
 
 **Lines**: `line(points, { width })` is a band of fixed width along an open path. Its ends are cut square at cell edges, so lines placed on a lattice join up across cells (strapwork, Truchet bands). Lines that weave over and under each other are out of scope for now.
 
-**Outlines**: any shape can be drawn as an outline instead of a fill (`outline: width`). Overlapping outlined circles give shippō, for example.
+**Outlines**: any shape can be drawn as an outline instead of a fill (`strokeWidth: width`). Overlapping outlined circles give shippō, for example.
 
 Shapes are used in two ways:
 - **Inside patterns**, where the shape node takes `at`, `size`, `rotate`, `mirror`, `stretch` and `colour`. Each of these can be a varying value (see below).
 - **As outlines of layout regions**: a cutout is shaped by a shape.
+
+## Data format
+
+Patterns, layouts and values are plain objects, so a config can be written as JSON. A pattern or layout node names its kind in `type` and holds its contents in `child`, `children` or (for `split`) `parts`: `{ type: 'repeat', lattice: 'hex', across: 3, child: { type: 'shape', kind: 'circle', colour: 'a' } }`. A value names its kind in `value`: `{ value: 'range', min: .2, max: .8 }`. The constructors (`repeat`, `shape`, `range` …) build these objects.
 
 ## Patterns
 
@@ -99,7 +103,7 @@ Checker, dots, Truchet, scales and the radial ring are all `repeat` with particu
 **Draw order**: cells are drawn in lattice order: rows top to bottom, then left to right along each row. Overlap is therefore predictable; in seigaiha, for example, each row of waves sits over the row above.
 
 **Recursion**:
-- `subdivide({ ratio, axis, depth, stop }, leaf)` splits a cell in two and recurses into each half. By default the axis alternates between along and across. `stop` is a value, usually `chance(p)`, deciding whether a cell splits further, and the leaf node fills the cells that end up undivided. Mondrian-style blocks come from this.
+- `subdivide({ ratio, axis, depth, stop }, child)` splits a cell in two and recurses into each half. By default the axis alternates between along and across. `stop` is a value, usually `chance(p)`, deciding whether a cell splits further, and `child` fills the cells that end up undivided. Mondrian-style blocks come from this.
 - More generally, a named recipe can refer to itself with `ref(name)` inside any repetition, which gives Sierpiński-like patterns. `depth` is required; recursion stops there whatever `stop` says.
 
 Substitution tilings whose cells aren't rectangles (Penrose) are out of scope for now.
@@ -116,9 +120,9 @@ Stripes are a `row` inside a `turn` or a `skew`.
 |---|---|---|
 | `cycle(…)` / `cycleBy('j' \| 'k' \| 'i+j', …)` | values in turn by index | alternation and parity, e.g. a checkerboard |
 | `step(from, by)` | a linear change by index | progression: sizes that grow, rotation that turns |
-| `pick(…)` / `range(lo, hi)` / `chance(p)` | a seeded random choice per cell | controlled randomness |
+| `pick(…)` / `range(min, max)` / `chance(probability)` | a seeded random choice per cell | controlled randomness |
 | `once(v, key?)` | the value decided once per pattern rather than per cell; a key shares it between nodes | |
-| `param(name)` | a value supplied by the layout or look | |
+| `param(name)` | a value supplied by the layout or design | |
 
 **Orientation and units**: these are what keep a pattern consistent across layouts.
 - **Along and across, not x and y.** `row` and `skew` run along the cell's long axis. A lattice's `across` counts cells over the short side.
@@ -130,7 +134,7 @@ Stripes are a `row` inside a `turn` or a `skew`.
 
 So one pattern fills a square, a tall panel, a wide band or a 16-unit border strip and stays recognisably the same. There are no separate strip versions of patterns; a test draws every recipe as a square, a tall panel, a strip and a banner.
 
-**Open patterns** have a shape slot that the generator's shape set fills. The look records the pattern with its shape filled in, for example `tiles(triangle)`. The same pattern therefore looks different in a generator whose shapes differ, which is where most of each generator's uniqueness comes from.
+**Open patterns** have a shape slot that the generator's shape set fills. The design records the pattern with its shape filled in, for example `tiles(triangle)`. The same pattern therefore designs different in a generator whose shapes differ, which is where most of each generator's uniqueness comes from.
 
 **Recipes** are named patterns. The library ships a starter set:
 - `bands`, `disc`, `target`, `zigzag`, `checker`, `sunrise`, `stripes`, `quarters`, `dots` and `split`;
@@ -153,21 +157,21 @@ A layout divides a surface into regions. Each region is filled by a role (`fill(
 
 | node | what it does |
 |---|---|
-| `split(axis, [[size, kid], …, ['*', kid]], {rules})` | cut the surface; `rules` draws ink lines on the cuts |
+| `split(axis, [[size, child], …, ['*', child]], {rule, ruleColour})` | cut the surface; `rule` draws lines on the cuts |
 | `fill(role)` / `solid(colour)` / `over(...)` | fill a region with a role's pattern or a colour, or stack layout nodes |
 | `edge({side, size, colour})` | a stripe along one side |
-| `cutout({shape \| shapeRole, at, size, outline, width}, kid)` | a region outlined by a shape, filled by a role's pattern (or, with no kid, a colour). Content passed in for that role, such as an image, replaces the pattern |
-| `panels({roles, count: {minWidth: n}, jitter, rules})` | a run of panels along the long axis; the count depends on length |
-| `border({t, role, join})` | strips round all four sides. They meet mitred at 45° by default, or butted, or at corner squares (a colour, or a cell of the strip's pattern). Each strip starts from a corner, so a larger border shows more of the same pattern |
+| `cutout({shape \| shapeRole, at, size, stroke, strokeWidth}, child)` | a region outlined by a shape, filled by a role's pattern (or, with no child, a colour). Content passed in for that role, such as an image, replaces the pattern |
+| `panels({roles, count: {minWidth: n}, jitter, rule, ruleColour})` | a run of panels along the long axis; the count depends on length |
+| `border({thickness, role, join})` | strips round all four sides. They meet mitred at 45° by default, or butted, or at corner squares (a colour, or a cell of the strip's pattern). Each strip starts from a corner, so a larger border shows more of the same pattern |
 | `anchor(name)` | an empty region that only reports its box |
 
 Any layout node can carry `anchor: 'name'`; `draw` returns that region's box (a cutout reports its outline's box), e.g. where text can go.
 
-A generator's layout can also be a set of named alternatives (`card: { tall: …, wide: … }`); the look records which it uses (`layouts: { card: 'wide' }`).
+A generator's layout can also be a set of named alternatives (`card: { tall: …, wide: … }`); the design records which it uses (`layouts: { card: 'wide' }`).
 
-Layout settings take the same values as patterns: `range`, `pick`, `param` and so on. They draw from the look's variant, so a look always gets the same proportions in the same layout.
+Layout settings take the same values as patterns: `range`, `pick`, `param` and so on. They draw from the design's variant, so a design always gets the same proportions in the same layout.
 
-The cutout's shape is either fixed in the layout or a role-like choice in the look (`shapes: { window: 'arch' }`), so a look can carry its outline across every layout that has a cutout.
+The cutout's shape is either fixed in the layout or a role-like choice in the design (`shapes: { window: 'arch' }`), so a design can carry its outline across every layout that has a cutout.
 
 ## Colour
 
@@ -178,7 +182,7 @@ Patterns never name colours. They use roles:
 - `ink`: rules and outlines;
 - `null`: draw nothing.
 
-The look maps these roles to palette names.
+The design maps these roles to palette names.
 
 **Palette size**: a generator needs at least `accents + 3` colours: base, the accents, contrast, and one spare, so that neighbours can differ. With 3 accents that is 6. `createGenerator` refuses a smaller palette and says how many colours it needs.
 
@@ -188,9 +192,9 @@ Colour **rules** are generator config:
 rules: { rhythm: [0,1,0,0,1,0,1,0], maxLoudAccents: 2, minContrast: 1.5, neighboursShare: false }
 ```
 
-`compose(items)` builds a sequence of looks. Each depends only on the items before it, pinned fields win, and a pinned look still counts as a neighbour.
+`compose(items)` builds a sequence of designs. Each depends only on the items before it, pinned fields win, and a pinned design still counts as a neighbour.
 
-## Saved look
+## Saved design
 
 ```yaml
 base: orange
@@ -212,16 +216,16 @@ const gen = createGenerator({
   roles:      { trim: ['zigzag', 'tiles'] },         // optional: limit a role to some patterns
   recipes:    { kites: … },                          // optional: the user's own patterns, as data
   userShapes: { kite: [['M', 0, -.5], …] },          // optional: the user's own shapes
-  layouts:    { spine: mySpine, banner: myBanner, edge: border({ t: 18, role: 'trim' }) },
+  layouts:    { spine: mySpine, banner: myBanner, edge: border({ thickness: 18, role: 'trim' }) },
   accents:    3,
   rules:      { … },
 });
-gen.compose(items) → looks
-gen.draw(look, layoutName, w, h, { id, content, params, inner, preserveAspectRatio }) → { svg, anchors }
+gen.compose(items) → designs
+gen.draw(design, layoutName, w, h, { id, content, params, inner, preserveAspectRatio }) → { svg, anchors }
 gen.vocabulary → { colours, patterns, shapes, outlines, layouts, roles }
 ```
 
-The side-projects site is one user of this library. Its spine, face, header, frame and rule become layouts defined in the site, with a thin adapter that keeps its current calls (`spine(look, w, h)` and so on). Its saved covers are migrated at switch-over. This repo keeps a copy of that generator as an example and test fixture, not as library definitions.
+The side-projects site is one user of this library. Its spine, face, header, frame and rule become layouts defined in the site, with a thin adapter that keeps its current calls (`spine(design, w, h)` and so on). Its saved covers are migrated at switch-over. This repo keeps a copy of that generator as an example and test fixture, not as library definitions.
 
 ## Determinism and stability
 
@@ -229,7 +233,7 @@ The side-projects site is one user of this library. Its spine, face, header, fra
 - **Output coordinates are rounded to 2 dp.** Right-angle rotations come from a table rather than `Math.cos`. Together these keep tiny differences in floating point between engines out of the SVG.
 - **Output size has a budget.** Identical lattice cells are written once and placed with `<use>`; cells drawn wholly outside the region are dropped; recursion stops at a pixel floor. Every recipe at every test size stays within 100 KB, and a test holds it there.
 - Ids are stable for each call, and the `id` option keeps two copies on a page apart.
-- **Tests** run under Node, Bun and Deno (`npm run test:engines`), and in CI on Linux, macOS and Windows and in browsers. They pin an SVG hash for every recipe and a snapshot of composed looks, so any change to drawing has to be deliberate (`npm run snapshot` refreshes after one).
+- **Tests** run under Node, Bun and Deno (`npm run test:engines`), and in CI on Linux, macOS and Windows and in browsers. They pin an SVG hash for every recipe and a snapshot of composed designs, so any change to drawing has to be deliberate (`npm run snapshot` refreshes after one).
 
 ## Acceptance targets
 
@@ -247,7 +251,7 @@ The grammar is judged by whether it can write these as recipes:
 
 ## Decisions so far
 
-- **Migration:** looks move to the new format. Pattern details may change.
+- **Migration:** designs move to the new format. Pattern details may change.
 - **User-written recipes and layouts:** accepted as data, alongside choosing from the built-in sets.
 - **Field names:** `base` and `accents` stay.
 - **Islamic geometry is a target:** hexagonal and triangular lattices, symmetry operators, user and parametric shapes, and lines. Weaving lines over and under each other is deferred.

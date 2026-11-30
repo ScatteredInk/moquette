@@ -7,7 +7,7 @@ const apiSidebar = existsSync(new URL('../reference/api/typedoc-sidebar.json', i
 
 export default defineConfig({
   title: 'moquette',
-  description: "One look. Endless patterns. For whatever you make.",
+  description: "One design. Endless patterns. For whatever you make.",
   base: process.env.DOCS_BASE || '/moquette/',
   cleanUrls: false,
   lastUpdated: false,
@@ -27,7 +27,7 @@ export default defineConfig({
         { text: 'Patterns', link: '/guide/patterns' },
         { text: 'Layouts', link: '/guide/layouts' },
         { text: 'Colour', link: '/guide/colour' },
-        { text: 'Looks and determinism', link: '/guide/looks' },
+        { text: 'Designs and determinism', link: '/guide/designs' },
         { text: 'CLI', link: '/guide/cli' },
       ] },
       { text: 'Reference', items: [
@@ -43,7 +43,7 @@ export default defineConfig({
         { text: 'More examples', link: '/examples/more' },
       ] },
       { text: 'More', items: [
-        { text: 'Design notes', link: '/design' },
+        { text: 'Internals', link: '/internals' },
       ] },
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/ScatteredInk/moquette' }],

@@ -10,7 +10,7 @@ import { data } from './cases.data.js'
 
 Tea cartons for a small blender, Ostra: [`examples/packaging.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/packaging.json).
 
-Each tea's carton is a reverse tuck end carton: walls, a lid and a base, tuck flaps, dust flaps and a glue flap. Every face and flap is its own layout, drawn from the tea's look at its own size:
+Each tea's carton is a reverse tuck end carton: walls, a lid and a base, tuck flaps, dust flaps and a glue flap. Every face and flap is its own layout, drawn from the tea's design at its own size:
 - **`front`** (240 × 384): the pattern, with a paper band carrying the mark, the brand, the weight, the tea's name, kind, origin and tasting notes.
 - **`back`** (240 × 384): the band with the mark and a short statement.
 - **`sideR`** and **`sideL`** (144 × 384): the band with the name and brewing guide, and with the ingredients and maker.
@@ -38,7 +38,7 @@ The same cartons, flat:
 - **The flaps.** The glue flap is 1:8, so `fill('primary', { strip: false })` keeps it on the same lattice rather than the [strip rules](/guide/patterns#strips).
 - **The mark.** `userShapes.mark` is a sun on a horizon, set on the front, the back and the lid.
 - **Text.** Every face's text comes from one `draw(…, { text })` object per tea. Each field has a fixed place, so the fronts line up.
-- **Pinned looks.** The teas shown are pinned.
+- **Pinned designs.** The teas shown are pinned.
 
 ## Config
 

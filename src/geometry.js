@@ -72,7 +72,7 @@ export function checkShape(name, cmds) {
   return cmds;
 }
 
-/** look a shape up by name: built-in, parametric (star(n,k), polygon(n)) or one of the user's */
+/** design a shape up by name: built-in, parametric (star(n,k), polygon(n)) or one of the user's */
 export function shapeCommands(kind, user = {}) {
   const m = /^(star|polygon)\((\d+)(?:,\s*(\d+))?\)$/.exec(kind);
   if (m) return m[1] === 'star' ? star(+m[2], +m[3]) : polygon(+m[2]);
