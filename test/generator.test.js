@@ -491,3 +491,15 @@ test('default ids differ for drawings that differ in design, text, content or pa
   assert.notEqual(prefix(L, { params: { stripe: true } }), base);
   assert.equal(prefix(L, { text: {}, params: {}, content: {} }), base);
 });
+
+test('pinned accents are never drawn as the base', () => {
+  const g = createGenerator({ palette, patterns: ['dots'], layouts: { l: fill('p') } });
+  for (let i = 0; i < 300; i++) {
+    const [d] = g.compose([{ seed: `s${i}`, pinned: { accents: ['navy', 'white', 'red'] } }]);
+    assert.ok(!d.accents.includes(d.base), `seed s${i}: base ${d.base}`);
+  }
+  // with every loud colour pinned as an accent, a design on a loud beat takes a quiet base
+  const small = createGenerator({ palette: { colours: { a: '#111111', b: '#eeeeee', c: '#d9452b', d: '#c99a2e', e: '#7fa7c9', f: '#22356b' }, loud: ['c', 'd'] }, patterns: ['dots'], layouts: { l: fill('p') } });
+  const out = small.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `s${i}`, pinned: { accents: ['c', 'd', 'a'] } })));
+  for (const d of out) assert.ok(['b', 'e', 'f'].includes(d.base), d.base);
+});

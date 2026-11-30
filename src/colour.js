@@ -85,9 +85,16 @@ export function colourScheme(palette, accents = 3, rules = {}) {
     /** choose base and accents for the n-th design, given what has been used and the design before */
     // Rb draws the base and Ra the accents: separate streams, so a pinned base doesn't shift the accents' draws
     choose(Rb, Ra, n, used, prev, pinned = {}) {
+      if (pinned.accents) {
+        if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents) throw new Error(`a design needs exactly ${accents} accents`);
+        pinned.accents.forEach(hex);
+      }
       let base = pinned.base;
       if (base === undefined) {
-        const want = r.rhythm[n % r.rhythm.length] && LOUD.length ? LOUD : QUIET.length ? QUIET : names;
+        // pinned accents are never drawn as the base
+        const free = (list) => (pinned.accents ? list.filter((c) => !pinned.accents.includes(c)) : list);
+        const loudFree = free(LOUD), quietFree = free(QUIET);
+        const want = r.rhythm[n % r.rhythm.length] && loudFree.length ? loudFree : quietFree.length ? quietFree : free(names);
         let pool = want.filter((c) => !used.has(c));
         if (!pool.length) { used.clear(); pool = want.slice(); }
         if (prev) pool.sort((a, b) => dist(hex(b), hex(prev.base)) - dist(hex(a), hex(prev.base)) || (a < b ? -1 : 1));
@@ -95,10 +102,8 @@ export function colourScheme(palette, accents = 3, rules = {}) {
         base = pool[Math.floor(Rb() * Math.min(3, pool.length))];
       } else hex(base);
       let acc;
-      if (pinned.accents) {
-        if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents) throw new Error(`a design needs exactly ${accents} accents`);
-        acc = pinned.accents.map((c) => (hex(c), c));
-      } else acc = accentsFor(Ra, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : []);
+      if (pinned.accents) acc = pinned.accents.slice();
+      else acc = accentsFor(Ra, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : []);
       return { base, accents: acc };
     },
     /** the colour slot → hex map a design draws with */
