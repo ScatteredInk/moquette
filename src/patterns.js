@@ -185,8 +185,9 @@ const shift = (view, dx, dy) => view && [view[0] + dx, view[1] + dy, view[2] + d
 function drawnBounds(svg) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const grow = (x, y, pad) => { x0 = Math.min(x0, x - pad); y0 = Math.min(y0, y - pad); x1 = Math.max(x1, x + pad); y1 = Math.max(y1, y + pad); };
-  for (const m of svg.matchAll(/<path d="([^"]+)"[^>]*?(?:stroke-width="([\d.]+)")?[^>]*>/g)) {
-    const pad = (Number(m[2]) || 0) / 2;
+  // each path's data, and its stroke width (half of which reaches beyond the path), read from the same tag
+  for (const m of svg.matchAll(/<path d="([^"]+)"([^>]*)>/g)) {
+    const pad = (Number(/stroke-width="([\d.]+)"/.exec(m[2])?.[1]) || 0) / 2;
     for (const c of m[1].matchAll(/([MLA])([^MLAZ]*)/g)) {
       const n = c[2].trim().split(/[\s,]+/).map(Number);
       if (c[1] === 'A') grow(n[5], n[6], 2 * n[0] + pad); else grow(n[0], n[1], pad);

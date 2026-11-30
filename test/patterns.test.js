@@ -280,3 +280,9 @@ test('a drawing that would be enormous stops with a clear error', () => {
   assert.throws(() => draw(repeat({ symmetry: 'd20000' }, shape('circle', { colour: 'a' }))), /more than 360 copies/);
   assert.throws(() => draw(rays({ count: 300000, colour: 'a' })), /count from 1 to 3600/);
 });
+
+test('a stroked shape whose stroke reaches into the region is not culled', () => {
+  // the line's centre is just outside the left edge; its stroke, 20 px wide, covers 0 to 4 px
+  const svg = draw(repeat({ across: 2 }, line([[-.56, -.5], [-.56, .5]], { width: .2, colour: 'a' })), 200, 200, { reuse: false });
+  assert.ok([...svg.matchAll(/<path d="M(-?[\d.]+) /g)].some((m) => +m[1] < 0), 'the column centred left of the region is drawn');
+});
