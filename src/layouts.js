@@ -20,26 +20,35 @@ const extent = (cmds) => {
 /**
  * cut the region along x or y; parts are [size, child], size a fraction (or value) of the length, '*' for the rest;
  * `{ rule, ruleColour }` draws a line of that width in px (`true` = 4) on each cut, in `ruleColour` (default `ink`)
+ * @param {'x' | 'y'} axis
+ * @param {Array<[import('./types.js').Value<number> | '*', import('./types.js').LayoutNode]>} parts
+ * @param {import('./types.js').SplitOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
 export const split = (axis, parts, opts = {}) => ({ type: 'split', axis, parts, ...opts });
 /**
  * fill the region with the design's pattern for a role; `{ strip: false }` turns off the strip rules for long thin regions
+ * @param {string} role
+ * @param {import('./types.js').FillOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
 export const fill = (role, opts = {}) => ({ type: 'fill', role, ...opts });
 /**
  * fill the region with a colour role
+ * @param {import('./types.js').Value<import('./types.js').Role>} colour
+ * @param {import('./types.js').LayoutOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
 export const solid = (colour, opts = {}) => ({ type: 'solid', colour, ...opts });
 /**
  * stack layout nodes over the same region
+ * @param {...import('./types.js').LayoutNode} children
  * @returns {import('./types.js').LayoutNode}
  */
 export const over = (...children) => ({ type: 'over', children });
 /**
  * a stripe along one side: `{ side: 'left'|'right'|'top'|'bottom', thickness, colour, when }`; `thickness` is a fraction of the region's width or height
+ * @param {import('./types.js').EdgeOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
 export const edge = (opts) => ({ type: 'edge', ...opts });
@@ -48,32 +57,40 @@ export const edge = (opts) => ({ type: 'edge', ...opts });
  * `stroke` (a colour role) and `strokeWidth` (px) draw its edge;
  * `duotone: [dark, light]` (two colour roles) recolours content images from the dark colour to the light one;
  * one end may be a list of roles, of which the first standing off the other end is used
+ * @param {import('./types.js').CutoutOptions} opts
+ * @param {import('./types.js').LayoutNode} [child]
  * @returns {import('./types.js').LayoutNode}
  */
 export const cutout = (opts, child) => ({ type: 'cutout', ...opts, child });
 /**
  * a run of panels across the long axis: `{ roles, count: { minWidth: n, … }, jitter, rule, ruleColour }`; `rule` in px (`true` = 6)
+ * @param {import('./types.js').PanelsOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
 export const panels = (opts) => ({ type: 'panels', ...opts });
 /**
  * strips round all four sides: `{ thickness, role, join: 'mitre'|'butt'|'corner', corner }`, `thickness` in px — a larger border shows more of the same pattern
+ * @param {import('./types.js').BorderOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
 export const border = (opts) => ({ type: 'border', ...opts });
 /**
  * an empty region that only reports its box
+ * @param {string} name
  * @returns {import('./types.js').LayoutNode}
  */
 export const anchor = (name) => ({ type: 'anchor', anchor: name });
 /**
  * Text from `draw(…, { text: { [field]: '…' } })`, set in one of the generator's fonts and drawn as outlines:
  * `{ field, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour role), the text takes `colour` or `light`, whichever contrasts more with it
+ * @param {import('./types.js').TextOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
 export const text = (opts) => ({ type: 'text', ...opts });
 /**
  * A child region placed within this one, as fractions of its box: `{ at: [x, y], size: [w, h] }` (top-left corner and size)
+ * @param {import('./types.js').BoxOptions} opts
+ * @param {import('./types.js').LayoutNode} child
  * @returns {import('./types.js').LayoutNode}
  */
 export const box = (opts, child) => ({ type: 'box', ...opts, child });

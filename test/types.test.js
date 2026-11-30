@@ -25,13 +25,18 @@ test('types/ is up to date with the source', { skip: !node }, () => {
 test('the declarations type-check a TypeScript consumer', { skip: !node }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'cc-consumer-'));
   writeFileSync(join(dir, 'use.ts'), `
-import { createGenerator, fill, border, type Design, type GeneratorConfig } from '${root}types/index.js';
-const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ t: 10, role: 'trim' }), divider: fill('trim') } };
+import { createGenerator, fill, border, shape, text, type Design, type GeneratorConfig } from '${root}types/index.js';
+const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ thickness: 10, role: 'trim' }), divider: fill('trim') } };
 const gen = createGenerator(config);
 const designs: Design[] = gen.compose([{ seed: 'x' }]);
 const svg: string = gen.draw(designs[0], 'divider', 100, 10).svg;
 // @ts-expect-error: draw needs a size
 gen.draw(designs[0], 'divider');
+// @ts-expect-error: options are checked: there is no "colr"
+shape('circle', { colr: 'a' });
+// @ts-expect-error: and fixed choices are checked
+text({ field: 'title', align: 'justify' });
+shape('circle', { colour: 'a', strokeWidth: .1 });
 export { svg };
 `);
   const r = spawnSync(tsc, ['--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--skipLibCheck', join(dir, 'use.ts')], { encoding: 'utf8' });

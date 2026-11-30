@@ -12,67 +12,88 @@ import {
 /* ── node constructors ── */
 /**
  * fill the cell with a colour role
+ * @param {import('./types.js').Value<import('./types.js').Role>} colour
  * @returns {import('./types.js').PatternNode}
  */
 export const ground = (colour) => ({ type: 'ground', colour });
 /**
  * one shape: `{ colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', stroke, strokeWidth }` — any of them can be a value;
  * with `strokeWidth` (a fraction of the cell's short side) the shape is drawn as an outline in `stroke` (default: `colour`)
+ * @param {import('./types.js').Value<string>} kind
+ * @param {import('./types.js').ShapeOptions} [opts]
  * @returns {import('./types.js').PatternNode}
  */
 export const shape = (kind, opts = {}) => ({ type: 'shape', kind, ...opts });
 /**
  * a band of fixed width along an open path, points relative to the cell's centre in units of its short side;
  * `{ colour, width, cap, dash, dashOffset }`, with `dash: [on, off, …]` in the units of `width`
+ * @param {Array<[number, number]>} points
+ * @param {import('./types.js').LineOptions} [opts]
  * @returns {import('./types.js').PatternNode}
  */
 export const line = (points, opts = {}) => ({ type: 'line', points, ...opts });
 /**
  * draw nodes in z-order
+ * @param {...import('./types.js').PatternNode} children
  * @returns {import('./types.js').PatternNode}
  */
 export const layers = (...children) => ({ type: 'layers', children });
 /**
  * lattice × symmetry: `{ lattice, across, cell, aspect, offset, bleed, symmetry }` or `{ group: 'p6m' }`;
  * `cell` fixes the cell's width in page pixels, in place of `across`
+ * @param {import('./types.js').RepeatOptions} opts
+ * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
 export const repeat = (opts, child) => ({ type: 'repeat', ...opts, child });
 /**
  * cells along the long axis: `{ size, of: 'along' }`
+ * @param {import('./types.js').RowOptions} opts
+ * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
 export const row = (opts, child) => ({ type: 'repeat', lattice: 'row', ...opts, child });
 /**
  * nested copies, largest first: `{ at, from: number | 'cover', step | ratio, count }`
+ * @param {import('./types.js').ConcentricOptions} opts
+ * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
 export const concentric = (opts, child) => ({ type: 'concentric', ...opts, child });
 /**
  * wedges from a point: `{ at, count, from, colour }`
+ * @param {import('./types.js').RaysOptions} opts
  * @returns {import('./types.js').PatternNode}
  */
 export const rays = (opts) => ({ type: 'rays', ...opts });
 /**
  * rotate the frame, growing it to cover the cell
+ * @param {import('./types.js').Value<number>} angle
+ * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
 export const turn = (angle, child) => ({ type: 'turn', angle, child });
 /**
  * shear the frame along the long axis, growing it to cover the cell
+ * @param {import('./types.js').Value<number>} angle
+ * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
 export const skew = (angle, child) => ({ type: 'skew', angle, child });
 /**
  * split in two across the long axis and recurse: `{ ratio, depth, min, stop, rule, ruleColour }`
+ * @param {import('./types.js').SubdivideOptions} opts
+ * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
 export const subdivide = (opts, child) => ({ type: 'subdivide', ...opts, child });
 /**
  * draw a named recipe here (recursion when it names itself): `{ depth, else }`
+ * @param {string} name
+ * @param {import('./types.js').RefOptions} opts
  * @returns {import('./types.js').PatternNode}
  */
-export const ref = (name, opts = {}) => ({ type: 'ref', name, ...opts });
+export const ref = (name, opts) => ({ type: 'ref', name, ...opts });
 
 /** wallpaper groups as lattice + symmetry shorthands */
 export const WALLPAPER = { p4m: ['square', 'd4'], p4: ['square', 'c4'], p6m: ['hex', 'd6'], p6: ['hex', 'c6'], p3m1: ['tri', 'd3'], p3: ['tri', 'c3'] };

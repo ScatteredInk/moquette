@@ -28,19 +28,48 @@
 
 /**
  * A value node, as plain data: `{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param', … }`.
- * @typedef {{ $: string, [key: string]: any }} ValueNode
+ * @typedef {{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param', [key: string]: any }} ValueNode
  */
 
 /**
  * A pattern node, as plain data: `{ type: 'ground' | 'shape' | 'line' | 'layers' | 'repeat' | 'concentric' | 'rays' | 'turn' | 'skew' | 'subdivide' | 'ref', … }`, with `child` or `children`.
  * Build them with the constructors (ground(), shape(), repeat() …) or write them as JSON.
- * @typedef {{ n: string, [key: string]: any }} PatternNode
+ * @typedef {{ type: string, [key: string]: any }} PatternNode
  */
 
 /**
  * A layout node, as plain data: `{ type: 'split' | 'fill' | 'solid' | 'over' | 'edge' | 'cutout' | 'panels' | 'border' | 'anchor' | 'text' | 'box', … }`, with `child`, `children` or `parts`.
  * Any layout node can carry `anchor: 'name'` to have its box reported by draw().
- * @typedef {{ l: string, anchor?: string, [key: string]: any }} LayoutNode
+ * @typedef {{ type: string, anchor?: string, [key: string]: any }} LayoutNode
+ */
+
+/** a colour role, or null to draw nothing @typedef {string | null} Role */
+/** a point as fractions of the cell or region @typedef {[Value<number>, Value<number>]} Point */
+
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ * @typedef {{ when?: Value<boolean>, key?: string }} NodeOptions
+ * @typedef {NodeOptions & { colour?: Value<Role>, at?: Point, size?: Value<number>, stretch?: boolean, rotate?: Value<number>, mirror?: Value<'x' | 'y'>, stroke?: Value<Role>, strokeWidth?: Value<number> }} ShapeOptions
+ * @typedef {NodeOptions & { colour?: Value<Role>, width?: Value<number>, cap?: 'butt' | 'round' | 'square', dash?: Value<number>[], dashOffset?: Value<number>, at?: Point, size?: Value<number>, rotate?: Value<number>, mirror?: Value<'x' | 'y'> }} LineOptions
+ * @typedef {NodeOptions & { lattice?: Value<'row' | 'square' | 'rect' | 'brick' | 'hex' | 'tri'>, across?: Value<number>, cell?: Value<number>, aspect?: Value<number>, offset?: Value<number>, bleed?: number, symmetry?: Value<string>, group?: 'p4m' | 'p4' | 'p6m' | 'p6' | 'p3m1' | 'p3', clip?: boolean }} RepeatOptions
+ * @typedef {NodeOptions & { size?: Value<number>, of?: 'along', overlap?: boolean, clip?: boolean }} RowOptions
+ * @typedef {NodeOptions & { at?: Point, from?: Value<number> | 'cover', step?: Value<number>, ratio?: Value<number>, count?: Value<number> }} ConcentricOptions
+ * @typedef {NodeOptions & { at?: Point, count: Value<number>, from?: Value<number>, colour?: Value<Role> }} RaysOptions
+ * @typedef {NodeOptions & { ratio?: Value<number>, depth: number, min?: number, stop?: Value<boolean>, rule?: number, ruleColour?: Role }} SubdivideOptions
+ * @typedef {NodeOptions & { depth: number, else?: PatternNode }} RefOptions
+ */
+
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * @typedef {{ anchor?: string, when?: Value<boolean> }} LayoutOptions
+ * @typedef {LayoutOptions & { rule?: Value<number | boolean>, ruleColour?: Role }} SplitOptions
+ * @typedef {LayoutOptions & { strip?: boolean }} FillOptions
+ * @typedef {LayoutOptions & { side?: Value<'left' | 'right' | 'top' | 'bottom'>, thickness?: Value<number>, colour?: Value<Role> }} EdgeOptions
+ * @typedef {LayoutOptions & { shape?: string, shapeRole?: string, at?: Point, size?: Value<number>, stroke?: Value<Role>, strokeWidth?: Value<number>, colour?: Value<Role>, duotone?: [Role | Role[], Role | Role[]] }} CutoutOptions
+ * @typedef {LayoutOptions & { roles: string[], count?: Record<number, number>, jitter?: Value<number>, rule?: Value<number | boolean>, ruleColour?: Role }} PanelsOptions
+ * @typedef {LayoutOptions & { thickness?: Value<number>, role: string, join?: 'mitre' | 'butt' | 'corner', corner?: Role | 'pattern' | PatternNode }} BorderOptions
+ * @typedef {LayoutOptions & { field: string, font?: string, size?: Value<number>, colour?: Value<Role>, on?: Role, light?: Role, align?: 'left' | 'centre' | 'right', valign?: 'top' | 'middle' | 'bottom', case?: 'none' | 'upper', tracking?: Value<number>, leading?: Value<number>, lines?: number, fit?: 'shrink' | 'none', pad?: Value<number>, rotate?: 0 | 90 | 270 }} TextOptions
+ * @typedef {LayoutOptions & { at: Point, size: Point }} BoxOptions
  */
 
 /**

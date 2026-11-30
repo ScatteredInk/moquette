@@ -49,7 +49,7 @@ export type Value<T> = T | ValueNode;
  * A value node, as plain data: `{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param', … }`.
  */
 export type ValueNode = {
-    $: string;
+    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "param";
     [key: string]: any;
 };
 /**
@@ -57,7 +57,7 @@ export type ValueNode = {
  * Build them with the constructors (ground(), shape(), repeat() …) or write them as JSON.
  */
 export type PatternNode = {
-    n: string;
+    type: string;
     [key: string]: any;
 };
 /**
@@ -65,9 +65,198 @@ export type PatternNode = {
  * Any layout node can carry `anchor: 'name'` to have its box reported by draw().
  */
 export type LayoutNode = {
-    l: string;
+    type: string;
     anchor?: string;
     [key: string]: any;
+};
+/**
+ * a colour role, or null to draw nothing
+ */
+export type Role = string | null;
+/**
+ * a point as fractions of the cell or region
+ */
+export type Point = [Value<number>, Value<number>];
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ */
+export type NodeOptions = {
+    when?: Value<boolean>;
+    key?: string;
+};
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ */
+export type ShapeOptions = NodeOptions & {
+    colour?: Value<Role>;
+    at?: Point;
+    size?: Value<number>;
+    stretch?: boolean;
+    rotate?: Value<number>;
+    mirror?: Value<"x" | "y">;
+    stroke?: Value<Role>;
+    strokeWidth?: Value<number>;
+};
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ */
+export type LineOptions = NodeOptions & {
+    colour?: Value<Role>;
+    width?: Value<number>;
+    cap?: "butt" | "round" | "square";
+    dash?: Value<number>[];
+    dashOffset?: Value<number>;
+    at?: Point;
+    size?: Value<number>;
+    rotate?: Value<number>;
+    mirror?: Value<"x" | "y">;
+};
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ */
+export type RepeatOptions = NodeOptions & {
+    lattice?: Value<"row" | "square" | "rect" | "brick" | "hex" | "tri">;
+    across?: Value<number>;
+    cell?: Value<number>;
+    aspect?: Value<number>;
+    offset?: Value<number>;
+    bleed?: number;
+    symmetry?: Value<string>;
+    group?: "p4m" | "p4" | "p6m" | "p6" | "p3m1" | "p3";
+    clip?: boolean;
+};
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ */
+export type RowOptions = NodeOptions & {
+    size?: Value<number>;
+    of?: "along";
+    overlap?: boolean;
+    clip?: boolean;
+};
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ */
+export type ConcentricOptions = NodeOptions & {
+    at?: Point;
+    from?: Value<number> | "cover";
+    step?: Value<number>;
+    ratio?: Value<number>;
+    count?: Value<number>;
+};
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ */
+export type RaysOptions = NodeOptions & {
+    at?: Point;
+    count: Value<number>;
+    from?: Value<number>;
+    colour?: Value<Role>;
+};
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ */
+export type SubdivideOptions = NodeOptions & {
+    ratio?: Value<number>;
+    depth: number;
+    min?: number;
+    stop?: Value<boolean>;
+    rule?: number;
+    ruleColour?: Role;
+};
+/**
+ * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
+ */
+export type RefOptions = NodeOptions & {
+    depth: number;
+    else?: PatternNode;
+};
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ */
+export type LayoutOptions = {
+    anchor?: string;
+    when?: Value<boolean>;
+};
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ */
+export type SplitOptions = LayoutOptions & {
+    rule?: Value<number | boolean>;
+    ruleColour?: Role;
+};
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ */
+export type FillOptions = LayoutOptions & {
+    strip?: boolean;
+};
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ */
+export type EdgeOptions = LayoutOptions & {
+    side?: Value<"left" | "right" | "top" | "bottom">;
+    thickness?: Value<number>;
+    colour?: Value<Role>;
+};
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ */
+export type CutoutOptions = LayoutOptions & {
+    shape?: string;
+    shapeRole?: string;
+    at?: Point;
+    size?: Value<number>;
+    stroke?: Value<Role>;
+    strokeWidth?: Value<number>;
+    colour?: Value<Role>;
+    duotone?: [Role | Role[], Role | Role[]];
+};
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ */
+export type PanelsOptions = LayoutOptions & {
+    roles: string[];
+    count?: Record<number, number>;
+    jitter?: Value<number>;
+    rule?: Value<number | boolean>;
+    ruleColour?: Role;
+};
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ */
+export type BorderOptions = LayoutOptions & {
+    thickness?: Value<number>;
+    role: string;
+    join?: "mitre" | "butt" | "corner";
+    corner?: Role | "pattern" | PatternNode;
+};
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ */
+export type TextOptions = LayoutOptions & {
+    field: string;
+    font?: string;
+    size?: Value<number>;
+    colour?: Value<Role>;
+    on?: Role;
+    light?: Role;
+    align?: "left" | "centre" | "right";
+    valign?: "top" | "middle" | "bottom";
+    case?: "none" | "upper";
+    tracking?: Value<number>;
+    leading?: Value<number>;
+    lines?: number;
+    fit?: "shrink" | "none";
+    pad?: Value<number>;
+    rotate?: 0 | 90 | 270;
+};
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ */
+export type BoxOptions = LayoutOptions & {
+    at: Point;
+    size: Point;
 };
 /**
  * A shape as path commands in the unit box [-.5, .5]²: `['M', x, y]`, `['L', x, y]`, `['A', r, large, sweep, x, y]`, `['Z']`.
