@@ -82,6 +82,11 @@ gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
 - In a CLI config, `fonts` may give file paths, relative to the config file, or `{ path, variation }`.
 - Any font the user is licensed to use works. Fonts in Google Fonts are under the SIL Open Font License or Apache 2.0.
 
+**Limits:**
+- Glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional layout. Complex scripts and right-to-left text are not supported. Ligatures apply only where opentype.js supports the font's substitutions; otherwise the text is set one character at a time.
+- Newlines and other whitespace count as spaces. Lines break only where the text wraps.
+- With `fit: 'none'`, lines beyond `lines` are dropped without an error.
+
 ## Anchors
 
 Any layout node can carry `anchor: 'name'`. `draw` then returns that region's box (`{ x, y, w, h }`) in `anchors`. For a cutout, the box is the outline's bounding square. Use anchors to place text or other elements over the drawing.
@@ -142,7 +147,7 @@ layouts: {
 
 `compose` chooses an alternative for each design and records it (`layouts: { card: 'wide' }`). It can be pinned like any other field.
 
-## Roles
+## Slots
 
 The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`. `compose` fills each slot for every design; `gen.vocabulary.slots` lists them.
 

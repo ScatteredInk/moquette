@@ -4,7 +4,7 @@ import { data } from './colour.data.js'
 
 # Colour
 
-## Roles
+## Colour slots
 
 | slot | value |
 |---|---|
