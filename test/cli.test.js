@@ -146,10 +146,11 @@ test('help asked for goes to stdout; with no command, help goes to stderr and th
 // the installed command itself: its shebang, its exit code, its output (Node only; other engines run the in-process tests above)
 test('the moquette executable runs', { skip: !!(globalThis.Bun || globalThis.Deno) }, () => {
   const bin = fileURLToPath(new URL('../bin/moquette.js', import.meta.url));
-  const ok = spawnSync(bin, ['draw', EXAMPLE, '--seed', 's', '--layout', 'favicon'], { encoding: 'utf8' });
+  // run through node, as npm's shim does on Windows, where a file's #! line isn't honoured
+  const ok = spawnSync(process.execPath, [bin, 'draw', EXAMPLE, '--seed', 's', '--layout', 'favicon'], { encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /^<svg /);
-  const bad = spawnSync(bin, ['draw', EXAMPLE], { encoding: 'utf8' });
+  const bad = spawnSync(process.execPath, [bin, 'draw', EXAMPLE], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
   assert.ok(existsSync(bin));
 });

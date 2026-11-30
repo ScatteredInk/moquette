@@ -66,6 +66,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm install --no-save playwright@1.49.1
+      - run: npm install --no-save playwright@1.64.1
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: node scripts/browser-snapshot.mjs
