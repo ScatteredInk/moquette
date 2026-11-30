@@ -56,26 +56,30 @@ export const SHAPES = deepFreeze({
   arch: [['M', -.45, .5], ['L', -.45, 0], ['A', .45, 0, 1, .45, 0], ['L', .45, .5], ['Z']],
 });
 
+// the most points a star or sides a polygon may have, as for a pattern's symmetry
+const MAX_SIDES = 360;
 /**
  * The outline of the star polygon {n/k}: tips on a circle of diameter 1, the first pointing up.
- * @param {number} n  points, 5 or more
- * @param {number} k  how many points each edge skips, from 2 to below n/2
+ * @param {number} n  points, a whole number from 5 to 360
+ * @param {number} k  how many points each edge skips, a whole number from 2 to below n/2
  * @returns {import('./types.js').ShapeCommands}
- * @throws {Error} if {n/k} is not a star polygon
+ * @throws {Error} if {n/k} is not a star polygon, or n is above 360
  */
 export function star(n, k) {
-  if (!(n >= 5 && k >= 2 && k < n / 2)) throw new Error(`star(${n},${k}) is not a star polygon: needs n ≥ 5 and 2 ≤ k < n/2`);
+  if (!(Number.isInteger(n) && Number.isInteger(k) && n >= 5 && k >= 2 && k < n / 2)) throw new Error(`star(${n},${k}) is not a star polygon: needs whole numbers n ≥ 5 and 2 ≤ k < n/2`);
+  if (n > MAX_SIDES) throw new Error(`star(${n},${k}) has more than ${MAX_SIDES} points`);
   const R = .5, r = R * Math.cos(Math.PI * k / n) / Math.cos(Math.PI * (k - 1) / n);
   return polygonPath(...Array.from({ length: 2 * n }, (_, i) => { const a = Math.PI * i / n - Math.PI / 2, rr = i % 2 ? r : R; return [rr * Math.cos(a), rr * Math.sin(a)]; }));
 }
 /**
  * A regular n-gon inscribed in the circle of diameter 1, a vertex at the top.
- * @param {number} n  sides, 3 or more
+ * @param {number} n  sides, a whole number from 3 to 360
  * @returns {import('./types.js').ShapeCommands}
- * @throws {Error} if n is below 3
+ * @throws {Error} if n is not a whole number from 3 to 360
  */
 export function polygon(n) {
-  if (!(n >= 3)) throw new Error(`polygon(${n}) needs at least 3 sides`);
+  if (!(Number.isInteger(n) && n >= 3)) throw new Error(`polygon(${n}) needs a whole number of sides, at least 3`);
+  if (n > MAX_SIDES) throw new Error(`polygon(${n}) has more than ${MAX_SIDES} sides`);
   return polygonPath(...ring(n, .5, -Math.PI / 2));
 }
 

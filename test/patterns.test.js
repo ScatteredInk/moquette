@@ -282,6 +282,12 @@ test('a drawing that would be enormous stops with a clear error', () => {
   assert.throws(() => paint(ref('deep', { depth: 30 }), region(0, 0, 4000, 4000), { colours, seed: 's', id: 'x', patterns, minCell: 0 }), /more than \d+ pattern nodes/);
   assert.throws(() => draw(repeat({ symmetry: 'd20000' }, shape('circle', { colour: 'a' }))), /more than 360 copies/);
   assert.throws(() => draw(rays({ count: 300000, colour: 'a' })), /count from 1 to 3600/);
+  // parametric shapes, named in the pattern or arriving from a param at draw time
+  assert.throws(() => draw(shape('polygon(130000)', { colour: 'a' })), /polygon\(130000\) has more than 360 sides/);
+  assert.throws(() => draw(shape(param('k'), { colour: 'a' }), 120, 120, { params: { k: 'polygon(500000000)' } }), /more than 360 sides/);
+  assert.throws(() => draw(shape('star(1000,3)', { colour: 'a' })), /star\(1000,3\) has more than 360 points/);
+  assert.doesNotThrow(() => draw(shape('polygon(360)', { colour: 'a' })));
+  assert.throws(() => star(8.5, 3), /not a star polygon/);
 });
 
 test('a stroked shape whose stroke reaches into the region is not culled', () => {
