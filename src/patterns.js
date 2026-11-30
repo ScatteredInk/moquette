@@ -269,7 +269,7 @@ function draw(node, cell, ctx) {
         // never thinner than a pixel, so a fine line pattern in a small region still shows
         // dash: [on, off, …] in the same units as width; dashOffset shifts the pattern along the line
         const dash = v('dash');
-        if (dash != null && !(Array.isArray(dash) && dash.every((d) => isNum(d) && d >= 0))) throw new Error(`line's dash must be a list of numbers of 0 or more, not ${JSON.stringify(dash)}`);
+        if (dash != null && dash !== false && !(Array.isArray(dash) && dash.every((d) => isNum(d) && d >= 0))) throw new Error(`line's dash must be a list of numbers of 0 or more, or null or false for none, not ${JSON.stringify(dash)}`);
         const dashes = dash?.length
           ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(' ')}"${node.dashOffset ? ` stroke-dashoffset="${round(num('dashOffset') * scaleOf(m))}"` : ''}` : '';
         return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num('width', .06) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : 'butt'}" stroke-linejoin="miter"${dashes}/>`;

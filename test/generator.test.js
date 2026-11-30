@@ -549,7 +549,8 @@ test('panels\' count, recursion depths, concentric\'s from, dashes and sizes are
   const deep = createGenerator({ palette, patterns: { mine: { type: 'subdivide', depth: 64, child: { type: 'ref', name: 'mine', depth: 64 } } }, layouts: { l: fill('p') } });
   assert.throws(() => deep.draw(deep.compose(items(1))[0], 'l', 400, 400, { minCell: 0 }), /more than \d+ pattern nodes/);
   assert.throws(own({ type: 'concentric', step: .1, child: ground('a') }), /patterns\.mine: pattern node "concentric" needs "from"/);
-  assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: ['x'] })), /patterns\.mine\.dash: line's dash must be a list of numbers of 0 or more, not \["x"\]/);
+  assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: ['x'] })), /patterns\.mine\.dash: line's dash must be a list of numbers of 0 or more, or null or false for none, not \["x"\]/);
+  for (const none of [null, false, param('d', null)]) assert.doesNotThrow(own(line([[0, 0], [1, 1]], { colour: 'a', dash: none })));
   assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: [range(1, 2), 1] })), /line's dash must be a list of numbers/);
   assert.throws(own(shape('circle', { colour: 'a', strokeWidth: -1 })), /patterns\.mine\.strokeWidth: shape's strokeWidth must be 0 or more, not -1/);
   // a step's increment and a range's bounds are not values it gives: tapering widths and sizes are allowed
@@ -563,14 +564,18 @@ test('panels\' count, recursion depths, concentric\'s from, dashes and sizes are
   assert.throws(make(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: -2 })), /layouts\.l\.rule: split's rule must be 0 or more/);
 });
 
-test('a generator with pattern slots and nothing to fill them, or text and no fonts, is refused when it is made', () => {
+test('a generator with pattern slots and nothing to fill them is refused when it is made; text with no fonts is refused when drawn', () => {
   assert.throws(() => createGenerator({ palette, accents: 0, layouts: { l: fill('p') } }), /the layouts have pattern slots \(p\), but no built-in pattern can be drawn by this generator: every built-in pattern needs accent slots \(it has 0\)/);
   assert.throws(() => createGenerator({ palette, patterns: [], layouts: { l: fill('p') } }), /the layouts have pattern slots \(p\), but patterns gives none to choose/);
   assert.throws(() => createGenerator({ palette, patterns: {}, layouts: { l: fill('p') } }), /patterns gives none to choose/);
   assert.throws(() => createGenerator({ palette, patterns: { cell: { pattern: ground('a'), choice: false } }, layouts: { l: fill('p') } }), /\(each has choice: false\)/);
   // with no pattern slots, no patterns are needed
   assert.doesNotThrow(() => createGenerator({ palette, accents: 0, layouts: { l: solid('base') } }).compose(items(2)));
-  assert.throws(() => createGenerator({ palette, layouts: { l: over(solid('base'), box({}, text({ field: 't' }))) } }), /layouts\.l\.children\[1\]\.child: a text node needs a font: give the generator fonts, loaded with loadFont/);
+  const g = createGenerator({ palette, layouts: { l: over(solid('base'), box({}, text({ field: 't' }))), alt: { a: solid('base'), b: text({ field: 't' }) } } });
+  const [L] = g.compose([{ seed: 'x', pinned: { layouts: { alt: 'b' } } }]);
+  assert.doesNotThrow(() => g.draw(L, 'l', 100, 100));
+  assert.throws(() => g.draw(L, 'l', 100, 100, { text: { t: 'Hi' } }), /layouts\.l\.children\[1\]\.child: a text node needs a font, and this generator has no fonts; give it fonts, loaded with loadFont/);
+  assert.throws(() => g.draw(L, 'alt', 100, 100, { text: { t: 'Hi' } }), /^Error: layouts\.alt\.b: a text node needs a font/);
 });
 
 test('numbers resolved at draw time are checked, so no NaN reaches the SVG', () => {

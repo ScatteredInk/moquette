@@ -128,7 +128,8 @@ export function renderLayout(layout, w, h, env) {
   const paintSlot = (slot, x, y, w, h, node = {}) => paint(node.strip === false ? env.pattern(slot) : fit(env.pattern(slot), w, h), { w, h, m: translate(x, y) },
     { ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${slot}`, id: id() });
 
-  function go(node, x, y, w, h, path) {
+  // path keys the randomness; cpath is the node's config path, for messages
+  function go(node, x, y, w, h, path, cpath) {
     if (!node || !LAYOUT_NODES.includes(node.type)) throw new Error(`"${node && node.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(', ')}`);
     const ctx = ctxFor(path), v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
     // a width or size: a constant below 0 is refused when the generator is made; one from a value node or param counts as 0
@@ -142,12 +143,12 @@ export function renderLayout(layout, w, h, env) {
         const at = node.at || [0, 0], size = node.size || [1, 1];
         const bx = x + frac('at', at, 0, 'x') * w, by = y + frac('at', at, 1, 'y') * h, bw = frac('size', size, 0, 'w') * w, bh = frac('size', size, 1, 'h') * h;
         if (node.anchor) anchors[node.anchor] = { x: round(bx), y: round(by), w: round(bw), h: round(bh) };
-        return node.child ? go(node.child, bx, by, bw, bh, `${path}/b`) : '';
+        return node.child ? go(node.child, bx, by, bw, bh, `${path}/b`, `${cpath}.child`) : '';
       }
-      case 'text': return setText(node, x, y, w, h, v);
+      case 'text': return setText(node, x, y, w, h, v, cpath);
       case 'solid': return rect(x, y, w, h, colour(v('colour')));
       case 'fill': return paintSlot(node.slot, x, y, w, h, node);
-      case 'over': return node.children.map((k, i) => go(k, x, y, w, h, `${path}+${i}`)).join('');
+      case 'over': return node.children.map((k, i) => go(k, x, y, w, h, `${path}+${i}`, `${cpath}.children[${i}]`)).join('');
       case 'split': {
         const L = node.axis === 'y' ? h : w;
         const sizes = node.parts.map(([size], i) => (size === '*' ? null : number(resolve(size, ctx, `p${i}`), `split's parts[${i}] size`, 0) * L));
@@ -158,7 +159,7 @@ export function renderLayout(layout, w, h, env) {
         const cuts = [];
         node.parts.forEach(([, child], i) => {
           const len = sizes[i] ?? rest;
-          s += node.axis === 'y' ? go(child, x, y + p, w, len, `${path}/${i}`) : go(child, x + p, y, len, h, `${path}/${i}`);
+          s += node.axis === 'y' ? go(child, x, y + p, w, len, `${path}/${i}`, `${cpath}.parts[${i}][1]`) : go(child, x + p, y, len, h, `${path}/${i}`, `${cpath}.parts[${i}][1]`);
           p += len;
           if (i < node.parts.length - 1) cuts.push(p);
         });
@@ -258,7 +259,7 @@ export function renderLayout(layout, w, h, env) {
     }
   }
   /** set a text node's field in its region: wrapped, fitted, aligned, and drawn as one path of outlines */
-  function setText(node, x, y, w, h, v) {
+  function setText(node, x, y, w, h, v, cpath) {
     // every option is resolved and checked, whether or not there is text to set, so a value node that can give a bad value
     // is refused even for an empty field
     const opt = (name, dflt) => {
@@ -273,6 +274,7 @@ export function renderLayout(layout, w, h, env) {
     str = String(str);
     if (str.length > MAX_TEXT) throw new Error(`text field "${node.field}" is longer than ${MAX_TEXT} characters`);
     if (textCase === 'upper') str = str.toUpperCase();
+    if (!Object.keys(env.fonts).length) throw new Error(`${cpath}: a text node needs a font, and this generator has no fonts; give it fonts, loaded with loadFont`);
     const fontName = v('font') ?? Object.keys(env.fonts)[0];
     const font = own(env.fonts, fontName);
     if (!font) throw new Error(`"${fontName}" is not one of this generator's fonts${Object.keys(env.fonts).length ? `: ${Object.keys(env.fonts).join(', ')}` : ' (it has none)'}`);
@@ -332,7 +334,7 @@ export function renderLayout(layout, w, h, env) {
     return contrast(light, colour(on)) > contrast(dark, colour(on)) ? light : dark;
   }
 
-  const body = go(layout, 0, 0, w, h, 'L');
+  const body = go(layout, 0, 0, w, h, 'L', env.path || `layouts.${env.name}`);
   const defs = [...glyphs.values()].filter(Boolean).map((g) => `<path id="${g.id}" d="${g.d}"/>`).join('');
   return { body: defs ? `<defs>${defs}</defs>${body}` : body, anchors };
 }

@@ -61,7 +61,7 @@ gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
 | option | default | meaning |
 |---|---|---|
 | `field` | (required) | key in `draw(…, { text })`. A missing or empty field draws nothing; a field longer than 2000 characters is refused |
-| `font` | the first font | name in `config.fonts`; an unknown name, or a text node in a generator with no fonts, is refused when the generator is made |
+| `font` | the first font | name in `config.fonts`; an unknown name is refused when the generator is made. In a generator with no fonts, a text node with text to set is refused when drawn |
 | `size` | `.5` | cap height, as a fraction of the region's height (less padding) |
 | `colour` | `'ink'` | colour slot |
 | `on` | none | a colour slot the text sits on. The text takes `colour` or `light`, whichever contrasts more with it |

@@ -44,7 +44,7 @@ const asItem = (item, i) => {
     if (!isObject(item.pinned)) throw new Error(`item ${n}: pinned must be an object of design fields`);
     for (const k of Object.keys(item.pinned)) if (!PINNABLE.includes(k)) throw new Error(`item ${n}: "${k}" can't be pinned; a design has ${PINNABLE.join(', ')}`);
     const what = { patterns: 'pattern slot: pattern name', windows: 'window slot: shape name', layouts: 'layout: alternative' };
-    for (const [k, form] of Object.entries(what)) if (item.pinned[k] !== undefined && !isObject(item.pinned[k])) throw new Error(`item ${n}: pinned ${k} must be an object: { ${form} }`);
+    for (const [k, form] of Object.entries(what)) if (item.pinned[k] != null && !isObject(item.pinned[k])) throw new Error(`item ${n}: pinned ${k} must be an object: { ${form} }`);
   }
   return item;
 };
@@ -127,7 +127,6 @@ export function createGenerator(config) {
     for (const [c, path] of names.colours) { const p = colourProblem(c, path); if (p) return p; }
     for (const [kind, path] of names.shapes) { const p = shapeProblem(kind, path); if (p) return p; }
     for (const [f, path] of names.fonts) if (!own(fonts, f)) return [path, `${JSON.stringify(f)} is not one of this generator's fonts${Object.keys(fonts).length ? `: ${Object.keys(fonts).join(', ')}` : ' (it has none)'}`];
-    if (names.texts.length && !Object.keys(fonts).length) return [names.texts[0], 'a text node needs a font: give the generator fonts, loaded with loadFont'];
     for (const [r, path] of names.refs) {
       if (typeof r !== 'string' || !Object.hasOwn(library, r)) return [path, `${JSON.stringify(r)} is not a pattern to draw with ref`];
       const p = patternProblem(r, seen);
@@ -289,9 +288,10 @@ export function createGenerator(config) {
     const l = own(layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     const chosen = own(design.layouts, name);
-    const layout = isLayout(l) ? l : l[chosen !== undefined && Object.hasOwn(l, chosen) ? chosen : Object.keys(l)[0]];
+    const alt = isLayout(l) ? null : chosen !== undefined && Object.hasOwn(l, chosen) ? chosen : Object.keys(l)[0];
+    const layout = alt === null ? l : l[alt];
     const { body, anchors } = renderLayout(layout, w, h, {
-      name, design, colours: scheme.slots(design), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
+      name, path: alt === null ? `layouts.${name}` : `layouts.${name}.${alt}`, design, colours: scheme.slots(design), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
       idPrefix: idPrefix(opts.id, name, design, w, h, opts),
       pattern: (slot) => patternNamed(own(design.patterns, slot), library, motifs),
       paintOpts: { patterns: library, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {}, budget: { n: 0 } },

@@ -220,7 +220,7 @@ export function checkPattern(node, path) {
       if (!(Number.isInteger(x) && x >= 1 && x <= MAX_DEPTH)) fail(`${path}.depth`, `${node.type}'s depth must be a whole number from 1 to ${MAX_DEPTH}, not ${JSON.stringify(x)}`);
     } else if (node.type === 'line' && k === 'dash') {
       checkValue(x, `${path}.dash`);
-      for (const leaf of leaves(x)) if (!(Array.isArray(leaf) && leaf.every((d) => isNumber(d) && d >= 0))) fail(`${path}.dash`, `line's dash must be a list of numbers of 0 or more, not ${JSON.stringify(leaf)}`);
+      for (const leaf of leaves(x)) if (!(leaf === null || leaf === false || (Array.isArray(leaf) && leaf.every((d) => isNumber(d) && d >= 0)))) fail(`${path}.dash`, `line's dash must be a list of numbers of 0 or more, or null or false for none, not ${JSON.stringify(leaf)}`);
     } else if (k === 'points') {
       if (!Array.isArray(x) || x.length < 2 || x.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every(isNumber))) fail(`${path}.points`, 'must be a list of at least two [x, y] points, x and y numbers');
     } else checkOption(node.type, k, x, path);
@@ -284,9 +284,9 @@ const COLOUR_OPTIONS = {
 };
 /**
  * The names a pattern or layout uses, each with its config path: colour slots, shape kinds, patterns it draws with `ref`, and
- * fonts; and the paths of its text nodes. Constants inside value nodes count; a param's value can't be known until it is drawn.
+ * fonts. Constants inside value nodes count; a param's value can't be known until it is drawn.
  */
-export function namesIn(node, path, out = { colours: [], shapes: [], refs: [], fonts: [], texts: [] }) {
+export function namesIn(node, path, out = { colours: [], shapes: [], refs: [], fonts: [] }) {
   if (!isObject(node)) return out;
   for (const k of COLOUR_OPTIONS[node.type] || []) if (node[k] !== undefined) for (const c of leaves(node[k])) out.colours.push([c, `${path}.${k}`]);
   if (node.type === 'shape') for (const kind of leaves(node.kind)) out.shapes.push([kind, `${path}.kind`]);
@@ -295,7 +295,6 @@ export function namesIn(node, path, out = { colours: [], shapes: [], refs: [], f
     node.duotone.forEach((end, i) => { for (const c of [end].flat()) out.colours.push([c, `${path}.duotone[${i}]`]); });
   }
   if (node.type === 'ref') out.refs.push([node.name, `${path}.name`]);
-  if (node.type === 'text') out.texts.push(path);
   if (node.type === 'text' && node.font !== undefined) for (const f of leaves(node.font)) out.fonts.push([f, `${path}.font`]);
   if (node.type === 'border' && node.corner !== undefined) {
     if (isObject(node.corner)) namesIn(node.corner, `${path}.corner`, out);

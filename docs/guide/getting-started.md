@@ -20,7 +20,7 @@ npm install moquette
 
 <div v-html="data.create"></div>
 
-`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), if the config has an unknown key, if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target, if the layouts have pattern slots and the generator has no patterns to choose, or if a layout has a `text` node and the generator has no fonts; the error gives the path in the config.
+`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), if the config has an unknown key, if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target, or if the layouts have pattern slots and the generator has no patterns to choose; the error gives the path in the config.
 
 ## Compose designs
 
