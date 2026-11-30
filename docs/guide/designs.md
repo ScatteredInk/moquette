@@ -61,7 +61,7 @@ Each choice in a design is drawn from its own random stream, keyed by the item's
 | a pattern added to or removed from a slot's choices, or `patterns`, `motifs`, `windows` changed | that slot's choice can change, and through the spread rule so can the same slot in later designs |
 | palette colours, `loud`, `accents` or `rules` changed | colours can change |
 
-Pinned fields are never changed.
+Pinned fields are never changed. With `accents` pinned and `base` not, the base is chosen from the palette colours other than the pinned accents.
 
 ## Changes between versions
 
