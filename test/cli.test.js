@@ -119,3 +119,27 @@ test('the moquette executable runs', { skip: !!(globalThis.Bun || globalThis.Den
   assert.equal(bad.status, 1);
   assert.ok(existsSync(bin));
 });
+
+test('render checks every layout and file name before writing, and reports what it wrote', async () => {
+  const bad = await cli(['render', EXAMPLE, 'a', 'b', '--layouts', 'poster,nope', '-o', 'out']);
+  assert.equal(bad.code, 1);
+  assert.match(bad.err, /"nope" is not one of this config's layouts/);
+  assert.ok(!existsSync(join(bad.cwd, 'out')), 'nothing written');
+  const clash = await cli(['render', EXAMPLE, 'a/b', 'a b', '--layouts', 'poster', '-o', 'out']);
+  assert.equal(clash.code, 1);
+  assert.match(clash.err, /would both be written to a-b-poster\.svg/);
+  const ok = await cli(['render', EXAMPLE, 'a', 'b', '--layouts', 'poster,badge', '-o', 'out']);
+  assert.match(ok.out, /wrote 4 SVG files/);
+  assert.equal(readdirSync(join(ok.cwd, 'out')).filter((f) => f.endsWith('.svg')).length, 4);
+});
+
+test('seeds and --items together are refused; help works per command; missing folders are reported plainly', async () => {
+  const both = await cli(['compose', EXAMPLE, 'a', '--items', '-'], { stdin: '["b"]' });
+  assert.match(both.err, /not both/);
+  const help = await cli(['help', 'draw']);
+  assert.equal(help.code, 0);
+  assert.match(help.out, /^Usage: moquette draw/);
+  const nowhere = await cli(['draw', EXAMPLE, '--seed', 'a', '--layout', 'badge', '-o', 'no/such/dir/x.svg']);
+  assert.match(nowhere.err, /can't write no\/such\/dir\/x\.svg: its folder doesn't exist/);
+  assert.doesNotMatch(nowhere.err, /ENOENT/);
+});

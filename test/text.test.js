@@ -83,6 +83,10 @@ test('the CLI loads fonts named by path in a config, relative to the config file
   const code = await main(['draw', 'gen.json', '--design', JSON.stringify(design), '--layout', 'x', '--size', '300x300', '--text', 'title=Heat Wave'], io);
   assert.equal(code, 0, err);
   assert.equal(out.trim(), draw(over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })), { title: 'Heat Wave' }));
+  // text values stay text: 007 is not turned into 7
+  out = '';
+  await main(['draw', 'gen.json', '--design', JSON.stringify(design), '--layout', 'x', '--size', '300x300', '--text', 'title=007'], io);
+  assert.equal(out.trim(), draw(over(solid('base'), text({ field: 'title', size: .2, colour: 'a' })), { title: '007' }));
 });
 
 test('a font whose substitutions opentype.js cannot apply is set one character at a time', async () => {

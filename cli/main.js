@@ -43,7 +43,8 @@ Composes designs, oldest first, and prints them as a JSON array. Items are seeds
 Draws one design into one layout and prints the SVG (or writes it with -o).
   --layout <name>        the layout to draw
   --design <file|json|->   a design, as a file, inline JSON, or - for stdin
-  --seed <seed>          compose a design from this seed instead
+  --seed <seed>          compose a design from this seed alone (it can differ from the same seed's design within a
+                         sequence, which also depends on the items before it)
   --size <WxH>           the surface size (default: the config's sizes for the layout)
   --content <role=url>   put an image in a cutout's role; repeatable
   --param <name=value>   a value for param() in the layout; repeatable
@@ -117,6 +118,7 @@ async function loadItems(values, positionals, io) {
   if (values.items) {
     items = parseJSON(await readText(values.items, io), values.items === '-' ? 'stdin' : values.items);
     if (!Array.isArray(items)) throw new UsageError('items must be a JSON array');
+    if (positionals.length) throw new UsageError('give seeds as arguments or --items, not both');
   } else items = positionals;
   return items.map((it, i) => {
     if (typeof it === 'string' || typeof it === 'number') return { seed: String(it) };
@@ -136,16 +138,24 @@ const sizeOf = (config, layout, given) => {
   if (!s) throw new UsageError(`no size for layout "${layout}": pass --size WxH or add it to the config's sizes`);
   return s;
 };
-const pairs = (list = [], what) => Object.fromEntries(list.map((kv) => {
+// name=value pairs; with `typed`, numbers and true/false become numbers and booleans (for --param), otherwise values stay text
+const pairs = (list = [], what, typed = false) => Object.fromEntries(list.map((kv) => {
   const i = kv.indexOf('=');
   if (i < 1) throw new UsageError(`${what} must look like name=value, not "${kv}"`);
   const v = kv.slice(i + 1);
-  return [kv.slice(0, i), /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v === 'true' ? true : v === 'false' ? false : v];
+  return [kv.slice(0, i), !typed ? v : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v === 'true' ? true : v === 'false' ? false : v];
 }));
 const fileSafe = (s) => String(s).replace(/[^\w.-]+/g, '-').replace(/^-|-$/g, '') || 'item';
 
+// a file write whose missing folder is reported plainly
+function writeTo(io, path, text, shown = path) {
+  try { writeFileSync(resolvePath(io.cwd, path), text); } catch (e) {
+    if (e.code === 'ENOENT') throw new UsageError(`can't write ${shown}: its folder doesn't exist`);
+    throw e;
+  }
+}
 function write(io, out, text) {
-  if (out) writeFileSync(resolvePath(io.cwd, out), text);
+  if (out) writeTo(io, out, text);
   else io.stdout.write(text.endsWith('\n') ? text : text + '\n');
 }
 
@@ -154,7 +164,7 @@ const COMMANDS = {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { force: { type: 'boolean' } } });
     const file = positionals[0] || 'moquette.json', path = resolvePath(io.cwd, file);
     if (existsSync(path) && !values.force) throw new UsageError(`${file} already exists; pass --force to overwrite it`);
-    writeFileSync(path, compact(JSON.parse(JSON.stringify(starter()))) + '\n');
+    writeTo(io, file, compact(JSON.parse(JSON.stringify(starter()))) + '\n');
     io.stdout.write(`wrote ${file}\nnext: moquette gallery ${file} -o gallery.html\n`);
   },
   async vocabulary(args, io) {
@@ -189,8 +199,8 @@ const COMMANDS = {
       if (Array.isArray(design)) throw new UsageError('--design takes one design; compose prints an array, so pick one');
     }
     const [w, h] = sizeOf(config, values.layout, values.size);
-    const text = Object.fromEntries(Object.entries(pairs(values.text, '--text')).map(([k, t]) => [k, String(t)]));
-    const { svg } = gen.draw(design, values.layout, w, h, { id: values.id, content: pairs(values.content, '--content'), params: pairs(values.param, '--param'), text });
+    const text = pairs(values.text, '--text');
+    const { svg } = gen.draw(design, values.layout, w, h, { id: values.id, content: pairs(values.content, '--content'), params: pairs(values.param, '--param', true), text });
     write(io, values.out, svg);
   },
   async render(args, io) {
@@ -202,16 +212,22 @@ const COMMANDS = {
     if (!items.length) throw new UsageError('give some seeds, or --items');
     const names = values.layouts ? values.layouts.split(',').map((s) => s.trim()) : Object.keys(config.sizes || {});
     if (!names.length) throw new UsageError('no layouts to draw: give --layouts, or sizes in the config');
+    // every layout and file name is checked before anything is written
+    const sizes = Object.fromEntries(names.map((name) => [name, sizeOf(config, name)]));
+    const files = new Map();
+    items.forEach((item, i) => names.forEach((name) => {
+      const f = `${fileSafe(item.seed)}-${fileSafe(name)}.svg`;
+      if (files.has(f)) throw new UsageError(`seeds "${files.get(f).seed}" and "${item.seed}" would both be written to ${f}; make them differ in letters or digits`);
+      files.set(f, { seed: item.seed, i, name });
+    }));
     const designs = gen.compose(items), dir = resolvePath(io.cwd, values.out);
     mkdirSync(dir, { recursive: true });
     let n = 0;
-    designs.forEach((design, i) => {
-      for (const name of names) {
-        const [w, h] = sizeOf(config, name);
-        writeFileSync(join(dir, `${fileSafe(items[i].seed)}-${name}.svg`), gen.draw(design, name, w, h).svg + '\n');
-        n++;
-      }
-    });
+    for (const [f, { i, name }] of files) {
+      const [w, h] = sizes[name];
+      writeFileSync(join(dir, f), gen.draw(designs[i], name, w, h).svg + '\n');
+      n++;
+    }
     writeFileSync(join(dir, 'designs.json'), compact(designs) + '\n');
     io.stdout.write(`wrote ${n} SVG files and designs.json to ${values.out}\n`);
   },
@@ -233,12 +249,13 @@ const COMMANDS = {
 /** run the CLI; returns the exit code */
 export async function main(argv, io) {
   const [command, ...args] = argv;
+  if (command === 'help' && Object.hasOwn(HELP, args[0] || '') && args[0] !== 'main') { io.stdout.write(HELP[args[0]] + '\n'); return 0; }
   if (!command || command === '--help' || command === '-h' || command === 'help') { io.stdout.write(HELP.main + '\n'); return command ? 0 : 1; }
   if (command === '--version' || command === '-v') {
     io.stdout.write(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version + '\n');
     return 0;
   }
-  const run = COMMANDS[command];
+  const run = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
   if (!run) { io.stderr.write(`"${command}" is not a command\n\n${HELP.main}\n`); return 1; }
   if (args.includes('--help') || args.includes('-h')) { io.stdout.write(HELP[command] + '\n'); return 0; }
   try {

@@ -15,7 +15,7 @@ export function galleryPage(gen, designs, sizes, title = 'Designs') {
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title.replace(/</g, '&lt;')}</title>
+<title>${String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</title>
 <style>
 :root { --bg: #e4e6ea; --sheet: #d3d6dc; --rule: #111318; color-scheme: light dark; }
 @media (prefers-color-scheme: dark) { :root { --bg: #16181d; --sheet: #23262d; --rule: #000000; } }

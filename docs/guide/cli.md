@@ -54,10 +54,11 @@ Prints one SVG, or writes it with `-o`.
 |---|---|
 | `--layout <name>` | layout to draw (required) |
 | `--design <file \| json \| ->` | the design: a file, inline JSON, or `-` for stdin. It must be a single design, not an array |
-| `--seed <seed>` | compose a design for this seed alone instead |
+| `--seed <seed>` | compose a design for this seed alone instead. It can differ from the same seed's design in a sequence, which also depends on the items before it |
 | `--size <W>x<H>` | surface size; default `sizes[layout]` from the config |
 | `--content <role>=<url>` | image for a cutout's role; repeatable |
 | `--param <name>=<value>` | value for `param(name)` in the layout; numbers and `true`/`false` are converted; repeatable |
+| `--text <field>=<text>` | text for the layout's text nodes, kept as text; repeatable |
 | `--id <prefix>` | id prefix |
 | `-o, --out <file>` | output file |
 
@@ -72,7 +73,7 @@ moquette compose examples/indigo.json a b | jq '.[1]' | moquette draw examples/i
 moquette render <config> (--items <file | -> | seed …) -o <folder> [--layouts a,b]
 ```
 
-Composes the items, then writes `<seed>-<layout>.svg` for every item and layout, plus `designs.json`. By default it draws every layout that has an entry in `sizes`. Characters other than letters, digits, `.` and `-` in a seed become `-` in file names.
+Composes the items, then writes `<seed>-<layout>.svg` for every item and layout, plus `designs.json`. By default it draws every layout that has an entry in `sizes`. Characters other than letters, digits, `.` and `-` in a seed or layout name become `-` in file names. Every layout and file name is checked before anything is written: an unknown layout, or two seeds that would share a file name, is an error.
 
 ## gallery
 
