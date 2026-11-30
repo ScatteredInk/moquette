@@ -346,3 +346,12 @@ test('nested lattices and rows draw a whole number of cells when the cells fit t
     assert.equal(counts.size, 1, lattice);
   }
 });
+
+test('a shape whose strokeWidth is 0 or less draws nothing', () => {
+  // step(.04, -.02) by copy: an outline, a thinner outline, then nothing
+  const rings = draw(concentric({ from: .5, ratio: .8, count: 4 }, shape('circle', { colour: 'a', strokeWidth: step(.04, -.02, 'copy') })));
+  assert.equal((rings.match(/fill="none"/g) || []).length, 2);
+  assert.doesNotMatch(rings, /fill="#aa0000"/);
+  for (const sw of [0, -.1]) assert.equal(paths(draw(shape('circle', { colour: 'a', strokeWidth: sw }))).length, 0, String(sw));
+  assert.equal(paths(draw(shape('circle', { colour: 'a' }))).length, 1);
+});

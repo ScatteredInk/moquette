@@ -24,7 +24,7 @@ In a cell 300 wide and 100 tall, the shorter side is the height: `size: .5` is 5
 | node | draws |
 |---|---|
 | `ground(colour)` | fills the cell |
-| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its shorter side; `strokeWidth` draws the shape as an outline of that width (a fraction of the shorter side) in `stroke` (default: `colour`) instead of a fill |
+| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its shorter side; `strokeWidth` draws the shape as an outline of that width (a fraction of the shorter side) in `stroke` (default: `colour`) instead of a fill; 0 or less draws nothing |
 | `line(points, { colour, width, cap, dash, dashOffset })` | an open polyline. Points are relative to the cell's centre, in units of its shorter side. The width is never less than 1 px. `dash: [on, off, …]` dashes it, in the same units as `width`; `dashOffset` shifts the dashes along the line |
 | `layers(...nodes)` | the nodes in order, later ones on top. A node in a layer may carry `key: name`, so its randomness stays the same when layers are added before it |
 
@@ -39,7 +39,7 @@ Stretching keeps curved shapes, stars, polygons and hexagons in proportion; othe
 
 ## Values
 
-Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose entries can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0, and a shape whose `strokeWidth` resolves below 0 is not drawn.
+Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose entries can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. A shape whose `strokeWidth` is 0 or less is not drawn.
 
 | value | result |
 |---|---|

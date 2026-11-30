@@ -18,7 +18,8 @@ import {
 export function ground(colour) { return { type: 'ground', colour }; }
 /**
  * one shape: `{ colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', stroke, strokeWidth }` — any of them can be a value;
- * with `strokeWidth` (a fraction of the cell's shorter side) the shape is drawn as an outline in `stroke` (default: `colour`)
+ * with `strokeWidth` (a fraction of the cell's shorter side) the shape is drawn as an outline in `stroke` (default: `colour`);
+ * a `strokeWidth` of 0 or less draws nothing
  * @param {import('./types.js').Value<string>} kind
  * @param {import('./types.js').ShapeOptions} [opts]
  * @returns {import('./types.js').PatternNode}
@@ -287,7 +288,7 @@ function draw(node, cell, ctx) {
       if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy);   // circles stay round and stars stay regular, even when stretched
       const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sy : sy))));
       const sw = node.strokeWidth === undefined ? undefined : num('strokeWidth');
-      if (sw < 0) return '';   // an outline tapered below no width draws nothing
+      if (sw !== undefined && sw <= 0) return '';   // an outline with no width draws nothing
       const sc = sw && node.stroke !== undefined ? colourOf(node, 'stroke', ctx) : c;
       return sw
         ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${sc}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`
