@@ -242,7 +242,8 @@ export function renderLayout(layout, w, h, env) {
         const between = [[w - 2 * t, [-1, 0, 0, 1, x + w - t, y]], [h - 2 * t, [0, 1, -1, 0, x + w, y + t]], [w - 2 * t, [-1, 0, 0, -1, x + w - t, y + h]], [h - 2 * t, [0, 1, 1, 0, x, y + t]]];
         const strips = join === 'mitre' ? full : join === 'butt' ? [full[0], between[1], full[2], between[3]] : join === 'corner' ? between
           : (() => { throw new Error(`"${join}" is not a border join; use mitre, butt or corner`); })();
-        const outline = (L) => (join === 'mitre' ? [['M', 0, 0], ['L', L, 0], ['L', L - t, t], ['L', t, t], ['Z']] : [['M', 0, 0], ['L', L, 0], ['L', L, t], ['L', 0, t], ['Z']]);
+        // mitred clips reach half a pixel past the diagonal, so neighbouring strips overlap and no seam shows at the corner
+        const outline = (L) => (join === 'mitre' ? [['M', -.5, 0], ['L', L + .5, 0], ['L', L - t + .5, t], ['L', t - .5, t], ['Z']] : [['M', 0, 0], ['L', L, 0], ['L', L, t], ['L', 0, t], ['Z']]);
         let s = strips.map(([L, m]) => paint(pattern, { w: L, h: t, m }, {
           ...env.paintOpts, colours: env.colours, seed: `${env.design.variant}/${node.slot}`, id: id(), clip: pathData(outline(L), m),
         })).join('');
