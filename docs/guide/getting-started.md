@@ -46,7 +46,7 @@ The two designs drawn as posters, `first-post` on the left:
 | `content` | `{ slot: url }` | an image shown in the cutout filled by that pattern slot, instead of its pattern |
 | `params` | object | values for `param()` in the layout and its patterns. A number must be a number, not text such as `"0.5"` |
 | `text` | `{ field: string }` | text for the layout's `text` nodes |
-| `minCell` | number | default 1. `subdivide` and `ref` stop at a cell smaller than twice `minCell` px; larger values give smaller files |
+| `minCell` | number | default 1. `subdivide` and a recursing `ref` stop at a cell smaller than twice `minCell` px; larger values give smaller files |
 | `inner` | boolean | return the drawing without its `<svg>` wrapper |
 | `preserveAspectRatio` | string | set on the `<svg>` element; must be a valid SVG value such as `xMidYMid slice` or `none` |
 
