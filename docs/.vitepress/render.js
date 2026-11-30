@@ -47,12 +47,13 @@ export const exampleSource = (name) => readFileSync(new URL(`../../examples/${na
 
 // Artwork as files: a drawing is written to docs/public/art/<hash>.svg and shown with a lazy <img>, so pages don't carry
 // every SVG twice (once as HTML and again in the page's JavaScript), images load only when shown (a hidden tab's don't),
-// and the browser caches them. An SVG shown as an image can't fetch other files, so photos are embedded in it.
+// and the browser caches them. An SVG shown as an image can't fetch other files, so photos are embedded in it, from the
+// small copies in docs/public/photos/small/ (560 px, which covers the crops the pages show at twice their size).
 const ART = new URL('../public/art/', import.meta.url);
 const PHOTOS = new URL('../public/photos/', import.meta.url);
 const BASE = process.env.DOCS_BASE || '/moquette/';
 export function art(svg, alt = '') {
-  const standalone = svg.replace(/href="[^"]*?photos\/([\w-]+)\.jpg"/g, (_, id) => `href="data:image/jpeg;base64,${readFileSync(new URL(`${id}.jpg`, PHOTOS)).toString('base64')}"`);
+  const standalone = svg.replace(/href="[^"]*?photos\/([\w-]+)\.jpg"/g, (_, id) => `href="data:image/jpeg;base64,${readFileSync(new URL(`small/${id}.jpg`, PHOTOS)).toString('base64')}"`);
   const name = `${createHash('sha256').update(standalone).digest('hex').slice(0, 16)}.svg`;
   mkdirSync(ART, { recursive: true });
   const file = new URL(name, ART);

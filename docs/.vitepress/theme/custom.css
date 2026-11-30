@@ -173,7 +173,7 @@
    .wf-post, .wf-hand and .wf-tick. Positions are in units of the poster's width: the handout is 70% of it, the ticket 84% */
 .wf-season { --gap: 28px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
 .wf-concert { --wait: .3s; position: relative; margin: 0; aspect-ratio: 600 / 850; outline: none; cursor: pointer;
-  transition: opacity .45s ease .3s, transform .6s cubic-bezier(.3, .7, .2, 1) .25s, visibility 0s linear .8s; }
+  transition: opacity .35s ease .12s, transform .45s cubic-bezier(.3, .7, .2, 1) .1s, visibility 0s linear .4s; }
 .wf-concert:focus:not(:hover) { --wait: 0s; }
 .wf-concert:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 6px; }
 .wf-concert:is(:hover, :focus, .is-open) { z-index: 4; }
@@ -185,35 +185,31 @@
 .wf-tick { z-index: 2; left: 8%; top: 64%; width: 84%; aspect-ratio: 640 / 224; }
 /* open: the poster steps back to 64%; the handout comes out to its right, the ticket below it */
 .wf-concert:is(:hover, :focus, .is-open) .wf-cs { transition-delay: var(--wait); }
-.wf-concert:is(:hover, :focus, .is-open) .wf-post { transform: scale(.64); transition-delay: var(--wait); }
-.wf-concert:is(:hover, :focus, .is-open) .wf-hand { transform: translate(58.6%, -11.9%); transition-delay: calc(var(--wait) + .05s); }
-.wf-concert:is(:hover, :focus, .is-open) .wf-tick { transform: translate(-2.4%, 65.6%); transition-delay: calc(var(--wait) + .1s); }
+/* open: poster (at 80%), handout and ticket side by side across 2.5 slot widths, centred on the slot, none overlapping */
+.wf-concert:is(:hover, :focus, .is-open) .wf-post { transform: translate(-75%, 10%) scale(.8); transition-delay: var(--wait); }
+.wf-concert:is(:hover, :focus, .is-open) .wf-hand { transform: translate(-2.86%, -5.65%); transition-delay: calc(var(--wait) + .05s); }
+.wf-concert:is(:hover, :focus, .is-open) .wf-tick { transform: translate(98.8%, -118%); transition-delay: calc(var(--wait) + .1s); }
 /* the end of a row opens to the left */
-.wf-concert:nth-child(4n) .wf-post { transform-origin: 100% 0; }
-.wf-concert:nth-child(4n):is(:hover, :focus, .is-open) .wf-hand { transform: translate(-58.6%, -11.9%); }
-.wf-concert:nth-child(4n):is(:hover, :focus, .is-open) .wf-tick { transform: translate(2.4%, 65.6%); }
 /* the open concert moves to the middle of the row; the others fade and can't be hovered until they have fully returned.
    Without :has(), the pieces open over the neighbouring posters instead */
 @supports selector(:has(*)) {
-  .wf-concert:nth-child(4n + 1):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(137% + 1.5 * var(--gap))); }
-  .wf-concert:nth-child(4n + 2):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(37% + .5 * var(--gap))); }
-  .wf-concert:nth-child(4n + 3):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(-63% - .5 * var(--gap))); }
-  .wf-concert:nth-child(4n):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(-137% - 1.5 * var(--gap))); }
+  .wf-concert:nth-child(4n + 1):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(150% + 1.5 * var(--gap))); }
+  .wf-concert:nth-child(4n + 2):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(50% + .5 * var(--gap))); }
+  .wf-concert:nth-child(4n + 3):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(-50% - .5 * var(--gap))); }
+  .wf-concert:nth-child(4n):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(-150% - 1.5 * var(--gap))); }
 }
 .wf-season:has(.wf-concert:is(:hover, :focus, .is-open)) .wf-concert:not(:is(:hover, :focus, .is-open)) { opacity: 0; transform: scale(.95); visibility: hidden;
   transition: opacity .3s ease .3s, transform .5s ease .3s, visibility 0s linear .6s; }
 @media (prefers-reduced-motion: reduce) { .wf-concert, .wf-cs, .wf-pc { transition: none !important; } }
 @media (max-width: 720px) {
   .wf-season { --gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 24px; }
-  .wf-concert:nth-child(odd) .wf-post { transform-origin: 0 0; }
-  .wf-concert:nth-child(odd):is(:hover, :focus, .is-open) .wf-hand { transform: translate(58.6%, -11.9%); }
-  .wf-concert:nth-child(odd):is(:hover, :focus, .is-open) .wf-tick { transform: translate(-2.4%, 65.6%); }
-  .wf-concert:nth-child(even) .wf-post { transform-origin: 100% 0; }
-  .wf-concert:nth-child(even):is(:hover, :focus, .is-open) .wf-hand { transform: translate(-58.6%, -11.9%); }
-  .wf-concert:nth-child(even):is(:hover, :focus, .is-open) .wf-tick { transform: translate(2.4%, 65.6%); }
+  /* on a phone: poster and handout side by side across the two columns, the ticket below the poster */
+  .wf-concert:is(:hover, :focus, .is-open) .wf-post { transform: translate(-29%, 3.5%) scale(.8); }
+  .wf-concert:is(:hover, :focus, .is-open) .wf-hand { transform: translate(62.9%, -12.9%); }
+  .wf-concert:is(:hover, :focus, .is-open) .wf-tick { transform: translate(-44%, 110.9%); }
   @supports selector(:has(*)) {
-    .wf-concert:nth-child(odd):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(37% + .5 * var(--gap))); }
-    .wf-concert:nth-child(even):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(-37% - .5 * var(--gap))); }
+    .wf-concert:nth-child(odd):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(50% + .5 * var(--gap))); }
+    .wf-concert:nth-child(even):is(:hover, :focus, .is-open) .wf-cs { transform: translateX(calc(-50% - .5 * var(--gap))); }
   }
 }
 /* the examples page: each concert's pieces laid out flat */
