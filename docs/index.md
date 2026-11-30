@@ -17,7 +17,7 @@ const tab = ref('records')
   <p class="tagline">One look. Endless patterns. For whatever you make.</p>
 </header>
 
-<p class="lede">Use moquette when you want things to look good, and you want them to look consistent, whether you're putting out <button class="lw" :class="{ on: tab === 'records' }" @click="tab = 'records'">records</button>, publishing <button class="lw" :class="{ on: tab === 'books' }" @click="tab = 'books'">books</button>, packing <button class="lw" :class="{ on: tab === 'packaging' }" @click="tab = 'packaging'">tea</button>, or sharing links on your <button class="lw" :class="{ on: tab === 'socials' }" @click="tab = 'socials'">socials</button>.</p>
+<p class="lede">Use moquette when things need to look consistently good. Define your look and layouts, then generate designs that belong together, from <button class="lw" :class="{ on: tab === 'records' }" @click="tab = 'records'">records</button> and <button class="lw" :class="{ on: tab === 'books' }" @click="tab = 'books'">books</button> to <button class="lw" :class="{ on: tab === 'socials' }" @click="tab = 'socials'">social shares</button>, <button class="lw" :class="{ on: tab === 'packaging' }" @click="tab = 'packaging'">packaging</button> and event posters.</p>
 
 <div class="showcase">
   <div class="index" role="tablist">
