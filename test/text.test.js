@@ -78,6 +78,9 @@ test('case, rotation and box placement', () => {
   assert.equal(upper, draw(over(solid('base'), text({ field: 't', size: .1, colour: 'a' })), { t: 'ABC' }));
   const spine = extent(draw(over(solid('base'), text({ field: 't', size: .5, rotate: 90, lines: 1, colour: 'a' })), { t: 'Spine title' }, 40, 300));
   assert.ok(spine.y1 - spine.y0 > spine.x1 - spine.x0, 'rotated text should run down the strip');
+  // each line's matrix maps the reading direction (+x) to +y for 90 (top to bottom) and to -y for 270 (bottom to top)
+  const along = (turn) => Number(/<g transform="matrix\(([^)]+)\)"/.exec(draw(text({ field: 't', rotate: turn }), { t: 'Hi' }, 40, 300))[1].split(' ')[1]);
+  assert.ok(along(90) > 0 && along(270) < 0);
   const placed = extent(draw(over(solid('base'), box({ at: [.5, .5], size: [.5, .5] }, text({ field: 't', size: .2, colour: 'a' }))), { t: 'Hi' }));
   assert.ok(placed.x0 >= 150 && placed.y0 >= 145, `${placed.x0} ${placed.y0}`);   // the dot of the i rises a little above the cap height
 });
@@ -178,4 +181,9 @@ test('text options are checked: plain values when the generator is made, values 
   // good values from params draw, and an American spelling from a param is accepted like one in the config
   assert.equal(drawn({ align: param('align') }, { align: 'center' })(), drawn({ align: 'centre' })());
   assert.equal(drawn({ rotate: param('turn'), lines: param('lines') }, { turn: 90, lines: 2 })(), drawn({ rotate: 90, lines: 2 })());
+});
+
+test('a field named like a property of every object is an ordinary field', () => {
+  assert.doesNotMatch(draw(text({ field: 'constructor' }), {}), /<use /);
+  assert.match(draw(text({ field: 'constructor' }), { constructor: 'Hi' }), /<use /);
 });

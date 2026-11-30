@@ -44,3 +44,11 @@ test('the built-in patterns are plain data', () => {
 test('the built-in patterns pass the same checks as a user\'s own patterns', () => {
   for (const [name, p] of Object.entries(PATTERNS)) assert.doesNotThrow(() => checkPattern(p, `patterns.${name}`), name);
 });
+
+test('carpet lays one ground beneath its recursion, so no seam shows between its cells', async () => {
+  const { paint, region } = await import('../src/patterns.js');
+  const colours = { base: '#111111', a: '#aa0000', b: '#00aa00', c: '#0000aa', ink: '#000000' };
+  const svg = paint(PATTERNS.carpet, region(0, 0, 300, 300), { colours, seed: 's', id: 'x', patterns: PATTERNS });
+  // the first drawn path after the clip covers the region in b; every other b is drawn over it
+  assert.match(svg, /^<clipPath id="x"><path d="[^"]+"\/><\/clipPath><g clip-path="url\(#x\)"><path d="M0 0L300 0L300 300L0 300Z" fill="#00aa00"\/>/);
+});

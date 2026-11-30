@@ -26,3 +26,9 @@ for (const name of ['records', 'books', 'socials', 'concerts', 'indigo', 'geomet
     }
   });
 }
+
+test('the home page links into the docs through the configured base', () => {
+  const home = readFileSync(new URL('../docs/index.md', import.meta.url), 'utf8');
+  assert.doesNotMatch(home, /href="\/moquette\//);
+  assert.match(home, /withBase\('\/guide\/getting-started'\)/);
+});

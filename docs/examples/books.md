@@ -41,7 +41,7 @@ The spine is paper, split from top to bottom: the title, set vertically, takes w
 
 ### Text
 
-Everything is set in Gloock. The title takes the book's base colour and the author its accent, so the type is printed in the same two inks as the pattern. `rotate: 90` turns the spine's text to run up it.
+Everything is set in Gloock. The title takes the book's base colour and the author its accent, so the type is printed in the same two inks as the pattern. `rotate: 90` turns the spine's text to run down it.
 
 <details class="excerpt"><summary>the font and the title's box in books.json</summary><div v-html="data.booksParts.title"></div></details>
 

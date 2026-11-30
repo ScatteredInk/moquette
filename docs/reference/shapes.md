@@ -24,8 +24,8 @@ Shown at `size: .8`.
 
 | name | shape |
 |---|---|
-| `star(n,k)` | the outline of the star polygon {n/k}, with its tips on a circle of diameter 1 and the first tip pointing up. Requires n ≥ 5 and 2 ≤ k < n/2 |
-| `polygon(n)` | a regular n-gon inscribed in a circle of diameter 1, with a vertex at the top. Requires n ≥ 3 |
+| `star(n,k)` | the outline of the star polygon {n/k}, with its tips on a circle of diameter 1 and the first tip pointing up. Requires whole numbers 5 ≤ n ≤ 360 and 2 ≤ k < n/2 |
+| `polygon(n)` | a regular n-gon inscribed in a circle of diameter 1, with a vertex at the top. Requires a whole number 3 ≤ n ≤ 360 |
 
 ## Your own shapes
 

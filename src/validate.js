@@ -3,7 +3,7 @@
 // normalisation of American spellings in a config to British ones.
 
 import { VALUE_KINDS, isValue, COUNTS } from './values.js';
-import { LATTICES, WALLPAPER } from './patterns.js';
+import { LATTICES, WALLPAPER, MAX_DEPTH } from './patterns.js';
 
 // Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node.
 const PATTERN_OPTIONS = {
@@ -19,7 +19,7 @@ const PATTERN_OPTIONS = {
   subdivide: ['ratio', 'depth', 'min', 'stop', 'rule', 'ruleColour', 'child'],
   ref: ['name', 'depth', 'else'],
 };
-const PATTERN_REQUIRED = { shape: ['kind'], line: ['points'], layers: ['children'], repeat: ['child'], concentric: ['child'], rays: ['count'],
+const PATTERN_REQUIRED = { shape: ['kind'], line: ['points'], layers: ['children'], repeat: ['child'], concentric: ['from', 'child'], rays: ['count'],
   turn: ['angle', 'child'], skew: ['angle', 'child'], subdivide: ['depth', 'child'], ref: ['name', 'depth'] };
 
 const LAYOUT_OPTIONS = {
@@ -58,7 +58,10 @@ const NUMBERS = {
 };
 const NUMBER_OR = { 'concentric.from': ['cover'], 'split.rule': [true, false], 'panels.rule': [true, false] };
 // options at least 0
-const NOT_NEGATIVE = ['panels.jitter'];
+const NOT_NEGATIVE = ['panels.jitter', 'panels.rule', 'split.rule', 'subdivide.rule', 'edge.thickness', 'border.thickness',
+  'shape.strokeWidth', 'cutout.size', 'cutout.strokeWidth'];
+// the most panels a panels node may draw
+export const MAX_PANELS = 100;
 // options that are points, [x, y] as fractions of the cell or region
 const POINTS = { shape: ['at'], line: ['at'], concentric: ['at'], rays: ['at'], cutout: ['at'], box: ['at', 'size'] };
 
@@ -69,28 +72,40 @@ const VALUE_OPTIONS = {
 const VALUE_REQUIRED = { cycle: ['by', 'values'], pick: ['values'], range: ['min', 'max'], chance: ['probability'], step: ['from', 'increment', 'by'], once: ['of'], shared: ['of', 'key'], param: ['name'] };
 
 // Both spellings are accepted for every British/American pair; configs are normalised to the British spelling once,
-// when the generator is made. Keys: color → colour, ruleColor → ruleColour, colors → colours. Values, only for the options
-// that take them: text's align center → centre, border's join miter → mitre. Other strings (names of slots, colours,
-// anchors, fields) are never changed.
-const KEY_ALIASES = { color: 'colour', colors: 'colours', ruleColor: 'ruleColour' };
+// when the generator is made. Keys, only on nodes (objects with a `type` or a `value`): color → colour, ruleColor → ruleColour;
+// and the palette's own colors → colours. Values, only for the options that take them: text's align center → centre,
+// border's join miter → mitre. Names (of layouts, patterns, slots, colours, fonts, shapes, alternatives, anchors and fields)
+// are never changed.
+const KEY_ALIASES = { color: 'colour', ruleColor: 'ruleColour' };
 const VALUE_ALIASES = { 'text.align': { center: 'centre' }, 'border.join': { miter: 'mitre' } };
 /** an option's value with its American spelling replaced by the British one, for values that reach a node at draw time (e.g. params) */
 export const britishValue = (kind, k, x) => {
   const aliases = VALUE_ALIASES[`${kind}.${k}`];
   return aliases && typeof x === 'string' && Object.hasOwn(aliases, x) ? aliases[x] : x;
 };
-/** a config, or part of one, with American spellings of keys, and of the values of options that take them, replaced by British ones */
+const alias = (x, aliases) => {
+  const out = {};
+  for (const [k, v] of Object.entries(x)) {
+    const key = Object.hasOwn(aliases, k) ? aliases[k] : k;
+    if (key !== k && Object.hasOwn(x, key)) throw new Error(`both "${k}" and "${key}" are given; use one`);
+    out[key] = v;
+  }
+  return out;
+};
+/**
+ * Layouts or patterns, or part of them, with American spellings replaced by British ones: the keys of every node, and the
+ * values of the options that take them. The keys of other objects (layouts and patterns by name, alternatives) are kept.
+ */
 export function britishSpelling(x) {
   if (Array.isArray(x)) return x.map(britishSpelling);
   if (!x || typeof x !== 'object') return x;
+  const node = typeof x.type === 'string' || typeof x.value === 'string';
   const out = {};
-  for (const [k, v] of Object.entries(x)) {
-    const key = Object.hasOwn(KEY_ALIASES, k) ? KEY_ALIASES[k] : k;
-    if (key !== k && Object.hasOwn(x, key)) throw new Error(`both "${k}" and "${key}" are given; use one`);
-    out[key] = typeof x.type === 'string' ? britishValue(x.type, key, britishSpelling(v)) : britishSpelling(v);
-  }
+  for (const [k, v] of Object.entries(node ? alias(x, KEY_ALIASES) : x)) out[k] = typeof x.type === 'string' ? britishValue(x.type, k, britishSpelling(v)) : britishSpelling(v);
   return out;
 }
+/** a palette with its own `colors` key spelt `colours`; the names of its colours are kept */
+export const britishPalette = (p) => (isObject(p) ? alias(p, { colors: 'colours' }) : p);
 // A text node's options are checked whatever their source: plain values when the generator is made, and every resolved
 // value (from a value node or a param) when the node is drawn. Colour slots and font names are checked where they're used.
 const isNumber = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -149,6 +164,21 @@ export function leaves(v) {
   return [];
 }
 
+/**
+ * The constants a value can give as they are: as leaves, without a step's increment or a range's bounds, which are not values
+ * it gives (a tapering step or a range may still give a value out of bounds; that is checked when it is drawn)
+ */
+function givenLeaves(v) {
+  if (!isValue(v)) return [v];
+  switch (v.value) {
+    case 'cycle': case 'pick': return (Array.isArray(v.values) ? v.values : []).flatMap(givenLeaves);
+    case 'once': case 'shared': return givenLeaves(v.of);
+    case 'param': return v.otherwise === undefined ? [] : givenLeaves(v.otherwise);
+    case 'step': return givenLeaves(v.from);
+  }
+  return [];
+}
+
 function checkChoice(kind, k, x, path) {
   const choices = CHOICES[`${kind}.${k}`];
   if (choices && !isObject(x) && !choices.includes(x)) fail(`${path}.${k}`, `"${x}" is not a choice for ${kind}'s ${k}; use one of ${choices.join(', ')}`);
@@ -166,8 +196,8 @@ function checkOption(kind, k, x, path) {
     if (!(or.includes(x) && !isValue(x))) {
       for (const leaf of leaves(x)) {
         if (!isNumber(leaf) && !(or.includes(leaf) && typeof leaf === 'boolean')) fail(`${path}.${k}`, `${kind}'s ${k} must be a number${or.length ? ` or ${or.map((o) => JSON.stringify(o)).join(' or ')}` : ''}, not ${JSON.stringify(leaf)}`);
-        if (NOT_NEGATIVE.includes(key) && leaf < 0) fail(`${path}.${k}`, `${kind}'s ${k} must be 0 or more, not ${leaf}`);
       }
+      if (NOT_NEGATIVE.includes(key)) for (const leaf of givenLeaves(x)) if (isNumber(leaf) && leaf < 0) fail(`${path}.${k}`, `${kind}'s ${k} must be 0 or more, not ${leaf}`);
     }
   }
   checkChoice(kind, k, x, path);
@@ -185,6 +215,12 @@ export function checkPattern(node, path) {
     else if (k === 'children') {
       if (!Array.isArray(x)) fail(`${path}.children`, 'must be an array of pattern nodes');
       x.forEach((c, i) => checkPattern(c, `${path}.children[${i}]`));
+    } else if ((node.type === 'subdivide' || node.type === 'ref') && k === 'depth') {
+      checkOption(node.type, k, x, path);
+      if (!(Number.isInteger(x) && x >= 1 && x <= MAX_DEPTH)) fail(`${path}.depth`, `${node.type}'s depth must be a whole number from 1 to ${MAX_DEPTH}, not ${JSON.stringify(x)}`);
+    } else if (node.type === 'line' && k === 'dash') {
+      checkValue(x, `${path}.dash`);
+      for (const leaf of leaves(x)) if (!(leaf === null || leaf === false || (Array.isArray(leaf) && leaf.every((d) => isNumber(d) && d >= 0)))) fail(`${path}.dash`, `line's dash must be a list of numbers of 0 or more, or null or false for none, not ${JSON.stringify(leaf)}`);
     } else if (k === 'points') {
       if (!Array.isArray(x) || x.length < 2 || x.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every(isNumber))) fail(`${path}.points`, 'must be a list of at least two [x, y] points, x and y numbers');
     } else checkOption(node.type, k, x, path);
@@ -210,12 +246,16 @@ export function checkLayout(node, path) {
         if (!Array.isArray(p) || p.length !== 2) fail(`${path}.parts[${i}]`, 'must be a [size, layout node] pair');
         if (p[0] !== '*') {
           checkValue(p[0], `${path}.parts[${i}][0]`);
-          for (const leaf of leaves(p[0])) if (!(isNumber(leaf) && leaf >= 0)) fail(`${path}.parts[${i}][0]`, `a part's size must be a number of 0 or more, or '*' for the rest, not ${JSON.stringify(leaf)}`);
+          for (const leaf of leaves(p[0])) if (!isNumber(leaf)) fail(`${path}.parts[${i}][0]`, `a part's size must be a number of 0 or more, or '*' for the rest, not ${JSON.stringify(leaf)}`);
+          for (const leaf of givenLeaves(p[0])) if (leaf < 0) fail(`${path}.parts[${i}][0]`, `a part's size must be a number of 0 or more, or '*' for the rest, not ${JSON.stringify(leaf)}`);
         }
         checkLayout(p[1], `${path}.parts[${i}][1]`);
       });
     } else if (k === 'slots') {
       if (!Array.isArray(x) || !x.length || x.some((r) => typeof r !== 'string')) fail(`${path}.slots`, 'must be a list of pattern slot names');
+    } else if (node.type === 'panels' && k === 'count') {
+      const ok = isObject(x) && Object.keys(x).length && Object.entries(x).every(([min, n]) => min.trim() !== '' && Number.isFinite(Number(min)) && Number(min) >= 0 && Number.isInteger(n) && n >= 1 && n <= MAX_PANELS);
+      if (!ok) fail(`${path}.count`, `must map minimum lengths to panel counts, e.g. { 0: 2, 600: 3 }: lengths numbers of 0 or more, counts whole numbers from 1 to ${MAX_PANELS}; not ${JSON.stringify(x)}`);
     } else if (k === 'slot' || k === 'field') {
       if (typeof x !== 'string' || !x) fail(`${path}.${k}`, 'must be a name');
     } else if (k === 'corner' && isObject(x) && typeof x.type === 'string') checkPattern(x, `${path}.corner`);

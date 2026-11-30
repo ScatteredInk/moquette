@@ -57,10 +57,10 @@
  * @typedef {{ when?: Value<boolean>, key?: string }} NodeOptions
  * @typedef {{ colour?: Value<ColourSlot>, color?: Value<ColourSlot> }} ColourOption
  * @typedef {NodeOptions & ColourOption & { at?: Point, size?: Value<number>, stretch?: boolean, rotate?: Value<number>, mirror?: Value<'x' | 'y'>, stroke?: Value<ColourSlot>, strokeWidth?: Value<number> }} ShapeOptions
- * @typedef {NodeOptions & ColourOption & { width?: Value<number>, cap?: 'butt' | 'round' | 'square', dash?: Value<number>[], dashOffset?: Value<number>, at?: Point, size?: Value<number>, rotate?: Value<number>, mirror?: Value<'x' | 'y'> }} LineOptions
+ * @typedef {NodeOptions & ColourOption & { width?: Value<number>, cap?: 'butt' | 'round' | 'square', dash?: Value<number[]>, dashOffset?: Value<number>, at?: Point, size?: Value<number>, rotate?: Value<number>, mirror?: Value<'x' | 'y'> }} LineOptions
  * @typedef {NodeOptions & { lattice?: Value<'row' | 'square' | 'rect' | 'brick' | 'hex' | 'tri'>, across?: Value<number>, cell?: Value<number>, aspect?: Value<number>, offset?: Value<number>, bleed?: number, symmetry?: Value<string>, group?: 'p4m' | 'p4' | 'p6m' | 'p6' | 'p3m1' | 'p3', clip?: boolean }} RepeatOptions
  * @typedef {NodeOptions & { size?: Value<number>, of?: 'along', overlap?: boolean, clip?: boolean }} RowOptions
- * @typedef {NodeOptions & { at?: Point, from?: Value<number> | 'cover', step?: Value<number>, ratio?: Value<number>, count?: Value<number> }} ConcentricOptions
+ * @typedef {NodeOptions & { at?: Point, from: Value<number> | 'cover', step?: Value<number>, ratio?: Value<number>, count?: Value<number> }} ConcentricOptions
  * @typedef {NodeOptions & ColourOption & { at?: Point, count: Value<number>, from?: Value<number> }} RaysOptions
  * @typedef {{ ruleColour?: ColourSlot, ruleColor?: ColourSlot }} RuleColourOption
  * @typedef {NodeOptions & RuleColourOption & { ratio?: Value<number>, depth: number, min?: number, stop?: Value<boolean>, rule?: number }} SubdivideOptions
@@ -131,14 +131,15 @@
  */
 
 /**
+ * `content`, `params` and `text` are plain objects: only their own properties are read.
  * @typedef {object} DrawOptions
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
  * @property {Record<string, string>} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
- * @property {Record<string, any>} [params]  values for param() in the layout
+ * @property {Record<string, any>} [params]  values for param() in the layout; a number must be a number, not text such as "0.5"
  * @property {Record<string, string>} [text]  field → text, set by the layout's `text` nodes
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element
- * @property {number} [minCell]  smallest cell, in pixels, that recursion draws into (default 1)
+ * @property {number} [minCell]  subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
  */
 
 /**

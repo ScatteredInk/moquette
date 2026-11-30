@@ -249,6 +249,23 @@ test('cycleBy("depth") counts the depth of ref recursion', () => {
   for (const hex of [colours.a, colours.b, colours.c]) assert.match(svg, new RegExp(`fill="${hex}"`));
 });
 
+test('the size floor applies only to patterns that refer to themselves: other refs draw at any size', () => {
+  const patterns = { dot: shape('circle', { colour: 'a' }) };
+  const grid = layers(ground('b'), repeat({ lattice: 'square', across: 40 }, ref('dot', { depth: 1 })));
+  // 300 / 40 = 7.5 px cells, under twice minCell 4
+  const svg = paint(grid, region(0, 0, 300, 300), { colours, seed: 's', id: 'x', patterns, minCell: 4 });
+  assert.match(svg, new RegExp(`fill="${colours.a}"`));
+  // and the same grid reached through another ref
+  const via = paint(ref('grid', { depth: 2 }), region(0, 0, 300, 300), { colours, seed: 's', id: 'x', patterns: { ...patterns, grid: layers(ground('b'), repeat({ lattice: 'square', across: 40 }, ref('dot', { depth: 2 }))) }, minCell: 4 });
+  assert.match(via, new RegExp(`fill="${colours.a}"`));
+  // recursion still stops there: a self-referring pattern goes no deeper than the floor allows
+  const nest = { nest: layers(ground(cycleBy('depth', 'a', 'b', 'c')), repeat({ lattice: 'square', across: 2 }, ref('nest', { depth: 3 }))) };
+  const small = paint(ref('nest', { depth: 3 }), region(0, 0, 12, 12), { colours, seed: 's', id: 'x', patterns: nest, minCell: 4 });
+  // depth 1 draws (b); its 6 px cells are under the floor of 8, so depth 2 (c) does not
+  assert.match(small, new RegExp(`fill="${colours.b}"`));
+  assert.doesNotMatch(small, new RegExp(`fill="${colours.c}"`));
+});
+
 test('clipped lattice cells overlap by a fraction of a pixel, so no seam shows between them', () => {
   const svg = draw(repeat({ lattice: 'square', across: 2, clip: true }, ground('a')), 100, 100);
   const boxes = [...svg.matchAll(/<clipPath id="[^"]+-k[^"]*"><path d="M(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
@@ -282,6 +299,12 @@ test('a drawing that would be enormous stops with a clear error', () => {
   assert.throws(() => paint(ref('deep', { depth: 30 }), region(0, 0, 4000, 4000), { colours, seed: 's', id: 'x', patterns, minCell: 0 }), /more than \d+ pattern nodes/);
   assert.throws(() => draw(repeat({ symmetry: 'd20000' }, shape('circle', { colour: 'a' }))), /more than 360 copies/);
   assert.throws(() => draw(rays({ count: 300000, colour: 'a' })), /count from 1 to 3600/);
+  // parametric shapes, named in the pattern or arriving from a param at draw time
+  assert.throws(() => draw(shape('polygon(130000)', { colour: 'a' })), /polygon\(130000\) has more than 360 sides/);
+  assert.throws(() => draw(shape(param('k'), { colour: 'a' }), 120, 120, { params: { k: 'polygon(500000000)' } }), /more than 360 sides/);
+  assert.throws(() => draw(shape('star(1000,3)', { colour: 'a' })), /star\(1000,3\) has more than 360 points/);
+  assert.doesNotThrow(() => draw(shape('polygon(360)', { colour: 'a' })));
+  assert.throws(() => star(8.5, 3), /not a star polygon/);
 });
 
 test('a stroked shape whose stroke reaches into the region is not culled', () => {
@@ -325,4 +348,27 @@ console.log('done');`;
   assert.equal(r.signal, null, 'drawing did not finish within 20 s');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'done');
+});
+
+test('nested lattices and rows draw a whole number of cells when the cells fit to within rounding error', () => {
+  const dot = shape('circle', { size: .6, colour: 'a' }), R = (c) => repeat({ lattice: 'square', across: 3 }, c);
+  for (const s of [190, 250, 300, 500, 1000]) {
+    const svg = paint(R(R(R(dot))), region(0, 0, s, s), { colours, seed: 's', id: 'x', reuse: false });
+    const inside = [...svg.matchAll(/<path d="M([-\d.]+) ([-\d.]+)A([\d.]+)/g)].filter((p) => { const cx = +p[1] + +p[3], cy = +p[2]; return cx > 0 && cx < s && cy > 0 && cy < s; });
+    assert.equal(inside.length, 729, `${s}×${s}`);
+  }
+  for (const s of [107, 121, 142, 177]) assert.equal((paint(row({ of: 'along', size: .05 }, shape('circle', { colour: 'a', size: .5 })), region(0, 0, s, s / 20), { colours, seed: 's', id: 'x', reuse: false }).match(/<path d="M[^"]*A/g) || []).length, 20, String(s));
+  for (const lattice of ['hex', 'tri']) {
+    const counts = new Set([300, 349, 500, 615].map((s) => (paint(R(repeat({ lattice, across: 3 }, shape('circle', { colour: 'a', size: .5 }))), region(0, 0, s, s), { colours, seed: 's', id: 'x', reuse: false }).match(/<path d="M[^"]*A/g) || []).length));
+    assert.equal(counts.size, 1, lattice);
+  }
+});
+
+test('a shape whose strokeWidth is 0 or less draws nothing', () => {
+  // step(.04, -.02) by copy: an outline, a thinner outline, then nothing
+  const rings = draw(concentric({ from: .5, ratio: .8, count: 4 }, shape('circle', { colour: 'a', strokeWidth: step(.04, -.02, 'copy') })));
+  assert.equal((rings.match(/fill="none"/g) || []).length, 2);
+  assert.doesNotMatch(rings, /fill="#aa0000"/);
+  for (const sw of [0, -.1]) assert.equal(paths(draw(shape('circle', { colour: 'a', strokeWidth: sw }))).length, 0, String(sw));
+  assert.equal(paths(draw(shape('circle', { colour: 'a' }))).length, 1);
 });

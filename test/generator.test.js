@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, line, repeat, text } from '../src/index.js';
+import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, line, repeat, text, box, step, concentric } from '../src/index.js';
 
 const palette = {
   colours: {
@@ -199,7 +199,8 @@ test('a border\'s strips can meet mitred, butted or at corner squares', () => {
   const [L] = g.compose(items(1));
   const svgs = Object.keys(ways).map((k) => g.draw(L, k, 300, 200).svg);
   assert.equal(new Set(svgs).size, 4);
-  assert.match(svgs[0], /M300 0L0 0L14 14L286 14Z/);   // the top strip's clip is a trapezoid, cut at 45° at both ends
+  // the top strip's clip is a trapezoid cut at 45° at both ends, reaching half a pixel past each diagonal so the strips overlap, and stopping at the strip's ends
+  assert.match(svgs[0], /M300 0L0 0L0 0\.5L13\.5 14L286\.5 14L300 0\.5Z/);
   assert.match(svgs[2], new RegExp(`<rect x="0" y="0" width="14" height="14" fill="${palette.colours[L.accents[0]]}"`));
   assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ slot: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a choice for border's join/);
 });
@@ -413,6 +414,19 @@ test('American spellings are aliased only in the options that take them, never i
   assert.equal(g.draw(L, 'l', 200, 200).svg, mitre.draw(L, 'l', 200, 200).svg);
   const fixed = createGenerator({ ...config, palette: { ...palette, fixed: { miter: '#123456' } }, layouts: { l: solid('miter') } });
   assert.match(fixed.draw(fixed.compose(items(1))[0], 'l', 10, 10).svg, /fill="#123456"/);
+  // names that are spelt like aliased keys: a palette colour, a fixed colour, a layout, an alternative, a pattern, a slot
+  const named = createGenerator({
+    palette: { colors: { ...palette.colours, color: '#123456' }, fixed: { color: '#654321' } },
+    patterns: { dots: true, colors: ground('color') }, slots: { color: ['colors'] },
+    layouts: { colors: { color: over(solid('color'), fill('color')) } },
+  });
+  assert.ok(named.vocabulary.colours.includes('color') && !named.vocabulary.colours.includes('colour'));
+  assert.deepEqual(named.vocabulary.layouts, ['colors']);
+  assert.deepEqual(named.vocabulary.slots.patterns, ['color']);
+  const [N] = named.compose([{ seed: 'n', pinned: { layouts: { colors: 'color' } } }]);
+  assert.equal(N.patterns.color, 'colors');
+  assert.match(named.draw(N, 'colors', 10, 10).svg, /fill="#654321"/);
+  assert.throws(() => createGenerator({ ...config, palette: { colours: palette.colours, colors: palette.colours } }), /both "colors" and "colours"/);
 });
 
 test('options read as they are refuse value nodes, and number options refuse other values', () => {
@@ -490,4 +504,153 @@ test('default ids differ for drawings that differ in design, text, content or pa
   assert.notEqual(prefix(L, { text: { title: 'A' } }), base);
   assert.notEqual(prefix(L, { params: { stripe: true } }), base);
   assert.equal(prefix(L, { text: {}, params: {}, content: {} }), base);
+  // minCell, and sizes that round to the same whole pixels
+  assert.notEqual(prefix(L, { minCell: 4 }), base);
+  assert.equal(prefix(L, { minCell: 1 }), base);
+  const sized = (w) => /id="([^"]+)-0"/.exec(gen.draw(L, 'divider', w, 14).svg)[1];
+  assert.notEqual(sized(300.2), sized(300.4));
+  // layout names that become the same once characters an id can't hold are replaced
+  const two = createGenerator({ palette, patterns: ['dots'], layouts: { '表': fill('p'), '裏': fill('p'), 'og image': fill('p'), og_image: fill('p') } });
+  const [T] = two.compose(items(1));
+  const id = (name) => /id="([^"]+)-0"/.exec(two.draw(T, name, 300, 300).svg)[1];
+  assert.notEqual(id('表'), id('裏'));
+  assert.notEqual(id('og image'), id('og_image'));
+  // keys a design doesn't have leave the ids as they are
+  assert.equal(prefix({ ...L, note: 'kept with the design' }, {}), base);
+});
+
+test('pinned accents are never drawn as the base', () => {
+  const g = createGenerator({ palette, patterns: ['dots'], layouts: { l: fill('p') } });
+  for (let i = 0; i < 300; i++) {
+    const [d] = g.compose([{ seed: `s${i}`, pinned: { accents: ['navy', 'white', 'red'] } }]);
+    assert.ok(!d.accents.includes(d.base), `seed s${i}: base ${d.base}`);
+  }
+  // with every loud colour pinned as an accent, a design on a loud beat takes a quiet base
+  const small = createGenerator({ palette: { colours: { a: '#111111', b: '#eeeeee', c: '#d9452b', d: '#c99a2e', e: '#7fa7c9', f: '#22356b' }, loud: ['c', 'd'] }, patterns: ['dots'], layouts: { l: fill('p') } });
+  const out = small.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `s${i}`, pinned: { accents: ['c', 'd', 'a'] } })));
+  for (const d of out) assert.ok(['b', 'e', 'f'].includes(d.base), d.base);
+});
+
+test('a pinned contrast is never drawn as the base or an accent', () => {
+  const g = createGenerator({ palette, patterns: ['dots'], layouts: { l: fill('p') } });
+  const out = g.compose(Array.from({ length: 300 }, (_, i) => ({ seed: `s${i}`, pinned: { contrast: 'navy' } })));
+  for (const d of out) assert.ok(d.base !== 'navy' && !d.accents.includes('navy') && d.contrast === 'navy', JSON.stringify(d));
+});
+
+test('a design\'s accents must be different colours', () => {
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { accents: ['navy', 'navy', 'red'] } }]), /a design's accents must be different colours; got navy, navy, red/);
+  const [L] = gen.compose(items(1));
+  assert.throws(() => gen.check({ ...L, accents: [L.accents[0], L.accents[0], L.accents[1]] }), /a design's accents must be different colours/);
+});
+
+test('panels\' count, recursion depths, concentric\'s from, dashes and sizes are checked when the generator is made', () => {
+  const make = (l) => () => createGenerator({ palette, patterns: ['dots'], layouts: { l } });
+  const count = /layouts\.l\.count: must map minimum lengths to panel counts, e\.g\. \{ 0: 2, 600: 3 \}/;
+  for (const c of [3, {}, { 0: 1e9 }, { 0: 'x' }, { 0: 0 }, { 0: 2.5 }, { wide: 2 }, [2]]) assert.throws(make(panels({ slots: ['p'], count: c })), count, JSON.stringify(c));
+  assert.doesNotThrow(make(panels({ slots: ['p'], count: { 0: 2, 600: 3, 1000: 100 } })));
+  assert.doesNotThrow(make(panels({ slots: ['p'], count: JSON.parse('{"0": 2, "1e3": 4, "640.5": 3}') })));
+  for (const c of [{ '-1': 2 }, { '': 2 }, { Infinity: 2 }]) assert.throws(make(panels({ slots: ['p'], count: c })), count, JSON.stringify(c));
+  const own = (p) => () => createGenerator({ palette, patterns: { mine: p }, layouts: { l: fill('p') } });
+  assert.throws(own({ type: 'ref', name: 'mine', depth: 100000 }), /patterns\.mine\.depth: ref's depth must be a whole number from 1 to 64, not 100000/);
+  assert.throws(own({ type: 'subdivide', depth: 65, child: ground('a') }), /patterns\.mine\.depth: subdivide's depth must be a whole number from 1 to 64/);
+  assert.throws(own({ type: 'subdivide', depth: 2.5, child: ground('a') }), /subdivide's depth must be a whole number/);
+  // the deepest recursion allowed ends with the drawing's limit, not a stack overflow
+  const deep = createGenerator({ palette, patterns: { mine: { type: 'subdivide', depth: 64, child: { type: 'ref', name: 'mine', depth: 64 } } }, layouts: { l: fill('p') } });
+  assert.throws(() => deep.draw(deep.compose(items(1))[0], 'l', 400, 400, { minCell: 0 }), /more than \d+ pattern nodes/);
+  assert.throws(own({ type: 'concentric', step: .1, child: ground('a') }), /patterns\.mine: pattern node "concentric" needs "from"/);
+  assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: ['x'] })), /patterns\.mine\.dash: line's dash must be a list of numbers of 0 or more, or null or false for none, not \["x"\]/);
+  for (const none of [null, false, param('d', null)]) assert.doesNotThrow(own(line([[0, 0], [1, 1]], { colour: 'a', dash: none })));
+  assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: [range(1, 2), 1] })), /line's dash must be a list of numbers/);
+  assert.throws(own(shape('circle', { colour: 'a', strokeWidth: -1 })), /patterns\.mine\.strokeWidth: shape's strokeWidth must be 0 or more, not -1/);
+  // a step's increment and a range's bounds are not values it gives: tapering widths and sizes are allowed
+  assert.doesNotThrow(own(concentric({ from: 'cover', step: .1 }, line([[0, 0], [.5, 0]], { colour: 'a', width: step(.2, -.03, 'copy') }))));
+  assert.doesNotThrow(own(concentric({ from: 'cover', step: .1 }, shape('circle', { colour: 'a', strokeWidth: step(.1, -.02, 'copy') }))));
+  assert.doesNotThrow(make(cutout({ shape: 'circle', size: step(.9, -.1) })));
+  assert.doesNotThrow(make(edge({ thickness: range(-.05, .2) })));
+  assert.doesNotThrow(make(split('x', [[step(.3, -.05), fill('p')], ['*', fill('q')]])));
+  assert.doesNotThrow(make(panels({ slots: ['p'], jitter: range(-.1, .2) })));
+  assert.throws(make(edge({ thickness: -1 })), /layouts\.l\.thickness: edge's thickness must be 0 or more, not -1/);
+  assert.throws(make(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: -2 })), /layouts\.l\.rule: split's rule must be 0 or more/);
+});
+
+test('a generator with pattern slots and nothing to fill them is refused when it is made; text with no fonts is refused when drawn', () => {
+  assert.throws(() => createGenerator({ palette, accents: 0, layouts: { l: fill('p') } }), /the layouts have pattern slots \(p\), but no built-in pattern can be drawn by this generator: every built-in pattern needs accent slots \(it has 0\)/);
+  assert.throws(() => createGenerator({ palette, patterns: [], layouts: { l: fill('p') } }), /the layouts have pattern slots \(p\), but patterns gives none to choose/);
+  assert.throws(() => createGenerator({ palette, patterns: {}, layouts: { l: fill('p') } }), /patterns gives none to choose/);
+  assert.throws(() => createGenerator({ palette, patterns: { cell: { pattern: ground('a'), choice: false } }, layouts: { l: fill('p') } }), /\(each has choice: false\)/);
+  // with no pattern slots, no patterns are needed
+  assert.doesNotThrow(() => createGenerator({ palette, accents: 0, layouts: { l: solid('base') } }).compose(items(2)));
+  const g = createGenerator({ palette, layouts: { l: over(solid('base'), box({}, text({ field: 't' }))), alt: { a: solid('base'), b: text({ field: 't' }) } } });
+  const [L] = g.compose([{ seed: 'x', pinned: { layouts: { alt: 'b' } } }]);
+  assert.doesNotThrow(() => g.draw(L, 'l', 100, 100));
+  assert.throws(() => g.draw(L, 'l', 100, 100, { text: { t: 'Hi' } }), /layouts\.l\.children\[1\]\.child: a text node needs a font, and this generator has no fonts; give it fonts, loaded with loadFont/);
+  assert.throws(() => g.draw(L, 'alt', 100, 100, { text: { t: 'Hi' } }), /^Error: layouts\.alt\.b: a text node needs a font/);
+});
+
+test('numbers resolved at draw time are checked, so no NaN reaches the SVG', () => {
+  const mine = (p) => {
+    const g = createGenerator({ palette, patterns: { mine: p }, layouts: { l: fill('p') } });
+    return (params) => g.draw({ ...g.compose(items(1))[0], patterns: { p: 'mine' } }, 'l', 100, 100, { params }).svg;
+  };
+  assert.throws(() => mine(shape('circle', { colour: 'a', size: param('s', 1) }))({ s: 'x' }), /shape's size must be a number, not "x"/);
+  assert.throws(() => mine(shape('circle', { colour: 'a', rotate: param('r', 0) }))({ r: 'x' }), /shape's rotate must be a number/);
+  assert.throws(() => mine(shape('circle', { colour: 'a', at: [param('x', .5), .5] }))({ x: 'left' }), /shape's at\[0\] must be a number, not "left"/);
+  assert.throws(() => mine(line([[0, 0], [1, 1]], { colour: 'a', width: param('w', .1) }))({ w: 'x' }), /line's width must be a number, not "x"/);
+  assert.throws(() => mine(line([[0, 0], [1, 1]], { colour: 'a', dash: param('d', [1, 1]) }))({ d: ['x'] }), /line's dash must be a list of numbers/);
+  assert.throws(() => mine(repeat({ lattice: 'rect', aspect: param('a', 1) }, ground('a')))({ a: -1 }), /a lattice needs "aspect" above 0/);
+  const lay = (l) => {
+    const g = createGenerator({ palette, patterns: ['dots'], layouts: { l } });
+    return (params) => g.draw(g.compose(items(1))[0], 'l', 100, 100, { params }).svg;
+  };
+  assert.throws(() => lay(edge({ thickness: param('t', .1) }))({ t: 'x' }), /layout "l": edge's thickness must be a number, not "x"/);
+  assert.throws(() => lay(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: param('r', 4) }))({ r: 'x' }), /layout "l": split's rule must be a number, not "x"/);
+  assert.throws(() => lay(panels({ slots: ['p'], rule: param('r', 4) }))({ r: 'wide' }), /layout "l": panels' rule must be a number, not "wide"/);
+  // a width or size from a param below 0 counts as 0; a line is never thinner than 1 px; an outline tapered below 0 is not drawn
+  assert.doesNotMatch(lay(panels({ slots: ['p'], rule: param('r', 4) }))({ r: -3 }), /<rect/);
+  assert.match(lay(edge({ thickness: param('t', .1) }))({ t: -1 }), /width="0"/);
+  assert.match(mine(line([[0, 0], [1, 1]], { colour: 'a', width: param('w', .1) }))({ w: -1 }), /stroke-width="1"/);
+  assert.doesNotMatch(mine(shape('circle', { colour: 'a', strokeWidth: param('s', .1) }))({ s: -.1 }), /stroke-width="-/);
+  assert.throws(() => lay(box({ at: [param('x', 0), 0], size: [1, 1] }, fill('p')))({ x: 'x' }), /layout "l": box's at\[0\] must be a number/);
+  assert.throws(() => lay(cutout({ shape: 'circle', size: param('s', .5) }))({ s: null }), /layout "l": cutout's size must be a number, not null/);
+  for (const svg of [lay(edge({ thickness: param('t', .1) }))({}), lay(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: param('r', true) }))({})]) assert.doesNotMatch(svg, /NaN/);
+});
+
+test('names from the object prototype are ordinary names in params, slots, content, pins and designs', () => {
+  const g = createGenerator({ palette, patterns: ['dots', 'checker'], layouts: { l: over(fill('constructor'), cutout({ shape: 'circle' }, fill('toString'))) } });
+  const [L] = g.compose(items(1));
+  assert.ok(['dots', 'checker'].includes(L.patterns.constructor) && Object.hasOwn(L.patterns, 'constructor'));
+  assert.throws(() => g.check({ ...L, patterns: { toString: 'dots' } }), /the design has no pattern for "constructor"/);
+  assert.doesNotMatch(g.draw(L, 'l', 100, 100, { content: {} }).svg, /<image/);
+  const p = createGenerator({ palette, patterns: { dots: true, mine: shape('circle', { colour: 'a', size: param('toString', .5) }) }, layouts: { l: fill('p') } });
+  const [P] = p.compose([{ seed: 'p', pinned: { patterns: { p: 'mine' } } }]);
+  assert.match(p.draw(P, 'l', 100, 100).svg, /<path d="M25 50/);
+  // a design's windows, for a cutout shaped by the design
+  const w = createGenerator({ palette, patterns: ['dots'], motifs: ['circle'], layouts: { l: cutout({ windowSlot: 'constructor' }) } });
+  const [W] = w.compose(items(1));
+  assert.throws(() => w.draw({ ...W, windows: {} }, 'l', 100, 100), /the design has no window shape for "constructor"/);
+});
+
+test('params, text and content are read as plain objects; a number param must be a number', () => {
+  const g = createGenerator({ palette, patterns: { dots: true, mine: shape('circle', { colour: 'a', size: param('s', .5) }) }, layouts: { l: fill('p') } });
+  const [P] = g.compose([{ seed: 'p', pinned: { patterns: { p: 'mine' } } }]);
+  class Params { get s() { return .2; } }
+  assert.equal(g.draw(P, 'l', 100, 100, { params: new Params(), id: 'x' }).svg, g.draw(P, 'l', 100, 100, { id: 'x' }).svg);
+  assert.throws(() => g.draw(P, 'l', 100, 100, { params: { s: '0.5' } }), /shape's size must be a number, not "0\.5"/);
+});
+
+test('carpet draws in a border, in panels and in a strip without reaching the node limit', () => {
+  const g = createGenerator({ palette, layouts: { card: over(fill('p'), border({ slot: 'edge' })), run: panels({ slots: ['p'], count: { 0: 5 } }), strip: fill('p') } });
+  const [L] = g.compose([{ seed: 'c', pinned: { patterns: { p: 'carpet', edge: 'carpet' } } }]);
+  for (const [name, w, h] of [['card', 400, 300], ['card', 1200, 630], ['card', 1920, 1080], ['run', 400, 300], ['strip', 1200, 14]]) {
+    const { svg } = g.draw(L, name, w, h);
+    assert.ok(svg.length < 250000, `${name} ${w}×${h}: ${svg.length} bytes`);
+  }
+});
+
+test('pinned patterns, windows and layouts must be objects', () => {
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { patterns: 'dots' } }]), /item 1: pinned patterns must be an object: \{ pattern slot: pattern name \}/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { windows: ['circle'] } }]), /item 1: pinned windows must be an object: \{ window slot: shape name \}/);
+  assert.throws(() => gen.compose([{ seed: 'a', pinned: { layouts: 'x' } }]), /item 1: pinned layouts must be an object: \{ layout: alternative \}/);
+  // null is ignored, as if left out
+  assert.deepEqual(gen.compose([{ seed: 'a', pinned: { patterns: null, windows: null, layouts: null } }]), gen.compose(['a']));
 });

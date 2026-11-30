@@ -118,7 +118,7 @@ export type ShapeOptions = NodeOptions & ColourOption & {
 export type LineOptions = NodeOptions & ColourOption & {
     width?: Value<number>;
     cap?: "butt" | "round" | "square";
-    dash?: Value<number>[];
+    dash?: Value<number[]>;
     dashOffset?: Value<number>;
     at?: Point;
     size?: Value<number>;
@@ -156,7 +156,7 @@ export type RowOptions = NodeOptions & {
  */
 export type ConcentricOptions = NodeOptions & {
     at?: Point;
-    from?: Value<number> | "cover";
+    from: Value<number> | "cover";
     step?: Value<number>;
     ratio?: Value<number>;
     count?: Value<number>;
@@ -394,6 +394,9 @@ export type Item = {
      */
     pinned?: Partial<Design>;
 };
+/**
+ * `content`, `params` and `text` are plain objects: only their own properties are read.
+ */
 export type DrawOptions = {
     /**
      * id prefix, to keep two copies of a drawing on one page apart
@@ -404,7 +407,7 @@ export type DrawOptions = {
      */
     content?: Record<string, string>;
     /**
-     * values for param() in the layout
+     * values for param() in the layout; a number must be a number, not text such as "0.5"
      */
     params?: Record<string, any>;
     /**
@@ -420,7 +423,7 @@ export type DrawOptions = {
      */
     preserveAspectRatio?: string;
     /**
-     * smallest cell, in pixels, that recursion draws into (default 1)
+     * subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
      */
     minCell?: number;
 };

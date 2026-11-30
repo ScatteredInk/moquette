@@ -6,7 +6,8 @@
 export function ground(colour: import("./types.js").Value<import("./types.js").ColourSlot>): import("./types.js").PatternNode;
 /**
  * one shape: `{ colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', stroke, strokeWidth }` — any of them can be a value;
- * with `strokeWidth` (a fraction of the cell's shorter side) the shape is drawn as an outline in `stroke` (default: `colour`)
+ * with `strokeWidth` (a fraction of the cell's shorter side) the shape is drawn as an outline in `stroke` (default: `colour`);
+ * a `strokeWidth` of 0 or less draws nothing
  * @param {import('./types.js').Value<string>} kind
  * @param {import('./types.js').ShapeOptions} [opts]
  * @returns {import('./types.js').PatternNode}

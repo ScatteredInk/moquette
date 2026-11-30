@@ -1,16 +1,16 @@
 /**
  * The outline of the star polygon {n/k}: tips on a circle of diameter 1, the first pointing up.
- * @param {number} n  points, 5 or more
- * @param {number} k  how many points each edge skips, from 2 to below n/2
+ * @param {number} n  points, a whole number from 5 to 360
+ * @param {number} k  how many points each edge skips, a whole number from 2 to below n/2
  * @returns {import('./types.js').ShapeCommands}
- * @throws {Error} if {n/k} is not a star polygon
+ * @throws {Error} if {n/k} is not a star polygon, or n is above 360
  */
 export function star(n: number, k: number): import("./types.js").ShapeCommands;
 /**
  * A regular n-gon inscribed in the circle of diameter 1, a vertex at the top.
- * @param {number} n  sides, 3 or more
+ * @param {number} n  sides, a whole number from 3 to 360
  * @returns {import('./types.js').ShapeCommands}
- * @throws {Error} if n is below 3
+ * @throws {Error} if n is not a whole number from 3 to 360
  */
 export function polygon(n: number): import("./types.js").ShapeCommands;
 /** check a user shape: a list of M/L/A/Z commands with finite numbers */

@@ -4,6 +4,7 @@ layout: home
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { withBase } from 'vitepress'
 import { data } from './index.data.js'
 const tabs = [['records', 'Records'], ['books', 'Books'], ['socials', 'Socials'], ['concerts', 'Concerts']]
 const tab = ref('records')
@@ -123,7 +124,7 @@ onMounted(() => {
   <div class="cta-row">
     <div class="cta-body">
       <p class="install"><code>npm install moquette</code> <button @click="copy" :aria-label="copied ? 'Copied' : 'Copy the install command'" :title="copied ? 'Copied' : 'Copy'"><svg v-if="!copied" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M11 3V2H2v9h1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><svg v-else viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></p>
-      <p class="docs"><a class="cta-docs" href="/moquette/guide/getting-started">Read the documentation <span class="arrow" aria-hidden="true">→</span></a></p>
+      <p class="docs"><a class="cta-docs" :href="withBase('/guide/getting-started')">Read the documentation <span class="arrow" aria-hidden="true">→</span></a></p>
     </div>
     <dl class="definition">
       <dt><span class="headword">mar·ket·ing</span> <span class="pron">/ˈmɑːkɪtɪŋ/</span> <span class="pos">verb</span></dt>

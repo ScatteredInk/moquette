@@ -3,6 +3,7 @@
 // so adding a node to a pattern never changes the numbers another node gets.
 
 import { hash, rng } from './random.js';
+import { own } from './util.js';
 
 /**
  * Values in turn by column: the first value for the first column, the second for the next, starting again after the
@@ -113,7 +114,8 @@ export function resolve(v, ctx, name) {
     case 'once': return resolve(v.of, { ...ctx, key: v.key === undefined ? ctx.pkey : '#', idx: {} }, v.key ?? name);
     case 'shared': return resolve(v.of, { ...ctx, key: `${ctx.ckey ?? ''}#` }, v.key);
     case 'param': {
-      if (ctx.params && ctx.params[v.name] !== undefined) return ctx.params[v.name];
+      const given = own(ctx.params, v.name);
+      if (given !== undefined) return given;
       if (v.otherwise !== undefined) return resolve(v.otherwise, ctx, name);
       throw new Error(`no value supplied for param "${v.name}"`);
     }

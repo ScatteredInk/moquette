@@ -20,7 +20,7 @@ npm install moquette
 
 <div v-html="data.create"></div>
 
-`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), if the config has an unknown key, or if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target; the error gives the path in the config.
+`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), if the config has an unknown key, if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target, or if the layouts have pattern slots and the generator has no patterns to choose; the error gives the path in the config.
 
 ## Compose designs
 
@@ -42,13 +42,15 @@ The two designs drawn as posters, `first-post` on the left:
 
 | option | type | effect |
 |---|---|---|
-| `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, a hash of the design, text, content and params, and the size, so different drawings on one page don't clash; give an `id` to place two copies of the same drawing on one page |
+| `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, the size in whole pixels, and a hash of the layout's name, the design, `text`, `content`, `params`, `minCell` and the exact size. The hash does not cover the generator: give an `id` to place two copies of the same drawing, or drawings from two generators, on one page |
 | `content` | `{ slot: url }` | an image shown in the cutout filled by that pattern slot, instead of its pattern |
-| `params` | object | values for `param()` in the layout and its patterns |
+| `params` | object | values for `param()` in the layout and its patterns. A number must be a number, not text such as `"0.5"` |
 | `text` | `{ field: string }` | text for the layout's `text` nodes |
-| `minCell` | number | the smallest cell, in px, that patterns subdivide or recurse into (default 1); larger values give smaller files |
+| `minCell` | number | default 1. `subdivide` and a `ref` to a pattern that refers to itself stop at a cell smaller than twice `minCell` px; larger values give smaller files |
 | `inner` | boolean | return the drawing without its `<svg>` wrapper |
 | `preserveAspectRatio` | string | set on the `<svg>` element; must be a valid SVG value such as `xMidYMid slice` or `none` |
+
+`content`, `params` and `text` are plain objects: only their own properties are read.
 
 ## Save a design
 

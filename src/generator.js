@@ -5,7 +5,7 @@ import { hash, rng } from './random.js';
 import { own, deepFreeze } from './util.js';
 import { colourScheme } from './colour.js';
 import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from './catalogue.js';
-import { checkConfig, britishSpelling, namesIn } from './validate.js';
+import { checkConfig, britishSpelling, britishPalette, namesIn } from './validate.js';
 import { SHAPES, checkShape, shapeCommands } from './geometry.js';
 import { renderLayout, slotsOf } from './layouts.js';
 
@@ -17,8 +17,10 @@ const pickFrom = (R, list, avoid, counts) => {
   return pool[Math.floor(R() * pool.length)];
 };
 const tally = (counts, key, value) => { const m = counts.get(key) || counts.set(key, new Map()).get(key); m.set(value, (m.get(value) || 0) + 1); return m; };
-// SVG ids: an id given to draw must be a valid name. The default is built from the layout's name, a hash of everything the
-// drawing depends on (the design, text, content and params) and the size, so two drawings on one page get distinct ids
+// SVG ids: an id given to draw must be a valid name. The default is built from the layout's name (with characters an id can't
+// hold replaced), the size in whole pixels, and a hash of what the drawing depends on besides the generator: the layout's
+// name as given, the design's fields, text, content, params, minCell and the exact size. Two different drawings from one
+// generator on one page get distinct ids
 const ID = /^[A-Za-z_][\w.-]*$/;
 // JSON with every object's keys sorted, so equal values give equal text whatever order their keys were written in
 const stable = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, v[key]])) : v));
@@ -27,7 +29,8 @@ const idPrefix = (given, name, design, w, h, opts) => {
     if (!ID.test(String(given))) throw new Error(`"${given}" can't be an SVG id: use letters, digits, _ . and -, starting with a letter or _`);
     return String(given);
   }
-  const drawn = hash(stable({ design, text: opts.text || {}, content: opts.content || {}, params: opts.params || {} }));
+  const fields = Object.fromEntries(PINNABLE.filter((k) => design[k] !== undefined).map((k) => [k, design[k]]));
+  const drawn = hash(stable({ layout: String(name), design: fields, text: opts.text || {}, content: opts.content || {}, params: opts.params || {}, minCell: opts.minCell ?? 1, size: [w, h] }));
   return `${String(name).replace(/[^\w.-]/g, '_').replace(/^(?![A-Za-z_])/, 'm')}-${drawn.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
 };
 // an item: { seed, pinned }, or a bare string or number as its seed; items are numbered from 1 in messages
@@ -41,6 +44,8 @@ const asItem = (item, i) => {
   if (item.pinned !== undefined) {
     if (!isObject(item.pinned)) throw new Error(`item ${n}: pinned must be an object of design fields`);
     for (const k of Object.keys(item.pinned)) if (!PINNABLE.includes(k)) throw new Error(`item ${n}: "${k}" can't be pinned; a design has ${PINNABLE.join(', ')}`);
+    const what = { patterns: 'pattern slot: pattern name', windows: 'window slot: shape name', layouts: 'layout: alternative' };
+    for (const [k, form] of Object.entries(what)) if (item.pinned[k] != null && !isObject(item.pinned[k])) throw new Error(`item ${n}: pinned ${k} must be an object: { ${form} }`);
   }
   return item;
 };
@@ -69,7 +74,7 @@ export function createGenerator(config) {
   for (const [name, s] of Object.entries(config.sizes || {})) {
     if (!Array.isArray(s) || s.length !== 2 || !s.every((n) => typeof n === 'number' && n > 0 && Number.isFinite(n))) throw new Error(`sizes.${name} must be [width, height], numbers above 0`);
   }
-  config = { ...config, palette: britishSpelling(config.palette), layouts: britishSpelling(config.layouts), patterns: britishSpelling(config.patterns) };
+  config = { ...config, palette: britishPalette(config.palette), layouts: britishSpelling(config.layouts), patterns: britishSpelling(config.patterns) };
   for (const name of Object.keys(config.userShapes || {})) {
     if (Object.hasOwn(SHAPES, name) || Object.hasOwn(PATTERN_SHAPES, name) || /^(star|polygon)\(/.test(name)) throw new Error(`userShapes: "${name}" is a built-in shape; give yours another name`);
     checkName(name, 'userShapes');
@@ -179,6 +184,13 @@ export function createGenerator(config) {
     for (const p of list) if (!patterns.includes(p)) throw new Error(`slots: "${slot}" lists "${p}", which isn't one of this generator's patterns`);
     slotChoices[slot] = expand(list);
   }
+  // every pattern slot the layouts use must have patterns to choose from
+  const slotList = [...slots.patterns].sort().join(', ');
+  if (slots.patterns.size && !choices.length) {
+    if (given !== undefined) throw new Error(`the layouts have pattern slots (${slotList}), but patterns gives none to choose${helpers.size ? ' (each has choice: false)' : ''}; give the generator patterns`);
+    throw new Error(`the layouts have pattern slots (${slotList}), but no built-in pattern can be drawn by this generator: every built-in pattern needs accent slots (it has ${accents})${motifs.length ? '' : ' or motifs'}; give it more accents, or patterns of its own`);
+  }
+  for (const slot of slots.patterns) if (own(slotChoices, slot)?.length === 0) throw new Error(`slots.${slot} leaves no pattern to choose`);
 
   const checkPattern = (name) => patternNamed(name, library, motifs) && choices.includes(name)
     ? name : (() => { throw new Error(`"${name}" is not one of this generator's patterns`); })();
@@ -205,7 +217,7 @@ export function createGenerator(config) {
       const { base, accents: acc } = scheme.choose(R('base'), R('accents'), n, used, prev, pinned);
       used.add(base);
       const pats = {};
-      for (const slot of [...slots.patterns].sort()) pats[slot] = pickFrom(R(`pattern:${slot}`), slotChoices[slot] || choices, prev?.patterns[slot], seen(`p:${slot}`));
+      for (const slot of [...slots.patterns].sort()) pats[slot] = pickFrom(R(`pattern:${slot}`), own(slotChoices, slot) || choices, prev?.patterns[slot], seen(`p:${slot}`));
       Object.assign(pats, pinned.patterns);
       const shp = {};
       for (const slot of [...slots.windows].sort()) shp[slot] = pickFrom(R(`shape:${slot}`), windows, prev?.windows?.[slot], seen(`s:${slot}`));
@@ -213,7 +225,7 @@ export function createGenerator(config) {
       // a pinned alternative of a layout this generator doesn't have (or that has no alternatives) is dropped, as check() ignores it
       const lay = {};
       for (const [name, alts] of Object.entries(alternatives)) if (alts) lay[name] = pickFrom(R(`layout:${name}`), alts, prev?.layouts?.[name], seen(`l:${name}`));
-      for (const [name, alt] of Object.entries(pinned.layouts || {})) if (alternatives[name]) lay[name] = alt;
+      for (const [name, alt] of Object.entries(pinned.layouts || {})) if (own(alternatives, name)) lay[name] = alt;
       const variant = pinned.variant ?? Math.floor(R('variant')() * 1e6);
       // windows and layouts are written only when the generator has window slots or layout alternatives
       const design = { base, accents: acc, patterns: pats };
@@ -241,20 +253,21 @@ export function createGenerator(config) {
     scheme.hex(design.base);
     if (!Array.isArray(design.accents) || design.accents.length !== accents) throw new Error(`a design needs exactly ${accents} accents`);
     design.accents.forEach(scheme.hex);
+    if (new Set(design.accents).size !== design.accents.length) throw new Error(`a design's accents must be different colours; got ${design.accents.join(', ')}`);
     if (design.accents.includes(design.base)) throw new Error(`the design's base "${design.base}" is also one of its accents; a design's base and accents must be different colours`);
     if (design.contrast) scheme.hex(design.contrast);
     if (!isObject(design.patterns)) throw new Error('a design needs patterns: { pattern slot: pattern name }');
-    for (const slot of slots.patterns) if (!design.patterns[slot]) throw new Error(`the design has no pattern for "${slot}"`);
+    for (const slot of slots.patterns) if (!own(design.patterns, slot)) throw new Error(`the design has no pattern for "${slot}"`);
     for (const [slot, name] of Object.entries(design.patterns)) {
       checkPattern(name);
-      if (slotChoices[slot] && !slotChoices[slot].includes(name)) throw new Error(`"${name}" isn't one of the patterns allowed for "${slot}"`);
+      if (own(slotChoices, slot) && !own(slotChoices, slot).includes(name)) throw new Error(`"${name}" isn't one of the patterns allowed for "${slot}"`);
     }
     if (design.windows !== undefined && !isObject(design.windows)) throw new Error('a design\'s windows must be an object: { window slot: shape name }');
-    for (const slot of slots.windows) if (!design.windows?.[slot]) throw new Error(`the design has no window shape for "${slot}"`);
+    for (const slot of slots.windows) if (!own(design.windows, slot)) throw new Error(`the design has no window shape for "${slot}"`);
     for (const s of Object.values(design.windows || {})) if (!windows.includes(s)) throw new Error(`"${s}" is not one of this generator's windows`);
     if (design.layouts !== undefined && !isObject(design.layouts)) throw new Error('a design\'s layouts must be an object: { layout: alternative }');
     for (const [name, alt] of Object.entries(design.layouts || {})) {
-      if (alternatives[name] && !alternatives[name].includes(alt)) throw new Error(`"${alt}" is not an alternative of layout "${name}"`);
+      if (own(alternatives, name) && !own(alternatives, name).includes(alt)) throw new Error(`"${alt}" is not an alternative of layout "${name}"`);
     }
     if (!Number.isInteger(design.variant)) throw new Error('a design needs a whole-number variant');
     return design;
@@ -275,12 +288,13 @@ export function createGenerator(config) {
     if (!(Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0)) throw new Error(`draw needs a width and height above 0; got ${w} × ${h}`);
     const l = own(layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
-    const chosen = design.layouts?.[name];
-    const layout = isLayout(l) ? l : l[chosen !== undefined && Object.hasOwn(l, chosen) ? chosen : Object.keys(l)[0]];
+    const chosen = own(design.layouts, name);
+    const alt = isLayout(l) ? null : chosen !== undefined && Object.hasOwn(l, chosen) ? chosen : Object.keys(l)[0];
+    const layout = alt === null ? l : l[alt];
     const { body, anchors } = renderLayout(layout, w, h, {
-      name, design, colours: scheme.slots(design), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
+      name, path: alt === null ? `layouts.${name}` : `layouts.${name}.${alt}`, design, colours: scheme.slots(design), params: opts.params || {}, content: opts.content || {}, text: opts.text || {}, fonts,
       idPrefix: idPrefix(opts.id, name, design, w, h, opts),
-      pattern: (slot) => patternNamed(design.patterns[slot], library, motifs),
+      pattern: (slot) => patternNamed(own(design.patterns, slot), library, motifs),
       paintOpts: { patterns: library, shapes: allShapes, minCell: opts.minCell ?? 1, params: opts.params || {}, budget: { n: 0 } },
     });
     if (opts.preserveAspectRatio && !/^(none|x(Min|Mid|Max)Y(Min|Mid|Max)( (meet|slice))?)$/.test(opts.preserveAspectRatio)) {

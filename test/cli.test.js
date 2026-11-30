@@ -99,6 +99,15 @@ test('gallery writes a page with every design in every sized layout', async () =
   const html = readFileSync(join(g.cwd, 'page.html'), 'utf8');
   assert.equal((html.match(/<section>/g) || []).length, 3);
   assert.equal((html.match(/<svg /g) || []).length, 3 * Object.keys(config.sizes).length);
+  // layout names that aren't valid SVG ids
+  const cwd = mkdtempSync(join(tmpdir(), 'cc-'));
+  const odd = { ...config, layouts: { 'wide card': config.layouts.badge, 'carte-été': config.layouts.badge }, sizes: { 'wide card': [300, 100], 'carte-été': [200, 200] } };
+  writeFileSync(join(cwd, 'odd.json'), JSON.stringify(odd));
+  const o = await cli(['gallery', 'odd.json', '--count', '2', '-o', 'page.html'], { cwd });
+  assert.equal(o.code, 0, o.err);
+  const ids = [...readFileSync(join(cwd, 'page.html'), 'utf8').matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length && ids.every((id) => /^[A-Za-z_][\w.-]*$/.test(id)));
+  assert.equal(new Set(ids).size, ids.length);
 });
 
 test('a JS config gives the same output as its JSON', async () => {
@@ -180,6 +189,9 @@ test('render checks every layout and file name before writing, and reports what 
   const ok = await cli(['render', EXAMPLE, 'a', 'b', '--layouts', 'poster,badge', '-o', 'out']);
   assert.match(ok.out, /wrote 4 SVG files/);
   assert.equal(readdirSync(join(ok.cwd, 'out')).filter((f) => f.endsWith('.svg')).length, 4);
+  // file names keep ASCII letters, digits, _ . and -
+  const accented = await cli(['render', EXAMPLE, 'carte-été', '--layouts', 'poster', '-o', 'out']);
+  assert.ok(existsSync(join(accented.cwd, 'out', 'carte--t-poster.svg')));
 });
 
 test('seeds and --items together are refused; help works per command; missing folders are reported plainly', async () => {

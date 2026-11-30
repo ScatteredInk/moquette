@@ -24,7 +24,7 @@ In a cell 300 wide and 100 tall, the shorter side is the height: `size: .5` is 5
 | node | draws |
 |---|---|
 | `ground(colour)` | fills the cell |
-| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its shorter side; `strokeWidth` draws the shape as an outline of that width (a fraction of the shorter side) in `stroke` (default: `colour`) instead of a fill |
+| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its shorter side; `strokeWidth` draws the shape as an outline of that width (a fraction of the shorter side) in `stroke` (default: `colour`) instead of a fill; 0 or less draws nothing |
 | `line(points, { colour, width, cap, dash, dashOffset })` | an open polyline. Points are relative to the cell's centre, in units of its shorter side. The width is never less than 1 px. `dash: [on, off, …]` dashes it, in the same units as `width`; `dashOffset` shifts the dashes along the line |
 | `layers(...nodes)` | the nodes in order, later ones on top. A node in a layer may carry `key: name`, so its randomness stays the same when layers are added before it |
 
@@ -39,7 +39,7 @@ Stretching keeps curved shapes, stars, polygons and hexagons in proportion; othe
 
 ## Values
 
-Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose entries can be values. Number settings must be numbers.
+Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose entries can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. A shape whose `strokeWidth` is 0 or less is not drawn.
 
 | value | result |
 |---|---|
@@ -51,7 +51,7 @@ Most settings accept a constant or a value node. These take plain values only: r
 | `step(from, increment, by)` | `from + increment ×` the count named by `by` (default `'column'`), which grows without bound |
 | `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision |
 | `shared(value, key)` | decided once per lattice cell: every node in the same cell that uses the same `key` gets the same value, e.g. one corner for two ring systems |
-| `param(name, otherwise)` | a value from `draw(…, { params })`, or `otherwise`. It works in patterns and in layouts |
+| `param(name, otherwise)` | a value from `draw(…, { params })`, or `otherwise`. It works in patterns and in layouts. A number must be given as a number, not as text |
 
 Value nodes nest: `cycleBy('copy', true, once(chance(.6)))`.
 
@@ -149,7 +149,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 | node | effect |
 |---|---|
-| `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` is a radius (fraction of the shorter side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Counts `copy` |
+| `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` (required) is a radius (fraction of the shorter side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Counts `copy` |
 | `rays({ at, count, from, colour })` | `count` wedges from a point; `from` is the starting angle in degrees |
 | `turn(angle, child)` | rotates the frame, enlarged to cover the cell |
 | `skew(angle, child)` | shears the frame along the longer side, enlarged to cover the cell |
@@ -184,8 +184,9 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Recursion
 
-- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its longer side and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's shorter side) along each cut. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
-- `ref(name, { depth, else })` draws the named pattern in the current cell. A pattern that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, `depth` counts the levels of recursion (1 for the first `ref`), so `cycleBy('depth', …)` varies colours or sizes by level.
+- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its longer side and recurses into each half. A cell stops splitting at `depth` (a whole number from 1 to 64), when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels (twice `minCell`). `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's shorter side) along each cut. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
+- `ref(name, { depth, else })` draws the named pattern in the current cell. A pattern that refers to itself, directly or through other patterns, recurses up to `depth` levels (a whole number from 1 to 64) or until the cell is smaller than two pixels (twice `minCell`); after that, `else` is drawn. Other patterns are drawn at any size. `depth` counts every enclosing `ref`, whatever it names (1 for the first), so `cycleBy('depth', …)` varies colours or sizes by level.
+- Grounds that meet at fractional coordinates show antialiasing seams between them. A ground laid beneath the recursion, as in the `ref` example below, hides them.
 
 <div class="example">
 
@@ -239,7 +240,7 @@ createGenerator({
 
 ## Output
 
-**Limits.** One drawing may visit at most 250,000 pattern nodes across all its patterns; a symmetry has at most 360 copies, `rays` at most 3600 rays, and a lattice at most 20,000 cells. Beyond these, drawing stops with an error that says which limit was reached.
+**Limits.** One drawing may write at most 250,000 pattern nodes across all its patterns, not counting lattice cells drawn outside the region or written as copies of an identical cell, and may visit at most 2,500,000; a symmetry has at most 360 copies, `rays` at most 3600 rays, and a lattice at most 20,000 cells. Beyond these, drawing stops with an error that says which limit was reached.
 
 - Coordinates are rounded to two decimal places, and right-angle rotations use exact values.
 - Filled shapes, and grounds inside `subdivide`, carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.
