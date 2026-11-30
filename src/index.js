@@ -26,6 +26,8 @@ export { SHAPES, star, polygon, hankin } from './geometry.js';
 /** @typedef {import('./types.js').ColourSlot} ColourSlot */
 /** @typedef {import('./types.js').Point} Point */
 /** @typedef {import('./types.js').NodeOptions} NodeOptions */
+/** @typedef {import('./types.js').ColourOption} ColourOption */
+/** @typedef {import('./types.js').RuleColourOption} RuleColourOption */
 /** @typedef {import('./types.js').ShapeOptions} ShapeOptions */
 /** @typedef {import('./types.js').LineOptions} LineOptions */
 /** @typedef {import('./types.js').RepeatOptions} RepeatOptions */

@@ -68,4 +68,39 @@ jobs:
       - run: npm ci
       - run: npm install --no-save playwright@1.64.1
       - run: npx playwright install --with-deps chromium firefox webkit
+      # the built-in patterns, and the example layouts with their designs and text, against the snapshots the tests pin
       - run: node scripts/browser-snapshot.mjs
+
+  # the docs' data loaders draw the examples and check some of the docs' claims against the library
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run docs:build
+
+  # the package as published: packed, installed into an empty project, imported and run
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm pack --pack-destination "$RUNNER_TEMP"
+      - name: install the tarball in an empty project, import both entries and run the command
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir consumer && cd consumer
+          npm init -y > /dev/null
+          npm install "$RUNNER_TEMP"/moquette-*.tgz
+          node --input-type=module -e "import { createGenerator } from 'moquette'; import { paint } from 'moquette/unstable'; if (typeof createGenerator !== 'function' || typeof paint !== 'function') process.exit(1);"
+          npx moquette --version
+          npx moquette init
+          npx moquette vocabulary moquette.json
+          npx moquette draw moquette.json --seed first --layout card > card.svg
+          grep -q '^<svg ' card.svg
