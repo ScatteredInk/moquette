@@ -8,8 +8,7 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "target": "ES2022",
-    "skipLibCheck": true,
-    "stripInternal": true
+    "skipLibCheck": true
   },
   "include": ["src"]
 }

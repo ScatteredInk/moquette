@@ -1,4 +1,3 @@
-export function britishSpelling(x: any): any;
 /**
  * Creates a generator from a palette and a selection of motifs, window shapes, patterns and layouts.
  * @param {import('./types.js').GeneratorConfig} config

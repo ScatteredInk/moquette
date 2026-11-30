@@ -14,11 +14,24 @@ const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).i
 // the committed declarations must match what `npm run types` would write now
 test('types/ is up to date with the source', { skip: !node }, () => {
   const out = mkdtempSync(join(tmpdir(), 'cc-types-'));
-  const r = spawnSync(tsc, ['-p', join(root, 'tsconfig.json'), '--outDir', out], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [join(root, 'scripts', 'types.mjs'), out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const want = files(out).map((f) => relative(out, f)).sort(), have = files(join(root, 'types')).map((f) => relative(join(root, 'types'), f)).sort();
   assert.deepEqual(have, want, 'run npm run types');
   for (const f of want) assert.equal(readFileSync(join(root, 'types', f), 'utf8'), readFileSync(join(out, f), 'utf8'), `types/${f} is stale: run npm run types`);
+});
+
+// only what the package entries export is published, and every type the published declarations name resolves
+test('the declarations publish only the package entries\' exports, and are complete', { skip: !node }, () => {
+  const have = readdirSync(join(root, 'types')).sort();
+  for (const internal of ['util.d.ts', 'validate.d.ts']) assert.ok(!have.includes(internal), `${internal} is not published`);
+  const all = have.map((f) => readFileSync(join(root, 'types', f), 'utf8')).join('\n');
+  for (const name of ['cellsOf', 'renderLayout', 'rolesOf', 'colourScheme', 'accentRoles', 'checkConfig', 'britishSpelling', 'resolve', 'shuffle', 'pathData', 'shapeCommands', 'RECIPE_SHAPES', 'deepFreeze']) {
+    assert.doesNotMatch(all, new RegExp(`export (declare )?(function|const) ${name}\\b`), `${name} is internal`);
+  }
+  // without --skipLibCheck, so a declaration naming something that was removed fails
+  const r = spawnSync(tsc, ['--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', join(root, 'types', 'index.d.ts'), join(root, 'types', 'unstable.d.ts')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
 // a TypeScript user of the package gets checked types

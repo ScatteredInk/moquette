@@ -6,20 +6,14 @@ import { shuffle } from './random.js';
 import { own } from './util.js';
 
 /* ── arithmetic on #rrggbb colours ── */
-/**
- * a hex colour's red, green and blue, 0–255
- * @internal
- */
+/** a hex colour's red, green and blue, 0–255 */
 export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const lum = (hex) => { const v = rgb(hex).map((c) => c / 255).map((c) => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
 
 /** WCAG contrast ratio between two hex colours */
 export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
 
-/**
- * squared straight-line distance between two hex colours in RGB: an exact integer, so orderings are the same in every engine
- * @internal
- */
+/** squared straight-line distance between two hex colours in RGB: an exact integer, so orderings are the same in every engine */
 export const dist = (a, b) => { const x = rgb(a), y = rgb(b); return (x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2 + (x[2] - y[2]) ** 2; };
 
 /* ── the colour scheme ── */
@@ -31,16 +25,10 @@ export const DEFAULT_RULES = Object.freeze({
   neighboursShare: false,           // may a design reuse its predecessor's colours as accents?
 });
 
-/**
- * accent role names: a, b, c, …
- * @internal
- */
+/** accent role names: a, b, c, … */
 export const accentRoles = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
 
-/**
- * The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots.
- * @internal
- */
+/** The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots. */
 export function colourScheme(palette, accents = 3, rules = {}) {
   const r = { ...DEFAULT_RULES, ...rules };
   if (!palette || typeof palette.colours !== 'object') throw new Error('a palette needs colours: { name: "#rrggbb", … }');

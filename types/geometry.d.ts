@@ -5,33 +5,9 @@ export function polygon(n: any): any[][];
 /** check a user shape: a list of M/L/A/Z commands with finite numbers */
 export function checkShape(name: any, cmds: any): any[];
 /**
- * look a shape up by name: built-in, parametric (star(n,k), polygon(n)) or one of the user's
- * @internal
- */
-export function shapeCommands(kind: any, user?: {}): any;
-/**
- * SVG path data for commands under a matrix; arcs need a similarity (uniform scale), which callers guarantee
- * @internal
- */
-export function pathData(cmds: any, m: any): string;
-/**
  * Hankin's construction: from the midpoint of one edge of a regular n-gon (apothem .5, that edge's outward normal along +x),
  * a line at `contact` degrees to the edge, running until it meets its mirror image from the neighbouring edge.
  * Repeated with dn symmetry, this one line draws the whole star.
  */
 export function hankin(n: any, contact: any): number[][];
-export function round(n: any): number;
-/** @internal */
-export const IDENTITY: number[];
-export function mul(m: any, n: any): any[];
-export function translate(x: any, y: any): any[];
-export function scale(x: any, y?: any): any[];
-export function shear(t: any): any[];
-export function rotate(deg: any): any[];
-export function apply(m: any, x: any, y: any): any[];
-export function scaleOf(m: any): number;
-export function polygonPath(...pts: any[]): any[][];
 export const SHAPES: any;
-export function isRigid(kind: any, cmds: any): any;
-export function extent(cmds: any): number[];
-export function lineData(points: any, m: any): any;

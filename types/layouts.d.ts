@@ -1,19 +1,3 @@
-/** every pattern slot a layout fills, and every window slot its cutouts take from the design */
-export function rolesOf(layout: any, out?: {
-    patterns: Set<any>;
-    windows: Set<any>;
-}): {
-    patterns: Set<any>;
-    windows: Set<any>;
-};
-/**
- * Draw a layout. env: `{ design, colours, pattern(role) → pattern node, paintOpts, params, content, idPrefix }`
- * Returns `{ body, anchors }`.
- */
-export function renderLayout(layout: any, w: any, h: any, env: any): {
-    body: any;
-    anchors: {};
-};
 export function split(axis: "x" | "y", parts: Array<[import("./types.js").Value<number> | "*", import("./types.js").LayoutNode]>, opts?: import("./types.js").SplitOptions): import("./types.js").LayoutNode;
 export function fill(slot: string, opts?: import("./types.js").FillOptions): import("./types.js").LayoutNode;
 export function solid(colour: import("./types.js").Value<import("./types.js").Role>, opts?: import("./types.js").LayoutOptions): import("./types.js").LayoutNode;
