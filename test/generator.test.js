@@ -199,8 +199,8 @@ test('a border\'s strips can meet mitred, butted or at corner squares', () => {
   const [L] = g.compose(items(1));
   const svgs = Object.keys(ways).map((k) => g.draw(L, k, 300, 200).svg);
   assert.equal(new Set(svgs).size, 4);
-  // the top strip's clip is a trapezoid cut at 45° at both ends, reaching half a pixel past each diagonal so the strips overlap
-  assert.match(svgs[0], /M300\.5 0L-0\.5 0L13\.5 14L286\.5 14Z/);
+  // the top strip's clip is a trapezoid cut at 45° at both ends, reaching half a pixel past each diagonal so the strips overlap, and stopping at the strip's ends
+  assert.match(svgs[0], /M300 0L0 0L0 0\.5L13\.5 14L286\.5 14L300 0\.5Z/);
   assert.match(svgs[2], new RegExp(`<rect x="0" y="0" width="14" height="14" fill="${palette.colours[L.accents[0]]}"`));
   assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ slot: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a choice for border's join/);
 });
