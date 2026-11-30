@@ -250,7 +250,9 @@ const COMMANDS = {
 export async function main(argv, io) {
   const [command, ...args] = argv;
   if (command === 'help' && Object.hasOwn(HELP, args[0] || '') && args[0] !== 'main') { io.stdout.write(HELP[args[0]] + '\n'); return 0; }
-  if (!command || command === '--help' || command === '-h' || command === 'help') { io.stdout.write(HELP.main + '\n'); return command ? 0 : 1; }
+  // asked for, the help goes to stdout; with no command at all, it is an error and goes to stderr
+  if (!command) { io.stderr.write(HELP.main + '\n'); return 1; }
+  if (command === '--help' || command === '-h' || command === 'help') { io.stdout.write(HELP.main + '\n'); return 0; }
   if (command === '--version' || command === '-v') {
     io.stdout.write(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version + '\n');
     return 0;

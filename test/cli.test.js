@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync, readdirSync, existsSync } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { main } from '../cli/main.js';
 import { createGenerator } from '../src/index.js';
 
@@ -109,6 +109,19 @@ test('help is there for the CLI and each command', async () => {
   for (const c of ['init', 'vocabulary', 'compose', 'draw', 'render', 'gallery']) assert.match((await cli([c, '--help'])).out, new RegExp(`Usage: moquette ${c}`));
 });
 
+test('help asked for goes to stdout; with no command, help goes to stderr and the exit code is 1', async () => {
+  for (const args of [['--help'], ['-h'], ['help']]) {
+    const asked = await cli(args);
+    assert.equal(asked.code, 0);
+    assert.match(asked.out, /^Usage: moquette <command>/m);
+    assert.equal(asked.err, '');
+  }
+  const bare = await cli([]);
+  assert.equal(bare.code, 1);
+  assert.equal(bare.out, '');
+  assert.match(bare.err, /^Usage: moquette <command>/m);
+});
+
 // the installed command itself: its shebang, its exit code, its output (Node only; other engines run the in-process tests above)
 test('the moquette executable runs', { skip: !!(globalThis.Bun || globalThis.Deno) }, () => {
   const bin = fileURLToPath(new URL('../bin/moquette.js', import.meta.url));
@@ -118,6 +131,19 @@ test('the moquette executable runs', { skip: !!(globalThis.Bun || globalThis.Den
   const bad = spawnSync(bin, ['draw', EXAMPLE], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
   assert.ok(existsSync(bin));
+});
+
+// `moquette compose … | head -1`: the reader closes the pipe after the first chunk, and the command stops without a stack trace
+test('the moquette executable stops quietly when its output pipe is closed', { skip: !!(globalThis.Bun || globalThis.Deno) }, async () => {
+  const bin = fileURLToPath(new URL('../bin/moquette.js', import.meta.url));
+  const seeds = Array.from({ length: 3000 }, (_, i) => `s${i}`);
+  const child = spawn(process.execPath, [bin, 'compose', EXAMPLE, ...seeds], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let err = '';
+  child.stderr.on('data', (d) => { err += d; });
+  child.stdout.once('data', () => child.stdout.destroy());
+  const code = await new Promise((done) => child.on('close', done));
+  assert.equal(err, '');
+  assert.equal(code, 0);
 });
 
 test('render checks every layout and file name before writing, and reports what it wrote', async () => {
