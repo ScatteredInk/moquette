@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const tsc = join(root, 'node_modules', '.bin', 'tsc');
+// TypeScript's own entry point, run with node: node_modules/.bin/tsc is a shell script, which Windows can't start
+const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc');
 const node = !(globalThis.Bun || globalThis.Deno);
 const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
 
@@ -30,7 +31,7 @@ test('the declarations publish only the package entries\' exports, and are compl
     assert.doesNotMatch(all, new RegExp(`export (declare )?(function|const) ${name}\\b`), `${name} is internal`);
   }
   // without --skipLibCheck, so a declaration naming something that was removed fails
-  const r = spawnSync(tsc, ['--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', join(root, 'types', 'index.d.ts'), join(root, 'types', 'unstable.d.ts')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [tsc, '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', join(root, 'types', 'index.d.ts'), join(root, 'types', 'unstable.d.ts')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
@@ -52,7 +53,7 @@ text({ field: 'title', align: 'justify' });
 shape('circle', { colour: 'a', strokeWidth: .1 });
 export { svg };
 `);
-  const r = spawnSync(tsc, ['--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--skipLibCheck', join(dir, 'use.ts')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [tsc, '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--skipLibCheck', join(dir, 'use.ts')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
