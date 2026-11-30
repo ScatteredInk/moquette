@@ -149,7 +149,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 | node | effect |
 |---|---|
-| `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` is a radius (fraction of the shorter side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Counts `copy` |
+| `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` (required) is a radius (fraction of the shorter side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Counts `copy` |
 | `rays({ at, count, from, colour })` | `count` wedges from a point; `from` is the starting angle in degrees |
 | `turn(angle, child)` | rotates the frame, enlarged to cover the cell |
 | `skew(angle, child)` | shears the frame along the longer side, enlarged to cover the cell |
@@ -184,8 +184,8 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Recursion
 
-- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its longer side and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's shorter side) along each cut. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
-- `ref(name, { depth, else })` draws the named pattern in the current cell. A pattern that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, `depth` counts the levels of recursion (1 for the first `ref`), so `cycleBy('depth', …)` varies colours or sizes by level.
+- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its longer side and recurses into each half. A cell stops splitting at `depth` (a whole number from 1 to 64), when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's shorter side) along each cut. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
+- `ref(name, { depth, else })` draws the named pattern in the current cell. A pattern that refers to itself recurses, up to `depth` levels (a whole number from 1 to 64) or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, `depth` counts the levels of recursion (1 for the first `ref`), so `cycleBy('depth', …)` varies colours or sizes by level.
 
 <div class="example">
 

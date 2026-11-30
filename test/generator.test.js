@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, line, repeat, text } from '../src/index.js';
+import { createGenerator, split, fill, solid, over, edge, cutout, panels, border, range, pick, param, layers, ground, shape, line, repeat, text, box } from '../src/index.js';
 
 const palette = {
   colours: {
@@ -515,4 +515,34 @@ test('pinned accents are never drawn as the base', () => {
   const small = createGenerator({ palette: { colours: { a: '#111111', b: '#eeeeee', c: '#d9452b', d: '#c99a2e', e: '#7fa7c9', f: '#22356b' }, loud: ['c', 'd'] }, patterns: ['dots'], layouts: { l: fill('p') } });
   const out = small.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `s${i}`, pinned: { accents: ['c', 'd', 'a'] } })));
   for (const d of out) assert.ok(['b', 'e', 'f'].includes(d.base), d.base);
+});
+
+test('panels\' count, recursion depths, concentric\'s from, dashes and sizes are checked when the generator is made', () => {
+  const make = (l) => () => createGenerator({ palette, patterns: ['dots'], layouts: { l } });
+  const count = /layouts\.l\.count: must map minimum lengths to panel counts, e\.g\. \{ 0: 2, 600: 3 \}/;
+  for (const c of [3, {}, { 0: 1e9 }, { 0: 'x' }, { 0: 0 }, { 0: 2.5 }, { wide: 2 }, [2]]) assert.throws(make(panels({ slots: ['p'], count: c })), count, JSON.stringify(c));
+  assert.doesNotThrow(make(panels({ slots: ['p'], count: { 0: 2, 600: 3, 1000: 100 } })));
+  const own = (p) => () => createGenerator({ palette, patterns: { mine: p }, layouts: { l: fill('p') } });
+  assert.throws(own({ type: 'ref', name: 'mine', depth: 100000 }), /patterns\.mine\.depth: ref's depth must be a whole number from 1 to 64, not 100000/);
+  assert.throws(own({ type: 'subdivide', depth: 65, child: ground('a') }), /patterns\.mine\.depth: subdivide's depth must be a whole number from 1 to 64/);
+  assert.throws(own({ type: 'subdivide', depth: 2.5, child: ground('a') }), /subdivide's depth must be a whole number/);
+  // the deepest recursion allowed ends with the drawing's limit, not a stack overflow
+  const deep = createGenerator({ palette, patterns: { mine: { type: 'subdivide', depth: 64, child: { type: 'ref', name: 'mine', depth: 64 } } }, layouts: { l: fill('p') } });
+  assert.throws(() => deep.draw(deep.compose(items(1))[0], 'l', 400, 400, { minCell: 0 }), /more than \d+ pattern nodes/);
+  assert.throws(own({ type: 'concentric', step: .1, child: ground('a') }), /patterns\.mine: pattern node "concentric" needs "from"/);
+  assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: ['x'] })), /patterns\.mine\.dash: line's dash must be a list of numbers of 0 or more, not \["x"\]/);
+  assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', dash: [range(1, 2), 1] })), /line's dash must be a list of numbers/);
+  assert.throws(own(line([[0, 0], [1, 1]], { colour: 'a', width: -1 })), /patterns\.mine\.width: line's width must be 0 or more, not -1/);
+  assert.throws(make(edge({ thickness: -1 })), /layouts\.l\.thickness: edge's thickness must be 0 or more, not -1/);
+  assert.throws(make(split('x', [[.5, fill('p')], ['*', fill('q')]], { rule: -2 })), /layouts\.l\.rule: split's rule must be 0 or more/);
+});
+
+test('a generator with pattern slots and nothing to fill them, or text and no fonts, is refused when it is made', () => {
+  assert.throws(() => createGenerator({ palette, accents: 0, layouts: { l: fill('p') } }), /the layouts have pattern slots \(p\), but no built-in pattern can be drawn by this generator: every built-in pattern needs accent slots \(it has 0\)/);
+  assert.throws(() => createGenerator({ palette, patterns: [], layouts: { l: fill('p') } }), /the layouts have pattern slots \(p\), but patterns gives none to choose/);
+  assert.throws(() => createGenerator({ palette, patterns: {}, layouts: { l: fill('p') } }), /patterns gives none to choose/);
+  assert.throws(() => createGenerator({ palette, patterns: { cell: { pattern: ground('a'), choice: false } }, layouts: { l: fill('p') } }), /\(each has choice: false\)/);
+  // with no pattern slots, no patterns are needed
+  assert.doesNotThrow(() => createGenerator({ palette, accents: 0, layouts: { l: solid('base') } }).compose(items(2)));
+  assert.throws(() => createGenerator({ palette, layouts: { l: over(solid('base'), box({}, text({ field: 't' }))) } }), /layouts\.l\.children\[1\]\.child: a text node needs a font: give the generator fonts, loaded with loadFont/);
 });

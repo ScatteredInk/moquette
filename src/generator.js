@@ -123,6 +123,7 @@ export function createGenerator(config) {
     for (const [c, path] of names.colours) { const p = colourProblem(c, path); if (p) return p; }
     for (const [kind, path] of names.shapes) { const p = shapeProblem(kind, path); if (p) return p; }
     for (const [f, path] of names.fonts) if (!own(fonts, f)) return [path, `${JSON.stringify(f)} is not one of this generator's fonts${Object.keys(fonts).length ? `: ${Object.keys(fonts).join(', ')}` : ' (it has none)'}`];
+    if (names.texts.length && !Object.keys(fonts).length) return [names.texts[0], 'a text node needs a font: give the generator fonts, loaded with loadFont'];
     for (const [r, path] of names.refs) {
       if (typeof r !== 'string' || !Object.hasOwn(library, r)) return [path, `${JSON.stringify(r)} is not a pattern to draw with ref`];
       const p = patternProblem(r, seen);
@@ -179,6 +180,13 @@ export function createGenerator(config) {
     for (const p of list) if (!patterns.includes(p)) throw new Error(`slots: "${slot}" lists "${p}", which isn't one of this generator's patterns`);
     slotChoices[slot] = expand(list);
   }
+  // every pattern slot the layouts use must have patterns to choose from
+  const slotList = [...slots.patterns].sort().join(', ');
+  if (slots.patterns.size && !choices.length) {
+    if (given !== undefined) throw new Error(`the layouts have pattern slots (${slotList}), but patterns gives none to choose${helpers.size ? ' (each has choice: false)' : ''}; give the generator patterns`);
+    throw new Error(`the layouts have pattern slots (${slotList}), but no built-in pattern can be drawn by this generator: every built-in pattern needs accent slots (it has ${accents})${motifs.length ? '' : ' or motifs'}; give it more accents, or patterns of its own`);
+  }
+  for (const slot of slots.patterns) if (own(slotChoices, slot)?.length === 0) throw new Error(`slots.${slot} leaves no pattern to choose`);
 
   const checkPattern = (name) => patternNamed(name, library, motifs) && choices.includes(name)
     ? name : (() => { throw new Error(`"${name}" is not one of this generator's patterns`); })();
@@ -205,7 +213,7 @@ export function createGenerator(config) {
       const { base, accents: acc } = scheme.choose(R('base'), R('accents'), n, used, prev, pinned);
       used.add(base);
       const pats = {};
-      for (const slot of [...slots.patterns].sort()) pats[slot] = pickFrom(R(`pattern:${slot}`), slotChoices[slot] || choices, prev?.patterns[slot], seen(`p:${slot}`));
+      for (const slot of [...slots.patterns].sort()) pats[slot] = pickFrom(R(`pattern:${slot}`), own(slotChoices, slot) || choices, prev?.patterns[slot], seen(`p:${slot}`));
       Object.assign(pats, pinned.patterns);
       const shp = {};
       for (const slot of [...slots.windows].sort()) shp[slot] = pickFrom(R(`shape:${slot}`), windows, prev?.windows?.[slot], seen(`s:${slot}`));
@@ -247,7 +255,7 @@ export function createGenerator(config) {
     for (const slot of slots.patterns) if (!design.patterns[slot]) throw new Error(`the design has no pattern for "${slot}"`);
     for (const [slot, name] of Object.entries(design.patterns)) {
       checkPattern(name);
-      if (slotChoices[slot] && !slotChoices[slot].includes(name)) throw new Error(`"${name}" isn't one of the patterns allowed for "${slot}"`);
+      if (own(slotChoices, slot) && !own(slotChoices, slot).includes(name)) throw new Error(`"${name}" isn't one of the patterns allowed for "${slot}"`);
     }
     if (design.windows !== undefined && !isObject(design.windows)) throw new Error('a design\'s windows must be an object: { window slot: shape name }');
     for (const slot of slots.windows) if (!design.windows?.[slot]) throw new Error(`the design has no window shape for "${slot}"`);

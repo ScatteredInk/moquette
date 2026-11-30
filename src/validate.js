@@ -3,7 +3,7 @@
 // normalisation of American spellings in a config to British ones.
 
 import { VALUE_KINDS, isValue, COUNTS } from './values.js';
-import { LATTICES, WALLPAPER } from './patterns.js';
+import { LATTICES, WALLPAPER, MAX_DEPTH } from './patterns.js';
 
 // Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node.
 const PATTERN_OPTIONS = {
@@ -19,7 +19,7 @@ const PATTERN_OPTIONS = {
   subdivide: ['ratio', 'depth', 'min', 'stop', 'rule', 'ruleColour', 'child'],
   ref: ['name', 'depth', 'else'],
 };
-const PATTERN_REQUIRED = { shape: ['kind'], line: ['points'], layers: ['children'], repeat: ['child'], concentric: ['child'], rays: ['count'],
+const PATTERN_REQUIRED = { shape: ['kind'], line: ['points'], layers: ['children'], repeat: ['child'], concentric: ['from', 'child'], rays: ['count'],
   turn: ['angle', 'child'], skew: ['angle', 'child'], subdivide: ['depth', 'child'], ref: ['name', 'depth'] };
 
 const LAYOUT_OPTIONS = {
@@ -58,7 +58,10 @@ const NUMBERS = {
 };
 const NUMBER_OR = { 'concentric.from': ['cover'], 'split.rule': [true, false], 'panels.rule': [true, false] };
 // options at least 0
-const NOT_NEGATIVE = ['panels.jitter'];
+const NOT_NEGATIVE = ['panels.jitter', 'panels.rule', 'split.rule', 'subdivide.rule', 'edge.thickness', 'border.thickness', 'line.width',
+  'shape.strokeWidth', 'cutout.size', 'cutout.strokeWidth'];
+// the most panels a panels node may draw
+export const MAX_PANELS = 100;
 // options that are points, [x, y] as fractions of the cell or region
 const POINTS = { shape: ['at'], line: ['at'], concentric: ['at'], rays: ['at'], cutout: ['at'], box: ['at', 'size'] };
 
@@ -178,7 +181,7 @@ function checkOption(kind, k, x, path) {
     if (!(or.includes(x) && !isValue(x))) {
       for (const leaf of leaves(x)) {
         if (!isNumber(leaf) && !(or.includes(leaf) && typeof leaf === 'boolean')) fail(`${path}.${k}`, `${kind}'s ${k} must be a number${or.length ? ` or ${or.map((o) => JSON.stringify(o)).join(' or ')}` : ''}, not ${JSON.stringify(leaf)}`);
-        if (NOT_NEGATIVE.includes(key) && leaf < 0) fail(`${path}.${k}`, `${kind}'s ${k} must be 0 or more, not ${leaf}`);
+        if (NOT_NEGATIVE.includes(key) && isNumber(leaf) && leaf < 0) fail(`${path}.${k}`, `${kind}'s ${k} must be 0 or more, not ${leaf}`);
       }
     }
   }
@@ -197,6 +200,12 @@ export function checkPattern(node, path) {
     else if (k === 'children') {
       if (!Array.isArray(x)) fail(`${path}.children`, 'must be an array of pattern nodes');
       x.forEach((c, i) => checkPattern(c, `${path}.children[${i}]`));
+    } else if ((node.type === 'subdivide' || node.type === 'ref') && k === 'depth') {
+      checkOption(node.type, k, x, path);
+      if (!(Number.isInteger(x) && x >= 1 && x <= MAX_DEPTH)) fail(`${path}.depth`, `${node.type}'s depth must be a whole number from 1 to ${MAX_DEPTH}, not ${JSON.stringify(x)}`);
+    } else if (node.type === 'line' && k === 'dash') {
+      checkValue(x, `${path}.dash`);
+      for (const leaf of leaves(x)) if (!(Array.isArray(leaf) && leaf.every((d) => isNumber(d) && d >= 0))) fail(`${path}.dash`, `line's dash must be a list of numbers of 0 or more, not ${JSON.stringify(leaf)}`);
     } else if (k === 'points') {
       if (!Array.isArray(x) || x.length < 2 || x.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every(isNumber))) fail(`${path}.points`, 'must be a list of at least two [x, y] points, x and y numbers');
     } else checkOption(node.type, k, x, path);
@@ -228,6 +237,9 @@ export function checkLayout(node, path) {
       });
     } else if (k === 'slots') {
       if (!Array.isArray(x) || !x.length || x.some((r) => typeof r !== 'string')) fail(`${path}.slots`, 'must be a list of pattern slot names');
+    } else if (node.type === 'panels' && k === 'count') {
+      const ok = isObject(x) && Object.keys(x).length && Object.entries(x).every(([min, n]) => /^\d+(\.\d+)?$/.test(min) && Number.isInteger(n) && n >= 1 && n <= MAX_PANELS);
+      if (!ok) fail(`${path}.count`, `must map minimum lengths to panel counts, e.g. { 0: 2, 600: 3 }: lengths numbers of 0 or more, counts whole numbers from 1 to ${MAX_PANELS}; not ${JSON.stringify(x)}`);
     } else if (k === 'slot' || k === 'field') {
       if (typeof x !== 'string' || !x) fail(`${path}.${k}`, 'must be a name');
     } else if (k === 'corner' && isObject(x) && typeof x.type === 'string') checkPattern(x, `${path}.corner`);
@@ -256,9 +268,9 @@ const COLOUR_OPTIONS = {
 };
 /**
  * The names a pattern or layout uses, each with its config path: colour slots, shape kinds, patterns it draws with `ref`, and
- * fonts. Constants inside value nodes count; a param's value can't be known until it is drawn.
+ * fonts; and the paths of its text nodes. Constants inside value nodes count; a param's value can't be known until it is drawn.
  */
-export function namesIn(node, path, out = { colours: [], shapes: [], refs: [], fonts: [] }) {
+export function namesIn(node, path, out = { colours: [], shapes: [], refs: [], fonts: [], texts: [] }) {
   if (!isObject(node)) return out;
   for (const k of COLOUR_OPTIONS[node.type] || []) if (node[k] !== undefined) for (const c of leaves(node[k])) out.colours.push([c, `${path}.${k}`]);
   if (node.type === 'shape') for (const kind of leaves(node.kind)) out.shapes.push([kind, `${path}.kind`]);
@@ -267,6 +279,7 @@ export function namesIn(node, path, out = { colours: [], shapes: [], refs: [], f
     node.duotone.forEach((end, i) => { for (const c of [end].flat()) out.colours.push([c, `${path}.duotone[${i}]`]); });
   }
   if (node.type === 'ref') out.refs.push([node.name, `${path}.name`]);
+  if (node.type === 'text') out.texts.push(path);
   if (node.type === 'text' && node.font !== undefined) for (const f of leaves(node.font)) out.fonts.push([f, `${path}.font`]);
   if (node.type === 'border' && node.corner !== undefined) {
     if (isObject(node.corner)) namesIn(node.corner, `${path}.corner`, out);

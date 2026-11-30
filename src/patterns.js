@@ -105,6 +105,8 @@ const MAX_CELLS = 20000;
 // counts stop with a clear error instead of running out of memory
 const MAX_NODES = 250000;
 const MAX_SYMMETRY = 360, MAX_RAYS = 3600;
+/** the deepest recursion subdivide and ref may ask for */
+export const MAX_DEPTH = 64;
 const short = (c) => Math.min(c.w, c.h);
 const centreOf = (c) => c.c || [c.w / 2, c.h / 2];
 const sub = (cell, x, y, w, h) => ({ w, h, m: mul(cell.m, translate(x, y)) });
@@ -318,6 +320,7 @@ function draw(node, cell, ctx) {
     case 'concentric': {
       const [c0, c1] = centreOf(cell), at = node.at;
       const cx = at ? resolve(at[0], ctx, 'x') * cell.w : c0, cy = at ? resolve(at[1], ctx, 'y') * cell.h : c1;
+      if (node.from === undefined) throw new Error('concentric needs "from": a radius, or "cover"');
       let r = node.from === 'cover'
         ? Math.max(Math.hypot(cx, cy), Math.hypot(cell.w - cx, cy), Math.hypot(cx, cell.h - cy), Math.hypot(cell.w - cx, cell.h - cy))
         : v('from') * short(cell);
@@ -358,7 +361,7 @@ function draw(node, cell, ctx) {
       return draw(node.child, { w: base.w + base.h * Math.abs(t), h: base.h, m }, nested(ctx, '/'));
     }
     case 'subdivide': {
-      if (!(node.depth >= 1)) throw new Error('subdivide needs a depth of at least 1');
+      if (!(Number.isInteger(node.depth) && node.depth >= 1 && node.depth <= MAX_DEPTH)) throw new Error(`subdivide needs a depth from 1 to ${MAX_DEPTH}`);
       const lw = node.rule ? node.rule * short(cell) : 0, ink = lw ? own(ctx.colours, node.ruleColour || 'ink') : '';
       if (lw && !ink) throw new Error(`"${node.ruleColour || 'ink'}" is not a colour slot here`);
       const bar = (c, x, y, w, h) => (lw ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>` : '');
@@ -380,7 +383,7 @@ function draw(node, cell, ctx) {
       const target = own(ctx.patterns, node.name);
       if (!target) throw new Error(`"${node.name}" is not a pattern`);
       const depth = (ctx.depth || 0) + 1;
-      if (!(node.depth >= 1)) throw new Error(`ref("${node.name}") needs a depth of at least 1`);
+      if (!(Number.isInteger(node.depth) && node.depth >= 1 && node.depth <= MAX_DEPTH)) throw new Error(`ref("${node.name}") needs a depth from 1 to ${MAX_DEPTH}`);
       if (depth > node.depth || short(cell) * scaleOf(cell.m) < ctx.minCell) return node.else ? draw(node.else, cell, ctx) : '';
       return draw(target, cell, { ...nested(ctx, '@'), depth });
     }
