@@ -109,6 +109,64 @@ function antInBox(ant) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" role="img">${g}<path d="${pathData(ant, m)}" fill="${INK}"/></svg>`;
 }
 
+/** shapes drawn filled in their unit box, with the box's grid */
+function shapesInBox(shapes, colour = '#3c3a36') {
+  const S = 240, m = mul(translate(S / 2, S / 2), scale(S * .8)), GRID = '#d9d4c7';
+  let g = '';
+  for (let k = 1; k < 10; k++) { const x = S * .1 + k * S * .08; g += `<path d="M${x} ${S * .1}V${S * .9}M${S * .1} ${x}H${S * .9}" stroke="${GRID}" stroke-width=".6"/>`; }
+  g += `<rect x="${S * .1}" y="${S * .1}" width="${S * .8}" height="${S * .8}" fill="none" stroke="#3c3a36" stroke-width="1" stroke-dasharray="3 3"/>`;
+  return Object.entries(shapes).map(([name, cmds]) => ({ name, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" role="img">${g}<path d="${pathData(cmds, m)}" fill="${colour}"/></svg>` }));
+}
+
+/** the Socials page's walk through its config */
+async function socialsParts() {
+  const config = loadExample('socials'), raw = JSON.parse(exampleSource('socials'));
+  const gen = lib.createGenerator(config);
+  const card = structuredClone(raw.layouts.card);
+  const tagBox = card.children.find((c) => c.type === 'box'), tag = structuredClone(tagBox.child);
+  tagBox.child = CUT;
+  const photo = raw.layouts.card.children.find((c) => c.type === 'cutout');
+  // the route pattern drawn for three posts
+  const swatchGen = lib.createGenerator({ ...config, layouts: { swatch: lib.fill('primary') } });
+  const route = gen.compose(['Crimp', 'Sloper', 'Pinch', 'Dyno']).slice(0, 3)
+    .map((d, i) => fluid(swatchGen.draw({ ...d, patterns: { ...d.patterns, primary: 'route' } }, 'swatch', 160, 160, { id: `sp-route-${i}` }).svg));
+  const { crimp, sloper, pinch } = raw.userShapes;
+  return {
+    card: await json({ card }),
+    tag: await json({ tag }),
+    mark: await json({ mark: raw.layouts.mark }),
+    holds: await json({ userShapes: { crimp, sloper: CUT, pinch: CUT, tile: CUT } }),
+    holdPics: shapesInBox({ crimp, sloper, pinch }),
+    route: await json({ patterns: { route: raw.patterns.route, '…': CUT } }),
+    routePics: route,
+    photo: await json({ cutout: photo }),
+    palette: await json({ palette: { colours: { blue: raw.palette.colours.blue, pink: raw.palette.colours.pink, '…': CUT }, loud: raw.palette.loud, ink: raw.palette.ink, fixed: raw.palette.fixed }, rules: raw.rules, slots: raw.slots }),
+  };
+}
+
+/** the Concerts page's walk through its config */
+async function concertsParts() {
+  const config = loadExample('concerts'), raw = JSON.parse(exampleSource('concerts'));
+  const L = raw.layouts;
+  // each layout with most of its text boxes left out: the structure, and one text box to show how text is placed
+  const trim = (layout, keep) => ({ ...layout, children: [...layout.children.slice(0, keep), CUT] });
+  const photo = L.poster.children[1].child.children[1];
+  // the notation patterns, each drawn in one concert's ink and stock
+  const swatchGen = lib.createGenerator({ ...config, layouts: { swatch: lib.fill('primary') } });
+  const [d] = swatchGen.compose([{ seed: 'swatch', pinned: { base: 'prussian', accents: ['sky'] } }]);
+  const notation = raw.slots.primary.map((name, i) => ({ name, svg: fluid(swatchGen.draw({ ...d, patterns: { ...d.patterns, primary: name } }, 'swatch', 200, 126, { id: `cp-${i}` }).svg) }));
+  return {
+    poster: await json({ poster: trim(L.poster, 3) }),
+    handout: await json({ handout: trim(L.handout, 3) }),
+    ticket: await json({ ticket: trim(L.ticket, 3) }),
+    photo: await json({ windows: raw.windows, '…': CUT, cutout: photo }),
+    metre: await json({ patterns: { metre: raw.patterns.metre, '…': CUT } }),
+    notation,
+    palette: await json({ accents: raw.accents, palette: { colours: { oxblood: raw.palette.colours.oxblood, prussian: raw.palette.colours.prussian, '…': CUT, bone: raw.palette.colours.bone, mint: raw.palette.colours.mint }, loud: raw.palette.loud, fixed: raw.palette.fixed }, rules: raw.rules }),
+    fonts: await json({ fonts: raw.fonts }),
+  };
+}
+
 /** the Books page's walk through its config */
 async function booksParts() {
   const config = loadExample('books'), raw = JSON.parse(exampleSource('books'));
@@ -142,7 +200,7 @@ export default {
     // each example's config, highlighted, and the code that draws it, by the config's name
     const config = {}, code = {};
     for (const name of ['records', 'books', 'socials', 'concerts']) { config[name] = await highlight(exampleSource(name).trim(), 'json'); code[name] = await highlight(CODE[name]); }
-    const parts = await recordsParts(), bookParts = await booksParts();
-    return { ...artify({ records: records(), books: books(), posts: posts(), season: concerts(), recordsPics: { fan: parts.fanPics }, booksPics: { moire: bookParts.moirePics, ant: bookParts.antInBox, tote: bookParts.tote } }), mark: mark(), recordsParts: parts, booksParts: bookParts, config, code };
+    const parts = await recordsParts(), bookParts = await booksParts(), socialParts = await socialsParts(), concertParts = await concertsParts();
+    return { ...artify({ records: records(), books: books(), posts: posts(), season: concerts(), recordsPics: { fan: parts.fanPics }, booksPics: { moire: bookParts.moirePics, ant: bookParts.antInBox, tote: bookParts.tote }, socialsPics: { holds: socialParts.holdPics, route: socialParts.routePics }, notation: concertParts.notation }), mark: mark(), recordsParts: parts, booksParts: bookParts, socialsParts: socialParts, concertsParts: concertParts, config, code };
   },
 };

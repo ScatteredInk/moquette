@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { createGenerator, loadFont } from '../src/index.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-export const CONFIGS = ['indigo', 'geometric', 'records', 'books', 'socials'];
+export const CONFIGS = ['indigo', 'geometric', 'records', 'books', 'socials', 'concerts'];
 // one set of text fields covers every example's text nodes
-const TEXT = { title: 'Second Shift', artist: 'Clarice Odom', author: 'Edwin Saar', site: 'Problems', initial: 'P' };
+const TEXT = { title: 'Second Shift', artist: 'Clarice Odom', author: 'Edwin Saar', site: 'Problems', initial: 'P',
+  hall: 'Wrenfield Hall', series: 'String quartets', performer: 'Aldous Quartet', date: 'Thursday 14 January, 7.30 pm', w1c: 'Joseph Haydn', w1t: 'String Quartet in D major' };
 
 function load(name) {
   const config = JSON.parse(readFileSync(here(`../examples/${name}.json`), 'utf8'));

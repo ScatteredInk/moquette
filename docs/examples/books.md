@@ -8,7 +8,7 @@ import { data } from './cases.data.js'
 
 # Books
 
-A small press publishing books about networks and systems needs a cover and a spine for each book: all different, and all recognisably from the same press.
+A small press publishing books about networks and systems needs a cover and a spine for each book.
 
 <div class="books">
   <figure v-for="b in data.books" :key="b.title" class="book" tabindex="0" :aria-label="b.title">
@@ -18,7 +18,14 @@ A small press publishing books about networks and systems needs a cover and a sp
 
 ## Layouts
 
-A layout is a tree of nodes. It divides a surface into regions and fills them with patterns, colours and text. These layouts use the node types described on [Records](/examples/records#layouts).
+A layout is a tree of nodes. It divides a surface into regions and fills them with patterns, colours and text. Each node has a `type`; these layouts use:
+- **`over`** stacks its children, last on top: the cover's paper, pattern, disc and text.
+- **`solid`** fills its region with one colour: here the fixed `paper`.
+- **`fill`** fills its region with the design's pattern for a slot: the cover's `primary`.
+- **`cutout`** draws a shape, sized as a fraction of its region, in a colour or filled with a pattern: the cover's paper disc and the spine's ant.
+- **`split`** divides its region along an axis into parts: the spine, from top to foot.
+- **`box`** places a child region inside its parent, by position and size: the title and author on the cover.
+- **`text`** sets one field of the text passed to `draw` in its region: the title and the author.
 
 ### Cover
 

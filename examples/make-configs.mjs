@@ -226,7 +226,8 @@ const concerts = (() => {
   const round = (v) => Math.round(v * 1000) / 1000;
   // a line across a row h px deep (y in units of h from its centre), and down a column w px wide; widths in px
   const hl = (h, y, px) => line([[-LONG / 2 / h, y], [LONG / 2 / h, y]], { colour: 'base', width: px / h });
-  const vl = (w, x, px) => line([[x, -LONG / 2 / w], [x, LONG / 2 / w]], { colour: 'base', width: px / w });
+  // px is a number or a cycle of numbers: each is scaled from px to units of w
+  const vl = (w, x, px) => line([[x, -LONG / 2 / w], [x, LONG / 2 / w]], { colour: 'base', width: typeof px === 'number' ? px / w : { ...px, values: px.values.map((v) => round(v / w)) } });
   // a stave: five hairlines U apart, centred in a cell STAFF deep, so a region STAFF deep holds exactly one
   const staves = repeat({ lattice: 'rect', cell: LONG, aspect: STAFF / LONG },
     layers(...[-2, -1, 0, 1, 2].map((k) => line([[-LONG / 2 / STAFF, k * U / STAFF], [LONG / 2 / STAFF, k * U / STAFF]], { colour: 'base', width: 1 / STAFF }))));
