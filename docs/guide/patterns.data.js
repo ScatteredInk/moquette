@@ -10,10 +10,10 @@ const EXAMPLES = {
   checker: `layers(
   ground('b'),
   repeat({ lattice: 'square', across: 4 },
-    shape('square', { colour: cycleBy('i+j', 'base', null) })),
+    shape('square', { colour: cycleBy('checker', 'base', null) })),
 )`,
   brick: `repeat({ lattice: 'brick', across: 3, aspect: .5 },
-  shape('semi', { colour: cycleBy('j', 'a', 'c') }))`,
+  shape('semi', { colour: cycleBy('row', 'a', 'c') }))`,
   random: `layers(
   ground('base'),
   repeat({ lattice: 'square', across: 3 },
@@ -22,7 +22,7 @@ const EXAMPLES = {
   progression: `layers(
   ground('b'),
   repeat({ lattice: 'square', across: 4 },
-    shape('circle', { size: cycleBy('i', .3, .5, .7, .9), colour: cycleBy('j', 'base', 'c') })),
+    shape('circle', { size: cycleBy('column', .3, .5, .7, .9), colour: cycleBy('row', 'base', 'c') })),
 )`,
   hankin: `layers(
   ground('base'),
@@ -58,8 +58,8 @@ const EXAMPLES = {
   recursion: `const patterns = {
   carpet: repeat({ lattice: 'square', across: 3 }, layers(
     ref('carpet', { depth: 2, else: ground('b'),
-      when: cycleBy('i', true, cycleBy('j', true, false, true), true) }),
-    ground(cycleBy('i', null, cycleBy('j', null, 'base', null), null)),
+      when: cycleBy('column', true, cycleBy('row', true, false, true), true) }),
+    ground(cycleBy('column', null, cycleBy('row', null, 'base', null), null)),
   )),
 };
 return { pattern: patterns.carpet, patterns };`,

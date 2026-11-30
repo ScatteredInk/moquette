@@ -5,18 +5,22 @@
 import { hash, rng } from './random.js';
 
 /**
- * Values in turn by the cell's position along the repetition (i).
+ * Values in turn by column: the first value for the first column, the second for the next, starting again after the
+ * last. A single line of things (a fan's rays, a band's stripes, a subdivision's blocks) is one row, each item its own
+ * column. In JSON, `{ value: 'cycle', by: 'column', values }`.
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
-export const cycle = (...values) => ({ value: 'cycle', index: 'i', values });
+export const cycle = (...values) => ({ value: 'cycle', by: 'column', values });
 /**
- * Values in turn by another index: 'i' column (inside subdivide, the block number), 'j' row, 'k' copy number, 'd' depth (subdivide's, or ref recursion's), 'p' triangle parity, 'i+j' checkerboard parity.
- * @param {'i'|'j'|'k'|'d'|'p'|'i+j'} index
+ * Values in turn by another count: 'column' (in a single line of things, each ray, stripe or block in turn), 'row' a grid's row, 'checker' column plus row (alternating like a checkerboard), 'copy' each copy (a ring of
+ * concentric, a copy of a symmetry), 'depth' the level of subdivide or ref recursion, 'orientation' whether a triangle in a
+ * triangle grid points up (0) or down (1).
+ * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'} by
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
-export const cycleBy = (index, ...values) => ({ value: 'cycle', index, values });
+export const cycleBy = (by, ...values) => ({ value: 'cycle', by, values });
 /**
  * A seeded random choice per cell.
  * @param {...any} values
@@ -31,13 +35,13 @@ export const pick = (...values) => ({ value: 'pick', values });
  */
 export const range = (min, max) => ({ value: 'range', min, max });
 /**
- * Progression: from + increment × the value of `index`.
+ * Progression: from + increment × the count named by `by` (see cycleBy; default 'column').
  * @param {number | import('./types.js').ValueNode} from
  * @param {number} increment
- * @param {'i'|'j'|'k'|'d'|'p'|'i+j'} [index]
+ * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'} [by]
  * @returns {import('./types.js').ValueNode}
  */
-export const step = (from, increment, index = 'i') => ({ value: 'step', from, increment, index });
+export const step = (from, increment, by = 'column') => ({ value: 'step', from, increment, by });
 /**
  * True with the given probability, per cell.
  * @param {number} probability
@@ -67,9 +71,14 @@ export const shared = (value, key) => ({ value: 'shared', of: value, key });
  */
 export const param = (name, otherwise) => (otherwise === undefined ? { value: 'param', name } : { value: 'param', name, otherwise });
 
-const INDEX = {
-  i: (x) => x.i, j: (x) => x.j, k: (x) => x.k, d: (x) => x.d, p: (x) => x.p,
-  'i+j': (x) => (x.i ?? 0) + (x.j ?? 0),
+// what cycle and step count by: the names in a config, and the counters the patterns keep (i along the repetition,
+// j the row, k the copy, d the depth, p the triangle's orientation)
+export const COUNTS = {
+  column: (x) => x.i, row: (x) => x.j, checker: (x) => (x.i ?? 0) + (x.j ?? 0), copy: (x) => x.k, depth: (x) => x.d, orientation: (x) => x.p,
+};
+const counter = (v, kind) => {
+  if (!Object.hasOwn(COUNTS, v.by ?? '')) throw new Error(v.by === undefined ? `${kind} needs "by": what to count by, one of ${Object.keys(COUNTS).join(', ')}` : `"${v.by}" is not something to ${kind} by; use one of ${Object.keys(COUNTS).join(', ')}`);
+  return COUNTS[v.by];
 };
 
 // `d` is subdivide's depth, or failing that the depth of ref recursion
@@ -87,8 +96,7 @@ export function resolve(v, ctx, name) {
   const rand = () => rng(hash(`${ctx.seed}|${ctx.key}|${name}`))();
   switch (v.value) {
     case 'cycle': {
-      const by = INDEX[v.index];
-      if (!by) throw new Error(`"${v.index}" is not an index to cycle by; use one of ${Object.keys(INDEX).join(', ')}`);
+      const by = counter(v, 'cycle');
       if (!v.values?.length) throw new Error('cycle needs at least one value');
       const n = by(indices(ctx)) ?? 0, len = v.values.length;
       return resolve(v.values[((n % len) + len) % len], ctx, name);
@@ -99,8 +107,7 @@ export function resolve(v, ctx, name) {
     case 'range': return v.min + rand() * (v.max - v.min);
     case 'chance': return rand() < v.probability;
     case 'step': {
-      const by = INDEX[v.index ?? 'i'];
-      if (!by) throw new Error(`"${v.index}" is not an index to step by; use one of ${Object.keys(INDEX).join(', ')}`);
+      const by = counter(v, 'step');
       return resolve(v.from, ctx, name) + v.increment * (by(indices(ctx)) ?? 0);
     }
     case 'once': return resolve(v.of, { ...ctx, key: v.key === undefined ? ctx.pkey : '#', idx: {} }, v.key ?? name);

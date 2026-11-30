@@ -141,7 +141,7 @@
               0.5,
               {
                 "value": "cycle",
-                "index": "i",
+                "by": "column",
                 "values": [0.722, 0.611, 0.556, 0.444, 0.333, 0.444, 0.5, 0.611]
               }
             ]
@@ -357,7 +357,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [true, false, false, false, false, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [true, false, false, false, false, false, false] }
               },
               {
                 "type": "line",
@@ -462,7 +462,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [true, false, false, false, false, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [true, false, false, false, false, false, false] }
               },
               {
                 "type": "line",
@@ -567,7 +567,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, true, false, false, false, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, true, false, false, false, false, false] }
               },
               {
                 "type": "line",
@@ -672,7 +672,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, true, false, false, false, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, true, false, false, false, false, false] }
               },
               {
                 "type": "line",
@@ -777,7 +777,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, true, false, false, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, true, false, false, false, false] }
               },
               {
                 "type": "line",
@@ -882,7 +882,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, true, false, false, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, true, false, false, false, false] }
               },
               {
                 "type": "line",
@@ -987,7 +987,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, false, true, false, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, false, true, false, false, false] }
               },
               {
                 "type": "line",
@@ -1092,7 +1092,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, false, true, false, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, false, true, false, false, false] }
               },
               {
                 "type": "line",
@@ -1197,7 +1197,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, false, false, true, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, false, false, true, false, false] }
               },
               {
                 "type": "line",
@@ -1302,7 +1302,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, false, false, true, false, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, false, false, true, false, false] }
               },
               {
                 "type": "line",
@@ -1407,7 +1407,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, false, false, false, true, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, false, false, false, true, false] }
               },
               {
                 "type": "line",
@@ -1512,7 +1512,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, false, false, false, true, false] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, false, false, false, true, false] }
               },
               {
                 "type": "line",
@@ -1617,7 +1617,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, false, false, false, false, true] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, false, false, false, false, true] }
               },
               {
                 "type": "line",
@@ -1722,7 +1722,7 @@
                 ],
                 "colour": "base",
                 "width": 0.035,
-                "when": { "value": "cycle", "index": "j", "values": [false, false, false, false, false, false, true] }
+                "when": { "value": "cycle", "by": "row", "values": [false, false, false, false, false, false, true] }
               }
             ]
           }

@@ -127,7 +127,7 @@
             "size": 0.016,
             "child": {
               "type": "ground",
-              "colour": { "value": "cycle", "index": "i", "values": [null, "base"] }
+              "colour": { "value": "cycle", "by": "column", "values": [null, "base"] }
             }
           }
         },
@@ -146,7 +146,7 @@
               "size": 0.016,
               "child": {
                 "type": "ground",
-                "colour": { "value": "cycle", "index": "i", "values": [null, "a"] }
+                "colour": { "value": "cycle", "by": "column", "values": [null, "a"] }
               }
             }
           }
@@ -163,7 +163,7 @@
             -0.1
           ],
           "count": 140,
-          "colour": { "value": "cycle", "index": "i", "values": ["base", null] }
+          "colour": { "value": "cycle", "by": "column", "values": ["base", null] }
         },
         {
           "type": "rays",
@@ -175,7 +175,7 @@
             { "value": "once", "of": { "value": "range", "min": 0.6, "max": 1.1 } }
           ],
           "count": 120,
-          "colour": { "value": "cycle", "index": "i", "values": ["a", null] }
+          "colour": { "value": "cycle", "by": "column", "values": ["a", null] }
         }
       ]
     },
@@ -225,7 +225,7 @@
             "size": 0.016,
             "child": {
               "type": "ground",
-              "colour": { "value": "cycle", "index": "i", "values": [null, "a"] }
+              "colour": { "value": "cycle", "by": "column", "values": [null, "a"] }
             }
           }
         },

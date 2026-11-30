@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cycle, cycleBy, pick, range, chance, once, shared, param } from '../src/values.js';
+import { cycle, cycleBy, step, pick, range, chance, once, shared, param } from '../src/values.js';
 import { hankin, star, checkShape, apply } from '../src/geometry.js';
 import { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref, paint, region, cellsOf, fit, flows } from '../src/patterns.js';
 
@@ -132,7 +132,7 @@ test('subdivide stops at its depth', () => {
 });
 
 test('ref recursion stops at its depth, and at the pixel floor', () => {
-  const patterns = { nest: layers(shape('square', { size: .8, colour: cycleBy('d', 'a', 'b') }), ref('nest', { depth: 4, else: shape('circle', { size: .5, colour: 'c' }) })) };
+  const patterns = { nest: layers(shape('square', { size: .8, colour: cycleBy('depth', 'a', 'b') }), ref('nest', { depth: 4, else: shape('circle', { size: .5, colour: 'c' }) })) };
   const svg = draw(patterns.nest, 90, 90, { patterns, reuse: false });
   assert.equal(paths(svg).length, 5 + 1);   // the square at depths 0 to 4, then the else
   patterns.deep = repeat({ lattice: 'square', across: 3 }, ref('deep', { depth: 50, else: ground('a') }));
@@ -149,7 +149,7 @@ test('once() decides a value once per pattern, and a key shares it between nodes
 });
 
 test('strips tile patterns that do not repeat by themselves', () => {
-  const disc = layers(ground('base'), concentric({ from: .5, ratio: .5, count: 2 }, shape('circle', { colour: cycleBy('k', 'a', 'b') })));
+  const disc = layers(ground('base'), concentric({ from: .5, ratio: .5, count: 2 }, shape('circle', { colour: cycleBy('copy', 'a', 'b') })));
   assert.equal(flows(disc), false);
   assert.equal(fit(disc, 400, 20).type, 'repeat');
   assert.equal(fit(disc, 100, 80), disc);
@@ -244,7 +244,7 @@ test('shared gives every node in a cell the same draw for one key', () => {
 });
 
 test('cycleBy("d") counts the depth of ref recursion', () => {
-  const patterns = { nest: layers(ground(cycleBy('d', 'a', 'b', 'c')), repeat({ lattice: 'square', across: 2 }, ref('nest', { depth: 3, when: cycleBy('i+j', true, false) }))) };
+  const patterns = { nest: layers(ground(cycleBy('depth', 'a', 'b', 'c')), repeat({ lattice: 'square', across: 2 }, ref('nest', { depth: 3, when: cycleBy('checker', true, false) }))) };
   const svg = paint(ref('nest', { depth: 3 }), region(0, 0, 120, 120), { colours, seed: 's', id: 'x', patterns });
   for (const hex of [colours.a, colours.b, colours.c]) assert.match(svg, new RegExp(`fill="${hex}"`));
 });
@@ -288,4 +288,15 @@ test('a stroked shape whose stroke reaches into the region is not culled', () =>
   // the line's centre is just outside the left edge; its stroke, 20 px wide, covers 0 to 4 px
   const svg = draw(repeat({ across: 2 }, line([[-.56, -.5], [-.56, .5]], { width: .2, colour: 'a' })), 200, 200, { reuse: false });
   assert.ok([...svg.matchAll(/<path d="M(-?[\d.]+) /g)].some((m) => +m[1] < 0), 'the column centred left of the region is drawn');
+});
+
+test('cycle and step name what they count by, and a missing or unknown count is refused', () => {
+  const grid = (colour) => layers(ground('a'), repeat({ lattice: 'square', across: 4 }, shape('circle', { colour })));
+  assert.deepEqual(cycle('b', 'c'), { value: 'cycle', by: 'column', values: ['b', 'c'] });
+  assert.deepEqual(step(0, 15, 'copy'), { value: 'step', from: 0, increment: 15, by: 'copy' });
+  // a checkerboard differs from column stripes and from row stripes
+  const [columns, rows, checker] = ['column', 'row', 'checker'].map((by) => draw(grid(cycleBy(by, 'b', 'c')), 80, 80, { reuse: false }));
+  assert.notEqual(columns, rows); assert.notEqual(columns, checker); assert.notEqual(rows, checker);
+  assert.throws(() => draw(grid({ value: 'cycle', values: ['b', 'c'] })), /cycle needs "by": what to count by, one of column, row, checker, copy, depth, orientation/);
+  assert.throws(() => draw(grid({ value: 'cycle', by: 'i', values: ['b', 'c'] })), /"i" is not something to cycle by/);
 });

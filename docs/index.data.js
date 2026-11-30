@@ -8,7 +8,7 @@ import { records, books, posts, mark as siteMark, concerts, howItWorks, generato
 function grammar() {
   const { layers, ground, shape, repeat, cycleBy, split, fill, over, solid, cutout } = lib;
   const star = (opts) => shape('star(8,2)', opts);
-  const varied = layers(ground('b'), repeat({ lattice: 'square', across: 3 }, star({ colour: cycleBy('i+j', 'base', 'c'), rotate: cycleBy('j', 0, 22.5), size: cycleBy('i', .9, .62) })));
+  const varied = layers(ground('b'), repeat({ lattice: 'square', across: 3 }, star({ colour: cycleBy('checker', 'base', 'c'), rotate: cycleBy('row', 0, 22.5), size: cycleBy('column', .9, .62) })));
   const steps = [
     ['a shape', layers(ground('b'), star({ colour: 'base', size: .8 }))],
     ['in a lattice', layers(ground('b'), repeat({ lattice: 'square', across: 3 }, star({ colour: 'base' })))],

@@ -134,7 +134,7 @@
             },
             "child": {
               "type": "ground",
-              "colour": { "value": "cycle", "index": "i", "values": [null, "b"] }
+              "colour": { "value": "cycle", "by": "column", "values": [null, "b"] }
             }
           }
         },

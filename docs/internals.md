@@ -69,13 +69,13 @@ A pattern is a tree of plain objects, so it can be written as JSON for the CLI o
 repeat({ lattice: 'hex', across: 3, symmetry: 'd6' }, wedge)
 ```
 
-| lattice | cells | index |
+| lattice | cells | counts |
 |---|---|---|
-| `row` | along the long axis; `size` can vary per cell | `i` |
-| `square` / `rect` | `across` columns over the short side | `i`, `j` |
-| `brick` | rows offset by half a cell | `i`, `j` |
-| `hex` | hexagonal cells | `i`, `j` |
-| `tri` | triangular cells, alternating point up and point down | `i`, `j`, parity |
+| `row` | along the long axis; `size` can vary per cell | `column` |
+| `square` / `rect` | `across` columns over the short side | `column`, `row`, `checker` |
+| `brick` | rows offset by half a cell | `column`, `row`, `checker` |
+| `hex` | hexagonal cells | `column`, `row`, `checker` |
+| `tri` | triangular cells, alternating point up and point down | `column`, `row`, `checker`, `orientation` |
 
 | symmetry | what it does |
 |---|---|
@@ -91,9 +91,9 @@ A helper, `hankin(n, angle)`, gives the wedge line for Hankin's construction, wh
 
 Two other repetitions don't fit this model and stay as their own nodes:
 
-| node | what it does | index |
+| node | what it does | counts |
 |---|---|---|
-| `concentric({at, from, step \| ratio})` | nested copies, largest first | `k` |
+| `concentric({at, from, step \| ratio})` | nested copies, largest first | `copy` |
 | `rays({at, count, colour})` | wedges from a point (`c`N symmetry around a point rather than a lattice) | |
 
 Checker, dots, Truchet, scales and the radial ring are all `repeat` with particular settings.
@@ -118,8 +118,8 @@ Stripes are a `row` inside a `turn` or a `skew`.
 
 | value | gives | so it expresses |
 |---|---|---|
-| `cycle(…)` / `cycleBy('j' \| 'k' \| 'i+j', …)` | values in turn by index | alternation and parity, e.g. a checkerboard |
-| `step(from, by)` | a linear change by index | progression: sizes that grow, rotation that turns |
+| `cycle(…)` / `cycleBy('row' \| 'copy' \| 'checker', …)` | values in turn by a count | alternation and parity, e.g. a checkerboard |
+| `step(from, increment, by)` | a linear change by a count | progression: sizes that grow, rotation that turns |
 | `pick(…)` / `range(min, max)` / `chance(probability)` | a seeded random choice per cell | controlled randomness |
 | `once(v, key?)` | the value decided once per pattern rather than per cell; a key shares it between nodes | |
 | `param(name)` | a value supplied by the layout or design | |

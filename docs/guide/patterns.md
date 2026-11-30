@@ -43,19 +43,19 @@ Every setting accepts a constant or a value node:
 
 | value | result |
 |---|---|
-| `cycle(v1, v2, …)` | the values in turn, by the cell's index along the repetition (`i`) |
-| `cycleBy(index, v1, …)` | the same by another index: `'j'` (row), `'k'` (copy number), `'d'` (depth: `subdivide`'s, or the level of `ref` recursion), `'p'` (triangle parity), `'i+j'` (checkerboard parity) |
+| `cycle(v1, v2, …)` | the values in turn by column: the first value for the first column, the second for the next, starting again after the last. A single line of things (a fan's rays, a band's stripes, a subdivision's blocks) is one row, each item its own column. In JSON: `{ "value": "cycle", "by": "column", "values": […] }` |
+| `cycleBy(by, v1, …)` | the same, counting by `by`: `'column'`, `'row'`, `'checker'` (column plus row, so neighbours alternate), `'copy'` (each copy of `concentric` or a symmetry), `'depth'` (the level of `subdivide` or `ref` recursion), `'orientation'` (whether a triangle in a `tri` lattice points up or down) |
 | `pick(v1, v2, …)` | a seeded random choice per cell |
 | `range(min, max)` | a seeded random number in `[min, max)` per cell |
 | `chance(p)` | `true` with probability `p`, per cell |
-| `step(from, by, index)` | `from + by × index`, which grows without bound |
+| `step(from, increment, by)` | `from + increment ×` the count named by `by` (default `'column'`), which grows without bound |
 | `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision |
 | `shared(value, key)` | decided once per lattice cell: every node in the same cell that uses the same `key` gets the same value, e.g. one corner for two ring systems |
 | `param(name, otherwise)` | a value from `draw(…, { params })`, or `otherwise`. It works in patterns and in layouts |
 
-Value nodes nest: `cycleBy('k', true, once(chance(.6)))`.
+Value nodes nest: `cycleBy('copy', true, once(chance(.6)))`.
 
-Randomness is keyed by the value's position in the pattern and the cell's index, not by drawing order. Adding a layer on top of a pattern therefore leaves the numbers drawn for the existing layers unchanged. A layer with its own `key` property keeps its numbers even when layers are inserted before it.
+Randomness is keyed by the value's position in the pattern and the cell's position, not by drawing order. Adding a layer on top of a pattern therefore leaves the numbers drawn for the existing layers unchanged. A layer with its own `key` property keeps its numbers even when layers are inserted before it.
 
 <div class="example">
 
@@ -91,14 +91,14 @@ Randomness is keyed by the value's position in the pattern and the cell's index,
 
 `across` sets the number of cells over the region's short side, so a pattern scales with its region. `cell` instead fixes the cell's width in page pixels (`cell: 12`), so the pattern has the same scale in regions of any size: the faces of a box, a card and its banner. When every region is a whole number of cells, a lattice with `cell` lines up across neighbouring regions.
 
-| lattice | cells | indices |
+| lattice | cells | counts |
 |---|---|---|
-| `row` | along the long axis; `size` (fraction of the short side, or of the long side with `of: 'along'`) may vary per cell | `i` |
-| `square` | squares, `across` over the short side | `i`, `j` |
-| `rect` | rectangles of height `aspect` × width | `i`, `j` |
-| `brick` | rectangles with alternate rows offset by half a cell | `i`, `j` |
-| `hex` | pointy-top hexagons, `across` over the short side | `i`, `j` |
-| `tri` | equilateral triangles, alternately point up (`p` = 0) and point down (`p` = 1) | `i`, `j`, `p` |
+| `row` | along the long axis; `size` (fraction of the short side, or of the long side with `of: 'along'`) may vary per cell | `column` |
+| `square` | squares, `across` over the short side | `column`, `row`, `checker` |
+| `rect` | rectangles of height `aspect` × width | `column`, `row`, `checker` |
+| `brick` | rectangles with alternate rows offset by half a cell | `column`, `row`, `checker` |
+| `hex` | pointy-top hexagons, `across` over the short side | `column`, `row`, `checker` |
+| `tri` | equilateral triangles, alternately pointing up (orientation 0) and down (orientation 1) | `column`, `row`, `checker`, `orientation` |
 
 | symmetry | effect |
 |---|---|
@@ -149,7 +149,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 | node | effect |
 |---|---|
-| `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` is a radius (fraction of the short side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Index `k` |
+| `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` is a radius (fraction of the short side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Counts `copy` |
 | `rays({ at, count, from, colour })` | `count` wedges from a point; `from` is the starting angle in degrees |
 | `turn(angle, child)` | rotates the frame, enlarged to cover the cell |
 | `skew(angle, child)` | shears the frame along the long axis, enlarged to cover the cell |
@@ -184,8 +184,8 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Recursion
 
-- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut. Inside `child`, `d` is the depth and `i` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
-- `ref(name, { depth, else })` draws the named pattern in the current cell. A pattern that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, the index `d` is the level of recursion (1 for the first `ref`), so `cycleBy('d', …)` varies colours or sizes by level.
+- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its long axis and recurses into each half. A cell stops splitting at `depth`, when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels. `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's short side) along each cut. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
+- `ref(name, { depth, else })` draws the named pattern in the current cell. A pattern that refers to itself recurses, up to `depth` levels or until the cell is smaller than one pixel; after that, `else` is drawn. Inside it, `depth` counts the levels of recursion (1 for the first `ref`), so `cycleBy('depth', …)` varies colours or sizes by level.
 
 <div class="example">
 

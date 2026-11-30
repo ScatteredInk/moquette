@@ -18,15 +18,15 @@ out('label', {
   slots: { primary: ['rainbow', 'fan', 'arches', 'wave', 'petals', 'field'], secondary: ['grille'], grooves: ['grooves'] },
   patterns: {
     // rings from a bottom corner or the middle of the bottom edge
-    rainbow: layers(ground('base'), concentric({ at: [once(pick(0, .5, 1)), 1], from: 'cover', step: once(range(.1, .18)) }, shape('circle', { colour: cycle('a', 'b', 'c', 'base') }))),
+    rainbow: layers(ground('base'), concentric({ at: [pick(0, .5, 1), 1], from: 'cover', step: once(range(.1, .18)) }, shape('circle', { colour: cycle('a', 'b', 'c', 'base') }))),
     // rays from a bottom corner, in three colours
-    fan: layers(ground('base'), rays({ at: [once(pick(0, 1)), 1], count: once(pick(28, 36, 44)), from: once(range(0, 10)), colour: ring3 })),
+    fan: layers(ground('base'), rays({ at: [pick(0, 1), 1], count: pick(28, 36, 44), from: range(0, 10), colour: ring3 })),
     // rows of arches, each row its own colour
-    arches: layers(ground('base'), repeat({ lattice: once(pick('rect', 'brick')), across: once(pick(2, 3)), aspect: 1.1 }, shape('arch', { colour: cycleBy('j', 'a', 'b', 'c') }))),
+    arches: layers(ground('base'), repeat({ lattice: pick('rect', 'brick'), across: pick(2, 3), aspect: 1.1 }, shape('arch', { colour: cycleBy('row', 'a', 'b', 'c') }))),
     // semicircles alternately up and down, so the rows interlock as waves
-    wave: layers(ground('a'), repeat({ lattice: 'rect', across: once(pick(2, 3)), aspect: .5 }, shape('semi', { stretch: true, rotate: cycleBy('i+j', 0, 180), colour: cycleBy('j', 'b', 'c') }))),
+    wave: layers(ground('a'), repeat({ lattice: 'rect', across: pick(2, 3), aspect: .5 }, shape('semi', { stretch: true, rotate: cycleBy('checker', 0, 180), colour: cycleBy('row', 'b', 'c') }))),
     // large quarter circles turning from cell to cell
-    petals: layers(ground('base'), repeat({ lattice: 'square', across: once(pick(2, 3)) }, shape('quarter', { rotate: cycleBy('i+j', 0, 90, 180, 270), colour: cycleBy('i', 'a', 'b', 'c') }))),
+    petals: layers(ground('base'), repeat({ lattice: 'square', across: pick(2, 3) }, shape('quarter', { rotate: cycleBy('checker', 0, 90, 180, 270), colour: cycle('a', 'b', 'c') }))),
     // two to four large blocks of colour
     field: subdivide({ depth: 2, min: 1, ratio: once(range(.3, .7)), stop: chance(.25) }, ground(cycle('a', 'b', 'c', 'base'))),
     // stripes, for the block above the type
@@ -316,16 +316,16 @@ const concerts = (() => {
       // beats 3U wide and STAFF deep, centred like the staves, so each note falls on a line or a space
       melody: layers(ground('a'), staves, repeat({ lattice: 'rect', cell: 3 * U, aspect: 3 }, shape('circle', {
         colour: 'base', size: .38, when: chance(.8),
-        at: [.5, cycleBy('i', ...[8, 6, 5, 3, 1, 3, 4, 6].map((q) => round((2.5 * U + q * U / 2) / STAFF)))],
+        at: [.5, cycle(...[8, 6, 5, 3, 1, 3, 4, 6].map((q) => round((2.5 * U + q * U / 2) / STAFF)))],
       }))),
       // phrase marks: long shallow slurs, the rows offset by half a phrase
       phrases: layers(ground('a'), repeat({ lattice: 'brick', cell: 18 * U, aspect: 1 / 6 }, line(slur, { colour: 'base', width: round(1.1 / (3 * U)), when: chance(.8) }))),
       // bar lines in an additive metre, 3 + 3 + 2: a heavier line on each downbeat
-      metre: layers(ground('a'), repeat({ lattice: 'rect', cell: U, aspect: LONG / U }, vl(U, 0, cycleBy('i', 2.6, .8, .8, 2.6, .8, .8, 2.6, .8)))),
+      metre: layers(ground('a'), repeat({ lattice: 'rect', cell: U, aspect: LONG / U }, vl(U, 0, cycle(2.6, .8, .8, 2.6, .8, .8, 2.6, .8)))),
       // a string's modes: the first seven standing waves, one per row, with the string at rest through each
       modes: layers(ground('a'), repeat({ lattice: 'rect', cell: W_MODE, aspect: H_MODE / W_MODE }, layers(hl(H_MODE, 0, .6),
         ...Array.from({ length: NMODES }, (_, i) => [1, -1].map((s) => line(mode(i + 1, s), {
-          colour: 'base', width: round(1.1 / H_MODE), when: cycleBy('j', ...Array.from({ length: NMODES }, (_, k) => k === i)),
+          colour: 'base', width: round(1.1 / H_MODE), when: cycleBy('row', ...Array.from({ length: NMODES }, (_, k) => k === i)),
         }))).flat()))),
       // the ticket's perforation
       perf: layers(ground('a'), line([[0, -60], [0, 60]], { colour: 'base', width: .1, dash: [.22, .22] })),

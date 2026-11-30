@@ -33,10 +33,7 @@
         {
           "type": "concentric",
           "at": [
-            {
-              "value": "once",
-              "of": { "value": "pick", "values": [0, 0.5, 1] }
-            },
+            { "value": "pick", "values": [0, 0.5, 1] },
             1
           ],
           "from": "cover",
@@ -44,7 +41,7 @@
           "child": {
             "type": "shape",
             "kind": "circle",
-            "colour": { "value": "cycle", "index": "i", "values": ["a", "b", "c", "base"] }
+            "colour": { "value": "cycle", "by": "column", "values": ["a", "b", "c", "base"] }
           }
         }
       ]
@@ -56,18 +53,12 @@
         {
           "type": "rays",
           "at": [
-            {
-              "value": "once",
-              "of": { "value": "pick", "values": [0, 1] }
-            },
+            { "value": "pick", "values": [0, 1] },
             1
           ],
-          "count": {
-            "value": "once",
-            "of": { "value": "pick", "values": [28, 36, 44] }
-          },
-          "from": { "value": "once", "of": { "value": "range", "min": 0, "max": 10 } },
-          "colour": { "value": "cycle", "index": "i", "values": ["a", "b", "c"] }
+          "count": { "value": "pick", "values": [28, 36, 44] },
+          "from": { "value": "range", "min": 0, "max": 10 },
+          "colour": { "value": "cycle", "by": "column", "values": ["a", "b", "c"] }
         }
       ]
     },
@@ -77,19 +68,13 @@
         { "type": "ground", "colour": "base" },
         {
           "type": "repeat",
-          "lattice": {
-            "value": "once",
-            "of": { "value": "pick", "values": ["rect", "brick"] }
-          },
-          "across": {
-            "value": "once",
-            "of": { "value": "pick", "values": [2, 3] }
-          },
+          "lattice": { "value": "pick", "values": ["rect", "brick"] },
+          "across": { "value": "pick", "values": [2, 3] },
           "aspect": 1.1,
           "child": {
             "type": "shape",
             "kind": "arch",
-            "colour": { "value": "cycle", "index": "j", "values": ["a", "b", "c"] }
+            "colour": { "value": "cycle", "by": "row", "values": ["a", "b", "c"] }
           }
         }
       ]
@@ -101,17 +86,14 @@
         {
           "type": "repeat",
           "lattice": "rect",
-          "across": {
-            "value": "once",
-            "of": { "value": "pick", "values": [2, 3] }
-          },
+          "across": { "value": "pick", "values": [2, 3] },
           "aspect": 0.5,
           "child": {
             "type": "shape",
             "kind": "semi",
             "stretch": true,
-            "rotate": { "value": "cycle", "index": "i+j", "values": [0, 180] },
-            "colour": { "value": "cycle", "index": "j", "values": ["b", "c"] }
+            "rotate": { "value": "cycle", "by": "checker", "values": [0, 180] },
+            "colour": { "value": "cycle", "by": "row", "values": ["b", "c"] }
           }
         }
       ]
@@ -123,15 +105,12 @@
         {
           "type": "repeat",
           "lattice": "square",
-          "across": {
-            "value": "once",
-            "of": { "value": "pick", "values": [2, 3] }
-          },
+          "across": { "value": "pick", "values": [2, 3] },
           "child": {
             "type": "shape",
             "kind": "quarter",
-            "rotate": { "value": "cycle", "index": "i+j", "values": [0, 90, 180, 270] },
-            "colour": { "value": "cycle", "index": "i", "values": ["a", "b", "c"] }
+            "rotate": { "value": "cycle", "by": "checker", "values": [0, 90, 180, 270] },
+            "colour": { "value": "cycle", "by": "column", "values": ["a", "b", "c"] }
           }
         }
       ]
@@ -144,7 +123,7 @@
       "stop": { "value": "chance", "probability": 0.25 },
       "child": {
         "type": "ground",
-        "colour": { "value": "cycle", "index": "i", "values": ["a", "b", "c", "base"] }
+        "colour": { "value": "cycle", "by": "column", "values": ["a", "b", "c", "base"] }
       }
     },
     "grille": {
@@ -160,7 +139,7 @@
           },
           "child": {
             "type": "ground",
-            "colour": { "value": "cycle", "index": "i", "values": [null, "a"] }
+            "colour": { "value": "cycle", "by": "column", "values": [null, "a"] }
           }
         }
       ]

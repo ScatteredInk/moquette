@@ -2,7 +2,7 @@
 // refused with its path (e.g. `layouts.card.children[1]: shape has no option "colr"`) instead of drawing nothing; and the
 // normalisation of American spellings in a config to British ones.
 
-import { VALUE_KINDS, isValue } from './values.js';
+import { VALUE_KINDS, isValue, COUNTS } from './values.js';
 import { LATTICES, WALLPAPER } from './patterns.js';
 
 // Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node.
@@ -46,10 +46,10 @@ const CHOICES = {
 };
 
 const VALUE_OPTIONS = {
-  cycle: ['index', 'values'], pick: ['values'], range: ['min', 'max'], chance: ['probability'],
-  step: ['from', 'increment', 'index'], once: ['of', 'key'], shared: ['of', 'key'], param: ['name', 'otherwise'],
+  cycle: ['by', 'values'], pick: ['values'], range: ['min', 'max'], chance: ['probability'],
+  step: ['from', 'increment', 'by'], once: ['of', 'key'], shared: ['of', 'key'], param: ['name', 'otherwise'],
 };
-const VALUE_REQUIRED = { cycle: ['values'], pick: ['values'], range: ['min', 'max'], chance: ['probability'], step: ['from', 'increment'], once: ['of'], shared: ['of', 'key'], param: ['name'] };
+const VALUE_REQUIRED = { cycle: ['by', 'values'], pick: ['values'], range: ['min', 'max'], chance: ['probability'], step: ['from', 'increment', 'by'], once: ['of'], shared: ['of', 'key'], param: ['name'] };
 
 // Both spellings are accepted for every British/American pair; configs are normalised to the British spelling once,
 // when the generator is made. Keys: color → colour, ruleColor → ruleColour, colors → colours. Values: center → centre,
@@ -108,6 +108,7 @@ function checkValue(v, path) {
   if (!isValue(v)) return;
   checkKeys(v, v.value, [...VALUE_OPTIONS[v.value], 'value'], VALUE_REQUIRED, path, 'value');
   if ((v.value === 'cycle' || v.value === 'pick') && !(Array.isArray(v.values) && v.values.length)) fail(path, `${v.value} needs at least one value`);
+  if ((v.value === 'cycle' || v.value === 'step') && !Object.hasOwn(COUNTS, v.by)) fail(`${path}.by`, `"${v.by}" is not something to ${v.value} by; use one of ${Object.keys(COUNTS).join(', ')}`);
   for (const [k, x] of Object.entries(v)) if (k !== 'value') checkValue(x, `${path}.${k}`);
 }
 
