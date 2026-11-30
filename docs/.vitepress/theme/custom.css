@@ -17,27 +17,27 @@
 
 /* rendered examples: SVG output from the library, drawn at build time */
 .art { display: grid; gap: 12px; margin: 16px 0; }
-.art svg { display: block; width: 100%; height: auto; }
+.art :is(svg, img) { display: block; width: 100%; height: auto; }
 .art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
 .art-grid figure { margin: 0; display: grid; gap: 6px; }
 .art-grid figcaption { font-family: var(--vp-font-family-mono); font-size: 12px; color: var(--vp-c-text-2); }
-.art-grid svg, .example svg { display: block; width: 100%; height: auto; outline: 1px solid var(--vp-c-divider); }
+.art-grid :is(svg, img), .example :is(svg, img) { display: block; width: 100%; height: auto; outline: 1px solid var(--vp-c-divider); }
 .example { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 16px; align-items: start; margin: 16px 0; }
 .example div[class*='language-'] { margin: 0 !important; }
 @media (max-width: 640px) { .example { grid-template-columns: 1fr; } }
-.strip svg { outline: none; }
+.strip :is(svg, img) { outline: none; }
 .layouts-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin: 16px 0; }
 .layouts-row figure { margin: 0; }
-.layouts-row svg { display: block; width: 100%; height: auto; outline: 1px solid var(--vp-c-divider); }
+.layouts-row :is(svg, img) { display: block; width: 100%; height: auto; outline: 1px solid var(--vp-c-divider); }
 .recipe { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 0; border-top: 1px solid var(--vp-c-divider); }
 .recipe .pics { display: grid; gap: 6px; }
-.recipe .pics svg { display: block; width: 100%; height: auto; }
+.recipe .pics :is(svg, img) { display: block; width: 100%; height: auto; }
 .recipe h3 { margin-top: 0 !important; }
 .recipe div[class*='language-'] { margin: 8px 0 0 !important; }
 .recipe pre { max-height: 220px; }
 @media (max-width: 640px) { .recipe { grid-template-columns: 1fr; } .recipe .pics { max-width: 240px; } }
 /* the examples page reuses the review page's markup */
-.vp-doc .alt-gen svg, .vp-doc .cmp-shelf svg, .vp-doc .cmp-pair svg, .vp-doc .cmp-wide svg, .vp-doc .cmp-head svg { display: block; width: 100%; }
+.vp-doc .alt-gen :is(svg, img), .vp-doc .cmp-shelf :is(svg, img), .vp-doc .cmp-pair :is(svg, img), .vp-doc .cmp-wide :is(svg, img), .vp-doc .cmp-head :is(svg, img) { display: block; width: 100%; }
 .vp-doc { --sheet: var(--vp-c-bg-soft); --rule: var(--vp-c-text-1); }
 
 /* example code wraps rather than scrolling beside its picture */
@@ -54,7 +54,7 @@
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .masthead { padding: 56px 0 8px; }
 .masthead .mark { max-width: 760px; }
-.masthead .mark svg { display: block; width: 100%; height: auto; }
+.masthead .mark :is(svg, img) { display: block; width: 100%; height: auto; }
 .masthead .tagline { font-size: 26px; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; margin: 28px 0 0; max-width: 760px; color: var(--vp-c-text-1); }
 .masthead .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 .vp-doc a.btn, a.btn { text-decoration: none; }
@@ -79,7 +79,7 @@
 .lede .lw:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 2px; }
 .profile { display: flex; align-items: center; gap: 12px; margin: 0 0 24px; }
 .profile .avatar { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; flex: none; }
-.profile .avatar svg { display: block; width: 100%; height: 100%; }
+.profile .avatar :is(svg, img) { display: block; width: 100%; height: 100%; }
 .who { display: grid; line-height: 1.25; font-size: 15px; }
 .who span { color: var(--vp-c-text-2); font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .index button, .index button::before, .lede .lw { transition: none; } }
@@ -91,14 +91,14 @@
 }
 .panel { padding: 0; }
 .panel figure { margin: 0; }
-.panel svg { display: block; width: 100%; height: auto; }
+.panel :is(svg, img) { display: block; width: 100%; height: auto; }
 /* books: a cover with its spine along the left edge; turns on hover or focus to show the spine */
 .book { perspective: 1400px; outline: none; }
 .book-3d { position: relative; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2, .7, .2, 1); }
 .book-cover { position: relative; box-shadow: 0 2px 4px rgba(0, 0, 0, .12), 0 8px 20px rgba(0, 0, 0, .12); }
 /* the spine hinges on the cover's left edge and runs back from it, printed face outwards */
 .book-spine { position: absolute; top: 0; left: -17.5%; width: 17.5%; height: 100%; transform-origin: right center; transform: rotateY(-90deg); backface-visibility: hidden; }
-.book-spine svg { width: 100%; height: 100%; }
+.book-spine :is(svg, img) { width: 100%; height: 100%; }
 .book:hover .book-3d, .book:focus .book-3d { transform: rotateY(70deg); }
 .book:focus-visible .book-cover { outline: 3px solid var(--vp-c-brand-1); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .book-3d { transition: none; } }
@@ -107,7 +107,7 @@
 .case > p { margin: 0 0 20px; }
 .case .more { margin: 16px 0 0; font-size: 14px; }
 .case figure { margin: 0; }
-.case svg { display: block; width: 100%; height: auto; }
+.case :is(svg, img) { display: block; width: 100%; height: auto; }
 /* records: the disc sits behind its sleeve and slides out on hover or focus */
 .releases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
 .release { position: relative; outline: none; }
@@ -119,17 +119,17 @@
 @media (prefers-reduced-motion: reduce) { .release .disc { transition: none; } }
 /* books: covers, then their spines on a shelf */
 .books { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; padding: 0 8%; align-items: end; }
-.books .book-spine svg { box-shadow: none; }
+.books .book-spine :is(svg, img) { box-shadow: none; }
 .shelf-row { grid-column: 1 / -1; display: flex; gap: 2px; justify-content: center; padding-top: 16px; border-bottom: 10px solid #3a2e24; overflow-x: auto; }
 .shelf-row .spine { width: 40px; height: 343px; flex: 0 0 auto; box-shadow: inset -1px 0 0 rgba(0, 0, 0, .15); }
-.shelf-row .spine svg { width: 100%; height: 100%; }
+.shelf-row .spine :is(svg, img) { width: 100%; height: 100%; }
 /* posts: one post, four formats. At rest the Open Graph card fills the frame; on hover or focus it steps aside and the square,
    story and banner appear beside it, all drawn from the same look */
 .posts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 32px; }
 .post { position: relative; margin: 0; aspect-ratio: 1200 / 630; outline: none; cursor: pointer; }
 .post:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 6px; }
 .post .fmt { position: absolute; box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 6px 18px rgba(0, 0, 0, .12); transition: transform .5s cubic-bezier(.2, .75, .2, 1), opacity .35s ease; }
-.post .fmt svg { display: block; width: 100%; height: 100%; }
+.post .fmt :is(svg, img) { display: block; width: 100%; height: 100%; }
 .post .card { inset: 0; transform-origin: 0 0; z-index: 2; }
 .post .story { left: 0; top: 0; width: 29.53%; height: 100%; transform-origin: 100% 50%; }
 .post .square { left: 31.1%; top: 20.27%; width: 31.21%; height: 59.46%; transform-origin: 50% 50%; }
@@ -150,19 +150,19 @@
 /* examples pages */
 .example-set { display: grid; gap: 20px; margin: 20px 0; }
 .example-set figure { margin: 0; }
-.example-set svg { display: block; width: 100%; height: auto; }
+.example-set :is(svg, img) { display: block; width: 100%; height: auto; }
 .records-set { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.records-set figure:nth-child(odd) svg { box-shadow: 0 2px 4px rgba(0, 0, 0, .12), 0 8px 24px rgba(0, 0, 0, .14); }
+.records-set figure:nth-child(odd) :is(svg, img) { box-shadow: 0 2px 4px rgba(0, 0, 0, .12), 0 8px 24px rgba(0, 0, 0, .14); }
 .books-set { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.books-set svg { box-shadow: 0 2px 4px rgba(0, 0, 0, .12), 0 8px 20px rgba(0, 0, 0, .12); }
+.books-set :is(svg, img) { box-shadow: 0 2px 4px rgba(0, 0, 0, .12), 0 8px 20px rgba(0, 0, 0, .12); }
 .example-shelf { margin: 0 0 24px; }
 .posts-set { grid-template-columns: 2fr 3fr; align-items: start; }
 .posts-set .formats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .posts-set .formats .wide { grid-column: 1 / -1; }
-.posts-set svg { box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+.posts-set :is(svg, img) { box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
 .mark-row { display: flex; gap: 16px; margin: 20px 0; }
 .mark-row div { width: 72px; }
-.mark-row div:last-child svg { border-radius: 50%; }
+.mark-row div:last-child :is(svg, img) { border-radius: 50%; }
 @media (max-width: 720px) { .records-set, .books-set { grid-template-columns: repeat(2, minmax(0, 1fr)); } .posts-set { grid-template-columns: 1fr; } }
 
 /* concerts (Wrenfield Hall): each concert's poster, with its programme handout and ticket tucked behind it. After the pointer
@@ -179,7 +179,7 @@
 .wf-concert:is(:hover, :focus, .is-open) { z-index: 4; }
 .wf-cs { position: absolute; inset: 0; transition: transform .6s cubic-bezier(.3, .7, .2, 1); }
 .wf-pc { position: absolute; transition: transform .55s cubic-bezier(.3, .7, .2, 1); box-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 6px 16px rgba(0, 0, 0, .1); }
-.wf-pc svg { display: block; width: 100%; height: auto; }
+.wf-pc :is(svg, img) { display: block; width: 100%; height: auto; }
 .wf-post { inset: 0; z-index: 3; transform-origin: 0 0; transition-delay: .08s; }
 .wf-hand { z-index: 1; left: 15%; top: 14%; width: 70%; aspect-ratio: 420 / 690; transition-delay: .05s; }
 .wf-tick { z-index: 2; left: 8%; top: 64%; width: 84%; aspect-ratio: 640 / 224; }
@@ -223,5 +223,5 @@
 .wf-family .wf-top { grid-template-columns: 600fr 420fr 480fr; }
 .wf-family .wf-bot { grid-template-columns: 640fr 1280fr; }
 .wf-family figure { margin: 0; }
-.wf-family svg { display: block; width: 100%; height: auto; box-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 4px 12px rgba(0, 0, 0, .08); }
+.wf-family :is(svg, img) { display: block; width: 100%; height: auto; box-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 4px 12px rgba(0, 0, 0, .08); }
 @media (max-width: 640px) { .wf-family .wf-top { grid-template-columns: 1fr 1fr; } .wf-family .wf-top figure:first-child { grid-column: 1 / -1; } .wf-family .wf-bot { grid-template-columns: 1fr; } }

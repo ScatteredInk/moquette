@@ -134,7 +134,7 @@ Stripes are a `row` inside a `turn` or a `skew`.
 
 So one pattern fills a square, a tall panel, a wide band or a 16-unit border strip and stays recognisably the same. There are no separate strip versions of patterns; a test draws every recipe as a square, a tall panel, a strip and a banner.
 
-**Open patterns** have a motif that the generator's motifs fill. The design records the pattern with its shape filled in, for example `tiles(triangle)`. The same pattern therefore designs different in a generator whose shapes differ, which is where most of each generator's uniqueness comes from.
+**Open patterns** have a motif that the generator's motifs fill. The design records the pattern with its shape filled in, for example `tiles(triangle)`. The same pattern therefore looks different in a generator whose shapes differ, which is where most of each generator's uniqueness comes from.
 
 **Recipes** are named patterns. The library ships a starter set:
 - `bands`, `disc`, `target`, `zigzag`, `checker`, `sunrise`, `stripes`, `quarters`, `dots` and `split`;

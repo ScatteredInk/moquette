@@ -61,7 +61,7 @@ const tab = ref('records')
 
 moquette is a JavaScript library and command-line tool that generates SVG artwork for a sequence of items.
 
-- **Every item gets its own design.** Each record, book, post or concert gets its own combination of colours and patterns, chosen so that neighbouring items design different from each other.
+- **Every item gets its own design.** Each record, book, post or concert gets its own combination of colours and patterns, chosen so that neighbouring items look different from each other.
 - **The design matches everywhere it appears.** The same item looks like itself as a sleeve, a record label, a card, a badge or a 16-pixel favicon.
 - **The style is yours.** You supply the palette and the fonts, choose which patterns and motifs may be used, and lay out each surface.
 - **Designs don't change once made.** An item's design is a small saved record. It redraws exactly the same every time, and adding new items never changes old ones. A design you like can be pinned, and any part of it overridden.

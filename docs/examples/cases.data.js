@@ -1,5 +1,5 @@
 // The use-case examples pages: each set, its config's source, and the code that draws it.
-import { exampleSource, highlight } from '../.vitepress/render.js';
+import { exampleSource, highlight, artify } from '../.vitepress/render.js';
 import { records, books, posts, mark, concerts } from '../.vitepress/cases.js';
 
 const CODE = {
@@ -54,6 +54,6 @@ export default {
   async load() {
     const out = {};
     for (const name of ['label', 'press', 'social', 'concerts']) out[name] = { config: await highlight(exampleSource(name).trim(), 'json'), code: await highlight(CODE[name]) };
-    return { records: records(), books: books(), posts: posts(), mark: mark(), season: concerts(), ...out };
+    return { ...artify({ records: records(), books: books(), posts: posts(), season: concerts() }), mark: mark(), ...out };
   },
 };
