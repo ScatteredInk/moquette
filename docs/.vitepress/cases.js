@@ -129,3 +129,46 @@ export function concerts(pieces = PIECES) {
     return { title: c.performer, design, ...Object.fromEntries(pieces.map((p) => [p, fluid(gen.draw(design, p, ...config.sizes[p], { ...opts, id: id(`c${p[0]}`) }).svg)])) };
   });
 }
+
+/**
+ * How it works, followed through one record: the look's parts, the layouts before any design is drawn into them, and
+ * one release's design drawn into each layout
+ */
+export function howItWorks(pick = 'For Auntie Lorna') {
+  const config = loadExample('label'), gen = lib.createGenerator(config);
+  const i = RECORDS.findIndex(([title]) => title === pick), [title, artist, pinned] = RECORDS[i];
+  const [design] = gen.compose([{ seed: title, pinned }]), text = { title, artist };
+  // the look: its colours, its font and its patterns, each pattern drawn in this release's colours
+  const colours = Object.entries(config.palette.colours).map(([name, hex]) => ({ name, hex }));
+  const swatchGen = lib.createGenerator({ ...config, layouts: Object.fromEntries(Object.keys(config.slots).map((s) => [s, lib.fill(s)])) });
+  const patterns = Object.entries(config.slots).flatMap(([slot, names]) => names.map((name) =>
+    ({ name, svg: fluid(swatchGen.draw({ ...design, layouts: undefined, patterns: { ...design.patterns, [slot]: name } }, slot, 160, 160, { id: id('hp') }).svg) })));
+  const fontGen = lib.createGenerator({ ...config, layouts: { specimen: lib.text({ field: 't', font: 'anton', size: .62, lines: 1, colour: 'ink', valign: 'middle' }) } });
+  const font = fluid(fontGen.draw({ ...design, layouts: undefined }, 'specimen', 300, 90, { text: { t: 'Aa Bb Cc 123' }, id: id('hf') }).svg);
+  const label = (field, size) => lib.text({ field, font: 'anton', size, lines: 1, align: 'centre', valign: 'top', pad: .07, colour: 'label' });
+  // the layouts with nothing drawn in them: each slot a tint carrying its name, the text set as placeholders
+  const blank = (node) => {
+    if (Array.isArray(node)) return node.map(blank);
+    if (!node || typeof node !== 'object') return node;
+    if (node.type === 'fill') return lib.over(lib.solid('slot'), label(node.slot, node.slot === 'secondary' ? .1 : .045));   // secondary's band is 0.4 of the height
+    // a cutout holding a pattern: the shape in the slot's tint, its name in the box the shape sits in (cutouts are square-centred)
+    if (node.type === 'cutout' && node.child?.type === 'fill') {
+      const { child, ...shape } = node, d = shape.size ?? .6;
+      return lib.over({ ...shape, colour: 'slot', stroke: 'edge', strokeWidth: 1.5 }, lib.box({ at: [(1 - d) / 2, (1 - d) / 2], size: [d, d] }, label(child.slot, .045 / d * .6)));
+    }
+    return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, blank(v)]));
+  };
+  const greys = { g1: '#e6e1d6', g2: '#d8d2c4', g3: '#cbc4b4', g4: '#bdb5a3', g5: '#a39d90', g6: '#8f887b' };
+  const blankGen = lib.createGenerator({ ...config, palette: { colours: greys, ink: '#8f887b', fixed: { vinyl: '#c9c2b2', groove: '#c9c2b2', paper: '#ece8de', slot: '#ddd7ca', label: '#8f887b', edge: '#a39d90' } },
+    layouts: blank(config.layouts) });
+  const [plain] = blankGen.compose([{ seed: 'blank', pinned: { base: 'g1', accents: ['g2', 'g3', 'g4'], layouts: design.layouts } }]);
+  const slotText = Object.fromEntries(Object.keys(config.slots).map((s) => [s, s]));
+  const draw = (g, d, layout, t) => fluid(g.draw(d, layout, ...config.sizes[layout], { text: t, id: id('hb') }).svg);
+  const layouts = ['sleeve', 'disc'];
+  return {
+    title, colours, patterns, font,
+    blank: layouts.map((l) => ({ layout: l, svg: draw(blankGen, plain, l, { ...slotText, title: 'title', artist: 'artist' }) })),
+    drawn: layouts.map((l) => ({ layout: l, svg: draw(gen, design, l, text) })),
+    design: `base: ${design.base}\naccents: [${design.accents.join(', ')}]\npatterns:\n${Object.keys(config.slots).map((k) => `  ${k}: ${design.patterns[k]}`).join('\n')}\nlayouts: { ${Object.entries(design.layouts || {}).map(([a, b]) => `${a}: ${b}`).join(', ')} }\nvariant: ${design.variant}`,
+  };
+}

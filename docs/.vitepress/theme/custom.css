@@ -147,6 +147,36 @@
 .caption { font-size: 13px; color: var(--vp-c-text-2); margin: 8px 0 24px; }
 .record { background: var(--vp-code-block-bg); color: var(--vp-c-text-1); padding: 16px 20px; border-radius: 8px; font-family: var(--vp-font-family-mono); font-size: 14px; line-height: 1.6; overflow-x: auto; max-width: 760px; }
 
+/* how it works: one record, step by step; each step's name sits in the left margin, as the example index does above */
+.how-lede { font-size: 18px; margin: 0 0 8px; }
+.how-step { display: grid; grid-template-columns: 144px minmax(0, 1fr); padding: 28px 0; border-top: 1px solid var(--vp-c-divider); }
+.how-step:first-child { border-top: 0; }
+.home-body .how-step h3 { font-size: 17px; font-weight: 600; line-height: 30px; margin: -3px 0 0; }
+.how-body { min-width: 0; display: grid; gap: 18px; justify-items: start; }
+.how-body p { margin: 0; }
+.how-body figure { margin: 0; }
+.how-body :is(svg, img) { display: block; width: 100%; height: auto; }
+.look-parts { display: grid; gap: 16px; width: 100%; max-width: 760px; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 6px; }
+.chips span { aspect-ratio: 1; }
+.specimen { width: 240px; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.how-body figcaption { font-size: 13px; color: var(--vp-c-text-2); margin-top: 4px; }
+.how-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; width: 100%; max-width: 640px; }
+.how-items { list-style: none; padding: 0 !important; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; width: 100%; max-width: 640px; }
+.home-body .how-items li { margin: 0; display: grid; gap: 8px; align-content: start; font-size: 13px; line-height: 1.35; color: var(--vp-c-text-2); }
+.how-items li span { min-height: 2.7em; display: flex; align-items: flex-end; }
+.how-items li.on span { color: var(--vp-c-text-1); font-weight: 600; }
+.how-items li :is(svg, img) { box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+.how-items li:not(.on) :is(svg, img) { opacity: .55; }
+.how-pair.blank figure:first-child { outline: 1px solid var(--vp-c-divider); }
+.how-body .record { margin: 0; width: 100%; max-width: 640px; font-size: 13px; }
+@media (max-width: 720px) {
+  .how-step { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .how-pair { gap: 12px; }
+  .how-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+
 /* examples pages */
 .example-set { display: grid; gap: 20px; margin: 20px 0; }
 .example-set figure { margin: 0; }
