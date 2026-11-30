@@ -79,6 +79,13 @@ const ant = (() => {
 })();
 
 // two inks per book: every pattern is two constructions, one per ink, whose interference is the picture
+// the press's tote bag in the unit box: a body just taller than it is wide, and two thin straps, front and back,
+// set a little apart so they read as two handles
+const toteBody = [['M', -.28, -.12], ['L', .28, -.12], ['L', .28, .5], ['L', -.28, .5], ['Z']];
+const strap = (cx, legTop, r, w) => [['M', cx - r, -.12], ['L', cx - r, legTop], ['A', r, 0, 1, cx + r, legTop], ['L', cx + r, -.12],
+  ['L', cx + r - w, -.12], ['L', cx + r - w, legTop], ['A', r - w, 0, 0, cx - r + w, legTop], ['L', cx - r + w, -.12], ['Z']];
+const toteHandles = [...strap(-.035, -.24, .15, .022), ...strap(.035, -.27, .15, .022)];
+
 const rings = (at, step, colour) => concentric({ at, from: 'cover', step }, shape('circle', { strokeWidth: step * .38, colour }));
 const stripes = (angle, size, colour) => turn(angle, row({ size }, ground(cycle(null, colour))));
 out('books', {
@@ -87,31 +94,34 @@ out('books', {
     colours: { blue: '#0a6fbd', federal: '#3d5588', red: '#ef4f5c', teal: '#00838a', green: '#00a05a', orange: '#ff6c2f', purple: '#765ba7', burgundy: '#914e72', black: '#222222' },
     loud: ['red', 'orange', 'green'],
     ink: '#222222',
-    fixed: { paper: '#f5f2ea' },
+    fixed: { paper: '#f5f2ea', canvas: '#e4d9c4' },
   },
   rules: { minContrast: 1.3 },
   fonts: { gloock: 'fonts/Gloock-Regular.ttf' },
-  userShapes: { ant },
-  slots: { primary: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets'] },
+  userShapes: { ant, 'tote-body': toteBody, 'tote-handles': toteHandles },
+  slots: { primary: ['moire', 'lines', 'rays', 'squares', 'ring-lines', 'targets'], print: ['ants'] },
   patterns: {
     // two ring systems from different centres
-    moire: layers(rings([.5, .4], .026, 'base'), rings([once(pick(.1, .9)), once(range(.75, 1))], .03, 'a')),
+    moire: layers(rings([.5, .4], .026, 'base'), rings([pick(.1, .9), range(.75, 1)], .03, 'a')),
     // two fields of fine stripes a few degrees apart
-    lines: layers(stripes(once(range(-30, 30), 'la'), .016, 'base'), turn(once(range(-30, 30), 'la'), stripes(once(pick(-8, -6, -4, 4, 6, 8)), .016, 'a'))),
+    lines: layers(stripes(once(range(-30, 30), 'la'), .016, 'base'), turn(once(range(-30, 30), 'la'), stripes(pick(-8, -6, -4, 4, 6, 8), .016, 'a'))),
     // two dense fans of rays from different points
-    rays: layers(rays({ at: [once(range(.2, .8)), -.1], count: 140, colour: cycle('base', null) }), rays({ at: [once(pick(-.1, 1.1)), once(range(.6, 1.1))], count: 120, colour: cycle('a', null) })),
+    rays: layers(rays({ at: [range(.2, .8), -.1], count: 140, colour: cycle('base', null) }), rays({ at: [pick(-.1, 1.1), range(.6, 1.1)], count: 120, colour: cycle('a', null) })),
     // two sets of concentric squares, the second turned
     squares: layers(
       concentric({ at: [.5, .4], from: 'cover', step: .03 }, shape('square', { strokeWidth: .012, colour: 'base' })),
       concentric({ at: [once(range(.3, .7)), once(range(.5, .8))], from: 'cover', step: .034 }, shape('square', { strokeWidth: .013, rotate: once(pick(8, 12, 45)), colour: 'a' }))),
     // rings in one ink over fine stripes in the other
-    'ring-lines': layers(stripes(once(pick(0, 90, 45)), .016, 'a'), rings([once(range(.25, .75)), once(range(.3, .7))], .03, 'base')),
+    'ring-lines': layers(stripes(pick(0, 90, 45), .016, 'a'), rings([range(.25, .75), range(.3, .7)], .03, 'base')),
     // recursive targets in the first ink under a ring system in the second
     targets: layers(ref('target-cell', { depth: 4 }), rings([.5, .4], .028, 'a')),
     'target-cell': repeat({ lattice: 'square', across: 2 }, layers(
       ground('paper'),
       concentric({ from: .48, step: .1, count: 5 }, shape('circle', { strokeWidth: .04, colour: 'base' })),
       ref('target-cell', { depth: 4, when: chance(.45) }))),
+    // the mark as a pattern: ants marching in rows, each row the other way, in the book's two inks
+    ants: layers(ground('canvas'), repeat({ lattice: 'brick', across: 5, aspect: .6 },
+      shape('ant', { size: .8, mirror: cycleBy('row', null, 'x'), colour: cycle('base', 'a') }))),
   },
   layouts: {
     // a paper disc on the pattern; the title centred in the disc at one size on every book, the author on a fixed line below
@@ -125,8 +135,10 @@ out('books', {
       [.26, text({ field: 'author', font: 'gloock', size: .3, lines: 1, rotate: 90, valign: 'middle', align: 'right', pad: .18, colour: 'a' })],
       [.13, cutout({ shape: 'ant', size: .62, colour: 'base' })],
     ])),
+    // the press's tote bag: handles in the base ink, the body printed with ants
+    tote: over(cutout({ shape: 'tote-handles', at: [.5, .5], size: .98, colour: 'base' }), cutout({ shape: 'tote-body', at: [.5, .5], size: .98 }, fill('print'))),
   },
-  sizes: { cover: [400, 600], spine: [70, 600] },
+  sizes: { cover: [400, 600], spine: [70, 600], tote: [400, 400] },
 });
 
 // a bouldering magazine: holds bolted to a wall, the title on a route tag, each post drawn in several formats from one design
@@ -169,14 +181,14 @@ const social = (() => {
     slots: { primary: ['route', 'volumes', 'panels', 'macro'], photo: ['blank'], mark: ['badge'] },
     patterns: {
       // a wall of bolt holes with one route set on it, every hold in the route's colour
-      route: layers(ground('base'), bolts(once(pick(7, 9))), repeat({ lattice: 'brick', across: once(pick(4, 5)) }, hold(range(.5, .8), { when: chance(.8) }))),
+      route: layers(ground('base'), bolts(pick(7, 9)), repeat({ lattice: 'brick', across: pick(4, 5) }, hold(range(.5, .8), { when: chance(.8) }))),
       // faceted volumes bolted to the wall
-      volumes: layers(ground('base'), repeat({ lattice: 'tri', across: once(pick(1, 2)) }, shape('triangle', { at: [.5, .5], stretch: true, colour: pick('base', 'a', 'b', 'base') })), bolts(8)),
+      volumes: layers(ground('base'), repeat({ lattice: 'tri', across: pick(1, 2) }, shape('triangle', { at: [.5, .5], stretch: true, colour: pick('base', 'a', 'b', 'base') })), bolts(8)),
       // plywood boards, alternately coloured, under one grid of holes, with a few holds
       panels: layers(ground('base'), turn(0, row({ size: once(pick(.25, .34)) }, ground(cycle(null, 'b')))), bolts(once(pick(8, 12))),
         repeat({ lattice: 'brick', across: 3 }, hold(range(.4, .6), { when: chance(.35) }))),
       // big holds close up, all on one route
-      macro: layers(ground('base'), bolts(12), repeat({ lattice: 'hex', across: once(pick(2, 3)) }, hold(range(.6, .9), { when: chance(.8) }))),
+      macro: layers(ground('base'), bolts(12), repeat({ lattice: 'hex', across: pick(2, 3) }, hold(range(.6, .9), { when: chance(.8) }))),
       // the photo's slot: a plain ground, shown only when a post has no photo
       blank: ground('a'),
       // the mark: a grid of bolt holes

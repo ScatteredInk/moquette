@@ -61,19 +61,13 @@
         {
           "type": "repeat",
           "lattice": "square",
-          "across": {
-            "value": "once",
-            "of": { "value": "pick", "values": [7, 9] }
-          },
+          "across": { "value": "pick", "values": [7, 9] },
           "child": { "type": "shape", "kind": "circle", "size": 0.1, "colour": "c" }
         },
         {
           "type": "repeat",
           "lattice": "brick",
-          "across": {
-            "value": "once",
-            "of": { "value": "pick", "values": [4, 5] }
-          },
+          "across": { "value": "pick", "values": [4, 5] },
           "child": {
             "type": "layers",
             "children": [
@@ -98,10 +92,7 @@
         {
           "type": "repeat",
           "lattice": "tri",
-          "across": {
-            "value": "once",
-            "of": { "value": "pick", "values": [1, 2] }
-          },
+          "across": { "value": "pick", "values": [1, 2] },
           "child": {
             "type": "shape",
             "kind": "triangle",
@@ -181,10 +172,7 @@
         {
           "type": "repeat",
           "lattice": "hex",
-          "across": {
-            "value": "once",
-            "of": { "value": "pick", "values": [2, 3] }
-          },
+          "across": { "value": "pick", "values": [2, 3] },
           "child": {
             "type": "layers",
             "children": [
