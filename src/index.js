@@ -22,3 +22,24 @@ export { SHAPES, star, polygon, hankin } from './geometry.js';
 /** @typedef {import('./types.js').ValueNode} ValueNode */
 /** @typedef {import('./types.js').ShapeCommands} ShapeCommands */
 /** @typedef {import('./types.js').Font} Font */
+/** @typedef {import('./types.js').Role} Role */
+/** @typedef {import('./types.js').Point} Point */
+/** @typedef {import('./types.js').NodeOptions} NodeOptions */
+/** @typedef {import('./types.js').ShapeOptions} ShapeOptions */
+/** @typedef {import('./types.js').LineOptions} LineOptions */
+/** @typedef {import('./types.js').RepeatOptions} RepeatOptions */
+/** @typedef {import('./types.js').RowOptions} RowOptions */
+/** @typedef {import('./types.js').ConcentricOptions} ConcentricOptions */
+/** @typedef {import('./types.js').RaysOptions} RaysOptions */
+/** @typedef {import('./types.js').SubdivideOptions} SubdivideOptions */
+/** @typedef {import('./types.js').RefOptions} RefOptions */
+/** @typedef {import('./types.js').LayoutOptions} LayoutOptions */
+/** @typedef {import('./types.js').SplitOptions} SplitOptions */
+/** @typedef {import('./types.js').FillOptions} FillOptions */
+/** @typedef {import('./types.js').EdgeOptions} EdgeOptions */
+/** @typedef {import('./types.js').CutoutOptions} CutoutOptions */
+/** @typedef {import('./types.js').PanelsOptions} PanelsOptions */
+/** @typedef {import('./types.js').BorderOptions} BorderOptions */
+/** @typedef {import('./types.js').TextOptions} TextOptions */
+/** @typedef {import('./types.js').BoxOptions} BoxOptions */
+/** @template T @typedef {import('./types.js').Value<T>} Value */
