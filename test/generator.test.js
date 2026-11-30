@@ -436,10 +436,11 @@ test('the config itself is checked: its keys, the types of its parts, slots and 
   assert.throws(make({ layout: {} }), /the config has "layout"; a config has palette, layouts, patterns/);
   assert.doesNotThrow(make({ sizes: { spine: [60, 300] } }));
   assert.throws(make({ sizes: { spine: [60] } }), /sizes\.spine must be \[width, height\]/);
-  assert.throws(make({ sizes: { poster: [60, 300] } }), /sizes: "poster" is not one of this config's layouts/);
   assert.throws(make({ motifs: 'circle' }), /motifs must be a list of shape names/);
   assert.throws(make({ layouts: [fill('p')] }), /layouts must be an object/);
-  assert.throws(make({ slots: { trimm: ['dots'] } }), /slots: "trimm" is not one of this generator's pattern slots: primary, secondary, trim/);
+  // a slot no layout uses is allowed (a config reused with some of its layouts), but its patterns are still checked
+  assert.doesNotThrow(make({ slots: { unused: ['dots'] } }));
+  assert.throws(make({ slots: { unused: ['plaid'] } }), /slots: "unused" lists "plaid"/);
   assert.throws(make({ slots: { trim: [] } }), /slots\.trim must be a list of pattern names/);
   assert.throws(make({ rules: { rythm: [1, 0] } }), /rules has "rythm"; the rules are rhythm, maxLoudAccents, minContrast, neighboursShare/);
   assert.throws(make({ rules: { rhythm: [] } }), /rules\.rhythm must be a list of 0s and 1s, at least one/);

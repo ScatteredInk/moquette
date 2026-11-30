@@ -68,7 +68,6 @@ export function createGenerator(config) {
   if (config.spread !== undefined && typeof config.spread !== 'boolean') throw new Error('spread must be true or false');
   for (const [name, s] of Object.entries(config.sizes || {})) {
     if (!Array.isArray(s) || s.length !== 2 || !s.every((n) => typeof n === 'number' && n > 0 && Number.isFinite(n))) throw new Error(`sizes.${name} must be [width, height], numbers above 0`);
-    if (config.layouts && !Object.hasOwn(config.layouts, name)) throw new Error(`sizes: "${name}" is not one of this config's layouts`);
   }
   config = { ...config, palette: britishSpelling(config.palette), layouts: britishSpelling(config.layouts), patterns: britishSpelling(config.patterns) };
   for (const name of Object.keys(config.userShapes || {})) {
@@ -175,7 +174,7 @@ export function createGenerator(config) {
   // a slot can be limited to some of the patterns, e.g. a border's slot to ones that read in a thin strip
   const slotChoices = {};
   for (const [slot, list] of Object.entries(config.slots || {})) {
-    if (!slots.patterns.has(slot)) throw new Error(`slots: "${slot}" is not one of this generator's pattern slots${slots.patterns.size ? `: ${[...slots.patterns].sort().join(', ')}` : ' (its layouts have none)'}`);
+    // a slot no layout uses is allowed, so a config can be reused with some of its layouts left out
     if (!isNameList(list) || !list.length) throw new Error(`slots.${slot} must be a list of pattern names`);
     for (const p of list) if (!patterns.includes(p)) throw new Error(`slots: "${slot}" lists "${p}", which isn't one of this generator's patterns`);
     slotChoices[slot] = expand(list);
