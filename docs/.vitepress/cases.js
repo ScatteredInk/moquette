@@ -65,7 +65,7 @@ function concertText(c) {
     composers: [...new Set(c.works.map((w) => surname(w[0])))].join(', '),
     date: `${c.day} ${c.dayNum} ${c.month}, ${c.time}`, dateShort: `${c.day.slice(0, 3)} ${c.dayNum} ${c.month.slice(0, 3)}`,
     when: `${c.day} ${c.dayNum} ${c.month}, ${c.time.replace(' pm', '')} to about ${c.times[3]}`,
-    day: c.day, dayNum: c.dayNum, month: c.month, time: c.time,
+    day: c.day, dayNum: c.dayNum, month: c.month, time: c.time, dateOnly: `${c.day} ${c.dayNum} ${c.month}`,
     // on the handout a single name sits on the lower of its two lines; on the screen, on the upper
     name1: duo ? duo[0] : '', name2: duo ? duo[1] : c.performer, duo1: duo ? duo[0] : c.performer, duo2: duo ? duo[1] : '',
     interval: 'Interval of twenty minutes', tonight: 'This evening',

@@ -249,26 +249,16 @@ const concerts = (() => {
       t('date', 40, 796, 520, 12));
   }
   {
-    // the handout: the running order on one sheet. The works fall on a fixed rhythm of slots, two before the interval and one
-    // or two after it; the band of pattern at the foot takes the slack, two staves deep under three works, one under four
-    const [W, H] = SIZES.handout, t = T(W, H), p = P(W, H), M = 32, CW = W - 2 * M, PITCH = 92;
-    const work = (k, y) => [
-      t(`w${k}c`, M, y, 250, 9), t(`w${k}d`, W - M - 100, y, 100, 9, { font: 'serif', align: 'right' }),
-      t(`w${k}t`, M, y + 18, CW, 12, { font: 'serif' }),
-      t(`w${k}m`, M, y + 38, CW, 8.2, { font: 'italic', lines: 3, leading: 1.35 }),
-    ];
-    const Y1 = 196, YI = Y1 + 2 * PITCH + 12, Y3 = YI + 40;
+    // the handout: the works on one sheet, composer over title, on a fixed rhythm; a band of pattern four staves deep at the foot
+    const [W, H] = SIZES.handout, t = T(W, H), p = P(W, H), M = 32, CW = W - 2 * M, PITCH = 64, Y1 = 172;
+    const work = (k, y) => [t(`w${k}c`, M, y, CW, 9), t(`w${k}t`, M, y + 18, CW, 13, { font: 'serif' })];
     layouts.handout = over(solid('a'),
-      { ...p(0, H - 2 * STAFF, W, 2 * STAFF, fill('primary', { strip: false })), when: param('three', true) },
-      { ...p(0, H - STAFF, W, STAFF, fill('primary', { strip: false })), when: param('four', false) },
+      p(0, H - 4 * STAFF, W, 4 * STAFF, fill('primary', { strip: false })),
       t('hall', M, 32, 200, 8.5), t('series', W - M - 160, 32, 160, 8.5, { align: 'right' }),
-      t('when', M, 50, CW, 8.5),
-      // a duo's names over two lines; a single name on the lower one, just above the players
+      t('dateOnly', M, 50, CW, 8.5),
+      // a duo's names over two lines; a single name on the lower one
       t('name1', M, 86, CW, 22, { font: 'light' }), t('name2', M, 114, CW, 22, { font: 'light' }),
-      t('players', M, 150, CW, 8.5, { font: 'italic', lines: 2, leading: 1.4 }),
-      ...work(1, Y1), ...work(2, Y1 + PITCH),
-      p(M, YI - 6, CW, .75, solid('base')), t('interval', M, YI + 5, CW, 8.5, { font: 'italic' }), p(M, YI + 24, CW, .75, solid('base')),
-      ...work(3, Y3), ...work(4, Y3 + PITCH));
+      ...[1, 2, 3, 4].flatMap((k) => work(k, Y1 + (k - 1) * PITCH)));
   }
   {
     // the ticket: a stave of pattern along the top, the seat, and a stub torn off at the door
