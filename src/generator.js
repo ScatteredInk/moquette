@@ -17,8 +17,9 @@ const pickFrom = (R, list, avoid, counts) => {
   return pool[Math.floor(R() * pool.length)];
 };
 const tally = (counts, key, value) => { const m = counts.get(key) || counts.set(key, new Map()).get(key); m.set(value, (m.get(value) || 0) + 1); return m; };
-// SVG ids: an id given to draw must be a valid name. The default is built from the layout's name, a hash of everything the
-// drawing depends on (the design, text, content and params) and the size, so two drawings on one page get distinct ids
+// SVG ids: an id given to draw must be a valid name. The default is built from the layout's name, a hash of what the drawing
+// depends on besides the generator (the design's fields, text, content, params, minCell and the exact size) and the size
+// rounded to whole pixels, so two drawings from one generator on one page get distinct ids
 const ID = /^[A-Za-z_][\w.-]*$/;
 // JSON with every object's keys sorted, so equal values give equal text whatever order their keys were written in
 const stable = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, v[key]])) : v));
@@ -27,7 +28,8 @@ const idPrefix = (given, name, design, w, h, opts) => {
     if (!ID.test(String(given))) throw new Error(`"${given}" can't be an SVG id: use letters, digits, _ . and -, starting with a letter or _`);
     return String(given);
   }
-  const drawn = hash(stable({ design, text: opts.text || {}, content: opts.content || {}, params: opts.params || {} }));
+  const fields = Object.fromEntries(PINNABLE.filter((k) => design[k] !== undefined).map((k) => [k, design[k]]));
+  const drawn = hash(stable({ design: fields, text: opts.text || {}, content: opts.content || {}, params: opts.params || {}, minCell: opts.minCell ?? 1, size: [w, h] }));
   return `${String(name).replace(/[^\w.-]/g, '_').replace(/^(?![A-Za-z_])/, 'm')}-${drawn.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
 };
 // an item: { seed, pinned }, or a bare string or number as its seed; items are numbered from 1 in messages

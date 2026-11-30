@@ -503,6 +503,13 @@ test('default ids differ for drawings that differ in design, text, content or pa
   assert.notEqual(prefix(L, { text: { title: 'A' } }), base);
   assert.notEqual(prefix(L, { params: { stripe: true } }), base);
   assert.equal(prefix(L, { text: {}, params: {}, content: {} }), base);
+  // minCell, and sizes that round to the same whole pixels
+  assert.notEqual(prefix(L, { minCell: 4 }), base);
+  assert.equal(prefix(L, { minCell: 1 }), base);
+  const sized = (w) => /id="([^"]+)-0"/.exec(gen.draw(L, 'divider', w, 14).svg)[1];
+  assert.notEqual(sized(300.2), sized(300.4));
+  // keys a design doesn't have leave the ids as they are
+  assert.equal(prefix({ ...L, note: 'kept with the design' }, {}), base);
 });
 
 test('pinned accents are never drawn as the base', () => {

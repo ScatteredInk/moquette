@@ -23,4 +23,4 @@ First release.
 - Configs are validated when a generator is made; errors name the path of the problem.
 - The `moquette` CLI: `init`, `vocabulary`, `compose`, `draw`, `render`, `gallery`.
 - Layout alternatives, like patterns and window shapes, never repeat the previous item's choice when another exists.
-- A drawing's default SVG id prefix is the layout's name, a hash of the design, text, content and params, and the size, so two designs drawn on one page never share ids.
+- A drawing's default SVG id prefix is the layout's name, a hash of the design's fields, text, content, params, `minCell` and the width and height, and the size in whole pixels, so two different drawings from one generator on one page never share ids.

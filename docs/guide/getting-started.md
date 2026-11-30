@@ -42,7 +42,7 @@ The two designs drawn as posters, `first-post` on the left:
 
 | option | type | effect |
 |---|---|---|
-| `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, a hash of the design, text, content and params, and the size, so different drawings on one page don't clash; give an `id` to place two copies of the same drawing on one page |
+| `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, a hash of the design's fields, `text`, `content`, `params`, `minCell` and the width and height, and the size in whole pixels. The hash does not cover the generator: give an `id` to place two copies of the same drawing, or drawings from two generators, on one page |
 | `content` | `{ slot: url }` | an image shown in the cutout filled by that pattern slot, instead of its pattern |
 | `params` | object | values for `param()` in the layout and its patterns |
 | `text` | `{ field: string }` | text for the layout's `text` nodes |
