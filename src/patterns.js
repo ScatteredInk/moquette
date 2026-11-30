@@ -131,7 +131,7 @@ function* latticeCells(node, kind, cell, ctx) {
     const ov = node.overlap ? .5 : 0;
     let pos = 0;
     for (let i = 0; pos < along; i++) {
-      if (i > MAX_CELLS) throw new Error('a row would draw more than 20000 cells');
+      if (i >= MAX_CELLS) throw new Error(`a row would draw more than ${MAX_CELLS} cells`);
       const size = (node.of === 'along' ? along : cross) * resolve(node.size ?? 1, child(ctx, 'g', { i }), 'size');
       if (!(size > 0)) throw new Error('a row cell must have a size above 0');
       yield { cell: alongX ? sub(cell, pos, 0, size + ov, cross) : sub(cell, 0, pos, cross, size + ov), idx: { i } };
@@ -150,7 +150,7 @@ function* latticeCells(node, kind, cell, ctx) {
   const across = ctx.strip && !ctx.inLattice ? 1 : px !== undefined ? sh * scaleOf(cell.m) / px : v('across', 2);
   const bleed = node.bleed ?? 0, W = cell.w, H = cell.h, X = ctx.inLattice ? 0 : 1;
   if (!(across > 0)) throw new Error('a lattice needs "across" above 0');
-  const guard = (cw, ch) => { if ((W / cw + 4) * (H / ch + 4 + 2 * bleed) > MAX_CELLS) throw new Error('a lattice would draw more than 20000 cells'); };
+  const guard = (cw, ch) => { if ((W / cw + 4) * (H / ch + 4 + 2 * bleed) > MAX_CELLS) throw new Error(`a lattice would draw more than ${MAX_CELLS} cells`); };
   const leftover = (len, pitch) => (len - Math.floor(len / pitch + 1e-9) * pitch) / 2;   // half the space a whole number of cells leaves
   if (kind === 'square' || kind === 'rect' || kind === 'brick') {
     const cw = sh / across, ch = cw * (kind === 'square' ? 1 : v('aspect', 1)), off = kind === 'brick' ? .5 : v('offset', 0);

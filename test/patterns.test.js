@@ -212,6 +212,9 @@ test('a Hankin line ends on the ray to the vertex between its two edges', () => 
 
 test('a pattern stays within the cell budget', () => {
   assert.throws(() => draw(repeat({ lattice: 'square', across: 2000 }, ground('a')), 120, 120), /more than 20000 cells/);
+  // a row of unit cells along a strip 1 high: exactly the limit is allowed, one more is refused
+  assert.equal(cellsOf({ lattice: 'row' }, 20000, 1).length, 20000);
+  assert.throws(() => cellsOf({ lattice: 'row' }, 20001, 1), /a row would draw more than 20000 cells/);
 });
 
 test('a lattice can be chosen per seed', () => {
