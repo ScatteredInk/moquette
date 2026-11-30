@@ -27,7 +27,7 @@ export const DEFAULT_RULES = Object.freeze({
 
 // accent slots are named by single letters, so a design has at most 26 accents
 const MAX_ACCENTS = 26;
-/** accent role names: a, b, c, … z */
+/** accent slot names: a, b, c, … z */
 export const accentRoles = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
 
 /** The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots. */
@@ -45,11 +45,11 @@ export function colourScheme(palette, accents = 3, rules = {}) {
   for (const n of palette.loud || []) hex(n);
   const ink = palette.ink || '#000000';
   if (!/^#[0-9a-f]{6}$/i.test(ink)) throw new Error('palette.ink must be a hex colour');
-  // fixed colours: roles of their own (vinyl black, paper white …), available to patterns and layouts but never given to a design
+  // fixed colours: slots of their own (vinyl black, paper white …), available to patterns and layouts but never given to a design
   const fixed = palette.fixed || {};
   const reserved = new Set(['base', 'contrast', 'ink', ...accentRoles(accents)]);
   for (const [role, hex] of Object.entries(fixed)) {
-    if (reserved.has(role)) throw new Error(`fixed colour "${role}" uses the name of a colour role; choose another name`);
+    if (reserved.has(role)) throw new Error(`fixed colour "${role}" uses the name of a colour slot; choose another name`);
     if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`fixed colour "${role}" must be a hex colour like #1a1a1a`);
   }
   const LOUD = (palette.loud || []).filter((n) => names.includes(n)), QUIET = names.filter((n) => !LOUD.includes(n));
@@ -93,7 +93,7 @@ export function colourScheme(palette, accents = 3, rules = {}) {
       } else acc = accentsFor(Ra, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : []);
       return { base, accents: acc };
     },
-    /** the role → hex map a design draws with */
+    /** the colour slot → hex map a design draws with */
     roles(design) {
       const out = { ...fixed, base: hex(design.base), ink };
       accentRoles(accents).forEach((role, i) => { out[role] = hex(design.accents[i]); });

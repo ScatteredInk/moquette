@@ -27,7 +27,7 @@ export const split = (axis, parts, opts = {}) => ({ type: 'split', axis, parts, 
 export const fill = (slot, opts = {}) => ({ type: 'fill', slot, ...opts });
 /**
  * fill the region with a colour slot
- * @param {import('./types.js').Value<import('./types.js').Role>} colour
+ * @param {import('./types.js').Value<import('./types.js').ColourSlot>} colour
  * @param {import('./types.js').LayoutOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
@@ -178,7 +178,7 @@ export function renderLayout(layout, w, h, env) {
         let s;
         if (content) {
           const cid = id();
-          // duotone: [dark role, light role]. The image is made grey, then its tones run from the dark colour to the light one
+          // duotone: [dark slot, light slot]. The image is made grey, then its tones run from the dark colour to the light one
           const duo = v('duotone');
           let filter = '', use = '';
           if (duo) {
@@ -223,7 +223,7 @@ export function renderLayout(layout, w, h, env) {
         // y = 0 at the outer edge, so a larger border shows more of the same pattern. How the strips meet:
         //   mitre  — full-length strips cut at 45° where they meet, like a picture frame (the default)
         //   butt   — top and bottom run the full width; the sides stop at them
-        //   corner — strips run between corner squares (the default when `corner` is given): a colour role, 'pattern' (one cell of the strip's pattern), or a pattern node
+        //   corner — strips run between corner squares (the default when `corner` is given): a colour slot, 'pattern' (one cell of the strip's pattern), or a pattern node
         const full = [[w, [-1, 0, 0, 1, x + w, y]], [h, [0, 1, -1, 0, x + w, y]], [w, [-1, 0, 0, -1, x + w, y + h]], [h, [0, 1, 1, 0, x, y]]];
         const between = [[w - 2 * t, [-1, 0, 0, 1, x + w - t, y]], [h - 2 * t, [0, 1, -1, 0, x + w, y + t]], [w - 2 * t, [-1, 0, 0, -1, x + w - t, y + h]], [h - 2 * t, [0, 1, 1, 0, x, y + t]]];
         const strips = join === 'mitre' ? full : join === 'butt' ? [full[0], between[1], full[2], between[3]] : join === 'corner' ? between

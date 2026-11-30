@@ -1,6 +1,6 @@
 export function split(axis: "x" | "y", parts: Array<[import("./types.js").Value<number> | "*", import("./types.js").LayoutNode]>, opts?: import("./types.js").SplitOptions): import("./types.js").LayoutNode;
 export function fill(slot: string, opts?: import("./types.js").FillOptions): import("./types.js").LayoutNode;
-export function solid(colour: import("./types.js").Value<import("./types.js").Role>, opts?: import("./types.js").LayoutOptions): import("./types.js").LayoutNode;
+export function solid(colour: import("./types.js").Value<import("./types.js").ColourSlot>, opts?: import("./types.js").LayoutOptions): import("./types.js").LayoutNode;
 export function over(...children: import("./types.js").LayoutNode[]): import("./types.js").LayoutNode;
 export function edge(opts: import("./types.js").EdgeOptions): import("./types.js").LayoutNode;
 export function cutout(opts: import("./types.js").CutoutOptions, child?: import("./types.js").LayoutNode): import("./types.js").LayoutNode;

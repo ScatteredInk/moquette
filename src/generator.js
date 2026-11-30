@@ -127,7 +127,7 @@ export function createGenerator(config) {
     });
     const used = new Set(), out = [], counts = new Map(), seen = (key) => (spread ? counts.get(key) || counts.set(key, new Map()).get(key) : undefined);
     items.forEach(({ seed, pinned = {} }, n) => {
-      // every choice draws from its own stream, keyed by the seed and what is being chosen, so adding a role, a shape role or
+      // every choice draws from its own stream, keyed by the seed and what is being chosen, so adding a pattern slot, a window slot or
       // a layout with alternatives to the config leaves every other choice of every design as it was
       const R = (key) => rng(hash(`${seed}\u0000${key}`)), prev = out[n - 1];
       const { base, accents: acc } = scheme.choose(R('base'), R('accents'), n, used, prev, pinned);

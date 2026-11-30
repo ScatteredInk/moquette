@@ -1,9 +1,9 @@
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
- * opts: `{ colours: role → hex, seed, id, params, patterns, shapes, minCell, clip }`
+ * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip }`
  */
 export function paint(pattern: any, cell: any, opts: any): string;
-export function ground(colour: import("./types.js").Value<import("./types.js").Role>): import("./types.js").PatternNode;
+export function ground(colour: import("./types.js").Value<import("./types.js").ColourSlot>): import("./types.js").PatternNode;
 export function shape(kind: import("./types.js").Value<string>, opts?: import("./types.js").ShapeOptions): import("./types.js").PatternNode;
 export function line(points: Array<[number, number]>, opts?: import("./types.js").LineOptions): import("./types.js").PatternNode;
 export function layers(...children: import("./types.js").PatternNode[]): import("./types.js").PatternNode;

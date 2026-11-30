@@ -60,7 +60,7 @@ test('pinned fields win, and a pinned design still counts as a neighbour', () =>
   for (const c of out[2].accents) assert.ok(![out[1].base, ...out[1].accents].includes(c));
 });
 
-test('neighbours share no colours, backgrounds do not repeat early, and roles change pattern from one design to the next', () => {
+test('neighbours share no colours, backgrounds do not repeat early, and slots change pattern from one design to the next', () => {
   const out = gen.compose(items(8));
   out.forEach((L, i) => {
     assert.equal(L.accents.length, 3);
@@ -71,7 +71,7 @@ test('neighbours share no colours, backgrounds do not repeat early, and roles ch
   assert.equal(new Set(out.map((L) => L.base)).size, 8);
 });
 
-test('every pattern role and shape role the layouts use is filled', () => {
+test('every pattern slot and window slot the layouts use is filled', () => {
   assert.deepEqual(gen.vocabulary.slots, { patterns: ['primary', 'secondary', 'trim'], windows: ['window'] });
   for (const L of gen.compose(items(5))) {
     assert.deepEqual(Object.keys(L.patterns).sort(), ['primary', 'secondary', 'trim']);
@@ -180,7 +180,7 @@ test('choices are spread evenly over a sequence', () => {
   loose.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, loose[i].patterns.primary));
 });
 
-test('a role can be limited to some of the patterns', () => {
+test('a slot can be limited to some of the patterns', () => {
   const g = createGenerator({ ...config, slots: { trim: ['dots', 'zigzag'] } });
   for (const L of g.compose(items(10))) assert.ok(['dots', 'zigzag'].includes(L.patterns.trim), L.patterns.trim);
   const [L] = g.compose(items(1));
@@ -199,12 +199,12 @@ test('a border\'s strips can meet mitred, butted or at corner squares', () => {
   assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, bad: border({ slot: 'trim', join: 'dovetail' }) } }).draw(L, 'bad', 300, 200), /"dovetail" is not a choice for border's join/);
 });
 
-test('fixed colours are roles for patterns and layouts, and are never given to a design', () => {
+test('fixed colours are slots for patterns and layouts, and are never given to a design', () => {
   const g = createGenerator({ ...config, palette: { ...palette, fixed: { vinyl: '#1a1a1a', paper: '#f4f1ea' } }, layouts: { ...layouts, plate: solid('paper') } });
   for (const L of g.compose(items(12))) assert.ok(![L.base, ...L.accents].some((c) => ['vinyl', 'paper'].includes(c)));
   const [L] = g.compose(items(1));
   assert.match(g.draw(L, 'plate', 10, 10).svg, /fill="#f4f1ea"/);
-  assert.throws(() => createGenerator({ ...config, palette: { ...palette, fixed: { base: '#000000' } } }), /uses the name of a colour role/);
+  assert.throws(() => createGenerator({ ...config, palette: { ...palette, fixed: { base: '#000000' } } }), /uses the name of a colour slot/);
   assert.throws(() => createGenerator({ ...config, palette: { ...palette, fixed: { vinyl: 'black' } } }), /must be a hex colour/);
 });
 
@@ -218,7 +218,7 @@ test('a cutout can show its content image in duotone, from two of the design\'s 
   // without content the pattern is drawn and no filter is written
   assert.doesNotMatch(g.draw(L, 'photo', 200, 200).svg, /<filter/);
   assert.throws(() => createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ duotone: ['ink'] }, fill('primary')) } }).draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }), /two colour slots/);
-  // a list end takes the first role that stands off the other end
+  // a list end takes the first slot that stands off the other end
   const listed = createGenerator({ ...config, layouts: { ...layouts, photo: cutout({ size: .8, duotone: ['ink', ['ink', 'a']] }, fill('primary')) } });
   assert.match(listed.draw(L, 'photo', 200, 200, { content: { primary: 'p.jpg' } }).svg, new RegExp(`tableValues="${ink[0]} ${a[0]}"`));
 });
@@ -255,7 +255,7 @@ test('values written into SVG attributes are escaped or refused', () => {
   assert.equal(a.filter((x) => b.includes(x)).length, 0);
 });
 
-test('adding a layout with a new role or alternatives leaves existing choices as they were', () => {
+test('adding a layout with a new slot or alternatives leaves existing choices as they were', () => {
   const before = gen.compose(items(6));
   const more = createGenerator({ ...config, layouts: { ...layouts, extra: split('x', [[.5, fill('extra')], ['*', fill('another')]]), choice: { a: fill('primary'), b: fill('secondary') } } });
   const after = more.compose(items(6));

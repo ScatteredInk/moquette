@@ -72,7 +72,7 @@ export type LayoutNode = {
 /**
  * a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null to draw nothing
  */
-export type Role = string | null;
+export type ColourSlot = string | null;
 /**
  * a point as fractions of the cell or region
  */
@@ -88,20 +88,20 @@ export type NodeOptions = {
  * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
  */
 export type ShapeOptions = NodeOptions & {
-    colour?: Value<Role>;
+    colour?: Value<ColourSlot>;
     at?: Point;
     size?: Value<number>;
     stretch?: boolean;
     rotate?: Value<number>;
     mirror?: Value<"x" | "y">;
-    stroke?: Value<Role>;
+    stroke?: Value<ColourSlot>;
     strokeWidth?: Value<number>;
 };
 /**
  * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
  */
 export type LineOptions = NodeOptions & {
-    colour?: Value<Role>;
+    colour?: Value<ColourSlot>;
     width?: Value<number>;
     cap?: "butt" | "round" | "square";
     dash?: Value<number>[];
@@ -151,7 +151,7 @@ export type RaysOptions = NodeOptions & {
     at?: Point;
     count: Value<number>;
     from?: Value<number>;
-    colour?: Value<Role>;
+    colour?: Value<ColourSlot>;
 };
 /**
  * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
@@ -162,7 +162,7 @@ export type SubdivideOptions = NodeOptions & {
     min?: number;
     stop?: Value<boolean>;
     rule?: number;
-    ruleColour?: Role;
+    ruleColour?: ColourSlot;
 };
 /**
  * Options of the pattern constructors. Every option can be a value node; `when` draws the node only when it resolves true.
@@ -183,7 +183,7 @@ export type LayoutOptions = {
  */
 export type SplitOptions = LayoutOptions & {
     rule?: Value<number | boolean>;
-    ruleColour?: Role;
+    ruleColour?: ColourSlot;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
@@ -197,7 +197,7 @@ export type FillOptions = LayoutOptions & {
 export type EdgeOptions = LayoutOptions & {
     side?: Value<"left" | "right" | "top" | "bottom">;
     thickness?: Value<number>;
-    colour?: Value<Role>;
+    colour?: Value<ColourSlot>;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
@@ -207,10 +207,10 @@ export type CutoutOptions = LayoutOptions & {
     windowSlot?: string;
     at?: Point;
     size?: Value<number>;
-    stroke?: Value<Role>;
+    stroke?: Value<ColourSlot>;
     strokeWidth?: Value<number>;
-    colour?: Value<Role>;
-    duotone?: [Role | Role[], Role | Role[]];
+    colour?: Value<ColourSlot>;
+    duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]];
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
@@ -220,7 +220,7 @@ export type PanelsOptions = LayoutOptions & {
     count?: Record<number, number>;
     jitter?: Value<number>;
     rule?: Value<number | boolean>;
-    ruleColour?: Role;
+    ruleColour?: ColourSlot;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
@@ -229,7 +229,7 @@ export type BorderOptions = LayoutOptions & {
     thickness?: Value<number>;
     slot: string;
     join?: "mitre" | "butt" | "corner";
-    corner?: Role | "pattern" | PatternNode;
+    corner?: ColourSlot | "pattern" | PatternNode;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
@@ -248,9 +248,9 @@ export type TextOptions = LayoutOptions & {
     field: string;
     font?: string;
     size?: Value<number>;
-    colour?: Value<Role>;
-    on?: Role;
-    light?: Role;
+    colour?: Value<ColourSlot>;
+    on?: ColourSlot;
+    light?: ColourSlot;
     align?: "left" | "centre" | "right";
     valign?: "top" | "middle" | "bottom";
     case?: "none" | "upper";

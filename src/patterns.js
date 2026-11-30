@@ -11,8 +11,8 @@ import {
 
 /* ── node constructors ── */
 /**
- * fill the cell with a colour role
- * @param {import('./types.js').Value<import('./types.js').Role>} colour
+ * fill the cell with a colour slot
+ * @param {import('./types.js').Value<import('./types.js').ColourSlot>} colour
  * @returns {import('./types.js').PatternNode}
  */
 export const ground = (colour) => ({ type: 'ground', colour });
@@ -412,7 +412,7 @@ export const fit = (pattern, w, h) => {
 
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
- * opts: `{ colours: role → hex, seed, id, params, patterns, shapes, minCell, clip }`
+ * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip }`
  */
 export function paint(pattern, cell, opts) {
   const { colours, seed, id, params = {}, patterns = {}, shapes = {}, minCell = 1, clip } = opts;

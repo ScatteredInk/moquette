@@ -22,7 +22,7 @@ export { SHAPES, star, polygon, hankin } from './geometry.js';
 /** @typedef {import('./types.js').ValueNode} ValueNode */
 /** @typedef {import('./types.js').ShapeCommands} ShapeCommands */
 /** @typedef {import('./types.js').Font} Font */
-/** @typedef {import('./types.js').Role} Role */
+/** @typedef {import('./types.js').ColourSlot} ColourSlot */
 /** @typedef {import('./types.js').Point} Point */
 /** @typedef {import('./types.js').NodeOptions} NodeOptions */
 /** @typedef {import('./types.js').ShapeOptions} ShapeOptions */
