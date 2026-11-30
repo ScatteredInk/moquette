@@ -1,0 +1,25 @@
+# Changelog
+
+## Versioning
+
+moquette follows semantic versioning, with one addition for rendered output, which users save and compare:
+
+- **0.x:** a minor version (0.1 → 0.2) may change rendered SVG, composed designs or the API. A patch version (0.1.0 → 0.1.1) never changes rendered SVG or composed designs.
+- **1.0 and later:** a change to rendered SVG or composed designs is a major version.
+- Upgrading the pinned font reader (opentype.js) can change how text renders, so it follows the same rule.
+- `moquette/unstable` may change in any 0.x release, including a patch.
+
+The snapshot tests (`test/recipes.snapshot.json`, `test/draw.snapshot.json`) pin rendered output; a release that changes them says so here.
+
+## 0.1.0
+
+First release.
+
+- `createGenerator(config)` builds a generator from a palette, fonts, shapes, patterns and layouts. `compose(items)` gives each item a design (its colours, patterns, shapes and a seed); `draw(design, layout, width, height)` renders it as SVG.
+- Designs are composed oldest first: appending an item never changes earlier designs, and each choice draws from its own seeded stream, so adding a role or layout leaves existing choices unchanged. Pinned fields always win.
+- Patterns are plain data built from a grammar: lattices with symmetries, concentric and radial construction, recursion, and values that vary by cell or by seed. A built-in catalogue of recipes; user recipes and shapes.
+- Layouts: `split`, `fill`, `solid`, `over`, `edge`, `cutout` (with images, optionally in duotone), `panels`, `border`, `anchor`, `box`, `text`.
+- Text in the user's own fonts (TrueType, OpenType, WOFF, variable fonts at a chosen instance), drawn as outlines.
+- Configs are validated when a generator is made; errors name the path of the problem.
+- The `moquette` CLI: `init`, `vocabulary`, `compose`, `draw`, `render`, `gallery`.
+- Rendered output is tested to be byte-identical in CI on Linux, macOS and Windows under Node, Bun and Deno, and in Chromium, Firefox and WebKit.

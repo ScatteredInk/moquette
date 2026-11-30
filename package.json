@@ -19,6 +19,7 @@
   "bugs": {
     "url": "https://github.com/ScatteredInk/moquette/issues"
   },
+  "author": "Jack Lord",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -41,7 +42,8 @@
     "src",
     "bin",
     "cli",
-    "types"
+    "types",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=20"

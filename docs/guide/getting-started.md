@@ -65,11 +65,13 @@ const { svg, anchors } = gen.draw(designs[0], 'poster', 420, 594);
 
 | option | type | effect |
 |---|---|---|
-| `id` | string | prefix for element ids, so two copies of the same drawing can share a page |
+| `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout, the design and the size, so one design drawn at two sizes on a page doesn't clash; give an `id` to place two copies of the same drawing on one page |
 | `content` | `{ role: url }` | an image shown in that role's cutout instead of its pattern |
-| `params` | object | values for `param()` in the layout |
+| `params` | object | values for `param()` in the layout and its patterns |
+| `text` | `{ field: string }` | text for the layout's `text` nodes |
+| `minCell` | number | the smallest cell, in px, that patterns subdivide or recurse into (default 1); larger values give smaller files |
 | `inner` | boolean | return the drawing without its `<svg>` wrapper |
-| `preserveAspectRatio` | string | set on the `<svg>` element |
+| `preserveAspectRatio` | string | set on the `<svg>` element; must be a valid SVG value such as `xMidYMid slice` or `none` |
 
 ## Save a design
 

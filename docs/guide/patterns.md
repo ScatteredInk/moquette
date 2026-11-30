@@ -26,7 +26,7 @@ Because sizes are relative to the short side and repetition follows the long axi
 | `ground(colour)` | fills the cell |
 | `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its short side; `strokeWidth` draws the shape as an outline of that width (a fraction of the short side) in `stroke` (default: `colour`) instead of a fill |
 | `line(points, { colour, width, cap, dash, dashOffset })` | an open polyline. Points are relative to the cell's centre, in units of its short side. The width is never less than 1 px. `dash: [on, off, …]` dashes it, in the same units as `width`; `dashOffset` shifts the dashes along the line |
-| `layers(...nodes)` | the nodes in order, later ones on top |
+| `layers(...nodes)` | the nodes in order, later ones on top. A node in a layer may carry `key: name`, so its randomness stays the same when layers are added before it |
 
 <div class="example">
 
@@ -205,7 +205,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 `fit(pattern, w, h)` (in `moquette/unstable`) adapts a pattern to a long region; layouts apply it to every region they fill.
 
-- **More than 3:1:** a pattern that contains no repetition (such as `disc`, `target` or `split`) is tiled in square cells, each clipped to its square. Clipped cells overlap by half a pixel, so no seam shows between them.
+- **More than 3:1:** a pattern that contains no repetition (such as `disc`, `target` or `split`) is tiled in square cells, each clipped to its square. Clipped cells overlap by half a pixel, so no seam shows between them. `repeat({ clip: true })` clips any lattice's cells in the same way.
 - **More than 5:1:** the outermost lattice is drawn one cell deep across the strip's thickness.
 
 <div class="example">
