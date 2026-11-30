@@ -74,7 +74,10 @@ export const border = (opts) => ({ type: 'border', ...opts });
 export const anchor = (name) => ({ type: 'anchor', anchor: name });
 /**
  * Text from `draw(…, { text: { [field]: '…' } })`, set in one of the generator's fonts and drawn as outlines:
- * `{ field, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it
+ * `{ field, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
+ * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
+ * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
+ * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
  * @param {import('./types.js').TextOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */

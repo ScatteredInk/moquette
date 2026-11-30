@@ -234,6 +234,16 @@ export type BorderOptions = LayoutOptions & {
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
  */
+export type BoxOptions = LayoutOptions & {
+    at: Point;
+    size: Point;
+};
+/**
+ * Options of the `text` layout node. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
+ * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
+ * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
+ */
 export type TextOptions = LayoutOptions & {
     field: string;
     font?: string;
@@ -250,13 +260,6 @@ export type TextOptions = LayoutOptions & {
     fit?: "shrink" | "none";
     pad?: Value<number>;
     rotate?: 0 | 90 | 270;
-};
-/**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- */
-export type BoxOptions = LayoutOptions & {
-    at: Point;
-    size: Point;
 };
 /**
  * A shape as path commands in the unit box [-.5, .5]²: `['M', x, y]`, `['L', x, y]`, `['A', r, large, sweep, x, y]`, `['Z']`.

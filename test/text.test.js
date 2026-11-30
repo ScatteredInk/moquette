@@ -138,6 +138,15 @@ test('very long text and impossible sizes are refused', () => {
   assert.throws(() => g.draw(L, 'l', 300), /width and height above 0/);
 });
 
+test('documented limits: newlines count as spaces, and fit: none drops lines beyond `lines`', () => {
+  const layout = over(solid('base'), text({ field: 't', size: .2, colour: 'a' }));
+  assert.equal(draw(layout, { t: 'Heat\nWave' }), draw(layout, { t: 'Heat Wave' }));
+  const rows = (svg) => svg.match(/<g transform="matrix/g).length;
+  const long = { t: 'one two three four five six seven eight nine ten' };
+  assert.equal(rows(draw(over(solid('base'), text({ field: 't', size: .3, colour: 'a', fit: 'none', lines: 1 })), long)), 1);
+  assert.ok(rows(draw(over(solid('base'), text({ field: 't', size: .3, colour: 'a', fit: 'none', lines: 3 })), long)) > 1);
+});
+
 test('text options are checked: plain values when the generator is made, values from value nodes and params when drawn', () => {
   const tx = (opts) => over(solid('base'), text({ field: 't', colour: 'a', ...opts }));
   // plain values, with the path of the problem
