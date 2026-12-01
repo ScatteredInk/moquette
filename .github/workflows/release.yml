@@ -1,7 +1,8 @@
 name: release
 
-# publishes the package to npm when a version tag (v1.2.3) is pushed, using npm's trusted publishing:
-# no token; npm checks this workflow's identity and adds provenance linking the package to this commit and run.
+# stages the package on npm when a version tag (v1.2.3) is pushed, using npm's trusted publishing and staged publishing:
+# no token; npm checks this workflow's identity and adds provenance linking the package to this commit and run. The
+# staged version goes live only when a maintainer approves it with 2FA (npmjs.com, or npm stage approve <id>).
 # The tag must match package.json's version and point to a commit on main, and the tests must pass first.
 on:
   push:
@@ -48,11 +49,11 @@ jobs:
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::tag $GITHUB_REF_NAME points to a commit that is not on main"; exit 1
           fi
-      - name: Check npm supports trusted publishing
+      - name: Check npm supports staged publishing
         run: |
           npm --version
-          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)" \
-            || { echo "::error::trusted publishing needs npm 11.5.1 or later"; exit 1; }
+          node -e "const [a,b]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&b>=15)?0:1)" "$(npm --version)" \
+            || { echo "::error::staged publishing needs npm 11.15.0 or later"; exit 1; }
       - run: npm ci
-      # prepublishOnly also runs the tests and checks the committed types before npm publishes
-      - run: npm publish
+      # prepublishOnly also runs the tests and checks the committed types before npm stages the package
+      - run: npm stage publish
