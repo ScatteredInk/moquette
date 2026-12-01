@@ -14,16 +14,16 @@ export type PaletteOptions = {
     /**
      * names of loud colours, limited by ColourRules.rhythm and ColourRules.maxLoudAccents
      */
-    loud?: string[];
+    loud?: string[] | undefined;
     /**
      * hex colour for rules and outlines (default #000000)
      */
-    ink?: string;
+    ink?: string | undefined;
     /**
      * name → hex: colours of the look itself (e.g. vinyl black, paper white), usable as
      * colour slots in patterns and layouts but never chosen as a design's base or accents
      */
-    fixed?: Record<string, string>;
+    fixed?: Record<string, string> | undefined;
 };
 /**
  * Rules for assigning palette colours to a design's colour slots.
@@ -32,19 +32,19 @@ export type ColourRules = {
     /**
      * 1 = a loud base, 0 = a quiet one, cycled through the sequence (default [0,1,0,0,1,0,1,0])
      */
-    rhythm?: number[];
+    rhythm?: number[] | undefined;
     /**
      * loud accents allowed on a quiet base (default 2; a loud base takes at most one)
      */
-    maxLoudAccents?: number;
+    maxLoudAccents?: number | undefined;
     /**
      * WCAG contrast an accent should have against the base (default 1.5)
      */
-    minContrast?: number;
+    minContrast?: number | undefined;
     /**
      * may a design reuse its predecessor's colours as accents? (default false)
      */
-    neighboursShare?: boolean;
+    neighboursShare?: boolean | undefined;
 };
 /**
  * A value: a constant, or a value node made by cycle(), cycleBy(), pick(), range(), step(), chance(), once(), shared() or param().
@@ -310,43 +310,43 @@ export type GeneratorConfig = {
     patterns?: string[] | Record<string, true | PatternNode | {
         pattern: PatternNode;
         choice: boolean;
-    }>;
+    }> | undefined;
     /**
      * shapes that fill open patterns' motif
      */
-    motifs?: string[];
+    motifs?: string[] | undefined;
     /**
      * shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens)
      */
-    windows?: string[];
+    windows?: string[] | undefined;
     /**
      * fonts for `text` layout nodes, by name, loaded with loadFont
      */
-    fonts?: Record<string, Font>;
+    fonts?: Record<string, Font> | undefined;
     /**
      * limit a pattern slot to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
      */
-    slots?: Record<string, string[]>;
+    slots?: Record<string, string[]> | undefined;
     /**
      * additional shapes, by name (letters, digits, `_`, `-` and `.`)
      */
-    userShapes?: Record<string, ShapeCommands>;
+    userShapes?: Record<string, ShapeCommands> | undefined;
     /**
      * accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
      */
-    accents?: number;
+    accents?: number | undefined;
     /**
      * colour rules
      */
-    rules?: ColourRules;
+    rules?: ColourRules | undefined;
     /**
      * give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
      */
-    spread?: boolean;
+    spread?: boolean | undefined;
     /**
      * layout name → [width, height], the size the CLI and other tools draw each layout at; not read by the generator
      */
-    sizes?: Record<string, [number, number]>;
+    sizes?: Record<string, [number, number]> | undefined;
 };
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output.
@@ -367,11 +367,11 @@ export type Design = {
     /**
      * window slot (e.g. "window") → shape name, for cutouts shaped by the design
      */
-    windows?: Record<string, string>;
+    windows?: Record<string, string> | undefined;
     /**
      * layout name → chosen alternative, for layouts that have alternatives
      */
-    layouts?: Record<string, string>;
+    layouts?: Record<string, string> | undefined;
     /**
      * integer seed for all other numbers (layout proportions, pattern details)
      */
@@ -379,7 +379,7 @@ export type Design = {
     /**
      * pin the contrast colour instead of deriving it
      */
-    contrast?: string;
+    contrast?: string | undefined;
 };
 /**
  * An item to compose a design for. Pinned fields override generated ones.
@@ -392,7 +392,7 @@ export type Item = {
     /**
      * fields to fix; `patterns`, `windows` and `layouts` may be partial
      */
-    pinned?: Partial<Design>;
+    pinned?: Partial<Design> | undefined;
 };
 /**
  * `content`, `params` and `text` are plain objects: only their own properties are read.
@@ -401,31 +401,31 @@ export type DrawOptions = {
     /**
      * id prefix, to keep two copies of a drawing on one page apart
      */
-    id?: string;
+    id?: string | undefined;
     /**
      * pattern slot → image URL, shown in that slot's cutout instead of its pattern
      */
-    content?: Record<string, string>;
+    content?: Record<string, string> | undefined;
     /**
      * values for param() in the layout; a number must be a number, not text such as "0.5"
      */
-    params?: Record<string, any>;
+    params?: Record<string, any> | undefined;
     /**
      * field → text, set by the layout's `text` nodes
      */
-    text?: Record<string, string>;
+    text?: Record<string, string> | undefined;
     /**
      * return the drawing without its `<svg>` wrapper
      */
-    inner?: boolean;
+    inner?: boolean | undefined;
     /**
      * set on the `<svg>` element
      */
-    preserveAspectRatio?: string;
+    preserveAspectRatio?: string | undefined;
     /**
      * subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
      */
-    minCell?: number;
+    minCell?: number | undefined;
 };
 export type Box = {
     x: number;
