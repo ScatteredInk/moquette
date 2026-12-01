@@ -33,7 +33,6 @@
 .catalogue-entry .pics :is(svg, img) { display: block; width: 100%; height: auto; }
 .catalogue-entry h3 { margin-top: 0 !important; }
 .catalogue-entry div[class*='language-'] { margin: 8px 0 0 !important; }
-.catalogue-entry pre { max-height: 220px; }
 @media (max-width: 640px) { .catalogue-entry { grid-template-columns: 1fr; } .catalogue-entry .pics { max-width: 240px; } }
 .vp-doc { --sheet: var(--vp-c-bg-soft); --rule: var(--vp-c-text-1); }
 
