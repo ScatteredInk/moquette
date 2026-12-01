@@ -14,6 +14,8 @@ Requires Node 20 or later. Bun and Deno are needed only for `npm run test:engine
 npm ci
 npm test                       # Node
 npm run test:engines           # Node, Bun and Deno
+npm run lint                   # Biome's lint rules
+npm run format                 # format the code with Biome
 npm run snapshot               # re-pin the drawing snapshots after an intended change
 npm run types                  # regenerate types/ from the JSDoc
 npm run docs:dev               # the documentation site, locally
@@ -29,6 +31,7 @@ pre-commit runs the repository's checks before each commit (whitespace, final ne
 - Open a pull request into `main`. CI must pass before it can be merged; changes reach `main` only by pull request.
 - If the pull request resolves an issue, say so in its description with `Closes #N`; GitHub closes the issue when the pull request is merged.
 - Pull requests are merged with "Rebase and merge", so `main` has a linear history without merge commits. The branch is deleted when the pull request is merged.
+- Code is formatted by Biome (two-space indents, otherwise Biome's defaults). The pre-commit hook formats the files you commit; CI checks every file.
 - Keep a pull request to one topic. If it changes the drawing snapshots, say which drawings changed and why.
 
 ## Commit messages
