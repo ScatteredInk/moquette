@@ -1,15 +1,36 @@
 name: test
 
+# Pull requests run on Linux and Windows. macOS runners queue for a long time, so the full matrix, with macOS, runs on
+# pushes to main, when the release workflow calls this one before publishing, when run by hand, and on a pull request
+# labelled full-ci.
 on:
   push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+  workflow_call:
 
 jobs:
+  # the operating systems the node, bun and deno jobs run on: all three, or Linux and Windows for an unlabelled pull request
+  platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      os: ${{ steps.pick.outputs.os }}
+    steps:
+      - id: pick
+        env:
+          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: |
+          if [ "$FULL" = true ]; then os='["ubuntu-latest", "macos-latest", "windows-latest"]'; else os='["ubuntu-latest", "windows-latest"]'; fi
+          echo "os=$os" >> "$GITHUB_OUTPUT"
+
   node:
+    needs: platforms
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
         node: [20, 22, 24]
     runs-on: ${{ matrix.os }}
     steps:
@@ -22,10 +43,11 @@ jobs:
       - run: npm test
 
   bun:
+    needs: platforms
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -40,10 +62,11 @@ jobs:
       - run: bun test
 
   deno:
+    needs: platforms
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
