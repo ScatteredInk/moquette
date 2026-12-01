@@ -12,6 +12,6 @@ export const digest = (name) => { const h = createHash('sha256'); for (const [w,
 // node test/catalogue-render.js --refresh rewrites the snapshot after a deliberate change to drawing
 if (process.argv.includes('--refresh')) {
   const { writeFileSync } = await import('node:fs');
-  writeFileSync(new URL('./catalogue.snapshot.json', import.meta.url), JSON.stringify(Object.fromEntries(names().map((n) => [n, digest(n)])), null, 2) + '\n');
+  writeFileSync(new URL('./catalogue.snapshot.json', import.meta.url), `${JSON.stringify(Object.fromEntries(names().map((n) => [n, digest(n)])), null, 2)}\n`);
   console.log('snapshot refreshed');
 }

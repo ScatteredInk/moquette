@@ -27,6 +27,6 @@ export function digests() {
 // node test/draw-render.js --refresh rewrites the snapshot after a deliberate change to drawing
 if (process.argv.includes('--refresh')) {
   const { writeFileSync } = await import('node:fs');
-  writeFileSync(here('./draw.snapshot.json'), JSON.stringify(digests(), null, 2) + '\n');
+  writeFileSync(here('./draw.snapshot.json'), `${JSON.stringify(digests(), null, 2)}\n`);
   console.log('draw snapshot refreshed');
 }

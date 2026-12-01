@@ -15,7 +15,7 @@ const OPEN_SHAPES = ['triangle', 'quarter', 'chevron', 'diamond', 'semi', 'star(
 const names = Object.keys(PATTERNS).flatMap((n, i) => (isOpen(n) ? [OPEN_SHAPES[i % OPEN_SHAPES.length], OPEN_SHAPES[(i + 3) % OPEN_SHAPES.length]].map((s) => `${n}(${s})`) : [n]));
 let n = 0;
 const svg = (name, w, h, colours) => {
-  const pattern = fit(patternNamed(name), w, h), id = 'p' + (n++).toString(36);
+  const pattern = fit(patternNamed(name), w, h), id = `p${(n++).toString(36)}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${paint(pattern, region(0, 0, w, h), { colours, seed: name, id, patterns: PATTERNS, shapes: PATTERN_SHAPES })}</svg>`;
 };
 export function section() {

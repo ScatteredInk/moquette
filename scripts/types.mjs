@@ -50,5 +50,5 @@ for (const file of readdirSync(out)) {
   const kept = source.statements.filter((s) => !isExported(s) || declaredNames(s).some((n) => names.has(n)));
   const missing = [...names].filter((n) => !kept.some((s) => declaredNames(s).includes(n)));
   if (missing.length) throw new Error(`${file}: no declaration for ${missing.join(', ')}, which an entry exports`);
-  writeFileSync(join(out, file), kept.map((s) => text.slice(s.getFullStart(), s.getEnd())).join('').replace(/^\n+/, '') + '\n');
+  writeFileSync(join(out, file), `${kept.map((s) => text.slice(s.getFullStart(), s.getEnd())).join('').replace(/^\n+/, '')}\n`);
 }

@@ -168,7 +168,7 @@ function writeTo(io, path, text, shown = path) {
 }
 function write(io, out, text) {
   if (out) writeTo(io, out, text);
-  else io.stdout.write(text.endsWith('\n') ? text : text + '\n');
+  else io.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
 }
 
 const COMMANDS = {
@@ -176,7 +176,7 @@ const COMMANDS = {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { force: { type: 'boolean' } } });
     const file = positionals[0] || 'moquette.json', path = resolvePath(io.cwd, file);
     if (existsSync(path) && !values.force) throw new UsageError(`${file} already exists; pass --force to overwrite it`);
-    writeTo(io, file, compact(JSON.parse(JSON.stringify(starter()))) + '\n');
+    writeTo(io, file, `${compact(JSON.parse(JSON.stringify(starter())))}\n`);
     io.stdout.write(`wrote ${file}\nnext: moquette gallery ${file} -o gallery.html\n`);
   },
   async vocabulary(args, io) {
@@ -227,20 +227,20 @@ const COMMANDS = {
     // every layout and file name is checked before anything is written
     const sizes = Object.fromEntries(names.map((name) => [name, sizeOf(config, name)]));
     const files = new Map();
-    items.forEach((item, i) => names.forEach((name) => {
+    items.forEach((item, i) => { names.forEach((name) => {
       const f = `${fileSafe(item.seed)}-${fileSafe(name)}.svg`;
       if (files.has(f)) throw new UsageError(`seeds "${files.get(f).seed}" and "${item.seed}" would both be written to ${f}; make them differ in letters or digits`);
       files.set(f, { seed: item.seed, i, name });
-    }));
+    }); });
     const designs = gen.compose(forCompose(items)), dir = resolvePath(io.cwd, values.out);
     mkdirSync(dir, { recursive: true });
     let n = 0;
     for (const [f, { i, name }] of files) {
       const [w, h] = sizes[name];
-      writeFileSync(join(dir, f), gen.draw(designs[i], name, w, h, drawOptions(items[i])).svg + '\n');
+      writeFileSync(join(dir, f), `${gen.draw(designs[i], name, w, h, drawOptions(items[i])).svg}\n`);
       n++;
     }
-    writeFileSync(join(dir, 'designs.json'), compact(designs) + '\n');
+    writeFileSync(join(dir, 'designs.json'), `${compact(designs)}\n`);
     io.stdout.write(`wrote ${n} SVG files and designs.json to ${values.out}\n`);
   },
   async gallery(args, io) {
@@ -261,17 +261,17 @@ const COMMANDS = {
 /** run the CLI; returns the exit code */
 export async function main(argv, io) {
   const [command, ...args] = argv;
-  if (command === 'help' && Object.hasOwn(HELP, args[0] || '') && args[0] !== 'main') { io.stdout.write(HELP[args[0]] + '\n'); return 0; }
+  if (command === 'help' && Object.hasOwn(HELP, args[0] || '') && args[0] !== 'main') { io.stdout.write(`${HELP[args[0]]}\n`); return 0; }
   // asked for, the help goes to stdout; with no command at all, it is an error and goes to stderr
-  if (!command) { io.stderr.write(HELP.main + '\n'); return 1; }
-  if (command === '--help' || command === '-h' || command === 'help') { io.stdout.write(HELP.main + '\n'); return 0; }
+  if (!command) { io.stderr.write(`${HELP.main}\n`); return 1; }
+  if (command === '--help' || command === '-h' || command === 'help') { io.stdout.write(`${HELP.main}\n`); return 0; }
   if (command === '--version' || command === '-v') {
-    io.stdout.write(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version + '\n');
+    io.stdout.write(`${JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version}\n`);
     return 0;
   }
   const run = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
   if (!run) { io.stderr.write(`"${command}" is not a command\n\n${HELP.main}\n`); return 1; }
-  if (args.includes('--help') || args.includes('-h')) { io.stdout.write(HELP[command] + '\n'); return 0; }
+  if (args.includes('--help') || args.includes('-h')) { io.stdout.write(`${HELP[command]}\n`); return 0; }
   try {
     await run(args, io);
     return 0;

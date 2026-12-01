@@ -1,8 +1,8 @@
 // Builds examples/records.json, books.json, socials.json and concerts.json with the constructors and writes them as plain data: node examples/make-configs.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
-import { split, fill, solid, over, cutout, box, text, border, layers, ground, concentric, shape, line, repeat, row, rays, turn, ref, anchor, subdivide, cycle, cycleBy, pick, range, chance, once, param, loadFont } from '../src/index.js';
+import { split, fill, solid, over, cutout, box, text, layers, ground, concentric, shape, line, repeat, row, rays, turn, ref, anchor, subdivide, cycle, cycleBy, pick, range, chance, once, param, loadFont } from '../src/index.js';
 import { compact } from '../cli/json.js';
-const out = (name, config) => writeFileSync(new URL(`./${name}.json`, import.meta.url), compact(JSON.parse(JSON.stringify(config))) + '\n');
+const out = (name, config) => writeFileSync(new URL(`./${name}.json`, import.meta.url), `${compact(JSON.parse(JSON.stringify(config)))}\n`);
 
 // the label's own patterns: none from the built-in library, so its sleeves can't be mistaken for another look's
 const ring3 = cycle('a', 'b', 'c');
@@ -222,7 +222,7 @@ const concerts = (() => {
     const font = loadFont(readFileSync(new URL(f.path, import.meta.url)), { variation: f.variation });
     return [k, font.unitsPerEm / font.capHeight];
   }));
-  const T_ = true, F_ = false, LONG = 3200;   // a row cell wider than any surface, so its lines run edge to edge
+  const LONG = 3200;   // a row cell wider than any surface, so its lines run edge to edge
   const U = 7, STAFF = 9 * U;                // the stave's line spacing; a stave and its space, 9U deep
   const round = (v) => Math.round(v * 1000) / 1000;
   // a line across a row h px deep (y in units of h from its centre), and down a column w px wide; widths in px

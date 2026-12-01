@@ -9,10 +9,10 @@ function sources() {
   const out = {};
   let pending = [], current = null;
   for (const line of body.split('\n')) {
-    const key = /^  (?:'([\w-]+)'|(\w+)): /.exec(line);
+    const key = /^ {2}(?:'([\w-]+)'|(\w+)): /.exec(line);
     if (key) { current = key[1] || key[2]; out[current] = [...pending, line.slice(2)]; pending = []; }
-    else if (/^  \/\/ /.test(line)) { pending.push(line.slice(2)); current = null; }
-    else if (/^  \/\*/.test(line) || !line.trim()) { pending = []; current = null; }
+    else if (/^ {2}\/\/ /.test(line)) { pending.push(line.slice(2)); current = null; }
+    else if (/^ {2}\/\*/.test(line) || !line.trim()) { pending = []; current = null; }
     else if (current) out[current].push(line.slice(2));
   }
   // the file's two shorthands are written out, so each source reads on its own

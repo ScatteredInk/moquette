@@ -72,8 +72,8 @@ function concertText(c) {
     interval: 'Interval of twenty minutes', tonight: 'This evening',
     area: 'Stalls', row: c.row, seat: c.seat, price: c.price, areaLabel: 'Area', rowLabel: 'Row', seatLabel: 'Seat', priceLabel: 'Price',
   };
-  c.works.forEach(([composer, dates, title, movements], i) => Object.assign(text, { [`w${i + 1}c`]: composer, [`w${i + 1}d`]: dates, [`w${i + 1}t`]: title, [`w${i + 1}m`]: movements }));
-  [[c.times[0], before], [c.times[1], 'Interval'], [c.times[2], after], [c.times[3], 'Ends']].forEach(([at, part], i) => Object.assign(text, { [`at${i}`]: at, [`part${i}`]: part }));
+  c.works.forEach(([composer, dates, title, movements], i) => { Object.assign(text, { [`w${i + 1}c`]: composer, [`w${i + 1}d`]: dates, [`w${i + 1}t`]: title, [`w${i + 1}m`]: movements }); });
+  [[c.times[0], before], [c.times[1], 'Interval'], [c.times[2], after], [c.times[3], 'Ends']].forEach(([at, part], i) => { Object.assign(text, { [`at${i}`]: at, [`part${i}`]: part }); });
   return text;
 }
 export const SITE = 'Problems';
@@ -239,7 +239,7 @@ export function generatorDiagram({ tall = false } = {}) {
   const size = tall ? 140 : 84, gap = 10, sx = tall ? (W - 2 * size - gap) / 2 : 446, sy = tall ? gy + gs + 48 : (H - 2 * size - gap) / 2;
   s += tall ? line(`M${W / 2} ${gy + gs + 6}V${sy - 14}`) + line(`M${W / 2 - 5} ${sy - 20}l5 6l5 -6`)
     : line(`M${gx + gs + 6} ${gy + gs / 2}H${sx - 14}`) + line(`M${sx - 20} ${gy + gs / 2 - 5}l6 5l-6 5`);
-  records().forEach((r, i) => { const x = sx + (i % 2) * (size + gap), y = sy + Math.floor(i / 2) * (size + gap); s += nest(r.sleeve, x, y, size, size) + `<rect x="${x + .5}" y="${y + .5}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${C.div}"/>`; });
+  records().forEach((r, i) => { const x = sx + (i % 2) * (size + gap), y = sy + Math.floor(i / 2) * (size + gap); s += `${nest(r.sleeve, x, y, size, size)}<rect x="${x + .5}" y="${y + .5}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${C.div}"/>`; });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="A generator: JSON in, record sleeves out">${s}</svg>`;
 }
 
@@ -260,7 +260,7 @@ export function annotatedDesign(pick = 'For Auntie Lorna') {
   const chip = (c, x, y) => `<rect x="${x}" y="${y - 8}" width="16" height="16" fill="${c}"/>`;
   const lead = (pts, [tx, ty]) => { const d = `M${pts.map((p) => p.join(' ')).join('L')}`; return `<path d="${d}" fill="none" stroke="${GROUND}" stroke-width="4" stroke-opacity=".7"/><path d="${d}" fill="none" stroke="${INK}" stroke-width="1.25"/><circle cx="${tx}" cy="${ty}" r="4.5" fill="${GROUND}" stroke="${INK}" stroke-width="1.5"/>`; };
   // a bracket along one side of a region, with its label beyond it
-  const bracket = (x0, x1, y, dir, t) => `<path d="M${x0} ${y - 8 * dir}V${y}H${x1}V${y - 8 * dir}" fill="none" stroke="${LINE}" stroke-width="1.5"/>` + label(t, (x0 + x1) / 2, y + 18 * dir, 'centre', 260);
+  const bracket = (x0, x1, y, dir, t) => `<path d="M${x0} ${y - 8 * dir}V${y}H${x1}V${y - 8 * dir}" fill="none" stroke="${LINE}" stroke-width="1.5"/>${label(t, (x0 + x1) / 2, y + 18 * dir, 'centre', 260)}`;
   const S = 360, sx = 272, sy = 70, dx = sx + S + 60, dy = sy, W = dx + S + 230, H = sy + S + 70;
   let s = nest(fluid(gen.draw(design, 'sleeve', S, S, { text, id: id('as') }).svg), sx, sy, S, S)
         + nest(fluid(gen.draw(design, 'disc', S, S, { text, id: id('ad') }).svg), dx, dy, S, S);

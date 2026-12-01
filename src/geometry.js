@@ -114,7 +114,7 @@ export const isRigid = (kind, cmds) => isCurved(cmds) || /^(star|polygon)\(/.tes
 export const extent = (cmds) => {
   let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
   for (const c of cmds) {
-    const pts = c[0] === 'A' ? [[c[4], c[5]]] : c[0] === 'Z' ? [] : c.slice(1).reduce((a, n, i, all) => (i % 2 ? a : [...a, [n, all[i + 1]]]), []);
+    const pts = c[0] === 'A' ? [[c[4], c[5]]] : c[0] === 'Z' ? [] : c.slice(1).reduce((a, n, i, all) => { if (i % 2 === 0) a.push([n, all[i + 1]]); return a; }, []);
     for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   }
   return [x0, y0, x1, y1];

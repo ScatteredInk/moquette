@@ -23,7 +23,7 @@ const tally = (counts, key, value) => { const m = counts.get(key) || counts.set(
 // generator on one page get distinct ids
 const ID = /^[A-Za-z_][\w.-]*$/;
 // JSON with every object's keys sorted, so equal values give equal text whatever order their keys were written in
-const stable = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, v[key]])) : v));
+const stable = (x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, v[key]])) : v));
 const idPrefix = (given, name, design, w, h, opts) => {
   if (given !== undefined) {
     if (!ID.test(String(given))) throw new Error(`"${given}" can't be an SVG id: use letters, digits, _ . and -, starting with a letter or _`);
@@ -113,7 +113,7 @@ export function createGenerator(config) {
   const fonts = config.fonts || {};
   for (const [name, f] of Object.entries(fonts)) {
     if (typeof f === 'string') throw new Error(`font "${name}" is a file path: load it with loadFont (the CLI loads paths in a config for you)`);
-    if (!f || f.kind !== 'moquette-font') throw new Error(`font "${name}" must be a font loaded with loadFont`);
+    if (f?.kind !== 'moquette-font') throw new Error(`font "${name}" must be a font loaded with loadFont`);
   }
 
   // Every name a pattern or layout uses is checked now, so a misspelt colour slot, shape or ref fails here rather than when a
