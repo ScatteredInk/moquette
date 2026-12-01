@@ -492,12 +492,13 @@ export function checkPattern(node, path) {
           !(
             leaf === null ||
             leaf === false ||
+            leaf === 0 ||
             (Array.isArray(leaf) && leaf.every((d) => isNumber(d) && d >= 0))
           )
         )
           fail(
             `${path}.dash`,
-            `line's dash must be a list of numbers of 0 or more, or null or false for none, not ${JSON.stringify(leaf)}`,
+            `line's dash must be a list of numbers of 0 or more, or null, false or 0 for none, not ${JSON.stringify(leaf)}`,
           );
     } else if (k === "points") {
       if (

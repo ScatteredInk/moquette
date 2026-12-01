@@ -111,11 +111,17 @@ const asItem = (item, i) => {
       windows: "window slot: shape name",
       layouts: "layout: alternative",
     };
-    for (const [k, form] of Object.entries(what))
-      if (item.pinned[k] != null && !isObject(item.pinned[k]))
+    for (const [k, form] of Object.entries(what)) {
+      const x = item.pinned[k];
+      // false and [] pin nothing, as an absent field does
+      if (x === false || (Array.isArray(x) && x.length === 0)) {
+        const { [k]: _, ...rest } = item.pinned;
+        item = { ...item, pinned: rest };
+      } else if (x != null && !isObject(x))
         throw new Error(
-          `item ${n}: pinned ${k} must be an object: { ${form} }`,
+          `item ${n}: pinned ${k} must be an object: { ${form} }, or false or [] for none`,
         );
+    }
   }
   return item;
 };

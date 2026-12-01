@@ -1649,9 +1649,9 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
         { colour: "a", dash: ["x"] },
       ),
     ),
-    /patterns\.mine\.dash: line's dash must be a list of numbers of 0 or more, or null or false for none, not \["x"\]/,
+    /patterns\.mine\.dash: line's dash must be a list of numbers of 0 or more, or null, false or 0 for none, not \["x"\]/,
   );
-  for (const none of [null, false, param("d", null)])
+  for (const none of [null, false, 0, param("d", null), param("d", 0)])
     assert.doesNotThrow(
       own(
         line(
@@ -1675,6 +1675,40 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
     ),
     /line's dash must be a list of numbers/,
   );
+  // '' and true are refused as likely mistakes
+  for (const bad of ["", true])
+    assert.throws(
+      own(
+        line(
+          [
+            [0, 0],
+            [1, 1],
+          ],
+          { colour: "a", dash: bad },
+        ),
+      ),
+      /line's dash must be a list of numbers of 0 or more, or null, false or 0 for none/,
+    );
+  // dash: 0 draws as no dash at all
+  const drawn = (dash) => {
+    const g = createGenerator({
+      palette,
+      patterns: {
+        mine: line(
+          [
+            [0, 0],
+            [1, 1],
+          ],
+          { colour: "a", dash },
+        ),
+      },
+      layouts: { l: fill("p") },
+    });
+    return g.draw(g.compose(["a"])[0], "l", 100, 100).svg;
+  };
+  assert.match(drawn(null), /<path [^>]*fill="none" stroke=/);
+  assert.equal(drawn(0), drawn(null));
+  assert.equal(drawn(param("d", 0)), drawn(null));
   assert.throws(
     own(shape("circle", { colour: "a", strokeWidth: -1 })),
     /patterns\.mine\.strokeWidth: shape's strokeWidth must be 0 or more, not -1/,
@@ -2023,7 +2057,7 @@ test("carpet draws in a border, in panels and in a strip without reaching the no
 test("pinned patterns, windows and layouts must be objects", () => {
   assert.throws(
     () => gen.compose([{ seed: "a", pinned: { patterns: "dots" } }]),
-    /item 1: pinned patterns must be an object: \{ pattern slot: pattern name \}/,
+    /item 1: pinned patterns must be an object: \{ pattern slot: pattern name \}, or false or \[\] for none/,
   );
   assert.throws(
     () => gen.compose([{ seed: "a", pinned: { windows: ["circle"] } }]),
@@ -2039,5 +2073,17 @@ test("pinned patterns, windows and layouts must be objects", () => {
       { seed: "a", pinned: { patterns: null, windows: null, layouts: null } },
     ]),
     gen.compose(["a"]),
+  );
+  // false and [] pin nothing, as if left out
+  for (const none of [false, []])
+    assert.deepEqual(
+      gen.compose([
+        { seed: "a", pinned: { patterns: none, windows: none, layouts: none } },
+      ]),
+      gen.compose(["a"]),
+    );
+  assert.throws(
+    () => gen.compose([{ seed: "a", pinned: { patterns: true } }]),
+    /item 1: pinned patterns must be an object/,
   );
 });

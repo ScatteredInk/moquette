@@ -57,7 +57,7 @@
  * @typedef {{ when?: Value<boolean>, key?: string }} NodeOptions
  * @typedef {{ colour?: Value<ColourSlot>, color?: Value<ColourSlot> }} ColourOption
  * @typedef {NodeOptions & ColourOption & { at?: Point, size?: Value<number>, stretch?: boolean, rotate?: Value<number>, mirror?: Value<'x' | 'y'>, stroke?: Value<ColourSlot>, strokeWidth?: Value<number> }} ShapeOptions
- * @typedef {NodeOptions & ColourOption & { width?: Value<number>, cap?: 'butt' | 'round' | 'square', dash?: Value<number[]>, dashOffset?: Value<number>, at?: Point, size?: Value<number>, rotate?: Value<number>, mirror?: Value<'x' | 'y'> }} LineOptions
+ * @typedef {NodeOptions & ColourOption & { width?: Value<number>, cap?: 'butt' | 'round' | 'square', dash?: Value<number[] | 0 | false | null>, dashOffset?: Value<number>, at?: Point, size?: Value<number>, rotate?: Value<number>, mirror?: Value<'x' | 'y'> }} LineOptions
  * @typedef {NodeOptions & { lattice?: Value<'row' | 'square' | 'rect' | 'brick' | 'hex' | 'tri'>, across?: Value<number>, cell?: Value<number>, aspect?: Value<number>, offset?: Value<number>, bleed?: number, symmetry?: Value<string>, group?: 'p4m' | 'p4' | 'p6m' | 'p6' | 'p3m1' | 'p3', clip?: boolean }} RepeatOptions
  * @typedef {NodeOptions & { size?: Value<number>, of?: 'along', overlap?: boolean, clip?: boolean }} RowOptions
  * @typedef {NodeOptions & { at?: Point, from: Value<number> | 'cover', step?: Value<number>, ratio?: Value<number>, count?: Value<number> }} ConcentricOptions

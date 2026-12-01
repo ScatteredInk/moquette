@@ -87,7 +87,7 @@ A design is JSON-serialisable. Drawing it again with the same generator, layout 
 
 A series is composed as a sequence: each item's design depends only on the items before it.
 
-- `compose(items)` returns one design per item. An item is `{ seed, pinned }`, or a bare string or number as its seed. Items are processed in order; each design depends only on the items before it, and pinned fields override generated ones. `compose` refuses items without a seed, unknown keys in `pinned`, and pinned slots the generator doesn't have; a pinned alternative for a layout the generator doesn't have is dropped. Messages number items from 1.
+- `compose(items)` returns one design per item. An item is `{ seed, pinned }`, or a bare string or number as its seed. Items are processed in order; each design depends only on the items before it, and pinned fields override generated ones; a pinned `patterns`, `windows` or `layouts` of `null`, `false` or `[]` pins nothing. `compose` refuses items without a seed, unknown keys in `pinned`, and pinned slots the generator doesn't have; a pinned alternative for a layout the generator doesn't have is dropped. Messages number items from 1.
 - `draw(design, layout, width, height, options)` returns `{ svg, anchors }`.
 
 ```js
