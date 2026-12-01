@@ -23,7 +23,8 @@ repos:
   - repo: https://github.com/biomejs/pre-commit
     rev: v0.6.1
     hooks:
-      - id: biome-lint
+      # lints, and formats the files being committed
+      - id: biome-check
         additional_dependencies: ["@biomejs/biome@2.6.9"]
   - repo: https://github.com/jorisroovers/gitlint
     rev: v0.19.1

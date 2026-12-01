@@ -1,26 +1,36 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
-	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-	"files": {
-		"includes": [
-			"**/*.js",
-			"**/*.mjs",
-			"**/*.cjs",
-			"bin/moquette",
-			"!types",
-			"!docs/reference/api",
-			"!docs/public"
-		]
-	},
-	"formatter": { "enabled": false },
-	"assist": { "enabled": false },
-	"linter": {
-		"enabled": true,
-		"rules": {
-			"preset": "recommended",
-			"suspicious": {
-				"noApproximativeNumericConstant": "off"
-			}
-		}
-	}
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**/*.js",
+      "**/*.mjs",
+      "**/*.cjs",
+      "bin/moquette",
+      "!types",
+      "!docs/reference/api",
+      "!docs/public"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noApproximativeNumericConstant": "off"
+      }
+    }
+  }
 }
