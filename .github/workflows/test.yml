@@ -1,8 +1,8 @@
 name: test
 
 # Pull requests run on Linux and Windows. macOS runners queue for a long time, so the full matrix, with macOS, runs on
-# pushes to main, when the release workflow calls this one before publishing, when run by hand, and on a pull request
-# labelled full-ci.
+# pushes to main, when run by hand, and on a pull request labelled full-ci. A calling workflow can leave macOS out with
+# skip-macos.
 on:
   push:
     branches: [main]
@@ -10,6 +10,11 @@ on:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      skip-macos:
+        description: leave out the macOS jobs
+        type: boolean
+        default: false
 
 jobs:
   # the operating systems the node, bun and deno jobs run on: all three, or Linux and Windows for an unlabelled pull request
@@ -21,8 +26,10 @@ jobs:
       - id: pick
         env:
           FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          SKIP_MACOS: ${{ inputs.skip-macos }}
         run: |
-          if [ "$FULL" = true ]; then os='["ubuntu-latest", "macos-latest", "windows-latest"]'; else os='["ubuntu-latest", "windows-latest"]'; fi
+          os='["ubuntu-latest", "windows-latest"]'
+          if [ "$FULL" = true ] && [ "$SKIP_MACOS" != true ]; then os='["ubuntu-latest", "macos-latest", "windows-latest"]'; fi
           echo "os=$os" >> "$GITHUB_OUTPUT"
 
   node:
