@@ -3,6 +3,7 @@ name: lint
 # the pre-commit checks on every file, a secret scan of the whole history, and a pull request's commit messages
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
