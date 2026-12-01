@@ -30,8 +30,8 @@ test('the declarations publish only the package entries\' exports, and are compl
   for (const name of ['cellsOf', 'renderLayout', 'slotsOf', 'colourScheme', 'accentSlots', 'checkConfig', 'britishSpelling', 'resolve', 'shuffle', 'pathData', 'shapeCommands', 'PATTERN_SHAPES', 'deepFreeze']) {
     assert.doesNotMatch(all, new RegExp(`export (declare )?(function|const) ${name}\\b`), `${name} is internal`);
   }
-  // without --skipLibCheck, so a declaration naming something that was removed fails
-  const r = spawnSync(process.execPath, [tsc, '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', join(root, 'types', 'index.d.ts'), join(root, 'types', 'unstable.d.ts')], { encoding: 'utf8' });
+  // without --skipLibCheck, so a declaration naming something that was removed fails; --ignoreConfig, since the files are named here
+  const r = spawnSync(process.execPath, [tsc, '--ignoreConfig', '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', join(root, 'types', 'index.d.ts'), join(root, 'types', 'unstable.d.ts')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
@@ -65,7 +65,7 @@ declare const font: Font;
 const run: number = font.glyphRun('Hi').glyphs[0].id + font.glyphOutline(1).length;
 export { svg, fromSeeds, us, square, dots, kite, hex, strand, run };
 `);
-  const r = spawnSync(process.execPath, [tsc, '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--skipLibCheck', join(dir, 'use.ts')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [tsc, '--ignoreConfig', '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--skipLibCheck', join(dir, 'use.ts')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 

@@ -54,12 +54,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "esbuild": "0.21.5",
+    "esbuild": "0.28.2",
     "shiki": "2.5.0",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
     "typedoc-vitepress-theme": "1.1.4",
-    "typescript": "5.9.3",
+    "typescript": "6.0.3",
     "vitepress": "1.6.4"
   },
   "scripts": {
