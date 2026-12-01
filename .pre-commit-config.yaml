@@ -19,6 +19,12 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
+  # keep the version in step with @biomejs/biome in package.json
+  - repo: https://github.com/biomejs/pre-commit
+    rev: v0.6.1
+    hooks:
+      - id: biome-lint
+        additional_dependencies: ["@biomejs/biome@2.6.9"]
   - repo: https://github.com/jorisroovers/gitlint
     rev: v0.19.1
     hooks:
