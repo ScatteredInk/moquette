@@ -27,6 +27,7 @@ pre-commit runs the repository's checks before each commit (whitespace, final ne
 
 - Branch from `main`. Name the branch `type/issue-number-description`, e.g. `fix/42-pinned-contrast` or `feat/57-per-item-sizes`; without an issue, `type/description`, e.g. `ci/release-workflow`. The types are those of the commit messages below.
 - Open a pull request into `main`. CI must pass before it can be merged; changes reach `main` only by pull request.
+- If the pull request resolves an issue, say so in its description with `Closes #N`; GitHub closes the issue when the pull request is merged.
 - Pull requests are merged with "Rebase and merge", so `main` has a linear history without merge commits. The branch is deleted when the pull request is merged.
 - Keep a pull request to one topic. If it changes the drawing snapshots, say which drawings changed and why.
 
