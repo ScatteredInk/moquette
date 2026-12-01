@@ -1,0 +1,18 @@
+# commit message rules: Conventional Commits, title at most 50 characters, body wrapped at 72 (CONTRIBUTING.md)
+[general]
+contrib=contrib-title-conventional-commits
+# a body is optional, and may be short (e.g. "Closes #42")
+ignore=body-is-missing,body-min-length
+
+[title-max-length]
+line-length=50
+
+[body-max-line-length]
+line-length=72
+
+[contrib-title-conventional-commits]
+types=feat,fix,docs,ci,refactor,test,chore
+
+# Dependabot writes its own titles, which can be longer than 50 characters
+[ignore-by-author-name]
+regex=dependabot
