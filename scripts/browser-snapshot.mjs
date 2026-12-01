@@ -2,23 +2,27 @@
 // (test/catalogue.snapshot.json), and the example configs' layouts with their designs and text (test/draw.snapshot.json).
 // The font files are read here and passed to the page as base64, so text is set from the same bytes as in the tests.
 // Run in CI: node scripts/browser-snapshot.mjs (needs playwright and its browsers installed).
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
-import { chromium, firefox, webkit } from 'playwright';
-import { inputs, digest } from '../test/draw-render.js';
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { chromium, firefox, webkit } from "playwright";
+import { inputs, digest } from "../test/draw-render.js";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const catalogueSnapshot = JSON.parse(readFileSync(here('../test/catalogue.snapshot.json'), 'utf8'));
-const drawSnapshot = JSON.parse(readFileSync(here('../test/draw.snapshot.json'), 'utf8'));
+const catalogueSnapshot = JSON.parse(
+  readFileSync(here("../test/catalogue.snapshot.json"), "utf8"),
+);
+const drawSnapshot = JSON.parse(
+  readFileSync(here("../test/draw.snapshot.json"), "utf8"),
+);
 
 // the page renders every built-in pattern at every size, as test/catalogue-render.js does, and every drawing of
 // test/draw-cases.js, and returns the SVG strings
 const entry = `
-import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(here('../src/catalogue.js'))};
-import { paint, region, fit } from ${JSON.stringify(here('../src/patterns.js'))};
-import { createGenerator, loadFont } from ${JSON.stringify(here('../src/index.js'))};
-import { drawings } from ${JSON.stringify(here('../test/draw-cases.js'))};
+import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(here("../src/catalogue.js"))};
+import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))};
+import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
+import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 const colours = { base: '#1d2a6b', a: '#ff9f1c', b: '#f2ee6a', c: '#e0368a', ink: '#000000' };
 const SIZES = [[160, 160], [50, 160], [480, 20], [1200, 300]];
 const names = Object.keys(PATTERNS).map((n) => (isOpen(n) ? n + '(triangle)' : n));
@@ -27,17 +31,35 @@ window.renderPatterns = () => Object.fromEntries(names.map((name) => [name,
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 window.renderDrawings = (configs, fonts) => drawings({ createGenerator, loadFont }, configs, Object.fromEntries(Object.entries(fonts).map(([k, v]) => [k, bytes(v)])));
 `;
-const bundle = (await build({ stdin: { contents: entry, resolveDir: here('.'), loader: 'js' }, bundle: true, write: false, format: 'iife', platform: 'browser' })).outputFiles[0].text;
+const bundle = (
+  await build({
+    stdin: { contents: entry, resolveDir: here("."), loader: "js" },
+    bundle: true,
+    write: false,
+    format: "iife",
+    platform: "browser",
+  })
+).outputFiles[0].text;
 const { configs, fonts } = inputs();
-const fonts64 = Object.fromEntries(Object.entries(fonts).map(([k, v]) => [k, Buffer.from(v).toString('base64')]));
+const fonts64 = Object.fromEntries(
+  Object.entries(fonts).map(([k, v]) => [k, Buffer.from(v).toString("base64")]),
+);
 
 let failed = 0;
 const compare = (browser, what, renders, snapshot) => {
   const missing = Object.keys(snapshot).filter((k) => !(k in renders));
-  for (const k of missing) { failed++; console.error(`${browser}: ${what} ${k} was not drawn`); }
+  for (const k of missing) {
+    failed++;
+    console.error(`${browser}: ${what} ${k} was not drawn`);
+  }
   for (const [name, svgs] of Object.entries(renders)) {
     const got = digest(svgs);
-    if (got !== snapshot[name]) { failed++; console.error(`${browser}: ${what} ${name} is ${got}, expected ${snapshot[name]}`); }
+    if (got !== snapshot[name]) {
+      failed++;
+      console.error(
+        `${browser}: ${what} ${name} is ${got}, expected ${snapshot[name]}`,
+      );
+    }
   }
   console.log(`${browser}: ${Object.keys(renders).length} ${what} checked`);
 };
@@ -46,9 +68,12 @@ for (const type of [chromium, firefox, webkit]) {
   const page = await browser.newPage();
   await page.addScriptTag({ content: bundle });
   const patterns = await page.evaluate(() => window.renderPatterns());
-  const drawn = await page.evaluate(([c, f]) => window.renderDrawings(c, f), [configs, fonts64]);
+  const drawn = await page.evaluate(
+    ([c, f]) => window.renderDrawings(c, f),
+    [configs, fonts64],
+  );
   await browser.close();
-  compare(type.name(), 'patterns', patterns, catalogueSnapshot);
-  compare(type.name(), 'layouts', drawn, drawSnapshot);
+  compare(type.name(), "patterns", patterns, catalogueSnapshot);
+  compare(type.name(), "layouts", drawn, drawSnapshot);
 }
 if (failed) process.exit(1);

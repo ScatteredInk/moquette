@@ -1,5 +1,5 @@
 // Each example's code is shown on the Patterns page and evaluated here to draw its picture.
-import { run, svgOf, lib, highlight } from '../.vitepress/render.js';
+import { run, svgOf, lib, highlight } from "../.vitepress/render.js";
 
 const EXAMPLES = {
   shape: `layers(
@@ -77,9 +77,16 @@ export default {
     const out = {};
     for (const [name, code] of Object.entries(EXAMPLES)) {
       const value = run(code);
-      const pattern = value.pattern || value, patterns = value.patterns ? { ...lib.PATTERNS, ...value.patterns } : undefined;
-      out[name] = { code: await highlight(code), svg: svgOf(pattern, 160, 160, { seed: name, patterns }) };
-      if (name === 'strip') out[name].strip = svgOf(pattern, 480, 24, { seed: name });
+      const pattern = value.pattern || value,
+        patterns = value.patterns
+          ? { ...lib.PATTERNS, ...value.patterns }
+          : undefined;
+      out[name] = {
+        code: await highlight(code),
+        svg: svgOf(pattern, 160, 160, { seed: name, patterns }),
+      };
+      if (name === "strip")
+        out[name].strip = svgOf(pattern, 480, 24, { seed: name });
     }
     return out;
   },

@@ -1,11 +1,12 @@
 // One page for reviewing the library's output: the alternative generators across their layouts
 // and every built-in pattern. node examples/review.mjs [out.html]
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import * as alternatives from './alternatives/gallery.mjs';
-import * as catalogue from './gallery.mjs';
+import { writeFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import * as alternatives from "./alternatives/gallery.mjs";
+import * as catalogue from "./gallery.mjs";
 
-const out = process.argv[2] || new URL('./out/review.html', import.meta.url).pathname;
+const out =
+  process.argv[2] || new URL("./out/review.html", import.meta.url).pathname;
 const html = `<title>Composer Review</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>

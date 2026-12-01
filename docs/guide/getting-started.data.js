@@ -1,5 +1,5 @@
 // Getting started: the page's code, run as written, so the posters shown and the saved design are what it makes.
-import { run, fluid, highlight, artify } from '../.vitepress/render.js';
+import { run, fluid, highlight, artify } from "../.vitepress/render.js";
 
 export const CREATE = `import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
 
@@ -34,21 +34,40 @@ writeFileSync('first-post.svg', svg);
 // anchors: { text: { x: 0, y: 368.28, w: 420, h: 225.72 } }`;
 
 /** a design as YAML, as it might sit in a post's frontmatter */
-const yaml = (d) => [`base: ${d.base}`, `accents: [${d.accents.join(', ')}]`,
-  `patterns: { ${Object.entries(d.patterns).map(([k, v]) => `${k}: ${v}`).join(', ')} }`,
-  `windows: { ${Object.entries(d.windows).map(([k, v]) => `${k}: ${v}`).join(', ')} }`, `variant: ${d.variant}`].join('\n');
+const yaml = (d) =>
+  [
+    `base: ${d.base}`,
+    `accents: [${d.accents.join(", ")}]`,
+    `patterns: { ${Object.entries(d.patterns)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(", ")} }`,
+    `windows: { ${Object.entries(d.windows)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(", ")} }`,
+    `variant: ${d.variant}`,
+  ].join("\n");
 
 export default {
   async load() {
-    const strip = (code) => code.replace(/^import .*$/gm, '');
-    const { gen, designs } = run(`${strip(CREATE)}\n${strip(COMPOSE)}\nreturn { gen, designs };`);
-    const posters = designs.map((d, i) => fluid(gen.draw(d, 'poster', 420, 594, { id: `gs-${i}` }).svg));
-    const anchors = gen.draw(designs[0], 'poster', 420, 594).anchors;
-    if (anchors.text.y !== 368.28) throw new Error(`getting started: the anchors comment is out of date (${JSON.stringify(anchors)})`);
+    const strip = (code) => code.replace(/^import .*$/gm, "");
+    const { gen, designs } = run(
+      `${strip(CREATE)}\n${strip(COMPOSE)}\nreturn { gen, designs };`,
+    );
+    const posters = designs.map((d, i) =>
+      fluid(gen.draw(d, "poster", 420, 594, { id: `gs-${i}` }).svg),
+    );
+    const anchors = gen.draw(designs[0], "poster", 420, 594).anchors;
+    if (anchors.text.y !== 368.28)
+      throw new Error(
+        `getting started: the anchors comment is out of date (${JSON.stringify(anchors)})`,
+      );
     return {
-      create: await highlight(CREATE), compose: await highlight(COMPOSE), draw: await highlight(DRAW),
-      saved: await highlight(yaml(designs[0]), 'yaml'),
-      ...artify({ posters }), seeds: ['first-post', 'second-post'],
+      create: await highlight(CREATE),
+      compose: await highlight(COMPOSE),
+      draw: await highlight(DRAW),
+      saved: await highlight(yaml(designs[0]), "yaml"),
+      ...artify({ posters }),
+      seeds: ["first-post", "second-post"],
     };
   },
 };
