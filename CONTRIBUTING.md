@@ -29,6 +29,7 @@ pre-commit runs the repository's checks before each commit (whitespace, final ne
 
 - Branch from `main`. Name the branch `type/issue-number-description`, e.g. `fix/42-pinned-contrast` or `feat/57-per-item-sizes`; without an issue, `type/description`, e.g. `ci/release-workflow`. The types are those of the commit messages below.
 - Open a pull request into `main`. CI must pass before it can be merged; changes reach `main` only by pull request.
+- A pull request's title follows the commit message rules below (`fix: …`, `docs: …`) and describes the whole pull request.
 - If the pull request resolves an issue, say so in its description with `Closes #N`; GitHub closes the issue when the pull request is merged.
 - Pull requests are merged with "Rebase and merge", so `main` has a linear history without merge commits. The branch is deleted when the pull request is merged.
 - Code is formatted by Biome (two-space indents, otherwise Biome's defaults). The pre-commit hook formats the files you commit; CI checks every file. Commits that only reformat are listed in `.git-blame-ignore-revs`, so `git blame` skips them; GitHub uses it automatically, and locally run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
@@ -68,7 +69,7 @@ The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) p
 
 Maintainers release by pull request and tag:
 
-1. Bump the version in `package.json` and add the release to `CHANGELOG.md`, in a pull request.
+1. Bump the version in `package.json` and add the release to `CHANGELOG.md`, in a pull request of its own (`chore: release 0.1.1`). The changes being released reach `main` in their own pull requests first.
 2. Once it's merged and CI is green on `main`, tag the merged commit (`git tag -a v0.1.1 -m "moquette 0.1.1"`) and push the tag.
 3. The release workflow (`.github/workflows/release.yml`) checks the tag against `package.json`, runs the tests and publishes to npm with trusted publishing. Pushing `main` deploys the documentation site.
 
