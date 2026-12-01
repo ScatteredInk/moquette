@@ -2,69 +2,129 @@
 // scheme decides which colour is the base, which are accents, how many loud colours a design may carry, and what neighbours
 // may share.
 
-import { shuffle } from './random.js';
-import { own } from './util.js';
+import { shuffle } from "./random.js";
+import { own } from "./util.js";
 
 /* ── arithmetic on #rrggbb colours ── */
 /** a hex colour's red, green and blue, 0–255 */
 export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const lum = (hex) => { const v = rgb(hex).map((c) => c / 255).map((c) => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+const lum = (hex) => {
+  const v = rgb(hex)
+    .map((c) => c / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+};
 
 /** WCAG contrast ratio between two hex colours */
-export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+export const contrast = (a, b) => {
+  const x = lum(a),
+    y = lum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
 
 /** squared straight-line distance between two hex colours in RGB: an exact integer, so orderings are the same in every engine */
-export const dist = (a, b) => { const x = rgb(a), y = rgb(b); return (x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2 + (x[2] - y[2]) ** 2; };
+export const dist = (a, b) => {
+  const x = rgb(a),
+    y = rgb(b);
+  return (x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2 + (x[2] - y[2]) ** 2;
+};
 
 /* ── the colour scheme ── */
 /** the default ColourRules */
 export const DEFAULT_RULES = Object.freeze({
   rhythm: [0, 1, 0, 0, 1, 0, 1, 0], // 1 = a loud base; roughly 3 in 8 designs
-  maxLoudAccents: 2,                // on a quiet base; a loud base takes at most one loud accent
-  minContrast: 1.5,                 // accents should stand off the base at least this much (WCAG ratio)
-  neighboursShare: false,           // may a design reuse its predecessor's colours as accents?
+  maxLoudAccents: 2, // on a quiet base; a loud base takes at most one loud accent
+  minContrast: 1.5, // accents should stand off the base at least this much (WCAG ratio)
+  neighboursShare: false, // may a design reuse its predecessor's colours as accents?
 });
 
 // accent slots are named by single letters, so a design has at most 26 accents
 const MAX_ACCENTS = 26;
 /** accent slot names: a, b, c, … z */
-export const accentSlots = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
+export const accentSlots = (n) =>
+  Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
 
 /** The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots. */
 export function colourScheme(palette, accents = 3, rules = {}) {
-  if (!rules || typeof rules !== 'object' || Array.isArray(rules)) throw new Error('rules must be an object: { rhythm, maxLoudAccents, minContrast, neighboursShare }');
-  for (const k of Object.keys(rules)) if (!Object.hasOwn(DEFAULT_RULES, k)) throw new Error(`rules has "${k}"; the rules are ${Object.keys(DEFAULT_RULES).join(', ')}`);
+  if (!rules || typeof rules !== "object" || Array.isArray(rules))
+    throw new Error(
+      "rules must be an object: { rhythm, maxLoudAccents, minContrast, neighboursShare }",
+    );
+  for (const k of Object.keys(rules))
+    if (!Object.hasOwn(DEFAULT_RULES, k))
+      throw new Error(
+        `rules has "${k}"; the rules are ${Object.keys(DEFAULT_RULES).join(", ")}`,
+      );
   const r = { ...DEFAULT_RULES, ...rules };
-  if (!Array.isArray(r.rhythm) || !r.rhythm.length || !r.rhythm.every((x) => x === 0 || x === 1)) throw new Error('rules.rhythm must be a list of 0s and 1s, at least one');
-  if (!(typeof r.maxLoudAccents === 'number' && r.maxLoudAccents >= 0)) throw new Error('rules.maxLoudAccents must be a number of 0 or more');
-  if (!(typeof r.minContrast === 'number' && Number.isFinite(r.minContrast))) throw new Error('rules.minContrast must be a number');
-  if (typeof r.neighboursShare !== 'boolean') throw new Error('rules.neighboursShare must be true or false');
+  if (
+    !Array.isArray(r.rhythm) ||
+    !r.rhythm.length ||
+    !r.rhythm.every((x) => x === 0 || x === 1)
+  )
+    throw new Error("rules.rhythm must be a list of 0s and 1s, at least one");
+  if (!(typeof r.maxLoudAccents === "number" && r.maxLoudAccents >= 0))
+    throw new Error("rules.maxLoudAccents must be a number of 0 or more");
+  if (!(typeof r.minContrast === "number" && Number.isFinite(r.minContrast)))
+    throw new Error("rules.minContrast must be a number");
+  if (typeof r.neighboursShare !== "boolean")
+    throw new Error("rules.neighboursShare must be true or false");
   if (!(Number.isInteger(accents) && accents >= 0 && accents <= MAX_ACCENTS)) {
-    throw new Error(`accents must be a whole number from 0 to ${MAX_ACCENTS} (accent slots a to z); got ${JSON.stringify(accents)}`);
+    throw new Error(
+      `accents must be a whole number from 0 to ${MAX_ACCENTS} (accent slots a to z); got ${JSON.stringify(accents)}`,
+    );
   }
-  if (!palette || typeof palette.colours !== 'object') throw new Error('a palette needs colours: { name: "#rrggbb", … }');
+  if (!palette || typeof palette.colours !== "object")
+    throw new Error('a palette needs colours: { name: "#rrggbb", … }');
   const names = Object.keys(palette.colours);
-  for (const n of names) if (!/^#[0-9a-f]{6}$/i.test(palette.colours[n])) throw new Error(`colour "${n}" must be a hex colour like #1d2a6b`);
+  for (const n of names)
+    if (!/^#[0-9a-f]{6}$/i.test(palette.colours[n]))
+      throw new Error(`colour "${n}" must be a hex colour like #1d2a6b`);
   const need = accents + 3;
-  if (names.length < need) throw new Error(`a palette needs at least ${need} colours for ${accents} accents (base, accents, contrast and one spare); this one has ${names.length}`);
-  const hex = (n) => { const v = own(palette.colours, n); if (!v) throw new Error(`"${n}" is not a colour in this palette`); return v; };
+  if (names.length < need)
+    throw new Error(
+      `a palette needs at least ${need} colours for ${accents} accents (base, accents, contrast and one spare); this one has ${names.length}`,
+    );
+  const hex = (n) => {
+    const v = own(palette.colours, n);
+    if (!v) throw new Error(`"${n}" is not a colour in this palette`);
+    return v;
+  };
   for (const n of palette.loud || []) hex(n);
-  const ink = palette.ink || '#000000';
-  if (!/^#[0-9a-f]{6}$/i.test(ink)) throw new Error('palette.ink must be a hex colour');
+  const ink = palette.ink || "#000000";
+  if (!/^#[0-9a-f]{6}$/i.test(ink))
+    throw new Error("palette.ink must be a hex colour");
   // fixed colours: slots of their own (vinyl black, paper white …), available to patterns and layouts but never given to a design
   const fixed = palette.fixed || {};
-  const reserved = new Set(['base', 'contrast', 'ink', ...accentSlots(accents)]);
+  const reserved = new Set([
+    "base",
+    "contrast",
+    "ink",
+    ...accentSlots(accents),
+  ]);
   for (const [slot, hex] of Object.entries(fixed)) {
-    if (reserved.has(slot)) throw new Error(`fixed colour "${slot}" uses the name of a colour slot; choose another name`);
-    if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`fixed colour "${slot}" must be a hex colour like #1a1a1a`);
+    if (reserved.has(slot))
+      throw new Error(
+        `fixed colour "${slot}" uses the name of a colour slot; choose another name`,
+      );
+    if (!/^#[0-9a-f]{6}$/i.test(hex))
+      throw new Error(
+        `fixed colour "${slot}" must be a hex colour like #1a1a1a`,
+      );
   }
-  const LOUD = (palette.loud || []).filter((n) => names.includes(n)), QUIET = names.filter((n) => !LOUD.includes(n));
+  const LOUD = (palette.loud || []).filter((n) => names.includes(n)),
+    QUIET = names.filter((n) => !LOUD.includes(n));
   const loud = (n) => LOUD.includes(n);
   const far = (n, from) => Math.min(...from.map((k) => dist(hex(n), hex(k))));
 
   // `keep`: colours never given as accents (a pinned contrast)
   function accentsFor(R, base, avoid, keep = []) {
-    const pool = shuffle(names.filter((c) => c !== base && !avoid.includes(c) && !keep.includes(c)), R), acc = [];
+    const pool = shuffle(
+        names.filter(
+          (c) => c !== base && !avoid.includes(c) && !keep.includes(c),
+        ),
+        R,
+      ),
+      acc = [];
     for (const c of pool) {
       if (acc.length === accents) break;
       if (contrast(hex(c), hex(base)) <= r.minContrast) continue;
@@ -72,50 +132,106 @@ export function colourScheme(palette, accents = 3, rules = {}) {
       if (loud(c) && acc.filter(loud).length >= r.maxLoudAccents) continue;
       acc.push(c);
     }
-    for (const c of pool) { if (acc.length === accents) break; if (!acc.includes(c) && contrast(hex(c), hex(base)) > 1.3) acc.push(c); }
-    for (const c of pool) { if (acc.length === accents) break; if (!acc.includes(c)) acc.push(c); }
+    for (const c of pool) {
+      if (acc.length === accents) break;
+      if (!acc.includes(c) && contrast(hex(c), hex(base)) > 1.3) acc.push(c);
+    }
+    for (const c of pool) {
+      if (acc.length === accents) break;
+      if (!acc.includes(c)) acc.push(c);
+    }
     // a small palette can run out once the neighbour's colours are excluded; then reuse them rather than fail
-    for (const c of shuffle(names.filter((x) => x !== base && !keep.includes(x)), R)) { if (acc.length === accents) break; if (!acc.includes(c)) acc.push(c); }
+    for (const c of shuffle(
+      names.filter((x) => x !== base && !keep.includes(x)),
+      R,
+    )) {
+      if (acc.length === accents) break;
+      if (!acc.includes(c)) acc.push(c);
+    }
     return acc;
   }
 
   return {
-    names, ink, hex, rules: r, accents,
+    names,
+    ink,
+    hex,
+    rules: r,
+    accents,
     /** every colour slot a pattern or layout may name: base, the accent slots, contrast, ink and the fixed colours */
-    slotNames: ['base', ...accentSlots(accents), 'contrast', 'ink', ...Object.keys(fixed)],
+    slotNames: [
+      "base",
+      ...accentSlots(accents),
+      "contrast",
+      "ink",
+      ...Object.keys(fixed),
+    ],
     /** choose base and accents for the n-th design, given what has been used and the design before */
     // Rb draws the base and Ra the accents: separate streams, so a pinned base doesn't shift the accents' draws
     choose(Rb, Ra, n, used, prev, pinned = {}) {
       if (pinned.accents) {
-        if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents) throw new Error(`a design needs exactly ${accents} accents`);
+        if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents)
+          throw new Error(`a design needs exactly ${accents} accents`);
         pinned.accents.forEach(hex);
-        if (new Set(pinned.accents).size !== accents) throw new Error(`a design's accents must be different colours; got ${pinned.accents.join(', ')}`);
+        if (new Set(pinned.accents).size !== accents)
+          throw new Error(
+            `a design's accents must be different colours; got ${pinned.accents.join(", ")}`,
+          );
       }
       const keep = pinned.contrast ? [pinned.contrast] : [];
       let base = pinned.base;
       if (base === undefined) {
         // pinned accents and a pinned contrast are never drawn as the base
         const taken = [...(pinned.accents || []), ...keep];
-        const free = (list) => (taken.length ? list.filter((c) => !taken.includes(c)) : list);
-        const loudFree = free(LOUD), quietFree = free(QUIET);
-        const want = r.rhythm[n % r.rhythm.length] && loudFree.length ? loudFree : quietFree.length ? quietFree : free(names);
+        const free = (list) =>
+          taken.length ? list.filter((c) => !taken.includes(c)) : list;
+        const loudFree = free(LOUD),
+          quietFree = free(QUIET);
+        const want =
+          r.rhythm[n % r.rhythm.length] && loudFree.length
+            ? loudFree
+            : quietFree.length
+              ? quietFree
+              : free(names);
         let pool = want.filter((c) => !used.has(c));
-        if (!pool.length) { used.clear(); pool = want.slice(); }
-        if (prev) pool.sort((a, b) => dist(hex(b), hex(prev.base)) - dist(hex(a), hex(prev.base)) || (a < b ? -1 : 1));
+        if (!pool.length) {
+          used.clear();
+          pool = want.slice();
+        }
+        if (prev)
+          pool.sort(
+            (a, b) =>
+              dist(hex(b), hex(prev.base)) - dist(hex(a), hex(prev.base)) ||
+              (a < b ? -1 : 1),
+          );
         else pool = shuffle(pool, Rb);
         base = pool[Math.floor(Rb() * Math.min(3, pool.length))];
       } else hex(base);
       let acc;
       if (pinned.accents) acc = pinned.accents.slice();
-      else acc = accentsFor(Ra, base, prev && !r.neighboursShare ? [prev.base, ...prev.accents] : [], keep);
+      else
+        acc = accentsFor(
+          Ra,
+          base,
+          prev && !r.neighboursShare ? [prev.base, ...prev.accents] : [],
+          keep,
+        );
       return { base, accents: acc };
     },
     /** the colour slot → hex map a design draws with */
     slots(design) {
       const out = { ...fixed, base: hex(design.base), ink };
-      accentSlots(accents).forEach((slot, i) => { out[slot] = hex(design.accents[i]); });
-      const contrastName = design.contrast ?? names.filter((c) => c !== design.base && !design.accents.includes(c))
-        .sort((x, y) => far(y, [design.base, ...design.accents]) - far(x, [design.base, ...design.accents]) || (x < y ? -1 : 1))[0];
+      accentSlots(accents).forEach((slot, i) => {
+        out[slot] = hex(design.accents[i]);
+      });
+      const contrastName =
+        design.contrast ??
+        names
+          .filter((c) => c !== design.base && !design.accents.includes(c))
+          .sort(
+            (x, y) =>
+              far(y, [design.base, ...design.accents]) -
+                far(x, [design.base, ...design.accents]) || (x < y ? -1 : 1),
+          )[0];
       out.contrast = hex(contrastName);
       return out;
     },

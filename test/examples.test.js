@@ -1,23 +1,48 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createGenerator, loadFont } from '../src/index.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createGenerator, loadFont } from "../src/index.js";
 
 // the use-case examples: each config draws every one of its layouts, with text, for a run of items
 const load = (name) => {
-  const config = JSON.parse(readFileSync(new URL(`../examples/${name}.json`, import.meta.url), 'utf8'));
+  const config = JSON.parse(
+    readFileSync(new URL(`../examples/${name}.json`, import.meta.url), "utf8"),
+  );
   // a font is a path, or { path, variation } for an instance of a variable font
   for (const [k, f] of Object.entries(config.fonts || {})) {
-    config.fonts[k] = loadFont(readFileSync(new URL(`../examples/${typeof f === 'string' ? f : f.path}`, import.meta.url)), typeof f === 'string' ? {} : { variation: f.variation });
+    config.fonts[k] = loadFont(
+      readFileSync(
+        new URL(
+          `../examples/${typeof f === "string" ? f : f.path}`,
+          import.meta.url,
+        ),
+      ),
+      typeof f === "string" ? {} : { variation: f.variation },
+    );
   }
   return config;
 };
-const TEXT = { title: 'Brother, Can You Spare a Groove', artist: 'Lorraine & the Loose Ends', author: 'Ruth Okafor', site: 'field notes' };
+const TEXT = {
+  title: "Brother, Can You Spare a Groove",
+  artist: "Lorraine & the Loose Ends",
+  author: "Ruth Okafor",
+  site: "field notes",
+};
 
-for (const name of ['records', 'books', 'socials', 'concerts', 'indigo', 'geometric']) {
+for (const name of [
+  "records",
+  "books",
+  "socials",
+  "concerts",
+  "indigo",
+  "geometric",
+]) {
   test(`examples/${name}.json draws every layout`, () => {
-    const config = load(name), gen = createGenerator(config);
-    for (const design of gen.compose(Array.from({ length: 8 }, (_, i) => ({ seed: `${name}-${i}` })))) {
+    const config = load(name),
+      gen = createGenerator(config);
+    for (const design of gen.compose(
+      Array.from({ length: 8 }, (_, i) => ({ seed: `${name}-${i}` })),
+    )) {
       for (const [layout, [w, h]] of Object.entries(config.sizes)) {
         const { svg } = gen.draw(design, layout, w, h, { text: TEXT });
         assert.ok(svg.length > 200, `${name} ${layout}`);
@@ -27,8 +52,11 @@ for (const name of ['records', 'books', 'socials', 'concerts', 'indigo', 'geomet
   });
 }
 
-test('the home page links into the docs through the configured base', () => {
-  const home = readFileSync(new URL('../docs/index.md', import.meta.url), 'utf8');
+test("the home page links into the docs through the configured base", () => {
+  const home = readFileSync(
+    new URL("../docs/index.md", import.meta.url),
+    "utf8",
+  );
   assert.doesNotMatch(home, /href="\/moquette\//);
   assert.match(home, /withBase\('\/guide\/getting-started'\)/);
 });

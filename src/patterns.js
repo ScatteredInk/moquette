@@ -2,12 +2,23 @@
 // A cell is a local box [0,w]×[0,h] with a matrix m to page space, and optionally a symmetry centre c.
 // Every pattern is plain data (JSON-safe), so patterns can be written by hand, stored, and passed to a CLI.
 
-import { resolve } from './values.js';
-import { own } from './util.js';
+import { resolve } from "./values.js";
+import { own } from "./util.js";
 import {
-  IDENTITY, mul, translate, scale, shear, rotate, scaleOf, round,
-  polygonPath, shapeCommands, isRigid, pathData, lineData,
-} from './geometry.js';
+  IDENTITY,
+  mul,
+  translate,
+  scale,
+  shear,
+  rotate,
+  scaleOf,
+  round,
+  polygonPath,
+  shapeCommands,
+  isRigid,
+  pathData,
+  lineData,
+} from "./geometry.js";
 
 /* ── node constructors ── */
 /**
@@ -15,7 +26,9 @@ import {
  * @param {import('./types.js').Value<import('./types.js').ColourSlot>} colour
  * @returns {import('./types.js').PatternNode}
  */
-export function ground(colour) { return { type: 'ground', colour }; }
+export function ground(colour) {
+  return { type: "ground", colour };
+}
 /**
  * one shape: `{ colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', stroke, strokeWidth }` — any of them can be a value;
  * with `strokeWidth` (a fraction of the cell's shorter side) the shape is drawn as an outline in `stroke` (default: `colour`);
@@ -24,7 +37,9 @@ export function ground(colour) { return { type: 'ground', colour }; }
  * @param {import('./types.js').ShapeOptions} [opts]
  * @returns {import('./types.js').PatternNode}
  */
-export function shape(kind, opts = {}) { return { type: 'shape', kind, ...opts }; }
+export function shape(kind, opts = {}) {
+  return { type: "shape", kind, ...opts };
+}
 /**
  * a band of fixed width along an open path, points relative to the cell's centre in units of its shorter side;
  * `{ colour, width, cap, dash, dashOffset }`, with `dash: [on, off, …]` in the units of `width`
@@ -32,13 +47,17 @@ export function shape(kind, opts = {}) { return { type: 'shape', kind, ...opts }
  * @param {import('./types.js').LineOptions} [opts]
  * @returns {import('./types.js').PatternNode}
  */
-export function line(points, opts = {}) { return { type: 'line', points, ...opts }; }
+export function line(points, opts = {}) {
+  return { type: "line", points, ...opts };
+}
 /**
  * draw nodes in z-order
  * @param {...import('./types.js').PatternNode} children
  * @returns {import('./types.js').PatternNode}
  */
-export function layers(...children) { return { type: 'layers', children }; }
+export function layers(...children) {
+  return { type: "layers", children };
+}
 /**
  * lattice × symmetry: `{ lattice, across, cell, aspect, offset, bleed, symmetry }` or `{ group: 'p6m' }`;
  * `cell` fixes the cell's width in page pixels, in place of `across`
@@ -46,59 +65,82 @@ export function layers(...children) { return { type: 'layers', children }; }
  * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
-export function repeat(opts, child) { return { type: 'repeat', ...opts, child }; }
+export function repeat(opts, child) {
+  return { type: "repeat", ...opts, child };
+}
 /**
  * cells along the longer side: `{ size, of: 'along' }`
  * @param {import('./types.js').RowOptions} opts
  * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
-export function row(opts, child) { return { type: 'repeat', lattice: 'row', ...opts, child }; }
+export function row(opts, child) {
+  return { type: "repeat", lattice: "row", ...opts, child };
+}
 /**
  * nested copies, largest first: `{ at, from: number | 'cover', step | ratio, count }`
  * @param {import('./types.js').ConcentricOptions} opts
  * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
-export function concentric(opts, child) { return { type: 'concentric', ...opts, child }; }
+export function concentric(opts, child) {
+  return { type: "concentric", ...opts, child };
+}
 /**
  * wedges from a point: `{ at, count, from, colour }`
  * @param {import('./types.js').RaysOptions} opts
  * @returns {import('./types.js').PatternNode}
  */
-export function rays(opts) { return { type: 'rays', ...opts }; }
+export function rays(opts) {
+  return { type: "rays", ...opts };
+}
 /**
  * rotate the frame, growing it to cover the cell
  * @param {import('./types.js').Value<number>} angle
  * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
-export function turn(angle, child) { return { type: 'turn', angle, child }; }
+export function turn(angle, child) {
+  return { type: "turn", angle, child };
+}
 /**
  * shear the frame along the longer side, growing it to cover the cell
  * @param {import('./types.js').Value<number>} angle
  * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
-export function skew(angle, child) { return { type: 'skew', angle, child }; }
+export function skew(angle, child) {
+  return { type: "skew", angle, child };
+}
 /**
  * split in two across the longer side and recurse: `{ ratio, depth, min, stop, rule, ruleColour }`
  * @param {import('./types.js').SubdivideOptions} opts
  * @param {import('./types.js').PatternNode} child
  * @returns {import('./types.js').PatternNode}
  */
-export function subdivide(opts, child) { return { type: 'subdivide', ...opts, child }; }
+export function subdivide(opts, child) {
+  return { type: "subdivide", ...opts, child };
+}
 /**
  * draw a named pattern here (recursion when it names itself): `{ depth, else }`
  * @param {string} name
  * @param {import('./types.js').RefOptions} opts
  * @returns {import('./types.js').PatternNode}
  */
-export function ref(name, opts) { return { type: 'ref', name, ...opts }; }
+export function ref(name, opts) {
+  return { type: "ref", name, ...opts };
+}
 
 /** wallpaper groups as lattice + symmetry shorthands */
-export const WALLPAPER = { p4m: ['square', 'd4'], p4: ['square', 'c4'], p6m: ['hex', 'd6'], p6: ['hex', 'c6'], p3m1: ['tri', 'd3'], p3: ['tri', 'c3'] };
-export const LATTICES = ['row', 'square', 'rect', 'brick', 'hex', 'tri'];
+export const WALLPAPER = {
+  p4m: ["square", "d4"],
+  p4: ["square", "c4"],
+  p6m: ["hex", "d6"],
+  p6: ["hex", "c6"],
+  p3m1: ["tri", "d3"],
+  p3: ["tri", "c3"],
+};
+export const LATTICES = ["row", "square", "rect", "brick", "hex", "tri"];
 
 const SQRT3 = Math.sqrt(3);
 // the tolerance, as a fraction of a cell, within which lattice cells are taken to fit exactly
@@ -108,55 +150,91 @@ const MAX_CELLS = 20000;
 // counts stop with a clear error instead of running out of memory. Nodes drawn for a lattice cell that is left out (outside
 // the region) or written as a <use> of an identical cell are not counted; every node visited counts against MAX_VISITS,
 // which bounds the time a drawing takes
-const MAX_NODES = 250000, MAX_VISITS = 10 * MAX_NODES;
-const MAX_SYMMETRY = 360, MAX_RAYS = 3600;
+const MAX_NODES = 250000,
+  MAX_VISITS = 10 * MAX_NODES;
+const MAX_SYMMETRY = 360,
+  MAX_RAYS = 3600;
 /** the deepest recursion subdivide and ref may ask for */
 export const MAX_DEPTH = 64;
 // the deepest that subdivide's levels and refs may nest in total, so nested recursion ends with an error, not a stack overflow
 const MAX_NEST = 256;
 const nestedTo = (n) => {
-  if (n > MAX_NEST) throw new Error(`this drawing would nest subdivide and ref more than ${MAX_NEST} levels deep`);
+  if (n > MAX_NEST)
+    throw new Error(
+      `this drawing would nest subdivide and ref more than ${MAX_NEST} levels deep`,
+    );
   return n;
 };
 const short = (c) => Math.min(c.w, c.h);
 const centreOf = (c) => c.c || [c.w / 2, c.h / 2];
 const sub = (cell, x, y, w, h) => ({ w, h, m: mul(cell.m, translate(x, y)) });
-const boxPath = (cell) => pathData(polygonPath([0, 0], [cell.w, 0], [cell.w, cell.h], [0, cell.h]), cell.m);
+const boxPath = (cell) =>
+  pathData(
+    polygonPath([0, 0], [cell.w, 0], [cell.w, cell.h], [0, cell.h]),
+    cell.m,
+  );
 const child = (ctx, suffix, idx) => {
-  const key = `${ctx.key}/${suffix}${idx.i ?? ''},${idx.j ?? ''},${idx.k ?? ''},${idx.p ?? ''}`;
-  return { ...ctx, idx, key, ckey: key, pkey: `${ctx.pkey}/${suffix}` };   // ckey: the cell, for shared()
+  const key = `${ctx.key}/${suffix}${idx.i ?? ""},${idx.j ?? ""},${idx.k ?? ""},${idx.p ?? ""}`;
+  return { ...ctx, idx, key, ckey: key, pkey: `${ctx.pkey}/${suffix}` }; // ckey: the cell, for shared()
 };
-const nested = (ctx, suffix) => ({ ...ctx, key: ctx.key + suffix, pkey: ctx.pkey + suffix });
+const nested = (ctx, suffix) => ({
+  ...ctx,
+  key: ctx.key + suffix,
+  pkey: ctx.pkey + suffix,
+});
 
 /** a cell enlarged by `px` page pixels on every side */
-const grow = (c, px) => { const g = px / scaleOf(c.m); return { ...c, w: c.w + 2 * g, h: c.h + 2 * g, m: mul(c.m, translate(-g, -g)) }; };
+const grow = (c, px) => {
+  const g = px / scaleOf(c.m);
+  return {
+    ...c,
+    w: c.w + 2 * g,
+    h: c.h + 2 * g,
+    m: mul(c.m, translate(-g, -g)),
+  };
+};
 
 /** a cell for a rectangle on the page */
 export const region = (x, y, w, h) => ({ w, h, m: translate(x, y) });
 
-const CAPS = new Set(['butt', 'round', 'square']);
-const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+const CAPS = new Set(["butt", "round", "square"]);
+const isNum = (x) => typeof x === "number" && Number.isFinite(x);
 /** a resolved number option, or an error naming the node and option */
 const checkNumber = (kind, name, x, min) => {
-  if (!isNum(x) || (min !== undefined && x < min)) throw new Error(`${kind}'s ${name} must be a number${min === undefined ? '' : ` of ${min} or more`}, not ${JSON.stringify(x)}`);
+  if (!isNum(x) || (min !== undefined && x < min))
+    throw new Error(
+      `${kind}'s ${name} must be a number${min === undefined ? "" : ` of ${min} or more`}, not ${JSON.stringify(x)}`,
+    );
   return x;
 };
 /** one coordinate of a node's `at` point, resolved and checked */
-const atOf = (node, at, i, ctx) => checkNumber(node.type, `at[${i}]`, resolve(at[i], ctx, i ? 'y' : 'x'));
+const atOf = (node, at, i, ctx) =>
+  checkNumber(node.type, `at[${i}]`, resolve(at[i], ctx, i ? "y" : "x"));
 
 /* ── lattices: yield cells covering the region, rows top to bottom, then along each row ── */
 function* latticeCells(node, kind, cell, ctx) {
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
-  if (!(cell.w > 0 && cell.h > 0)) return;   // an empty cell holds no cells, so no loop below can run without end
-  if (kind === 'row') {
-    const alongX = cell.w >= cell.h, along = alongX ? cell.w : cell.h, cross = alongX ? cell.h : cell.w;
-    const ov = node.overlap ? .5 : 0;
+  if (!(cell.w > 0 && cell.h > 0)) return; // an empty cell holds no cells, so no loop below can run without end
+  if (kind === "row") {
+    const alongX = cell.w >= cell.h,
+      along = alongX ? cell.w : cell.h,
+      cross = alongX ? cell.h : cell.w;
+    const ov = node.overlap ? 0.5 : 0;
     let pos = 0;
-    for (let i = 0; pos < along - EPS * along; i++) {   // a cell that would start within rounding error of the end is not drawn
-      if (i >= MAX_CELLS) throw new Error(`a row would draw more than ${MAX_CELLS} cells`);
-      const size = (node.of === 'along' ? along : cross) * resolve(node.size ?? 1, child(ctx, 'g', { i }), 'size');
-      if (!(size > 0)) throw new Error('a row cell must have a size above 0');
-      yield { cell: alongX ? sub(cell, pos, 0, size + ov, cross) : sub(cell, 0, pos, cross, size + ov), idx: { i } };
+    for (let i = 0; pos < along - EPS * along; i++) {
+      // a cell that would start within rounding error of the end is not drawn
+      if (i >= MAX_CELLS)
+        throw new Error(`a row would draw more than ${MAX_CELLS} cells`);
+      const size =
+        (node.of === "along" ? along : cross) *
+        resolve(node.size ?? 1, child(ctx, "g", { i }), "size");
+      if (!(size > 0)) throw new Error("a row cell must have a size above 0");
+      yield {
+        cell: alongX
+          ? sub(cell, pos, 0, size + ov, cross)
+          : sub(cell, 0, pos, cross, size + ov),
+        idx: { i },
+      };
       pos += size;
     }
     return;
@@ -167,259 +245,568 @@ function* latticeCells(node, kind, cell, ctx) {
   // in a strip, the outermost lattice puts one cell across the strip's thickness: the largest motif that fits whole
   // `cell` fixes the cell's width in page pixels, so the same pattern has the same scale in regions of any size
   const sh = short(cell);
-  const px = node.cell !== undefined ? v('cell') : undefined;
-  if (px !== undefined && !(px > 0)) throw new Error('a lattice needs "cell" above 0');
-  const across = ctx.strip && !ctx.inLattice ? 1 : px !== undefined ? sh * scaleOf(cell.m) / px : v('across', 2);
-  const bleed = node.bleed ?? 0, W = cell.w, H = cell.h, X = ctx.inLattice ? 0 : 1;
+  const px = node.cell !== undefined ? v("cell") : undefined;
+  if (px !== undefined && !(px > 0))
+    throw new Error('a lattice needs "cell" above 0');
+  const across =
+    ctx.strip && !ctx.inLattice
+      ? 1
+      : px !== undefined
+        ? (sh * scaleOf(cell.m)) / px
+        : v("across", 2);
+  const bleed = node.bleed ?? 0,
+    W = cell.w,
+    H = cell.h,
+    X = ctx.inLattice ? 0 : 1;
   if (!(across > 0)) throw new Error('a lattice needs "across" above 0');
-  const guard = (cw, ch) => { if ((W / cw + 4) * (H / ch + 4 + 2 * bleed) > MAX_CELLS) throw new Error(`a lattice would draw more than ${MAX_CELLS} cells`); };
+  const guard = (cw, ch) => {
+    if ((W / cw + 4) * (H / ch + 4 + 2 * bleed) > MAX_CELLS)
+      throw new Error(`a lattice would draw more than ${MAX_CELLS} cells`);
+  };
   // half the space a whole number of cells leaves; exactly 0 when the cells fit to within rounding error
-  const leftover = (len, pitch) => { const r = len - Math.floor(len / pitch + EPS) * pitch; return r < EPS * pitch ? 0 : r / 2; };
+  const leftover = (len, pitch) => {
+    const r = len - Math.floor(len / pitch + EPS) * pitch;
+    return r < EPS * pitch ? 0 : r / 2;
+  };
   // loop bounds take the same tolerance, so a cell that would start within rounding error of an edge is not drawn
   const first = (x) => Math.floor(x + EPS);
-  if (kind === 'square' || kind === 'rect' || kind === 'brick') {
-    const aspect = kind === 'square' ? 1 : v('aspect', 1), off = kind === 'brick' ? .5 : checkNumber('repeat', 'offset', v('offset', 0));
-    if (!(isNum(aspect) && aspect > 0)) throw new Error('a lattice needs "aspect" above 0');
-    const cw = sh / across, ch = cw * aspect;
+  if (kind === "square" || kind === "rect" || kind === "brick") {
+    const aspect = kind === "square" ? 1 : v("aspect", 1),
+      off =
+        kind === "brick"
+          ? 0.5
+          : checkNumber("repeat", "offset", v("offset", 0));
+    if (!(isNum(aspect) && aspect > 0))
+      throw new Error('a lattice needs "aspect" above 0');
+    const cw = sh / across,
+      ch = cw * aspect;
     guard(cw, ch);
-    const ox = leftover(W, cw), oy = leftover(H, ch);
-    for (let j = first(-oy / ch) - X - bleed; oy + j * ch < H + (X + bleed - EPS) * ch; j++) {
+    const ox = leftover(W, cw),
+      oy = leftover(H, ch);
+    for (
+      let j = first(-oy / ch) - X - bleed;
+      oy + j * ch < H + (X + bleed - EPS) * ch;
+      j++
+    ) {
       const o = ((((off * j) % 1) + 1) % 1) * cw;
-      for (let i = first((-ox - o) / cw) - X; ox + o + i * cw < W + (X - EPS) * cw; i++) yield { cell: sub(cell, ox + o + i * cw, oy + j * ch, cw, ch), idx: { i, j } };
+      for (
+        let i = first((-ox - o) / cw) - X;
+        ox + o + i * cw < W + (X - EPS) * cw;
+        i++
+      )
+        yield {
+          cell: sub(cell, ox + o + i * cw, oy + j * ch, cw, ch),
+          idx: { i, j },
+        };
     }
-  } else if (kind === 'hex') {          // pointy-top hexagons, `across` of them over the shorter side, one centred in the region
-    const w = sh / across, s = w / SQRT3, h = 2 * s;
+  } else if (kind === "hex") {
+    // pointy-top hexagons, `across` of them over the shorter side, one centred in the region
+    const w = sh / across,
+      s = w / SQRT3,
+      h = 2 * s;
     guard(w, 1.5 * s);
-    for (let j = first((-H / 2 - s) / (1.5 * s)) - X - bleed; H / 2 + j * 1.5 * s - s < H + (X + bleed - EPS) * 1.5 * s; j++) {
-      const o = (j & 1) ? w / 2 : 0;
-      for (let i = first((-W / 2 - w) / w) - X; W / 2 + o + i * w - w / 2 < W + (X - EPS) * w; i++) {
-        yield { cell: sub(cell, W / 2 + o + i * w - w / 2, H / 2 + j * 1.5 * s - s, w, h), idx: { i, j } };
+    for (
+      let j = first((-H / 2 - s) / (1.5 * s)) - X - bleed;
+      H / 2 + j * 1.5 * s - s < H + (X + bleed - EPS) * 1.5 * s;
+      j++
+    ) {
+      const o = j & 1 ? w / 2 : 0;
+      for (
+        let i = first((-W / 2 - w) / w) - X;
+        W / 2 + o + i * w - w / 2 < W + (X - EPS) * w;
+        i++
+      ) {
+        yield {
+          cell: sub(
+            cell,
+            W / 2 + o + i * w - w / 2,
+            H / 2 + j * 1.5 * s - s,
+            w,
+            h,
+          ),
+          idx: { i, j },
+        };
       }
     }
-  } else if (kind === 'tri') {          // equilateral triangles, alternately point up (p = 0) and point down (p = 1), one centred across the region
-    const s = sh / across, h = s * SQRT3 / 2, x0 = W / 2 - s / 2, oy = leftover(H, h);
+  } else if (kind === "tri") {
+    // equilateral triangles, alternately point up (p = 0) and point down (p = 1), one centred across the region
+    const s = sh / across,
+      h = (s * SQRT3) / 2,
+      x0 = W / 2 - s / 2,
+      oy = leftover(H, h);
     guard(s / 2, h);
-    for (let j = first(-oy / h) - X - bleed; oy + j * h < H + (X + bleed - EPS) * h; j++) for (let i = first((-x0 - s) / (s / 2)) - 1 - X; x0 + i * s / 2 < W + (X - EPS) * s; i++) {
-      const up = ((((i + j) % 2) + 2) % 2) === 0, x = x0 + i * s / 2, y = oy + j * h;
-      const m = up ? mul(cell.m, translate(x, y)) : mul(cell.m, mul(translate(x, y + h), scale(1, -1)));
-      yield { cell: { w: s, h, m, c: [s / 2, h * 2 / 3] }, idx: { i, j, p: up ? 0 : 1 } };
-    }
-  } else throw new Error(`"${kind}" is not a lattice; use one of ${LATTICES.join(', ')}`);
+    for (
+      let j = first(-oy / h) - X - bleed;
+      oy + j * h < H + (X + bleed - EPS) * h;
+      j++
+    )
+      for (
+        let i = first((-x0 - s) / (s / 2)) - 1 - X;
+        x0 + (i * s) / 2 < W + (X - EPS) * s;
+        i++
+      ) {
+        const up = (((i + j) % 2) + 2) % 2 === 0,
+          x = x0 + (i * s) / 2,
+          y = oy + j * h;
+        const m = up
+          ? mul(cell.m, translate(x, y))
+          : mul(cell.m, mul(translate(x, y + h), scale(1, -1)));
+        yield {
+          cell: { w: s, h, m, c: [s / 2, (h * 2) / 3] },
+          idx: { i, j, p: up ? 0 : 1 },
+        };
+      }
+  } else
+    throw new Error(
+      `"${kind}" is not a lattice; use one of ${LATTICES.join(", ")}`,
+    );
 }
 
 function parseSymmetry(sym) {
-  if (!sym || sym === 'none') return { N: 1, mirror: false };
+  if (!sym || sym === "none") return { N: 1, mirror: false };
   const m = /^([cd])(\d+)$/.exec(sym);
-  if (!m || +m[2] < 1) throw new Error(`"${sym}" is not a symmetry; use none, cN or dN`);
-  if (+m[2] > MAX_SYMMETRY) throw new Error(`symmetry "${sym}" has more than ${MAX_SYMMETRY} copies`);
-  return { N: +m[2], mirror: m[1] === 'd' };
+  if (!m || +m[2] < 1)
+    throw new Error(`"${sym}" is not a symmetry; use none, cN or dN`);
+  if (+m[2] > MAX_SYMMETRY)
+    throw new Error(`symmetry "${sym}" has more than ${MAX_SYMMETRY} copies`);
+  return { N: +m[2], mirror: m[1] === "d" };
 }
 
 /* ── visibility: the region being painted, in page space, so cells far outside it can be skipped ── */
 function bounds(c) {
-  const pts = [[0, 0], [c.w, 0], [0, c.h], [c.w, c.h]].map(([x, y]) => [c.m[0] * x + c.m[2] * y + c.m[4], c.m[1] * x + c.m[3] * y + c.m[5]]);
-  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const pts = [
+    [0, 0],
+    [c.w, 0],
+    [0, c.h],
+    [c.w, c.h],
+  ].map(([x, y]) => [
+    c.m[0] * x + c.m[2] * y + c.m[4],
+    c.m[1] * x + c.m[3] * y + c.m[5],
+  ]);
+  const xs = pts.map((p) => p[0]),
+    ys = pts.map((p) => p[1]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 /** could a cell's drawing reach the view? Shapes may overhang their cell by up to `reach` cell sizes. */
 function near(c, view, reach) {
   if (!view) return true;
-  const [x0, y0, x1, y1] = bounds(c), pad = reach * Math.max(x1 - x0, y1 - y0);
-  return x1 + pad > view[0] && x0 - pad < view[2] && y1 + pad > view[1] && y0 - pad < view[3];
+  const [x0, y0, x1, y1] = bounds(c),
+    pad = reach * Math.max(x1 - x0, y1 - y0);
+  return (
+    x1 + pad > view[0] &&
+    x0 - pad < view[2] &&
+    y1 + pad > view[1] &&
+    y0 - pad < view[3]
+  );
 }
-const shift = (view, dx, dy) => view && [view[0] + dx, view[1] + dy, view[2] + dx, view[3] + dy];
+const shift = (view, dx, dy) =>
+  view && [view[0] + dx, view[1] + dy, view[2] + dx, view[3] + dy];
 
 /** the extent of drawn SVG, read from its path data: generous for arcs (2r around the end point) and strokes */
 function drawnBounds(svg) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const grow = (x, y, pad) => { x0 = Math.min(x0, x - pad); y0 = Math.min(y0, y - pad); x1 = Math.max(x1, x + pad); y1 = Math.max(y1, y + pad); };
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  const grow = (x, y, pad) => {
+    x0 = Math.min(x0, x - pad);
+    y0 = Math.min(y0, y - pad);
+    x1 = Math.max(x1, x + pad);
+    y1 = Math.max(y1, y + pad);
+  };
   // each path's data, and its stroke width (half of which reaches beyond the path), read from the same tag
   for (const m of svg.matchAll(/<path d="([^"]+)"([^>]*)>/g)) {
     const pad = (Number(/stroke-width="([\d.]+)"/.exec(m[2])?.[1]) || 0) / 2;
     for (const c of m[1].matchAll(/([MLA])([^MLAZ]*)/g)) {
-      const n = c[2].trim().split(/[\s,]+/).map(Number);
-      if (c[1] === 'A') grow(n[5], n[6], 2 * n[0] + pad); else grow(n[0], n[1], pad);
+      const n = c[2]
+        .trim()
+        .split(/[\s,]+/)
+        .map(Number);
+      if (c[1] === "A") grow(n[5], n[6], 2 * n[0] + pad);
+      else grow(n[0], n[1], pad);
     }
   }
-  for (const m of svg.matchAll(/<use href="#[^"]+" x="(-?[\d.]+)" y="(-?[\d.]+)"/g)) grow(+m[1], +m[2], Infinity);   // nested reuse: keep
+  for (const m of svg.matchAll(
+    /<use href="#[^"]+" x="(-?[\d.]+)" y="(-?[\d.]+)"/g,
+  ))
+    grow(+m[1], +m[2], Infinity); // nested reuse: keep
   return [x0, y0, x1, y1];
 }
-const misses = (b, view) => view && (b[2] < view[0] || b[0] > view[2] || b[3] < view[1] || b[1] > view[3]);
+const misses = (b, view) =>
+  view &&
+  (b[2] < view[0] || b[0] > view[2] || b[3] < view[1] || b[1] > view[3]);
 
 /* ── drawing ── */
 function colourOf(node, name, ctx) {
   const slot = resolve(node[name], ctx, name);
   if (slot == null || slot === false) return null;
   const hex = own(ctx.colours, slot);
-  if (!hex) throw new Error(`"${slot}" is not a colour slot here; slots are ${Object.keys(ctx.colours).join(', ')}`);
+  if (!hex)
+    throw new Error(
+      `"${slot}" is not a colour slot here; slots are ${Object.keys(ctx.colours).join(", ")}`,
+    );
   return hex;
 }
 
 function draw(node, cell, ctx) {
-  if (!node || typeof node !== 'object') throw new Error('a pattern node must be an object');
-  if (++ctx.budget.n > MAX_NODES) throw new Error(`this drawing would write more than ${MAX_NODES} pattern nodes; reduce recursion depth, nesting or counts`);
+  if (!node || typeof node !== "object")
+    throw new Error("a pattern node must be an object");
+  if (++ctx.budget.n > MAX_NODES)
+    throw new Error(
+      `this drawing would write more than ${MAX_NODES} pattern nodes; reduce recursion depth, nesting or counts`,
+    );
   ctx.budget.all = (ctx.budget.all ?? 0) + 1;
-  if (ctx.budget.all > MAX_VISITS) throw new Error(`this drawing would visit more than ${MAX_VISITS} pattern nodes; reduce recursion depth, nesting or counts`);
-  if (node.when !== undefined && !resolve(node.when, ctx, 'when')) return '';
+  if (ctx.budget.all > MAX_VISITS)
+    throw new Error(
+      `this drawing would visit more than ${MAX_VISITS} pattern nodes; reduce recursion depth, nesting or counts`,
+    );
+  if (node.when !== undefined && !resolve(node.when, ctx, "when")) return "";
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
   // a number option, checked once resolved: a value from a param can be anything
-  const num = (name, dflt, min) => checkNumber(node.type, name, v(name, dflt), min);
+  const num = (name, dflt, min) =>
+    checkNumber(node.type, name, v(name, dflt), min);
   switch (node.type) {
-    case 'ground': {
-      const c = colourOf(node, 'colour', ctx);
+    case "ground": {
+      const c = colourOf(node, "colour", ctx);
       // inside subdivide, blocks of one colour meet edge to edge: the same hairline as shapes closes the seam
-      return c ? `<path d="${boxPath(cell)}" fill="${c}"${ctx.seams ? ` stroke="${c}" stroke-width=".5"` : ''}/>` : '';
+      return c
+        ? `<path d="${boxPath(cell)}" fill="${c}"${ctx.seams ? ` stroke="${c}" stroke-width=".5"` : ""}/>`
+        : "";
     }
     // a layer's randomness is keyed by its position, or by its own `key` if it has one, so layers can be added without repainting others
-    case 'layers': return node.children.map((k, n) => draw(k, cell, nested(ctx, `.${k && k.key !== undefined ? k.key : n}`))).join('');
-    case 'shape': case 'line': {
-      const c = colourOf(node, 'colour', ctx);
-      if (!c) return '';
-      const [c0, c1] = centreOf(cell), at = node.at;
-      const cx = at ? atOf(node, at, 0, ctx) * cell.w : c0, cy = at ? atOf(node, at, 1, ctx) * cell.h : c1;
-      const size = num('size', 1), mir = v('mirror'), rot = rotate(num('rotate', 0));
-      let sx = size * short(cell), sy = sx;
-      if (node.stretch) { sx = size * cell.w; sy = size * cell.h; }
-      if (node.type === 'line') {
-        const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sx : sx))));
+    case "layers":
+      return node.children
+        .map((k, n) =>
+          draw(
+            k,
+            cell,
+            nested(ctx, `.${k && k.key !== undefined ? k.key : n}`),
+          ),
+        )
+        .join("");
+    case "shape":
+    case "line": {
+      const c = colourOf(node, "colour", ctx);
+      if (!c) return "";
+      const [c0, c1] = centreOf(cell),
+        at = node.at;
+      const cx = at ? atOf(node, at, 0, ctx) * cell.w : c0,
+        cy = at ? atOf(node, at, 1, ctx) * cell.h : c1;
+      const size = num("size", 1),
+        mir = v("mirror"),
+        rot = rotate(num("rotate", 0));
+      let sx = size * short(cell),
+        sy = sx;
+      if (node.stretch) {
+        sx = size * cell.w;
+        sy = size * cell.h;
+      }
+      if (node.type === "line") {
+        const m = mul(
+          cell.m,
+          mul(
+            translate(cx, cy),
+            mul(rot, scale(mir === "x" ? -sx : sx, mir === "y" ? -sx : sx)),
+          ),
+        );
         // never thinner than a pixel, so a fine line pattern in a small region still shows
         // dash: [on, off, …] in the same units as width; dashOffset shifts the pattern along the line
-        const dash = v('dash');
-        if (dash != null && dash !== false && !(Array.isArray(dash) && dash.every((d) => isNum(d) && d >= 0))) throw new Error(`line's dash must be a list of numbers of 0 or more, or null or false for none, not ${JSON.stringify(dash)}`);
+        const dash = v("dash");
+        if (
+          dash != null &&
+          dash !== false &&
+          !(Array.isArray(dash) && dash.every((d) => isNum(d) && d >= 0))
+        )
+          throw new Error(
+            `line's dash must be a list of numbers of 0 or more, or null or false for none, not ${JSON.stringify(dash)}`,
+          );
         const dashes = dash?.length
-          ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(' ')}"${node.dashOffset ? ` stroke-dashoffset="${round(num('dashOffset') * scaleOf(m))}"` : ''}` : '';
-        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num('width', .06) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : 'butt'}" stroke-linejoin="miter"${dashes}/>`;
+          ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(" ")}"${node.dashOffset ? ` stroke-dashoffset="${round(num("dashOffset") * scaleOf(m))}"` : ""}`
+          : "";
+        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num("width", 0.06) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : "butt"}" stroke-linejoin="miter"${dashes}/>`;
       }
-      const kind = v('kind'), cmds = shapeCommands(kind, ctx.shapes);
-      if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy);   // circles stay round and stars stay regular, even when stretched
-      const m = mul(cell.m, mul(translate(cx, cy), mul(rot, scale(mir === 'x' ? -sx : sx, mir === 'y' ? -sy : sy))));
-      const sw = node.strokeWidth === undefined ? undefined : num('strokeWidth');
-      if (sw !== undefined && sw <= 0) return '';   // an outline with no width draws nothing
-      const sc = sw && node.stroke !== undefined ? colourOf(node, 'stroke', ctx) : c;
+      const kind = v("kind"),
+        cmds = shapeCommands(kind, ctx.shapes);
+      if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy); // circles stay round and stars stay regular, even when stretched
+      const m = mul(
+        cell.m,
+        mul(
+          translate(cx, cy),
+          mul(rot, scale(mir === "x" ? -sx : sx, mir === "y" ? -sy : sy)),
+        ),
+      );
+      const sw =
+        node.strokeWidth === undefined ? undefined : num("strokeWidth");
+      if (sw !== undefined && sw <= 0) return ""; // an outline with no width draws nothing
+      const sc =
+        sw && node.stroke !== undefined ? colourOf(node, "stroke", ctx) : c;
       return sw
         ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${sc}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`
-        // a hairline of the fill colour closes the antialiasing seams where shapes in neighbouring cells meet
-        : `<path d="${pathData(cmds, m)}" fill="${c}" stroke="${c}" stroke-width=".5"/>`;
+        : // a hairline of the fill colour closes the antialiasing seams where shapes in neighbouring cells meet
+          `<path d="${pathData(cmds, m)}" fill="${c}" stroke="${c}" stroke-width=".5"/>`;
     }
-    case 'repeat': {
-      let lattice = resolve(node.lattice, ctx, 'lattice') || 'square', symmetry = node.symmetry;
+    case "repeat": {
+      let lattice = resolve(node.lattice, ctx, "lattice") || "square",
+        symmetry = node.symmetry;
       if (node.group) {
-        if (!WALLPAPER[node.group]) throw new Error(`"${node.group}" is not a wallpaper group here; use one of ${Object.keys(WALLPAPER).join(', ')}`);
+        if (!WALLPAPER[node.group])
+          throw new Error(
+            `"${node.group}" is not a wallpaper group here; use one of ${Object.keys(WALLPAPER).join(", ")}`,
+          );
         [lattice, symmetry] = WALLPAPER[node.group];
       }
-      const { N, mirror } = parseSymmetry(resolve(symmetry, ctx, 'symmetry'));
+      const { N, mirror } = parseSymmetry(resolve(symmetry, ctx, "symmetry"));
       const drawCell = (c, kc, idx) => {
         if (N === 1 && !mirror) return draw(node.child, c, kc);
         const [cx, cy] = centreOf(c);
-        let out = '';
-        for (let r = 0; r < N; r++) for (const flip of mirror ? [1, -1] : [1]) {
-          const m = mul(c.m, mul(translate(cx, cy), mul(rotate(360 / N * r), mul(scale(1, flip), translate(-cx, -cy)))));
-          out += draw(node.child, { ...c, m }, { ...kc, idx: { ...idx, k: r } });   // copies share the cell's randomness, so a symmetric cell stays symmetric
-        }
+        let out = "";
+        for (let r = 0; r < N; r++)
+          for (const flip of mirror ? [1, -1] : [1]) {
+            const m = mul(
+              c.m,
+              mul(
+                translate(cx, cy),
+                mul(
+                  rotate((360 / N) * r),
+                  mul(scale(1, flip), translate(-cx, -cy)),
+                ),
+              ),
+            );
+            out += draw(
+              node.child,
+              { ...c, m },
+              { ...kc, idx: { ...idx, k: r } },
+            ); // copies share the cell's randomness, so a symmetric cell stays symmetric
+          }
         return out;
       };
       // The outermost repeat writes each distinct cell once: a cell is drawn at the origin, the first copy of a drawing gets an id,
       // and later identical cells become a <use> offset from it. Inner repeats draw in place.
-      const reuse = ctx.reuse, inner = { ...ctx, reuse: null, inLattice: true };
-      let s = '';
+      const reuse = ctx.reuse,
+        inner = { ...ctx, reuse: null, inLattice: true };
+      let s = "";
       const reach = 1 + (node.bleed ?? 0);
       for (const { cell: c, idx } of latticeCells(node, lattice, cell, ctx)) {
-        if (!near(c, ctx.view, reach)) continue;   // a cell too far outside the region to show; nested lattices and recursion stop there
-        const kc = child(inner, 'g', idx);
+        if (!near(c, ctx.view, reach)) continue; // a cell too far outside the region to show; nested lattices and recursion stop there
+        const kc = child(inner, "g", idx);
         // the nodes of a drawing that is left out, or written as a <use>, are not counted against MAX_NODES
-        const before = ctx.budget.n, uncount = () => { ctx.budget.n = before; };
+        const before = ctx.budget.n,
+          uncount = () => {
+            ctx.budget.n = before;
+          };
         // clip: true keeps each cell's drawing inside its own box (used when a strip tiles a pattern that doesn't repeat)
         // the clip box is a quarter pixel larger all round, so neighbouring cells overlap and leave no antialiased seam
-        const clipped = (out, box, cid) => (node.clip ? `<clipPath id="${cid}"><path d="${boxPath(grow(box, .25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>` : out);
+        const clipped = (out, box, cid) =>
+          node.clip
+            ? `<clipPath id="${cid}"><path d="${boxPath(grow(box, 0.25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>`
+            : out;
         const fresh = () => `${ctx.ids.prefix}-k${(ctx.ids.n++).toString(36)}`;
         if (!reuse) {
           const out = drawCell(c, kc, idx);
-          if (!ctx.inLattice && misses(drawnBounds(out), ctx.view)) { uncount(); continue; }   // drawn, but wholly outside the region
+          if (!ctx.inLattice && misses(drawnBounds(out), ctx.view)) {
+            uncount();
+            continue;
+          } // drawn, but wholly outside the region
           s += clipped(out, c, node.clip && fresh());
           continue;
         }
-        const [e, f] = [round(c.m[4]), round(c.m[5])], local = { ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] };
-        const body = drawCell(local, { ...kc, view: shift(kc.view, -e, -f) }, idx);
-        if (misses(drawnBounds(body), shift(ctx.view, -e, -f))) { uncount(); continue; }   // drawn, but wholly outside the region
-        if (body.length < 64) { uncount(); s += clipped(drawCell(c, kc, idx), c, node.clip && fresh()); continue; }   // shorter than a <use> would save
+        const [e, f] = [round(c.m[4]), round(c.m[5])],
+          local = { ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] };
+        const body = drawCell(
+          local,
+          { ...kc, view: shift(kc.view, -e, -f) },
+          idx,
+        );
+        if (misses(drawnBounds(body), shift(ctx.view, -e, -f))) {
+          uncount();
+          continue;
+        } // drawn, but wholly outside the region
+        if (body.length < 64) {
+          uncount();
+          s += clipped(drawCell(c, kc, idx), c, node.clip && fresh());
+          continue;
+        } // shorter than a <use> would save
         const seen = reuse.seen.get(body);
-        if (seen) { uncount(); s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`; continue; }
+        if (seen) {
+          uncount();
+          s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`;
+          continue;
+        }
         const id = `${reuse.prefix}-${(reuse.n++).toString(36)}`;
         reuse.seen.set(body, { id, e, f });
         s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(body, local, `${id}c`)}</g>`;
       }
       return s;
     }
-    case 'concentric': {
-      const [c0, c1] = centreOf(cell), at = node.at;
-      const cx = at ? atOf(node, at, 0, ctx) * cell.w : c0, cy = at ? atOf(node, at, 1, ctx) * cell.h : c1;
-      if (node.from === undefined) throw new Error('concentric needs "from": a radius, or "cover"');
-      let r = node.from === 'cover'
-        ? Math.max(Math.hypot(cx, cy), Math.hypot(cell.w - cx, cy), Math.hypot(cx, cell.h - cy), Math.hypot(cell.w - cx, cell.h - cy))
-        : num('from') * short(cell);
-      const count = num('count', 200), floor = short(cell) * .02;
-      if (node.ratio === undefined && node.step === undefined) throw new Error('concentric needs a step or a ratio');
-      let s = '';
+    case "concentric": {
+      const [c0, c1] = centreOf(cell),
+        at = node.at;
+      const cx = at ? atOf(node, at, 0, ctx) * cell.w : c0,
+        cy = at ? atOf(node, at, 1, ctx) * cell.h : c1;
+      if (node.from === undefined)
+        throw new Error('concentric needs "from": a radius, or "cover"');
+      let r =
+        node.from === "cover"
+          ? Math.max(
+              Math.hypot(cx, cy),
+              Math.hypot(cell.w - cx, cy),
+              Math.hypot(cx, cell.h - cy),
+              Math.hypot(cell.w - cx, cell.h - cy),
+            )
+          : num("from") * short(cell);
+      const count = num("count", 200),
+        floor = short(cell) * 0.02;
+      if (node.ratio === undefined && node.step === undefined)
+        throw new Error("concentric needs a step or a ratio");
+      let s = "";
       for (let k = 0; r > floor && k < count; k++) {
-        const kc = child(ctx, 'c', { i: k, k });
+        const kc = child(ctx, "c", { i: k, k });
         s += draw(node.child, sub(cell, cx - r, cy - r, 2 * r, 2 * r), kc);
-        const next = node.ratio !== undefined ? r * checkNumber('concentric', 'ratio', resolve(node.ratio, kc, 'ratio')) : r - checkNumber('concentric', 'step', resolve(node.step, kc, 'step')) * short(cell);
-        if (!(next < r)) throw new Error('concentric copies must get smaller');
+        const next =
+          node.ratio !== undefined
+            ? r *
+              checkNumber(
+                "concentric",
+                "ratio",
+                resolve(node.ratio, kc, "ratio"),
+              )
+            : r -
+              checkNumber(
+                "concentric",
+                "step",
+                resolve(node.step, kc, "step"),
+              ) *
+                short(cell);
+        if (!(next < r)) throw new Error("concentric copies must get smaller");
         r = next;
       }
       return s;
     }
-    case 'rays': {
-      const at = node.at || [.5, .5], cx = atOf(node, at, 0, ctx) * cell.w, cy = atOf(node, at, 1, ctx) * cell.h;
-      const n = v('count'), R = Math.hypot(cell.w, cell.h) * 2, a0 = num('from', 0);
-      if (!(n >= 1 && n <= MAX_RAYS)) throw new Error(`rays needs a count from 1 to ${MAX_RAYS}`);
-      let s = '';
+    case "rays": {
+      const at = node.at || [0.5, 0.5],
+        cx = atOf(node, at, 0, ctx) * cell.w,
+        cy = atOf(node, at, 1, ctx) * cell.h;
+      const n = v("count"),
+        R = Math.hypot(cell.w, cell.h) * 2,
+        a0 = num("from", 0);
+      if (!(n >= 1 && n <= MAX_RAYS))
+        throw new Error(`rays needs a count from 1 to ${MAX_RAYS}`);
+      let s = "";
       for (let k = 0; k < n; k++) {
-        const c = colourOf(node, 'colour', child(ctx, 'y', { i: k, k }));
+        const c = colourOf(node, "colour", child(ctx, "y", { i: k, k }));
         if (!c) continue;
-        const a = (a0 + 360 / n * k) * Math.PI / 180, b = (a0 + 360 / n * (k + 1)) * Math.PI / 180;
+        const a = ((a0 + (360 / n) * k) * Math.PI) / 180,
+          b = ((a0 + (360 / n) * (k + 1)) * Math.PI) / 180;
         s += `<path d="${pathData(polygonPath([cx, cy], [cx + R * Math.cos(a), cy + R * Math.sin(a)], [cx + R * Math.cos(b), cy + R * Math.sin(b)]), cell.m)}" fill="${c}"/>`;
       }
       return s;
     }
-    case 'turn': {
+    case "turn": {
       const D = Math.hypot(cell.w, cell.h);
-      const m = mul(cell.m, mul(translate(cell.w / 2, cell.h / 2), mul(rotate(num('angle')), translate(-D / 2, -D / 2))));
-      return draw(node.child, { w: D, h: D, m }, nested(ctx, '~'));
+      const m = mul(
+        cell.m,
+        mul(
+          translate(cell.w / 2, cell.h / 2),
+          mul(rotate(num("angle")), translate(-D / 2, -D / 2)),
+        ),
+      );
+      return draw(node.child, { w: D, h: D, m }, nested(ctx, "~"));
     }
-    case 'skew': {
-      const t = Math.tan(num('angle') * Math.PI / 180);
-      const base = cell.w >= cell.h ? cell : { w: cell.h, h: cell.w, m: mul(cell.m, [0, 1, 1, 0, 0, 0]) };
-      const m = mul(base.m, mul(translate(t > 0 ? -base.h * t : 0, 0), shear(t)));
-      return draw(node.child, { w: base.w + base.h * Math.abs(t), h: base.h, m }, nested(ctx, '/'));
+    case "skew": {
+      const t = Math.tan((num("angle") * Math.PI) / 180);
+      const base =
+        cell.w >= cell.h
+          ? cell
+          : { w: cell.h, h: cell.w, m: mul(cell.m, [0, 1, 1, 0, 0, 0]) };
+      const m = mul(
+        base.m,
+        mul(translate(t > 0 ? -base.h * t : 0, 0), shear(t)),
+      );
+      return draw(
+        node.child,
+        { w: base.w + base.h * Math.abs(t), h: base.h, m },
+        nested(ctx, "/"),
+      );
     }
-    case 'subdivide': {
-      if (!(Number.isInteger(node.depth) && node.depth >= 1 && node.depth <= MAX_DEPTH)) throw new Error(`subdivide needs a depth from 1 to ${MAX_DEPTH}`);
-      const lw = node.rule ? node.rule * short(cell) : 0, ink = lw ? own(ctx.colours, node.ruleColour || 'ink') : '';
-      if (lw && !ink) throw new Error(`"${node.ruleColour || 'ink'}" is not a colour slot here`);
-      const bar = (c, x, y, w, h) => (lw ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>` : '');
+    case "subdivide": {
+      if (
+        !(
+          Number.isInteger(node.depth) &&
+          node.depth >= 1 &&
+          node.depth <= MAX_DEPTH
+        )
+      )
+        throw new Error(`subdivide needs a depth from 1 to ${MAX_DEPTH}`);
+      const lw = node.rule ? node.rule * short(cell) : 0,
+        ink = lw ? own(ctx.colours, node.ruleColour || "ink") : "";
+      if (lw && !ink)
+        throw new Error(
+          `"${node.ruleColour || "ink"}" is not a colour slot here`,
+        );
+      const bar = (c, x, y, w, h) =>
+        lw
+          ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>`
+          : "";
       let leaf = 0;
       const go = (c, d, path) => {
-        const cc = { ...ctx, key: ctx.key + path, idx: { d }, seams: true, nest: nestedTo((ctx.nest || 0) + d) };
+        const cc = {
+          ...ctx,
+          key: ctx.key + path,
+          idx: { d },
+          seams: true,
+          nest: nestedTo((ctx.nest || 0) + d),
+        };
         const tiny = short(c) * scaleOf(c.m) < ctx.minCell * 2;
         // each block is numbered `i` in drawing order, so `cycle` gives neighbouring blocks different values
-        if (d >= node.depth || tiny || (d >= (node.min ?? 1) && resolve(node.stop, cc, 'stop'))) return draw(node.child, c, { ...cc, idx: { d, i: leaf++ } });
-        const r = checkNumber('subdivide', 'ratio', resolve(node.ratio ?? .5, cc, 'ratio'));
+        if (
+          d >= node.depth ||
+          tiny ||
+          (d >= (node.min ?? 1) && resolve(node.stop, cc, "stop"))
+        )
+          return draw(node.child, c, { ...cc, idx: { d, i: leaf++ } });
+        const r = checkNumber(
+          "subdivide",
+          "ratio",
+          resolve(node.ratio ?? 0.5, cc, "ratio"),
+        );
         return c.w >= c.h
-          ? go(sub(c, 0, 0, c.w * r, c.h), d + 1, `${path}a`) + go(sub(c, c.w * r, 0, c.w * (1 - r), c.h), d + 1, `${path}b`) + bar(c, c.w * r - lw / 2, 0, lw, c.h)
-          : go(sub(c, 0, 0, c.w, c.h * r), d + 1, `${path}a`) + go(sub(c, 0, c.h * r, c.w, c.h * (1 - r)), d + 1, `${path}b`) + bar(c, 0, c.h * r - lw / 2, c.w, lw);
+          ? go(sub(c, 0, 0, c.w * r, c.h), d + 1, `${path}a`) +
+              go(sub(c, c.w * r, 0, c.w * (1 - r), c.h), d + 1, `${path}b`) +
+              bar(c, c.w * r - lw / 2, 0, lw, c.h)
+          : go(sub(c, 0, 0, c.w, c.h * r), d + 1, `${path}a`) +
+              go(sub(c, 0, c.h * r, c.w, c.h * (1 - r)), d + 1, `${path}b`) +
+              bar(c, 0, c.h * r - lw / 2, c.w, lw);
       };
-      return go(cell, 0, '|');
+      return go(cell, 0, "|");
     }
-    case 'strip': return draw(node.child, cell, { ...ctx, strip: true });
-    case 'ref': {
+    case "strip":
+      return draw(node.child, cell, { ...ctx, strip: true });
+    case "ref": {
       const target = own(ctx.patterns, node.name);
       if (!target) throw new Error(`"${node.name}" is not a pattern`);
       const depth = (ctx.depth || 0) + 1;
-      if (!(Number.isInteger(node.depth) && node.depth >= 1 && node.depth <= MAX_DEPTH)) throw new Error(`ref("${node.name}") needs a depth from 1 to ${MAX_DEPTH}`);
+      if (
+        !(
+          Number.isInteger(node.depth) &&
+          node.depth >= 1 &&
+          node.depth <= MAX_DEPTH
+        )
+      )
+        throw new Error(
+          `ref("${node.name}") needs a depth from 1 to ${MAX_DEPTH}`,
+        );
       // the size floor applies only to a pattern that can reach itself: other refs draw at any size
-      if (depth > node.depth || (recurses(ctx.patterns, node.name) && short(cell) * scaleOf(cell.m) < ctx.minCell * 2)) return node.else ? draw(node.else, cell, ctx) : '';
-      return draw(target, cell, { ...nested(ctx, '@'), depth, nest: nestedTo((ctx.nest || 0) + 1) });
+      if (
+        depth > node.depth ||
+        (recurses(ctx.patterns, node.name) &&
+          short(cell) * scaleOf(cell.m) < ctx.minCell * 2)
+      )
+        return node.else ? draw(node.else, cell, ctx) : "";
+      return draw(target, cell, {
+        ...nested(ctx, "@"),
+        depth,
+        nest: nestedTo((ctx.nest || 0) + 1),
+      });
     }
   }
   throw new Error(`"${node.type}" is not a kind of pattern node`);
@@ -427,10 +814,15 @@ function draw(node, cell, ctx) {
 
 // the names of the patterns a node refers to
 function refsIn(node, out = new Set()) {
-  if (Array.isArray(node)) node.forEach((k) => { refsIn(k, out); });
-  else if (node && typeof node === 'object') {
-    if (node.type === 'ref') out.add(node.name);
-    Object.values(node).forEach((k) => { refsIn(k, out); });
+  if (Array.isArray(node))
+    node.forEach((k) => {
+      refsIn(k, out);
+    });
+  else if (node && typeof node === "object") {
+    if (node.type === "ref") out.add(node.name);
+    Object.values(node).forEach((k) => {
+      refsIn(k, out);
+    });
   }
   return out;
 }
@@ -438,14 +830,25 @@ function refsIn(node, out = new Set()) {
 const RECURSES = new WeakMap();
 function recurses(patterns, name) {
   let known = RECURSES.get(patterns);
-  if (!known) { known = new Map(); RECURSES.set(patterns, known); }
+  if (!known) {
+    known = new Map();
+    RECURSES.set(patterns, known);
+  }
   if (!known.has(name)) {
-    const seen = new Set(), todo = [name];
+    const seen = new Set(),
+      todo = [name];
     let found = false;
-    while (todo.length && !found) for (const r of refsIn(own(patterns, todo.pop()))) {
-      if (r === name) { found = true; break; }
-      if (!seen.has(r)) { seen.add(r); todo.push(r); }
-    }
+    while (todo.length && !found)
+      for (const r of refsIn(own(patterns, todo.pop()))) {
+        if (r === name) {
+          found = true;
+          break;
+        }
+        if (!seen.has(r)) {
+          seen.add(r);
+          todo.push(r);
+        }
+      }
     known.set(name, found);
   }
   return known.get(name);
@@ -453,15 +856,18 @@ function recurses(patterns, name) {
 
 /** the cells a lattice lays over a w×h region, as page-space boxes with their index (for tests and tools) */
 export function cellsOf(opts, w, h) {
-  const ctx = { params: {}, seed: '', key: '', pkey: '', idx: {} };
-  return [...latticeCells(opts, opts.lattice || 'square', { w, h, m: IDENTITY }, ctx)];
+  const ctx = { params: {}, seed: "", key: "", pkey: "", idx: {} };
+  return [
+    ...latticeCells(opts, opts.lattice || "square", { w, h, m: IDENTITY }, ctx),
+  ];
 }
 
 /** does a pattern repeat along its region by itself? If not, a long strip tiles it in square cells. */
 export function flows(node) {
-  if (!node || typeof node !== 'object') return false;
-  if (['repeat', 'skew', 'turn', 'subdivide', 'ref'].includes(node.type)) return true;
-  if (node.type === 'layers') return node.children.some(flows);
+  if (!node || typeof node !== "object") return false;
+  if (["repeat", "skew", "turn", "subdivide", "ref"].includes(node.type))
+    return true;
+  if (node.type === "layers") return node.children.some(flows);
   return false;
 }
 /**
@@ -470,8 +876,9 @@ export function flows(node) {
  */
 export const fit = (pattern, w, h) => {
   const aspect = Math.max(w, h) / Math.min(w, h);
-  if (!flows(pattern)) return aspect > 3 ? row({ size: 1, clip: true }, pattern) : pattern;   // each tile clipped to its square
-  return aspect > 5 ? { type: 'strip', child: pattern } : pattern;
+  if (!flows(pattern))
+    return aspect > 3 ? row({ size: 1, clip: true }, pattern) : pattern; // each tile clipped to its square
+  return aspect > 5 ? { type: "strip", child: pattern } : pattern;
 };
 
 /**
@@ -479,11 +886,33 @@ export const fit = (pattern, w, h) => {
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip }`
  */
 export function paint(pattern, cell, opts) {
-  const { colours, seed, id, params = {}, patterns = {}, shapes = {}, minCell = 1, clip } = opts;
-  if (!id) throw new Error('paint needs an id for its clip path');
-  if (!(cell.w > 0 && cell.h > 0)) return '';   // a region with no area draws nothing
-  const ctx = { colours, params, patterns, shapes, minCell, seed: String(seed), key: '', pkey: '', idx: {}, depth: 0, budget: opts.budget || { n: 0 },
-    reuse: opts.reuse === false ? null : { prefix: id, n: 0, seen: new Map() }, ids: { prefix: id, n: 0 } };
+  const {
+    colours,
+    seed,
+    id,
+    params = {},
+    patterns = {},
+    shapes = {},
+    minCell = 1,
+    clip,
+  } = opts;
+  if (!id) throw new Error("paint needs an id for its clip path");
+  if (!(cell.w > 0 && cell.h > 0)) return ""; // a region with no area draws nothing
+  const ctx = {
+    colours,
+    params,
+    patterns,
+    shapes,
+    minCell,
+    seed: String(seed),
+    key: "",
+    pkey: "",
+    idx: {},
+    depth: 0,
+    budget: opts.budget || { n: 0 },
+    reuse: opts.reuse === false ? null : { prefix: id, n: 0, seen: new Map() },
+    ids: { prefix: id, n: 0 },
+  };
   ctx.view = bounds({ m: IDENTITY, ...cell });
   const body = draw(pattern, { m: IDENTITY, ...cell }, ctx);
   return `<clipPath id="${id}"><path d="${clip || boxPath({ m: IDENTITY, ...cell })}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;

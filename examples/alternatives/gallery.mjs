@@ -1,20 +1,27 @@
 // Each generator's designs across all of its layouts, one row per design.
 // Used by examples/review.mjs.
-import { createGenerator } from '../../src/index.js';
-import { INDIGO, GEOMETRIC, SIZES } from './index.js';
+import { createGenerator } from "../../src/index.js";
+import { INDIGO, GEOMETRIC, SIZES } from "./index.js";
 
 /** one row per design, every layout the generator has */
 export function section() {
-const rows = [INDIGO, GEOMETRIC].map((config, g) => {
-  const gen = createGenerator(config);
-  const designs = gen.compose(Array.from({ length: 5 }, (_, i) => ({ seed: `${g}-item-${i}` })));
-  return designs.map((L, i) => {
-    const art = (name) => { const [w, h] = SIZES[name]; return `<div class="${name}">${gen.draw(L, name, w, h, { id: `g${g}l${i}${name}` }).svg.replace(/ width="\d+" height="\d+"/, '')}</div>`; };
-    return `<div class="alt-row">${art('poster')}${art('page-edge')}<div class="alt-col">${art('card-front')}${art('card-back')}</div><div class="alt-col">${art('badge')}<div class="alt-pair">${art('favicon')}${art('favicon').replace('class="favicon"', 'class="favicon small"')}</div></div>${art('tile')}<div class="alt-wide">${art('banner')}${art('divider')}</div></div>`;
-  }).join('');
-});
+  const rows = [INDIGO, GEOMETRIC].map((config, g) => {
+    const gen = createGenerator(config);
+    const designs = gen.compose(
+      Array.from({ length: 5 }, (_, i) => ({ seed: `${g}-item-${i}` })),
+    );
+    return designs
+      .map((L, i) => {
+        const art = (name) => {
+          const [w, h] = SIZES[name];
+          return `<div class="${name}">${gen.draw(L, name, w, h, { id: `g${g}l${i}${name}` }).svg.replace(/ width="\d+" height="\d+"/, "")}</div>`;
+        };
+        return `<div class="alt-row">${art("poster")}${art("page-edge")}<div class="alt-col">${art("card-front")}${art("card-back")}</div><div class="alt-col">${art("badge")}<div class="alt-pair">${art("favicon")}${art("favicon").replace('class="favicon"', 'class="favicon small"')}</div></div>${art("tile")}<div class="alt-wide">${art("banner")}${art("divider")}</div></div>`;
+      })
+      .join("");
+  });
 
-return rows.map((r) => `<div class="alt-gen">${r}</div>`).join('');
+  return rows.map((r) => `<div class="alt-gen">${r}</div>`).join("");
 }
 export const css = `.alt-gen { display: grid; gap: 16px; }
 .alt-gen svg { display: block; width: 100%; height: auto; }
