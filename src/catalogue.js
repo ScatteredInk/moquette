@@ -160,7 +160,6 @@ export const PATTERNS = deepFreeze({
       }),
     ),
   ),
-  // fish scales: circles a cell wide, each row drawn over the lower half of the row above
   scales: layers(
     ground("a"),
     repeat(
@@ -226,7 +225,6 @@ export const PATTERNS = deepFreeze({
       }),
     ),
   ),
-  // centred: the turn from copy to copy is what varies it (off-centre rings are `target`'s job)
   nested: layers(
     ground("b"),
     concentric(
@@ -234,7 +232,6 @@ export const PATTERNS = deepFreeze({
       shape($, { rotate: step(0, 15, "copy"), colour: ring4 }),
     ),
   ),
-  // one ring per lattice cell: the symmetric shapes and the centre circle travel together
   ring: layers(
     ground("c"),
     repeat(
@@ -254,8 +251,6 @@ export const PATTERNS = deepFreeze({
   ),
 
   /* geometric traditions */
-  // 8-point stars {8/2} with every tip on the cell's inscribed circle: the diagonal tips (90°) sit in the crosses' inner corners,
-  // so the crosses are simply the ground showing between the stars
   "star-and-cross": layers(
     ground("b"),
     repeat(
@@ -343,7 +338,6 @@ export const PATTERNS = deepFreeze({
     },
     ground(pick("b", "b", "b", "a", "c", "base")),
   ),
-  // one ground beneath, so the recursion's cells don't meet at fractional coordinates and show seams
   carpet: layers(
     ground("b"),
     repeat(
