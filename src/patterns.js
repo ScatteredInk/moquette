@@ -515,10 +515,11 @@ function draw(node, cell, ctx) {
         if (
           dash != null &&
           dash !== false &&
+          dash !== 0 &&
           !(Array.isArray(dash) && dash.every((d) => isNum(d) && d >= 0))
         )
           throw new Error(
-            `line's dash must be a list of numbers of 0 or more, or null or false for none, not ${JSON.stringify(dash)}`,
+            `line's dash must be a list of numbers of 0 or more, or null, false or 0 for none, not ${JSON.stringify(dash)}`,
           );
         const dashes = dash?.length
           ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(" ")}"${node.dashOffset ? ` stroke-dashoffset="${round(num("dashOffset") * scaleOf(m))}"` : ""}`

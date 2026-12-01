@@ -118,7 +118,7 @@ export type ShapeOptions = NodeOptions & ColourOption & {
 export type LineOptions = NodeOptions & ColourOption & {
     width?: Value<number>;
     cap?: "butt" | "round" | "square";
-    dash?: Value<number[]>;
+    dash?: Value<number[] | 0 | false | null>;
     dashOffset?: Value<number>;
     at?: Point;
     size?: Value<number>;
