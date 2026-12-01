@@ -11,6 +11,15 @@ moquette follows semantic versioning, with one addition for rendered output, whi
 
 The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output; a release that changes them says so here.
 
+## 0.1.1
+
+No change to rendered SVG or composed designs.
+
+- A line's `dash: 0` is read as no dash, like `null` and `false`. `''` and `true` are still refused.
+- An item's pinned `patterns`, `windows` or `layouts` of `false` or `[]` pins nothing, like `null`.
+- The patterns guide notes that the drawing limits bound the output's size, not drawing time.
+- The published types are generated with TypeScript 6, which writes optional properties as `x?: T | undefined`.
+
 ## 0.1.0
 
 First release.
