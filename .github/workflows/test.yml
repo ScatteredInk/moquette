@@ -98,7 +98,10 @@ jobs:
           mkdir consumer && cd consumer
           npm init -y > /dev/null
           npm install "$RUNNER_TEMP"/moquette-*.tgz
-          node --input-type=module -e "import { createGenerator } from 'moquette'; import { paint } from 'moquette/unstable'; if (typeof createGenerator !== 'function' || typeof paint !== 'function') process.exit(1);"
+          node --input-type=module -e "
+            import { createGenerator } from 'moquette';
+            import { paint } from 'moquette/unstable';
+            if (typeof createGenerator !== 'function' || typeof paint !== 'function') process.exit(1);"
           npx moquette --version
           npx moquette init
           npx moquette vocabulary moquette.json
