@@ -1,18 +1,30 @@
+# Version updates monthly: minor and patch updates grouped into one pull request per ecosystem; major versions are
+# left out, to be taken deliberately. Security updates are separate (Dependabot security updates, a repository
+# setting) and come whenever they're needed, majors included.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: chore
       include: scope
     groups:
-      dev-dependencies:
-        dependency-type: development
+      npm:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: ci
+    groups:
+      actions:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]

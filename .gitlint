@@ -1,5 +1,7 @@
 # commit message rules: Conventional Commits, title at most 50 characters, body wrapped at 72 (CONTRIBUTING.md)
 [general]
+# match regexes anywhere in the text (the coming default), not only at the start
+regex-style-search=true
 contrib=contrib-title-conventional-commits
 # a body is optional, and may be short (e.g. "Closes #42")
 ignore=body-is-missing,body-min-length
