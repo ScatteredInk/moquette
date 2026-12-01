@@ -1,0 +1,22 @@
+name: Feature request
+description: Something moquette can't do yet, or could do more easily.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to make
+      description: The thing you're designing (covers, posters, cards…) and what you need from moquette to do it.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What happens today
+      description: How you'd do it now, if you can, and where it falls short.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Suggested approach
+      description: Optional. A sketch of a config, layout or API that would work for you.
+      render: js

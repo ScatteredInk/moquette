@@ -1,0 +1,73 @@
+# Contributing to moquette
+
+## Issues
+
+- Report a bug or ask for a feature with the issue templates. A bug report needs the smallest config and draw call that show the problem; a design from `compose` with the layout name and size reproduces a drawing exactly.
+- Milestones (`0.1.1`, `0.2`, …) mark the release an issue is planned for. An issue without a milestone isn't scheduled.
+- The `changes output` label marks issues whose fix changes composed designs or rendered SVG. These can't go in a patch release (see [Output stability](#output-stability)).
+
+## Development
+
+Requires Node 20 or later. Bun and Deno are needed only for `npm run test:engines`.
+
+```sh
+npm ci
+npm test                       # Node
+npm run test:engines           # Node, Bun and Deno
+npm run snapshot               # re-pin the drawing snapshots after an intended change
+npm run types                  # regenerate types/ from the JSDoc
+npm run docs:dev               # the documentation site, locally
+node examples/make-configs.mjs # rebuild the example configs in examples/
+node scripts/readme-images.mjs # redraw the README's pictures
+```
+
+pre-commit runs the repository's checks before each commit (whitespace, final newlines, YAML, a secret scan) and checks each commit message against the rules below. Install it once with `pipx install pre-commit` (or `pip install pre-commit`), then run `pre-commit install` in the repository. CI runs the same checks on every push, and checks the commit messages of every pull request.
+
+## Branches and pull requests
+
+- Branch from `main`. Name the branch `type/issue-number-description`, e.g. `fix/42-pinned-contrast` or `feat/57-per-item-sizes`; without an issue, `type/description`, e.g. `ci/release-workflow`. The types are those of the commit messages below.
+- Open a pull request into `main`. CI must pass before it can be merged; changes reach `main` only by pull request.
+- Pull requests are merged with "Rebase and merge", so `main` has a linear history without merge commits. The branch is deleted when the pull request is merged.
+- Keep a pull request to one topic. If it changes the drawing snapshots, say which drawings changed and why.
+
+## Commit messages
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```
+type(optional scope): description
+
+Optional body, wrapped at 72 characters, saying what changed and why.
+```
+
+- Types: `feat` (a new feature), `fix` (a bug fix), `docs`, `ci`, `refactor` (no change in behaviour), `test`, `chore` (housekeeping, such as dependency updates).
+- The title is at most 50 characters, in the imperative or as a plain statement, without a full stop.
+- A change that breaks compatibility is marked with `!` after the type (`feat!: …`) and a `BREAKING CHANGE:` line in the body.
+- [gitlint](https://jorisroovers.com/gitlint/) checks these rules (configured in `.gitlint`), locally through pre-commit and in CI for pull requests.
+
+## Output stability
+
+A design always draws the same, so users save designs and compare drawings. Versions follow semantic versioning, with one addition, described in [CHANGELOG.md](CHANGELOG.md):
+
+- A patch release (0.1.0 → 0.1.1) never changes composed designs or rendered SVG.
+- Any change that does is a minor release before 1.0, and a major release after.
+
+The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output. If a change moves them, it changes output: refresh them with `npm run snapshot` only when that is intended, and record it in the changelog.
+
+## Writing
+
+- British spelling in documentation, messages and option names. American spellings of option names are accepted as aliases.
+- The documentation states facts, types and defaults, without marketing language.
+- Terms: a **look** is what every item in a series shares; a **design** is one item's choices; **patterns** fill regions; **slots** are the colour and pattern slots that layouts and patterns refer to; **motifs** and **windows** are shapes.
+
+## Releases
+
+Maintainers release by pull request and tag:
+
+1. Bump the version in `package.json` and add the release to `CHANGELOG.md`, in a pull request.
+2. Once it's merged and CI is green on `main`, tag the merged commit (`git tag -a v0.1.1 -m "moquette 0.1.1"`) and push the tag.
+3. The release workflow (`.github/workflows/release.yml`) checks the tag against `package.json`, runs the tests and publishes to npm with trusted publishing. Pushing `main` deploys the documentation site.
+
+## Licence
+
+moquette is released under the MIT licence. Contributions are accepted under the same licence.

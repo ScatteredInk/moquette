@@ -1,0 +1,41 @@
+name: Bug report
+description: Something draws wrongly, throws, or disagrees with the documentation.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Include the error message if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: >-
+        The smallest config, items and draw call (or CLI command) that show the problem.
+        A design from `compose` and the layout name and size help, since a design always draws the same.
+      render: js
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The SVG, or a screenshot of it, if the problem is in the drawing.
+  - type: input
+    id: version
+    attributes:
+      label: moquette version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime and platform
+      description: Node, Bun, Deno or a browser, with its version, and the operating system.
+      placeholder: "Node 24.1, macOS 15"
+    validations:
+      required: true
