@@ -2,7 +2,7 @@ name: release
 
 # publishes the package to npm when a version tag (v1.2.3) is pushed, using npm's trusted publishing:
 # no token; npm checks this workflow's identity and adds provenance linking the package to this commit and run.
-# The tag must match package.json's version and point to a commit on main.
+# The tag must match package.json's version and point to a commit on main, and the full test matrix must pass first.
 on:
   push:
     tags: ['v*']
@@ -16,7 +16,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # the full test matrix, macOS included, must pass before anything is published
+  test:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+
   publish:
+    needs: test
     runs-on: ubuntu-latest
     environment: npm
     steps:
