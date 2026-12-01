@@ -1,5 +1,5 @@
 // Getting started: the page's code, run as written, so the posters shown and the saved design are what it makes.
-import { lib, run, fluid, highlight, artify } from '../.vitepress/render.js';
+import { run, fluid, highlight, artify } from '../.vitepress/render.js';
 
 export const CREATE = `import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
 

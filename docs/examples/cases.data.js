@@ -1,6 +1,6 @@
 // The use-case examples pages: each set, its config's source, and the code that draws it.
 import { exampleSource, highlight, artify, loadExample, lib, fluid } from '../.vitepress/render.js';
-import { records, books, posts, mark, concerts, RECORDS, BOOKS } from '../.vitepress/cases.js';
+import { records, books, posts, mark, concerts, BOOKS } from '../.vitepress/cases.js';
 import { pathData, mul, translate, scale } from '../../src/geometry.js';
 
 // Excerpts of a config for the examples pages: JSON as in the file, with short values kept on one line and the parts
@@ -15,7 +15,7 @@ function inline(v) {
 function excerpt(v, indent = '') {
   const one = inline(v);
   if (one.length + indent.length <= 84 || v === CUT || !v || typeof v !== 'object') return one;
-  const next = indent + '  ';
+  const next = `${indent}  `;
   if (Array.isArray(v)) return `[\n${v.map((x) => next + excerpt(x, next)).join(',\n')}\n${indent}]`;
   return `{\n${Object.entries(v).map(([k, x]) => next + (k === '…' ? '…' : `${JSON.stringify(k)}: ${excerpt(x, next)}`)).join(',\n')}\n${indent}}`;
 }

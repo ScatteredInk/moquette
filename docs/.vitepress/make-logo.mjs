@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { wordmark } from './wordmark.js';
 
-writeFileSync(new URL('../public/logo.svg', import.meta.url), wordmark({ id: 'logo' }) + '\n');
+writeFileSync(new URL('../public/logo.svg', import.meta.url), `${wordmark({ id: 'logo' })}\n`);
 
 const m = wordmark({ word: 'M', seed: 'm', id: 'fav' }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
 writeFileSync(new URL('../public/favicon.svg', import.meta.url),

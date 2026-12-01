@@ -26,11 +26,11 @@ const LETTER_PATTERNS = ['stripes', 'dots', 'checker', 'zigzag', 'seigaiha', 'he
 
 function glyphPath(rows, x0, u) {
   let d = '';
-  rows.forEach((row, j) => [...row].forEach((ch, i) => {
+  rows.forEach((row, j) => { [...row].forEach((ch, i) => {
     if (ch === '.') return;
     const [kind, rot] = ch === '#' ? ['square', 0] : ch === 'v' ? ['triangle', 180] : ch in HALF ? ['half', HALF[ch]] : ['quarter', QUARTER[ch]];
     d += pathData(shapeCommands(kind), mul(translate(x0 + (i + .5) * u, (j + .5) * u), mul(rotate(rot), scale(u * 1.002))));
-  }));
+  }); });
   return d;
 }
 

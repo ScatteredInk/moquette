@@ -130,7 +130,7 @@ export function renderLayout(layout, w, h, env) {
 
   // path keys the randomness; cpath is the node's config path, for messages
   function go(node, x, y, w, h, path, cpath) {
-    if (!node || !LAYOUT_NODES.includes(node.type)) throw new Error(`"${node && node.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(', ')}`);
+    if (!node || !LAYOUT_NODES.includes(node.type)) throw new Error(`"${node?.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(', ')}`);
     const ctx = ctxFor(path), v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
     // a width or size: a constant below 0 is refused when the generator is made; one from a value node or param counts as 0
     const sizeOf = (name, dflt) => Math.max(0, number(v(name, dflt), `${node.type}'s ${name}`));
@@ -185,7 +185,7 @@ export function renderLayout(layout, w, h, env) {
         const [bx0, by0, bx1, by1] = extent(cmds);
         const box = [cx + Math.min(-.6, bx0 - .1) * d, cy + Math.min(-.6, by0 - .1) * d, (Math.max(.6, bx1 + .1) - Math.min(-.6, bx0 - .1)) * d, (Math.max(.6, by1 + .1) - Math.min(-.6, by0 - .1)) * d];
         if (node.anchor) anchors[node.anchor] = { x: round(cx - d / 2), y: round(cy - d / 2), w: round(d), h: round(d) };
-        const slot = node.child && node.child.slot, content = slot && own(env.content, slot);
+        const slot = node.child?.slot, content = slot && own(env.content, slot);
         let s;
         if (content) {
           const cid = id();

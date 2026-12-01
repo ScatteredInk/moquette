@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cycle, cycleBy, step, pick, range, chance, once, shared, param } from '../src/values.js';
+import { cycle, cycleBy, step, pick, range, once, shared, param } from '../src/values.js';
 import { hankin, star, checkShape, apply } from '../src/geometry.js';
 import { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref, paint, region, cellsOf, fit, flows } from '../src/patterns.js';
 
@@ -56,7 +56,7 @@ test('every lattice covers its region', () => {
 
 test('lattices are centred, so opposite edges are cut alike', () => {
   for (const kind of ['square', 'brick', 'hex']) {
-    const xs = cellsOf({ lattice: kind, across: 3 }, 170, 100).map((c) => [c.cell.m[4], c.cell.m[4] + c.cell.w]).flat();
+    const xs = cellsOf({ lattice: kind, across: 3 }, 170, 100).flatMap((c) => [c.cell.m[4], c.cell.m[4] + c.cell.w]);
     const left = Math.min(...xs.filter((x) => x > 0.01)), right = 170 - Math.max(...xs.filter((x) => x < 169.99));
     assert.ok(Math.abs(left - right) < .01, `${kind}: ${left.toFixed(2)} vs ${right.toFixed(2)}`);
   }
@@ -114,7 +114,7 @@ test('identical cells are written once and placed with <use>, landing where they
   };
   const a = starts(plain), b = starts(reused);
   assert.equal(b.length, a.length);
-  a.forEach((p, i) => assert.ok(Math.abs(p[0] - b[i][0]) <= .1 && Math.abs(p[1] - b[i][1]) <= .1, `${p} vs ${b[i]}`));
+  a.forEach((p, i) => { assert.ok(Math.abs(p[0] - b[i][0]) <= .1 && Math.abs(p[1] - b[i][1]) <= .1, `${p} vs ${b[i]}`); });
 });
 
 test('symmetric copies share randomness', () => {

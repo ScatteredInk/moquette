@@ -137,7 +137,7 @@ function checkKeys(node, kind, allowed, required, path, what) {
 
 /** a value: a constant, an array of values, or a value node */
 function checkValue(v, path) {
-  if (Array.isArray(v)) { v.forEach((x, i) => checkValue(x, `${path}[${i}]`)); return; }
+  if (Array.isArray(v)) { v.forEach((x, i) => { checkValue(x, `${path}[${i}]`); }); return; }
   if (!isObject(v)) return;
   if (typeof v.value === 'string' && !VALUE_KINDS.includes(v.value)) fail(path, `"${v.value}" is not a kind of value; use one of ${VALUE_KINDS.join(', ')}`);
   if (!isValue(v)) return;
@@ -214,7 +214,7 @@ export function checkPattern(node, path) {
     if (k === 'child' || k === 'else') checkPattern(x, `${path}.${k}`);
     else if (k === 'children') {
       if (!Array.isArray(x)) fail(`${path}.children`, 'must be an array of pattern nodes');
-      x.forEach((c, i) => checkPattern(c, `${path}.children[${i}]`));
+      x.forEach((c, i) => { checkPattern(c, `${path}.children[${i}]`); });
     } else if ((node.type === 'subdivide' || node.type === 'ref') && k === 'depth') {
       checkOption(node.type, k, x, path);
       if (!(Number.isInteger(x) && x >= 1 && x <= MAX_DEPTH)) fail(`${path}.depth`, `${node.type}'s depth must be a whole number from 1 to ${MAX_DEPTH}, not ${JSON.stringify(x)}`);
@@ -239,7 +239,7 @@ export function checkLayout(node, path) {
       if (node.type === 'cutout' && x.type !== 'fill') fail(`${path}.child`, 'a cutout is filled by a fill node; for a plain colour, use the cutout\'s colour');
     } else if (k === 'children') {
       if (!Array.isArray(x)) fail(`${path}.children`, 'must be an array of layout nodes');
-      x.forEach((c, i) => checkLayout(c, `${path}.children[${i}]`));
+      x.forEach((c, i) => { checkLayout(c, `${path}.children[${i}]`); });
     } else if (k === 'parts') {
       if (!Array.isArray(x) || !x.length) fail(`${path}.parts`, 'must be a list of [size, layout node] pairs');
       x.forEach((p, i) => {
@@ -301,7 +301,7 @@ export function namesIn(node, path, out = { colours: [], shapes: [], refs: [], f
     else if (node.corner !== 'pattern') out.colours.push([node.corner, `${path}.corner`]);
   }
   for (const k of ['child', 'else']) if (isObject(node[k])) namesIn(node[k], `${path}.${k}`, out);
-  if (Array.isArray(node.children)) node.children.forEach((c, i) => namesIn(c, `${path}.children[${i}]`, out));
-  if (node.type === 'split' && Array.isArray(node.parts)) node.parts.forEach((p, i) => namesIn(p[1], `${path}.parts[${i}][1]`, out));
+  if (Array.isArray(node.children)) node.children.forEach((c, i) => { namesIn(c, `${path}.children[${i}]`, out); });
+  if (node.type === 'split' && Array.isArray(node.parts)) node.parts.forEach((p, i) => { namesIn(p[1], `${path}.parts[${i}][1]`, out); });
   return out;
 }

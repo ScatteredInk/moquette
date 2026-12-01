@@ -176,13 +176,13 @@ test('choices are spread evenly over a sequence', () => {
   const count = (pick) => designs.reduce((m, L) => m.set(pick(L), (m.get(pick(L)) || 0) + 1), new Map());
   assert.deepEqual([...count((L) => L.patterns.primary).values()], [3, 3, 3]);
   assert.ok([...count((L) => L.windows.window).values()].every((n) => n >= 1 && n <= 2));
-  designs.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, designs[i].patterns.primary));
+  designs.slice(1).forEach((L, i) => { assert.notEqual(L.patterns.primary, designs[i].patterns.primary); });
   // a new item still never changes an earlier design
   assert.deepEqual(g.compose(items(10)).slice(0, 9), designs);
   // spread: false picks at random, avoiding only the previous item's choice
   const loose = createGenerator({ ...config, slots: { primary: ['dots', 'checker', 'zigzag'] }, spread: false }).compose(items(9));
   assert.notDeepEqual(loose.map((L) => L.patterns.primary), designs.map((L) => L.patterns.primary));
-  loose.slice(1).forEach((L, i) => assert.notEqual(L.patterns.primary, loose[i].patterns.primary));
+  loose.slice(1).forEach((L, i) => { assert.notEqual(L.patterns.primary, loose[i].patterns.primary); });
 });
 
 test('a slot can be limited to some of the patterns', () => {
@@ -484,14 +484,14 @@ test('designs write windows only when the layouts have window slots; check toler
 
 test('the generator and its vocabulary are read-only', () => {
   assert.ok(Object.isFrozen(gen) && Object.isFrozen(gen.vocabulary) && Object.isFrozen(gen.vocabulary.patterns) && Object.isFrozen(gen.vocabulary.slots.patterns));
-  assert.throws(() => { 'use strict'; gen.vocabulary.patterns.push('x'); });
+  assert.throws(() => {  gen.vocabulary.patterns.push('x'); });
 });
 
 
 test('layout alternatives change from one item to the next', () => {
   for (const spread of [true, false]) {
     const designs = createGenerator({ ...config, spread, layouts: { card: { a: fill('primary'), b: fill('secondary'), c: solid('base') } } }).compose(items(12));
-    designs.slice(1).forEach((L, i) => assert.notEqual(L.layouts.card, designs[i].layouts.card));
+    designs.slice(1).forEach((L, i) => { assert.notEqual(L.layouts.card, designs[i].layouts.card); });
   }
 });
 test('default ids differ for drawings that differ in design, text, content or params', () => {

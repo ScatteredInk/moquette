@@ -4,7 +4,7 @@ const depth = (v) => (v && typeof v === 'object' ? 1 + Math.max(0, ...Object.val
 export function compact(v, ind = '') {
   const one = flat(v);
   if (one.length + ind.length <= 110 && depth(v) <= 2) return one;
-  if (Array.isArray(v)) return `[\n${v.map((x) => ind + '  ' + compact(x, ind + '  ')).join(',\n')}\n${ind}]`;
-  if (v && typeof v === 'object') return `{\n${Object.entries(v).map(([k, x]) => `${ind}  ${JSON.stringify(k)}: ${compact(x, ind + '  ')}`).join(',\n')}\n${ind}}`;
+  if (Array.isArray(v)) return `[\n${v.map((x) => `${ind}  ${compact(x, `${ind}  `)}`).join(',\n')}\n${ind}]`;
+  if (v && typeof v === 'object') return `{\n${Object.entries(v).map(([k, x]) => `${ind}  ${JSON.stringify(k)}: ${compact(x, `${ind}  `)}`).join(',\n')}\n${ind}}`;
   return one;
 }

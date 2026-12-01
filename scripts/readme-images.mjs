@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { wordmark } from '../docs/.vitepress/wordmark.js';
 import { records } from '../docs/.vitepress/cases.js';
 
-const out = (name, svg) => writeFileSync(new URL(`../.github/readme/${name}`, import.meta.url), svg + '\n');
+const out = (name, svg) => writeFileSync(new URL(`../.github/readme/${name}`, import.meta.url), `${svg}\n`);
 out('wordmark.svg', wordmark({ id: 'readme-wm' }));
 
 // four sleeves, 600 px each, side by side with a gap between
