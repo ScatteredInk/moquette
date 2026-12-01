@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://scatteredink.github.io/moquette/
+    about: Guides, the API reference, and the pattern and shape libraries.
