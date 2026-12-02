@@ -18,7 +18,7 @@ No change to rendered SVG or composed designs.
 - A line's `dash: 0` is read as no dash, like `null` and `false`. `''` and `true` are still refused.
 - An item's pinned `patterns`, `windows` or `layouts` of `false` or `[]` pins nothing, like `null`.
 - The patterns guide notes that the drawing limits bound the output's size, not drawing time.
-- The published types are generated with TypeScript 6, which writes optional properties as `x?: T | undefined`.
+- The published types are now generated with TypeScript 6, so optional properties accept `undefined` (`ink?: string | undefined`).
 
 ## 0.1.0
 
