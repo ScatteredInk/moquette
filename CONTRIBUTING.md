@@ -69,7 +69,7 @@ The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) p
 
 Maintainers release by pull request and tag:
 
-1. Bump the version in `package.json` and add the release to `CHANGELOG.md`, in a pull request of its own (`chore: release 0.1.1`). The changes being released reach `main` in their own pull requests first.
+1. Bump the version in `package.json` and add the release to `CHANGELOG.md`, in a pull request of its own (`chore: release 0.1.1`). The changes being released reach `main` in their own pull requests first. The changelog lists changes to the package; documentation-only changes aren't listed, since the documentation site deploys from `main`.
 2. Once it's merged and CI is green on `main`, tag the merged commit (`git tag -a v0.1.1 -m "moquette 0.1.1"`) and push the tag.
 3. The release workflow (`.github/workflows/release.yml`) checks the tag against `package.json`, runs the tests and stages the package on npm with trusted publishing.
 4. A maintainer approves the staged version with 2FA, on npmjs.com or with `npm stage approve <id>` (`npm stage list moquette` gives the id); it is published then.
