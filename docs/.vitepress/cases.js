@@ -2,36 +2,14 @@
 import { readFileSync } from "node:fs";
 import { loadExample, fluid, lib, designsOf, composeSeeds } from "./render.js";
 
-// the four releases shown are pinned designs, chosen from a longer run of the series
-const design = (base, accents, primary, sleeve, variant) => ({
-  base,
-  accents,
-  patterns: { primary, secondary: "grille", grooves: "grooves" },
-  layouts: { sleeve },
-  variant,
-});
-export const RECORDS = [
-  [
-    "Second Shift",
-    "Clarice Odom",
-    design("pink", ["teal", "brick", "chocolate"], "wave", "right", 377890),
-  ],
-  [
-    "Telephone Exchange",
-    "Bev Lowery & Co.",
-    design("plum", ["sky", "tan", "burnt"], "rainbow", "right", 446444),
-  ],
-  [
-    "For Auntie Lorna",
-    "Winston Abara Quintet",
-    design("burnt", ["denim", "chocolate", "pink"], "petals", "right", 922094),
-  ],
-  [
-    "Low Tide at Margate",
-    "Gerald Pike Trio",
-    design("cream", ["forest", "denim", "pink"], "arches", "left", 844601),
-  ],
-];
+// the four releases shown: a collection (examples/records.collection.json), each item with its text and its design, chosen
+// from a longer run of the series
+export const RECORDS = lib.parseCollection(
+  readFileSync(
+    new URL("../../examples/records.collection.json", import.meta.url),
+    "utf8",
+  ),
+);
 // the four books shown are pinned designs
 const book = (base, ink, primary, variant) => ({
   base,
@@ -315,30 +293,23 @@ const stored = (gen, items) =>
     .collection.map((item) => item.design);
 
 /** each record: its sleeve and its disc, drawn from one design */
-export function records() {
+export function records(collection = RECORDS) {
   const config = loadExample("records"),
     gen = lib.createGenerator(config);
-  return stored(
-    gen,
-    RECORDS.map(([title, , design]) => [title, design]),
-  ).map((design, i) => {
-    const text = { title: RECORDS[i][0], artist: RECORDS[i][1] };
-    const sleeve = fluid(
+  return gen.compose(collection).collection.map(({ text, design }) => ({
+    title: text.title,
+    design,
+    sleeve: fluid(
       gen.draw(design, "sleeve", ...config.sizes.sleeve, {
         text,
         id: id("rs"),
       }).svg,
-    );
-    return {
-      title: text.title,
-      design,
-      sleeve,
-      disc: fluid(
-        gen.draw(design, "disc", ...config.sizes.disc, { text, id: id("rd") })
-          .svg,
-      ),
-    };
-  });
+    ),
+    disc: fluid(
+      gen.draw(design, "disc", ...config.sizes.disc, { text, id: id("rd") })
+        .svg,
+    ),
+  }));
 }
 /** each book: its cover and its spine */
 export function books() {
@@ -462,10 +433,9 @@ export function concerts(pieces = PIECES) {
 export function howItWorks(pick = "For Auntie Lorna") {
   const config = loadExample("records"),
     gen = lib.createGenerator(config);
-  const i = RECORDS.findIndex(([title]) => title === pick),
-    [title, artist, saved] = RECORDS[i];
-  const design = gen.check(saved),
-    text = { title, artist };
+  const { design: saved, text } = RECORDS.find((r) => r.text.title === pick),
+    { title } = text;
+  const design = gen.check(saved);
   // the look: its colours, its font and its patterns, each pattern drawn in this release's colours
   const colours = Object.entries(config.palette.colours).map(([name, hex]) => ({
     name,
@@ -717,7 +687,7 @@ export function generatorDiagram({ tall = false } = {}) {
     ...config,
     layouts: { chip: lib.fill("primary") },
   });
-  const [, , chipPin] = RECORDS[1];
+  const chipPin = RECORDS[1].design;
   const chip = chipGen.check({
     base: chipPin.base,
     accents: chipPin.accents,
@@ -798,9 +768,8 @@ export function generatorDiagram({ tall = false } = {}) {
 export function annotatedDesign(pick = "For Auntie Lorna") {
   const config = loadExample("records"),
     gen = lib.createGenerator(config);
-  const [title, artist, saved] = RECORDS.find(([t]) => t === pick);
-  const design = gen.check(saved),
-    text = { title, artist };
+  const { design: saved, text } = RECORDS.find((r) => r.text.title === pick);
+  const design = gen.check(saved);
   const hex = (name) => config.palette.colours[name];
   const INK = "#3c3a36",
     LINE = "#8f887b",
