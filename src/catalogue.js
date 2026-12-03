@@ -26,8 +26,8 @@ export const PATTERN_SHAPES = {
   // where two circles of a shippō lattice overlap: two arcs of radius √2/2 between the cell's corners
   lens: checkShape("lens", [
     ["M", 0, -0.5],
-    ["A", 0.7071, 0, 1, 0, 0.5],
-    ["A", 0.7071, 0, 1, 0, -0.5],
+    ["A", Math.SQRT1_2, 0, 1, 0, 0.5],
+    ["A", Math.SQRT1_2, 0, 1, 0, -0.5],
     ["Z"],
   ]),
 };
@@ -324,7 +324,7 @@ export const PATTERNS = deepFreeze({
       layers(
         shape("lens", { at: [0, 0.5], colour: "a" }),
         shape("lens", { at: [0.5, 0], rotate: 90, colour: "c" }),
-        shape("circle", { size: 1.414, strokeWidth: 0.03, colour: "b" }),
+        shape("circle", { size: Math.SQRT2, strokeWidth: 0.03, colour: "b" }),
       ),
     ),
   ),

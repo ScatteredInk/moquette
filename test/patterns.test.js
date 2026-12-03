@@ -502,8 +502,8 @@ test("stars point up", () => {
 test("user shapes draw", () => {
   const lens = checkShape("lens", [
     ["M", 0, -0.5],
-    ["A", 0.7071, 0, 1, 0, 0.5],
-    ["A", 0.7071, 0, 1, 0, -0.5],
+    ["A", Math.SQRT1_2, 0, 1, 0, 0.5],
+    ["A", Math.SQRT1_2, 0, 1, 0, -0.5],
     ["Z"],
   ]);
   assert.match(
