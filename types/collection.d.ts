@@ -1,6 +1,7 @@
 /**
  * Checks a collection's shape: a list of items, each `{ id, text, content, params, sizes, data, design }` with a unique,
- * non-empty string `id`. Doesn't check designs against a look (a generator's `check` does). Changes nothing.
+ * non-empty string `id`. An optional field given as `null` counts as absent. Doesn't check designs against a look (a
+ * generator's `check` does). Changes nothing.
  * @param {import('./types.js').Collection} collection
  * @returns {import('./types.js').Collection} the collection
  * @throws {Error} naming the item (by id, or by its place from 0): an item that isn't an object, an unknown key (including
@@ -17,7 +18,8 @@ export function checkCollection(collection: import("./types.js").Collection): im
 export function parseCollection(text: string): import("./types.js").Collection;
 /**
  * Writes a collection as JSON text: one item per line, its keys in the order id, text, content, params, sizes, data, design,
- * so a new or changed design is a one-line change. parseCollection reads it back as it was.
+ * so a new or changed design is a one-line change; a field given as `null` is left out. parseCollection reads it back as
+ * it was.
  * @param {import('./types.js').Collection} collection
  * @returns {string} the JSON, ending with a newline
  * @throws {Error} if it isn't a collection, as checkCollection

@@ -9,6 +9,7 @@ import {
   parseCollection,
   formatCollection,
 } from "../src/index.js";
+import { composeSeeds } from "../src/generator.js";
 
 // an example config, with its fonts loaded
 const load = (name) => {
@@ -81,6 +82,8 @@ test("a collection is checked, naming the item", () => {
     { id: "b" },
   ];
   assert.equal(checkCollection(ok), ok);
+  // VALUE marks a value of a field compose doesn't read (text, content, params, sizes): compose lets it through
+  const VALUE = true;
   const refused = [
     [{ id: "a" }, /a collection must be a list of items/],
     ["a", /a collection must be a list of items/],
@@ -116,46 +119,54 @@ test("a collection is checked, naming the item", () => {
     [
       [{ id: "a", text: "A" }],
       /item "a": text must be an object of field: text/,
+      VALUE,
     ],
     [
       [{ id: "a", text: { title: 3 } }],
       /item "a": text\.title must be a string/,
+      VALUE,
     ],
     [
       [{ id: "a", content: [] }],
       /item "a": content must be an object of pattern slot: image URL/,
+      VALUE,
     ],
     [
       [{ id: "a", content: { photo: null } }],
       /item "a": content\.photo must be a string/,
+      VALUE,
     ],
     [
       [{ id: "a", params: "x" }],
       /item "a": params must be an object of name: value/,
+      VALUE,
     ],
     [
       [{ id: "a", sizes: [1, 2] }],
       /item "a": sizes must be an object of layout: \[width, height\]/,
+      VALUE,
     ],
     [
       [{ id: "a", sizes: { poster: [400] } }],
       /item "a": sizes\.poster must be \[width, height\], numbers above 0/,
+      VALUE,
     ],
     [
       [{ id: "a", sizes: { poster: [400, 0] } }],
       /sizes\.poster must be \[width, height\]/,
+      VALUE,
     ],
     [
       [{ id: "a", design: "dots" }],
       /item "a": design must be an object, as compose gives/,
     ],
-    [[{ id: "a", design: null }], /item "a": design must be an object/],
   ];
-  for (const [collection, message] of refused) {
+  for (const [collection, message, value] of refused) {
     assert.throws(() => checkCollection(collection), message);
-    // compose and formatCollection check it the same way
-    assert.throws(() => gen.compose(collection), message);
     assert.throws(() => formatCollection(collection), message);
+    // compose checks the same, except the values of the fields it doesn't read
+    if (value) assert.doesNotThrow(() => gen.compose(collection));
+    else assert.throws(() => gen.compose(collection), message);
   }
 });
 
@@ -425,6 +436,82 @@ test("a stored design is checked against the look when items after it are compos
     () =>
       gen.compose([whole[0], { id: whole[1].id, design: bad }, { id: "new" }]),
     /item "item-2": its design doesn't fit this generator: "teel" is not a colour/,
+  );
+});
+
+test("every stored design is checked, wherever it is: the same collection passes or fails in any order", () => {
+  const whole = series(gen, 3);
+  const bad = { id: whole[1].id, design: { ...whole[1].design, base: "teel" } };
+  const message =
+    /item "item-2": its design doesn't fit this generator: "teel" is not a colour/;
+  // after the last item without a design
+  assert.throws(() => gen.compose([{ id: "new" }, bad]), message);
+  // with no item without a design, strict or not
+  assert.throws(() => gen.compose([whole[0], bad]), message);
+  assert.throws(() => gen.compose([bad], { strict: true }), message);
+  assert.throws(
+    () => gen.compose([{ id: "b", design: {} }]),
+    /item "b": its design doesn't fit this generator/,
+  );
+});
+
+test("a hole in the list is refused by its place, by compose, checkCollection and formatCollection", () => {
+  // biome-ignore lint/suspicious/noSparseArray: the hole is the case under test
+  const holed = [, { id: "x" }];
+  const message = /the item at place 0 is undefined, not an object/;
+  assert.throws(() => gen.compose(holed), message);
+  assert.throws(() => checkCollection(holed), message);
+  assert.throws(() => formatCollection(holed), message);
+  const sparse = new Array(2);
+  sparse[1] = { id: "x" };
+  assert.throws(() => gen.compose(sparse), message);
+});
+
+test("an optional field given as null counts as absent", () => {
+  const nulls = {
+    id: "a",
+    text: null,
+    content: null,
+    params: null,
+    sizes: null,
+    data: null,
+    design: null,
+  };
+  assert.equal(checkCollection([nulls])[0], nulls);
+  const { collection, added } = gen.compose([nulls]);
+  assert.deepEqual(added, ["a"]);
+  assert.deepEqual(
+    collection[0].design,
+    gen.compose([{ id: "a" }]).collection[0].design,
+  );
+  assert.equal(formatCollection([nulls]), '[\n  {"id":"a"}\n]\n');
+  assert.throws(
+    () => gen.compose([{ id: null }]),
+    /the item at place 0 has no id/,
+  );
+});
+
+test("compose doesn't check the values of fields it doesn't read; checkCollection does", () => {
+  const item = {
+    id: "a",
+    text: { title: 1989 },
+    content: { main: 2 },
+    params: 3,
+    sizes: { cover: "big" },
+  };
+  assert.deepEqual(gen.compose([item]).added, ["a"]);
+  assert.throws(() => checkCollection([item]), /text\.title must be a string/);
+  // unknown keys are still refused
+  assert.throws(
+    () => gen.compose([{ id: "a", titel: "x" }]),
+    /item "a" has "titel"/,
+  );
+});
+
+test("a 0.1 seed that was a number gives the same design as that number as a string id", () => {
+  assert.deepEqual(
+    composeSeeds(gen, [3, 17]),
+    designsOf(gen.compose(drafts(["3", "17"])).collection),
   );
 });
 

@@ -19,7 +19,7 @@
 /**
  * Rules for assigning palette colours to a design's colour slots.
  * @typedef {object} ColourRules
- * @property {number[]} [rhythm]  1 = a loud base, 0 = a quiet one, cycled through the sequence (default [0,1,0,0,1,0,1,0])
+ * @property {number[]} [rhythm]  1 = a loud base, 0 = a quiet one, cycled through the series in order (default [0,1,0,0,1,0,1,0])
  * @property {number} [maxLoudAccents]  loud accents allowed on a quiet base (default 2; a loud base takes at most one)
  * @property {number} [minContrast]  WCAG contrast an accent should have against the base (default 1.5)
  * @property {boolean} [neighboursShare]  may a design reuse its predecessor's colours as accents? (default false)
@@ -108,7 +108,7 @@
  * @property {number} [accents]  accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
- * @property {Record<string, [number, number]>} [sizes]  layout name → [width, height], the size the CLI and other tools draw each layout at; not read by the generator
+ * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height], the size the CLI and other tools draw each layout at; not read by the generator
  */
 
 /**
@@ -120,21 +120,21 @@
  * @property {Record<string, string>} [windows]  window slot (e.g. "window") → shape name, for cutouts shaped by the design
  * @property {Record<string, string>} [layouts]  layout name → chosen alternative, for layouts that have alternatives
  * @property {number} variant  integer seed for all other numbers (layout proportions, pattern details)
- * @property {string} [contrast]  pin the contrast colour instead of deriving it
+ * @property {string} [contrast]  the contrast colour's name; without it, the contrast colour is derived
  */
 
 /**
- * One item of a collection: its information and, once composed, its design. Every field but `id` is optional; any other key
- * is refused.
+ * One item of a collection: its information and, once composed, its design. Every field but `id` is optional, and `null`
+ * counts as absent; any other key is refused.
  * @typedef {object} Item
  * @property {string} id  the item's identity, unique in the collection, e.g. a post's slug; an item without a stored design
  *   is composed from it
- * @property {Record<string, string>} [text]  field → text, set by the layout's `text` nodes
- * @property {Record<string, string>} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
- * @property {Record<string, any>} [params]  values for param() in the layouts
- * @property {Record<string, [number, number]>} [sizes]  layout name → [width, height] to draw this item at
+ * @property {Record<string, string> | null} [text]  field → text, set by the layout's `text` nodes
+ * @property {Record<string, string> | null} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
+ * @property {Record<string, any> | null} [params]  values for param() in the layouts
+ * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height] to draw this item at
  * @property {any} [data]  the application's own; kept and not read
- * @property {Design} [design]  the item's design; an item without one is a draft, given one by compose
+ * @property {Design | null} [design]  the item's design; an item without one is a draft, given one by compose
  */
 
 /**
@@ -160,9 +160,9 @@
  * `content`, `params` and `text` are plain objects: only their own properties are read.
  * @typedef {object} DrawOptions
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
- * @property {Record<string, string>} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
- * @property {Record<string, any>} [params]  values for param() in the layout; a number must be a number, not text such as "0.5"
- * @property {Record<string, string>} [text]  field → text, set by the layout's `text` nodes
+ * @property {Record<string, string> | null} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
+ * @property {Record<string, any> | null} [params]  values for param() in the layout; a number must be a number, not text such as "0.5"
+ * @property {Record<string, string> | null} [text]  field → text, set by the layout's `text` nodes
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element
  * @property {number} [minCell]  subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)

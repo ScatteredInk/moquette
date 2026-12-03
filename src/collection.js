@@ -21,8 +21,9 @@ export const itemName = (item, n) =>
     ? `item ${JSON.stringify(item.id)}`
     : `the item at place ${n}`;
 
-// one item's shape; `n` is its place, for messages
-function checkItem(item, n) {
+// one item's shape; `n` is its place, for messages. An optional field given as null counts as absent. With `values`, the
+// values of the fields compose doesn't read (text, content, params, sizes) are checked too.
+function checkItem(item, n, values) {
   if (!isObject(item))
     throw new Error(
       `the item at place ${n} is ${JSON.stringify(item) ?? String(item)}, not an object; an item is { ${ITEM_KEYS.join(", ")} }`,
@@ -38,26 +39,31 @@ function checkItem(item, n) {
       throw new Error(`${name} has "seed"; an item is named by "id"`);
     throw new Error(`${name} has "${k}"; an item has ${ITEM_KEYS.join(", ")}`);
   }
-  if (item.id === undefined)
+  if (item.id == null)
     throw new Error(`${name} has no id; an id is a non-empty string`);
   if (!isId(item.id))
     throw new Error(
       `${name} has id ${JSON.stringify(item.id) ?? String(item.id)}; an id is a non-empty string`,
     );
+  if (item.design != null && !isObject(item.design))
+    throw new Error(
+      `${name}: design must be an object, as compose gives; leave it out for an item without a design`,
+    );
+  if (!values) return;
   for (const [k, what] of [
     ["text", "field: text"],
     ["content", "pattern slot: image URL"],
   ]) {
-    if (item[k] === undefined) continue;
+    if (item[k] == null) continue;
     if (!isObject(item[k]))
       throw new Error(`${name}: ${k} must be an object of ${what}`);
     for (const [field, v] of Object.entries(item[k]))
       if (typeof v !== "string")
         throw new Error(`${name}: ${k}.${field} must be a string`);
   }
-  if (item.params !== undefined && !isObject(item.params))
+  if (item.params != null && !isObject(item.params))
     throw new Error(`${name}: params must be an object of name: value`);
-  if (item.sizes !== undefined) {
+  if (item.sizes != null) {
     if (!isObject(item.sizes))
       throw new Error(
         `${name}: sizes must be an object of layout: [width, height]`,
@@ -72,15 +78,38 @@ function checkItem(item, n) {
           `${name}: sizes.${layout} must be [width, height], numbers above 0`,
         );
   }
-  if (item.design !== undefined && !isObject(item.design))
+}
+
+/**
+ * Checks a collection as compose reads it: a list of items, each an object with no unknown keys, a unique, non-empty string
+ * `id` and, if any, an object as its design. Internal; checkCollection also checks the other fields' values.
+ * @param {unknown} collection
+ * @param {boolean} [values]  also check the values of text, content, params and sizes
+ * @returns {import('./types.js').Collection}
+ */
+export function checkItems(collection, values = false) {
+  if (!Array.isArray(collection))
     throw new Error(
-      `${name}: design must be an object, as compose gives; leave it out for an item without a design`,
+      `a collection must be a list of items in the series' order; got ${collection === null ? "null" : typeof collection}`,
     );
+  const places = new Map();
+  // an index loop, not forEach, so that a hole in the list is refused as an item that isn't an object
+  for (let n = 0; n < collection.length; n++) {
+    const item = collection[n];
+    checkItem(item, n, values);
+    if (places.has(item.id))
+      throw new Error(
+        `item ${JSON.stringify(item.id)} appears twice, at places ${places.get(item.id)} and ${n}; each item's id must differ`,
+      );
+    places.set(item.id, n);
+  }
+  return collection;
 }
 
 /**
  * Checks a collection's shape: a list of items, each `{ id, text, content, params, sizes, data, design }` with a unique,
- * non-empty string `id`. Doesn't check designs against a look (a generator's `check` does). Changes nothing.
+ * non-empty string `id`. An optional field given as `null` counts as absent. Doesn't check designs against a look (a
+ * generator's `check` does). Changes nothing.
  * @param {import('./types.js').Collection} collection
  * @returns {import('./types.js').Collection} the collection
  * @throws {Error} naming the item (by id, or by its place from 0): an item that isn't an object, an unknown key (including
@@ -88,20 +117,7 @@ function checkItem(item, n) {
  *   `design`)
  */
 export function checkCollection(collection) {
-  if (!Array.isArray(collection))
-    throw new Error(
-      `a collection must be a list of items in the series' order; got ${collection === null ? "null" : typeof collection}`,
-    );
-  const places = new Map();
-  collection.forEach((item, n) => {
-    checkItem(item, n);
-    if (places.has(item.id))
-      throw new Error(
-        `item ${JSON.stringify(item.id)} appears twice, at places ${places.get(item.id)} and ${n}; each item's id must differ`,
-      );
-    places.set(item.id, n);
-  });
-  return collection;
+  return checkItems(collection, true);
 }
 
 /**
@@ -124,7 +140,8 @@ export function parseCollection(text) {
 
 /**
  * Writes a collection as JSON text: one item per line, its keys in the order id, text, content, params, sizes, data, design,
- * so a new or changed design is a one-line change. parseCollection reads it back as it was.
+ * so a new or changed design is a one-line change; a field given as `null` is left out. parseCollection reads it back as
+ * it was.
  * @param {import('./types.js').Collection} collection
  * @returns {string} the JSON, ending with a newline
  * @throws {Error} if it isn't a collection, as checkCollection
@@ -135,7 +152,7 @@ export function formatCollection(collection) {
   const line = (item) =>
     JSON.stringify(
       Object.fromEntries(
-        ITEM_KEYS.filter((k) => item[k] !== undefined).map((k) => [k, item[k]]),
+        ITEM_KEYS.filter((k) => item[k] != null).map((k) => [k, item[k]]),
       ),
     );
   return `[\n${collection.map((item) => `  ${line(item)}`).join(",\n")}\n]\n`;
