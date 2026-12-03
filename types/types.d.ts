@@ -30,7 +30,7 @@ export type PaletteOptions = {
  */
 export type ColourRules = {
     /**
-     * 1 = a loud base, 0 = a quiet one, cycled through the sequence (default [0,1,0,0,1,0,1,0])
+     * 1 = a loud base, 0 = a quiet one, cycled through the series in order (default [0,1,0,0,1,0,1,0])
      */
     rhythm?: number[] | undefined;
     /**
@@ -346,7 +346,7 @@ export type GeneratorConfig = {
     /**
      * layout name → [width, height], the size the CLI and other tools draw each layout at; not read by the generator
      */
-    sizes?: Record<string, [number, number]> | undefined;
+    sizes?: Record<string, [number, number]> | null | undefined;
 };
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output.
@@ -377,13 +377,13 @@ export type Design = {
      */
     variant: number;
     /**
-     * pin the contrast colour instead of deriving it
+     * the contrast colour's name; without it, the contrast colour is derived
      */
     contrast?: string | undefined;
 };
 /**
- * One item of a collection: its information and, once composed, its design. Every field but `id` is optional; any other key
- * is refused.
+ * One item of a collection: its information and, once composed, its design. Every field but `id` is optional, and `null`
+ * counts as absent; any other key is refused.
  */
 export type Item = {
     /**
@@ -394,19 +394,19 @@ export type Item = {
     /**
      * field → text, set by the layout's `text` nodes
      */
-    text?: Record<string, string> | undefined;
+    text?: Record<string, string> | null | undefined;
     /**
      * pattern slot → image URL, shown in that slot's cutout instead of its pattern
      */
-    content?: Record<string, string> | undefined;
+    content?: Record<string, string> | null | undefined;
     /**
      * values for param() in the layouts
      */
-    params?: Record<string, any> | undefined;
+    params?: Record<string, any> | null | undefined;
     /**
      * layout name → [width, height] to draw this item at
      */
-    sizes?: Record<string, [number, number]> | undefined;
+    sizes?: Record<string, [number, number]> | null | undefined;
     /**
      * the application's own; kept and not read
      */
@@ -414,7 +414,7 @@ export type Item = {
     /**
      * the item's design; an item without one is a draft, given one by compose
      */
-    design?: Design | undefined;
+    design?: Design | null | undefined;
 };
 /**
  * A series as data: its items in the series' order. The order is the list's; nothing else stores it. A collection is JSON:
@@ -454,15 +454,15 @@ export type DrawOptions = {
     /**
      * pattern slot → image URL, shown in that slot's cutout instead of its pattern
      */
-    content?: Record<string, string> | undefined;
+    content?: Record<string, string> | null | undefined;
     /**
      * values for param() in the layout; a number must be a number, not text such as "0.5"
      */
-    params?: Record<string, any> | undefined;
+    params?: Record<string, any> | null | undefined;
     /**
      * field → text, set by the layout's `text` nodes
      */
-    text?: Record<string, string> | undefined;
+    text?: Record<string, string> | null | undefined;
     /**
      * return the drawing without its `<svg>` wrapper
      */

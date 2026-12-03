@@ -188,7 +188,7 @@ test("composeSeeds: pinned fields win, and a pinned design still counts as a nei
     assert.ok(![out[1].base, ...out[1].accents].includes(c));
 });
 
-test("composeSeeds: one entry at a time, pinning the designs before it, gives the designs of one call", () => {
+test("composeSeeds: one item at a time, pinning the designs before it, gives the designs of one call", () => {
   // a six-colour palette uses up its bases within a short series, so the base cycle starts again
   const small = createGenerator({
     palette: {
@@ -793,7 +793,7 @@ test("seeds differing only in characters beyond U+FFFF compose differently", asy
   assert.equal(hash("abc"), 440920331); // characters below U+10000 hash as they always have
 });
 
-test("composeSeeds, which the CLI uses, checks its entries", () => {
+test("composeSeeds, which the CLI uses, checks its items", () => {
   assert.deepEqual(
     composeSeeds(gen, ["post-0"]),
     composeSeeds(gen, [{ seed: "post-0" }]),

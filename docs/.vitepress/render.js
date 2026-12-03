@@ -13,7 +13,7 @@ export { lib };
 export const designsOf = (gen, ids) =>
   gen.compose(ids.map((id) => ({ id }))).collection.map((item) => item.design);
 
-// designs for `{ seed, pinned }` entries, for pictures drawn from designs with some fields pinned (internal to moquette)
+// designs for `{ seed, pinned }` items, for pictures drawn from designs with some fields pinned (internal to moquette)
 export { composeSeeds };
 
 /** colour roles used for the grammar examples */
