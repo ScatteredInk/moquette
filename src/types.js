@@ -157,6 +157,28 @@
  */
 
 /**
+ * A part of a design that a generator's options can keep: `colours` (base, accents and contrast), `patterns`, `windows`,
+ * `layouts` or `seed`. `colors` is accepted for `colours`.
+ * @typedef {'colours' | 'colors' | 'patterns' | 'windows' | 'layouts' | 'seed'} DesignPart
+ */
+
+/**
+ * Options of a generator's options.
+ * @typedef {object} OptionsOptions
+ * @property {number} [count]  the most designs to return, a whole number from 1 (default 6)
+ * @property {number} [roll]  a whole number; another roll gives another set of designs (default 0)
+ * @property {DesignPart[]} [keep]  parts that are the same in every design, taken from `current`, else from the item's stored design
+ * @property {Design | null} [current]  a design to keep parts from in place of the item's stored design, e.g. one not stored yet; it must pass check
+ * @property {number | null} [at]  for a new item, its place from 0, before the item now at that place (default: the end); refused for an item in the collection
+ */
+
+/**
+ * Options of a generator's choose.
+ * @typedef {object} ChooseOptions
+ * @property {number | null} [at]  for a new item, its place from 0 (default: the end); refused for an item in the collection
+ */
+
+/**
  * Values of one drawing. They apply to that drawing only and aren't stored. `content`, `params` and `text` are plain
  * objects, laid over the item's field by field: a field given here replaces the item's, a field given as `null` is left
  * out of this drawing, and the item's other fields are kept. Only their own properties are read.
@@ -200,8 +222,10 @@
 /**
  * @typedef {object} Generator
  * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one, composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
+ * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored
+ * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
  * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout; throws, naming the item, if it has no design or no size for the layout
- * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, or if its base is also one of its accents
+ * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents
  * @property {(name: string) => string} hex  a palette colour's hex value
  * @property {Vocabulary} vocabulary
  */

@@ -176,6 +176,18 @@ const asItem = (item, i) => {
 };
 const isObject = (x) =>
   x !== null && typeof x === "object" && !Array.isArray(x);
+const isId = (x) => typeof x === "string" && x !== "";
+// the options of a generator's options
+const OPTIONS_KEYS = ["count", "roll", "keep", "current", "at"];
+// the parts of a design options can keep, as the design fields each fixes
+const PARTS = {
+  colours: ["base", "accents", "contrast"],
+  patterns: ["patterns"],
+  windows: ["windows"],
+  layouts: ["layouts"],
+  seed: ["seed"],
+};
+const PART_ALIASES = { colors: "colours" };
 const isSize = (s) =>
   Array.isArray(s) &&
   s.length === 2 &&
@@ -660,6 +672,155 @@ export function createGenerator(config) {
     };
   }
 
+  // The item `id` names, for options and choose: its place and the item, or for an id not in the collection (a new item),
+  // the place it goes, `at` (from 0 to the collection's length; the end by default)
+  const placeOf = (collection, id, at, who) => {
+    if (!isId(id))
+      throw new Error(
+        `${who} names an item by its id, a non-empty string; got ${JSON.stringify(id) ?? String(id)}`,
+      );
+    const name = itemName({ id });
+    const n = collection.findIndex((item) => item.id === id);
+    if (n >= 0) {
+      if (at != null)
+        throw new Error(
+          `${who}: ${name} is already at place ${n}; at places a new item only`,
+        );
+      return { n, item: collection[n], name };
+    }
+    if (at == null) return { n: collection.length, name };
+    if (!Number.isInteger(at) || at < 0 || at > collection.length)
+      throw new Error(
+        `${who}: at, the place of the new ${name}, must be a whole number from 0 to ${collection.length}; got ${JSON.stringify(at) ?? String(at)}`,
+      );
+    return { n: at, name };
+  };
+  const optionsOf = (opts, keys, who) => {
+    if (opts === null || typeof opts !== "object" || Array.isArray(opts))
+      throw new Error(
+        `${who}${who.endsWith("s") ? "'" : "'s"} options must be an object: { ${keys.join(", ")} }`,
+      );
+    for (const k of Object.keys(opts))
+      if (!keys.includes(k))
+        throw new Error(
+          `${who} has no option "${k}"; its options are ${keys.join(", ")}`,
+        );
+    return opts;
+  };
+
+  /**
+   * Up to `count` distinct designs for one item, each composed in the item's place: after the items before it (designs
+   * compose would give the drafts among them), with this generator. The same arguments give the same designs; another
+   * `roll` gives others. Nothing is stored. The parts listed in `keep` are the same in every design, taken from `current`,
+   * else from the item's stored design. Fewer than `count` are returned when no more distinct designs are found.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {string} id  the item's id; an id not in the collection is a new item, placed at the end or at `at`
+   * @param {import('./types.js').OptionsOptions} [opts]
+   * @returns {import('./types.js').Design[]}
+   * @throws {Error} if the collection isn't one or a stored design doesn't fit this generator (as compose), if `current`
+   *   doesn't fit it, if a part to keep has no design to come from, or if `at` is given for an item in the collection or
+   *   isn't a place from 0 to the collection's length; the message names the item
+   */
+  function options(collection, id, opts = {}) {
+    checkItems(collection);
+    const {
+      count = 6,
+      roll = 0,
+      keep = [],
+      current,
+      at,
+    } = optionsOf(opts, OPTIONS_KEYS, "options");
+    if (!Number.isInteger(count) || count < 1)
+      throw new Error(
+        `options' count must be a whole number from 1; got ${JSON.stringify(count) ?? String(count)}`,
+      );
+    if (!Number.isInteger(roll))
+      throw new Error(
+        `options' roll must be a whole number; got ${JSON.stringify(roll) ?? String(roll)}`,
+      );
+    if (!Array.isArray(keep))
+      throw new Error(
+        `options' keep must be a list of parts: ${Object.keys(PARTS).join(", ")}`,
+      );
+    const parts = keep.map((part) => {
+      const p = own(PART_ALIASES, part) ?? part;
+      if (typeof p !== "string" || !Object.hasOwn(PARTS, p))
+        throw new Error(
+          `options can't keep ${JSON.stringify(part) ?? String(part)}; the parts are ${Object.keys(PARTS).join(", ")}`,
+        );
+      return p;
+    });
+    const { n, item, name } = placeOf(collection, id, at, "options");
+    // every stored design is checked, as compose checks it, and the drafts before the item get the designs compose gives them
+    const composed = compose(collection).collection;
+    let from = item?.design ?? null;
+    if (current != null) {
+      try {
+        check(current);
+      } catch (e) {
+        throw new Error(
+          `options: the current design of ${name} doesn't fit this generator: ${e.message}`,
+        );
+      }
+      from = current;
+    }
+    const kept = {};
+    if (parts.length) {
+      if (from == null)
+        throw new Error(
+          `options: ${name} has no stored design to keep ${parts.join(", ")} from; give the design as current`,
+        );
+      const pins = pinsOf(from);
+      for (const p of parts)
+        for (const k of PARTS[p]) if (pins[k] !== undefined) kept[k] = pins[k];
+    }
+    const context = composed
+      .slice(0, n)
+      .map((x) => ({ seed: x.id, pinned: pinsOf(x.design) }));
+    // each option is composed on its own after the context, so each is what the item gets in that place with those kept
+    // parts. Option seeds don't name the item. Repeats are skipped; up to count * 8 seeds are tried
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; out.length < count && i < count * 8; i++) {
+      const design = composeSeeds([
+        ...context,
+        { seed: `~${roll}~${i}`, pinned: kept },
+      ]).pop();
+      const key = JSON.stringify(design);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(design);
+    }
+    return out;
+  }
+
+  /**
+   * Stores a design on one item: returns a new collection in which that item has `design`. Every other item, and every
+   * other field of the item, is unchanged; the collection given isn't changed. A new id is added as an item `{ id, design }`
+   * at place `at`, the end by default.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {string} id  the item's id; an id not in the collection is a new item
+   * @param {import('./types.js').Design} design  a design that passes check
+   * @param {import('./types.js').ChooseOptions} [opts]
+   * @returns {import('./types.js').Collection}
+   * @throws {Error} if the collection isn't one, if the design doesn't pass check, or if `at` is given for an item in the
+   *   collection or isn't a place from 0 to the collection's length; the message names the item
+   */
+  function choose(collection, id, design, opts = {}) {
+    checkItems(collection);
+    const { at } = optionsOf(opts, ["at"], "choose");
+    const { n, item, name } = placeOf(collection, id, at, "choose");
+    try {
+      check(design);
+    } catch (e) {
+      throw new Error(
+        `choose: the design for ${name} doesn't fit this generator: ${e.message}`,
+      );
+    }
+    if (item) return collection.map((x, k) => (k === n ? { ...x, design } : x));
+    return [...collection.slice(0, n), { id, design }, ...collection.slice(n)];
+  }
+
   /**
    * Refuse a design that names anything outside this generator. An alternative recorded for a layout the generator no longer
    * has, or that no longer has alternatives, is ignored.
@@ -681,7 +842,16 @@ export function createGenerator(config) {
       throw new Error(
         `the design's base "${design.base}" is also one of its accents; a design's base and accents must be different colours`,
       );
-    if (design.contrast) scheme.hex(design.contrast);
+    if (design.contrast) {
+      scheme.hex(design.contrast);
+      if (
+        design.contrast === design.base ||
+        design.accents.includes(design.contrast)
+      )
+        throw new Error(
+          `the design's contrast "${design.contrast}" is also its ${design.contrast === design.base ? "base" : "accent"}; a design's contrast must differ from its base and accents`,
+        );
+    }
     if (!isObject(design.patterns))
       throw new Error(
         "a design needs patterns: { pattern slot: pattern name }",
@@ -832,6 +1002,8 @@ export function createGenerator(config) {
 
   const generator = deepFreeze({
     compose,
+    options,
+    choose,
     draw,
     check,
     hex: scheme.hex,

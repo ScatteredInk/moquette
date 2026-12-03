@@ -444,6 +444,45 @@ export type ComposeResult = {
     added: string[];
 };
 /**
+ * A part of a design that a generator's options can keep: `colours` (base, accents and contrast), `patterns`, `windows`,
+ * `layouts` or `seed`. `colors` is accepted for `colours`.
+ */
+export type DesignPart = "colours" | "colors" | "patterns" | "windows" | "layouts" | "seed";
+/**
+ * Options of a generator's options.
+ */
+export type OptionsOptions = {
+    /**
+     * the most designs to return, a whole number from 1 (default 6)
+     */
+    count?: number | undefined;
+    /**
+     * a whole number; another roll gives another set of designs (default 0)
+     */
+    roll?: number | undefined;
+    /**
+     * parts that are the same in every design, taken from `current`, else from the item's stored design
+     */
+    keep?: DesignPart[] | undefined;
+    /**
+     * a design to keep parts from in place of the item's stored design, e.g. one not stored yet; it must pass check
+     */
+    current?: Design | null | undefined;
+    /**
+     * for a new item, its place from 0, before the item now at that place (default: the end); refused for an item in the collection
+     */
+    at?: number | null | undefined;
+};
+/**
+ * Options of a generator's choose.
+ */
+export type ChooseOptions = {
+    /**
+     * for a new item, its place from 0 (default: the end); refused for an item in the collection
+     */
+    at?: number | null | undefined;
+};
+/**
  * Values of one drawing. They apply to that drawing only and aren't stored. `content`, `params` and `text` are plain
  * objects, laid over the item's field by field: a field given here replaces the item's, a field given as `null` is left
  * out of this drawing, and the item's other fields are kept. Only their own properties are read.
@@ -525,11 +564,19 @@ export type Generator = {
      */
     compose: (collection: Collection, options?: ComposeOptions) => ComposeResult;
     /**
+     * up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored
+     */
+    options: (collection: Collection, id: string, options?: OptionsOptions) => Design[];
+    /**
+     * a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
+     */
+    choose: (collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection;
+    /**
      * render an item with its design into a named layout; throws, naming the item, if it has no design or no size for the layout
      */
     draw: (item: Item, layout: string, options?: DrawOptions) => DrawResult;
     /**
-     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, or if its base is also one of its accents
+     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents
      */
     check: (design: Design) => Design;
     /**
