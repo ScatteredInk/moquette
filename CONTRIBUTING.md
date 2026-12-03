@@ -69,12 +69,19 @@ The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) p
 
 Maintainers release by pull request and tag:
 
-1. Bump the version in `package.json` and add the release to `CHANGELOG.md`, in a pull request of its own (`chore: release 0.1.1`). The changes being released reach `main` in their own pull requests first. The changelog lists changes to the package; documentation-only changes aren't listed, since the documentation site deploys from `main`.
-2. Once it's merged and CI is green on `main`, tag the merged commit (`git tag -a v0.1.1 -m "moquette 0.1.1"`) and push the tag.
+1. Bump the version in `package.json` and add the release to `CHANGELOG.md`, in a pull request of its own (`chore: release 0.1.1`). The changes being released reach `main` in their own pull requests first. The changelog lists changes to the package; documentation-only changes aren't listed.
+2. Once it's merged and CI is green on `main`, check the release's documentation at `/moquette/next/`, then tag the merged commit (`git tag -a v0.1.1 -m "moquette 0.1.1"`) and push the tag.
 3. The release workflow (`.github/workflows/release.yml`) checks the tag against `package.json`, runs the tests and stages the package on npm with trusted publishing.
 4. A maintainer approves the staged version with 2FA, on npmjs.com or with `npm stage approve <id>` (`npm stage list moquette` gives the id); it is published then.
 
-Pushing `main` deploys the documentation site.
+## Documentation site
+
+The site documents the latest release; `main` is published beside it as a preview. The docs workflow (`.github/workflows/pages.yml`) builds both on every push to `main`, on a pushed tag and when started by hand:
+
+- `/moquette/`: the newest `v*` tag.
+- `/moquette/next/`: `main`, with a notice on every page that it describes unreleased changes.
+
+A documentation change merged into `main` appears under `next/` at once, and at the root with the next release. A fix to the released documentation that can't wait goes out in a patch release. After tagging a release, check the root.
 
 ## Licence
 

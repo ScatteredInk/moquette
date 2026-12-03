@@ -311,3 +311,35 @@
   }
 }
 /* the examples page: each concert's pieces laid out flat */
+
+/* the notice on every page of the next/ build (main, unreleased) */
+:root:has(.next-notice) {
+  --vp-layout-top-height: 36px;
+}
+@media (max-width: 640px) {
+  :root:has(.next-notice) {
+    --vp-layout-top-height: 56px;
+  }
+}
+.next-notice {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: var(--vp-z-index-layout-top);
+  height: var(--vp-layout-top-height);
+  padding: 8px 16px;
+  overflow: hidden;
+  background: var(--vp-c-warning-soft);
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+.next-notice code {
+  padding: 0 0.2em;
+}
+.next-notice a {
+  margin-left: 0.25em;
+  font-weight: 600;
+}
