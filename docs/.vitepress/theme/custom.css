@@ -330,7 +330,9 @@
   height: var(--vp-layout-top-height);
   padding: 8px 16px;
   overflow: hidden;
-  background: var(--vp-c-warning-soft);
+  background:
+    linear-gradient(var(--vp-c-warning-soft), var(--vp-c-warning-soft)),
+    var(--vp-c-bg);
   color: var(--vp-c-text-1);
   font-size: 14px;
   line-height: 20px;
