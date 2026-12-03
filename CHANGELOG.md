@@ -11,6 +11,12 @@ moquette follows semantic versioning, with one addition for rendered output, whi
 
 The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output; a release that changes them says so here.
 
+## Unreleased
+
+Composed designs change when items are composed after pinned designs.
+
+- A pinned base that has already been used now resets the record of used bases, as a drawn base does. Composing items after the pinned designs of earlier items now gives the same designs as composing all the items in one call; before, the designs differed once every base of one kind (loud or quiet) had been used. Designs composed without pins are unchanged.
+
 ## 0.1.1
 
 No change to rendered SVG or composed designs.

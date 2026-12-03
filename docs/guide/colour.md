@@ -36,7 +36,7 @@ The palette must contain at least `accents + 3` colours: the base, the accents, 
 1. **Loud or quiet.** `rules.rhythm[n % rhythm.length]` decides whether design `n` has a loud base (1) or a quiet one (0). If the palette has no loud colours, every base is quiet.
 2. **Base.** It is drawn at random from the three unused colours of that kind that are furthest (RGB distance) from the previous design's base; the first design draws from all of them. Once every colour of a kind has been used, the record of used colours is reset.
 3. **Accents.** They are drawn from the palette in a seeded order, excluding the base and, unless `rules.neighboursShare` is true, the previous design's base and accents. Each accent must have a WCAG contrast ratio against the base above `rules.minContrast`. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents`. When the rules leave too few candidates, the contrast threshold is relaxed to 1.3, and then dropped.
-4. **Pinned colours** (`base`, `accents`, `contrast`) replace the generated ones. A pinned design still counts as the previous design for the next item.
+4. **Pinned colours** (`base`, `accents`, `contrast`) replace the generated ones. A pinned design still counts as the previous design for the next item. A pinned base counts as used; if it has already been used, the record of used colours is reset first, as when a drawn base needs a reset. So pinning the designs `compose` returned and composing more items gives the designs of composing all the items at once.
 
 ## Rules
 
