@@ -174,9 +174,11 @@ export function strip(
     palette: PALETTE,
     patterns: [pattern],
     layouts: { strip: { type: "fill", slot: "strip" } },
+    sizes: { strip: [w, h] },
   });
-  const [{ design }] = gen.compose([{ id: seed }]).collection;
+  const [item] = gen.compose([{ id: seed }]).collection;
+  const design = { ...item.design, patterns: { strip: pattern } };
   return gen
-    .draw({ ...design, patterns: { strip: pattern } }, "strip", w, h, { id })
+    .draw({ ...item, design }, "strip", { id })
     .svg.replace(/ width="\d+" height="\d+"/, ' preserveAspectRatio="none"');
 }

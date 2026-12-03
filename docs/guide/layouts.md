@@ -4,7 +4,7 @@ import { data as ex } from './layouts.data.js'
 
 # Layouts
 
-A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `config.layouts` and drawn with `gen.draw(design, name, width, height)`.
+A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `config.layouts` and an item is drawn into it with `gen.draw(item, name)`.
 
 In the examples, the design has the base `kinari`, the accents `indigo`, `shu` and `kin`, and the patterns `seigaiha` (primary), `dots` (secondary) and `zigzag` (trim).
 
@@ -22,7 +22,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`. See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
-| `text({ field, font, … })` | text from `draw(…, { text })`, set in one of the generator's fonts. See [Text](#text) |
+| `text({ field, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
 
 Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout.
 
@@ -41,7 +41,7 @@ Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `
 
 ## Text
 
-`text` sets a field of `draw(…, { text: { field: '…' } })` in its region, using a font from `config.fonts`, and draws it as outlines. The output is the same wherever it is viewed and needs no fonts installed. Each glyph's outline is written once per drawing, in `<defs>`, and reused for every occurrence, which keeps files small.
+`text` sets a field of the item's `text` (`{ field: '…' }`, with draw's `options.text` laid over it) in its region, using a font from `config.fonts`, and draws it as outlines. The output is the same wherever it is viewed and needs no fonts installed. Each glyph's outline is written once per drawing, in `<defs>`, and reused for every occurrence, which keeps files small.
 
 ```js
 import { readFile } from 'node:fs/promises';
@@ -55,12 +55,12 @@ const gen = createGenerator({
     sleeve: over(fill('primary'), box({ at: [.52, .06], size: [.42, .3] }, text({ field: 'title', font: 'display', size: .3, lines: 3, align: 'right' }))),
   },
 });
-gen.draw(design, 'sleeve', 600, 600, { text: { title: 'Heat Wave' } });
+gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, sizes: { sleeve: [600, 600] }, design }, 'sleeve');
 ```
 
 | option | default | meaning |
 |---|---|---|
-| `field` | (required) | key in `draw(…, { text })`. A missing or empty field draws nothing; a field longer than 2000 characters is refused |
+| `field` | (required) | key in the item's `text`. A missing or empty field draws nothing; a field longer than 2000 characters is refused |
 | `font` | the first font | name in `config.fonts`; an unknown name is refused when the generator is made. In a generator with no fonts, a text node with text to set is refused when drawn |
 | `size` | `.5` | cap height, as a fraction of the region's height (less padding) |
 | `colour` | `'ink'` | colour slot |
@@ -104,11 +104,11 @@ Any layout node can carry `anchor: 'name'`. `draw` then returns that region's bo
 
 ## Cutout content
 
-A cutout is a shaped window, and what shows through it is usually a slot's pattern. Pass an image for that slot in `draw`'s `content`, and the window shows the image instead, cropped to fill it (`preserveAspectRatio="xMidYMid slice"`):
+A cutout is a shaped window, and what shows through it is usually a slot's pattern. Give an image for that slot in the item's `content`, and the window shows the image instead, cropped to fill it (`preserveAspectRatio="xMidYMid slice"`):
 
 ```js
 cutout({ shape: 'circle' }, fill('photo'))                 // in the layout: a circle showing the photo slot
-gen.draw(design, 'poster', 600, 850, { content: { photo: '/quartet.jpg' } })   // the circle shows the photo
+gen.draw({ id: 'quartet', content: { photo: '/quartet.jpg' }, design }, 'poster')   // the circle shows the photo
 ```
 
 Any slot can carry an image. Only cutouts show images; a plain `fill` region draws its pattern.

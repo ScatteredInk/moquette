@@ -71,15 +71,17 @@ async function recordsParts() {
   const swatchGen = lib.createGenerator({
     ...config,
     layouts: { swatch: lib.fill("primary") },
+    sizes: { swatch: [160, 160] },
   });
   // three releases whose fans differ, chosen from a run: two start from different corners, and the counts differ
   const fanOf = (d, i) =>
     fluid(
       swatchGen.draw(
-        { ...d, layouts: undefined, patterns: { primary: "fan" } },
+        {
+          id: `fan-${i}`,
+          design: { ...d, layouts: undefined, patterns: { primary: "fan" } },
+        },
         "swatch",
-        160,
-        160,
         { id: `rp-fan-${i}` },
       ).svg,
     );
@@ -118,7 +120,7 @@ async function recordsParts() {
     disc: await json({ disc }),
     text: await json({ fonts: raw.fonts, "…": CUT, text: titleNode }),
     draw: await highlight(
-      "gen.draw(design, 'sleeve', 600, 600, {\n  text: { title: 'For Auntie Lorna', artist: 'Winston Abara Quintet' },\n})",
+      "const item = {\n  id: 'for-auntie-lorna',\n  text: { title: 'For Auntie Lorna', artist: 'Winston Abara Quintet' },\n  design,\n};\ngen.draw(item, 'sleeve'); // at the look's sizes.sleeve, 600 × 600",
     ),
     fan: await json({ patterns: { fan: raw.patterns.fan, "…": CUT } }),
     fanPics: fanSvgs,
@@ -140,50 +142,59 @@ async function recordsParts() {
 
 const CODE = {
   records: `import { readFile } from 'node:fs/promises';
-import { createGenerator, loadFont } from 'moquette';
+import { createGenerator, loadFont, parseCollection } from 'moquette';
 
 const config = JSON.parse(await readFile('examples/records.json', 'utf8'));
 config.fonts.anton = loadFont(await readFile('examples/fonts/Anton-Regular.ttf'));
 const gen = createGenerator(config);
 
-const releases = [['Second Shift', 'Clarice Odom'], ['Telephone Exchange', 'Bev Lowery & Co.'] /* … */];
-const designs = gen.compose(releases.map(([title]) => ({ seed: title })));
-
-designs.forEach((design, i) => {
-  const text = { title: releases[i][0], artist: releases[i][1] };
-  const sleeve = gen.draw(design, 'sleeve', 600, 600, { text }).svg;
-  const disc = gen.draw(design, 'disc', 600, 600, { text }).svg;
-});`,
+// each item: { id, text: { title, artist }, design }
+const collection = parseCollection(await readFile('examples/records.collection.json', 'utf8'));
+for (const item of gen.compose(collection).collection) {
+  const sleeve = gen.draw(item, 'sleeve').svg; // at the look's sizes
+  const disc = gen.draw(item, 'disc').svg;
+}`,
   books: `const config = JSON.parse(await readFile('examples/books.json', 'utf8'));
 config.fonts.gloock = loadFont(await readFile('examples/fonts/Gloock-Regular.ttf'));
 const gen = createGenerator(config);
 
-const books = [['Feedback Hoops', 'Edwin Saar'], ['Many Hands', 'Hanna Kroll'] /* … */];
-const designs = gen.compose(books.map(([title]) => ({ seed: title })));
-const text = { title: books[0][0], author: books[0][1] };
-const cover = gen.draw(designs[0], 'cover', 400, 600, { text }).svg;
-const spine = gen.draw(designs[0], 'spine', 70, 600, { text }).svg;`,
+const books = [
+  { id: 'feedback-hoops', text: { title: 'Feedback Hoops', author: 'Edwin Saar' } },
+  { id: 'many-hands', text: { title: 'Many Hands', author: 'Hanna Kroll' } },
+  /* … */
+];
+const { collection } = gen.compose(books);
+const cover = gen.draw(collection[0], 'cover').svg; // at the look's sizes
+const spine = gen.draw(collection[0], 'spine').svg;`,
   socials: `const config = JSON.parse(await readFile('examples/socials.json', 'utf8'));
 config.fonts.barlow = loadFont(await readFile('examples/fonts/Barlow-Black.ttf'));
 const gen = createGenerator(config);
 
-const designs = gen.compose(posts.map(({ slug }) => ({ seed: slug })));
-const opts = { text: { title: 'A night shift with the route setters', site: 'Problems' }, params: { photo: true }, content: { photo: '/photos/setters.jpg' } };
-const card = gen.draw(designs[0], 'card', 1200, 630, opts).svg;
-const story = gen.draw(designs[0], 'story', 1080, 1920, opts).svg;`,
+const posts = [{
+  id: 'route-setters',
+  text: { title: 'A night shift with the route setters', site: 'Problems' },
+  content: { photo: '/photos/setters.jpg' },
+  params: { photo: true },
+}, /* … */];
+const { collection } = gen.compose(posts);
+const card = gen.draw(collection[0], 'card').svg; // at the look's sizes
+const story = gen.draw(collection[0], 'story').svg;`,
   concerts: `const config = JSON.parse(await readFile('examples/concerts.json', 'utf8'));
 // the fonts are variable: each is drawn at the instance the config names
 for (const [name, { path, variation }] of Object.entries(config.fonts)) config.fonts[name] = loadFont(await readFile(\`examples/\${path}\`), { variation });
 const gen = createGenerator(config);
 
-const designs = gen.compose(concerts.map((c) => ({ seed: c.performer })));
 const text = {
   hall: 'Wrenfield Hall', series: 'String quartets', performer: 'Aldous Quartet', composers: 'Haydn, Bartók, Schubert',
   date: 'Thursday 14 January, 7.30 pm', w1c: 'Joseph Haydn', w1d: '1732–1809', w1t: 'String Quartet in D major, Op. 76 No. 5', /* … */
 };
 // a programme of three works leaves the fourth slot empty and a deeper band of pattern at the foot of the handout
-const opts = { text, params: { three: true, four: false }, content: { photo: '/photos/quartet.jpg' } };
-const pieces = Object.fromEntries(Object.entries(config.sizes).map(([piece, [w, h]]) => [piece, gen.draw(designs[0], piece, w, h, opts).svg]));`,
+const concerts = [
+  { id: 'aldous-quartet', text, content: { photo: '/photos/quartet.jpg' }, params: { three: true, four: false } },
+  /* … */
+];
+const { collection } = gen.compose(concerts);
+const pieces = Object.fromEntries(Object.keys(config.sizes).map((piece) => [piece, gen.draw(collection[0], piece).svg]));`,
 };
 
 /** the ant drawn filled in its unit box, with the box's grid */
@@ -232,16 +243,18 @@ async function socialsParts() {
   const swatchGen = lib.createGenerator({
     ...config,
     layouts: { swatch: lib.fill("primary") },
+    sizes: { swatch: [160, 160] },
   });
   const route = designsOf(gen, ["Crimp", "Sloper", "Pinch", "Dyno"])
     .slice(0, 3)
     .map((d, i) =>
       fluid(
         swatchGen.draw(
-          { ...d, patterns: { ...d.patterns, primary: "route" } },
+          {
+            id: `route-${i}`,
+            design: { ...d, patterns: { ...d.patterns, primary: "route" } },
+          },
           "swatch",
-          160,
-          160,
           { id: `sp-route-${i}` },
         ).svg,
       ),
@@ -290,6 +303,7 @@ async function concertsParts() {
   const swatchGen = lib.createGenerator({
     ...config,
     layouts: { swatch: lib.fill("primary") },
+    sizes: { swatch: [200, 126] },
   });
   const [d] = composeSeeds(swatchGen, [
     { seed: "swatch", pinned: { base: "prussian", accents: ["sky"] } },
@@ -298,10 +312,11 @@ async function concertsParts() {
     name,
     svg: fluid(
       swatchGen.draw(
-        { ...d, patterns: { ...d.patterns, primary: name } },
+        {
+          id: name,
+          design: { ...d, patterns: { ...d.patterns, primary: name } },
+        },
         "swatch",
-        200,
-        126,
         { id: `cp-${i}` },
       ).svg,
     ),
@@ -347,16 +362,18 @@ async function booksParts() {
   const swatchGen = lib.createGenerator({
     ...config,
     layouts: { swatch: lib.fill("primary") },
+    sizes: { swatch: [160, 160] },
   });
   const moire = designsOf(gen, ["Heat", "Signal", "Common Ground", "Feedback"])
     .slice(0, 3)
     .map((d, i) =>
       fluid(
         swatchGen.draw(
-          { ...d, patterns: { primary: "moire" } },
+          {
+            id: `moire-${i}`,
+            design: { ...d, patterns: { primary: "moire" } },
+          },
           "swatch",
-          160,
-          160,
           { id: `bp-moire-${i}` },
         ).svg,
       ),
@@ -396,7 +413,7 @@ async function booksParts() {
       const [title, , pinned] = BOOKS.at(-1);
       const [d] = composeSeeds(gen, [{ seed: title, pinned }]);
       return fluid(
-        gen.draw(d, "tote", ...config.sizes.tote, { id: "bp-tote" }).svg,
+        gen.draw({ id: title, design: d }, "tote", { id: "bp-tote" }).svg,
       );
     })(),
   };

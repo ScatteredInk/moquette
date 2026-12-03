@@ -385,7 +385,8 @@ const COMMANDS = {
     }
     const [w, h] = sizeOf(config, values.layout, values.size);
     const text = pairs(values.text, "--text");
-    const { svg } = gen.draw(design, values.layout, w, h, {
+    const { svg } = gen.draw({ id: "cli", design }, values.layout, {
+      size: [w, h],
       id: values.id,
       content: pairs(values.content, "--content"),
       params: pairs(values.param, "--param", true),
@@ -439,7 +440,7 @@ const COMMANDS = {
       const [w, h] = sizes[name];
       writeFileSync(
         join(dir, f),
-        `${gen.draw(designs[i], name, w, h, drawOptions(items[i])).svg}\n`,
+        `${gen.draw({ id: "cli", design: designs[i] }, name, { ...drawOptions(items[i]), size: [w, h] }).svg}\n`,
       );
       n++;
     }

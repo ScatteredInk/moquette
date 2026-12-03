@@ -21,7 +21,7 @@ A generator is created by `createGenerator(config)`:
 | `layouts` | named layouts |
 | `fonts` | fonts for text, by name, each loaded with `loadFont` |
 
-Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules`, `spread`, and `sizes` (read by the CLI, not the generator); any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)).
+Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules`, `spread`, and `sizes` (the size `draw` uses for a layout when neither its options nor the item give one; the CLI reads it too); any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)).
 
 ## Palette and colour slots
 
@@ -88,7 +88,7 @@ A design is JSON-serialisable. Drawing it again with the same generator, layout 
 A series is composed as a sequence: each item's design depends only on the items before it.
 
 - `compose(items)` returns one design per item. An item is `{ seed, pinned }`, or a bare string or number as its seed. Items are processed in order; each design depends only on the items before it, and pinned fields override generated ones; a pinned `patterns`, `windows` or `layouts` of `null`, `false` or `[]` pins nothing. `compose` refuses items without a seed, unknown keys in `pinned`, and pinned slots the generator doesn't have; a pinned alternative for a layout the generator doesn't have is dropped. Messages number items from 1.
-- `draw(design, layout, width, height, options)` returns `{ svg, anchors }`.
+- `draw(item, layout, options)` draws an item with its design, text, content and params, and returns `{ svg, anchors }`. The size is `options.size`, else the item's `sizes[layout]`, else the look's `sizes[layout]`. An item without a design is refused. See [Draw](/guide/getting-started#draw).
 
 ```js
 import { readFileSync } from 'node:fs';
@@ -98,8 +98,11 @@ const look = JSON.parse(readFileSync('records.json', 'utf8'));   // palette, fon
 look.fonts.anton = loadFont(readFileSync('fonts/Anton-Regular.ttf'));
 const generator = createGenerator(look);
 
-const designs = generator.compose(['Second Shift', 'Telephone Exchange', 'For Auntie Lorna', 'Low Tide at Margate']);
-const { svg } = generator.draw(designs[2], 'sleeve', 600, 600, { text: { title: 'For Auntie Lorna', artist: 'Winston Abara Quintet' } });
+const { collection } = generator.compose([
+  { id: 'second-shift', text: { title: 'Second Shift', artist: 'Clarice Odom' } },
+  { id: 'for-auntie-lorna', text: { title: 'For Auntie Lorna', artist: 'Winston Abara Quintet' } },
+]);
+const { svg } = generator.draw(collection[1], 'sleeve');   // at the look's sizes.sleeve
 ```
 
 From the command line, `moquette render records.json --items items.json -o out` does the same for every item and layout, loading the fonts named in the config, and writes `out/For-Auntie-Lorna-sleeve.svg` and so on. Each item in `items.json` can carry its own `text`. See [CLI](/guide/cli).

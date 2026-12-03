@@ -76,13 +76,13 @@ Every pattern is drawn from music: staves, notes on the staves, long slurs, bar 
 
 ### Photos
 
-Each concert's photo comes from `draw(…, { content: { photo: url } })` and is shown through a `cutout` with `windowSlot`: its shape is the design's window, which `compose` chooses from `windows` (a circle, a square, or `tall`, a rectangle defined in `userShapes`). `duotone: ['base', 'a']` turns the photo into the concert's ink and stock.
+Each concert's photo comes from its item's `content: { photo: url }` and is shown through a `cutout` with `windowSlot`: its shape is the design's window, which `compose` chooses from `windows` (a circle, a square, or `tall`, a rectangle defined in `userShapes`). `duotone: ['base', 'a']` turns the photo into the concert's ink and stock.
 
 <details class="excerpt"><summary>the windows and the photo cutout in concerts.json</summary><div v-html="data.concertsParts.photo"></div></details>
 
 ### Text
 
-Every piece's text comes from one `draw(…, { text })` object per concert, and each field has a fixed place and cap height. A duo's names are split over two fields, so the line breaks after "and". The fonts are variable: each entry in `fonts` names a file and the instance to draw.
+Every piece's text comes from the concert's item, one `text` object per concert, and each field has a fixed place and cap height. A duo's names are split over two fields, so the line breaks after "and". The fonts are variable: each entry in `fonts` names a file and the instance to draw.
 
 <details class="excerpt"><summary>the fonts in concerts.json</summary><div v-html="data.concertsParts.fonts"></div></details>
 
@@ -96,6 +96,6 @@ Photos from Unsplash (Unsplash License): [Alberto Bigoni](https://unsplash.com/p
 
 ## Drawing
 
-The JavaScript that draws the season: it loads the config and its fonts, composes a design for each concert, and draws each design as every piece, with the concert's text and photo.
+The JavaScript that draws the season: it loads the config and its fonts, composes a design for each concert, and draws each item, with its text and photo, as every piece.
 
 <div v-html="data.code.concerts"></div>

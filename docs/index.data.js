@@ -82,6 +82,7 @@ function grammar() {
         { rule: 3 },
       ),
     },
+    sizes: { card: [160, 160] },
   });
   const [design] = composeSeeds(gen, [
     {
@@ -92,7 +93,7 @@ function grammar() {
   steps.push({
     caption: "in a layout",
     svg: gen
-      .draw(design, "card", 160, 160, { id: "grammar-layout" })
+      .draw({ id: "grammar", design }, "card", { id: "grammar-layout" })
       .svg.replace(/ width="[\d.]+" height="[\d.]+"/, ""),
   });
   return steps;

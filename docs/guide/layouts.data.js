@@ -69,8 +69,11 @@ export default {
         patterns: ["seigaiha", "dots", "zigzag"],
         windows: ["hexagon"],
         layouts: { x: run(code) },
+        sizes: { x: [w, h] },
       });
-      const { svg, anchors } = gen.draw(design, "x", w, h, { id: name });
+      const { svg, anchors } = gen.draw({ id: name, design }, "x", {
+        id: name,
+      });
       out[name] = {
         code: await highlight(code),
         svg: fluid(svg),

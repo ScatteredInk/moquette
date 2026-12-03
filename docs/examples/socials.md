@@ -67,7 +67,7 @@ Each pattern draws a climbing wall. `route` covers it with a grid of bolt holes,
 
 ### Photos
 
-A post with a photo shows it in a `cutout` shaped like `tile`, a rounded square defined in `userShapes` like the holds. The image comes from `draw(…, { content: { photo: url } })`, and the cutout is drawn only when `param('photo')` is true. `duotone` turns the photo into two colours: its darks become `ink` and its lights the first of the accents that stands out against ink.
+A post with a photo shows it in a `cutout` shaped like `tile`, a rounded square defined in `userShapes` like the holds. The image comes from the post's item, `content: { photo: url }`, and the cutout is drawn only when `param('photo')` is true. `duotone` turns the photo into two colours: its darks become `ink` and its lights the first of the accents that stands out against ink.
 
 <details class="excerpt"><summary>the photo cutout in socials.json</summary><div v-html="data.socialsParts.photo"></div></details>
 
@@ -87,7 +87,7 @@ Photos from Unsplash (Unsplash License): [Corentin Bruneau](https://unsplash.com
 
 ## Drawing
 
-The JavaScript that draws the posts: it loads the config and its font, composes a design for each post, and draws each design in every format, with the post's title and photo.
+The JavaScript that draws the posts: it loads the config and its font, composes a design for each post, and draws each item, with its title and photo, in every format.
 
 <div v-html="data.code.socials"></div>
 

@@ -18,12 +18,14 @@ Every field is a name or an integer, so a design can be stored as JSON or YAML a
 
 ## What determines the output
 
-`draw(design, layout, w, h)` depends only on:
+`draw(item, layout, options)` depends only on:
 
 - the design;
 - the generator's palette, patterns, motifs, windows and layouts;
 - the layout name and size;
-- the `id`, `params`, `content`, `text` and `minCell` options, and the generator's fonts.
+- the item's `text`, `content` and `params` with the options' laid over them, the `id` and `minCell` options, and the generator's fonts.
+
+It doesn't depend on the item's `id` or `data`.
 
 The output doesn't depend on the time or on what else has been drawn. It is designed not to depend on the JavaScript engine either:
 

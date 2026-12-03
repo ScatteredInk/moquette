@@ -102,7 +102,9 @@ test("compose matches composeSeeds in the library, from seeds, an items file or 
 
 test("draw gives exactly the library's SVG, from a design or a seed", async () => {
   const [{ design }] = gen.compose([{ id: "post-1" }]).collection;
-  const expected = gen.draw(design, "poster", 420, 594).svg;
+  const expected = gen.draw({ id: "item", design: design }, "poster", {
+    size: [420, 594],
+  }).svg;
   assert.equal(
     (
       await cli(["draw", EXAMPLE, "--seed", "post-1", "--layout", "poster"])
@@ -146,7 +148,10 @@ test("draw gives exactly the library's SVG, from a design or a seed", async () =
   ]);
   assert.equal(
     readFileSync(join(sized.cwd, "tile.svg"), "utf8"),
-    gen.draw(design, "tile", 100, 100, { id: "x" }).svg,
+    gen.draw({ id: "item", design: design }, "tile", {
+      size: [100, 100],
+      id: "x",
+    }).svg,
   );
   const withImage = await cli([
     "draw",
@@ -186,7 +191,8 @@ test("render writes every item in every layout, plus the designs", async () => {
   );
   assert.equal(
     readFileSync(join(r.cwd, "out", "two-poster.svg"), "utf8").trim(),
-    gen.draw(designs[1], "poster", 420, 594).svg,
+    gen.draw({ id: "item", design: designs[1] }, "poster", { size: [420, 594] })
+      .svg,
   );
 });
 
@@ -231,11 +237,15 @@ test("items given to render can carry the text, content and params they are draw
       .collection.map((item) => item.design);
   assert.equal(
     readFileSync(join(cwd, "out", "Heat-Wave-sleeve.svg"), "utf8").trim(),
-    g.draw(designs[0], "sleeve", 600, 600, { text: items[0].text }).svg,
+    g.draw({ id: "item", design: designs[0] }, "sleeve", {
+      size: [600, 600],
+      text: items[0].text,
+    }).svg,
   );
   assert.equal(
     readFileSync(join(cwd, "out", "Cold-Snap-sleeve.svg"), "utf8").trim(),
-    g.draw(designs[1], "sleeve", 600, 600).svg,
+    g.draw({ id: "item", design: designs[1] }, "sleeve", { size: [600, 600] })
+      .svg,
   );
   // compose takes the same file, and leaves the drawing options out of the designs
   const c = await cli(["compose", LABEL, "--items", "items.json"], { cwd });
