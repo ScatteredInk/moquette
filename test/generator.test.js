@@ -2180,9 +2180,20 @@ test("names from the object prototype are ordinary names in params, slots, conte
     ["dots", "checker"].includes(L.patterns.constructor) &&
       Object.hasOwn(L.patterns, "constructor"),
   );
-  assert.throws(
-    () => g.check({ ...L, patterns: { toString: "dots" } }),
-    /the design has no pattern for "constructor"/,
+  // a design lacking the slot "constructor" is filled from its seed, as an own property, not read from the prototype
+  const lacking = { ...L, patterns: { toString: L.patterns.toString } };
+  assert.equal(g.check(lacking), lacking);
+  const drawn = (design) =>
+    g.draw({ id: "item", design }, "l", { size: [100, 100], id: "x" }).svg;
+  assert.ok(
+    ["dots", "checker"].some(
+      (p) =>
+        drawn(lacking) ===
+        drawn({
+          ...L,
+          patterns: { toString: L.patterns.toString, constructor: p },
+        }),
+    ),
   );
   assert.doesNotMatch(
     g.draw({ id: "item", design: L }, "l", { size: [100, 100], content: {} })
@@ -2212,12 +2223,17 @@ test("names from the object prototype are ordinary names in params, slots, conte
     layouts: { l: cutout({ windowSlot: "constructor" }) },
   });
   const [W] = designsOf(w, items(1));
-  assert.throws(
-    () =>
-      w.draw({ id: "item", design: { ...W, windows: {} } }, "l", {
+  assert.equal(
+    w.draw({ id: "item", design: { ...W, windows: {} } }, "l", {
+      size: [100, 100],
+    }).svg,
+    w.draw(
+      { id: "item", design: { ...W, windows: { constructor: "circle" } } },
+      "l",
+      {
         size: [100, 100],
-      }),
-    /the design has no window shape for "constructor"/,
+      },
+    ).svg,
   );
 });
 

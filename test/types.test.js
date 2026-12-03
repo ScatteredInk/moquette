@@ -107,7 +107,7 @@ test("the declarations type-check a TypeScript consumer", {
   writeFileSync(
     join(dir, "use.ts"),
     `
-import { createGenerator, fill, border, shape, text, split, solid, edge, SHAPES, PATTERNS, star, polygon, hankin, checkCollection, parseCollection, formatCollection, type Design, type GeneratorConfig, type ShapeCommands, type PatternNode, type Font, type Item, type Collection, type ComposeResult, type DesignPart } from '${root.replace(/\\/g, "/")}types/index.js';
+import { createGenerator, fill, border, shape, text, split, solid, edge, SHAPES, PATTERNS, star, polygon, hankin, checkCollection, parseCollection, formatCollection, type Design, type GeneratorConfig, type ShapeCommands, type PatternNode, type Font, type Item, type Collection, type ComposeResult, type DesignPart, type LookChange, type RefitResult } from '${root.replace(/\\/g, "/")}types/index.js';
 const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ thickness: 10, slot: 'trim' }), divider: fill('trim') } };
 const gen = createGenerator(config);
 const item: Item = { id: 'x', text: { title: 'X' }, sizes: { divider: [100, 10] }, data: { slug: 'x' } };
@@ -121,6 +121,11 @@ const read: Collection = parseCollection(written);
 const keep: DesignPart[] = ['colours', 'seed'];
 const choices: Design[] = gen.options(result.collection, 'x', { count: 3, roll: 1, keep, current: designs[0] });
 const chosen: Collection = gen.choose(result.collection, 'y', choices[0], { at: 0 });
+const listed: LookChange[] = gen.changes(chosen, gen, { sizes: { divider: [[100, 10]] } });
+const applied: RefitResult = gen.refit(chosen);
+const renewed: string[] = applied.renewed;
+// @ts-expect-error: changes' sizes are lists of sizes
+gen.changes(chosen, gen, { sizes: { divider: [100, 10] } });
 // @ts-expect-error: a part options can keep
 gen.options(result.collection, 'x', { keep: ['base'] });
 // @ts-expect-error: an item is named by id
@@ -147,7 +152,7 @@ const strand: Array<[number, number]> = hankin(6, 60);
 star('5', 2);
 declare const font: Font;
 const run: number = font.glyphRun('Hi').glyphs[0].id + font.glyphOutline(1).length;
-export { svg, added, read, chosen, pinned, us, square, dots, kite, hex, strand, run };
+export { svg, added, read, chosen, listed, renewed, pinned, us, square, dots, kite, hex, strand, run };
 `,
   );
   const r = spawnSync(
