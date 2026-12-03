@@ -7,7 +7,7 @@ npx moquette <command> [options]
 The CLI requires Node 20+. Every command except `init` reads a **config file**:
 - a JSON file, or a JS module (`.js`, `.mjs` or `.cjs`) whose default export is the config;
 - the config is the object passed to `createGenerator`;
-- it may also contain `sizes: { <layout>: [width, height] }`, which `draw`, `render` and `gallery` use when no size is given.
+- it may also contain `sizes: { <layout>: [width, height] }`, which `draw`, `render` and `gallery` use when neither the command nor the item gives a size.
 
 [`examples/indigo.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/indigo.json) and [`examples/geometric.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/geometric.json) are complete configs.
 
@@ -29,65 +29,84 @@ moquette vocabulary <config> [--json]
 
 Lists the colours, patterns (with open patterns expanded per motif), motifs, windows, fonts, layouts and slots. `--json` prints `gen.vocabulary`.
 
+## The items file
+
+`compose`, `draw`, `render` and `gallery` read a series from `--items <file>`, or from stdin with `--items -`. The file is a collection, as `parseCollection` reads it: a JSON array of items in the series' order, each `{ id, text, content, params, sizes, data, design }`.
+
+```json
+[
+  {"id":"heat-wave","text":{"title":"Heat Wave","artist":"The Sundown Players"}},
+  {"id":"cold-snap","text":{"title":"Cold Snap","artist":"Mavis Tull"},"sizes":{"sleeve":[300,300]}}
+]
+```
+
+An item without a design is a draft. Only `compose` writes the file: it stores a design for each draft. `draw`, `render` and `gallery` read it and never write it.
+
+A file that isn't a collection is refused with `checkCollection`'s message, prefixed with the file name (or `stdin`). An item with moquette 0.1's `seed` or `pinned` is refused: an item is named by `id`, and holds a whole design as `design`.
+
+Instead of `--items`, `compose`, `render` and `gallery` take ids as arguments: each is a draft `{ "id": … }`. Giving both is an error.
+
 ## compose
 
 ```sh
-moquette compose <config> [seed …] [--items <file | ->]
+moquette compose <config> (--items <file | -> | id …)
 ```
 
-Prints the designs as a JSON array. Items are either the seeds given as arguments, or a JSON array read from a file (or from stdin with `-`). Each array entry is a seed or an item (`{ "seed": …, "pinned": { … } }`). An item's `text`, `content` and `params`, used by `render` and `gallery`, are ignored here.
+Gives every draft a design, composed after the items before it in the series' order, as `compose` in the library does. Stored designs and every other field are unchanged.
+
+- With `--items <file>`, it writes the collection back to the file with `formatCollection`: one item per line, its keys in the order `id`, `text`, `content`, `params`, `sizes`, `data`, `design`. A draft's line gains its design; no other line changes. With no drafts, the file isn't written.
+- With `--items -` or ids as arguments, it prints the collection to stdout.
 
 ```sh
-moquette compose examples/indigo.json first-post second-post > designs.json
-echo '[{"seed": "a", "pinned": {"base": "indigo"}}, "b"]' | moquette compose examples/indigo.json --items -
+moquette compose examples/indigo.json --items items.json
+moquette compose examples/indigo.json first-post second-post
 ```
 
 ## draw
 
 ```sh
-moquette draw <config> --layout <name> (--design <file | json | -> | --seed <seed>) [options]
+moquette draw <config> --layout <name> (--items <file | -> --item <id> | --design <file | json | ->) [options]
 ```
 
-Prints one SVG, or writes it with `-o`.
+Draws one item with its stored design, and prints one SVG or writes it with `-o`. Drawing doesn't compose: an item without a design is an error. `--design` draws a bare design, as an item with no other fields.
 
 | option | meaning |
 |---|---|
 | `--layout <name>` | layout to draw (required) |
-| `--design <file \| json \| ->` | the design: a file, inline JSON, or `-` for stdin. It must be a single design, not an array |
-| `--seed <seed>` | compose a design for this seed alone instead. It can differ from the same seed's design in a sequence, which also depends on the items before it |
-| `--size <W>x<H>` | surface size; default `sizes[layout]` from the config |
+| `--items <file \| ->` | the series that holds the item |
+| `--item <id>` | the id of the item to draw |
+| `--design <file \| json \| ->` | a design instead of an item: a file, inline JSON, or `-` for stdin. It must be a single design, not an array |
+| `--size <W>x<H>` | size of this drawing |
 | `--content <slot>=<url>` | image in the cutout filled by that pattern slot; repeatable |
 | `--param <name>=<value>` | value for `param(name)` in the layout; numbers and `true`/`false` are converted; repeatable |
 | `--text <field>=<text>` | text for the layout's text nodes, kept as text; repeatable |
-| `--id <prefix>` | id prefix |
+| `--id <prefix>` | SVG id prefix |
 | `-o, --out <file>` | output file |
 
+`--text`, `--content` and `--param` are laid over the item's `text`, `content` and `params` field by field, for this drawing only. The size is `--size`, else the item's `sizes[layout]`, else the config's `sizes[layout]`, as `draw` in the library takes it; with none, it is an error.
+
 ```sh
-moquette draw examples/indigo.json --seed first-post --layout poster -o poster.svg
-moquette compose examples/indigo.json a b | jq '.[1]' | moquette draw examples/indigo.json --design - --layout badge
+moquette draw examples/indigo.json --items items.json --item first-post --layout poster -o poster.svg
+moquette draw examples/indigo.json --design design.json --layout badge --size 120x120
 ```
 
 ## render
 
 ```sh
-moquette render <config> (--items <file | -> | seed …) -o <folder> [--layouts a,b]
+moquette render <config> (--items <file | -> | id …) -o <folder> [--layouts a,b] [--strict]
 ```
 
-Composes the items, then writes `<seed>-<layout>.svg` for every item and layout, plus `designs.json`. An item in `--items` may also carry what it is drawn with, as `draw` takes it: `text`, `content` and `params`. `compose` ignores these, so one file serves both:
+Writes `<id>-<layout>.svg` for every item and every layout it has a size for, drawn with its `text`, `content` and `params`. An item has a size for a layout when its `sizes` or the config's `sizes` has an entry for it; the size is taken as `draw` takes it. `--layouts a,b` draws only those layouts, and a layout in it with no size for an item is an error naming the item and the layout.
 
-```json
-[
-  { "seed": "heat-wave", "text": { "title": "Heat Wave", "artist": "The Sundown Players" } },
-  { "seed": "cold-snap", "text": { "title": "Cold Snap", "artist": "Mavis Tull" } }
-]
-```
+- A draft is drawn with the design `compose` gives it on this run, in the series' order, and a warning listing the drafts goes to stderr. The design isn't stored.
+- With `--strict`, a draft is an error: the message lists every draft, the exit status is 1, and nothing is written.
 
-By default it draws every layout that has an entry in `sizes`. In file names, each run of characters other than ASCII letters, digits, `_`, `.` and `-` in a seed or layout name becomes one `-`, and a `-` left at either end is dropped: `carte-été` becomes `carte--t`. Every layout and file name is checked before anything is written: an unknown layout, or two seeds that would share a file name, is an error.
+In file names, each run of characters other than ASCII letters, digits, `_`, `.` and `-` in an id or layout name becomes one `-`, and a `-` left at either end is dropped: `carte-été` becomes `carte--t`. Every layout, size and file name is checked, and every SVG drawn, before anything is written: an unknown layout, a missing size, or two ids that would share a file name, is an error.
 
 ## gallery
 
 ```sh
-moquette gallery <config> [--items <file | -> | seed …] [--count <n>] [-o page.html]
+moquette gallery <config> [--items <file | -> | id …] [--count <n>] [--strict] [-o page.html]
 ```
 
-Writes an HTML page showing each design in every layout that has an entry in `sizes`, one row per design. Without items, it composes `--count` designs (default 6) from the seeds `item-1`, `item-2` and so on.
+Writes an HTML page showing each item in every layout it has a size for, one row per item. Drafts and `--strict` are handled as in `render`. Without items, it draws `--count` drafts (default 6) with the ids `item-1`, `item-2` and so on.
