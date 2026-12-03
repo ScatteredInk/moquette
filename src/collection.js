@@ -15,18 +15,26 @@ const isObject = (x) =>
   x !== null && typeof x === "object" && !Array.isArray(x);
 const isId = (x) => typeof x === "string" && x !== "";
 
-/** An item in messages: by its id, or by its place (from 0) when it has no usable id. */
+/** An item in messages: by its id, or by its place (from 0) when it has no usable id; without a place, "the item". */
 export const itemName = (item, n) =>
   isObject(item) && isId(item.id)
     ? `item ${JSON.stringify(item.id)}`
-    : `the item at place ${n}`;
+    : n === undefined
+      ? "the item"
+      : `the item at place ${n}`;
 
-// one item's shape; `n` is its place, for messages. An optional field given as null counts as absent. With `values`, the
-// values of the fields compose doesn't read (text, content, params, sizes) are checked too.
-function checkItem(item, n, values) {
+/**
+ * Internal: one item's shape, as compose checks it; `n` is its place, for messages (without one, it is "the item"). An
+ * optional field given as null counts as absent. With `values`, the values of the fields compose doesn't read (text,
+ * content, params, sizes) are checked too, as checkCollection checks them.
+ * @param {unknown} item
+ * @param {number} [n]
+ * @param {boolean} [values]
+ */
+export function checkItem(item, n, values) {
   if (!isObject(item))
     throw new Error(
-      `the item at place ${n} is ${JSON.stringify(item) ?? String(item)}, not an object; an item is { ${ITEM_KEYS.join(", ")} }`,
+      `${n === undefined ? "the item" : `the item at place ${n}`} is ${JSON.stringify(item) ?? String(item)}, not an object; an item is { ${ITEM_KEYS.join(", ")} }`,
     );
   const name = itemName(item, n);
   for (const k of Object.keys(item)) {

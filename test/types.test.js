@@ -114,7 +114,8 @@ const item: Item = { id: 'x', text: { title: 'X' }, sizes: { divider: [100, 10] 
 const result: ComposeResult = gen.compose([item], { strict: false });
 const designs: Design[] = result.collection.map((i) => i.design as Design);
 const added: string[] = result.added;
-const svg: string = gen.draw(designs[0], 'divider', 100, 10).svg;
+const svg: string = gen.draw(result.collection[0], 'divider').svg;
+const once: string = gen.draw(result.collection[0], 'divider', { size: [200, 20], text: { title: null } }).svg;
 const written: string = formatCollection(checkCollection(result.collection));
 const read: Collection = parseCollection(written);
 // @ts-expect-error: an item is named by id
@@ -123,8 +124,10 @@ gen.compose([{ seed: 'x' }]);
 gen.compose(['first-post']);
 // @ts-expect-error: an item has no pinned fields
 const pinned: Item = { id: 'x', pinned: { base: 'a' } };
-// @ts-expect-error: draw needs a size
+// @ts-expect-error: draw takes an item, not a design
 gen.draw(designs[0], 'divider');
+// @ts-expect-error: 0.1's width and height are gone: the size is options.size
+gen.draw(result.collection[0], 'divider', 100, 10);
 // @ts-expect-error: options are checked: there is no "colr"
 shape('circle', { colr: 'a' });
 // @ts-expect-error: and fixed choices are checked

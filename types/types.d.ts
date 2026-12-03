@@ -344,7 +344,7 @@ export type GeneratorConfig = {
      */
     spread?: boolean | undefined;
     /**
-     * layout name → [width, height], the size the CLI and other tools draw each layout at; not read by the generator
+     * layout name → [width, height], the size draw uses for a layout when neither its options nor the item give one; the CLI reads it too
      */
     sizes?: Record<string, [number, number]> | null | undefined;
 };
@@ -404,7 +404,7 @@ export type Item = {
      */
     params?: Record<string, any> | null | undefined;
     /**
-     * layout name → [width, height] to draw this item at
+     * layout name → [width, height] to draw this item at; in place of the look's `sizes`
      */
     sizes?: Record<string, [number, number]> | null | undefined;
     /**
@@ -444,9 +444,15 @@ export type ComposeResult = {
     added: string[];
 };
 /**
- * `content`, `params` and `text` are plain objects: only their own properties are read.
+ * Values of one drawing. They apply to that drawing only and aren't stored. `content`, `params` and `text` are plain
+ * objects, laid over the item's field by field: a field given here replaces the item's, a field given as `null` is left
+ * out of this drawing, and the item's other fields are kept. Only their own properties are read.
  */
 export type DrawOptions = {
+    /**
+     * [width, height] of this drawing (default: the item's `sizes[layout]`, else the look's `sizes[layout]`)
+     */
+    size?: [number, number] | null | undefined;
     /**
      * id prefix, to keep two copies of a drawing on one page apart
      */
@@ -454,7 +460,7 @@ export type DrawOptions = {
     /**
      * pattern slot → image URL, shown in that slot's cutout instead of its pattern
      */
-    content?: Record<string, string> | null | undefined;
+    content?: Record<string, string | null> | null | undefined;
     /**
      * values for param() in the layout; a number must be a number, not text such as "0.5"
      */
@@ -462,7 +468,7 @@ export type DrawOptions = {
     /**
      * field → text, set by the layout's `text` nodes
      */
-    text?: Record<string, string> | null | undefined;
+    text?: Record<string, string | null> | null | undefined;
     /**
      * return the drawing without its `<svg>` wrapper
      */
@@ -519,9 +525,9 @@ export type Generator = {
      */
     compose: (collection: Collection, options?: ComposeOptions) => ComposeResult;
     /**
-     * render a design into a named layout
+     * render an item with its design into a named layout; throws, naming the item, if it has no design or no size for the layout
      */
-    draw: (design: Design, layout: string, width: number, height: number, options?: DrawOptions) => DrawResult;
+    draw: (item: Item, layout: string, options?: DrawOptions) => DrawResult;
     /**
      * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, or if its base is also one of its accents
      */

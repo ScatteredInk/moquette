@@ -18,8 +18,9 @@ export function galleryPage(
         .map(([name, [w, h]], j) => {
           // a layout's name may hold characters an SVG id can't; the layout's index keeps ids apart once they are replaced
           const svg = gen
-            .draw(design, name, w, h, {
+            .draw({ id: "gallery", design }, name, {
               ...options[i],
+              size: [w, h],
               id: `r${i}-${j}-${String(name).replace(/[^\w.-]/g, "_")}`,
             })
             .svg.replace(/ width="\d+(\.\d+)?" height="\d+(\.\d+)?"/, "");

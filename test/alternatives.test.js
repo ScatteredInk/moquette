@@ -14,7 +14,9 @@ test("every layout draws every design in a composed run, and anchors fall inside
     const gen = createGenerator(config);
     for (const L of run(gen, name))
       for (const [layout, [w, h]] of Object.entries(SIZES)) {
-        const { svg, anchors } = gen.draw(L, layout, w, h);
+        const { svg, anchors } = gen.draw({ id: "item", design: L }, layout, {
+          size: [w, h],
+        });
         assert.ok(svg.length > 200, `${name} ${layout} drew almost nothing`);
         for (const [a, box] of Object.entries(anchors)) {
           assert.ok(
@@ -38,8 +40,8 @@ test("layouts written as plain data draw identically to ones built in JS", () =>
     for (const L of designs.slice(0, 4))
       for (const [layout, [w, h]] of Object.entries(SIZES)) {
         assert.equal(
-          data.draw(L, layout, w, h).svg,
-          js.draw(L, layout, w, h).svg,
+          data.draw({ id: "item", design: L }, layout, { size: [w, h] }).svg,
+          js.draw({ id: "item", design: L }, layout, { size: [w, h] }).svg,
           `${name} ${layout}`,
         );
       }
@@ -68,11 +70,18 @@ test("the two generators keep to their own subsets", () => {
 test("a text anchor is reported for the layouts that have one", () => {
   const gen = createGenerator(INDIGO),
     [L] = run(gen, "indigo");
-  assert.deepEqual(gen.draw(L, "poster", 420, 594).anchors.text, {
-    x: 0,
-    y: 368.28,
-    w: 420,
-    h: 225.72,
-  });
-  assert.ok(gen.draw(L, "card-front", 340, 200).anchors.text);
+  assert.deepEqual(
+    gen.draw({ id: "item", design: L }, "poster", { size: [420, 594] }).anchors
+      .text,
+    {
+      x: 0,
+      y: 368.28,
+      w: 420,
+      h: 225.72,
+    },
+  );
+  assert.ok(
+    gen.draw({ id: "item", design: L }, "card-front", { size: [340, 200] })
+      .anchors.text,
+  );
 });

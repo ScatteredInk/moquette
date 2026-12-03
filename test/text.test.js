@@ -49,7 +49,11 @@ const gen = (layout, fonts = { display: font }) =>
   });
 // a fixed id, so drawings of different text that should look alike can be compared whole
 const draw = (layout, t, w = 300, h = 300) =>
-  gen(layout).draw(design, "x", w, h, { text: t, id: "x" }).svg;
+  gen(layout).draw({ id: "item", design: design }, "x", {
+    size: [w, h],
+    text: t,
+    id: "x",
+  }).svg;
 // the extent of the drawn text in one colour: each line is a group with a transform holding <use> of glyphs in <defs>
 const extent = (svg, fill = "#f4f1ea") => {
   const defs = Object.fromEntries(
@@ -236,11 +240,9 @@ test("missing text draws nothing; unknown fonts and paths are refused", () => {
   assert.throws(
     () =>
       gen(over(solid("base"), text({ field: "t", font: "serif" }))).draw(
-        design,
+        { id: "item", design: design },
         "x",
-        100,
-        100,
-        { text: { t: "x" } },
+        { size: [100, 100], text: { t: "x" } },
       ),
     /"serif" is not one of this generator's fonts: display/,
   );
@@ -387,7 +389,10 @@ test("text with `on` takes the dark or light colour that reads better on that sl
       gen,
       L,
       hex: gen
-        .draw(L, layout, 300, 100, { text: { t: "Hello" } })
+        .draw({ id: "item", design: L }, layout, {
+          size: [300, 100],
+          text: { t: "Hello" },
+        })
         .svg.match(/<g transform="matrix\([^)]+\)" fill="(#[0-9a-f]+)">/)[1],
     };
   };
@@ -440,11 +445,21 @@ test("very long text and impossible sizes are refused", () => {
   });
   const [{ design: L }] = g.compose([{ id: "x" }]).collection;
   assert.throws(
-    () => g.draw(L, "l", 300, 100, { text: { t: "x".repeat(5000) } }),
+    () =>
+      g.draw({ id: "item", design: L }, "l", {
+        size: [300, 100],
+        text: { t: "x".repeat(5000) },
+      }),
     /longer than 2000 characters/,
   );
-  assert.throws(() => g.draw(L, "l", 0, 100), /width and height above 0/);
-  assert.throws(() => g.draw(L, "l", 300), /width and height above 0/);
+  assert.throws(
+    () => g.draw({ id: "item", design: L }, "l", { size: [0, 100] }),
+    /options.size must be \[width, height\], numbers above 0/,
+  );
+  assert.throws(
+    () => g.draw({ id: "item", design: L }, "l", { size: [300] }),
+    /options.size must be \[width, height\], numbers above 0/,
+  );
 });
 
 test("documented limits: newlines count as spaces, and fit: none drops lines beyond `lines`", () => {
@@ -519,8 +534,12 @@ test("text options are checked: plain values when the generator is made, values 
   const drawn =
     (opts, params = {}, t = { t: "Hello" }) =>
     () =>
-      gen(tx(opts)).draw(design, "x", 300, 100, { text: t, params, id: "x" })
-        .svg;
+      gen(tx(opts)).draw({ id: "item", design: design }, "x", {
+        size: [300, 100],
+        text: t,
+        params,
+        id: "x",
+      }).svg;
   assert.throws(
     drawn({ align: pick("justify") }),
     /text "t": "justify" is not a choice for text's align; use one of left, centre, right/,

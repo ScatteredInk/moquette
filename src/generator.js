@@ -1,5 +1,5 @@
 // A generator: the user's look. Their palette plus their chosen motifs, window shapes, patterns and layouts.
-// compose() gives the items of a collection designs; draw() renders a design into any of the generator's layouts.
+// compose() gives the items of a collection designs; draw() renders an item with its design into any of the generator's layouts.
 
 import { hash, rng } from "./random.js";
 import { own, deepFreeze } from "./util.js";
@@ -13,7 +13,7 @@ import {
 } from "./validate.js";
 import { SHAPES, checkShape, shapeCommands } from "./geometry.js";
 import { renderLayout, slotsOf } from "./layouts.js";
-import { checkItems, itemName } from "./collection.js";
+import { checkItem, checkItems, itemName } from "./collection.js";
 
 // each generator's composeSeeds, for the module function of that name
 const SEEDS = new WeakMap();
@@ -176,10 +176,31 @@ const asItem = (item, i) => {
 };
 const isObject = (x) =>
   x !== null && typeof x === "object" && !Array.isArray(x);
+const isSize = (s) =>
+  Array.isArray(s) &&
+  s.length === 2 &&
+  s.every((n) => typeof n === "number" && n > 0 && Number.isFinite(n));
+// one of draw's text, content or params: the options' fields laid over the item's, for one drawing; a field given as
+// null in the options is left out. With `strings`, every value the options give must be a string or null
+const over = (mine, given, what, strings) => {
+  if (given == null) return mine ?? undefined;
+  if (!isObject(given))
+    throw new Error(`draw's options.${what} must be an object of name: value`);
+  if (strings)
+    for (const [k, v] of Object.entries(given))
+      if (v !== null && typeof v !== "string")
+        throw new Error(
+          `draw's options.${what}.${k} must be a string, or null to leave it out`,
+        );
+  return Object.fromEntries([
+    ...Object.entries(mine || {}).filter(([k]) => !Object.hasOwn(given, k)),
+    ...Object.entries(given).filter(([, v]) => v !== null),
+  ]);
+};
 const isLayout = (x) => isObject(x) && typeof x.type === "string";
 const isNameList = (x) =>
   Array.isArray(x) && x.every((s) => typeof s === "string");
-// the keys a config may have; `sizes` is read by the CLI and other tools, not by the generator
+// the keys a config may have; `sizes` gives draw a size for each layout when the item and the options give none
 const CONFIG_KEYS = [
   "palette",
   "layouts",
@@ -237,6 +258,10 @@ export function createGenerator(config) {
     )
       throw new Error(`sizes.${name} must be [width, height], numbers above 0`);
   }
+  // the look's sizes, for draw: copied, so a later change to the config doesn't reach the generator
+  const lookSizes = Object.fromEntries(
+    Object.entries(config.sizes || {}).map(([name, [w, h]]) => [name, [w, h]]),
+  );
   config = {
     ...config,
     palette: britishPalette(config.palette),
@@ -696,24 +721,63 @@ export function createGenerator(config) {
   }
 
   /**
-   * Draw a design into one of the generator's layouts.
-   * @param {import('./types.js').Design} design
+   * Draw an item of a collection into one of the generator's layouts, with its design, text, content, params and size.
+   * Values given in `options` are laid over the item's for this drawing only; the item isn't changed.
+   * @param {import('./types.js').Item} item
    * @param {string} name
-   * @param {number} w
-   * @param {number} h
    * @param {import('./types.js').DrawOptions} [opts]
    * @returns {import('./types.js').DrawResult}
    */
-  function draw(design, name, w, h, opts = {}) {
-    check(design);
+  function draw(item, name, opts = {}) {
+    if (
+      isObject(item) &&
+      !Object.hasOwn(item, "id") &&
+      !Object.hasOwn(item, "design") &&
+      ["base", "accents", "patterns"].some((k) => Object.hasOwn(item, k))
+    )
+      throw new Error(
+        "draw takes an item { id, design, … }; got a design: draw { id, design } in its place",
+      );
+    checkItem(item, undefined, true);
+    const who = itemName(item);
+    if (typeof opts === "number")
+      throw new Error(
+        "draw takes (item, layout, options); give the size as options.size: [width, height]",
+      );
     if (opts === null || typeof opts !== "object" || Array.isArray(opts))
       throw new Error(
         'draw\'s options must be an object, e.g. { text: { title: "…" } }',
       );
-    if (!(Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0))
-      throw new Error(`draw needs a width and height above 0; got ${w} × ${h}`);
+    if (item.design == null)
+      throw new Error(
+        `${who} has no design; draw doesn't compose: give the item a design with compose, or draw { ...item, design }`,
+      );
+    const design = item.design;
+    try {
+      check(design);
+    } catch (e) {
+      throw new Error(
+        `${who}: its design doesn't fit this generator: ${e.message}`,
+      );
+    }
+    const text = over(item.text, opts.text, "text", true),
+      content = over(item.content, opts.content, "content", true),
+      params = over(item.params, opts.params, "params", false);
     const l = own(layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
+    let size;
+    if (opts.size != null) {
+      if (!isSize(opts.size))
+        throw new Error(
+          "draw's options.size must be [width, height], numbers above 0",
+        );
+      size = opts.size;
+    } else size = own(item.sizes, name) ?? own(lookSizes, name);
+    if (!size)
+      throw new Error(
+        `${who} has no size for layout "${name}": give options.size, the item's sizes["${name}"], or the look's sizes["${name}"]`,
+      );
+    const [w, h] = size;
     const chosen = own(design.layouts, name);
     const alt = isLayout(l)
       ? null
@@ -727,18 +791,23 @@ export function createGenerator(config) {
       design,
       seed: seedOf(design),
       colours: scheme.slots(design),
-      params: opts.params || {},
-      content: opts.content || {},
-      text: opts.text || {},
+      params: params || {},
+      content: content || {},
+      text: text || {},
       fonts,
-      idPrefix: idPrefix(opts.id, name, design, w, h, opts),
+      idPrefix: idPrefix(opts.id, name, design, w, h, {
+        text,
+        content,
+        params,
+        minCell: opts.minCell,
+      }),
       pattern: (slot) =>
         patternNamed(own(design.patterns, slot), library, motifs),
       paintOpts: {
         patterns: library,
         shapes: allShapes,
         minCell: opts.minCell ?? 1,
-        params: opts.params || {},
+        params: params || {},
         budget: { n: 0 },
       },
     });

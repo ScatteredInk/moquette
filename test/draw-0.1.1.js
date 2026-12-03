@@ -22,8 +22,15 @@ const digest = (svgs) => {
   return h.digest("hex").slice(0, 16);
 };
 
-/** name/layout → hash of that layout drawn for each of the example's designs, as `rename` gives them */
-export function drawFixture({ createGenerator, loadFont }, rename = (d) => d) {
+/**
+ * name/layout → hash of that layout drawn for each of the example's designs, as `rename` gives them. `v01` draws with
+ * moquette 0.1's draw(design, layout, width, height, options), for --refresh; otherwise each design is drawn as an item's.
+ */
+export function drawFixture(
+  { createGenerator, loadFont },
+  rename = (d) => d,
+  v01 = false,
+) {
   const out = {};
   for (const [name, { designs }] of Object.entries(FIXTURE)) {
     const config = JSON.parse(
@@ -38,13 +45,15 @@ export function drawFixture({ createGenerator, loadFont }, rename = (d) => d) {
     for (const layout of Object.keys(config.layouts)) {
       const [w, h] = config.sizes?.[layout] || [400, 300];
       out[`${name}/${layout}`] = digest(
-        designs.map(
-          (d) =>
-            gen.draw(rename(d), layout, w, h, {
-              text: TEXT,
-              params: { photo: false },
-            }).svg,
-        ),
+        designs.map((d) => {
+          const opts = { text: TEXT, params: { photo: false } };
+          return v01
+            ? gen.draw(rename(d), layout, w, h, opts).svg
+            : gen.draw({ id: "item", design: rename(d) }, layout, {
+                ...opts,
+                size: [w, h],
+              }).svg;
+        }),
       );
     }
   }
@@ -55,7 +64,7 @@ if (process.argv[2] === "--refresh") {
   const lib = await import(pathToFileURL(resolve(process.argv[3])).href);
   writeFileSync(
     here("./fixtures/draw-0.1.1.json"),
-    `${JSON.stringify(drawFixture(lib), null, 2)}\n`,
+    `${JSON.stringify(drawFixture(lib, undefined, true), null, 2)}\n`,
   );
   console.log("test/fixtures/draw-0.1.1.json written");
 }

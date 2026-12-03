@@ -296,19 +296,11 @@ const stored = (gen, items) =>
 export function records(collection = RECORDS) {
   const config = loadExample("records"),
     gen = lib.createGenerator(config);
-  return gen.compose(collection).collection.map(({ text, design }) => ({
-    title: text.title,
-    design,
-    sleeve: fluid(
-      gen.draw(design, "sleeve", ...config.sizes.sleeve, {
-        text,
-        id: id("rs"),
-      }).svg,
-    ),
-    disc: fluid(
-      gen.draw(design, "disc", ...config.sizes.disc, { text, id: id("rd") })
-        .svg,
-    ),
+  return gen.compose(collection).collection.map((item) => ({
+    title: item.text.title,
+    design: item.design,
+    sleeve: fluid(gen.draw(item, "sleeve", { id: id("rs") }).svg),
+    disc: fluid(gen.draw(item, "disc", { id: id("rd") }).svg),
   }));
 }
 /** each book: its cover and its spine */
@@ -320,24 +312,16 @@ export function books() {
     gen,
     BOOKS.map(([title, , pinned]) => ({ seed: title, pinned })),
   ).map((design, i) => {
-    const text = { title: BOOKS[i][0], author: BOOKS[i][1] };
-    return {
-      title: text.title,
+    const item = {
+      id: BOOKS[i][0],
+      text: { title: BOOKS[i][0], author: BOOKS[i][1] },
       design,
-      cover: fluid(
-        gen.draw(design, "cover", ...config.sizes.cover, {
-          text,
-          id: id("bc"),
-          minCell: 6,
-        }).svg,
-      ),
-      spine: fluid(
-        gen.draw(design, "spine", ...config.sizes.spine, {
-          text,
-          id: id("bs"),
-          minCell: 6,
-        }).svg,
-      ),
+    };
+    return {
+      title: item.text.title,
+      design,
+      cover: fluid(gen.draw(item, "cover", { id: id("bc"), minCell: 6 }).svg),
+      spine: fluid(gen.draw(item, "spine", { id: id("bs"), minCell: 6 }).svg),
     };
   });
 }
@@ -351,10 +335,12 @@ export function posts() {
     POSTS.map(([title, , design]) => [title, design]),
   ).map((design, i) => {
     const [title, photo] = POSTS[i];
-    const opts = {
+    const item = {
+      id: title,
       text: { title, site: SITE },
-      params: { photo: !!photo },
       content: photo ? { photo: `${BASE}photos/${photo}.jpg` } : {},
+      params: { photo: !!photo },
+      design,
     };
     return {
       title,
@@ -362,12 +348,7 @@ export function posts() {
       ...Object.fromEntries(
         FORMATS.map((f) => [
           f,
-          fluid(
-            gen.draw(design, f, ...config.sizes[f], {
-              ...opts,
-              id: id(`p${f[0]}`),
-            }).svg,
-          ),
+          fluid(gen.draw(item, f, { id: id(`p${f[0]}`) }).svg),
         ]),
       ),
     };
@@ -383,12 +364,8 @@ export function mark() {
     patterns: { primary: "route", photo: "blank", mark: "badge" },
     seed: 1,
   };
-  return fluid(
-    gen.draw(design, "mark", ...config.sizes.mark, {
-      text: { initial: SITE[0] },
-      id: id("pm"),
-    }).svg,
-  );
+  const item = { id: "mark", text: { initial: SITE[0] }, design };
+  return fluid(gen.draw(item, "mark", { id: id("pm") }).svg);
 }
 
 /** each concert's pieces, all drawn from the concert's design: the poster, the programme handout, the ticket, the listing tile
@@ -403,10 +380,12 @@ export function concerts(pieces = PIECES) {
   ).map((design, i) => {
     const c = CONCERTS[i],
       four = c.works.length === 4;
-    const opts = {
+    const item = {
+      id: c.performer,
       text: concertText(c),
-      params: { three: !four, four },
       content: { photo: `${BASE}photos/${c.photo}.jpg` },
+      params: { three: !four, four },
+      design,
     };
     return {
       title: c.performer,
@@ -414,12 +393,7 @@ export function concerts(pieces = PIECES) {
       ...Object.fromEntries(
         pieces.map((p) => [
           p,
-          fluid(
-            gen.draw(design, p, ...config.sizes[p], {
-              ...opts,
-              id: id(`c${p[0]}`),
-            }).svg,
-          ),
+          fluid(gen.draw(item, p, { id: id(`c${p[0]}`) }).svg),
         ]),
       ),
     };
@@ -446,6 +420,9 @@ export function howItWorks(pick = "For Auntie Lorna") {
     layouts: Object.fromEntries(
       Object.keys(config.slots).map((s) => [s, lib.fill(s)]),
     ),
+    sizes: Object.fromEntries(
+      Object.keys(config.slots).map((s) => [s, [160, 160]]),
+    ),
   });
   const patterns = Object.entries(config.slots).flatMap(([slot, names]) =>
     names.map((name) => ({
@@ -453,13 +430,14 @@ export function howItWorks(pick = "For Auntie Lorna") {
       svg: fluid(
         swatchGen.draw(
           {
-            ...design,
-            layouts: undefined,
-            patterns: { ...design.patterns, [slot]: name },
+            id: name,
+            design: {
+              ...design,
+              layouts: undefined,
+              patterns: { ...design.patterns, [slot]: name },
+            },
           },
           slot,
-          160,
-          160,
           { id: id("hp") },
         ).svg,
       ),
@@ -477,13 +455,14 @@ export function howItWorks(pick = "For Auntie Lorna") {
         valign: "middle",
       }),
     },
+    sizes: { specimen: [300, 90] },
   });
-  const font = fluid(
-    fontGen.draw({ ...design, layouts: undefined }, "specimen", 300, 90, {
-      text: { t: "Aa Bb Cc 123" },
-      id: id("hf"),
-    }).svg,
-  );
+  const specimen = {
+    id: "specimen",
+    text: { t: "Aa Bb Cc 123" },
+    design: { ...design, layouts: undefined },
+  };
+  const font = fluid(fontGen.draw(specimen, "specimen", { id: id("hf") }).svg);
   const label = (field, size) =>
     lib.text({
       field,
@@ -557,10 +536,8 @@ export function howItWorks(pick = "For Auntie Lorna") {
   const slotText = Object.fromEntries(
     Object.keys(config.slots).map((s) => [s, s]),
   );
-  const draw = (g, d, layout, t) =>
-    fluid(
-      g.draw(d, layout, ...config.sizes[layout], { text: t, id: id("hb") }).svg,
-    );
+  const draw = (g, item, layout) =>
+    fluid(g.draw(item, layout, { id: id("hb") }).svg);
   const layouts = ["sleeve", "disc"];
   return {
     title,
@@ -569,13 +546,20 @@ export function howItWorks(pick = "For Auntie Lorna") {
     font,
     blank: layouts.map((l) => ({
       layout: l,
-      svg: draw(blankGen, plain, l, {
-        ...slotText,
-        title: "title",
-        artist: "artist",
-      }),
+      svg: draw(
+        blankGen,
+        {
+          id: "blank",
+          text: { ...slotText, title: "title", artist: "artist" },
+          design: plain,
+        },
+        l,
+      ),
     })),
-    drawn: layouts.map((l) => ({ layout: l, svg: draw(gen, design, l, text) })),
+    drawn: layouts.map((l) => ({
+      layout: l,
+      svg: draw(gen, { id: title, text, design }, l),
+    })),
   };
 }
 
@@ -643,7 +627,13 @@ export function generatorDiagram({ tall = false } = {}) {
             ? x - w + cap
             : x - w / 2;
       return nest(
-        fluid(gen.draw(d, "l", w, h, { text: { t }, id: id("gl") }).svg),
+        fluid(
+          gen.draw(
+            { id: "label", text: { t }, sizes: { l: [w, h] }, design: d },
+            "l",
+            { id: id("gl") },
+          ).svg,
+        ),
         left,
         y - 2 * cap,
         w,
@@ -686,6 +676,7 @@ export function generatorDiagram({ tall = false } = {}) {
   const chipGen = lib.createGenerator({
     ...config,
     layouts: { chip: lib.fill("primary") },
+    sizes: { chip: [72, 72] },
   });
   const chipPin = RECORDS[1].design;
   const chip = chipGen.check({
@@ -695,7 +686,9 @@ export function generatorDiagram({ tall = false } = {}) {
     seed: chipPin.seed ?? chipPin.variant,
   });
   s += nest(
-    fluid(chipGen.draw(chip, "chip", 72, 72, { id: id("gc") }).svg),
+    fluid(
+      chipGen.draw({ id: "chip", design: chip }, "chip", { id: id("gc") }).svg,
+    ),
     lx + 120,
     fy,
     36,
@@ -816,7 +809,13 @@ export function annotatedDesign(pick = "For Auntie Lorna") {
   // a label whose anchor is its left, right or centre edge at (x, y)
   const label = (t, x, y, align = "left", w = 220, h = 26) =>
     nest(
-      fluid(labels.draw(ld, align, w, h, { text: { t }, id: id("al") }).svg),
+      fluid(
+        labels.draw(
+          { id: "label", text: { t }, sizes: { [align]: [w, h] }, design: ld },
+          align,
+          { id: id("al") },
+        ).svg,
+      ),
       align === "left" ? x : align === "right" ? x - w : x - w / 2,
       y - h / 2,
       w,
@@ -838,21 +837,16 @@ export function annotatedDesign(pick = "For Auntie Lorna") {
     dy = sy,
     W = dx + S + 230,
     H = sy + S + 70;
+  // the record, drawn at S × S in place of the look's size
+  const item = {
+    id: pick,
+    text,
+    sizes: { sleeve: [S, S], disc: [S, S] },
+    design,
+  };
   let s =
-    nest(
-      fluid(gen.draw(design, "sleeve", S, S, { text, id: id("as") }).svg),
-      sx,
-      sy,
-      S,
-      S,
-    ) +
-    nest(
-      fluid(gen.draw(design, "disc", S, S, { text, id: id("ad") }).svg),
-      dx,
-      dy,
-      S,
-      S,
-    );
+    nest(fluid(gen.draw(item, "sleeve", { id: id("as") }).svg), sx, sy, S, S) +
+    nest(fluid(gen.draw(item, "disc", { id: id("ad") }).svg), dx, dy, S, S);
   // the colours, from the left: each name with its chip, led to a place on the sleeve that shows it (points sampled from the drawing)
   const at = (x, y) => [sx + x, sy + y];
   const rows = [

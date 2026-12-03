@@ -47,13 +47,14 @@ const gen = createGenerator({
       ['*', solid('base')],
     ], { rule: 6 }),
   },
+  sizes: { poster: [420, 594] },
 });
 
-const designs = gen.compose(['first-post', 'second-post']);
-writeFileSync('first-post.svg', gen.draw(designs[0], 'poster', 420, 594).svg);
+const { collection } = gen.compose([{ id: 'first-post' }, { id: 'second-post' }]);
+writeFileSync('first-post.svg', gen.draw(collection[0], 'poster').svg);
 ```
 
-A design is plain data, so it can be saved, for example in a post's frontmatter, and drawn again later with the same result. See [Getting started](https://scatteredink.github.io/moquette/guide/getting-started).
+A design is plain data, so it can be saved with its item, for example in a post's frontmatter, and the item drawn again later with the same result. See [Getting started](https://scatteredink.github.io/moquette/guide/getting-started).
 
 ## CLI
 

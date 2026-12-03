@@ -52,8 +52,11 @@ export function drawings({ createGenerator, loadFont }, configs, fonts) {
       const [w, h] = config.sizes?.[layout] || [400, 300];
       out[`${name}/${layout}`] = designs.map(
         (d) =>
-          gen.draw(d, layout, w, h, { text: TEXT, params: { photo: false } })
-            .svg,
+          gen.draw({ id: "item", design: d }, layout, {
+            size: [w, h],
+            text: TEXT,
+            params: { photo: false },
+          }).svg,
       );
     }
   }

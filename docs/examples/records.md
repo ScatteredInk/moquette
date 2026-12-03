@@ -93,7 +93,7 @@ The releases at the top were picked from a longer run and pinned: each passes it
 
 ## Drawing
 
-The JavaScript that draws the releases: it loads the config and its font, composes a design for each release, and draws each design as a sleeve and a disc.
+The JavaScript that draws the releases: it loads the config and its font, reads the collection, composes a design for each release without one, and draws each item as a sleeve and a disc.
 
 <div v-html="data.code.records"></div>
 

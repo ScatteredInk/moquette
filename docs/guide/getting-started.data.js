@@ -26,6 +26,7 @@ const gen = createGenerator({
     edge: border({ thickness: 18, slot: 'trim' }),
     divider: fill('trim'),
   },
+  sizes: { poster: [420, 594] },            // [width, height] each layout is drawn at
 });`;
 
 export const COMPOSE = `const designs = gen.compose([
@@ -35,9 +36,12 @@ export const COMPOSE = `const designs = gen.compose([
 
 export const DRAW = `import { writeFileSync } from 'node:fs';
 
-const { svg, anchors } = gen.draw(designs[0], 'poster', 420, 594);
+const item = { id: 'first-post', design: designs[0] };
+const { svg, anchors } = gen.draw(item, 'poster');
 writeFileSync('first-post.svg', svg);
 // anchors: { text: { x: 0, y: 368.28, w: 420, h: 225.72 } }`;
+
+const SEEDS = ["first-post", "second-post"];
 
 /** a design as YAML, as it might sit in a post's frontmatter */
 const yaml = (d) =>
@@ -62,10 +66,11 @@ export default {
       gen,
       run(COMPOSE.replace("const designs = gen.compose(", "return (")),
     );
-    const posters = designs.map((d, i) =>
-      fluid(gen.draw(d, "poster", 420, 594, { id: `gs-${i}` }).svg),
+    const items = designs.map((design, i) => ({ id: SEEDS[i], design }));
+    const posters = items.map((item, i) =>
+      fluid(gen.draw(item, "poster", { id: `gs-${i}` }).svg),
     );
-    const anchors = gen.draw(designs[0], "poster", 420, 594).anchors;
+    const anchors = gen.draw(items[0], "poster").anchors;
     if (anchors.text.y !== 368.28)
       throw new Error(
         `getting started: the anchors comment is out of date (${JSON.stringify(anchors)})`,
@@ -76,7 +81,7 @@ export default {
       draw: await highlight(DRAW),
       saved: await highlight(yaml(designs[0]), "yaml"),
       ...artify({ posters }),
-      seeds: ["first-post", "second-post"],
+      seeds: SEEDS,
     };
   },
 };

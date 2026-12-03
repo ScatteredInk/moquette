@@ -1,6 +1,6 @@
 // Story I6 (#74), the docs' part: designs saved with 0.1 keep working.
-// Draws every item of examples/records.collection.json into every layout of the records look, as stored (its designs, saved
-// by 0.1, have `variant`) and with each `variant` renamed to `seed`, and compares both, byte for byte, with the SVG moquette
+// Draws every item of examples/records.collection.json into every layout of the records look with draw(item, layout), as
+// stored (its designs, saved by 0.1, have `variant`) and with each `variant` renamed to `seed`, and compares both, byte for byte, with the SVG moquette
 // 0.1.1 draws for the stored designs. Also checks that compose returns every stored item unchanged.
 //
 //   node docs/.vitepress/checks/i6-saved-designs.mjs [path to moquette 0.1.1's src/index.js]
@@ -81,13 +81,15 @@ for (const item of collection) {
     fail(`item "${item.id}": its stored design has no whole-number variant`);
   for (const layout of Object.keys(now.config.layouts)) {
     const [w, h] = now.config.sizes[layout];
-    const opts = { text: item.text };
-    const want = then.gen.draw(item.design, layout, w, h, opts).svg;
+    const want = then.gen.draw(item.design, layout, w, h, {
+      text: item.text,
+    }).svg;
     for (const [form, design] of [
       ["variant", item.design],
       ["seed", renamed(item.design)],
     ]) {
-      const got = now.gen.draw(design, layout, w, h, opts).svg;
+      // the item as stored, or with its design's variant renamed; its text and the look's size are the item's and look's
+      const got = now.gen.draw({ ...item, design }, layout).svg;
       compared++;
       const same = got === want;
       if (!same) fail(`item "${item.id}", ${layout}, as ${form}: SVG differs`);

@@ -136,7 +136,11 @@ const SIZES = {
 };
 const drawAll = (L, g = gen) =>
   Object.entries(SIZES).map(
-    ([name, [w, h]]) => g.draw(L, name, w, h, { params: { stripe: true } }).svg,
+    ([name, [w, h]]) =>
+      g.draw({ id: "item", design: L }, name, {
+        size: [w, h],
+        params: { stripe: true },
+      }).svg,
   );
 
 test("the same design gives the same SVG in every layout", () => {
@@ -256,43 +260,62 @@ test("names outside the generator are refused", () => {
   assert.throws(
     () =>
       gen.draw(
-        { ...L, patterns: { ...L.patterns, primary: "plaid" } },
+        {
+          id: "item",
+          design: { ...L, patterns: { ...L.patterns, primary: "plaid" } },
+        },
         "spine",
-        60,
-        300,
+        { size: [60, 300] },
       ),
     /"plaid" is not a pattern/,
   );
   assert.throws(
     () =>
       gen.draw(
-        { ...L, patterns: { ...L.patterns, primary: "stripes" } },
+        {
+          id: "item",
+          design: { ...L, patterns: { ...L.patterns, primary: "stripes" } },
+        },
         "spine",
-        60,
-        300,
+        { size: [60, 300] },
       ),
     /"stripes" is not one of this generator's patterns/,
   );
   assert.throws(
     () =>
       gen.draw(
-        { ...L, patterns: { ...L.patterns, primary: "tiles(chevron)" } },
+        {
+          id: "item",
+          design: {
+            ...L,
+            patterns: { ...L.patterns, primary: "tiles(chevron)" },
+          },
+        },
         "spine",
-        60,
-        300,
+        { size: [60, 300] },
       ),
     /"chevron" is not one of this generator's motifs/,
   );
   assert.throws(
-    () => gen.draw({ ...L, windows: { window: "hexagon" } }, "badge", 200, 200),
+    () =>
+      gen.draw(
+        { id: "item", design: { ...L, windows: { window: "hexagon" } } },
+        "badge",
+        { size: [200, 200] },
+      ),
     /"hexagon" is not one of this generator's windows/,
   );
   assert.throws(
-    () => gen.draw(L, "poster", 200, 300),
+    () => gen.draw({ id: "item", design: L }, "poster", { size: [200, 300] }),
     /"poster" is not one of this generator's layouts/,
   );
   assert.throws(
-    () => gen.draw({ ...L, accents: ["red", "blue"] }, "spine", 60, 300),
+    () =>
+      gen.draw(
+        { id: "item", design: { ...L, accents: ["red", "blue"] } },
+        "spine",
+        { size: [60, 300] },
+      ),
     /exactly 3 accents/,
   );
 });
@@ -305,7 +328,7 @@ test("a design whose base is also one of its accents is refused", () => {
     new RegExp(`the design's base "${L.base}" is also one of its accents`),
   );
   assert.throws(
-    () => gen.draw(clash, "spine", 60, 300),
+    () => gen.draw({ id: "item", design: clash }, "spine", { size: [60, 300] }),
     /base and accents must be different colours/,
   );
   assert.throws(
@@ -327,22 +350,37 @@ test("ids are unique within an SVG and can be kept apart across copies", () => {
     const i = ids(svg);
     assert.equal(new Set(i).size, i.length);
   }
-  const a = ids(gen.draw(L, "divider", 300, 14, { id: "one" }).svg),
-    b = ids(gen.draw(L, "divider", 300, 14, { id: "two" }).svg);
+  const a = ids(
+      gen.draw({ id: "item", design: L }, "divider", {
+        size: [300, 14],
+        id: "one",
+      }).svg,
+    ),
+    b = ids(
+      gen.draw({ id: "item", design: L }, "divider", {
+        size: [300, 14],
+        id: "two",
+      }).svg,
+    );
   assert.ok(a.length && a.every((x) => !b.includes(x)));
 });
 
 test("content replaces a cutout's pattern", () => {
   const [L] = designsOf(gen, items(1));
   assert.match(
-    gen.draw(L, "badge", 200, 200, { content: { primary: "/cover.jpg" } }).svg,
+    gen.draw({ id: "item", design: L }, "badge", {
+      size: [200, 200],
+      content: { primary: "/cover.jpg" },
+    }).svg,
     /<image href="\/cover\.jpg"/,
   );
 });
 
 test("anchors report where a region landed", () => {
   const [L] = designsOf(gen, items(1));
-  const { anchors } = gen.draw(L, "badge", 200, 200);
+  const { anchors } = gen.draw({ id: "item", design: L }, "badge", {
+    size: [200, 200],
+  });
   assert.deepEqual(anchors.window, { x: 30, y: 20, w: 140, h: 140 });
 });
 
@@ -454,12 +492,16 @@ test("a generator can take its own patterns, shapes and layout alternatives", ()
   const tall = { ...designs[0], layouts: { card: "tall" } },
     wide = { ...designs[0], layouts: { card: "wide" } };
   assert.notEqual(
-    g.draw(tall, "card", 200, 300).svg,
-    g.draw(wide, "card", 200, 300).svg,
+    g.draw({ id: "item", design: tall }, "card", { size: [200, 300] }).svg,
+    g.draw({ id: "item", design: wide }, "card", { size: [200, 300] }).svg,
   );
   assert.throws(
     () =>
-      g.draw({ ...designs[0], layouts: { card: "square" } }, "card", 200, 300),
+      g.draw(
+        { id: "item", design: { ...designs[0], layouts: { card: "square" } } },
+        "card",
+        { size: [200, 300] },
+      ),
     /"square" is not an alternative/,
   );
 });
@@ -550,10 +592,12 @@ test("a slot can be limited to some of the patterns", () => {
   assert.throws(
     () =>
       g.draw(
-        { ...L, patterns: { ...L.patterns, trim: "checker" } },
+        {
+          id: "item",
+          design: { ...L, patterns: { ...L.patterns, trim: "checker" } },
+        },
         "divider",
-        600,
-        16,
+        { size: [600, 16] },
       ),
     /"checker" isn't one of the patterns allowed for "trim"/,
   );
@@ -572,7 +616,9 @@ test("a border's strips can meet mitred, butted or at corner squares", () => {
   };
   const g = createGenerator({ ...config, layouts: { ...layouts, ...ways } });
   const [L] = designsOf(g, items(1));
-  const svgs = Object.keys(ways).map((k) => g.draw(L, k, 300, 200).svg);
+  const svgs = Object.keys(ways).map(
+    (k) => g.draw({ id: "item", design: L }, k, { size: [300, 200] }).svg,
+  );
   assert.equal(new Set(svgs).size, 4);
   // the top strip's clip is a trapezoid cut at 45° at both ends, reaching half a pixel past each diagonal so the strips overlap, and stopping at the strip's ends
   assert.match(svgs[0], /M300 0L0 0L0 0\.5L13\.5 14L286\.5 14L300 0\.5Z/);
@@ -590,7 +636,7 @@ test("a border's strips can meet mitred, butted or at corner squares", () => {
           ...layouts,
           bad: border({ slot: "trim", join: "dovetail" }),
         },
-      }).draw(L, "bad", 300, 200),
+      }).draw({ id: "item", design: L }, "bad", { size: [300, 200] }),
     /"dovetail" is not a choice for border's join/,
   );
 });
@@ -606,7 +652,10 @@ test("fixed colours are slots for patterns and layouts, and are never given to a
       ![L.base, ...L.accents].some((c) => ["vinyl", "paper"].includes(c)),
     );
   const [L] = designsOf(g, items(1));
-  assert.match(g.draw(L, "plate", 10, 10).svg, /fill="#f4f1ea"/);
+  assert.match(
+    g.draw({ id: "item", design: L }, "plate", { size: [10, 10] }).svg,
+    /fill="#f4f1ea"/,
+  );
   assert.throws(
     () =>
       createGenerator({
@@ -634,7 +683,8 @@ test("a cutout can show its content image in duotone, from two of the design's c
     },
   });
   const [L] = designsOf(g, items(1));
-  const svg = g.draw(L, "photo", 200, 200, {
+  const svg = g.draw({ id: "item", design: L }, "photo", {
+    size: [200, 200],
     content: { primary: "p.jpg" },
   }).svg;
   const [ink, a] = [palette.ink, g.hex(L.accents[0])].map((h) =>
@@ -648,7 +698,10 @@ test("a cutout can show its content image in duotone, from two of the design's c
   );
   assert.match(svg, /<image href="p\.jpg"[^>]* filter="url\(#[^)]+\)"\/>/);
   // without content the pattern is drawn and no filter is written
-  assert.doesNotMatch(g.draw(L, "photo", 200, 200).svg, /<filter/);
+  assert.doesNotMatch(
+    g.draw({ id: "item", design: L }, "photo", { size: [200, 200] }).svg,
+    /<filter/,
+  );
   assert.throws(
     () =>
       createGenerator({
@@ -657,7 +710,10 @@ test("a cutout can show its content image in duotone, from two of the design's c
           ...layouts,
           photo: cutout({ duotone: ["ink"] }, fill("primary")),
         },
-      }).draw(L, "photo", 200, 200, { content: { primary: "p.jpg" } }),
+      }).draw({ id: "item", design: L }, "photo", {
+        size: [200, 200],
+        content: { primary: "p.jpg" },
+      }),
     /two colour slots/,
   );
   // a list end takes the first slot that stands off the other end
@@ -672,7 +728,10 @@ test("a cutout can show its content image in duotone, from two of the design's c
     },
   });
   assert.match(
-    listed.draw(L, "photo", 200, 200, { content: { primary: "p.jpg" } }).svg,
+    listed.draw({ id: "item", design: L }, "photo", {
+      size: [200, 200],
+      content: { primary: "p.jpg" },
+    }).svg,
     new RegExp(`tableValues="${ink[0]} ${a[0]}"`),
   );
 });
@@ -710,17 +769,31 @@ test("draw params reach patterns, fill can skip the strip rules, and a cutout fi
   });
   const [L] = designsOf(g, items(1));
   const radius = (svg) => +svg.match(/A([\d.]+) /)[1];
-  assert.equal(radius(g.draw(L, "sq", 240, 240).svg), 60); // two cells across, by default
-  assert.equal(radius(g.draw(L, "sq", 240, 240, { params: { n: 6 } }).svg), 20); // six, from draw's params
+  assert.equal(
+    radius(g.draw({ id: "item", design: L }, "sq", { size: [240, 240] }).svg),
+    60,
+  ); // two cells across, by default
+  assert.equal(
+    radius(
+      g.draw({ id: "item", design: L }, "sq", {
+        size: [240, 240],
+        params: { n: 6 },
+      }).svg,
+    ),
+    20,
+  ); // six, from draw's params
   // a 12:1 strip: with the strip rules the lattice is one cell deep; without them it keeps two cells across
   const big = (svg) =>
     Math.max(...[...svg.matchAll(/A([\d.]+) /g)].map((m) => +m[1]));
   assert.ok(
-    big(g.draw(L, "longStrip", 600, 50).svg) >
-      big(g.draw(L, "long", 600, 50).svg),
+    big(
+      g.draw({ id: "item", design: L }, "longStrip", { size: [600, 50] }).svg,
+    ) > big(g.draw({ id: "item", design: L }, "long", { size: [600, 50] }).svg),
   );
   // the pattern behind a wide shape reaches its ends: the fill's box spans the shape's full width
-  const slot = g.draw(L, "slot", 400, 400).svg;
+  const slot = g.draw({ id: "item", design: L }, "slot", {
+    size: [400, 400],
+  }).svg;
   const box = slot.match(
     /<clipPath id="[^"]+"><path d="M([\d.]+) [\d.]+L([\d.]+) /,
   );
@@ -740,24 +813,39 @@ test("values written into SVG attributes are escaped or refused", () => {
     },
   });
   const [L] = designsOf(g, items(1));
-  const svg = g.draw(L, "photo", 100, 100, {
+  const svg = g.draw({ id: "item", design: L }, "photo", {
+    size: [100, 100],
     content: { primary: 'p.jpg?w=1&h=2"onload="x' },
   }).svg;
   assert.match(svg, /href="p\.jpg\?w=1&amp;h=2&quot;onload=&quot;x"/);
-  assert.doesNotMatch(g.draw(L, 'poster "x"', 100, 100).svg, /id="[^"]*"x/);
+  assert.doesNotMatch(
+    g.draw({ id: "item", design: L }, 'poster "x"', { size: [100, 100] }).svg,
+    /id="[^"]*"x/,
+  );
   assert.throws(
-    () => g.draw(L, "photo", 100, 100, { id: 'a"b' }),
+    () =>
+      g.draw({ id: "item", design: L }, "photo", {
+        size: [100, 100],
+        id: 'a"b',
+      }),
     /can't be an SVG id/,
   );
   assert.throws(
     () =>
-      g.draw(L, "photo", 100, 100, { preserveAspectRatio: 'none" onload="x' }),
+      g.draw({ id: "item", design: L }, "photo", {
+        size: [100, 100],
+        preserveAspectRatio: 'none" onload="x',
+      }),
     /preserveAspectRatio/,
   );
   // one design drawn at two sizes gets distinct ids
   const ids = (s) => [...s.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
-  const a = ids(g.draw(L, "photo", 100, 100).svg),
-    b = ids(g.draw(L, "photo", 300, 300).svg);
+  const a = ids(
+      g.draw({ id: "item", design: L }, "photo", { size: [100, 100] }).svg,
+    ),
+    b = ids(
+      g.draw({ id: "item", design: L }, "photo", { size: [300, 300] }).svg,
+    );
   assert.equal(a.filter((x) => b.includes(x)).length, 0);
 });
 
@@ -855,11 +943,11 @@ test("American spellings are accepted, and both spellings of one key are refused
   });
   const [L] = designsOf(brit, items(1));
   assert.equal(
-    us.draw(L, "ruled", 100, 100).svg,
-    brit.draw(L, "ruled", 100, 100).svg,
+    us.draw({ id: "item", design: L }, "ruled", { size: [100, 100] }).svg,
+    brit.draw({ id: "item", design: L }, "ruled", { size: [100, 100] }).svg,
   );
   assert.match(
-    brit.draw(L, "ruled", 100, 100).svg,
+    brit.draw({ id: "item", design: L }, "ruled", { size: [100, 100] }).svg,
     new RegExp(brit.hex(L.accents[2])),
   );
   assert.throws(
@@ -909,7 +997,7 @@ test("stroke and strokeWidth draw outlines on shapes and cutouts", () => {
   });
   const [L] = designsOf(g, items(1));
   assert.match(
-    g.draw(L, "ring", 100, 100).svg,
+    g.draw({ id: "item", design: L }, "ring", { size: [100, 100] }).svg,
     new RegExp(`fill="none" stroke="${g.hex(L.accents[2])}" stroke-width="3"`),
   );
 });
@@ -989,7 +1077,8 @@ test("names from the object prototype are not mistaken for shapes, colours, patt
   const [L] = designsOf(gen, items(1));
   assert.throws(() => gen.hex("toString"), /"toString" is not a colour/);
   assert.throws(
-    () => gen.draw(L, "constructor", 100, 100),
+    () =>
+      gen.draw({ id: "item", design: L }, "constructor", { size: [100, 100] }),
     /"constructor" is not one of this generator's layouts/,
   );
   assert.throws(
@@ -1017,7 +1106,9 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
     layouts: { run: panels({ slots: ["p"], count: { 0: 4 }, jitter: 0.9 }) },
   });
   for (const L of designsOf(g, items(20))) {
-    const svg = g.draw(L, "run", 1200, 200).svg;
+    const svg = g.draw({ id: "item", design: L }, "run", {
+      size: [1200, 200],
+    }).svg;
     const xs = [
       ...svg.matchAll(
         /<clipPath id="[^"]+"><path d="M(-?[\d.]+) 0L(-?[\d.]+) 0/g,
@@ -1069,7 +1160,11 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
   });
   const [L] = designsOf(p, items(1));
   assert.throws(
-    () => p.draw(L, "l", 100, 100, { params: { cut: -0.5 } }),
+    () =>
+      p.draw({ id: "item", design: L }, "l", {
+        size: [100, 100],
+        params: { cut: -0.5 },
+      }),
     /layout "l": split's parts\[0\] size must be a number of 0 or more, not -0\.5/,
   );
   // a part left with no length draws nothing, for every built-in pattern
@@ -1088,7 +1183,10 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
     const [d] = composeSeeds(zero, [
       { seed: "z", pinned: { patterns: { p: name, q: name, r: name } } },
     ]);
-    assert.doesNotThrow(() => zero.draw(d, "l", 400, 200), name);
+    assert.doesNotThrow(
+      () => zero.draw({ id: "item", design: d }, "l", { size: [400, 200] }),
+      name,
+    );
   }
 });
 
@@ -1162,7 +1260,9 @@ test("with fewer than 3 accents, the default patterns leave out built-ins that n
   });
   assert.ok(one.vocabulary.patterns.length > 0);
   for (const L of designsOf(one, items(12)))
-    assert.doesNotThrow(() => one.draw(L, "l", 200, 200));
+    assert.doesNotThrow(() =>
+      one.draw({ id: "item", design: L }, "l", { size: [200, 200] }),
+    );
   assert.ok(!one.vocabulary.patterns.includes("zigzag"));
   assert.throws(
     () =>
@@ -1200,7 +1300,10 @@ test("names of shapes, motifs and patterns are checked, and open patterns take a
   for (const L of designsOf(g, items(8)))
     for (const name of Object.keys(SIZES))
       assert.doesNotThrow(() =>
-        g.draw(L, name, ...SIZES[name], { params: { stripe: true } }),
+        g.draw({ id: "item", design: L }, name, {
+          size: SIZES[name],
+          params: { stripe: true },
+        }),
       );
   assert.throws(
     () => createGenerator({ ...config, userShapes: { "my kite": kite } }),
@@ -1240,14 +1343,19 @@ test("American spellings are aliased only in the options that take them, never i
       l: over(fill("center"), border({ slot: "trim", join: "mitre" })),
     },
   });
-  assert.equal(g.draw(L, "l", 200, 200).svg, mitre.draw(L, "l", 200, 200).svg);
+  assert.equal(
+    g.draw({ id: "item", design: L }, "l", { size: [200, 200] }).svg,
+    mitre.draw({ id: "item", design: L }, "l", { size: [200, 200] }).svg,
+  );
   const fixed = createGenerator({
     ...config,
     palette: { ...palette, fixed: { miter: "#123456" } },
     layouts: { l: solid("miter") },
   });
   assert.match(
-    fixed.draw(designsOf(fixed, items(1))[0], "l", 10, 10).svg,
+    fixed.draw({ id: "item", design: designsOf(fixed, items(1))[0] }, "l", {
+      size: [10, 10],
+    }).svg,
     /fill="#123456"/,
   );
   // names that are spelt like aliased keys: a palette colour, a fixed colour, a layout, an alternative, a pattern, a slot
@@ -1270,7 +1378,10 @@ test("American spellings are aliased only in the options that take them, never i
     { seed: "n", pinned: { layouts: { colors: "color" } } },
   ]);
   assert.equal(N.patterns.color, "colors");
-  assert.match(named.draw(N, "colors", 10, 10).svg, /fill="#654321"/);
+  assert.match(
+    named.draw({ id: "item", design: N }, "colors", { size: [10, 10] }).svg,
+    /fill="#654321"/,
+  );
   assert.throws(
     () =>
       createGenerator({
@@ -1347,8 +1458,11 @@ test("options read as they are refuse value nodes, and number options refuse oth
     layouts: { l: fill("p") },
   });
   assert.ok(
-    g.draw(designsOf(g, items(1))[0], "l", 100, 100).svg.split("<path")
-      .length <= 5,
+    g
+      .draw({ id: "item", design: designsOf(g, items(1))[0] }, "l", {
+        size: [100, 100],
+      })
+      .svg.split("<path").length <= 5,
   );
 });
 
@@ -1439,7 +1553,11 @@ test("designs write windows only when the layouts have window slots; check toler
   const [L] = designsOf(plain, items(1));
   assert.deepEqual(Object.keys(L), ["base", "accents", "patterns", "seed"]);
   assert.doesNotThrow(() =>
-    plain.draw({ ...L, layouts: { removed: "tall" } }, "l", 50, 50),
+    plain.draw(
+      { id: "item", design: { ...L, layouts: { removed: "tall" } } },
+      "l",
+      { size: [50, 50] },
+    ),
   );
   assert.deepEqual(
     composeSeeds(plain, [
@@ -1452,12 +1570,12 @@ test("designs write windows only when the layouts have window slots; check toler
     /a design needs patterns: \{ pattern slot: pattern name \}/,
   );
   assert.throws(
-    () => plain.draw(L, "l", 50, 50, null),
+    () => plain.draw({ id: "item", design: L }, "l", null),
     /draw's options must be an object/,
   );
   assert.throws(
-    () => plain.draw(null, "l", 50, 50),
-    /a design must be an object/,
+    () => plain.draw({ id: "item", design: [] }, "l", { size: [50, 50] }),
+    /item "item": design must be an object/,
   );
 });
 
@@ -1493,7 +1611,12 @@ test("layout alternatives change from one item to the next", () => {
 test("default ids differ for drawings that differ in design, text, content or params", () => {
   const [L] = designsOf(gen, items(1));
   const prefix = (d, opts) =>
-    /id="([^"]+)-0"/.exec(gen.draw(d, "divider", 300, 14, opts).svg)[1];
+    /id="([^"]+)-0"/.exec(
+      gen.draw({ id: "item", design: d }, "divider", {
+        size: [300, 14],
+        ...opts,
+      }).svg,
+    )[1];
   const base = prefix(L, {});
   // two designs with the same seed drawn into the same layout at the same size
   assert.notEqual(
@@ -1520,7 +1643,9 @@ test("default ids differ for drawings that differ in design, text, content or pa
   assert.notEqual(prefix(L, { minCell: 4 }), base);
   assert.equal(prefix(L, { minCell: 1 }), base);
   const sized = (w) =>
-    /id="([^"]+)-0"/.exec(gen.draw(L, "divider", w, 14).svg)[1];
+    /id="([^"]+)-0"/.exec(
+      gen.draw({ id: "item", design: L }, "divider", { size: [w, 14] }).svg,
+    )[1];
   assert.notEqual(sized(300.2), sized(300.4));
   // layout names that become the same once characters an id can't hold are replaced
   const two = createGenerator({
@@ -1535,7 +1660,9 @@ test("default ids differ for drawings that differ in design, text, content or pa
   });
   const [T] = designsOf(two, items(1));
   const id = (name) =>
-    /id="([^"]+)-0"/.exec(two.draw(T, name, 300, 300).svg)[1];
+    /id="([^"]+)-0"/.exec(
+      two.draw({ id: "item", design: T }, name, { size: [300, 300] }).svg,
+    )[1];
   assert.notEqual(id("表"), id("裏"));
   assert.notEqual(id("og image"), id("og_image"));
   // keys a design doesn't have leave the ids as they are
@@ -1685,7 +1812,10 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
   });
   assert.throws(
     () =>
-      deep.draw(designsOf(deep, items(1))[0], "l", 400, 400, { minCell: 0 }),
+      deep.draw({ id: "item", design: designsOf(deep, items(1))[0] }, "l", {
+        size: [400, 400],
+        minCell: 0,
+      }),
     /more than \d+ (pattern nodes|levels deep)/,
   );
   assert.throws(
@@ -1757,7 +1887,9 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
       },
       layouts: { l: fill("p") },
     });
-    return g.draw(designsOf(g, ["a"])[0], "l", 100, 100).svg;
+    return g.draw({ id: "item", design: designsOf(g, ["a"])[0] }, "l", {
+      size: [100, 100],
+    }).svg;
   };
   assert.match(drawn(null), /<path [^>]*fill="none" stroke=/);
   assert.equal(drawn(0), drawn(null));
@@ -1862,13 +1994,23 @@ test("a generator with pattern slots and nothing to fill them is refused when it
   const [L] = composeSeeds(g, [
     { seed: "x", pinned: { layouts: { alt: "b" } } },
   ]);
-  assert.doesNotThrow(() => g.draw(L, "l", 100, 100));
+  assert.doesNotThrow(() =>
+    g.draw({ id: "item", design: L }, "l", { size: [100, 100] }),
+  );
   assert.throws(
-    () => g.draw(L, "l", 100, 100, { text: { t: "Hi" } }),
+    () =>
+      g.draw({ id: "item", design: L }, "l", {
+        size: [100, 100],
+        text: { t: "Hi" },
+      }),
     /layouts\.l\.children\[1\]\.child: a text node needs a font, and this generator has no fonts; give it fonts, loaded with loadFont/,
   );
   assert.throws(
-    () => g.draw(L, "alt", 100, 100, { text: { t: "Hi" } }),
+    () =>
+      g.draw({ id: "item", design: L }, "alt", {
+        size: [100, 100],
+        text: { t: "Hi" },
+      }),
     /^Error: layouts\.alt\.b: a text node needs a font/,
   );
 });
@@ -1882,11 +2024,12 @@ test("numbers resolved at draw time are checked, so no NaN reaches the SVG", () 
     });
     return (params) =>
       g.draw(
-        { ...designsOf(g, items(1))[0], patterns: { p: "mine" } },
+        {
+          id: "item",
+          design: { ...designsOf(g, items(1))[0], patterns: { p: "mine" } },
+        },
         "l",
-        100,
-        100,
-        { params },
+        { size: [100, 100], params },
       ).svg;
   };
   assert.throws(
@@ -1941,8 +2084,11 @@ test("numbers resolved at draw time are checked, so no NaN reaches the SVG", () 
   );
   const lay = (l) => {
     const g = createGenerator({ palette, patterns: ["dots"], layouts: { l } });
+    // the params are the item's: a param given as null in draw's options would be left out
     return (params) =>
-      g.draw(designsOf(g, items(1))[0], "l", 100, 100, { params }).svg;
+      g.draw({ id: "item", design: designsOf(g, items(1))[0], params }, "l", {
+        size: [100, 100],
+      }).svg;
   };
   assert.throws(
     () => lay(edge({ thickness: param("t", 0.1) }))({ t: "x" }),
@@ -2038,7 +2184,11 @@ test("names from the object prototype are ordinary names in params, slots, conte
     () => g.check({ ...L, patterns: { toString: "dots" } }),
     /the design has no pattern for "constructor"/,
   );
-  assert.doesNotMatch(g.draw(L, "l", 100, 100, { content: {} }).svg, /<image/);
+  assert.doesNotMatch(
+    g.draw({ id: "item", design: L }, "l", { size: [100, 100], content: {} })
+      .svg,
+    /<image/,
+  );
   const p = createGenerator({
     palette,
     patterns: {
@@ -2050,7 +2200,10 @@ test("names from the object prototype are ordinary names in params, slots, conte
   const [P] = composeSeeds(p, [
     { seed: "p", pinned: { patterns: { p: "mine" } } },
   ]);
-  assert.match(p.draw(P, "l", 100, 100).svg, /<path d="M25 50/);
+  assert.match(
+    p.draw({ id: "item", design: P }, "l", { size: [100, 100] }).svg,
+    /<path d="M25 50/,
+  );
   // a design's windows, for a cutout shaped by the design
   const w = createGenerator({
     palette,
@@ -2060,7 +2213,10 @@ test("names from the object prototype are ordinary names in params, slots, conte
   });
   const [W] = designsOf(w, items(1));
   assert.throws(
-    () => w.draw({ ...W, windows: {} }, "l", 100, 100),
+    () =>
+      w.draw({ id: "item", design: { ...W, windows: {} } }, "l", {
+        size: [100, 100],
+      }),
     /the design has no window shape for "constructor"/,
   );
 });
@@ -2083,11 +2239,19 @@ test("params, text and content are read as plain objects; a number param must be
     }
   }
   assert.equal(
-    g.draw(P, "l", 100, 100, { params: new Params(), id: "x" }).svg,
-    g.draw(P, "l", 100, 100, { id: "x" }).svg,
+    g.draw({ id: "item", design: P }, "l", {
+      size: [100, 100],
+      params: new Params(),
+      id: "x",
+    }).svg,
+    g.draw({ id: "item", design: P }, "l", { size: [100, 100], id: "x" }).svg,
   );
   assert.throws(
-    () => g.draw(P, "l", 100, 100, { params: { s: "0.5" } }),
+    () =>
+      g.draw({ id: "item", design: P }, "l", {
+        size: [100, 100],
+        params: { s: "0.5" },
+      }),
     /shape's size must be a number, not "0\.5"/,
   );
 });
@@ -2111,7 +2275,7 @@ test("carpet draws in a border, in panels and in a strip without reaching the no
     ["run", 400, 300],
     ["strip", 1200, 14],
   ]) {
-    const { svg } = g.draw(L, name, w, h);
+    const { svg } = g.draw({ id: "item", design: L }, name, { size: [w, h] });
     assert.ok(svg.length < 250000, `${name} ${w}×${h}: ${svg.length} bytes`);
   }
 });

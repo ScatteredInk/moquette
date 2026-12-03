@@ -51,7 +51,7 @@ Most settings accept a constant or a value node. These take plain values only: r
 | `step(from, increment, by)` | `from + increment ×` the count named by `by` (default `'column'`), which grows without bound |
 | `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision |
 | `shared(value, key)` | decided once per lattice cell: every node in the same cell that uses the same `key` gets the same value, e.g. one corner for two ring systems |
-| `param(name, otherwise)` | a value from `draw(…, { params })`, or `otherwise`. It works in patterns and in layouts. A number must be given as a number, not as text |
+| `param(name, otherwise)` | a value from the item's `params` (with draw's `options.params` laid over them), or `otherwise`. It works in patterns and in layouts. A number must be given as a number, not as text |
 
 Value nodes nest: `cycleBy('copy', true, once(chance(.6)))`.
 

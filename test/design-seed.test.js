@@ -58,7 +58,11 @@ test("a design with both seed and variant is refused, naming both", () => {
   const message = /both "seed" and "variant"/;
   assert.throws(() => gen.check(both), message);
   assert.throws(
-    () => gen.draw(both, "sleeve", 300, 300, { text: { title: "A" } }),
+    () =>
+      gen.draw({ id: "item", design: both }, "sleeve", {
+        size: [300, 300],
+        text: { title: "A" },
+      }),
     message,
   );
   assert.throws(() => gen.compose([{ id: "a", design: both }]), message);

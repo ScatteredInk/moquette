@@ -108,7 +108,7 @@
  * @property {number} [accents]  accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
- * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height], the size the CLI and other tools draw each layout at; not read by the generator
+ * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height], the size draw uses for a layout when neither its options nor the item give one; the CLI reads it too
  */
 
 /**
@@ -132,7 +132,7 @@
  * @property {Record<string, string> | null} [text]  field → text, set by the layout's `text` nodes
  * @property {Record<string, string> | null} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
  * @property {Record<string, any> | null} [params]  values for param() in the layouts
- * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height] to draw this item at
+ * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height] to draw this item at; in place of the look's `sizes`
  * @property {any} [data]  the application's own; kept and not read
  * @property {Design | null} [design]  the item's design; an item without one is a draft, given one by compose
  */
@@ -157,12 +157,15 @@
  */
 
 /**
- * `content`, `params` and `text` are plain objects: only their own properties are read.
+ * Values of one drawing. They apply to that drawing only and aren't stored. `content`, `params` and `text` are plain
+ * objects, laid over the item's field by field: a field given here replaces the item's, a field given as `null` is left
+ * out of this drawing, and the item's other fields are kept. Only their own properties are read.
  * @typedef {object} DrawOptions
+ * @property {[number, number] | null} [size]  [width, height] of this drawing (default: the item's `sizes[layout]`, else the look's `sizes[layout]`)
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
- * @property {Record<string, string> | null} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
+ * @property {Record<string, string | null> | null} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
  * @property {Record<string, any> | null} [params]  values for param() in the layout; a number must be a number, not text such as "0.5"
- * @property {Record<string, string> | null} [text]  field → text, set by the layout's `text` nodes
+ * @property {Record<string, string | null> | null} [text]  field → text, set by the layout's `text` nodes
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element
  * @property {number} [minCell]  subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
@@ -197,7 +200,7 @@
 /**
  * @typedef {object} Generator
  * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one, composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
- * @property {(design: Design, layout: string, width: number, height: number, options?: DrawOptions) => DrawResult} draw  render a design into a named layout
+ * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout; throws, naming the item, if it has no design or no size for the layout
  * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, or if its base is also one of its accents
  * @property {(name: string) => string} hex  a palette colour's hex value
  * @property {Vocabulary} vocabulary

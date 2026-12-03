@@ -44,7 +44,10 @@ for (const name of [
       Array.from({ length: 8 }, (_, i) => ({ id: `${name}-${i}` })),
     ).collection) {
       for (const [layout, [w, h]] of Object.entries(config.sizes)) {
-        const { svg } = gen.draw(design, layout, w, h, { text: TEXT });
+        const { svg } = gen.draw({ id: "item", design: design }, layout, {
+          size: [w, h],
+          text: TEXT,
+        });
         assert.ok(svg.length > 200, `${name} ${layout}`);
         assert.doesNotMatch(svg, /NaN|undefined/, `${name} ${layout}`);
       }

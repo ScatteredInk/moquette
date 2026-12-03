@@ -87,6 +87,6 @@ Because the ant is a shape, a pattern can use it too, as in this stylish tote ba
 
 ## Drawing
 
-The JavaScript that draws the books: it loads the config and its font, composes a design for each book, and draws each design as a cover and a spine.
+The JavaScript that draws the books: it loads the config and its font, composes a design for each book, and draws each item as a cover and a spine.
 
 <div v-html="data.code.books"></div>
