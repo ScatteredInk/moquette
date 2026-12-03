@@ -10,7 +10,7 @@
 
 - A release milestone is a set of user stories. Each story is an issue labelled `story`, with a check: a named app (the blog, the Keystatic field, the agent page, the CLI or the docs) and what would fail it, as a script committed in that app.
 - A story is closed when its check passes against `main` and the app's own code for that job (its bookkeeping) has been deleted. A story that no app exercises is deferred, not built. A story is closed whole; any part that is deferred becomes a separate story.
-- A change to a stored format (look, item, design) or to the shape of a call starts with a model note: a short description of the model, checked by the maintainer against the problem.
+- A change to a stored format (look, item, design) or to the shape of a call starts with a decision: a short note, checked by the maintainer before building, saying what changes, the model and why, before and after, the rules, and the check.
 - Implementation issues are short, written just before building, and link their stories. They carry no open questions; questions are settled with the maintainer first.
 - Work is built on `main` in small pull requests. Unreleased `main` may change freely. A release is tagged when its milestone's stories are closed.
 - A decision is reopened only when a story's check fails.
