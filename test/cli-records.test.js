@@ -1,0 +1,236 @@
+// The CLI on the docs' records collection (examples/records.collection.json), run as the installed binary on a copy:
+// per-item sizes (#78 I9), and the series kept in that one file, written only with new designs, with a strict run that
+// writes nothing (#79 I12). Each step reports what it saw, so the run's output can be read as the check's record.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import {
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  readdirSync,
+  existsSync,
+  copyFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { spawnSync } from "node:child_process";
+import { parseCollection } from "../src/index.js";
+
+const BIN = fileURLToPath(new URL("../bin/moquette.js", import.meta.url));
+const CONFIG = fileURLToPath(
+  new URL("../examples/records.json", import.meta.url),
+);
+const RECORDS = fileURLToPath(
+  new URL("../examples/records.collection.json", import.meta.url),
+);
+const EXAMPLES = fileURLToPath(new URL("../examples/", import.meta.url));
+
+/** runs bin/moquette.js in `cwd`; returns { code, out, err } */
+function moquette(cwd, ...args) {
+  const r = spawnSync(process.execPath, [BIN, ...args], {
+    cwd,
+    encoding: "utf8",
+  });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+
+/** every file under a folder, as paths relative to it, sorted */
+function files(dir) {
+  const all = [];
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else all.push(relative(dir, p).split("\\").join("/"));
+    }
+  };
+  walk(dir);
+  return all.sort();
+}
+
+/** a scratch folder holding a copy of the records collection as items.json, removed after the test */
+function scratch(t) {
+  const dir = mkdtempSync(join(tmpdir(), "moquette-records-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  copyFileSync(RECORDS, join(dir, "items.json"));
+  return dir;
+}
+
+// the installed command, run through Node as npm's shim runs it (Node only, as cli.test.js's executable tests)
+const skip = !!(globalThis.Bun || globalThis.Deno);
+
+const original = readFileSync(RECORDS, "utf8");
+const examplesBefore = files(EXAMPLES);
+const svgSize = (svg) =>
+  svg
+    .match(/^<svg[^>]* width="(\d+)" height="(\d+)"/)
+    ?.slice(1)
+    .join("x");
+
+test("render draws an item at its own sizes, and the rest at the config's (#78 I9)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const items = parseCollection(original);
+  const own = items[0].id;
+  // a 7-inch sleeve among 12-inch ones
+  items[0] = { ...items[0], sizes: { sleeve: [350, 350] } };
+  const lines = original.split("\n");
+  lines[1] = lines[1].replace(
+    /,"design":/,
+    ',"sizes":{"sleeve":[350,350]},"design":',
+  );
+  const text = lines.join("\n");
+  assert.deepEqual(parseCollection(text), items);
+  writeFileSync(join(dir, "items.json"), text);
+
+  const r = moquette(
+    dir,
+    "render",
+    CONFIG,
+    "--items",
+    "items.json",
+    "-o",
+    "out",
+  );
+  assert.equal(r.code, 0, r.err);
+  const sizes = Object.fromEntries(
+    files(join(dir, "out")).map((f) => [
+      f,
+      svgSize(readFileSync(join(dir, "out", f), "utf8")),
+    ]),
+  );
+  t.diagnostic(`${own} has sizes { sleeve: [350, 350] }; render wrote:`);
+  for (const [f, s] of Object.entries(sizes)) t.diagnostic(`  ${f}  ${s}`);
+  assert.equal(sizes[`${own}-sleeve.svg`], "350x350");
+  for (const [f, s] of Object.entries(sizes))
+    if (f !== `${own}-sleeve.svg`) assert.equal(s, "600x600", f);
+  assert.equal(readFileSync(join(dir, "items.json"), "utf8"), text);
+  t.diagnostic("the items file is as it was");
+  assert.deepEqual(files(dir), [
+    "items.json",
+    ...files(join(dir, "out")).map((f) => `out/${f}`),
+  ]);
+  t.diagnostic(
+    `the folder holds: items.json, out/ (${Object.keys(sizes).length} SVG files); no other file`,
+  );
+});
+
+test("compose --items adds only the missing design's line and changes no other byte (#79 I12)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const lines = original.split("\n");
+  const at = 2; // the second item, between stored designs
+  const draft = lines[at].replace(/,"design":\{.*\}(\},?)$/, "$1");
+  assert.notEqual(draft, lines[at]);
+  const id = JSON.parse(draft.replace(/,$/, "")).id;
+  const before = [...lines.slice(0, at), draft, ...lines.slice(at + 1)].join(
+    "\n",
+  );
+  writeFileSync(join(dir, "items.json"), before);
+  t.diagnostic(`${id}'s design removed: ${draft}`);
+
+  const r = moquette(dir, "compose", CONFIG, "--items", "items.json");
+  assert.equal(r.code, 0, r.err);
+  const after = readFileSync(join(dir, "items.json"), "utf8");
+  const changed = after
+    .split("\n")
+    .map((line, i) => [i, line])
+    .filter(([i, line]) => line !== before.split("\n")[i]);
+  assert.equal(after.split("\n").length, before.split("\n").length);
+  assert.deepEqual(
+    changed.map(([i]) => i),
+    [at],
+  );
+  const line = changed[0][1];
+  const added = line.match(/,"design":(\{.*\})\},?$/)?.[1];
+  assert.ok(added, line);
+  assert.equal(
+    line,
+    `${draft.replace(/\}(,?)$/, "")},"design":${added}}${draft.endsWith(",") ? "," : ""}`,
+  );
+  t.diagnostic(`compose: ${r.out.trim() || r.err.trim()}`);
+  t.diagnostic(`the one changed line: ${line}`);
+  t.diagnostic(
+    `every other line, byte for byte, as it was (${before.length} bytes before, ${after.length} after)`,
+  );
+  const stored = parseCollection(after);
+  assert.deepEqual(
+    stored.filter((e) => e.id !== id),
+    parseCollection(original).filter((e) => e.id !== id),
+  );
+  t.diagnostic("every stored design is as it was");
+
+  const again = moquette(dir, "compose", CONFIG, "--items", "items.json");
+  assert.equal(again.code, 0, again.err);
+  assert.equal(readFileSync(join(dir, "items.json"), "utf8"), after);
+  t.diagnostic(
+    `a second compose writes nothing: ${again.out.trim() || again.err.trim()}`,
+  );
+  assert.deepEqual(files(dir), ["items.json"]);
+  t.diagnostic("the folder holds only items.json");
+});
+
+test("render --strict on a file with a draft fails and writes nothing (#79 I12)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const lines = original.split("\n");
+  const draft = lines[1].replace(/,"design":\{.*\}(\},?)$/, "$1");
+  const id = JSON.parse(draft.replace(/,$/, "")).id;
+  const text = [lines[0], draft, ...lines.slice(2)].join("\n");
+  writeFileSync(join(dir, "items.json"), text);
+
+  const r = moquette(
+    dir,
+    "render",
+    CONFIG,
+    "--items",
+    "items.json",
+    "-o",
+    "out",
+    "--strict",
+  );
+  t.diagnostic(
+    `render --strict with ${id} a draft: exit ${r.code}; ${r.err.trim()}`,
+  );
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, new RegExp(id));
+  assert.equal(existsSync(join(dir, "out")), false);
+  assert.equal(readFileSync(join(dir, "items.json"), "utf8"), text);
+  assert.deepEqual(files(dir), ["items.json"]);
+  t.diagnostic(
+    "no out/ folder; the items file as it was; the folder holds only items.json",
+  );
+
+  writeFileSync(join(dir, "items.json"), original);
+  const ok = moquette(
+    dir,
+    "render",
+    CONFIG,
+    "--items",
+    "items.json",
+    "-o",
+    "out",
+    "--strict",
+  );
+  assert.equal(ok.code, 0, ok.err);
+  t.diagnostic(
+    `with every design stored, render --strict passes: ${ok.out.trim() || ok.err.trim()}`,
+  );
+});
+
+test("the CLI writes no second file beside the collection or the config (#78 I9, #79 I12)", {
+  skip,
+}, (t) => {
+  assert.deepEqual(files(EXAMPLES), examplesBefore);
+  assert.equal(readFileSync(RECORDS, "utf8"), original);
+  const found = files(EXAMPLES).filter((f) => /designs?\.json$/.test(f));
+  assert.deepEqual(found, []);
+  t.diagnostic(
+    "examples/ holds the same files as before the runs, records.collection.json unchanged, and no designs.json",
+  );
+});
