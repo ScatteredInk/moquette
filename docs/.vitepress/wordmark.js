@@ -121,18 +121,22 @@ export function wordmark({
     seed === word.toLowerCase().replace(/[^a-z]/g, "")
       ? PINNED[word]
       : undefined;
-  const pin = (i) =>
+  const letter = (i) =>
     L
       ? {
-          base: L[i][0],
-          accents: L[i][1],
-          patterns: { letter: L[i][2] },
-          variant: L[i][3],
+          design: {
+            base: L[i][0],
+            accents: L[i][1],
+            patterns: { letter: L[i][2] },
+            variant: L[i][3],
+          },
         }
-      : undefined;
-  const designs = gen.compose(
-    [...word].map((ch, i) => ({ seed: `${seed}-${i}-${ch}`, pinned: pin(i) })),
-  );
+      : {};
+  const designs = gen
+    .compose(
+      [...word].map((ch, i) => ({ id: `${seed}-${i}-${ch}`, ...letter(i) })),
+    )
+    .collection.map((item) => item.design);
   let x = 0,
     body = "";
   [...word].forEach((ch, i) => {
@@ -171,7 +175,7 @@ export function strip(
     patterns: [pattern],
     layouts: { strip: { type: "fill", slot: "strip" } },
   });
-  const [design] = gen.compose([{ seed }]);
+  const [{ design }] = gen.compose([{ id: seed }]).collection;
   return gen
     .draw({ ...design, patterns: { strip: pattern } }, "strip", w, h, { id })
     .svg.replace(/ width="\d+" height="\d+"/, ' preserveAspectRatio="none"');

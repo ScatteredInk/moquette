@@ -16,6 +16,7 @@ import {
   panels,
   border,
 } from "../src/index.js";
+import { composeSeeds } from "../src/generator.js";
 import { compact } from "./json.js";
 import { galleryPage } from "./gallery.js";
 
@@ -218,10 +219,13 @@ async function loadItems(values, positionals, io) {
   });
 }
 const ITEM_KEYS = ["seed", "pinned", "text", "content", "params"];
-/** the part of an item compose takes */
-const forCompose = (items) =>
-  items.map(({ seed, pinned }) =>
-    pinned === undefined ? { seed } : { seed, pinned },
+/** designs for the items, from their seeds and pinned fields */
+const designsFor = (gen, items) =>
+  composeSeeds(
+    gen,
+    items.map(({ seed, pinned }) =>
+      pinned === undefined ? { seed } : { seed, pinned },
+    ),
   );
 /** the draw options an item carries */
 const drawOptions = (item) => ({
@@ -344,7 +348,7 @@ const COMMANDS = {
     const gen = createGenerator(await loadConfig(file, io));
     const items = await loadItems(values, seeds, io);
     if (!items.length) throw new UsageError("give some seeds, or --items");
-    write(io, null, compact(gen.compose(forCompose(items))));
+    write(io, null, compact(designsFor(gen, items)));
   },
   async draw(args, io) {
     const { values, positionals } = parseArgs({
@@ -368,7 +372,7 @@ const COMMANDS = {
     if (!values.design === !values.seed)
       throw new UsageError("give either --design or --seed");
     let design;
-    if (values.seed) [design] = gen.compose([{ seed: values.seed }]);
+    if (values.seed) [design] = designsFor(gen, [{ seed: values.seed }]);
     else {
       const src = values.design.trim().startsWith("{")
         ? values.design
@@ -427,7 +431,7 @@ const COMMANDS = {
         files.set(f, { seed: item.seed, i, name });
       });
     });
-    const designs = gen.compose(forCompose(items)),
+    const designs = designsFor(gen, items),
       dir = resolvePath(io.cwd, values.out);
     mkdirSync(dir, { recursive: true });
     let n = 0;
@@ -473,7 +477,7 @@ const COMMANDS = {
       values.out,
       galleryPage(
         gen,
-        gen.compose(forCompose(items)),
+        designsFor(gen, items),
         config.sizes,
         file,
         items.map(drawOptions),

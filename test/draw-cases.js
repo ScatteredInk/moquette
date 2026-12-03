@@ -45,7 +45,9 @@ export function drawings({ createGenerator, loadFont }, configs, fonts) {
       );
     }
     const gen = createGenerator(config);
-    const designs = gen.compose(["first", "second", "third"]);
+    const designs = gen
+      .compose([{ id: "first" }, { id: "second" }, { id: "third" }])
+      .collection.map((item) => item.design);
     for (const layout of Object.keys(config.layouts)) {
       const [w, h] = config.sizes?.[layout] || [400, 300];
       out[`${name}/${layout}`] = designs.map(

@@ -40,9 +40,9 @@ for (const name of [
   test(`examples/${name}.json draws every layout`, () => {
     const config = load(name),
       gen = createGenerator(config);
-    for (const design of gen.compose(
-      Array.from({ length: 8 }, (_, i) => ({ seed: `${name}-${i}` })),
-    )) {
+    for (const { design } of gen.compose(
+      Array.from({ length: 8 }, (_, i) => ({ id: `${name}-${i}` })),
+    ).collection) {
       for (const [layout, [w, h]] of Object.entries(config.sizes)) {
         const { svg } = gen.draw(design, layout, w, h, { text: TEXT });
         assert.ok(svg.length > 200, `${name} ${layout}`);

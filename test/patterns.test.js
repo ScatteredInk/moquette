@@ -876,7 +876,7 @@ test("drawing panels with large jitter finishes", {
   const script = `import { createGenerator, panels } from ${JSON.stringify(src)};
 const palette = { colours: { a: '#111111', b: '#ff0000', c: '#00ff00', d: '#0000ff', e: '#ffff00', f: '#ff00ff' } };
 const gen = createGenerator({ palette, patterns: ['dots'], layouts: { l: panels({ slots: ['p'], count: { 0: 4 }, jitter: .4 }) } });
-for (const d of gen.compose(Array.from({ length: 30 }, (_, i) => 's' + i))) gen.draw(d, 'l', 1200, 200);
+for (const { design } of gen.compose(Array.from({ length: 30 }, (_, i) => ({ id: 's' + i }))).collection) gen.draw(design, 'l', 1200, 200);
 console.log('done');`;
   const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     encoding: "utf8",

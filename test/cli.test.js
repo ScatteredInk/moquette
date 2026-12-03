@@ -14,6 +14,7 @@ import { Readable } from "node:stream";
 import { spawn, spawnSync } from "node:child_process";
 import { main } from "../cli/main.js";
 import { createGenerator, loadFont } from "../src/index.js";
+import { composeSeeds } from "../src/generator.js";
 
 const EXAMPLE = fileURLToPath(
   new URL("../examples/indigo.json", import.meta.url),
@@ -69,8 +70,8 @@ test("vocabulary lists what the generator can use", async () => {
   assert.deepEqual(JSON.parse(json.out), gen.vocabulary);
 });
 
-test("compose matches the library, from seeds, an items file or stdin", async () => {
-  const expected = gen.compose([
+test("compose matches composeSeeds in the library, from seeds, an items file or stdin", async () => {
+  const expected = composeSeeds(gen, [
     { seed: "a" },
     { seed: "b" },
     { seed: "c", pinned: { base: "indigo" } },
@@ -100,7 +101,7 @@ test("compose matches the library, from seeds, an items file or stdin", async ()
 });
 
 test("draw gives exactly the library's SVG, from a design or a seed", async () => {
-  const [design] = gen.compose([{ seed: "post-1" }]);
+  const [{ design }] = gen.compose([{ id: "post-1" }]).collection;
   const expected = gen.draw(design, "poster", 420, 594).svg;
   assert.equal(
     (
@@ -225,7 +226,9 @@ test("items given to render can carry the text, content and params they are draw
   );
   assert.equal(r.code, 0, r.err);
   const g = createGenerator(label),
-    designs = g.compose(["Heat Wave", "Cold Snap"]);
+    designs = g
+      .compose([{ id: "Heat Wave" }, { id: "Cold Snap" }])
+      .collection.map((item) => item.design);
   assert.equal(
     readFileSync(join(cwd, "out", "Heat-Wave-sleeve.svg"), "utf8").trim(),
     g.draw(designs[0], "sleeve", 600, 600, { text: items[0].text }).svg,

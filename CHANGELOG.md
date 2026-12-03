@@ -16,6 +16,9 @@ The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) p
 Composed designs change when items are composed after pinned designs.
 
 - A pinned base that has already been used now resets the record of used bases, as a drawn base does. Composing items after the pinned designs of earlier items now gives the same designs as composing all the items in one call; before, the designs differed once every base of one kind (loud or quiet) had been used. Designs composed without pins are unchanged.
+- Breaking: a generator's `compose(items)`, which took seeds or `{ seed, pinned }` items and returned a list of designs, is removed. `compose(collection, { strict })` takes a collection: a list of items in the series' order, each `{ id, text, content, params, sizes, data, design }`. It gives every item without a design one, composed after the items before it, returns `{ collection, added }` (a new collection, and the ids of the items given designs), and reads only each item's `id` and `design`. For the same ids, items without designs get the designs `compose(items)` gave. An item with `seed` or `pinned`, or given as a seed alone, is refused. With `strict: true`, an item without a design is an error and nothing is composed.
+- `checkCollection`, `parseCollection` and `formatCollection` check a collection's shape, read it from JSON, and write it as JSON with one item per line. The type `Item` is now an item of a collection; `Collection`, `ComposeOptions` and `ComposeResult` are added.
+- The CLI's commands, items files and output are unchanged.
 
 ## 0.1.1
 

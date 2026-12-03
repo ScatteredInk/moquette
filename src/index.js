@@ -1,6 +1,11 @@
 // moquette: one look across many layouts, from a palette you supply.
 export { createGenerator } from "./generator.js";
 export {
+  checkCollection,
+  parseCollection,
+  formatCollection,
+} from "./collection.js";
+export {
   cycle,
   cycleBy,
   pick,
@@ -49,6 +54,9 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').ColourRules} ColourRules */
 /** @typedef {import('./types.js').Design} Design */
 /** @typedef {import('./types.js').Item} Item */
+/** @typedef {import('./types.js').Collection} Collection */
+/** @typedef {import('./types.js').ComposeOptions} ComposeOptions */
+/** @typedef {import('./types.js').ComposeResult} ComposeResult */
 /** @typedef {import('./types.js').DrawOptions} DrawOptions */
 /** @typedef {import('./types.js').DrawResult} DrawResult */
 /** @typedef {import('./types.js').Box} Box */

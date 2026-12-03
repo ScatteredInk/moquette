@@ -124,10 +124,36 @@
  */
 
 /**
- * An item to compose a design for. Pinned fields override generated ones.
+ * One item of a collection: its information and, once composed, its design. Every field but `id` is optional; any other key
+ * is refused.
  * @typedef {object} Item
- * @property {string | number} seed  stable identifier for the item, e.g. a post slug
- * @property {Partial<Design>} [pinned]  fields to fix; `patterns`, `windows` and `layouts` may be partial
+ * @property {string} id  the item's identity, unique in the collection, e.g. a post's slug; an item without a stored design
+ *   is composed from it
+ * @property {Record<string, string>} [text]  field → text, set by the layout's `text` nodes
+ * @property {Record<string, string>} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
+ * @property {Record<string, any>} [params]  values for param() in the layouts
+ * @property {Record<string, [number, number]>} [sizes]  layout name → [width, height] to draw this item at
+ * @property {any} [data]  the application's own; kept and not read
+ * @property {Design} [design]  the item's design; an item without one is a draft, given one by compose
+ */
+
+/**
+ * A series as data: its items in the series' order. The order is the list's; nothing else stores it. A collection is JSON:
+ * parseCollection reads it, formatCollection writes it, and checkCollection checks its shape.
+ * @typedef {Item[]} Collection
+ */
+
+/**
+ * Options of a generator's compose.
+ * @typedef {object} ComposeOptions
+ * @property {boolean} [strict]  throw, naming every item without a design, in place of composing (default false)
+ */
+
+/**
+ * What a generator's compose returns.
+ * @typedef {object} ComposeResult
+ * @property {Collection} collection  a new collection: every item that had no design has one; the others are the items given
+ * @property {string[]} added  the ids of the items given designs, in the series' order
  */
 
 /**
@@ -170,7 +196,7 @@
 
 /**
  * @typedef {object} Generator
- * @property {(items: Array<Item | string | number>) => Design[]} compose  designs for items in order (an item may be given as its seed alone); each design depends only on the items before it
+ * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one, composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
  * @property {(design: Design, layout: string, width: number, height: number, options?: DrawOptions) => DrawResult} draw  render a design into a named layout
  * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, or if its base is also one of its accents
  * @property {(name: string) => string} hex  a palette colour's hex value

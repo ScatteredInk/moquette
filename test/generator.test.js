@@ -23,6 +23,11 @@ import {
   step,
   concentric,
 } from "../src/index.js";
+import { composeSeeds } from "../src/generator.js";
+
+// the designs compose gives items with these ids; composeSeeds, which the CLI uses, takes seeds and pinned fields
+const designsOf = (g, ids) =>
+  g.compose(ids.map((id) => ({ id }))).collection.map((item) => item.design);
 
 const palette = {
   colours: {
@@ -121,8 +126,7 @@ const config = {
   ],
 };
 const gen = createGenerator(config);
-const items = (n) =>
-  Array.from({ length: n }, (_, i) => ({ seed: `post-${i}` }));
+const items = (n) => Array.from({ length: n }, (_, i) => `post-${i}`);
 const SIZES = {
   spine: [60, 300],
   banner: [1200, 300],
@@ -136,29 +140,32 @@ const drawAll = (L, g = gen) =>
   );
 
 test("the same design gives the same SVG in every layout", () => {
-  const [a] = gen.compose(items(1)),
-    [b] = gen.compose(items(1));
+  const [a] = designsOf(gen, items(1)),
+    [b] = designsOf(gen, items(1));
   assert.deepEqual(a, b);
   assert.deepEqual(drawAll(a), drawAll(b));
 });
 
 test("a design is plain data and survives a JSON round trip", () => {
-  const [L] = gen.compose(items(1));
+  const [L] = designsOf(gen, items(1));
   assert.deepEqual(drawAll(JSON.parse(JSON.stringify(L))), drawAll(L));
 });
 
 test("a design rebuilt from its saved fields draws identically", () => {
-  const [L] = gen.compose(items(1));
-  const [again] = gen.compose([{ seed: "renamed", pinned: L }]);
+  const [L] = designsOf(gen, items(1));
+  const [again] = composeSeeds(gen, [{ seed: "renamed", pinned: L }]);
   assert.deepEqual(again, L);
   assert.deepEqual(drawAll(again), drawAll(L));
 });
 
 test("a new item leaves earlier designs unchanged", () => {
-  assert.deepEqual(gen.compose(items(13)).slice(0, 12), gen.compose(items(12)));
+  assert.deepEqual(
+    designsOf(gen, items(13)).slice(0, 12),
+    designsOf(gen, items(12)),
+  );
 });
 
-test("pinned fields win, and a pinned design still counts as a neighbour", () => {
+test("composeSeeds: pinned fields win, and a pinned design still counts as a neighbour", () => {
   const pinned = {
     base: "navy",
     accents: ["lemon", "pink", "mint"],
@@ -166,7 +173,7 @@ test("pinned fields win, and a pinned design still counts as a neighbour", () =>
     windows: { window: "diamond" },
     variant: 7,
   };
-  const out = gen.compose([
+  const out = composeSeeds(gen, [
     { seed: "a" },
     { seed: "b", pinned },
     { seed: "c" },
@@ -181,7 +188,7 @@ test("pinned fields win, and a pinned design still counts as a neighbour", () =>
     assert.ok(![out[1].base, ...out[1].accents].includes(c));
 });
 
-test("composing one item at a time, pinning the designs before it, gives the designs of one compose", () => {
+test("composeSeeds: one entry at a time, pinning the designs before it, gives the designs of one call", () => {
   // a six-colour palette uses up its bases within a short series, so the base cycle starts again
   const small = createGenerator({
     palette: {
@@ -199,23 +206,21 @@ test("composing one item at a time, pinning the designs before it, gives the des
   });
   for (const g of [small, gen]) {
     const ids = Array.from({ length: 30 }, (_, i) => `item-${i + 1}`);
-    const together = g.compose(ids);
+    const together = composeSeeds(g, ids);
     const oneByOne = [];
     for (const id of ids)
       oneByOne.push(
-        g
-          .compose([
-            ...oneByOne.map((design, i) => ({ seed: ids[i], pinned: design })),
-            id,
-          ])
-          .pop(),
+        composeSeeds(g, [
+          ...oneByOne.map((design, i) => ({ seed: ids[i], pinned: design })),
+          id,
+        ]).pop(),
       );
     assert.deepEqual(oneByOne, together);
   }
 });
 
 test("neighbours share no colours, backgrounds do not repeat early, and slots change pattern from one design to the next", () => {
-  const out = gen.compose(items(8));
+  const out = designsOf(gen, items(8));
   out.forEach((L, i) => {
     assert.equal(L.accents.length, 3);
     if (!i) return;
@@ -232,7 +237,7 @@ test("every pattern slot and window slot the layouts use is filled", () => {
     patterns: ["primary", "secondary", "trim"],
     windows: ["window"],
   });
-  for (const L of gen.compose(items(5))) {
+  for (const L of designsOf(gen, items(5))) {
     assert.deepEqual(Object.keys(L.patterns).sort(), [
       "primary",
       "secondary",
@@ -243,9 +248,9 @@ test("every pattern slot and window slot the layouts use is filled", () => {
 });
 
 test("names outside the generator are refused", () => {
-  const [L] = gen.compose(items(1));
+  const [L] = designsOf(gen, items(1));
   assert.throws(
-    () => gen.compose([{ seed: "x", pinned: { base: "teel" } }]),
+    () => composeSeeds(gen, [{ seed: "x", pinned: { base: "teel" } }]),
     /"teel" is not a colour/,
   );
   assert.throws(
@@ -293,7 +298,7 @@ test("names outside the generator are refused", () => {
 });
 
 test("a design whose base is also one of its accents is refused", () => {
-  const [L] = gen.compose(items(1));
+  const [L] = designsOf(gen, items(1));
   const clash = { ...L, accents: [L.base, ...L.accents.slice(1)] };
   assert.throws(
     () => gen.check(clash),
@@ -305,7 +310,7 @@ test("a design whose base is also one of its accents is refused", () => {
   );
   assert.throws(
     () =>
-      gen.compose([
+      composeSeeds(gen, [
         {
           seed: "x",
           pinned: { base: "navy", accents: ["red", "navy", "teal"] },
@@ -316,7 +321,7 @@ test("a design whose base is also one of its accents is refused", () => {
 });
 
 test("ids are unique within an SVG and can be kept apart across copies", () => {
-  const [L] = gen.compose(items(1));
+  const [L] = designsOf(gen, items(1));
   const ids = (s) => [...s.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   for (const svg of drawAll(L)) {
     const i = ids(svg);
@@ -328,7 +333,7 @@ test("ids are unique within an SVG and can be kept apart across copies", () => {
 });
 
 test("content replaces a cutout's pattern", () => {
-  const [L] = gen.compose(items(1));
+  const [L] = designsOf(gen, items(1));
   assert.match(
     gen.draw(L, "badge", 200, 200, { content: { primary: "/cover.jpg" } }).svg,
     /<image href="\/cover\.jpg"/,
@@ -336,7 +341,7 @@ test("content replaces a cutout's pattern", () => {
 });
 
 test("anchors report where a region landed", () => {
-  const [L] = gen.compose(items(1));
+  const [L] = designsOf(gen, items(1));
   const { anchors } = gen.draw(L, "badge", 200, 200);
   assert.deepEqual(anchors.window, { x: 30, y: 20, w: 140, h: 140 });
 });
@@ -376,7 +381,7 @@ test("accents are a whole number from 0 to 26, one per slot a to z", () => {
     accents: 26,
     rules: { minContrast: 1 },
   });
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   assert.equal(L.accents.length, 26);
   for (const n of [27, -1, 2.5, "3"])
     assert.throws(
@@ -444,7 +449,7 @@ test("a generator can take its own patterns, shapes and layout alternatives", ()
     },
   });
   assert.ok(g.vocabulary.patterns.includes("kites(kite)"));
-  const designs = g.compose(items(6));
+  const designs = designsOf(g, items(6));
   assert.ok(designs.every((L) => ["tall", "wide"].includes(L.layouts.card)));
   const tall = { ...designs[0], layouts: { card: "tall" } },
     wide = { ...designs[0], layouts: { card: "wide" } };
@@ -460,15 +465,13 @@ test("a generator can take its own patterns, shapes and layout alternatives", ()
 });
 
 test("designs match a fixed snapshot", () => {
-  const out = gen
-    .compose(items(4))
-    .map((L) => [
-      L.base,
-      ...L.accents,
-      L.patterns.primary,
-      L.windows.window,
-      L.variant,
-    ]);
+  const out = designsOf(gen, items(4)).map((L) => [
+    L.base,
+    ...L.accents,
+    L.patterns.primary,
+    L.windows.window,
+    L.variant,
+  ]);
   assert.deepEqual(out, SNAPSHOT);
   // layout alternatives, which never repeat the previous item's choice
   for (const spread of [true, false]) {
@@ -479,8 +482,7 @@ test("designs match a fixed snapshot", () => {
       layouts: { card: { a: fill("p"), b: fill("q"), c: solid("base") } },
     });
     assert.equal(
-      g
-        .compose(items(8))
+      designsOf(g, items(8))
         .map((L) => L.layouts.card)
         .join(""),
       "cabcabac",
@@ -507,7 +509,7 @@ test("choices are spread evenly over a sequence", () => {
     ...config,
     slots: { primary: ["dots", "checker", "zigzag"] },
   });
-  const designs = g.compose(items(9));
+  const designs = designsOf(g, items(9));
   const count = (pick) =>
     designs.reduce(
       (m, L) => m.set(pick(L), (m.get(pick(L)) || 0) + 1),
@@ -521,13 +523,16 @@ test("choices are spread evenly over a sequence", () => {
     assert.notEqual(L.patterns.primary, designs[i].patterns.primary);
   });
   // a new item still never changes an earlier design
-  assert.deepEqual(g.compose(items(10)).slice(0, 9), designs);
+  assert.deepEqual(designsOf(g, items(10)).slice(0, 9), designs);
   // spread: false picks at random, avoiding only the previous item's choice
-  const loose = createGenerator({
-    ...config,
-    slots: { primary: ["dots", "checker", "zigzag"] },
-    spread: false,
-  }).compose(items(9));
+  const loose = designsOf(
+    createGenerator({
+      ...config,
+      slots: { primary: ["dots", "checker", "zigzag"] },
+      spread: false,
+    }),
+    items(9),
+  );
   assert.notDeepEqual(
     loose.map((L) => L.patterns.primary),
     designs.map((L) => L.patterns.primary),
@@ -539,9 +544,9 @@ test("choices are spread evenly over a sequence", () => {
 
 test("a slot can be limited to some of the patterns", () => {
   const g = createGenerator({ ...config, slots: { trim: ["dots", "zigzag"] } });
-  for (const L of g.compose(items(10)))
+  for (const L of designsOf(g, items(10)))
     assert.ok(["dots", "zigzag"].includes(L.patterns.trim), L.patterns.trim);
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   assert.throws(
     () =>
       g.draw(
@@ -566,7 +571,7 @@ test("a border's strips can meet mitred, butted or at corner squares", () => {
     cell: border({ thickness: 14, slot: "trim", corner: "pattern" }),
   };
   const g = createGenerator({ ...config, layouts: { ...layouts, ...ways } });
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   const svgs = Object.keys(ways).map((k) => g.draw(L, k, 300, 200).svg);
   assert.equal(new Set(svgs).size, 4);
   // the top strip's clip is a trapezoid cut at 45° at both ends, reaching half a pixel past each diagonal so the strips overlap, and stopping at the strip's ends
@@ -596,11 +601,11 @@ test("fixed colours are slots for patterns and layouts, and are never given to a
     palette: { ...palette, fixed: { vinyl: "#1a1a1a", paper: "#f4f1ea" } },
     layouts: { ...layouts, plate: solid("paper") },
   });
-  for (const L of g.compose(items(12)))
+  for (const L of designsOf(g, items(12)))
     assert.ok(
       ![L.base, ...L.accents].some((c) => ["vinyl", "paper"].includes(c)),
     );
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   assert.match(g.draw(L, "plate", 10, 10).svg, /fill="#f4f1ea"/);
   assert.throws(
     () =>
@@ -628,7 +633,7 @@ test("a cutout can show its content image in duotone, from two of the design's c
       photo: cutout({ size: 0.8, duotone: ["ink", "a"] }, fill("primary")),
     },
   });
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   const svg = g.draw(L, "photo", 200, 200, {
     content: { primary: "p.jpg" },
   }).svg;
@@ -703,7 +708,7 @@ test("draw params reach patterns, fill can skip the strip rules, and a cutout fi
       slot: cutout({ shape: "wide", size: 0.2 }, fill("primary")),
     },
   });
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   const radius = (svg) => +svg.match(/A([\d.]+) /)[1];
   assert.equal(radius(g.draw(L, "sq", 240, 240).svg), 60); // two cells across, by default
   assert.equal(radius(g.draw(L, "sq", 240, 240, { params: { n: 6 } }).svg), 20); // six, from draw's params
@@ -734,7 +739,7 @@ test("values written into SVG attributes are escaped or refused", () => {
       'poster "x"': fill("primary"),
     },
   });
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   const svg = g.draw(L, "photo", 100, 100, {
     content: { primary: 'p.jpg?w=1&h=2"onload="x' },
   }).svg;
@@ -757,7 +762,7 @@ test("values written into SVG attributes are escaped or refused", () => {
 });
 
 test("adding a layout with a new slot or alternatives leaves existing choices as they were", () => {
-  const before = gen.compose(items(6));
+  const before = designsOf(gen, items(6));
   const more = createGenerator({
     ...config,
     layouts: {
@@ -769,7 +774,7 @@ test("adding a layout with a new slot or alternatives leaves existing choices as
       choice: { a: fill("primary"), b: fill("secondary") },
     },
   });
-  const after = more.compose(items(6));
+  const after = designsOf(more, items(6));
   after.forEach((L, i) => {
     const B = before[i];
     assert.equal(L.base, B.base);
@@ -788,24 +793,32 @@ test("seeds differing only in characters beyond U+FFFF compose differently", asy
   assert.equal(hash("abc"), 440920331); // characters below U+10000 hash as they always have
 });
 
-test("compose checks its items", () => {
-  assert.deepEqual(gen.compose(["post-0"]), gen.compose([{ seed: "post-0" }]));
-  assert.notDeepEqual(gen.compose(["a"])[0], gen.compose(["b"])[0]);
-  assert.throws(() => gen.compose("abc"), /array of items/);
-  assert.throws(() => gen.compose([{}]), /item 1 needs a seed/);
-  assert.throws(() => gen.compose([null]), /item 1 must be an object/);
-  assert.throws(() => gen.compose([{ seed: "a", pin: {} }]), /has "pin"/);
+test("composeSeeds, which the CLI uses, checks its entries", () => {
+  assert.deepEqual(
+    composeSeeds(gen, ["post-0"]),
+    composeSeeds(gen, [{ seed: "post-0" }]),
+  );
+  assert.notDeepEqual(designsOf(gen, ["a"])[0], designsOf(gen, ["b"])[0]);
+  assert.throws(() => composeSeeds(gen, "abc"), /array of items/);
+  assert.throws(() => composeSeeds(gen, [{}]), /item 1 needs a seed/);
+  assert.throws(() => composeSeeds(gen, [null]), /item 1 must be an object/);
+  assert.throws(() => composeSeeds(gen, [{ seed: "a", pin: {} }]), /has "pin"/);
   assert.throws(
-    () => gen.compose([{ seed: "a", pinned: { pattern: "dots" } }]),
+    () => composeSeeds(gen, [{ seed: "a", pinned: { pattern: "dots" } }]),
     /"pattern" can't be pinned/,
   );
   assert.throws(
-    () => gen.compose([{ seed: "a", pinned: { patterns: { nope: "dots" } } }]),
+    () =>
+      composeSeeds(gen, [
+        { seed: "a", pinned: { patterns: { nope: "dots" } } },
+      ]),
     /"nope" is not one of this generator's pattern slots/,
   );
   assert.throws(
     () =>
-      gen.compose([{ seed: "a", pinned: { windows: { porthole: "circle" } } }]),
+      composeSeeds(gen, [
+        { seed: "a", pinned: { windows: { porthole: "circle" } } },
+      ]),
     /item 1: "porthole" is not one of this generator's window slots: window$/,
   );
   assert.throws(() => gen.check(null), /a design must be an object/);
@@ -840,7 +853,7 @@ test("American spellings are accepted, and both spellings of one key are refused
       ),
     },
   });
-  const [L] = brit.compose(items(1));
+  const [L] = designsOf(brit, items(1));
   assert.equal(
     us.draw(L, "ruled", 100, 100).svg,
     brit.draw(L, "ruled", 100, 100).svg,
@@ -894,7 +907,7 @@ test("stroke and strokeWidth draw outlines on shapes and cutouts", () => {
       ring: cutout({ size: 0.5, stroke: "c", strokeWidth: 3 }, fill("primary")),
     },
   });
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   assert.match(
     g.draw(L, "ring", 100, 100).svg,
     new RegExp(`fill="none" stroke="${g.hex(L.accents[2])}" stroke-width="3"`),
@@ -973,7 +986,7 @@ test("configs are validated when the generator is made, with the path of the pro
 });
 
 test("names from the object prototype are not mistaken for shapes, colours, patterns or layouts", () => {
-  const [L] = gen.compose(items(1));
+  const [L] = designsOf(gen, items(1));
   assert.throws(() => gen.hex("toString"), /"toString" is not a colour/);
   assert.throws(
     () => gen.draw(L, "constructor", 100, 100),
@@ -1003,7 +1016,7 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
     patterns: ["dots", "checker"],
     layouts: { run: panels({ slots: ["p"], count: { 0: 4 }, jitter: 0.9 }) },
   });
-  for (const L of g.compose(items(20))) {
+  for (const L of designsOf(g, items(20))) {
     const svg = g.draw(L, "run", 1200, 200).svg;
     const xs = [
       ...svg.matchAll(
@@ -1054,7 +1067,7 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
       ]),
     },
   });
-  const [L] = p.compose(items(1));
+  const [L] = designsOf(p, items(1));
   assert.throws(
     () => p.draw(L, "l", 100, 100, { params: { cut: -0.5 } }),
     /layout "l": split's parts\[0\] size must be a number of 0 or more, not -0\.5/,
@@ -1072,7 +1085,7 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
     },
   });
   for (const name of zero.vocabulary.patterns) {
-    const [d] = zero.compose([
+    const [d] = composeSeeds(zero, [
       { seed: "z", pinned: { patterns: { p: name, q: name, r: name } } },
     ]);
     assert.doesNotThrow(() => zero.draw(d, "l", 400, 200), name);
@@ -1148,7 +1161,7 @@ test("with fewer than 3 accents, the default patterns leave out built-ins that n
     layouts: { l: fill("p") },
   });
   assert.ok(one.vocabulary.patterns.length > 0);
-  for (const L of one.compose(items(12)))
+  for (const L of designsOf(one, items(12)))
     assert.doesNotThrow(() => one.draw(L, "l", 200, 200));
   assert.ok(!one.vocabulary.patterns.includes("zigzag"));
   assert.throws(
@@ -1184,7 +1197,7 @@ test("names of shapes, motifs and patterns are checked, and open patterns take a
     g.vocabulary.patterns.includes("tiles(star(8, 3))") &&
       g.vocabulary.patterns.includes("my.kites(my-kite)"),
   );
-  for (const L of g.compose(items(8)))
+  for (const L of designsOf(g, items(8)))
     for (const name of Object.keys(SIZES))
       assert.doesNotThrow(() =>
         g.draw(L, name, ...SIZES[name], { params: { stripe: true } }),
@@ -1217,7 +1230,7 @@ test("American spellings are aliased only in the options that take them, never i
     },
   });
   assert.deepEqual(g.vocabulary.slots.patterns, ["center", "trim"]);
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   assert.equal(L.patterns.center, "dots");
   const mitre = createGenerator({
     ...config,
@@ -1234,7 +1247,7 @@ test("American spellings are aliased only in the options that take them, never i
     layouts: { l: solid("miter") },
   });
   assert.match(
-    fixed.draw(fixed.compose(items(1))[0], "l", 10, 10).svg,
+    fixed.draw(designsOf(fixed, items(1))[0], "l", 10, 10).svg,
     /fill="#123456"/,
   );
   // names that are spelt like aliased keys: a palette colour, a fixed colour, a layout, an alternative, a pattern, a slot
@@ -1253,7 +1266,7 @@ test("American spellings are aliased only in the options that take them, never i
   );
   assert.deepEqual(named.vocabulary.layouts, ["colors"]);
   assert.deepEqual(named.vocabulary.slots.patterns, ["color"]);
-  const [N] = named.compose([
+  const [N] = composeSeeds(named, [
     { seed: "n", pinned: { layouts: { colors: "color" } } },
   ]);
   assert.equal(N.patterns.color, "colors");
@@ -1334,8 +1347,8 @@ test("options read as they are refuse value nodes, and number options refuse oth
     layouts: { l: fill("p") },
   });
   assert.ok(
-    g.draw(g.compose(items(1))[0], "l", 100, 100).svg.split("<path").length <=
-      5,
+    g.draw(designsOf(g, items(1))[0], "l", 100, 100).svg.split("<path")
+      .length <= 5,
   );
 });
 
@@ -1375,7 +1388,7 @@ test("the config itself is checked: its keys, the types of its parts, slots and 
   );
   assert.throws(make({ spread: "yes" }), /spread must be true or false/);
   assert.throws(
-    () => gen.compose([{ seed: "a", pinned: [] }]),
+    () => composeSeeds(gen, [{ seed: "a", pinned: [] }]),
     /item 1: pinned must be an object of design fields/,
   );
 });
@@ -1423,14 +1436,15 @@ test("designs write windows only when the layouts have window slots; check toler
     patterns: ["dots", "checker"],
     layouts: { l: fill("p") },
   });
-  const [L] = plain.compose(items(1));
+  const [L] = designsOf(plain, items(1));
   assert.deepEqual(Object.keys(L), ["base", "accents", "patterns", "variant"]);
   assert.doesNotThrow(() =>
     plain.draw({ ...L, layouts: { removed: "tall" } }, "l", 50, 50),
   );
   assert.deepEqual(
-    plain.compose([{ seed: "x", pinned: { layouts: { removed: "tall" } } }])[0]
-      .layouts,
+    composeSeeds(plain, [
+      { seed: "x", pinned: { layouts: { removed: "tall" } } },
+    ])[0].layouts,
     undefined,
   );
   assert.throws(
@@ -1461,20 +1475,23 @@ test("the generator and its vocabulary are read-only", () => {
 
 test("layout alternatives change from one item to the next", () => {
   for (const spread of [true, false]) {
-    const designs = createGenerator({
-      ...config,
-      spread,
-      layouts: {
-        card: { a: fill("primary"), b: fill("secondary"), c: solid("base") },
-      },
-    }).compose(items(12));
+    const designs = designsOf(
+      createGenerator({
+        ...config,
+        spread,
+        layouts: {
+          card: { a: fill("primary"), b: fill("secondary"), c: solid("base") },
+        },
+      }),
+      items(12),
+    );
     designs.slice(1).forEach((L, i) => {
       assert.notEqual(L.layouts.card, designs[i].layouts.card);
     });
   }
 });
 test("default ids differ for drawings that differ in design, text, content or params", () => {
-  const [L] = gen.compose(items(1));
+  const [L] = designsOf(gen, items(1));
   const prefix = (d, opts) =>
     /id="([^"]+)-0"/.exec(gen.draw(d, "divider", 300, 14, opts).svg)[1];
   const base = prefix(L, {});
@@ -1516,7 +1533,7 @@ test("default ids differ for drawings that differ in design, text, content or pa
       og_image: fill("p"),
     },
   });
-  const [T] = two.compose(items(1));
+  const [T] = designsOf(two, items(1));
   const id = (name) =>
     /id="([^"]+)-0"/.exec(two.draw(T, name, 300, 300).svg)[1];
   assert.notEqual(id("表"), id("裏"));
@@ -1532,7 +1549,7 @@ test("pinned accents are never drawn as the base", () => {
     layouts: { l: fill("p") },
   });
   for (let i = 0; i < 300; i++) {
-    const [d] = g.compose([
+    const [d] = composeSeeds(g, [
       { seed: `s${i}`, pinned: { accents: ["navy", "white", "red"] } },
     ]);
     assert.ok(!d.accents.includes(d.base), `seed s${i}: base ${d.base}`);
@@ -1553,7 +1570,8 @@ test("pinned accents are never drawn as the base", () => {
     patterns: ["dots"],
     layouts: { l: fill("p") },
   });
-  const out = small.compose(
+  const out = composeSeeds(
+    small,
     Array.from({ length: 8 }, (_, i) => ({
       seed: `s${i}`,
       pinned: { accents: ["c", "d", "a"] },
@@ -1568,7 +1586,8 @@ test("a pinned contrast is never drawn as the base or an accent", () => {
     patterns: ["dots"],
     layouts: { l: fill("p") },
   });
-  const out = g.compose(
+  const out = composeSeeds(
+    g,
     Array.from({ length: 300 }, (_, i) => ({
       seed: `s${i}`,
       pinned: { contrast: "navy" },
@@ -1584,12 +1603,12 @@ test("a pinned contrast is never drawn as the base or an accent", () => {
 test("a design's accents must be different colours", () => {
   assert.throws(
     () =>
-      gen.compose([
+      composeSeeds(gen, [
         { seed: "a", pinned: { accents: ["navy", "navy", "red"] } },
       ]),
     /a design's accents must be different colours; got navy, navy, red/,
   );
-  const [L] = gen.compose(items(1));
+  const [L] = designsOf(gen, items(1));
   assert.throws(
     () =>
       gen.check({ ...L, accents: [L.accents[0], L.accents[0], L.accents[1]] }),
@@ -1665,7 +1684,8 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
     layouts: { l: fill("p") },
   });
   assert.throws(
-    () => deep.draw(deep.compose(items(1))[0], "l", 400, 400, { minCell: 0 }),
+    () =>
+      deep.draw(designsOf(deep, items(1))[0], "l", 400, 400, { minCell: 0 }),
     /more than \d+ (pattern nodes|levels deep)/,
   );
   assert.throws(
@@ -1737,7 +1757,7 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
       },
       layouts: { l: fill("p") },
     });
-    return g.draw(g.compose(["a"])[0], "l", 100, 100).svg;
+    return g.draw(designsOf(g, ["a"])[0], "l", 100, 100).svg;
   };
   assert.match(drawn(null), /<path [^>]*fill="none" stroke=/);
   assert.equal(drawn(0), drawn(null));
@@ -1823,11 +1843,14 @@ test("a generator with pattern slots and nothing to fill them is refused when it
   );
   // with no pattern slots, no patterns are needed
   assert.doesNotThrow(() =>
-    createGenerator({
-      palette,
-      accents: 0,
-      layouts: { l: solid("base") },
-    }).compose(items(2)),
+    designsOf(
+      createGenerator({
+        palette,
+        accents: 0,
+        layouts: { l: solid("base") },
+      }),
+      items(2),
+    ),
   );
   const g = createGenerator({
     palette,
@@ -1836,7 +1859,9 @@ test("a generator with pattern slots and nothing to fill them is refused when it
       alt: { a: solid("base"), b: text({ field: "t" }) },
     },
   });
-  const [L] = g.compose([{ seed: "x", pinned: { layouts: { alt: "b" } } }]);
+  const [L] = composeSeeds(g, [
+    { seed: "x", pinned: { layouts: { alt: "b" } } },
+  ]);
   assert.doesNotThrow(() => g.draw(L, "l", 100, 100));
   assert.throws(
     () => g.draw(L, "l", 100, 100, { text: { t: "Hi" } }),
@@ -1857,7 +1882,7 @@ test("numbers resolved at draw time are checked, so no NaN reaches the SVG", () 
     });
     return (params) =>
       g.draw(
-        { ...g.compose(items(1))[0], patterns: { p: "mine" } },
+        { ...designsOf(g, items(1))[0], patterns: { p: "mine" } },
         "l",
         100,
         100,
@@ -1917,7 +1942,7 @@ test("numbers resolved at draw time are checked, so no NaN reaches the SVG", () 
   const lay = (l) => {
     const g = createGenerator({ palette, patterns: ["dots"], layouts: { l } });
     return (params) =>
-      g.draw(g.compose(items(1))[0], "l", 100, 100, { params }).svg;
+      g.draw(designsOf(g, items(1))[0], "l", 100, 100, { params }).svg;
   };
   assert.throws(
     () => lay(edge({ thickness: param("t", 0.1) }))({ t: "x" }),
@@ -2004,7 +2029,7 @@ test("names from the object prototype are ordinary names in params, slots, conte
       ),
     },
   });
-  const [L] = g.compose(items(1));
+  const [L] = designsOf(g, items(1));
   assert.ok(
     ["dots", "checker"].includes(L.patterns.constructor) &&
       Object.hasOwn(L.patterns, "constructor"),
@@ -2022,7 +2047,9 @@ test("names from the object prototype are ordinary names in params, slots, conte
     },
     layouts: { l: fill("p") },
   });
-  const [P] = p.compose([{ seed: "p", pinned: { patterns: { p: "mine" } } }]);
+  const [P] = composeSeeds(p, [
+    { seed: "p", pinned: { patterns: { p: "mine" } } },
+  ]);
   assert.match(p.draw(P, "l", 100, 100).svg, /<path d="M25 50/);
   // a design's windows, for a cutout shaped by the design
   const w = createGenerator({
@@ -2031,7 +2058,7 @@ test("names from the object prototype are ordinary names in params, slots, conte
     motifs: ["circle"],
     layouts: { l: cutout({ windowSlot: "constructor" }) },
   });
-  const [W] = w.compose(items(1));
+  const [W] = designsOf(w, items(1));
   assert.throws(
     () => w.draw({ ...W, windows: {} }, "l", 100, 100),
     /the design has no window shape for "constructor"/,
@@ -2047,7 +2074,9 @@ test("params, text and content are read as plain objects; a number param must be
     },
     layouts: { l: fill("p") },
   });
-  const [P] = g.compose([{ seed: "p", pinned: { patterns: { p: "mine" } } }]);
+  const [P] = composeSeeds(g, [
+    { seed: "p", pinned: { patterns: { p: "mine" } } },
+  ]);
   class Params {
     get s() {
       return 0.2;
@@ -2072,7 +2101,7 @@ test("carpet draws in a border, in panels and in a strip without reaching the no
       strip: fill("p"),
     },
   });
-  const [L] = g.compose([
+  const [L] = composeSeeds(g, [
     { seed: "c", pinned: { patterns: { p: "carpet", edge: "carpet" } } },
   ]);
   for (const [name, w, h] of [
@@ -2089,34 +2118,34 @@ test("carpet draws in a border, in panels and in a strip without reaching the no
 
 test("pinned patterns, windows and layouts must be objects", () => {
   assert.throws(
-    () => gen.compose([{ seed: "a", pinned: { patterns: "dots" } }]),
+    () => composeSeeds(gen, [{ seed: "a", pinned: { patterns: "dots" } }]),
     /item 1: pinned patterns must be an object: \{ pattern slot: pattern name \}, or false or \[\] for none/,
   );
   assert.throws(
-    () => gen.compose([{ seed: "a", pinned: { windows: ["circle"] } }]),
+    () => composeSeeds(gen, [{ seed: "a", pinned: { windows: ["circle"] } }]),
     /item 1: pinned windows must be an object: \{ window slot: shape name \}/,
   );
   assert.throws(
-    () => gen.compose([{ seed: "a", pinned: { layouts: "x" } }]),
+    () => composeSeeds(gen, [{ seed: "a", pinned: { layouts: "x" } }]),
     /item 1: pinned layouts must be an object: \{ layout: alternative \}/,
   );
   // null is ignored, as if left out
   assert.deepEqual(
-    gen.compose([
+    composeSeeds(gen, [
       { seed: "a", pinned: { patterns: null, windows: null, layouts: null } },
     ]),
-    gen.compose(["a"]),
+    designsOf(gen, ["a"]),
   );
   // false and [] pin nothing, as if left out
   for (const none of [false, []])
     assert.deepEqual(
-      gen.compose([
+      composeSeeds(gen, [
         { seed: "a", pinned: { patterns: none, windows: none, layouts: none } },
       ]),
-      gen.compose(["a"]),
+      designsOf(gen, ["a"]),
     );
   assert.throws(
-    () => gen.compose([{ seed: "a", pinned: { patterns: true } }]),
+    () => composeSeeds(gen, [{ seed: "a", pinned: { patterns: true } }]),
     /item 1: pinned patterns must be an object/,
   );
 });
