@@ -24,7 +24,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, font, … })` | text from `draw(…, { text })`, set in one of the generator's fonts. See [Text](#text) |
 
-Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param` …). They are seeded by the design's `variant`, so a design always gets the same proportions in a given layout.
+Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout.
 
 <div class="example">
 <div v-html="ex.split.code"></div>

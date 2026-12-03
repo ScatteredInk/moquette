@@ -9,7 +9,7 @@ interface Design {
   patterns: Record<string, string>;  // pattern slot → pattern ("dots", "tiles(triangle)")
   windows?: Record<string, string>;  // window slot → shape, for cutouts shaped by the design
   layouts?: Record<string, string>;  // layout → alternative, for layouts with alternatives
-  variant: number;                   // integer seed for every other number
+  seed: number;                      // integer seed for every other number
   contrast?: string;                 // pinned contrast colour
 }
 ```
@@ -27,7 +27,7 @@ Every field is a name or an integer, so a design can be stored as JSON or YAML a
 
 The output doesn't depend on the time or on what else has been drawn. It is designed not to depend on the JavaScript engine either:
 
-- **Seeded randomness:** a 32-bit seed (FNV-1a) feeds a mulberry32 generator. The seed for each random value is built from the design's `variant`, the slot, the node's path in the pattern, the cell's index and the option name. Changing one part of a pattern therefore doesn't change random values elsewhere.
+- **Seeded randomness:** a 32-bit seed (FNV-1a) feeds a mulberry32 generator. The seed for each random value is built from the design's `seed`, the slot, the node's path in the pattern, the cell's index and the option name. Changing one part of a pattern therefore doesn't change random values elsewhere.
 - **Rounding:** coordinates are rounded to two decimal places, so tiny floating-point differences between engines almost never change the output.
 - **Exact rotations:** right-angle rotations use exact values, not `Math.cos`.
 - **Ordering:** no sorting depends on engine behaviour. Colour distances are exact integers, and shuffles use Fisher-Yates with the seeded generator.
@@ -51,7 +51,7 @@ By default, for each pattern slot, window slot and layout with alternatives, `co
 
 ## Stability under config changes
 
-Each choice in a design is drawn from its own random stream, keyed by the item's seed and the name of what is chosen: the base, the accents, each pattern slot, each window slot, each layout's alternatives, and the variant.
+Each choice in a design is drawn from its own random stream, keyed by the item's id and the name of what is chosen: the base, the accents, each pattern slot, each window slot, each layout's alternatives, and the design's seed.
 
 | config change | effect on existing designs |
 |---|---|

@@ -119,7 +119,7 @@
  * @property {Record<string, string>} patterns  pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
  * @property {Record<string, string>} [windows]  window slot (e.g. "window") → shape name, for cutouts shaped by the design
  * @property {Record<string, string>} [layouts]  layout name → chosen alternative, for layouts that have alternatives
- * @property {number} variant  integer seed for all other numbers (layout proportions, pattern details)
+ * @property {number} seed  integer seed for all other numbers (layout proportions, pattern details)
  * @property {string} [contrast]  the contrast colour's name; without it, the contrast colour is derived
  */
 

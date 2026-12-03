@@ -54,7 +54,7 @@ Fonts are loaded from files and named in `fonts`. A `text` node sets one field o
 
 ### Custom patterns
 
-Every pattern in this look is written in `patterns`, in the same grammar as the built-in ones. A value can vary between designs: `pick` chooses one of its `values`, and `range` a number between `min` and `max`, seeded by the design's `variant`. In `fan`, they decide which bottom corner the rays start from, how many there are and the angle of the first; `cycle` then colours the rays a, b, c in turn. Inside something that repeats, a `pick` is made afresh for each cell or ring; wrapping it in `once` makes one choice for the whole pattern.
+Every pattern in this look is written in `patterns`, in the same grammar as the built-in ones. A value can vary between designs: `pick` chooses one of its `values`, and `range` a number between `min` and `max`, seeded by the design's `seed`. In `fan`, they decide which bottom corner the rays start from, how many there are and the angle of the first; `cycle` then colours the rays a, b, c in turn. Inside something that repeats, a `pick` is made afresh for each cell or ring; wrapping it in `once` makes one choice for the whole pattern.
 
 <details class="excerpt"><summary>the fan pattern in records.json</summary><div v-html="data.recordsParts.fan"></div></details>
 

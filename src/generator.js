@@ -75,9 +75,14 @@ const idPrefix = (given, name, design, w, h, opts) => {
       );
     return String(given);
   }
+  // the seed is hashed under 0.1's name, variant, so a design gives the same ids as it did in 0.1, with either name
   const fields = Object.fromEntries(
-    PINNABLE.filter((k) => design[k] !== undefined).map((k) => [k, design[k]]),
+    PINNABLE.filter((k) => k !== "seed" && design[k] !== undefined).map((k) => [
+      k,
+      design[k],
+    ]),
   );
+  fields.variant = seedOf(design);
   const drawn = hash(
     stable({
       layout: String(name),
@@ -104,9 +109,17 @@ const PINNABLE = [
   "patterns",
   "windows",
   "layouts",
-  "variant",
+  "seed",
   "contrast",
 ];
+// a design's seed: its `seed`, or the `variant` of a design saved by moquette 0.1 (the same number under its old name)
+const seedOf = (design) => {
+  if (design.seed !== undefined && design.variant !== undefined)
+    throw new Error(
+      'a design has both "seed" and "variant"; "variant" is moquette 0.1\'s name for "seed": keep one',
+    );
+  return design.seed !== undefined ? design.seed : design.variant;
+};
 const asItem = (item, i) => {
   const n = i + 1;
   if (typeof item === "string" || typeof item === "number")
@@ -121,6 +134,22 @@ const asItem = (item, i) => {
   if (item.pinned !== undefined) {
     if (!isObject(item.pinned))
       throw new Error(`item ${n}: pinned must be an object of design fields`);
+    // a pinned variant (moquette 0.1's name) is read as the seed
+    if (item.pinned.variant !== undefined) {
+      if (item.pinned.seed !== undefined)
+        throw new Error(
+          `item ${n}: pinned has both "seed" and "variant"; "variant" is moquette 0.1's name for "seed": keep one`,
+        );
+      item = {
+        ...item,
+        pinned: Object.fromEntries(
+          Object.entries(item.pinned).map(([k, v]) => [
+            k === "variant" ? "seed" : k,
+            v,
+          ]),
+        ),
+      };
+    }
     for (const k of Object.keys(item.pinned))
       if (!PINNABLE.includes(k))
         throw new Error(
@@ -505,11 +534,12 @@ export function createGenerator(config) {
           );
       for (const [name, alt] of Object.entries(pinned.layouts || {}))
         if (own(alternatives, name)) lay[name] = alt;
-      const variant = pinned.variant ?? Math.floor(R("variant")() * 1e6);
+      // the stream keeps 0.1's name, so each design gets the seed 0.1 gave it
+      const designSeed = pinned.seed ?? Math.floor(R("variant")() * 1e6);
       // windows and layouts are written only when the generator has window slots or layout alternatives
       const design = { base, accents: acc, patterns: pats };
       if (Object.keys(shp).length) design.windows = shp;
-      design.variant = variant;
+      design.seed = designSeed;
       if (Object.keys(lay).length) design.layouts = lay;
       if (pinned.contrast) design.contrast = pinned.contrast;
       check(design);
@@ -530,6 +560,7 @@ export function createGenerator(config) {
   const pinsOf = (design) => {
     const pins = {};
     for (const k of PINNABLE) if (design[k] !== undefined) pins[k] = design[k];
+    pins.seed = seedOf(design);
     pins.patterns = Object.fromEntries(
       [...slots.patterns].map((slot) => [slot, design.patterns[slot]]),
     );
@@ -658,8 +689,9 @@ export function createGenerator(config) {
       if (own(alternatives, name) && !own(alternatives, name).includes(alt))
         throw new Error(`"${alt}" is not an alternative of layout "${name}"`);
     }
-    if (!Number.isInteger(design.variant))
-      throw new Error("a design needs a whole-number variant");
+    // a design saved by moquette 0.1 has its seed as `variant`
+    if (!Number.isInteger(seedOf(design)))
+      throw new Error("a design needs a whole-number seed");
     return design;
   }
 
@@ -693,6 +725,7 @@ export function createGenerator(config) {
       name,
       path: alt === null ? `layouts.${name}` : `layouts.${name}.${alt}`,
       design,
+      seed: seedOf(design),
       colours: scheme.slots(design),
       params: opts.params || {},
       content: opts.content || {},

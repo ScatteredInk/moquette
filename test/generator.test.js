@@ -171,7 +171,7 @@ test("composeSeeds: pinned fields win, and a pinned design still counts as a nei
     accents: ["lemon", "pink", "mint"],
     patterns: { primary: "tiles(arch)" },
     windows: { window: "diamond" },
-    variant: 7,
+    seed: 7,
   };
   const out = composeSeeds(gen, [
     { seed: "a" },
@@ -182,7 +182,7 @@ test("composeSeeds: pinned fields win, and a pinned design still counts as a nei
   assert.deepEqual(out[1].accents, ["lemon", "pink", "mint"]);
   assert.equal(out[1].patterns.primary, "tiles(arch)");
   assert.equal(out[1].windows.window, "diamond");
-  assert.equal(out[1].variant, 7);
+  assert.equal(out[1].seed, 7);
   assert.notEqual(out[2].base, "navy");
   for (const c of out[2].accents)
     assert.ok(![out[1].base, ...out[1].accents].includes(c));
@@ -470,7 +470,7 @@ test("designs match a fixed snapshot", () => {
     ...L.accents,
     L.patterns.primary,
     L.windows.window,
-    L.variant,
+    L.seed,
   ]);
   assert.deepEqual(out, SNAPSHOT);
   // layout alternatives, which never repeat the previous item's choice
@@ -779,7 +779,7 @@ test("adding a layout with a new slot or alternatives leaves existing choices as
     const B = before[i];
     assert.equal(L.base, B.base);
     assert.deepEqual(L.accents, B.accents);
-    assert.equal(L.variant, B.variant);
+    assert.equal(L.seed, B.seed);
     for (const role of Object.keys(B.patterns))
       if (role in L.patterns)
         assert.equal(L.patterns[role], B.patterns[role], role);
@@ -1437,7 +1437,7 @@ test("designs write windows only when the layouts have window slots; check toler
     layouts: { l: fill("p") },
   });
   const [L] = designsOf(plain, items(1));
-  assert.deepEqual(Object.keys(L), ["base", "accents", "patterns", "variant"]);
+  assert.deepEqual(Object.keys(L), ["base", "accents", "patterns", "seed"]);
   assert.doesNotThrow(() =>
     plain.draw({ ...L, layouts: { removed: "tall" } }, "l", 50, 50),
   );
@@ -1495,7 +1495,7 @@ test("default ids differ for drawings that differ in design, text, content or pa
   const prefix = (d, opts) =>
     /id="([^"]+)-0"/.exec(gen.draw(d, "divider", 300, 14, opts).svg)[1];
   const base = prefix(L, {});
-  // two designs with the same variant drawn into the same layout at the same size
+  // two designs with the same seed drawn into the same layout at the same size
   assert.notEqual(
     prefix({ ...L, contrast: L.contrast === "white" ? "navy" : "white" }, {}),
     base,
