@@ -140,5 +140,6 @@ jobs:
           npx moquette --version
           npx moquette init
           npx moquette vocabulary moquette.json
-          npx moquette draw moquette.json --seed first --layout card > card.svg
+          npx moquette compose moquette.json first > items.json
+          npx moquette draw moquette.json --items items.json --item first --layout card > card.svg
           grep -q '^<svg ' card.svg

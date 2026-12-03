@@ -13,8 +13,12 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { spawn, spawnSync } from "node:child_process";
 import { main } from "../cli/main.js";
-import { createGenerator, loadFont } from "../src/index.js";
-import { composeSeeds } from "../src/generator.js";
+import {
+  createGenerator,
+  loadFont,
+  formatCollection,
+  parseCollection,
+} from "../src/index.js";
 
 const EXAMPLE = fileURLToPath(
   new URL("../examples/indigo.json", import.meta.url),
@@ -70,216 +74,502 @@ test("vocabulary lists what the generator can use", async () => {
   assert.deepEqual(JSON.parse(json.out), gen.vocabulary);
 });
 
-test("compose matches composeSeeds in the library, from seeds, an items file or stdin", async () => {
-  const expected = composeSeeds(gen, [
-    { seed: "a" },
-    { seed: "b" },
-    { seed: "c", pinned: { base: "indigo" } },
-  ]);
-  const fromSeeds = await cli(["compose", EXAMPLE, "a", "b"]);
-  assert.deepEqual(JSON.parse(fromSeeds.out), expected.slice(0, 2));
-  const items = JSON.stringify([
-    "a",
-    "b",
-    { seed: "c", pinned: { base: "indigo" } },
-  ]);
-  const dir = mkdtempSync(join(tmpdir(), "cc-"));
-  writeFileSync(join(dir, "items.json"), items);
-  assert.deepEqual(
-    JSON.parse(
-      (await cli(["compose", EXAMPLE, "--items", "items.json"], { cwd: dir }))
-        .out,
-    ),
-    expected,
-  );
-  assert.deepEqual(
-    JSON.parse(
-      (await cli(["compose", EXAMPLE, "--items", "-"], { stdin: items })).out,
-    ),
-    expected,
-  );
-});
-
-test("draw gives exactly the library's SVG, from a design or a seed", async () => {
-  const [{ design }] = gen.compose([{ id: "post-1" }]).collection;
-  const expected = gen.draw({ id: "item", design: design }, "poster", {
-    size: [420, 594],
-  }).svg;
-  assert.equal(
-    (
-      await cli(["draw", EXAMPLE, "--seed", "post-1", "--layout", "poster"])
-    ).out.trim(),
-    expected,
-  );
-  assert.equal(
-    (
-      await cli([
-        "draw",
-        EXAMPLE,
-        "--design",
-        JSON.stringify(design),
-        "--layout",
-        "poster",
-      ])
-    ).out.trim(),
-    expected,
-  );
-  assert.equal(
-    (
-      await cli(["draw", EXAMPLE, "--design", "-", "--layout", "poster"], {
-        stdin: JSON.stringify(design),
-      })
-    ).out.trim(),
-    expected,
-  );
-  const sized = await cli([
-    "draw",
-    EXAMPLE,
-    "--seed",
-    "post-1",
-    "--layout",
-    "tile",
-    "--size",
-    "100x100",
-    "--id",
-    "x",
-    "-o",
-    "tile.svg",
-  ]);
-  assert.equal(
-    readFileSync(join(sized.cwd, "tile.svg"), "utf8"),
-    gen.draw({ id: "item", design: design }, "tile", {
-      size: [100, 100],
-      id: "x",
-    }).svg,
-  );
-  const withImage = await cli([
-    "draw",
-    EXAMPLE,
-    "--seed",
-    "post-1",
-    "--layout",
-    "tile",
-    "--content",
-    "primary=/photo.jpg",
-  ]);
-  assert.match(withImage.out, /<image href="\/photo\.jpg"/);
-});
-
-test("render writes every item in every layout, plus the designs", async () => {
-  const r = await cli([
-    "render",
-    EXAMPLE,
-    "one",
-    "two",
-    "--layouts",
-    "poster,divider",
-    "-o",
-    "out",
-  ]);
-  assert.equal(r.code, 0);
-  const files = readdirSync(join(r.cwd, "out")).sort();
-  assert.deepEqual(files, [
-    "designs.json",
-    "one-divider.svg",
-    "one-poster.svg",
-    "two-divider.svg",
-    "two-poster.svg",
-  ]);
-  const designs = JSON.parse(
-    readFileSync(join(r.cwd, "out", "designs.json"), "utf8"),
-  );
-  assert.equal(
-    readFileSync(join(r.cwd, "out", "two-poster.svg"), "utf8").trim(),
-    gen.draw({ id: "item", design: designs[1] }, "poster", { size: [420, 594] })
-      .svg,
-  );
-});
-
-test("items given to render can carry the text, content and params they are drawn with", async () => {
-  const LABEL = fileURLToPath(
-    new URL("../examples/records.json", import.meta.url),
-  );
-  const label = JSON.parse(readFileSync(LABEL, "utf8"));
-  label.fonts.anton = loadFont(
-    readFileSync(
-      fileURLToPath(
-        new URL("../examples/fonts/Anton-Regular.ttf", import.meta.url),
-      ),
-    ),
-  );
-  const items = [
-    {
-      seed: "Heat Wave",
-      text: { title: "Heat Wave", artist: "The Sundown Players" },
-    },
-    "Cold Snap",
-  ];
+// a series as an items file: drafts and an item with a stored design, as formatCollection writes it
+const SERIES = [
+  { id: "first", text: { title: "First" } },
+  { id: "second", params: { n: 2 }, data: { slug: "/second" } },
+  { id: "third", sizes: { poster: [100, 140] } },
+];
+const [S] = gen.compose([{ id: "s" }]).collection;
+/** a folder holding `items.json` with the given items */
+function seriesIn(items, file = "items.json") {
   const cwd = mkdtempSync(join(tmpdir(), "cc-"));
-  writeFileSync(join(cwd, "items.json"), JSON.stringify(items));
+  writeFileSync(join(cwd, file), formatCollection(items));
+  return cwd;
+}
+
+test("compose gives every draft in an items file a design, in the series' order, and writes the file back", async () => {
+  const stored = gen.compose([{ id: "kept" }]).collection[0];
+  const items = [SERIES[0], stored, SERIES[1], SERIES[2]];
+  const cwd = seriesIn(items);
+  const before = readFileSync(join(cwd, "items.json"), "utf8");
+  const r = await cli(["compose", EXAMPLE, "--items", "items.json"], { cwd });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.err, "");
+  const after = readFileSync(join(cwd, "items.json"), "utf8");
+  // the file is the library's collection, as formatCollection writes it
+  assert.equal(after, formatCollection(gen.compose(items).collection));
+  const written = parseCollection(after);
+  assert.deepEqual(written[1], stored, "a stored design is unchanged");
+  written.forEach((item, n) => {
+    const { design, ...rest } = item;
+    assert.ok(design);
+    assert.deepEqual(
+      rest,
+      Object.fromEntries(
+        Object.entries(items[n]).filter(([k]) => k !== "design"),
+      ),
+    );
+  });
+  // a second compose changes nothing
+  const again = await cli(["compose", EXAMPLE, "--items", "items.json"], {
+    cwd,
+  });
+  assert.equal(again.code, 0, again.err);
+  assert.equal(readFileSync(join(cwd, "items.json"), "utf8"), after);
+  // the diff adds a design to each draft's line and changes no other line
+  const [a, b] = [before, after].map((t) => t.split("\n"));
+  assert.equal(a.length, b.length);
+  const changed = a.flatMap((line, n) => (line === b[n] ? [] : [n]));
+  assert.deepEqual(changed, [1, 3, 4]);
+  for (const n of changed) {
+    const id = JSON.parse(a[n].replace(/,$/, "")).id;
+    const design = written.find((item) => item.id === id).design;
+    assert.equal(
+      b[n],
+      a[n].replace(/}(,?)$/, `,"design":${JSON.stringify(design)}}$1`),
+    );
+  }
+});
+
+test("compose from stdin or from ids prints the collection, and writes no file", async () => {
+  const expected = formatCollection(gen.compose(SERIES).collection);
+  const piped = await cli(["compose", EXAMPLE, "--items", "-"], {
+    stdin: formatCollection(SERIES),
+  });
+  assert.equal(piped.code, 0, piped.err);
+  assert.equal(piped.out, expected);
+  assert.deepEqual(readdirSync(piped.cwd), []);
+  const ids = await cli(["compose", EXAMPLE, "a", "b"]);
+  assert.equal(
+    ids.out,
+    formatCollection(gen.compose([{ id: "a" }, { id: "b" }]).collection),
+  );
+  assert.deepEqual(readdirSync(ids.cwd), []);
+});
+
+test("an items file with 0.1's seed or pinned, or that isn't a collection, is refused as checkCollection refuses it", async () => {
+  const cases = [
+    [
+      [{ seed: "a" }],
+      /items\.json: the item at place 0 has "seed"; an item is named by "id"/,
+    ],
+    [
+      [{ id: "a", pinned: { base: "indigo" } }],
+      /items\.json: item "a" has "pinned"; an item has a whole design or none: store it as "design"/,
+    ],
+    [["a"], /items\.json: the item at place 0 is "a", not an object/],
+    [[{ id: "a" }, { id: "a" }], /item "a" appears twice/],
+    [
+      [{ id: "a", text: { title: 3 } }],
+      /item "a": text\.title must be a string/,
+    ],
+    [{ id: "a" }, /a collection must be a list of items/],
+  ];
+  for (const command of ["compose", "render", "gallery", "draw"])
+    for (const [items, message] of cases) {
+      const cwd = mkdtempSync(join(tmpdir(), "cc-"));
+      writeFileSync(join(cwd, "items.json"), JSON.stringify(items));
+      const r = await cli(
+        [command, EXAMPLE, "--items", "items.json"].concat(
+          command === "draw"
+            ? ["--item", "a", "--layout", "poster"]
+            : command === "compose"
+              ? []
+              : ["-o", "out"],
+        ),
+        { cwd },
+      );
+      assert.equal(r.code, 1, `${command} ${JSON.stringify(items)}`);
+      assert.match(r.err, message);
+      assert.equal(
+        readFileSync(join(cwd, "items.json"), "utf8"),
+        JSON.stringify(items),
+      );
+      assert.ok(!existsSync(join(cwd, "out")));
+    }
+  const bad = await cli(["compose", EXAMPLE, "--items", "-"], { stdin: "[" });
+  assert.match(bad.err, /stdin: the collection isn't valid JSON/);
+});
+
+test("render draws stored designs into <id>-<layout>.svg, and never writes the items file or designs.json", async () => {
+  const items = gen.compose(SERIES).collection;
+  const cwd = seriesIn(items);
   const r = await cli(
     [
       "render",
-      LABEL,
+      EXAMPLE,
       "--items",
       "items.json",
       "--layouts",
-      "sleeve",
+      "poster,divider",
       "-o",
       "out",
     ],
     { cwd },
   );
   assert.equal(r.code, 0, r.err);
-  const g = createGenerator(label),
-    designs = g
-      .compose([{ id: "Heat Wave" }, { id: "Cold Snap" }])
-      .collection.map((item) => item.design);
+  assert.equal(r.err, "");
+  assert.match(r.out, /wrote 6 SVG files to out/);
+  assert.deepEqual(readdirSync(join(cwd, "out")).sort(), [
+    "first-divider.svg",
+    "first-poster.svg",
+    "second-divider.svg",
+    "second-poster.svg",
+    "third-divider.svg",
+    "third-poster.svg",
+  ]);
+  for (const item of items)
+    assert.equal(
+      readFileSync(join(cwd, "out", `${item.id}-poster.svg`), "utf8").trim(),
+      gen.draw(item, "poster").svg,
+    );
   assert.equal(
-    readFileSync(join(cwd, "out", "Heat-Wave-sleeve.svg"), "utf8").trim(),
-    g.draw({ id: "item", design: designs[0] }, "sleeve", {
-      size: [600, 600],
-      text: items[0].text,
-    }).svg,
-  );
-  assert.equal(
-    readFileSync(join(cwd, "out", "Cold-Snap-sleeve.svg"), "utf8").trim(),
-    g.draw({ id: "item", design: designs[1] }, "sleeve", { size: [600, 600] })
-      .svg,
-  );
-  // compose takes the same file, and leaves the drawing options out of the designs
-  const c = await cli(["compose", LABEL, "--items", "items.json"], { cwd });
-  assert.deepEqual(JSON.parse(c.out), designs);
-  writeFileSync(
-    join(cwd, "bad.json"),
-    JSON.stringify([
-      { seed: "x", txt: {} },
-      { seed: "y", text: { title: 3 } },
-    ]),
-  );
-  assert.match(
-    (await cli(["render", LABEL, "--items", "bad.json", "-o", "o"], { cwd }))
-      .err,
-    /item 1 has "txt"; an item has seed, pinned, text, content, params/,
-  );
-  writeFileSync(
-    join(cwd, "bad.json"),
-    JSON.stringify([{ seed: "y", text: { title: 3 } }]),
-  );
-  assert.match(
-    (await cli(["render", LABEL, "--items", "bad.json", "-o", "o"], { cwd }))
-      .err,
-    /item 1: "title" must be text/,
+    readFileSync(join(cwd, "items.json"), "utf8"),
+    formatCollection(items),
   );
 });
 
-test("gallery writes a page with every design in every sized layout", async () => {
+test("render and gallery draw a draft with the design it gets on this run, warn that it isn't stored, and leave the file as it was", async () => {
+  const stored = gen.compose([{ id: "kept" }]).collection[0];
+  const items = [stored, ...SERIES];
+  const composed = gen.compose(items).collection;
+  const cwd = seriesIn(items);
+  const r = await cli(
+    [
+      "render",
+      EXAMPLE,
+      "--items",
+      "items.json",
+      "--layouts",
+      "badge",
+      "-o",
+      "out",
+    ],
+    { cwd },
+  );
+  assert.equal(r.code, 0, r.err);
+  assert.match(
+    r.err,
+    /^moquette render: warning: 3 items have no design: "first", "second", "third"; .*aren't stored/,
+  );
+  for (const item of composed)
+    assert.equal(
+      readFileSync(join(cwd, "out", `${item.id}-badge.svg`), "utf8").trim(),
+      gen.draw(item, "badge").svg,
+    );
+  const g = await cli(
+    ["gallery", EXAMPLE, "--items", "items.json", "-o", "page.html"],
+    { cwd },
+  );
+  assert.equal(g.code, 0, g.err);
+  assert.match(g.err, /^moquette gallery: warning: 3 items have no design/);
+  assert.equal(
+    readFileSync(join(cwd, "items.json"), "utf8"),
+    formatCollection(items),
+  );
+});
+
+test("with --strict, render and gallery list every draft, exit 1 and write nothing", async () => {
+  const stored = gen.compose([{ id: "kept" }]).collection[0];
+  const cwd = seriesIn([SERIES[0], stored, SERIES[1]]);
+  for (const args of [
+    ["render", EXAMPLE, "--items", "items.json", "--strict", "-o", "out"],
+    ["gallery", EXAMPLE, "--items", "items.json", "--strict", "-o", "out"],
+    ["render", EXAMPLE, "a", "--strict", "-o", "out"],
+    ["gallery", EXAMPLE, "--count", "2", "--strict", "-o", "out"],
+  ]) {
+    const r = await cli(args, { cwd });
+    assert.equal(r.code, 1, args.join(" "));
+    assert.match(
+      r.err,
+      args.includes("items.json")
+        ? /--strict: 2 items have no design: "first", "second"/
+        : args[0] === "render"
+          ? /--strict: an item has no design: "a"/
+          : /--strict: 2 items have no design: "item-1", "item-2"/,
+    );
+    assert.ok(!existsSync(join(cwd, "out")));
+  }
+  // with every design stored, --strict draws as without it
+  const done = seriesIn(gen.compose(SERIES).collection);
+  const ok = await cli(
+    [
+      "render",
+      EXAMPLE,
+      "--items",
+      "items.json",
+      "--strict",
+      "--layouts",
+      "tile",
+      "-o",
+      "out",
+    ],
+    { cwd: done },
+  );
+  assert.equal(ok.code, 0, ok.err);
+  assert.equal(ok.err, "");
+});
+
+test("render and gallery draw each item in every layout it has a size for: its own sizes, else the config's", async () => {
+  // the look has sizes for poster and badge; the items add tile, or change poster's
+  const cwd = mkdtempSync(join(tmpdir(), "cc-"));
+  writeFileSync(
+    join(cwd, "look.json"),
+    JSON.stringify({
+      ...config,
+      sizes: { poster: [420, 594], badge: [240, 240] },
+    }),
+  );
+  const look = createGenerator({
+    ...config,
+    sizes: { poster: [420, 594], badge: [240, 240] },
+  });
+  const items = look.compose([
+    { id: "plain" },
+    { id: "big", sizes: { poster: [840, 1188], tile: [100, 100] } },
+  ]).collection;
+  writeFileSync(join(cwd, "items.json"), formatCollection(items));
+  const r = await cli(
+    ["render", "look.json", "--items", "items.json", "-o", "out"],
+    {
+      cwd,
+    },
+  );
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(readdirSync(join(cwd, "out")).sort(), [
+    "big-badge.svg",
+    "big-poster.svg",
+    "big-tile.svg",
+    "plain-badge.svg",
+    "plain-poster.svg",
+  ]);
+  assert.match(
+    readFileSync(join(cwd, "out", "big-poster.svg"), "utf8"),
+    /^<svg [^>]*viewBox="0 0 840 1188"/,
+  );
+  assert.match(
+    readFileSync(join(cwd, "out", "plain-poster.svg"), "utf8"),
+    /^<svg [^>]*viewBox="0 0 420 594"/,
+  );
+  const g = await cli(
+    ["gallery", "look.json", "--items", "items.json", "-o", "page.html"],
+    {
+      cwd,
+    },
+  );
+  assert.equal(g.code, 0, g.err);
+  const rows = readFileSync(join(cwd, "page.html"), "utf8")
+    .split("<section>")
+    .slice(1)
+    .map((row) => (row.match(/<svg /g) || []).length);
+  assert.deepEqual(rows, [2, 3]);
+  // a layout given with --layouts that has no size for an item is an error naming both, before anything is written
+  const missing = await cli(
+    [
+      "render",
+      "look.json",
+      "--items",
+      "items.json",
+      "--layouts",
+      "poster,tile",
+      "-o",
+      "o2",
+    ],
+    { cwd },
+  );
+  assert.equal(missing.code, 1);
+  assert.match(
+    missing.err,
+    /item "plain" has no size for layout "tile": add it to the item's sizes or the config's sizes/,
+  );
+  assert.ok(!existsSync(join(cwd, "o2")));
+  // an item with no size for any layout, and a size for a layout the config doesn't have
+  writeFileSync(
+    join(cwd, "bare.json"),
+    JSON.stringify({ ...config, sizes: {} }),
+  );
+  const none = await cli(["render", "bare.json", "a", "-o", "o3"], { cwd });
+  assert.match(none.err, /item "a" has no layouts to draw/);
+  writeFileSync(
+    join(cwd, "odd.json"),
+    formatCollection([{ id: "a", sizes: { nope: [1, 1] } }]),
+  );
+  const odd = await cli(["gallery", EXAMPLE, "--items", "odd.json"], { cwd });
+  assert.match(odd.err, /"nope" is not one of this config's layouts/);
+});
+
+test("draw draws a stored item, or a bare design, with values of one drawing laid over the item's", async () => {
+  const items = gen.compose([
+    { id: "post-1", text: { title: "Post" }, sizes: { tile: [50, 50] } },
+    { id: "draft" },
+  ]).collection;
+  delete items[1].design;
+  const cwd = seriesIn(items);
+  const draw = (args, stdin) => cli(["draw", EXAMPLE, ...args], { cwd, stdin });
+  const stored = await draw([
+    "--items",
+    "items.json",
+    "--item",
+    "post-1",
+    "--layout",
+    "poster",
+  ]);
+  assert.equal(stored.code, 0, stored.err);
+  assert.equal(stored.out.trim(), gen.draw(items[0], "poster").svg);
+  // the item's own size, then --size
+  assert.equal(
+    (
+      await draw([
+        "--items",
+        "items.json",
+        "--item",
+        "post-1",
+        "--layout",
+        "tile",
+      ])
+    ).out.trim(),
+    gen.draw(items[0], "tile").svg,
+  );
+  const over = await draw([
+    "--items",
+    "items.json",
+    "--item",
+    "post-1",
+    "--layout",
+    "tile",
+    "--size",
+    "100x100",
+    "--text",
+    "title=Other",
+    "--param",
+    "n=3",
+    "--content",
+    "primary=/photo.jpg",
+    "--id",
+    "x",
+    "-o",
+    "tile.svg",
+  ]);
+  assert.equal(over.code, 0, over.err);
+  assert.equal(
+    readFileSync(join(cwd, "tile.svg"), "utf8"),
+    gen.draw(items[0], "tile", {
+      size: [100, 100],
+      text: { title: "Other" },
+      params: { n: 3 },
+      content: { primary: "/photo.jpg" },
+      id: "x",
+    }).svg,
+  );
+  assert.match(
+    readFileSync(join(cwd, "tile.svg"), "utf8"),
+    /<image href="\/photo\.jpg"/,
+  );
+  // from stdin
+  assert.equal(
+    (
+      await draw(
+        ["--items", "-", "--item", "post-1", "--layout", "poster"],
+        formatCollection(items),
+      )
+    ).out.trim(),
+    gen.draw(items[0], "poster").svg,
+  );
+  // a bare design, inline, from a file or from stdin, drawn as an item
+  const { design } = items[0];
+  const expected = gen.draw({ id: "d", design }, "poster").svg;
+  writeFileSync(join(cwd, "design.json"), JSON.stringify(design));
+  writeFileSync(join(cwd, "list.json"), JSON.stringify([design]));
+  for (const [args, stdin] of [
+    [["--design", JSON.stringify(design)]],
+    [["--design", "design.json"]],
+    [["--design", "-"], JSON.stringify(design)],
+  ])
+    assert.equal(
+      (await draw([...args, "--layout", "poster"], stdin)).out.trim(),
+      expected,
+    );
+  // drawing never composes, and the file is unchanged
+  const draft = await draw([
+    "--items",
+    "items.json",
+    "--item",
+    "draft",
+    "--layout",
+    "poster",
+  ]);
+  assert.equal(draft.code, 1);
+  assert.match(
+    draft.err,
+    /item "draft" has no design; drawing doesn't compose/,
+  );
+  assert.equal(
+    readFileSync(join(cwd, "items.json"), "utf8"),
+    formatCollection(items),
+  );
+  const cases = [
+    [
+      ["--item", "nope", "--items", "items.json"],
+      /no item "nope" in items\.json/,
+    ],
+    [["--seed", "s"], /Unknown option '--seed'/],
+    [["--items", "items.json"], /give the item to draw with --item/],
+    [["--item", "post-1"], /give the items file that holds it with --items/],
+    [[], /give --items with --item, or --design/],
+    [
+      ["--design", "{}", "--items", "items.json", "--item", "post-1"],
+      /not both/,
+    ],
+    [["--design", "list.json"], /--design takes one design/],
+  ];
+  for (const [args, message] of cases) {
+    const r = await draw([...args, "--layout", "poster"]);
+    assert.equal(r.code, 1, args.join(" "));
+    assert.match(r.err, message);
+  }
+  const noSize = await cli(
+    [
+      "draw",
+      "bare.json",
+      "--design",
+      JSON.stringify(design),
+      "--layout",
+      "poster",
+    ],
+    {
+      cwd: (() => {
+        const d = mkdtempSync(join(tmpdir(), "cc-"));
+        writeFileSync(
+          join(d, "bare.json"),
+          JSON.stringify({ ...config, sizes: {} }),
+        );
+        return d;
+      })(),
+    },
+  );
+  assert.match(
+    noSize.err,
+    /the design has no size for layout "poster": pass --size WxH, or add it to the config's sizes/,
+  );
+});
+
+test("gallery without items draws --count generated items in every sized layout", async () => {
   const g = await cli(["gallery", EXAMPLE, "--count", "3", "-o", "page.html"]);
+  assert.equal(g.code, 0, g.err);
   const html = readFileSync(join(g.cwd, "page.html"), "utf8");
   assert.equal((html.match(/<section>/g) || []).length, 3);
   assert.equal(
     (html.match(/<svg /g) || []).length,
     3 * Object.keys(config.sizes).length,
+  );
+  const [first] = gen.compose([{ id: "item-1" }]).collection;
+  assert.ok(
+    html.includes(
+      gen
+        .draw(first, "poster", { id: "r0-0-poster" })
+        .svg.replace(/ width="\d+" height="\d+"/, ""),
+    ),
   );
   // layout names that aren't valid SVG ids
   const cwd = mkdtempSync(join(tmpdir(), "cc-"));
@@ -304,6 +594,55 @@ test("gallery writes a page with every design in every sized layout", async () =
   assert.equal(new Set(ids).size, ids.length);
 });
 
+test("items carry the text they are drawn with, in render", async () => {
+  const LABEL = fileURLToPath(
+    new URL("../examples/records.json", import.meta.url),
+  );
+  const label = JSON.parse(readFileSync(LABEL, "utf8"));
+  label.fonts.anton = loadFont(
+    readFileSync(
+      fileURLToPath(
+        new URL("../examples/fonts/Anton-Regular.ttf", import.meta.url),
+      ),
+    ),
+  );
+  const g = createGenerator(label);
+  const items = g.compose([
+    {
+      id: "Heat Wave",
+      text: { title: "Heat Wave", artist: "The Sundown Players" },
+    },
+    { id: "Cold Snap" },
+  ]).collection;
+  const cwd = seriesIn(items);
+  const r = await cli(
+    [
+      "render",
+      LABEL,
+      "--items",
+      "items.json",
+      "--layouts",
+      "sleeve",
+      "-o",
+      "out",
+    ],
+    { cwd },
+  );
+  assert.equal(r.code, 0, r.err);
+  assert.equal(
+    readFileSync(join(cwd, "out", "Heat-Wave-sleeve.svg"), "utf8").trim(),
+    g.draw(items[0], "sleeve").svg,
+  );
+  assert.match(
+    readFileSync(join(cwd, "out", "Heat-Wave-sleeve.svg"), "utf8"),
+    /<path/,
+  );
+  assert.equal(
+    readFileSync(join(cwd, "out", "Cold-Snap-sleeve.svg"), "utf8").trim(),
+    g.draw(items[1], "sleeve").svg,
+  );
+});
+
 test("a JS config gives the same output as its JSON", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cc-"));
   writeFileSync(
@@ -311,24 +650,59 @@ test("a JS config gives the same output as its JSON", async () => {
     `export default ${JSON.stringify(config)};\n`,
   );
   const fromJs = await cli(
-    ["draw", "gen.mjs", "--seed", "s", "--layout", "badge"],
+    [
+      "draw",
+      "gen.mjs",
+      "--design",
+      JSON.stringify(S.design),
+      "--layout",
+      "badge",
+    ],
     { cwd: dir },
   );
   assert.equal(
     fromJs.out,
-    (await cli(["draw", EXAMPLE, "--seed", "s", "--layout", "badge"])).out,
+    (
+      await cli([
+        "draw",
+        EXAMPLE,
+        "--design",
+        JSON.stringify(S.design),
+        "--layout",
+        "badge",
+      ])
+    ).out,
   );
 });
 
 test("mistakes give a readable message and exit code 1", async () => {
   const cases = [
     [
-      ["draw", EXAMPLE, "--seed", "s", "--layout", "nope"],
+      [
+        "draw",
+        EXAMPLE,
+        "--design",
+        JSON.stringify(S.design),
+        "--layout",
+        "nope",
+      ],
       /"nope" is not one of this config's layouts/,
     ],
-    [["draw", EXAMPLE, "--layout", "poster"], /give either --design or --seed/],
     [
-      ["draw", EXAMPLE, "--seed", "s", "--layout", "poster", "--size", "big"],
+      ["draw", EXAMPLE, "--layout", "poster"],
+      /give --items with --item, or --design/,
+    ],
+    [
+      [
+        "draw",
+        EXAMPLE,
+        "--design",
+        JSON.stringify(S.design),
+        "--layout",
+        "poster",
+        "--size",
+        "big",
+      ],
       /--size must look like 300x420/,
     ],
     [
@@ -336,7 +710,7 @@ test("mistakes give a readable message and exit code 1", async () => {
       /"teel" is not a colour/,
     ],
     [["compose", "missing.json", "a"], /no config at missing.json/],
-    [["compose", EXAMPLE], /give some seeds, or --items/],
+    [["compose", EXAMPLE], /give some ids, or --items/],
     [["draw", EXAMPLE, "--bogus"], /Unknown option '--bogus'/],
     [["frobnicate"], /"frobnicate" is not a command/],
   ];
@@ -384,7 +758,15 @@ test("the moquette executable runs", {
   // run through node, as npm's shim does on Windows, where a file's #! line isn't honoured
   const ok = spawnSync(
     process.execPath,
-    [bin, "draw", EXAMPLE, "--seed", "s", "--layout", "favicon"],
+    [
+      bin,
+      "draw",
+      EXAMPLE,
+      "--design",
+      JSON.stringify(S.design),
+      "--layout",
+      "favicon",
+    ],
     { encoding: "utf8" },
   );
   assert.equal(ok.status, 0, ok.stderr);
@@ -401,8 +783,8 @@ test("the moquette executable stops quietly when its output pipe is closed", {
   skip: !!(globalThis.Bun || globalThis.Deno),
 }, async () => {
   const bin = fileURLToPath(new URL("../bin/moquette.js", import.meta.url));
-  const seeds = Array.from({ length: 3000 }, (_, i) => `s${i}`);
-  const child = spawn(process.execPath, [bin, "compose", EXAMPLE, ...seeds], {
+  const ids = Array.from({ length: 3000 }, (_, i) => `s${i}`);
+  const child = spawn(process.execPath, [bin, "compose", EXAMPLE, ...ids], {
     stdio: ["ignore", "pipe", "pipe"],
   });
   let err = "";
@@ -440,7 +822,10 @@ test("render checks every layout and file name before writing, and reports what 
     "out",
   ]);
   assert.equal(clash.code, 1);
-  assert.match(clash.err, /would both be written to a-b-poster\.svg/);
+  assert.match(
+    clash.err,
+    /items "a\/b" and "a b" would both be written to a-b-poster\.svg/,
+  );
   const ok = await cli([
     "render",
     EXAMPLE,
@@ -469,9 +854,9 @@ test("render checks every layout and file name before writing, and reports what 
   assert.ok(existsSync(join(accented.cwd, "out", "carte--t-poster.svg")));
 });
 
-test("seeds and --items together are refused; help works per command; missing folders are reported plainly", async () => {
+test("ids and --items together are refused; help works per command; missing folders are reported plainly", async () => {
   const both = await cli(["compose", EXAMPLE, "a", "--items", "-"], {
-    stdin: '["b"]',
+    stdin: '[{"id": "b"}]',
   });
   assert.match(both.err, /not both/);
   const help = await cli(["help", "draw"]);
@@ -480,8 +865,8 @@ test("seeds and --items together are refused; help works per command; missing fo
   const nowhere = await cli([
     "draw",
     EXAMPLE,
-    "--seed",
-    "a",
+    "--design",
+    JSON.stringify(S.design),
     "--layout",
     "badge",
     "-o",
@@ -505,9 +890,16 @@ test("a .cjs config is loaded as a module", async () => {
   assert.deepEqual(JSON.parse(r.out), gen.vocabulary);
 });
 
-test("items are numbered from 1 in messages, from the CLI and from the library alike", async () => {
+test("an item is named in messages by its id, or by its place from 0, as the library names it", async () => {
   const r = await cli(["compose", EXAMPLE, "--items", "-"], {
-    stdin: JSON.stringify(["a", { seed: "b", pinned: [] }]),
+    stdin: JSON.stringify([{ id: "a" }, { text: {} }]),
   });
-  assert.match(r.err, /item 2: pinned must be an object/);
+  assert.match(r.err, /stdin: the item at place 1 has no id/);
+  const d = await cli(["compose", EXAMPLE, "--items", "-"], {
+    stdin: JSON.stringify([{ id: "a", design: { base: "teel" } }]),
+  });
+  assert.match(
+    d.err,
+    /item "a": its design doesn't fit this generator: "teel" is not a colour/,
+  );
 });

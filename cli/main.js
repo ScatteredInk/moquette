@@ -1,5 +1,6 @@
 // The command line. Each command reads a generator config (JSON, or a JS module whose default export is the config),
-// builds the generator, and composes or draws. Errors are the library's own messages.
+// builds the generator, and composes or draws. The items file (--items) is the series, a collection: only compose writes
+// it, storing the designs of the items that had none. Errors are the library's own messages.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve as resolvePath, extname, join, dirname } from "node:path";
@@ -15,8 +16,10 @@ import {
   cutout,
   panels,
   border,
+  checkCollection,
+  parseCollection,
+  formatCollection,
 } from "../src/index.js";
-import { composeSeeds } from "../src/generator.js";
 import { compact } from "./json.js";
 import { galleryPage } from "./gallery.js";
 
@@ -28,13 +31,16 @@ Usage: moquette <command> [options]
 Commands:
   init [file]                 write a starter generator config to edit (default moquette.json)
   vocabulary <config>         list the generator's colours, patterns, motifs, windows, layouts, fonts and slots
-  compose <config> [seed…]    compose designs for items and print them as JSON
-  draw <config>               draw one design into one layout as SVG
-  render <config>             draw every item into every layout, as files in a folder
-  gallery <config>            write an HTML page of designs across all the layouts
+  compose <config> [id…]      give every item without a design one, and store it in the items file
+  draw <config>               draw one item, or one design, into one layout as SVG
+  render <config>             draw every item into every layout it has a size for, as files in a folder
+  gallery <config>            write an HTML page of the items in every layout they have a size for
 
 A config is a JSON file (or a JS module, .js, .mjs or .cjs, exporting one) with palette, patterns, motifs, windows, layouts,
 and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" } (or { path, variation: { wght: 700 } } for a variable font).
+
+An items file (--items) is the series: a JSON array of items { id, text, content, params, sizes, data, design }, in the
+series' order. compose stores each item's design in it; the other commands only read it.
 
 Run moquette <command> --help for a command's options.`,
   init: `Usage: moquette init [file] [--force]
@@ -45,34 +51,44 @@ Writes a starter generator config: a palette, some patterns and motifs, and layo
 
 Lists what the generator can use: colours, patterns, motifs, windows, layouts, fonts and slots.
   --json    print as JSON`,
-  compose: `Usage: moquette compose <config> [seed…] [--items file.json | --items -]
+  compose: `Usage: moquette compose <config> (--items <file|-> | id…)
 
-Composes designs, oldest first, and prints them as a JSON array. Items are seeds given as arguments, or a JSON file
-(or stdin with -) holding an array of seeds or of { "seed": …, "pinned": { … } }.`,
-  draw: `Usage: moquette draw <config> --layout <name> (--design <file|json|-> | --seed <seed>) [options]
+Gives every item without a design one, composed after the items before it, in the series' order. Stored designs and every
+other field are unchanged. With --items <file>, writes the collection back to the file, one item per line, design last.
+With --items - (stdin) or ids as arguments, prints the collection instead.
+  --items <file|->   the series: a JSON array of items { id, text, content, params, sizes, data, design }`,
+  draw: `Usage: moquette draw <config> --layout <name> (--items <file|-> --item <id> | --design <file|json|->) [options]
 
-Draws one design into one layout and prints the SVG (or writes it with -o).
-  --layout <name>        the layout to draw
-  --design <file|json|->   a design, as a file, inline JSON, or - for stdin
-  --seed <seed>          compose a design from this seed alone (it can differ from the same seed's design within a
-                         sequence, which also depends on the items before it)
-  --size <WxH>           the surface size (default: the config's sizes for the layout)
-  --content <slot=url>   put an image in a cutout's pattern slot; repeatable
-  --param <name=value>   a value for param() in the layout; repeatable
-  --text <field=text>    text for the layout's text nodes; repeatable
-  --id <prefix>          id prefix, to keep two copies on one page apart
-  -o, --out <file>       write to a file instead of stdout`,
-  render: `Usage: moquette render <config> (--items <file|-> | seed…) -o <folder> [--layouts a,b]
+Draws one item, with its stored design, into one layout and prints the SVG (or writes it with -o). Drawing doesn't
+compose: an item without a design is an error. --text, --content, --param and --size are laid over the item's own
+values for this drawing.
+  --layout <name>          the layout to draw
+  --items <file|->         the series that holds the item
+  --item <id>              the item to draw
+  --design <file|json|->   draw a design instead, as a file, inline JSON, or - for stdin
+  --size <WxH>             the size (default: the item's sizes, else the config's sizes, for the layout)
+  --content <slot=url>     put an image in a cutout's pattern slot; repeatable
+  --param <name=value>     a value for param() in the layout; repeatable
+  --text <field=text>      text for the layout's text nodes; repeatable
+  --id <prefix>            id prefix, to keep two copies on one page apart
+  -o, --out <file>         write to a file instead of stdout`,
+  render: `Usage: moquette render <config> (--items <file|-> | id…) -o <folder> [--layouts a,b] [--strict]
 
-Composes the items, then writes <seed>-<layout>.svg for every item and layout, plus designs.json.
-  --items <file|->     items as in compose; each may also carry text, content and params to draw it with
-  --layouts <a,b>      only these layouts (default: all with a size)
+Writes <id>-<layout>.svg for every item and every layout it has a size for (from its sizes, else the config's), drawn
+with its text, content and params. Doesn't write the items file: an item without a design is drawn with the design
+compose gives it on this run, with a warning that it isn't stored.
+  --items <file|->     the series, as in compose
+  --layouts <a,b>      only these layouts (default: every layout the item has a size for)
+  --strict             refuse items without a design: list them and write nothing
   -o, --out <folder>   where to write`,
-  gallery: `Usage: moquette gallery <config> [--items <file|-> | seed…] [--count n] [-o page.html]
+  gallery: `Usage: moquette gallery <config> [--items <file|-> | id…] [--count n] [--strict] [-o page.html]
 
-Writes an HTML page with every design drawn into every layout that has a size, one row per design.
-  --items <file|->   items as in compose, with text, content and params if given (default: n generated seeds)
-  --count <n>        how many designs when no items are given (default 6)
+Writes an HTML page with every item drawn into every layout it has a size for, one row per item. Doesn't write the
+items file: an item without a design is drawn with the design compose gives it on this run, with a warning that it
+isn't stored.
+  --items <file|->   the series, as in compose (default: n items, item-1, item-2, …)
+  --count <n>        how many items when none are given (default 6)
+  --strict           refuse items without a design: list them and write nothing
   -o, --out <file>   write to a file instead of stdout`,
 };
 
@@ -180,77 +196,83 @@ async function loadConfig(file, io) {
   return config;
 }
 
+/** the series: from --items (a file, or - for stdin), else items named by the ids given as arguments */
 async function loadItems(values, positionals, io) {
-  let items;
   if (values.items) {
-    items = parseJSON(
-      await readText(values.items, io),
-      values.items === "-" ? "stdin" : values.items,
-    );
-    if (!Array.isArray(items))
-      throw new UsageError("items must be a JSON array");
     if (positionals.length)
-      throw new UsageError("give seeds as arguments or --items, not both");
-  } else items = positionals;
-  return items.map((it, i) => {
-    if (typeof it === "string" || typeof it === "number")
-      return { seed: String(it) };
-    if (!it || typeof it !== "object" || it.seed === undefined)
-      throw new UsageError(`item ${i + 1} needs a seed`);
-    // besides seed and pinned (for compose), an item may carry what it is drawn with: text, content and params
-    for (const k of Object.keys(it))
-      if (!ITEM_KEYS.includes(k))
-        throw new UsageError(
-          `item ${i + 1} has "${k}"; an item has ${ITEM_KEYS.join(", ")}`,
-        );
-    for (const k of ["text", "content", "params"]) {
-      if (
-        it[k] !== undefined &&
-        (!it[k] || typeof it[k] !== "object" || Array.isArray(it[k]))
-      )
-        throw new UsageError(
-          `item ${i + 1}: ${k} must be an object of name: value`,
-        );
+      throw new UsageError("give ids as arguments or --items, not both");
+    const text = await readText(values.items, io);
+    try {
+      return parseCollection(text);
+    } catch (e) {
+      throw new Error(
+        `${values.items === "-" ? "stdin" : values.items}: ${e.message}`,
+      );
     }
-    for (const [k, v] of Object.entries({ ...it.text, ...it.content }))
-      if (typeof v !== "string")
-        throw new UsageError(`item ${i + 1}: "${k}" must be text`);
-    return it;
-  });
+  }
+  return checkCollection(positionals.map((id) => ({ id })));
 }
-const ITEM_KEYS = ["seed", "pinned", "text", "content", "params"];
-/** designs for the items, from their seeds and pinned fields */
-const designsFor = (gen, items) =>
-  composeSeeds(
-    gen,
-    items.map(({ seed, pinned }) =>
-      pinned === undefined ? { seed } : { seed, pinned },
-    ),
-  );
-/** the draw options an item carries */
-const drawOptions = (item) => ({
-  text: item.text,
-  content: item.content,
-  params: item.params,
-});
+const quoted = (ids) => ids.map((id) => JSON.stringify(id)).join(", ");
+const haveNoDesign = (ids) =>
+  `${ids.length === 1 ? "an item has" : `${ids.length} items have`} no design: ${quoted(ids)}`;
+/**
+ * The series with a design for every item, for drawing. Nothing is stored: an item without a design gets the design
+ * compose gives it on this run, with a warning; with --strict, such an item is an error.
+ */
+function forDrawing(gen, collection, values, command, io) {
+  const drafts = collection
+    .filter((item) => item.design == null)
+    .map((item) => item.id);
+  if (drafts.length && values.strict)
+    throw new Error(
+      `--strict: ${haveNoDesign(drafts)}; store designs with moquette compose --items <file>`,
+    );
+  const composed = gen.compose(collection).collection;
+  if (drafts.length)
+    io.stderr.write(
+      `moquette ${command}: warning: ${haveNoDesign(drafts)}; they are drawn with the designs compose gives them on this run, which aren't stored (moquette compose --items <file> stores them)\n`,
+    );
+  return composed;
+}
 
-const sizeOf = (config, layout, given) => {
-  if (!config.layouts || !(layout in config.layouts))
+const checkLayout = (config, layout) => {
+  if (!config.layouts || !Object.hasOwn(config.layouts, layout))
     throw new UsageError(
       `"${layout}" is not one of this config's layouts: ${Object.keys(config.layouts || {}).join(", ")}`,
     );
-  if (given) {
-    const m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(given);
-    if (!m)
-      throw new UsageError(`--size must look like 300x420, not "${given}"`);
-    return [Number(m[1]), Number(m[2])];
-  }
-  const s = config.sizes?.[layout];
-  if (!s)
+  return layout;
+};
+/** the layouts an item has a size for: the config's sizes, then the item's own; the size itself is draw's to resolve */
+const layoutsOf = (config, item) => {
+  const names = [
+    ...new Set([
+      ...Object.keys(config.sizes || {}),
+      ...Object.keys(item.sizes || {}),
+    ]),
+  ];
+  for (const name of names) checkLayout(config, name);
+  if (!names.length)
     throw new UsageError(
-      `no size for layout "${layout}": pass --size WxH or add it to the config's sizes`,
+      `item ${JSON.stringify(item.id)} has no layouts to draw: give it sizes, or give the config sizes`,
     );
-  return s;
+  return names;
+};
+/** the library's draw; a missing size is reported with the CLI's ways to give one */
+function drawItem(gen, item, layout, opts, hint, name) {
+  try {
+    return gen.draw(item, layout, opts);
+  } catch (e) {
+    const m = /^(.*) has no size for layout "/.exec(e.message);
+    if (!m) throw e;
+    throw new UsageError(
+      `${name ?? m[1]} has no size for layout ${JSON.stringify(layout)}: ${hint}`,
+    );
+  }
+}
+const parseSize = (given) => {
+  const m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(given);
+  if (!m) throw new UsageError(`--size must look like 300x420, not "${given}"`);
+  return [Number(m[1]), Number(m[2])];
 };
 // name=value pairs; with `typed`, numbers and true/false become numbers and booleans (for --param), otherwise values stay text
 const pairs = (list = [], what, typed = false) =>
@@ -344,11 +366,20 @@ const COMMANDS = {
       allowPositionals: true,
       options: { items: { type: "string" } },
     });
-    const [file, ...seeds] = positionals;
+    const [file, ...ids] = positionals;
     const gen = createGenerator(await loadConfig(file, io));
-    const items = await loadItems(values, seeds, io);
-    if (!items.length) throw new UsageError("give some seeds, or --items");
-    write(io, null, compact(designsFor(gen, items)));
+    const items = await loadItems(values, ids, io);
+    if (!items.length) throw new UsageError("give some ids, or --items");
+    const { collection, added } = gen.compose(items);
+    // a file is the series: its drafts get designs, written back; from stdin or arguments, the collection is printed
+    if (!values.items || values.items === "-")
+      return write(io, null, formatCollection(collection));
+    if (added.length) writeTo(io, values.items, formatCollection(collection));
+    io.stdout.write(
+      added.length
+        ? `composed ${quoted(added)} in ${values.items}\n`
+        : `every item in ${values.items} has a design; nothing to write\n`,
+    );
   },
   async draw(args, io) {
     const { values, positionals } = parseArgs({
@@ -356,8 +387,9 @@ const COMMANDS = {
       allowPositionals: true,
       options: {
         layout: { type: "string" },
+        items: { type: "string" },
+        item: { type: "string" },
         design: { type: "string" },
-        seed: { type: "string" },
         size: { type: "string" },
         content: { type: "string", multiple: true },
         param: { type: "string", multiple: true },
@@ -369,29 +401,54 @@ const COMMANDS = {
     const config = await loadConfig(positionals[0], io),
       gen = createGenerator(config);
     if (!values.layout) throw new UsageError("give --layout");
-    if (!values.design === !values.seed)
-      throw new UsageError("give either --design or --seed");
-    let design;
-    if (values.seed) [design] = designsFor(gen, [{ seed: values.seed }]);
-    else {
+    checkLayout(config, values.layout);
+    if (values.design && (values.items || values.item))
+      throw new UsageError("give --items with --item, or --design, not both");
+    if (!values.design && !(values.items && values.item))
+      throw new UsageError(
+        values.items
+          ? "give the item to draw with --item"
+          : values.item
+            ? "give the items file that holds it with --items"
+            : "give --items with --item, or --design",
+      );
+    let item;
+    if (values.design) {
       const src = values.design.trim().startsWith("{")
         ? values.design
         : await readText(values.design, io);
-      design = parseJSON(src, "the design");
+      const design = parseJSON(src, "the design");
       if (Array.isArray(design))
+        throw new UsageError("--design takes one design, not a list");
+      item = { id: "cli", design };
+    } else {
+      const items = await loadItems(values, [], io);
+      item = items.find((it) => it.id === values.item);
+      if (!item)
         throw new UsageError(
-          "--design takes one design; compose prints an array, so pick one",
+          `no item ${JSON.stringify(values.item)} in ${values.items === "-" ? "stdin" : values.items}`,
+        );
+      if (item.design == null)
+        throw new UsageError(
+          `item ${JSON.stringify(item.id)} has no design; drawing doesn't compose: store one with moquette compose --items <file>`,
         );
     }
-    const [w, h] = sizeOf(config, values.layout, values.size);
-    const text = pairs(values.text, "--text");
-    const { svg } = gen.draw({ id: "cli", design }, values.layout, {
-      size: [w, h],
-      id: values.id,
-      content: pairs(values.content, "--content"),
-      params: pairs(values.param, "--param", true),
-      text,
-    });
+    const given = (list, what, typed) =>
+      list ? pairs(list, what, typed) : undefined;
+    const { svg } = drawItem(
+      gen,
+      item,
+      values.layout,
+      {
+        size: values.size ? parseSize(values.size) : undefined,
+        id: values.id,
+        content: given(values.content, "--content"),
+        params: given(values.param, "--param", true),
+        text: given(values.text, "--text"),
+      },
+      `pass --size WxH, or add it to ${values.design ? "" : "the item's sizes or "}the config's sizes`,
+      values.design ? "the design" : undefined,
+    );
     write(io, values.out, svg);
   },
   async render(args, io) {
@@ -401,51 +458,44 @@ const COMMANDS = {
       options: {
         items: { type: "string" },
         layouts: { type: "string" },
+        strict: { type: "boolean" },
         out: { type: "string", short: "o" },
       },
     });
-    const [file, ...seeds] = positionals;
+    const [file, ...ids] = positionals;
     const config = await loadConfig(file, io),
       gen = createGenerator(config);
     if (!values.out) throw new UsageError("give a folder with -o");
-    const items = await loadItems(values, seeds, io);
-    if (!items.length) throw new UsageError("give some seeds, or --items");
+    const items = await loadItems(values, ids, io);
+    if (!items.length) throw new UsageError("give some ids, or --items");
     const names = values.layouts
-      ? values.layouts.split(",").map((s) => s.trim())
-      : Object.keys(config.sizes || {});
-    if (!names.length)
-      throw new UsageError(
-        "no layouts to draw: give --layouts, or sizes in the config",
-      );
-    // every layout and file name is checked before anything is written
-    const sizes = Object.fromEntries(
-      names.map((name) => [name, sizeOf(config, name)]),
-    );
+      ?.split(",")
+      .map((s) => checkLayout(config, s.trim()));
+    // every layout, size and file name is checked, and every file drawn, before anything is written
+    for (const item of items) if (!names) layoutsOf(config, item);
     const files = new Map();
-    items.forEach((item, i) => {
-      names.forEach((name) => {
-        const f = `${fileSafe(item.seed)}-${fileSafe(name)}.svg`;
+    for (const item of forDrawing(gen, items, values, "render", io))
+      for (const name of names || layoutsOf(config, item)) {
+        const f = `${fileSafe(item.id)}-${fileSafe(name)}.svg`;
         if (files.has(f))
           throw new UsageError(
-            `seeds "${files.get(f).seed}" and "${item.seed}" would both be written to ${f}; make them differ in letters or digits`,
+            `items ${JSON.stringify(files.get(f).id)} and ${JSON.stringify(item.id)} would both be written to ${f}; make their ids differ in letters or digits`,
           );
-        files.set(f, { seed: item.seed, i, name });
-      });
-    });
-    const designs = designsFor(gen, items),
-      dir = resolvePath(io.cwd, values.out);
+        files.set(f, {
+          id: item.id,
+          svg: drawItem(
+            gen,
+            item,
+            name,
+            {},
+            "add it to the item's sizes or the config's sizes",
+          ).svg,
+        });
+      }
+    const dir = resolvePath(io.cwd, values.out);
     mkdirSync(dir, { recursive: true });
-    let n = 0;
-    for (const [f, { i, name }] of files) {
-      const [w, h] = sizes[name];
-      writeFileSync(
-        join(dir, f),
-        `${gen.draw({ id: "cli", design: designs[i] }, name, { ...drawOptions(items[i]), size: [w, h] }).svg}\n`,
-      );
-      n++;
-    }
-    writeFileSync(join(dir, "designs.json"), `${compact(designs)}\n`);
-    io.stdout.write(`wrote ${n} SVG files and designs.json to ${values.out}\n`);
+    for (const [f, { svg }] of files) writeFileSync(join(dir, f), `${svg}\n`);
+    io.stdout.write(`wrote ${files.size} SVG files to ${values.out}\n`);
   },
   async gallery(args, io) {
     const { values, positionals } = parseArgs({
@@ -454,36 +504,28 @@ const COMMANDS = {
       options: {
         items: { type: "string" },
         count: { type: "string" },
+        strict: { type: "boolean" },
         out: { type: "string", short: "o" },
       },
     });
-    const [file, ...seeds] = positionals;
+    const [file, ...ids] = positionals;
     const config = await loadConfig(file, io),
       gen = createGenerator(config);
-    if (!config.sizes || !Object.keys(config.sizes).length)
-      throw new UsageError(
-        "a gallery needs sizes: { layout: [width, height] } in the config",
-      );
-    let items = await loadItems(values, seeds, io);
+    let items = await loadItems(values, ids, io);
     if (!items.length) {
       const count = values.count ? Number(values.count) : 6;
       if (!(Number.isInteger(count) && count > 0))
         throw new UsageError("--count must be a whole number above 0");
       items = Array.from({ length: count }, (_, i) => ({
-        seed: `item-${i + 1}`,
+        id: `item-${i + 1}`,
       }));
     }
-    write(
-      io,
-      values.out,
-      galleryPage(
-        gen,
-        designsFor(gen, items),
-        config.sizes,
-        file,
-        items.map(drawOptions),
-      ),
-    );
+    for (const item of items) layoutsOf(config, item);
+    const rows = forDrawing(gen, items, values, "gallery", io).map((item) => ({
+      item,
+      layouts: layoutsOf(config, item),
+    }));
+    write(io, values.out, galleryPage(gen, rows, file));
   },
 };
 

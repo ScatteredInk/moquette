@@ -60,12 +60,12 @@ A design is plain data, so it can be saved with its item, for example in a post'
 
 ```sh
 npx moquette init                                      # writes a starter moquette.json
-npx moquette compose moquette.json first-post second-post > designs.json
+npx moquette compose moquette.json --items posts.json  # stores a design for each new item in posts.json
 npx moquette render moquette.json --items posts.json -o covers/
 npx moquette gallery moquette.json -o gallery.html
 ```
 
-A config is the object passed to `createGenerator`, as JSON. It may also give `sizes` for each layout, and `fonts` as file paths relative to the config. Items given to `render` can carry their own `text`, `content` and `params`. `moquette <command> --help` lists each command's options; see [CLI](https://scatteredink.github.io/moquette/guide/cli).
+A config is the object passed to `createGenerator`, as JSON. It may also give `sizes` for each layout, and `fonts` as file paths relative to the config. The items file is the series, a collection: `compose` stores each item's design in it, and `render` draws each item with its own `text`, `content`, `params` and `sizes`. `moquette <command> --help` lists each command's options; see [CLI](https://scatteredink.github.io/moquette/guide/cli).
 
 ## Examples
 

@@ -1,30 +1,26 @@
-// A preview page: every design drawn into every layout, one row per design, with no labels.
+// A preview page: every item drawn into every layout it has a size for, one row per item, with no labels.
 
 const fitWidth = ([w, h]) =>
   Math.round(Math.max(32, Math.min(560, (180 * w) / h)));
 
-/** @returns {string} a complete HTML page */
-/** options: each design's draw options (text, content, params), in order */
-export function galleryPage(
-  gen,
-  designs,
-  sizes,
-  title = "Designs",
-  options = [],
-) {
-  const rows = designs
-    .map((design, i) => {
-      const cells = Object.entries(sizes)
-        .map(([name, [w, h]], j) => {
+/**
+ * rows: { item, layouts }, each item with its design, and the layouts to draw it into; draw takes each size from the
+ * item's sizes, else the look's
+ * @returns {string} a complete HTML page
+ */
+export function galleryPage(gen, rows, title = "Designs") {
+  const sections = rows
+    .map(({ item, layouts }, i) => {
+      const cells = layouts
+        .map((name, j) => {
           // a layout's name may hold characters an SVG id can't; the layout's index keeps ids apart once they are replaced
-          const svg = gen
-            .draw({ id: "gallery", design }, name, {
-              ...options[i],
-              size: [w, h],
-              id: `r${i}-${j}-${String(name).replace(/[^\w.-]/g, "_")}`,
-            })
-            .svg.replace(/ width="\d+(\.\d+)?" height="\d+(\.\d+)?"/, "");
-          return `<figure style="width:${fitWidth([w, h])}px">${svg}</figure>`;
+          const svg = gen.draw(item, name, {
+            id: `r${i}-${j}-${String(name).replace(/[^\w.-]/g, "_")}`,
+          }).svg;
+          const [, w, h] = / width="(\d+(?:\.\d+)?)" height="(\d+(?:\.\d+)?)"/
+            .exec(svg)
+            .map(Number);
+          return `<figure style="width:${fitWidth([w, h])}px">${svg.replace(/ width="\d+(\.\d+)?" height="\d+(\.\d+)?"/, "")}</figure>`;
         })
         .join("");
       return `<section>${cells}</section>`;
@@ -45,7 +41,7 @@ figure { margin: 0; max-width: 100%; }
 figure svg { display: block; width: 100%; height: auto; outline: 2px solid var(--rule); }
 </style>
 <main>
-${rows}
+${sections}
 </main>
 </html>
 `;
