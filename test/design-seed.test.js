@@ -18,6 +18,29 @@ const renamed = (design) =>
 const DRAWN = JSON.parse(
   readFileSync(new URL("fixtures/draw-0.1.1.json", import.meta.url), "utf8"),
 );
+// drawings that differ from 0.1.1's on purpose, each for a fix listed in CHANGELOG.md: name/layout → the issue and the line
+const SHIPPO =
+  "#5, CHANGELOG: the built-in `lens` shape and `shippo` pattern use √2 exactly";
+const CHANGED = {
+  "indigo/poster": SHIPPO,
+  "indigo/card-back": SHIPPO,
+  "indigo/badge": SHIPPO,
+  "indigo/banner": SHIPPO,
+  "indigo/tile": SHIPPO,
+};
+// every drawing matches 0.1.1's, apart from those listed in CHANGED, which must differ
+const assertDrawn = (drawn) => {
+  assert.deepEqual(Object.keys(drawn).sort(), Object.keys(DRAWN).sort());
+  for (const [key, hash] of Object.entries(drawn)) {
+    if (key in CHANGED)
+      assert.notEqual(
+        hash,
+        DRAWN[key],
+        `${key} should differ (${CHANGED[key]})`,
+      );
+    else assert.equal(hash, DRAWN[key], `${key} differs from 0.1.1's drawing`);
+  }
+};
 const load = (name) => {
   const config = JSON.parse(
     readFileSync(new URL(`../examples/${name}.json`, import.meta.url), "utf8"),
@@ -35,7 +58,7 @@ const load = (name) => {
   return config;
 };
 
-test("designs saved by 0.1.1, with variant, pass check unchanged and draw the SVG 0.1.1 drew", () => {
+test("designs saved by 0.1.1, with variant, pass check unchanged and draw the SVG 0.1.1 drew, apart from listed fixes", () => {
   for (const [name, { designs }] of Object.entries(FIXTURE)) {
     const gen = createGenerator(load(name));
     for (const d of designs) {
@@ -44,11 +67,11 @@ test("designs saved by 0.1.1, with variant, pass check unchanged and draw the SV
       assert.deepEqual(d, before);
     }
   }
-  assert.deepEqual(drawFixture({ createGenerator, loadFont }), DRAWN);
+  assertDrawn(drawFixture({ createGenerator, loadFont }));
 });
 
 test("the same designs with variant renamed to seed draw the same SVG", () => {
-  assert.deepEqual(drawFixture({ createGenerator, loadFont }, renamed), DRAWN);
+  assertDrawn(drawFixture({ createGenerator, loadFont }, renamed));
 });
 
 test("a design with both seed and variant is refused, naming both", () => {
