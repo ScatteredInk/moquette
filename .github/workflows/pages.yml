@@ -1,9 +1,11 @@
 name: docs
 
-# builds the documentation site and publishes it to GitHub Pages whenever main changes
+# builds the documentation site and publishes it to GitHub Pages: the latest release (the newest v* tag) at the root, and
+# main under next/, marked as unreleased. Both are built every time, because Pages publishes one site per deployment.
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -20,15 +22,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm run docs:build
+      - name: Build main under next/
+        run: |
+          npm ci
+          DOCS_BASE=/moquette/next/ VITE_DOCS_RELEASED=/moquette/ npm run docs:build
+          mkdir -p site
+          mv docs/.vitepress/dist site/next
+      - name: Build the latest release at the root
+        run: |
+          tag=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          echo "Latest release: $tag"
+          git worktree add release "$tag"
+          cd release
+          npm ci
+          npm run docs:build
+          cp -R docs/.vitepress/dist/. ../site/
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: docs/.vitepress/dist
+          path: site
 
   deploy:
     needs: build
