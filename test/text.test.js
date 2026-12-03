@@ -382,7 +382,7 @@ test("text with `on` takes the dark or light colour that reads better on that sl
     });
   const fill = (bg, layout = "l") => {
     const gen = g(bg);
-    const [L] = gen.compose([{ seed: "x" }]);
+    const [{ design: L }] = gen.compose([{ id: "x" }]).collection;
     return {
       gen,
       L,
@@ -438,7 +438,7 @@ test("very long text and impossible sizes are refused", () => {
     fonts: { f: font },
     layouts: { l: text({ field: "t" }) },
   });
-  const [L] = g.compose(["x"]);
+  const [{ design: L }] = g.compose([{ id: "x" }]).collection;
   assert.throws(
     () => g.draw(L, "l", 300, 100, { text: { t: "x".repeat(5000) } }),
     /longer than 2000 characters/,

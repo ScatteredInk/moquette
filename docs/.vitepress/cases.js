@@ -1,6 +1,6 @@
 // The use cases shown on the home page and the examples pages: the items, and how each set is drawn.
 import { readFileSync } from "node:fs";
-import { loadExample, fluid, lib } from "./render.js";
+import { loadExample, fluid, lib, designsOf, composeSeeds } from "./render.js";
 
 // the four releases shown are pinned designs, chosen from a longer run of the series
 const design = (base, accents, primary, sleeve, variant) => ({
@@ -308,90 +308,99 @@ const BASE = process.env.DOCS_BASE || "/moquette/";
 
 let n = 0;
 const id = (p) => `${p}${(n++).toString(36)}`;
+/** the designs of items given as [id, design]: compose checks each design and returns it as it is */
+const stored = (gen, items) =>
+  gen
+    .compose(items.map(([id, design]) => ({ id, design })))
+    .collection.map((item) => item.design);
 
 /** each record: its sleeve and its disc, drawn from one design */
 export function records() {
   const config = loadExample("records"),
     gen = lib.createGenerator(config);
-  return gen
-    .compose(RECORDS.map(([title, , pinned]) => ({ seed: title, pinned })))
-    .map((design, i) => {
-      const text = { title: RECORDS[i][0], artist: RECORDS[i][1] };
-      const sleeve = fluid(
-        gen.draw(design, "sleeve", ...config.sizes.sleeve, {
-          text,
-          id: id("rs"),
-        }).svg,
-      );
-      return {
-        title: text.title,
-        design,
-        sleeve,
-        disc: fluid(
-          gen.draw(design, "disc", ...config.sizes.disc, { text, id: id("rd") })
-            .svg,
-        ),
-      };
-    });
+  return stored(
+    gen,
+    RECORDS.map(([title, , design]) => [title, design]),
+  ).map((design, i) => {
+    const text = { title: RECORDS[i][0], artist: RECORDS[i][1] };
+    const sleeve = fluid(
+      gen.draw(design, "sleeve", ...config.sizes.sleeve, {
+        text,
+        id: id("rs"),
+      }).svg,
+    );
+    return {
+      title: text.title,
+      design,
+      sleeve,
+      disc: fluid(
+        gen.draw(design, "disc", ...config.sizes.disc, { text, id: id("rd") })
+          .svg,
+      ),
+    };
+  });
 }
 /** each book: its cover and its spine */
 export function books() {
   const config = loadExample("books"),
     gen = lib.createGenerator(config);
-  return gen
-    .compose(BOOKS.map(([title, , pinned]) => ({ seed: title, pinned })))
-    .map((design, i) => {
-      const text = { title: BOOKS[i][0], author: BOOKS[i][1] };
-      return {
-        title: text.title,
-        design,
-        cover: fluid(
-          gen.draw(design, "cover", ...config.sizes.cover, {
-            text,
-            id: id("bc"),
-            minCell: 6,
-          }).svg,
-        ),
-        spine: fluid(
-          gen.draw(design, "spine", ...config.sizes.spine, {
-            text,
-            id: id("bs"),
-            minCell: 6,
-          }).svg,
-        ),
-      };
-    });
+  // the books' pinned fields leave out the print slot, which each book's seed chooses
+  return composeSeeds(
+    gen,
+    BOOKS.map(([title, , pinned]) => ({ seed: title, pinned })),
+  ).map((design, i) => {
+    const text = { title: BOOKS[i][0], author: BOOKS[i][1] };
+    return {
+      title: text.title,
+      design,
+      cover: fluid(
+        gen.draw(design, "cover", ...config.sizes.cover, {
+          text,
+          id: id("bc"),
+          minCell: 6,
+        }).svg,
+      ),
+      spine: fluid(
+        gen.draw(design, "spine", ...config.sizes.spine, {
+          text,
+          id: id("bs"),
+          minCell: 6,
+        }).svg,
+      ),
+    };
+  });
 }
 /** each post in the four formats a publisher needs, from one design; and the site's mark */
 export const FORMATS = ["card", "square", "story", "banner"];
 export function posts() {
   const config = loadExample("socials"),
     gen = lib.createGenerator(config);
-  return gen
-    .compose(POSTS.map(([title, , pinned]) => ({ seed: title, pinned })))
-    .map((design, i) => {
-      const [title, photo] = POSTS[i];
-      const opts = {
-        text: { title, site: SITE },
-        params: { photo: !!photo },
-        content: photo ? { photo: `${BASE}photos/${photo}.jpg` } : {},
-      };
-      return {
-        title,
-        design,
-        ...Object.fromEntries(
-          FORMATS.map((f) => [
-            f,
-            fluid(
-              gen.draw(design, f, ...config.sizes[f], {
-                ...opts,
-                id: id(`p${f[0]}`),
-              }).svg,
-            ),
-          ]),
-        ),
-      };
-    });
+  return stored(
+    gen,
+    POSTS.map(([title, , design]) => [title, design]),
+  ).map((design, i) => {
+    const [title, photo] = POSTS[i];
+    const opts = {
+      text: { title, site: SITE },
+      params: { photo: !!photo },
+      content: photo ? { photo: `${BASE}photos/${photo}.jpg` } : {},
+    };
+    return {
+      title,
+      design,
+      ...Object.fromEntries(
+        FORMATS.map((f) => [
+          f,
+          fluid(
+            gen.draw(design, f, ...config.sizes[f], {
+              ...opts,
+              id: id(`p${f[0]}`),
+            }).svg,
+          ),
+        ]),
+      ),
+    };
+  });
 }
 /** the site's mark */
 export function mark() {
@@ -417,32 +426,33 @@ export const PIECES = ["poster", "handout", "ticket", "tile", "screen"];
 export function concerts(pieces = PIECES) {
   const config = loadExample("concerts"),
     gen = lib.createGenerator(config);
-  return gen
-    .compose(CONCERTS.map((c) => ({ seed: c.performer, pinned: c.design })))
-    .map((design, i) => {
-      const c = CONCERTS[i],
-        four = c.works.length === 4;
-      const opts = {
-        text: concertText(c),
-        params: { three: !four, four },
-        content: { photo: `${BASE}photos/${c.photo}.jpg` },
-      };
-      return {
-        title: c.performer,
-        design,
-        ...Object.fromEntries(
-          pieces.map((p) => [
-            p,
-            fluid(
-              gen.draw(design, p, ...config.sizes[p], {
-                ...opts,
-                id: id(`c${p[0]}`),
-              }).svg,
-            ),
-          ]),
-        ),
-      };
-    });
+  return stored(
+    gen,
+    CONCERTS.map((c) => [c.performer, c.design]),
+  ).map((design, i) => {
+    const c = CONCERTS[i],
+      four = c.works.length === 4;
+    const opts = {
+      text: concertText(c),
+      params: { three: !four, four },
+      content: { photo: `${BASE}photos/${c.photo}.jpg` },
+    };
+    return {
+      title: c.performer,
+      design,
+      ...Object.fromEntries(
+        pieces.map((p) => [
+          p,
+          fluid(
+            gen.draw(design, p, ...config.sizes[p], {
+              ...opts,
+              id: id(`c${p[0]}`),
+            }).svg,
+          ),
+        ]),
+      ),
+    };
+  });
 }
 
 /**
@@ -453,8 +463,8 @@ export function howItWorks(pick = "For Auntie Lorna") {
   const config = loadExample("records"),
     gen = lib.createGenerator(config);
   const i = RECORDS.findIndex(([title]) => title === pick),
-    [title, artist, pinned] = RECORDS[i];
-  const [design] = gen.compose([{ seed: title, pinned }]),
+    [title, artist, saved] = RECORDS[i];
+  const design = gen.check(saved),
     text = { title, artist };
   // the look: its colours, its font and its patterns, each pattern drawn in this release's colours
   const colours = Object.entries(config.palette.colours).map(([name, hex]) => ({
@@ -564,7 +574,7 @@ export function howItWorks(pick = "For Auntie Lorna") {
     },
     layouts: blank(config.layouts),
   });
-  const [plain] = blankGen.compose([
+  const [plain] = composeSeeds(blankGen, [
     {
       seed: "blank",
       pinned: {
@@ -653,7 +663,7 @@ export function generatorDiagram({ tall = false } = {}) {
           }),
         },
       });
-      const [d] = gen.compose(["label"]);
+      const [d] = designsOf(gen, ["label"]);
       const w = font.layout(t, fsFor(cap)).advance + 2 * cap,
         h = 3 * cap;
       const left =
@@ -708,17 +718,12 @@ export function generatorDiagram({ tall = false } = {}) {
     layouts: { chip: lib.fill("primary") },
   });
   const [, , chipPin] = RECORDS[1];
-  const [chip] = chipGen.compose([
-    {
-      seed: "chip",
-      pinned: {
-        base: chipPin.base,
-        accents: chipPin.accents,
-        patterns: { primary: chipPin.patterns.primary },
-        variant: chipPin.variant,
-      },
-    },
-  ]);
+  const chip = chipGen.check({
+    base: chipPin.base,
+    accents: chipPin.accents,
+    patterns: { primary: chipPin.patterns.primary },
+    variant: chipPin.variant,
+  });
   s += nest(
     fluid(chipGen.draw(chip, "chip", 72, 72, { id: id("gc") }).svg),
     lx + 120,
@@ -793,8 +798,8 @@ export function generatorDiagram({ tall = false } = {}) {
 export function annotatedDesign(pick = "For Auntie Lorna") {
   const config = loadExample("records"),
     gen = lib.createGenerator(config);
-  const [title, artist, pinned] = RECORDS.find(([t]) => t === pick);
-  const [design] = gen.compose([{ seed: title, pinned }]),
+  const [title, artist, saved] = RECORDS.find(([t]) => t === pick);
+  const design = gen.check(saved),
     text = { title, artist };
   const hex = (name) => config.palette.colours[name];
   const INK = "#3c3a36",
@@ -836,7 +841,7 @@ export function annotatedDesign(pick = "For Auntie Lorna") {
       ]),
     ),
   });
-  const [ld] = labels.compose(["label"]);
+  const [ld] = designsOf(labels, ["label"]);
   const nest = (svg, x, y, w, h) =>
     svg.replace(/^<svg /, `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
   // a label whose anchor is its left, right or centre edge at (x, y)

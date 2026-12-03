@@ -1,5 +1,5 @@
 // A generator: the user's look. Their palette plus their chosen motifs, window shapes, patterns and layouts.
-// compose() turns a sequence of items into designs; draw() renders a design into any of the generator's layouts.
+// compose() gives the items of a collection designs; draw() renders a design into any of the generator's layouts.
 
 import { hash, rng } from "./random.js";
 import { own, deepFreeze } from "./util.js";
@@ -13,6 +13,25 @@ import {
 } from "./validate.js";
 import { SHAPES, checkShape, shapeCommands } from "./geometry.js";
 import { renderLayout, slotsOf } from "./layouts.js";
+import { checkCollection, itemName } from "./collection.js";
+
+// each generator's composeSeeds, for the module function of that name
+const SEEDS = new WeakMap();
+
+/**
+ * Internal, not part of the package's API: designs for `{ seed, pinned }` entries (or bare seeds), each composed after the
+ * entries before it, with pinned fields fixed. This is moquette 0.1's compose(items); the CLI and the documentation's
+ * pictures use it for items with pinned fields.
+ * @param {import('./types.js').Generator} generator
+ * @param {Array<{ seed: string | number, pinned?: Partial<import('./types.js').Design> } | string | number>} entries
+ * @returns {import('./types.js').Design[]}
+ */
+export function composeSeeds(generator, entries) {
+  const fn = SEEDS.get(generator);
+  if (!fn)
+    throw new Error("composeSeeds needs a generator from createGenerator");
+  return fn(entries);
+}
 
 // an item never repeats its predecessor's choice when there is another; with `counts` (config.spread, the default) it also
 // picks among the options used least so far, so choices are spread evenly over a sequence; one random draw breaks the tie
@@ -77,7 +96,8 @@ const idPrefix = (given, name, design, w, h, opts) => {
       "m",
     )}-${drawn.toString(36)}-${Math.round(w)}x${Math.round(h)}`;
 };
-// an item: { seed, pinned }, or a bare string or number as its seed; items are numbered from 1 in messages
+// an entry of composeSeeds: { seed, pinned }, or a bare string or number as its seed; entries are numbered from 1 in
+// messages, which call them items, as 0.1's compose did
 const PINNABLE = [
   "base",
   "accents",
@@ -413,13 +433,9 @@ export function createGenerator(config) {
           throw new Error(`"${name}" is not one of this generator's patterns`);
         })();
 
-  /**
-   * Designs, composed oldest first: each depends only on the items before it, so a new item never changes an earlier design.
-   * Anything pinned wins, and a pinned design still counts as a neighbour.
-   * @param {Array<import('./types.js').Item | string | number>} items
-   * @returns {import('./types.js').Design[]}
-   */
-  function compose(items) {
+  // Designs, composed oldest first: each depends only on the entries before it, so a new entry never changes an earlier
+  // design. Anything pinned wins, and a pinned design still counts as a neighbour.
+  function composeSeeds(items) {
     if (!Array.isArray(items))
       throw new Error(
         'compose takes an array of items, e.g. [{ seed: "first-post" }]',
@@ -506,6 +522,79 @@ export function createGenerator(config) {
       out.push(design);
     });
     return out;
+  }
+
+  // A stored design as the fields that fix it while the items after it are composed: its patterns and windows for this
+  // generator's slots, and each layout's alternative as drawn (the first, when the design names none), so that the items
+  // after it are composed as if it had been composed in its place
+  const pinsOf = (design) => {
+    const pins = {};
+    for (const k of PINNABLE) if (design[k] !== undefined) pins[k] = design[k];
+    pins.patterns = Object.fromEntries(
+      [...slots.patterns].map((slot) => [slot, design.patterns[slot]]),
+    );
+    if (slots.windows.size)
+      pins.windows = Object.fromEntries(
+        [...slots.windows].map((slot) => [slot, design.windows[slot]]),
+      );
+    else delete pins.windows;
+    const lay = {};
+    for (const [name, alts] of Object.entries(alternatives))
+      if (alts) {
+        const alt = own(design.layouts, name);
+        lay[name] = alt !== undefined && alts.includes(alt) ? alt : alts[0];
+      }
+    if (Object.keys(lay).length) pins.layouts = lay;
+    else delete pins.layouts;
+    return pins;
+  };
+
+  /**
+   * Gives every item of a collection that has no design one, composed after the items before it. An item that has a design
+   * is returned unchanged, and is context for the items after it. Reads each item's `id` and `design` only.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {import('./types.js').ComposeOptions} [options]
+   * @returns {import('./types.js').ComposeResult}
+   * @throws {Error} if the collection isn't one (see checkCollection), if an item's design doesn't fit this generator, or
+   *   with `strict` if an item has no design; the message names the items
+   */
+  function compose(collection, options = {}) {
+    checkCollection(collection);
+    if (!isObject(options))
+      throw new Error("compose's options must be an object: { strict }");
+    for (const k of Object.keys(options))
+      if (k !== "strict")
+        throw new Error(`compose has no option "${k}"; its option is strict`);
+    if (options.strict !== undefined && typeof options.strict !== "boolean")
+      throw new Error("compose's strict must be true or false");
+    const added = collection
+      .filter((item) => item.design === undefined)
+      .map((item) => item.id);
+    if (options.strict && added.length)
+      throw new Error(
+        `compose (strict): ${added.length === 1 ? "an item has" : `${added.length} items have`} no design: ${added.map((id) => JSON.stringify(id)).join(", ")}`,
+      );
+    // the items up to the last one without a design are composed; the items after it are returned as they are
+    const end =
+      collection.findLastIndex((item) => item.design === undefined) + 1;
+    const entries = collection.slice(0, end).map((item, n) => {
+      if (item.design === undefined) return { seed: item.id };
+      try {
+        check(item.design);
+      } catch (e) {
+        throw new Error(
+          `${itemName(item, n)}: its design doesn't fit this generator: ${e.message}`,
+        );
+      }
+      return { seed: item.id, pinned: pinsOf(item.design) };
+    });
+    const designs = composeSeeds(entries);
+    return {
+      collection: collection.map((item, n) =>
+        item.design === undefined ? { ...item, design: designs[n] } : item,
+      ),
+      added,
+    };
   }
 
   /**
@@ -632,7 +721,7 @@ export function createGenerator(config) {
     return { svg, anchors };
   }
 
-  return deepFreeze({
+  const generator = deepFreeze({
     compose,
     draw,
     check,
@@ -650,4 +739,6 @@ export function createGenerator(config) {
       },
     },
   });
+  SEEDS.set(generator, composeSeeds);
+  return generator;
 }

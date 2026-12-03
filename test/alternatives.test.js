@@ -5,7 +5,9 @@ import { INDIGO, GEOMETRIC, SIZES } from "../examples/alternatives/index.js";
 
 const GENERATORS = { indigo: INDIGO, geometric: GEOMETRIC };
 const run = (gen, name) =>
-  gen.compose(Array.from({ length: 12 }, (_, i) => ({ seed: `${name}-${i}` })));
+  gen
+    .compose(Array.from({ length: 12 }, (_, i) => ({ id: `${name}-${i}` })))
+    .collection.map((item) => item.design);
 
 test("every layout draws every design in a composed run, and anchors fall inside the surface", () => {
   for (const [name, config] of Object.entries(GENERATORS)) {

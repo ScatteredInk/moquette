@@ -4,9 +4,17 @@ import { createHash } from "node:crypto";
 import * as stable from "../../src/index.js";
 import * as unstable from "../../src/unstable.js";
 import { PATTERN_SHAPES } from "../../src/catalogue.js";
+import { composeSeeds } from "../../src/generator.js";
 
 const lib = { ...stable, ...unstable };
 export { lib };
+
+/** the designs compose gives items with these ids, in order */
+export const designsOf = (gen, ids) =>
+  gen.compose(ids.map((id) => ({ id }))).collection.map((item) => item.design);
+
+// designs for `{ seed, pinned }` entries, for pictures drawn from designs with some fields pinned (internal to moquette)
+export { composeSeeds };
 
 /** colour roles used for the grammar examples */
 export const ROLES = {

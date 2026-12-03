@@ -382,17 +382,66 @@ export type Design = {
     contrast?: string | undefined;
 };
 /**
- * An item to compose a design for. Pinned fields override generated ones.
+ * One item of a collection: its information and, once composed, its design. Every field but `id` is optional; any other key
+ * is refused.
  */
 export type Item = {
     /**
-     * stable identifier for the item, e.g. a post slug
+     * the item's identity, unique in the collection, e.g. a post's slug; an item without a stored design
+     * is composed from it
      */
-    seed: string | number;
+    id: string;
     /**
-     * fields to fix; `patterns`, `windows` and `layouts` may be partial
+     * field → text, set by the layout's `text` nodes
      */
-    pinned?: Partial<Design> | undefined;
+    text?: Record<string, string> | undefined;
+    /**
+     * pattern slot → image URL, shown in that slot's cutout instead of its pattern
+     */
+    content?: Record<string, string> | undefined;
+    /**
+     * values for param() in the layouts
+     */
+    params?: Record<string, any> | undefined;
+    /**
+     * layout name → [width, height] to draw this item at
+     */
+    sizes?: Record<string, [number, number]> | undefined;
+    /**
+     * the application's own; kept and not read
+     */
+    data?: any;
+    /**
+     * the item's design; an item without one is a draft, given one by compose
+     */
+    design?: Design | undefined;
+};
+/**
+ * A series as data: its items in the series' order. The order is the list's; nothing else stores it. A collection is JSON:
+ * parseCollection reads it, formatCollection writes it, and checkCollection checks its shape.
+ */
+export type Collection = Item[];
+/**
+ * Options of a generator's compose.
+ */
+export type ComposeOptions = {
+    /**
+     * throw, naming every item without a design, in place of composing (default false)
+     */
+    strict?: boolean | undefined;
+};
+/**
+ * What a generator's compose returns.
+ */
+export type ComposeResult = {
+    /**
+     * a new collection: every item that had no design has one; the others are the items given
+     */
+    collection: Collection;
+    /**
+     * the ids of the items given designs, in the series' order
+     */
+    added: string[];
 };
 /**
  * `content`, `params` and `text` are plain objects: only their own properties are read.
@@ -466,9 +515,9 @@ export type Vocabulary = {
 };
 export type Generator = {
     /**
-     * designs for items in order (an item may be given as its seed alone); each design depends only on the items before it
+     * gives every item without a design one, composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
      */
-    compose: (items: Array<Item | string | number>) => Design[];
+    compose: (collection: Collection, options?: ComposeOptions) => ComposeResult;
     /**
      * render a design into a named layout
      */

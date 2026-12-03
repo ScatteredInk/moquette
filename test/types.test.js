@@ -69,6 +69,8 @@ test("the declarations publish only the package entries' exports, and are comple
     "shapeCommands",
     "PATTERN_SHAPES",
     "deepFreeze",
+    "composeSeeds",
+    "itemName",
   ]) {
     assert.doesNotMatch(
       all,
@@ -105,11 +107,22 @@ test("the declarations type-check a TypeScript consumer", {
   writeFileSync(
     join(dir, "use.ts"),
     `
-import { createGenerator, fill, border, shape, text, split, solid, edge, SHAPES, PATTERNS, star, polygon, hankin, type Design, type GeneratorConfig, type ShapeCommands, type PatternNode, type Font } from '${root.replace(/\\/g, "/")}types/index.js';
+import { createGenerator, fill, border, shape, text, split, solid, edge, SHAPES, PATTERNS, star, polygon, hankin, checkCollection, parseCollection, formatCollection, type Design, type GeneratorConfig, type ShapeCommands, type PatternNode, type Font, type Item, type Collection, type ComposeResult } from '${root.replace(/\\/g, "/")}types/index.js';
 const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ thickness: 10, slot: 'trim' }), divider: fill('trim') } };
 const gen = createGenerator(config);
-const designs: Design[] = gen.compose([{ seed: 'x' }]);
+const item: Item = { id: 'x', text: { title: 'X' }, sizes: { divider: [100, 10] }, data: { slug: 'x' } };
+const result: ComposeResult = gen.compose([item], { strict: false });
+const designs: Design[] = result.collection.map((i) => i.design as Design);
+const added: string[] = result.added;
 const svg: string = gen.draw(designs[0], 'divider', 100, 10).svg;
+const written: string = formatCollection(checkCollection(result.collection));
+const read: Collection = parseCollection(written);
+// @ts-expect-error: an item is named by id
+gen.compose([{ seed: 'x' }]);
+// @ts-expect-error: compose takes a collection, not seeds
+gen.compose(['first-post']);
+// @ts-expect-error: an item has no pinned fields
+const pinned: Item = { id: 'x', pinned: { base: 'a' } };
 // @ts-expect-error: draw needs a size
 gen.draw(designs[0], 'divider');
 // @ts-expect-error: options are checked: there is no "colr"
@@ -117,8 +130,6 @@ shape('circle', { colr: 'a' });
 // @ts-expect-error: and fixed choices are checked
 text({ field: 'title', align: 'justify' });
 shape('circle', { colour: 'a', strokeWidth: .1 });
-// items may be seeds alone, as in the README's quick start
-const fromSeeds: Design[] = gen.compose(['first-post', 'second-post', 3]);
 // the documented American spellings
 const us: GeneratorConfig = { palette: { colors: { a: '#000000' } }, sizes: { banner: [1200, 300] },
   layouts: { banner: split('x', [[.5, solid('a')], ['*', edge({ color: 'b' })]], { ruleColor: 'ink' }), edge: border({ slot: 'trim', join: 'miter' }), t: text({ field: 't', align: 'center', color: 'a' }) } };
@@ -128,7 +139,7 @@ const strand: Array<[number, number]> = hankin(6, 60);
 star('5', 2);
 declare const font: Font;
 const run: number = font.glyphRun('Hi').glyphs[0].id + font.glyphOutline(1).length;
-export { svg, fromSeeds, us, square, dots, kite, hex, strand, run };
+export { svg, added, read, pinned, us, square, dots, kite, hex, strand, run };
 `,
   );
   const r = spawnSync(
@@ -195,6 +206,7 @@ test("every function and constant of the main entry keeps its documentation comm
     "geometry.d.ts",
     "catalogue.d.ts",
     "generator.d.ts",
+    "collection.d.ts",
     "fonts.d.ts",
   ]) {
     const text = readFileSync(join(root, "types", f), "utf8");

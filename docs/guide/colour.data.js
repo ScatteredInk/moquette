@@ -11,9 +11,9 @@ export default {
       ),
     );
     const gen = lib.createGenerator(config);
-    const designs = gen.compose(
-      Array.from({ length: 8 }, (_, i) => ({ seed: `colour-${i}` })),
-    );
+    const designs = gen
+      .compose(Array.from({ length: 8 }, (_, i) => ({ id: `colour-${i}` })))
+      .collection.map((item) => item.design);
     const loud = new Set(config.palette.loud);
     return designs.map((L) => ({
       base: L.base,

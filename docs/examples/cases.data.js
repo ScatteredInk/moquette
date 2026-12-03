@@ -6,6 +6,8 @@ import {
   loadExample,
   lib,
   fluid,
+  designsOf,
+  composeSeeds,
 } from "../.vitepress/render.js";
 import {
   records,
@@ -81,27 +83,25 @@ async function recordsParts() {
         { id: `rp-fan-${i}` },
       ).svg,
     );
-  const runFans = gen
-    .compose([
-      "Heat Wave",
-      "Cold Snap",
-      "Night Bus",
-      "Sunday Best",
-      "Brick Lane",
-      "Last Orders",
-      "Slow Burn",
-      "Open Late",
-      "Late Shift",
-      "Blue Hour",
-    ])
-    .map((d, i) => {
-      const svg = fanOf(d, i);
-      return {
-        svg,
-        corner: /fill="#[0-9a-f]+"\/><path d="M(\d+) /.exec(svg)?.[1],
-        rays: (svg.match(/<path /g) || []).length,
-      };
-    });
+  const runFans = designsOf(gen, [
+    "Heat Wave",
+    "Cold Snap",
+    "Night Bus",
+    "Sunday Best",
+    "Brick Lane",
+    "Last Orders",
+    "Slow Burn",
+    "Open Late",
+    "Late Shift",
+    "Blue Hour",
+  ]).map((d, i) => {
+    const svg = fanOf(d, i);
+    return {
+      svg,
+      corner: /fill="#[0-9a-f]+"\/><path d="M(\d+) /.exec(svg)?.[1],
+      rays: (svg.match(/<path /g) || []).length,
+    };
+  });
   const fan = [];
   for (const f of runFans)
     if (
@@ -233,8 +233,7 @@ async function socialsParts() {
     ...config,
     layouts: { swatch: lib.fill("primary") },
   });
-  const route = gen
-    .compose(["Crimp", "Sloper", "Pinch", "Dyno"])
+  const route = designsOf(gen, ["Crimp", "Sloper", "Pinch", "Dyno"])
     .slice(0, 3)
     .map((d, i) =>
       fluid(
@@ -292,7 +291,7 @@ async function concertsParts() {
     ...config,
     layouts: { swatch: lib.fill("primary") },
   });
-  const [d] = swatchGen.compose([
+  const [d] = composeSeeds(swatchGen, [
     { seed: "swatch", pinned: { base: "prussian", accents: ["sky"] } },
   ]);
   const notation = raw.slots.primary.map((name, i) => ({
@@ -349,8 +348,7 @@ async function booksParts() {
     ...config,
     layouts: { swatch: lib.fill("primary") },
   });
-  const moire = gen
-    .compose(["Heat", "Signal", "Common Ground", "Feedback"])
+  const moire = designsOf(gen, ["Heat", "Signal", "Common Ground", "Feedback"])
     .slice(0, 3)
     .map((d, i) =>
       fluid(
@@ -396,7 +394,7 @@ async function booksParts() {
     // the tote bag for the last book shown (two inks: federal and orange)
     tote: (() => {
       const [title, , pinned] = BOOKS.at(-1);
-      const [d] = gen.compose([{ seed: title, pinned }]);
+      const [d] = composeSeeds(gen, [{ seed: title, pinned }]);
       return fluid(
         gen.draw(d, "tote", ...config.sizes.tote, { id: "bp-tote" }).svg,
       );

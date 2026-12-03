@@ -1,5 +1,11 @@
 // Getting started: the page's code, run as written, so the posters shown and the saved design are what it makes.
-import { run, fluid, highlight, artify } from "../.vitepress/render.js";
+import {
+  run,
+  fluid,
+  highlight,
+  artify,
+  composeSeeds,
+} from "../.vitepress/render.js";
 
 export const CREATE = `import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
 
@@ -50,8 +56,11 @@ const yaml = (d) =>
 export default {
   async load() {
     const strip = (code) => code.replace(/^import .*$/gm, "");
-    const { gen, designs } = run(
-      `${strip(CREATE)}\n${strip(COMPOSE)}\nreturn { gen, designs };`,
+    const gen = run(`${strip(CREATE)}\nreturn gen;`);
+    // the sample's items have pinned fields, which compose doesn't take: they are composed as the sample shows them
+    const designs = composeSeeds(
+      gen,
+      run(COMPOSE.replace("const designs = gen.compose(", "return (")),
     );
     const posters = designs.map((d, i) =>
       fluid(gen.draw(d, "poster", 420, 594, { id: `gs-${i}` }).svg),

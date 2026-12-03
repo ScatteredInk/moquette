@@ -1,5 +1,5 @@
 // The home page: the wordmark, the four use cases, and one record followed from its look to its drawn sleeve and disc.
-import { artify, svgOf, lib } from "./.vitepress/render.js";
+import { artify, svgOf, lib, composeSeeds } from "./.vitepress/render.js";
 import { readFileSync } from "node:fs";
 import { wordmark } from "./.vitepress/wordmark.js";
 import {
@@ -83,7 +83,7 @@ function grammar() {
       ),
     },
   });
-  const [design] = gen.compose([
+  const [design] = composeSeeds(gen, [
     {
       seed: "grammar",
       pinned: { base: "navy", accents: ["amber", "cream", "red"] },

@@ -7,9 +7,9 @@ import { INDIGO, GEOMETRIC, SIZES } from "./index.js";
 export function section() {
   const rows = [INDIGO, GEOMETRIC].map((config, g) => {
     const gen = createGenerator(config);
-    const designs = gen.compose(
-      Array.from({ length: 5 }, (_, i) => ({ seed: `${g}-item-${i}` })),
-    );
+    const designs = gen
+      .compose(Array.from({ length: 5 }, (_, i) => ({ id: `${g}-item-${i}` })))
+      .collection.map((item) => item.design);
     return designs
       .map((L, i) => {
         const art = (name) => {
