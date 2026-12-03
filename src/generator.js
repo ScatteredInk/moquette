@@ -17,6 +17,8 @@ import { checkItem, checkItems, itemName } from "./collection.js";
 
 // each generator's composeSeeds, for the module function of that name
 const SEEDS = new WeakMap();
+// each generator's look sizes, for changes to resolve another generator's default size
+const SIZES = new WeakMap();
 
 /**
  * Internal, not part of the package's API: designs for `{ seed, pinned }` items (or bare seeds), each composed after the
@@ -591,10 +593,38 @@ export function createGenerator(config) {
     return out;
   }
 
+  // A design with a choice for every pattern slot and window slot of this generator. A slot the design lacks (one the look
+  // gained after the design was made) is filled from the design's seed alone, so the choice doesn't depend on the items
+  // around it. A design that lacks none is returned as it is. Expects a design that passes check
+  const filled = (design) => {
+    const lacks = (field, set) =>
+      [...set].sort().filter((slot) => own(design[field], slot) === undefined);
+    const lackP = lacks("patterns", slots.patterns),
+      lackW = lacks("windows", slots.windows);
+    if (!lackP.length && !lackW.length) return design;
+    const R = (key) => rng(hash(`~fill~${seedOf(design)}\u0000${key}`));
+    const out = { ...design };
+    if (lackP.length)
+      out.patterns = Object.fromEntries([
+        ...Object.entries(design.patterns),
+        ...lackP.map((slot) => [
+          slot,
+          pickFrom(R(`pattern:${slot}`), own(slotChoices, slot) || choices),
+        ]),
+      ]);
+    if (lackW.length)
+      out.windows = Object.fromEntries([
+        ...Object.entries(design.windows || {}),
+        ...lackW.map((slot) => [slot, pickFrom(R(`shape:${slot}`), windows)]),
+      ]);
+    return out;
+  };
+
   // A stored design as the fields that fix it while the items after it are composed: its patterns and windows for this
   // generator's slots, and each layout's alternative as drawn (the first, when the design names none), so that the items
   // after it are composed as if it had been composed in its place
-  const pinsOf = (design) => {
+  const pinsOf = (stored) => {
+    const design = filled(stored);
     const pins = {};
     for (const k of PINNABLE) if (design[k] !== undefined) pins[k] = design[k];
     pins.seed = seedOf(design);
@@ -823,7 +853,8 @@ export function createGenerator(config) {
 
   /**
    * Refuse a design that names anything outside this generator. An alternative recorded for a layout the generator no longer
-   * has, or that no longer has alternatives, is ignored.
+   * has, or that no longer has alternatives, is ignored. A design may lack a pattern slot or window slot the generator has
+   * (one the look gained after the design was made): draw fills it from the design's seed.
    * @param {import('./types.js').Design} design
    * @returns {import('./types.js').Design}
    */
@@ -856,9 +887,7 @@ export function createGenerator(config) {
       throw new Error(
         "a design needs patterns: { pattern slot: pattern name }",
       );
-    for (const slot of slots.patterns)
-      if (!own(design.patterns, slot))
-        throw new Error(`the design has no pattern for "${slot}"`);
+    // a pattern slot or window slot the design lacks is filled when it is drawn (filled, above)
     for (const [slot, name] of Object.entries(design.patterns)) {
       checkPattern(name);
       if (own(slotChoices, slot) && !own(slotChoices, slot).includes(name))
@@ -870,9 +899,6 @@ export function createGenerator(config) {
       throw new Error(
         "a design's windows must be an object: { window slot: shape name }",
       );
-    for (const slot of slots.windows)
-      if (!own(design.windows, slot))
-        throw new Error(`the design has no window shape for "${slot}"`);
     for (const s of Object.values(design.windows || {}))
       if (!windows.includes(s))
         throw new Error(`"${s}" is not one of this generator's windows`);
@@ -922,14 +948,15 @@ export function createGenerator(config) {
       throw new Error(
         `${who} has no design; draw doesn't compose: give the item a design with compose, or draw { ...item, design }`,
       );
-    const design = item.design;
     try {
-      check(design);
+      check(item.design);
     } catch (e) {
       throw new Error(
         `${who}: its design doesn't fit this generator: ${e.message}`,
       );
     }
+    // a slot the design lacks is filled from its seed; the drawing, and its ids, are those of the filled design
+    const design = filled(item.design);
     const text = over(item.text, opts.text, "text", true),
       content = over(item.content, opts.content, "content", true),
       params = over(item.params, opts.params, "params", false);
@@ -1000,10 +1027,243 @@ export function createGenerator(config) {
     return { svg, anchors };
   }
 
+  /**
+   * Lists the stored items whose drawings `next`, a generator with a changed look, would change: each item drawn with this
+   * generator and with `next`, in every layout of this generator, is compared. Drafts are skipped. Changes nothing.
+   *
+   * Each generator draws the item at the size it resolves, as draw does: the item's `sizes[layout]`, else that generator's
+   * `sizes[layout]`. A drawing that differs only because the look's size changed is a change, and so is a layout `next`
+   * has no size for. Both also draw the item at every size `options.sizes` adds for that layout. A layout this generator
+   * has no size for, with none added, isn't compared, and is listed in the item's `unsized`. Both drawings use one fixed
+   * SVG id prefix: SVG ids aren't compared, only the drawings. The cost is two drawings per item, layout and size.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {import('./types.js').Generator} next  a generator from createGenerator, with the changed look
+   * @param {import('./types.js').ChangesOptions} [opts]
+   * @returns {import('./types.js').LookChange[]} in the series' order: `{ id, layouts }` for an item whose drawings differ,
+   *   with the layouts affected (a layout `next` doesn't have counts as affected), and `unsized` if a layout had no size;
+   *   `{ id, error }` for an item one of the two generators can't draw, the error saying which and why
+   * @throws {Error} if the collection isn't one (as compose), if `next` isn't a generator, or if `options.sizes` names a
+   *   layout this generator doesn't have or isn't lists of [width, height]
+   */
+  function changes(collection, next, opts = {}) {
+    checkItems(collection);
+    if (!SEEDS.has(next))
+      throw new Error(
+        "changes compares with another look: give it a generator from createGenerator",
+      );
+    const { sizes: more = {} } = optionsOf(opts, ["sizes"], "changes");
+    if (!isObject(more))
+      throw new Error(
+        "changes' sizes must be an object: { layout: [[width, height], …] }",
+      );
+    for (const [name, list] of Object.entries(more)) {
+      if (!own(layouts, name))
+        throw new Error(
+          `changes' sizes: "${name}" is not one of this generator's layouts`,
+        );
+      if (!Array.isArray(list) || !list.every(isSize))
+        throw new Error(
+          `changes' sizes.${name} must be a list of [width, height], numbers above 0`,
+        );
+    }
+    const theirs = new Set(next.vocabulary.layouts);
+    const looks = [
+      ["current", generator],
+      ["new", next],
+    ];
+    const out = [];
+    for (const item of collection) {
+      if (item.design == null) continue;
+      const { id } = item;
+      let error = null;
+      for (const [which, g] of looks) {
+        try {
+          g.check(item.design);
+        } catch (e) {
+          error = `the ${which} look can't draw its design: ${e.message}`;
+          break;
+        }
+      }
+      if (error) {
+        out.push({ id, error });
+        continue;
+      }
+      const affected = [],
+        unsized = [];
+      for (const name of Object.keys(layouts)) {
+        if (!theirs.has(name)) {
+          affected.push(name);
+          continue;
+        }
+        // [this generator's size, next's size]: each resolves its own default, as draw does
+        const mine = own(item.sizes, name) ?? own(lookSizes, name),
+          yours = own(item.sizes, name) ?? own(SIZES.get(next), name);
+        const pairs = (own(more, name) || []).map((size) => [size, size]);
+        if (mine) {
+          if (!yours) {
+            affected.push(name);
+            continue;
+          }
+          pairs.unshift([mine, yours]);
+        }
+        if (!pairs.length) {
+          unsized.push(name);
+          continue;
+        }
+        for (const pair of pairs) {
+          const svgs = [];
+          for (const [k, [which, g]] of looks.entries()) {
+            const size = pair[k];
+            try {
+              svgs.push(g.draw(item, name, { size, id: "changes" }).svg);
+            } catch (e) {
+              error = `the ${which} look can't draw it in "${name}" at ${size.join(" x ")}: ${e.message}`;
+              break;
+            }
+          }
+          if (error) break;
+          if (svgs[0] !== svgs[1]) {
+            affected.push(name);
+            break;
+          }
+        }
+        if (error) break;
+      }
+      if (error) out.push({ id, error });
+      else if (affected.length || unsized.length)
+        out.push(
+          unsized.length
+            ? { id, layouts: affected, unsized }
+            : { id, layouts: affected },
+        );
+    }
+    return out;
+  }
+
+  // A new design for a stored design this generator can't draw, composed after `context`, keeping every choice of the old
+  // design this generator still accepts: its seed, each layout's alternative, each window slot's shape, each pattern
+  // slot's pattern, its base and contrast, and each accent in its place. Only what it can't accept is chosen again
+  const renewal = (design, context, seed) => {
+    const keeps = (f) => {
+      try {
+        return f() !== false;
+      } catch {
+        return false;
+      }
+    };
+    const pick = (o, keys, ok) =>
+      Object.fromEntries(
+        (isObject(o) ? [...keys].filter((k) => own(o, k) !== undefined) : [])
+          .filter((k) => keeps(() => ok(k, o[k])))
+          .map((k) => [k, o[k]]),
+      );
+    const pins = {};
+    if (keeps(() => Number.isInteger(seedOf(design))))
+      pins.seed = seedOf(design);
+    pins.layouts = pick(
+      design.layouts,
+      Object.keys(alternatives),
+      (name, alt) => own(alternatives, name)?.includes(alt),
+    );
+    pins.windows = pick(design.windows, slots.windows, (_, s) =>
+      windows.includes(s),
+    );
+    pins.patterns = pick(
+      design.patterns,
+      slots.patterns,
+      (slot, name) =>
+        checkPattern(name) &&
+        (!own(slotChoices, slot) || own(slotChoices, slot).includes(name)),
+    );
+    if (keeps(() => scheme.hex(design.base))) pins.base = design.base;
+    if (
+      design.contrast &&
+      design.contrast !== pins.base &&
+      keeps(() => scheme.hex(design.contrast))
+    )
+      pins.contrast = design.contrast;
+    let fresh;
+    try {
+      fresh = composeSeeds([...context, { seed, pinned: pins }]).pop();
+    } catch {
+      // the kept colours don't go together: they are chosen again
+      const { base, contrast, ...rest } = pins;
+      fresh = composeSeeds([...context, { seed, pinned: rest }]).pop();
+    }
+    // each old accent this generator accepts stays in its place; the others are taken, in order, from the fresh design's
+    const old = Array.isArray(design.accents) ? design.accents : [];
+    const kept = [];
+    for (let i = 0; i < accents; i++) {
+      const c = old[i];
+      kept.push(
+        typeof c === "string" &&
+          keeps(() => scheme.hex(c)) &&
+          c !== fresh.base &&
+          c !== fresh.contrast &&
+          !kept.includes(c)
+          ? c
+          : null,
+      );
+    }
+    const spare = fresh.accents.filter((c) => !kept.includes(c));
+    const design2 = {
+      ...fresh,
+      accents: kept.map((c) => c ?? spare.shift()),
+    };
+    return keeps(() => check(design2)) ? design2 : fresh;
+  };
+
+  /**
+   * Applies a look change: returns the collection as this generator, the changed look, has it. Every stored design this
+   * generator can draw (that passes check) is kept; for a pattern slot or window slot it lacks, the choice draw fills in is
+   * stored on it, so it draws as it did. Every stored design this generator can't draw is given a new design, composed in
+   * its place after the items before it (as compose and options compose), keeping every choice of the old design this
+   * generator accepts: its seed, each layout's alternative, each window slot's shape, each pattern slot's pattern, its base
+   * and contrast, and each accent in its place; only the others are chosen again. These are the items `changes` lists with an error.
+   * Drafts, and every field but `design`, are unchanged; the collection given isn't changed. The same collection gives the
+   * same result. When `changes` lists nothing, no design is renewed and the collection returned is equal to the one given,
+   * apart from the filled-in choices.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @returns {import('./types.js').RefitResult}
+   * @throws {Error} if the collection isn't one (as compose)
+   */
+  function refit(collection) {
+    checkItems(collection);
+    const out = [],
+      renewed = [];
+    for (const item of collection) {
+      if (item.design == null) {
+        out.push(item);
+        continue;
+      }
+      let fits = true;
+      try {
+        check(item.design);
+      } catch {
+        fits = false;
+      }
+      if (fits) {
+        const design = filled(item.design);
+        out.push(design === item.design ? item : { ...item, design });
+        continue;
+      }
+      const context = compose(out).collection.map((x) => ({
+        seed: x.id,
+        pinned: pinsOf(x.design),
+      }));
+      const design = renewal(item.design, context, item.id);
+      out.push({ ...item, design });
+      renewed.push(item.id);
+    }
+    return { collection: out, renewed };
+  }
+
   const generator = deepFreeze({
     compose,
     options,
     choose,
+    changes,
+    refit,
     draw,
     check,
     hex: scheme.hex,
@@ -1021,5 +1281,6 @@ export function createGenerator(config) {
     },
   });
   SEEDS.set(generator, composeSeeds);
+  SIZES.set(generator, lookSizes);
   return generator;
 }

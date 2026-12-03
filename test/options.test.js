@@ -335,7 +335,10 @@ test("choose refuses a design that fails check, naming the item, and adds no rul
       { ...d, base: "nope" },
       /choose: the design for item "post-1" doesn't fit this generator: /,
     ],
-    [{ ...d, patterns: {} }, /the design has no pattern for/],
+    [
+      { ...d, patterns: { ...d.patterns, trim: "nope" } },
+      /"nope" is not a pattern here/,
+    ],
     [null, /a design must be an object/],
   ])
     assert.throws(() => gen.choose(c, "post-1", design), message);

@@ -179,6 +179,29 @@
  */
 
 /**
+ * Options of a generator's changes.
+ * @typedef {object} ChangesOptions
+ * @property {Record<string, Array<[number, number]>>} [sizes]  layout name → sizes [width, height] at which both generators also draw every item, besides the size each resolves (the item's `sizes[layout]`, else its own look's)
+ */
+
+/**
+ * One item listed by a generator's changes, named by its id. An item whose drawings differ has `layouts`; an item one of
+ * the two generators can't draw has `error` in their place.
+ * @typedef {object} LookChange
+ * @property {string} id  the item's id
+ * @property {string[]} [layouts]  the layouts whose drawings differ, including those the new generator doesn't have or has no size for
+ * @property {string[]} [unsized]  layouts not compared because the current generator has no size for them (not the item's `sizes` or its look's) and the options' `sizes` add none
+ * @property {string} [error]  why the item can't be drawn, beginning "the current look" or "the new look"
+ */
+
+/**
+ * The result of a generator's refit.
+ * @typedef {object} RefitResult
+ * @property {Collection} collection  a new collection, with every stored design one the generator can draw
+ * @property {string[]} renewed  the ids of the items given new designs, in the series' order
+ */
+
+/**
  * Values of one drawing. They apply to that drawing only and aren't stored. `content`, `params` and `text` are plain
  * objects, laid over the item's field by field: a field given here replaces the item's, a field given as `null` is left
  * out of this drawing, and the item's other fields are kept. Only their own properties are read.
@@ -224,8 +247,10 @@
  * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one, composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
  * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored
  * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
- * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout; throws, naming the item, if it has no design or no size for the layout
- * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents
+ * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[]} changes  the stored items whose drawings `next`, a generator with a changed look, would change, with the layouts affected, and the items either can't draw; changes nothing
+ * @property {(collection: Collection) => RefitResult} refit  applies a look change: keeps every stored design this generator can draw, storing the choices filled in for slots it lacks, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
+ * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design or no size for the layout
+ * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed
  * @property {(name: string) => string} hex  a palette colour's hex value
  * @property {Vocabulary} vocabulary
  */
