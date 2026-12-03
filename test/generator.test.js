@@ -2117,9 +2117,9 @@ test("numbers resolved at draw time are checked, so no NaN reaches the SVG", () 
     lay(panels({ slots: ["p"], rule: param("r", 4) }))({ r: -3 }),
     /<rect/,
   );
-  assert.match(
+  assert.doesNotMatch(
     lay(edge({ thickness: param("t", 0.1) }))({ t: -1 }),
-    /width="0"/,
+    /<rect/,
   );
   assert.match(
     mine(
@@ -2312,4 +2312,23 @@ test("pinned patterns, windows and layouts must be objects", () => {
     () => composeSeeds(gen, [{ seed: "a", pinned: { patterns: true } }]),
     /item 1: pinned patterns must be an object/,
   );
+});
+
+test("an edge with no thickness writes no rect", () => {
+  const g = createGenerator({
+    palette,
+    patterns: ["dots"],
+    layouts: {
+      l: edge({ thickness: param("t", 0.1), side: param("s", "left") }),
+    },
+  });
+  const [design] = designsOf(g, items(1));
+  const svg = (params) =>
+    g.draw({ id: "item", design, params }, "l", { size: [100, 100] }).svg;
+  for (const s of ["left", "right", "top", "bottom"]) {
+    assert.match(svg({ s }), /<rect /, `${s}: an edge with thickness`);
+    for (const t of [0, -0.2])
+      assert.doesNotMatch(svg({ s, t }), /<rect /, `${s}, thickness ${t}`);
+  }
+  assert.throws(() => svg({ s: "middle", t: 0 }), /"middle" is not a side/);
 });

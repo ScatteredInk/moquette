@@ -321,11 +321,14 @@ export function renderLayout(layout, w, h, env) {
             sizeOf("thickness", 0.1) *
             (side === "left" || side === "right" ? w : h),
           c = colour(v("colour", "contrast"));
+        if (!["left", "right", "top", "bottom"].includes(side))
+          throw new Error(`"${side}" is not a side`);
+        // an edge with no thickness draws nothing, so it writes no rect
+        if (size <= 0) return "";
         if (side === "left") return rect(x, y, size, h, c);
         if (side === "right") return rect(x + w - size, y, size, h, c);
         if (side === "top") return rect(x, y, w, size, c);
-        if (side === "bottom") return rect(x, y + h - size, w, size, c);
-        throw new Error(`"${side}" is not a side`);
+        return rect(x, y + h - size, w, size, c);
       }
       case "cutout": {
         const kind =
