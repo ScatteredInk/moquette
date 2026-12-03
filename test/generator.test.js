@@ -181,6 +181,39 @@ test("pinned fields win, and a pinned design still counts as a neighbour", () =>
     assert.ok(![out[1].base, ...out[1].accents].includes(c));
 });
 
+test("composing one item at a time, pinning the designs before it, gives the designs of one compose", () => {
+  // a six-colour palette uses up its bases within a short series, so the base cycle starts again
+  const small = createGenerator({
+    palette: {
+      colours: {
+        red: "#c0392b",
+        blue: "#2e5fa8",
+        green: "#3a8a4a",
+        yellow: "#e8c13a",
+        white: "#f4f1ea",
+        navy: "#1f2a44",
+      },
+    },
+    patterns: { stripes: true, dots: true, checker: true },
+    layouts: { cover: fill("main") },
+  });
+  for (const g of [small, gen]) {
+    const ids = Array.from({ length: 30 }, (_, i) => `item-${i + 1}`);
+    const together = g.compose(ids);
+    const oneByOne = [];
+    for (const id of ids)
+      oneByOne.push(
+        g
+          .compose([
+            ...oneByOne.map((design, i) => ({ seed: ids[i], pinned: design })),
+            id,
+          ])
+          .pop(),
+      );
+    assert.deepEqual(oneByOne, together);
+  }
+});
+
 test("neighbours share no colours, backgrounds do not repeat early, and slots change pattern from one design to the next", () => {
   const out = gen.compose(items(8));
   out.forEach((L, i) => {

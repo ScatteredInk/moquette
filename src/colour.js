@@ -205,7 +205,12 @@ export function colourScheme(palette, accents = 3, rules = {}) {
           );
         else pool = shuffle(pool, Rb);
         base = pool[Math.floor(Rb() * Math.min(3, pool.length))];
-      } else hex(base);
+      } else {
+        hex(base);
+        // a drawn base is a used one only after `used` has been cleared, so a pinned base that is in `used` clears it too:
+        // a pinned design moves the cycle as the same design does when it is composed
+        if (used.has(base)) used.clear();
+      }
       let acc;
       if (pinned.accents) acc = pinned.accents.slice();
       else
