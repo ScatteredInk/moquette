@@ -19,7 +19,7 @@ const design = {
   accents: ["indigo", "shu", "kin"],
   patterns: { primary: "seigaiha", secondary: "dots", trim: "zigzag" },
   windows: { window: "hexagon" },
-  variant: 7,
+  seed: 7,
 };
 
 const EXAMPLES = {

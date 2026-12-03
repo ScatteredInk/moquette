@@ -50,7 +50,7 @@ const yaml = (d) =>
     `windows: { ${Object.entries(d.windows)
       .map(([k, v]) => `${k}: ${v}`)
       .join(", ")} }`,
-    `variant: ${d.variant}`,
+    `seed: ${d.seed}`,
   ].join("\n");
 
 export default {

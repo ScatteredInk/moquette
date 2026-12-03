@@ -158,7 +158,7 @@ export function slotsOf(
 }
 
 /**
- * Draw a layout. env: `{ name (the layout's, for errors), design, colours, pattern(slot) → pattern node, paintOpts, params, content, idPrefix }`
+ * Draw a layout. env: `{ name (the layout's, for errors), design, seed (the design's), colours, pattern(slot) → pattern node, paintOpts, params, content, idPrefix }`
  * Returns `{ body, anchors }`.
  */
 export function renderLayout(layout, w, h, env) {
@@ -167,7 +167,7 @@ export function renderLayout(layout, w, h, env) {
   const anchors = {},
     glyphs = new Map();
   const ctxFor = (path) => ({
-    seed: String(env.design.variant),
+    seed: String(env.seed),
     key: path,
     pkey: path,
     idx: {},
@@ -203,7 +203,7 @@ export function renderLayout(layout, w, h, env) {
       {
         ...env.paintOpts,
         colours: env.colours,
-        seed: `${env.design.variant}/${slot}`,
+        seed: `${env.seed}/${slot}`,
         id: id(),
       },
     );
@@ -399,7 +399,7 @@ export function renderLayout(layout, w, h, env) {
             {
               ...env.paintOpts,
               colours: env.colours,
-              seed: `${env.design.variant}/${slot}`,
+              seed: `${env.seed}/${slot}`,
               id: id(),
               clip: outline,
             },
@@ -509,7 +509,7 @@ export function renderLayout(layout, w, h, env) {
               {
                 ...env.paintOpts,
                 colours: env.colours,
-                seed: `${env.design.variant}/${node.slot}`,
+                seed: `${env.seed}/${node.slot}`,
                 id: id(),
                 clip: pathData(outline(L), m),
               },
@@ -533,7 +533,7 @@ export function renderLayout(layout, w, h, env) {
                 {
                   ...env.paintOpts,
                   colours: env.colours,
-                  seed: `${env.design.variant}/${node.slot}`,
+                  seed: `${env.seed}/${node.slot}`,
                   id: id(),
                 },
               );

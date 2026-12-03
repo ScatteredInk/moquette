@@ -11,11 +11,11 @@ export const RECORDS = lib.parseCollection(
   ),
 );
 // the four books shown are pinned designs
-const book = (base, ink, primary, variant) => ({
+const book = (base, ink, primary, seed) => ({
   base,
   accents: [ink],
   patterns: { primary },
-  variant,
+  seed,
 });
 export const BOOKS = [
   ["Feedback Hoops", "Edwin Saar", book("black", "federal", "rays", 650538)],
@@ -32,11 +32,11 @@ export const BOOKS = [
   ],
 ];
 // the four posts shown are pinned designs; three carry a photo (Unsplash), shown in duotone
-const post = (base, accents, primary, variant) => ({
+const post = (base, accents, primary, seed) => ({
   base,
   accents,
   patterns: { primary, photo: "blank", mark: "badge" },
-  variant,
+  seed,
 });
 export const POSTS = [
   [
@@ -70,7 +70,7 @@ const concert = (
   works,
   times,
   [row, seat, price],
-  [base, stock, primary, window, variant],
+  [base, stock, primary, window, seed],
 ) => ({
   performer,
   series,
@@ -90,7 +90,7 @@ const concert = (
     accents: [stock],
     patterns: { primary, perf: "perf", photo: "plate" },
     windows: { window },
-    variant,
+    seed,
   },
 });
 export const HALL = "Wrenfield Hall";
@@ -381,7 +381,7 @@ export function mark() {
     base: "blue",
     accents: ["pink", "lime", "night"],
     patterns: { primary: "route", photo: "blank", mark: "badge" },
-    variant: 1,
+    seed: 1,
   };
   return fluid(
     gen.draw(design, "mark", ...config.sizes.mark, {
@@ -692,7 +692,7 @@ export function generatorDiagram({ tall = false } = {}) {
     base: chipPin.base,
     accents: chipPin.accents,
     patterns: { primary: chipPin.patterns.primary },
-    variant: chipPin.variant,
+    seed: chipPin.seed ?? chipPin.variant,
   });
   s += nest(
     fluid(chipGen.draw(chip, "chip", 72, 72, { id: id("gc") }).svg),

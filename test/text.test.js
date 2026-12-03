@@ -38,7 +38,7 @@ const design = {
   accents: ["cream", "red", "yellow"],
   patterns: {},
   windows: {},
-  variant: 1,
+  seed: 1,
 };
 const gen = (layout, fonts = { display: font }) =>
   createGenerator({

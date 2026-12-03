@@ -375,7 +375,7 @@ export type Design = {
     /**
      * integer seed for all other numbers (layout proportions, pattern details)
      */
-    variant: number;
+    seed: number;
     /**
      * the contrast colour's name; without it, the contrast colour is derived
      */

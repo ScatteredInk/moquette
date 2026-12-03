@@ -80,7 +80,7 @@ function glyphPath(rows, x0, u) {
   return d;
 }
 
-// the letters of MOQUETTE, pinned: base, accents, pattern and variant for each letter in turn
+// the letters of MOQUETTE, pinned: base, accents, pattern and seed for each letter in turn
 const LETTERS = [
   ["teal", ["red", "black", "yellow"], "truchet", 197575],
   ["red", ["blue", "pink", "orange"], "checker", 612020],
@@ -128,7 +128,7 @@ export function wordmark({
             base: L[i][0],
             accents: L[i][1],
             patterns: { letter: L[i][2] },
-            variant: L[i][3],
+            seed: L[i][3],
           },
         }
       : {};
@@ -154,7 +154,7 @@ export function wordmark({
     };
     body += paint(patternNamed(design.patterns.letter), region(x, 0, w, h), {
       colours,
-      seed: String(design.variant),
+      seed: String(design.seed),
       id: `${id}-${i}`,
       clip: glyphPath(rows, x, u),
       patterns: PATTERNS,
