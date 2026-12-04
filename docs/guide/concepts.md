@@ -7,7 +7,7 @@ import { data } from './concepts.data.js'
 - A **series** is the thing you make: a label's releases, a press's books, a magazine's posts. Each thing in it is an **[item](#items)**.
 - The **look** is what every item in a series shares: the palette, fonts, shapes, patterns and layouts. A **[generator](#generator)**, made by `createGenerator(look)`, holds it.
 - A **[design](#designs)** is one item's choices: its colours, a pattern for each slot, window shapes and a seed for everything else.
-- A **[collection](#collections)** is the series as data: a list of items in the series' order, each with its text, photos and design. An item without a design is a **draft**.
+- A **[collection](#collections)** is the series as data: a list of items in the series' order, each with its text, images and design. An item without a design is a **draft**.
 - **[Composing](#composing)** gives each draft a design, with `compose`; **[drawing](/guide/drawing)** renders an item with its design into a layout, with `draw`.
 - The **[palette](#palette-and-colour-slots)** holds the colours; patterns and layouts refer to them through **colour slots**.
 - A **[shape](#shapes)** is a closed path in a unit box, built in or your own.
@@ -18,7 +18,7 @@ import { data } from './concepts.data.js'
 
 ## Generator
 
-A generator is created by `createGenerator(look)`. The look is a plain object, and can be stored as JSON:
+A generator is created by `createGenerator(look)`. The look is an object with these fields, and can be stored as JSON:
 
 | field | content |
 |---|---|
@@ -28,12 +28,13 @@ A generator is created by `createGenerator(look)`. The look is a plain object, a
 | `patterns` | the patterns designs may use: built-in names, or `{ name: true \| pattern \| { pattern, choice: false } }` to add patterns of your own (default: every built-in pattern the generator can draw, leaving out open patterns when there are no `motifs`, and patterns that need more accent slots than `accents`) |
 | `layouts` | named layouts |
 | `fonts` | fonts for text, by name, each loaded with `loadFont` |
+| `sizes` | layout → `[width, height]`, the size `draw` uses unless the item or the draw call gives one |
 
-Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules`, `spread`, and `sizes` (layout → `[width, height]`, the size `draw` uses for a layout when neither its options nor the item give one); any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)).
+Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules` and `spread`; any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)). The [CLI](/guide/cli) reads the look from a config file.
 
 ## Items
 
-An item is one thing in the series. It is a plain object:
+An item is one thing in the series: an object with these fields.
 
 | field | holds | read when |
 |---|---|---|
@@ -51,14 +52,13 @@ Composing reads only `id` and `design`. Drawing reads the design, `text`, `conte
 
 ## Collections
 
-A collection is a list of items. The order of the list is the series' order, the order the application shows the items in; nothing else stores it. A collection is stored as one file, or built at each run from the items' own records, each record holding its design. See [Keeping a series](/guide/series).
+A collection is a list of items. The order of the list is the series' order, the order the application shows the items in; nothing else stores it. A collection is stored as one file, or built at each run from the items' own records, each record holding its design. See [Collections and changes](/guide/collections).
 
 ## Composing
 
-Every design is composed after the designs of the items before it. `gen.compose(collection, { strict })` gives each draft a design this way, and returns `{ collection, added }`: a new collection in which every item has a design, and the ids of the items given one, in the series' order.
+Each design is composed from the designs of the items before it, so items after it never change it. `gen.compose(collection, { strict })` gives each draft a design this way, and returns `{ collection, added }`: a new collection in which every item has a design, and the ids of the items given one, in the series' order.
 
 - An item that has a design is returned unchanged; its design is the context for the items after it.
-- A design depends only on the items before it: items after it don't change it.
 - Composing items after stored designs gives the designs that composing all the items in one call gives.
 - Every stored design is checked with `check`, wherever it is in the collection.
 - `compose` refuses a collection that isn't a list, an item that isn't an object, an unknown key, a missing, empty or repeated id, and a design that isn't an object. It doesn't check the values of `text`, `content`, `params` and `sizes`; `checkCollection` does.
@@ -85,7 +85,7 @@ Patterns and layouts never use colour names; they use **colour slots**:
 | slot | meaning |
 |---|---|
 | `base` | the design's ground colour |
-| `a`, `b`, `c` … | accents; their number is `config.accents` (default 3) |
+| `a`, `b`, `c` … | accents; their number is `look.accents` (default 3) |
 | `contrast` | `design.contrast`: when composed, the remaining palette colour furthest from the base and accents |
 | `ink` | `palette.ink`, for rules and outlines |
 | fixed colours | each colour named in `palette.fixed`: the same on every design, and never chosen as a base or accent |
@@ -95,13 +95,13 @@ Each design assigns palette colours to the colour slots. `gen.hex(name)` returns
 
 ## Shapes
 
-A shape is a closed path in the unit box `[-.5, .5]²` made of straight lines and circular arcs. Because arcs stay circular under rotation, mirroring and uniform scaling, every shape transforms exactly. See the [Shape library](/reference/shapes) for the built-in set; `star(n,k)` and `polygon(n)` are parametric, and `config.userShapes` adds more.
+A shape is a closed path in the unit box `[-.5, .5]²` made of straight lines and circular arcs. Because arcs stay circular under rotation, mirroring and uniform scaling, every shape transforms exactly. See the [Shape library](/reference/shapes) for the built-in set; `star(n,k)` and `polygon(n)` are parametric, and `look.userShapes` adds more.
 
 ## Patterns
 
 A pattern is a tree of plain objects that places shapes in a region: lattices with symmetries, concentric copies, rays, rotated or sheared frames, subdivision and recursion. Settings can vary by cell index or by seeded randomness. See [Patterns](/guide/patterns).
 
-Patterns are chosen by name. moquette has a library of built-in patterns ([Pattern library](/reference/patterns)), and `config.patterns` can add more. An **open** pattern uses the shape `'$motif'`, which is filled from `config.motifs`; the design records the filled name, for example `tiles(triangle)`.
+Patterns are chosen by name. moquette has a library of built-in patterns ([Pattern library](/reference/patterns)), and `look.patterns` can add more. An **open** pattern uses the shape `'$motif'`, which is filled from `look.motifs`; the design records the filled name, for example `tiles(triangle)`.
 
 ## Layouts and slots
 
@@ -136,7 +136,7 @@ For example, one release from the [records example](/examples/records):
 }
 ```
 
-A design is JSON-serialisable. Drawing it again with the same generator, layout, size and item values gives the same SVG. See [Designs and determinism](/guide/designs).
+A design is JSON-serialisable. Drawing it again with the same generator, layout, size, text, content and params gives the same SVG. See [Designs and determinism](/guide/designs).
 
 ## Names and spelling
 

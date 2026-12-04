@@ -4,7 +4,7 @@ import { data as ex } from './layouts.data.js'
 
 # Layouts
 
-A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `config.layouts` and an item is drawn into it with `gen.draw(item, name)`.
+A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `look.layouts` and an item is drawn into it with `gen.draw(item, name)`.
 
 In the examples, the design has the base `kinari`, the accents `indigo`, `shu` and `kin`, and the patterns `seigaiha` (primary), `dots` (secondary) and `zigzag` (trim).
 
@@ -41,7 +41,7 @@ Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `
 
 ## Text
 
-`text` sets a field of the item's `text` (`{ field: '…' }`, with draw's `options.text` laid over it) in its region, using a font from `config.fonts`, and draws it as outlines. The output is the same wherever it is viewed and needs no fonts installed. Each glyph's outline is written once per drawing, in `<defs>`, and reused for every occurrence, which keeps files small.
+`text` sets a field of the item's `text` (`{ field: '…' }`, with draw's `options.text` laid over it) in its region, using a font from `look.fonts`, and draws it as outlines. The output is the same wherever it is viewed and needs no fonts installed. Each glyph's outline is written once per drawing, in `<defs>`, and reused for every occurrence, which keeps files small.
 
 ```js
 import { readFile } from 'node:fs/promises';
@@ -61,7 +61,7 @@ gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, sizes: { sleeve: [600,
 | option | default | meaning |
 |---|---|---|
 | `field` | (required) | key in the item's `text`. A missing or empty field draws nothing; a field longer than 2000 characters is refused |
-| `font` | the first font | name in `config.fonts`; an unknown name is refused when the generator is made. In a generator with no fonts, a text node with text to set is refused when drawn |
+| `font` | the first font | name in `look.fonts`; an unknown name is refused when the generator is made. In a generator with no fonts, a text node with text to set is refused when drawn |
 | `size` | `.5` | cap height, as a fraction of the region's height (less padding) |
 | `colour` | `'ink'` | colour slot |
 | `on` | none | a colour slot the text sits on. The text takes `colour` or `light`, whichever contrasts more with it |
@@ -160,7 +160,7 @@ layouts: {
 
 The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`. `compose` fills each slot for every design; `gen.vocabulary.slots` lists them.
 
-`config.slots` limits a pattern slot to some of the patterns:
+`look.slots` limits a pattern slot to some of the patterns:
 
 ```js
 slots: { trim: ['dots', 'zigzag'] }

@@ -6,7 +6,7 @@ Use moquette when things need to look consistently good. Define your look and la
 
 <p><img src=".github/readme/records.svg" alt="Four record sleeves from one look" width="100%"></p>
 
-moquette produces unique but visually consistent SVG designs across a series of items. It is a JavaScript library and a command-line tool, and it runs in Node, Bun, Deno and the browser.
+moquette produces unique but visually consistent designs across a series of items. It is a JavaScript library and a command-line tool, and it runs in Node, Bun, Deno and the browser.
 
 Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/moquette/)
 
@@ -59,7 +59,7 @@ writeFileSync('first-post.svg', gen.draw(collection[0], 'poster').svg);
 writeFileSync('posts.json', formatCollection(collection));
 ```
 
-`compose` gives each item without a design one, composed after the items before it, and returns the collection with the designs. A design is plain data: stored with its item, in one file as here or in each item's own record, it is returned unchanged by later runs and draws the same. See [Getting started](https://scatteredink.github.io/moquette/guide/getting-started) and [Keeping a series](https://scatteredink.github.io/moquette/guide/series).
+`compose` gives each item without a design one, composed after the items before it, and returns the collection with the designs. A design is plain data: stored with its item, in one file as here or in each item's own record, it is returned unchanged by later runs and draws the same. See [Getting started](https://scatteredink.github.io/moquette/guide/getting-started) and [Collections and changes](https://scatteredink.github.io/moquette/guide/collections).
 
 ## CLI
 

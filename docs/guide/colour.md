@@ -9,7 +9,7 @@ import { data } from './colour.data.js'
 | slot | value |
 |---|---|
 | `base` | `design.base` |
-| `a`, `b`, `c` … | `design.accents[0]`, `[1]`, `[2]` …; the count is `config.accents` (default 3) |
+| `a`, `b`, `c` … | `design.accents[0]`, `[1]`, `[2]` …; the count is `look.accents` (default 3) |
 | `contrast` | `design.contrast`. `compose` and `options` store it: a pinned contrast, else the palette colour, other than the base and accents, with the greatest minimum RGB distance to them. A design without one (saved before 0.2) is drawn with that derived colour, and `refit` stores it |
 | `ink` | `palette.ink` (default `#000000`) |
 | fixed colours | each colour named in `palette.fixed`, under its own name: the same on every design, and never chosen as a base or accent |
@@ -54,10 +54,20 @@ Eight consecutive designs from `examples/geometric.json`: base, then accents. A 
 <table>
 <thead><tr><th></th><th>base</th><th>accents</th></tr></thead>
 <tbody>
-<tr v-for="(L, i) in data" :key="i">
+<tr v-for="(L, i) in data.series" :key="i">
 <td>{{ i }}</td>
 <td><span :style="{ display: 'inline-block', width: '14px', height: '14px', background: L.hex[L.base], verticalAlign: 'middle', marginRight: '6px', outline: '1px solid var(--vp-c-divider)' }"></span><code>{{ L.base }}</code> {{ L.loud ? '●' : '' }}</td>
 <td><template v-for="a in L.accents" :key="a"><span :style="{ display: 'inline-block', width: '14px', height: '14px', background: L.hex[a], verticalAlign: 'middle', margin: '0 6px 0 0', outline: '1px solid var(--vp-c-divider)' }"></span><code style="margin-right: 10px">{{ a }}</code></template></td>
 </tr>
 </tbody>
 </table>
+
+## Colours in CSS
+
+`gen.hex(name)` returns the hex value of a colour in `palette.colours`, so a page can use a design's colours around its drawing. With the generator and collection of [Getting started](/guide/getting-started):
+
+<div v-html="data.hex"></div>
+
+<div v-html="data.css"></div>
+
+`hex` throws for a name that isn't in `palette.colours`, including the names of fixed colours.

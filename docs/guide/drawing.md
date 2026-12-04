@@ -7,15 +7,15 @@ import { data } from './drawing.data.js'
 `gen.draw(item, layout, options)` draws one item into a named layout and returns `{ svg, anchors }`: the SVG as a string, and the boxes of the regions the layout names with `anchor`.
 
 - `item` is an item of a collection, `{ id, text, content, params, sizes, data, design }`. Its design, `text`, `content` and `params` are drawn, and its `sizes` gives the size (see [Size](#size)); its `id` and `data` don't change the drawing.
-- An item without a design is refused, naming the item: `draw` doesn't compose. To draw a design that isn't stored, such as one of `options`' designs, give it to the item for that call: `draw({ ...item, design }, layout)`.
-- The item's shape is checked as `compose` checks it, and the values of its `text`, `content`, `params` and `sizes` as `checkCollection` checks them. The design is checked with `check`. A pattern slot or window slot the design lacks is filled from the design's `seed`.
+- An item without a design is refused, naming the item: `draw` doesn't compose. To draw a design that isn't stored, such as one that `gen.options` returns, give it to the item for that call: `draw({ ...item, design }, layout)`.
+- `draw` checks the item as `checkCollection` does, and its design with [`check`](/guide/concepts#checking-a-design).
 - The same item, layout, size and options give the same SVG.
 
 The examples on this page use the [records example](/examples/records)'s look and collection, with one layout added, a web banner:
 
 <div v-html="data.setup"></div>
 
-## Values of one drawing
+## Changing one drawing
 
 The item holds facts about the item. A value that belongs to one drawing, such as a smaller size for a list or a title shortened to fit, is given in `options`. It applies to that drawing only and isn't stored; the item is unchanged after the call.
 
@@ -70,7 +70,7 @@ A page can place its own HTML in a box: a title set in the page's fonts, a link,
 
 ### Reading a box that depends on the design
 
-A box can depend on the design: here the cut between the pattern and the title is a `range`, decided by each design's `seed`, and a layout alternative or a design's window shape can move a box too. To read the boxes without keeping the drawings, for example to set each title's size before the page is built, draw the layout once and keep only `anchors`. The same item, layout and size draw the same, so the box is the box of the drawing made later.
+A box can move from one design to the next. Here the cut between the pattern and the title is a `range`, so each design's `seed` sets it; a layout alternative or a window shape can move a box too. To read every item's box before the page is built, for example to size each title, draw each item and keep only `anchors`. A later drawing with the same item, layout and size is identical, so its box is the same.
 
 <div v-html="data.measure"></div>
 

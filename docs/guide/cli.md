@@ -60,7 +60,7 @@ moquette compose moquette.json --items posts.json
 moquette render moquette.json --items posts.json -o covers/ --strict
 ```
 
-Removing or reordering lines, or changing an item's text, leaves every stored design as it is. See [Keeping a series](/guide/series).
+Removing or reordering lines, or changing an item's text, leaves every stored design as it is. See [Collections and changes](/guide/collections).
 
 ## compose
 
