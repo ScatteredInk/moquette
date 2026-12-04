@@ -10,8 +10,9 @@
 //    replaced photo, in the item or in one drawing's options, leaves the item's design unchanged.
 // 2. Lists every draw call in the docs' code (the .js and .mjs files under docs/, and the code blocks of its .md pages) with
 //    the options it passes, and fails if a call passes anything but the values of one drawing: options other than `id`,
-//    `inner`, `preserveAspectRatio` and `minCell` (text, content, params and size belong to the item or the look), options
-//    that aren't written out as an object, or 0.1's width and height. The checks in docs/.vitepress/checks are left out:
+//    `inner`, `preserveAspectRatio`, `minCell`, `size` and `text` (`size` and `text` may override the item's or the look's
+//    for that drawing; `content` and `params` belong to the item or the look), options that aren't written out as an
+//    object, or 0.1's width and height. The checks in docs/.vitepress/checks are left out:
 //    they call moquette 0.1's draw on purpose, to compare with it.
 //
 // Exits 1 if any check fails.
@@ -123,7 +124,14 @@ console.log(
 );
 
 // 2. the docs' draw calls
-const ALLOWED = ["id", "inner", "preserveAspectRatio", "minCell"];
+const ALLOWED = [
+  "id",
+  "inner",
+  "preserveAspectRatio",
+  "minCell",
+  "size",
+  "text",
+];
 const files = [];
 const walk = (dir) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
