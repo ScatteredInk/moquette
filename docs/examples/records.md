@@ -46,7 +46,7 @@ Because the disc's centre label uses the same `primary` slot as the sleeve, each
 
 ### Text
 
-Fonts are loaded from files and named in `fonts`. A `text` node sets one field of the text passed to `draw`, in its region: `size` is the cap height as a fraction of the region's height, `lines` the most lines it may wrap to, and it shrinks to fit when a title is long.
+Fonts are loaded from files and named in `fonts`. A `text` node sets one field of the item's `text` in its region: `size` is the cap height as a fraction of the region's height, `lines` the most lines it may wrap to, and it shrinks to fit when a title is long.
 
 <details class="excerpt"><summary>the font and the title's text node in records.json, and the draw call</summary><div v-html="data.recordsParts.text"></div><div v-html="data.recordsParts.draw"></div></details>
 
@@ -83,7 +83,7 @@ Patterns never name colours: they use the colour slots `base`, `a`, `b` and `c`.
 
 The rules can be changed in the config's `rules`; see [Colour](/guide/colour).
 
-The releases at the top were picked from a longer run and pinned: each passes its whole design as `pinned`, so it draws the same whatever comes before it.
+The releases at the top were picked from a longer run. Each is an item of `examples/records.collection.json` with its stored design, so it draws the same whatever comes before it.
 
 ## Config
 
@@ -97,14 +97,9 @@ The JavaScript that draws the releases: it loads the config and its font, reads 
 
 <div v-html="data.code.records"></div>
 
-From the command line, with font paths read relative to the config:
+From the command line, with font paths read relative to the config: one release's sleeve, and every release in every layout:
 
 ```sh
-npx moquette draw examples/records.json --seed "Heat Wave" --layout sleeve --text "title=Heat Wave" --text "artist=The Sundown Players" -o heat-wave.svg
-```
-
-`--seed` composes one design on its own. For a series, give `render` all the items in order, each with its text, so that neighbouring designs differ and the patterns are used evenly:
-
-```sh
-npx moquette render examples/records.json --items releases.json -o sleeves
+npx moquette draw examples/records.json --items examples/records.collection.json --item for-auntie-lorna --layout sleeve -o for-auntie-lorna.svg
+npx moquette render examples/records.json --items examples/records.collection.json -o sleeves
 ```

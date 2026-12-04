@@ -25,7 +25,7 @@ A layout is a tree of nodes. It divides a surface into regions and fills them wi
 - **`cutout`** draws a shape, sized as a fraction of its region, in a colour or filled with a pattern: the cover's paper disc and the spine's ant.
 - **`split`** divides its region along an axis into parts: the spine, from top to foot.
 - **`box`** places a child region inside its parent, by position and size: the title and author on the cover.
-- **`text`** sets one field of the text passed to `draw` in its region: the title and the author.
+- **`text`** sets one field of the item's `text` in its region: the title and the author.
 
 ### Cover
 

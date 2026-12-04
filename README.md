@@ -14,8 +14,9 @@ Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/
 
 - **Look:** the visual elements shared across a series, as JSON: a palette, fonts, patterns, and the shapes that patterns and cutouts may use.
 - **Layouts:** where and how each item's patterns, colours, text and photos are placed. A series can have as many layouts as it needs: a sleeve and a disc, a poster and a ticket.
-- **Generator:** applies a look and its layouts to a series of items. It composes a different design for each item, then draws it with the item's own text and photos. It balances designs across the series: patterns are used evenly, and neighbouring items get different colours.
-- **Design:** one item's set of choices: a base colour, accents, and a pattern for each slot. It draws the same in every layout, every time, and any choice can be fixed by hand.
+- **Generator:** applies a look and its layouts to a series of items. It gives each item a design composed after the designs of the items before it, so the series stays balanced: patterns are used evenly, and neighbouring items get different colours. Then it draws each item with the item's own text and photos.
+- **Design:** one item's set of choices: a base colour, accents, a pattern for each slot, and a seed for the details. It draws the same in every layout, every time.
+- **Series:** the thing you make: your record releases, your books, your posts. moquette keeps it as a collection: a list of your items in the series' order, each with its text, photos and design. Once an item has a design, it stays: adding, removing or reordering items, or correcting a title, leaves every other design as it is.
 - **Grammar:** shapes, patterns and layouts are all written in one grammar of plain data. There is a library of built-in patterns and shapes, and you can write your own.
 
 ## Install
@@ -30,9 +31,9 @@ The library is ES modules, with one dependency, [opentype.js](https://github.com
 
 ```js
 import { writeFileSync } from 'node:fs';
-import { createGenerator, split, fill, solid, over, cutout } from 'moquette';
+import { createGenerator, formatCollection, split, fill, solid, over, cutout } from 'moquette';
 
-const gen = createGenerator({
+const look = {
   palette: {
     colours: { indigo: '#22356b', sumi: '#1c1f26', kinari: '#f3ecdc', shu: '#d9452b', kin: '#c99a2e', sora: '#7fa7c9', matcha: '#7a9a4a', sakura: '#e9b2b5' },
     loud: ['shu', 'kin'],
@@ -48,13 +49,16 @@ const gen = createGenerator({
     ], { rule: 6 }),
   },
   sizes: { poster: [420, 594] },
-});
+};
+const gen = createGenerator(look);
 
+// a collection: the series' items, in order
 const { collection } = gen.compose([{ id: 'first-post' }, { id: 'second-post' }]);
 writeFileSync('first-post.svg', gen.draw(collection[0], 'poster').svg);
+writeFileSync('posts.json', formatCollection(collection));
 ```
 
-A design is plain data, so it can be saved with its item, for example in a post's frontmatter, and the item drawn again later with the same result. See [Getting started](https://scatteredink.github.io/moquette/guide/getting-started).
+`compose` gives each item without a design one, composed after the items before it, and returns the collection with the designs. A design is plain data: stored with its item, in one file as here or in each item's own record, it is returned unchanged by later runs and draws the same. See [Getting started](https://scatteredink.github.io/moquette/guide/getting-started) and [Keeping a series](https://scatteredink.github.io/moquette/guide/series).
 
 ## CLI
 

@@ -24,7 +24,7 @@ A layout is a tree of nodes. It divides a surface into regions and fills them wi
 - **`box`** places a child region inside its parent, by position and size: every band of pattern and every piece of text has a fixed place.
 - **`fill`** fills its region with the design's pattern for a slot: the band of notation, and the ticket's perforation.
 - **`cutout`** draws a shape and shows a pattern or an image through it: the photo, in the design's window shape.
-- **`text`** sets one field of the text passed to `draw` in its region: the hall, the performers, the works, the date and the seat.
+- **`text`** sets one field of the item's `text` in its region: the hall, the performers, the works, the date and the seat.
 
 Every piece is laid out on the same rhythm: the patterns are drawn on a stave unit of 7 pixels, and every band of pattern is a whole number of staves deep, so no stave is ever cut.
 
@@ -82,7 +82,7 @@ Each concert's photo comes from its item's `content: { photo: url }` and is show
 
 ### Text
 
-Every piece's text comes from the concert's item, one `text` object per concert, and each field has a fixed place and cap height. A duo's names are split over two fields, so the line breaks after "and". The fonts are variable: each entry in `fonts` names a file and the instance to draw.
+Every piece's text comes from the concert's item, one `text` object per concert, and each field has a fixed place and cap height. A duo's names are split over two fields, so the line breaks after "and". The fonts are variable: each font in `fonts` names a file and the instance to draw.
 
 <details class="excerpt"><summary>the fonts in concerts.json</summary><div v-html="data.concertsParts.fonts"></div></details>
 

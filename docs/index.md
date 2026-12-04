@@ -8,7 +8,7 @@ import { withBase } from 'vitepress'
 import { data } from './index.data.js'
 const tabs = [['records', 'Records'], ['books', 'Books'], ['socials', 'Socials'], ['concerts', 'Concerts']]
 const tab = ref('records')
-const steps = [['look', 'Look'], ['layouts', 'Layouts'], ['generator', 'Generator'], ['designs', 'Designs'], ['grammar', 'Grammar'], ['runs', 'Where it runs']]
+const steps = [['look', 'Look'], ['layouts', 'Layouts'], ['generator', 'Generator'], ['designs', 'Designs'], ['series', 'Series'], ['grammar', 'Grammar'], ['runs', 'Where it runs']]
 const how = ref('look')
 // the install command, copied on request; if the clipboard is refused the command stays selectable
 const copied = ref(false)
@@ -94,15 +94,21 @@ onMounted(() => {
       <button class="how-next" @click="how = 'generator'">Next: Generator →</button>
     </div>
     <div v-show="how === 'generator'" id="how-panel-generator" role="tabpanel" aria-labelledby="how-tab-generator" class="how-body">
-      <p>A generator applies a look and its layouts to a series of items. It composes a different design for each item, then draws it with the item's own text and photos. It also balances designs across the series: patterns are used evenly, and neighbouring items get different colours.</p>
+      <p>A generator applies a look and its layouts to a series of items. It gives each item a design composed after the designs of the items before it, so the series stays balanced: patterns are used evenly, and neighbouring items get different colours. Then it draws each item with the item's own text and photos.</p>
       <figure class="generator-diagram wide-only" v-html="data.how.generator"></figure>
       <figure class="generator-diagram phone-only" v-html="data.how.generatorTall"></figure>
       <button class="how-next" @click="how = 'designs'">Next: Designs →</button>
     </div>
     <div v-show="how === 'designs'" id="how-panel-designs" role="tabpanel" aria-labelledby="how-tab-designs" class="how-body">
-      <p>A design is one item's set of choices: a base colour, accents, and a pattern for each slot. It draws the same in every layout, every time. Any choice can be fixed by hand.</p>
+      <p>A design is one item's set of choices: a base colour, accents, a pattern for each slot, and a seed for the details. It draws the same in every layout, every time.</p>
       <figure class="annotated wide-only" v-html="data.how.annotated"></figure>
       <div class="how-pair phone-only"><figure v-for="b in data.how.drawn" :key="b.layout" v-html="b.svg"></figure></div>
+      <button class="how-next" @click="how = 'series'">Next: Series →</button>
+    </div>
+    <div v-show="how === 'series'" id="how-panel-series" role="tabpanel" aria-labelledby="how-tab-series" class="how-body">
+      <p>A series is the thing you make: your record releases, your books, your posts. moquette keeps it as a collection: a list of your items in the series' order, each with its text, photos and design.</p>
+      <p>Once an item has a design, it stays. Adding, removing or reordering items, or correcting a title, leaves every other design as it is.</p>
+      <!-- Planned visual: the releases as a list → the same list with a design on each row → the drawn sleeves. -->
       <button class="how-next" @click="how = 'grammar'">Next: Grammar →</button>
     </div>
     <div v-show="how === 'grammar'" id="how-panel-grammar" role="tabpanel" aria-labelledby="how-tab-grammar" class="how-body">
