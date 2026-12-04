@@ -3,296 +3,38 @@ import { readFileSync } from "node:fs";
 import { loadExample, fluid, lib, designsOf } from "./render.js";
 import { letterPath } from "./wordmark.js";
 
-// the four releases shown: a collection (examples/records.collection.json), each item with its text and its design, chosen
-// from a longer run of the series
-export const RECORDS = lib.parseCollection(
-  readFileSync(
-    new URL("../../examples/records.collection.json", import.meta.url),
-    "utf8",
-  ),
-);
-// the four books shown, with their stored designs; each design leaves out the print slot, which draw fills from its seed
-const book = (base, ink, primary, seed) => ({
-  base,
-  accents: [ink],
-  patterns: { primary },
-  seed,
-});
-export const BOOKS = [
-  ["Feedback Hoops", "Edwin Saar", book("black", "federal", "rays", 650538)],
-  ["Many Hands", "Hanna Kroll", book("red", "blue", "squares", 815629)],
-  [
-    "How Ideas Spread",
-    "Mila Ferrante",
-    book("burgundy", "teal", "targets", 396148),
-  ],
-  [
-    "Open Standards",
-    "Lena Moravec",
-    book("federal", "orange", "moire", 348652),
-  ],
-];
-// the four posts shown, with their stored designs; three carry a photo (Unsplash), shown in duotone
-const post = (base, accents, primary, seed) => ({
-  base,
-  accents,
-  patterns: { primary, photo: "blank", mark: "badge" },
-  seed,
-});
-export const POSTS = [
-  [
-    "A night shift with the route setters",
-    "xpkVVBbVk9U",
-    post("blue", ["tangerine", "cyan", "white"], "route", 563004),
-  ],
-  [
-    "Ten problems that taught me to read a wall",
-    "XSEazbZB0WY",
-    post("cyan", ["pink", "white", "night"], "macro", 601889),
-  ],
-  [
-    "What chalk actually does to your skin",
-    "ZHsG61qr5ak",
-    post("violet", ["pink", "lime", "night"], "volumes", 376057),
-  ],
-  [
-    "Should the grades go on the wall at all?",
-    null,
-    post("green", ["violet", "stone", "lime"], "route", 78977),
-  ],
-];
-// the four concerts shown, with their stored designs, from the hall's season; each concert's text fills all of its pieces
-const concert = (
-  performer,
-  series,
-  photo,
-  [day, dayNum, month, time],
-  players,
-  works,
-  times,
-  [row, seat, price],
-  [base, stock, primary, window, seed],
-) => ({
-  performer,
-  series,
-  photo,
-  day,
-  dayNum,
-  month,
-  time,
-  players,
-  works,
-  times,
-  row,
-  seat,
-  price,
-  design: {
-    base,
-    accents: [stock],
-    patterns: { primary, perf: "perf", photo: "plate" },
-    windows: { window },
-    seed,
-  },
-});
-export const HALL = "Wrenfield Hall";
-export const CONCERTS = [
-  concert(
-    "Aldous Quartet",
-    "String quartets",
-    "AAnoZVR6vm8",
-    ["Thursday", "14", "January", "7.30 pm"],
-    "Ines Marlow violin, Pieter Haas violin, Joan Arkwright viola, Samuel Teo cello",
-    [
-      [
-        "Joseph Haydn",
-        "1732–1809",
-        "String Quartet in D major, Op. 76 No. 5",
-        "Allegretto – Largo. Cantabile e mesto – Menuetto. Allegro – Finale. Presto",
-      ],
-      [
-        "Béla Bartók",
-        "1881–1945",
-        "String Quartet No. 4, Sz. 91",
-        "Allegro – Prestissimo, con sordino – Non troppo lento – Allegretto pizzicato – Allegro molto",
-      ],
-      [
-        "Franz Schubert",
-        "1797–1828",
-        "String Quartet in G major, D. 887",
-        "Allegro molto moderato – Andante un poco moto – Scherzo. Allegro vivace – Allegro assai",
-      ],
-    ],
-    ["7.30 pm", "8.25 pm", "8.45 pm", "9.35 pm"],
-    ["F", "12", "£24"],
-    ["oxblood", "heather", "modes", "square", 743260],
-  ),
-  concert(
-    "Harrow Trio",
-    "Piano trios",
-    "tU8OJ5pdCUQ",
-    ["Thursday", "11", "March", "7.30 pm"],
-    "Lise Andrade violin, Felix Narbonne cello, Ruth Ellery piano",
-    [
-      [
-        "Joseph Haydn",
-        "1732–1809",
-        "Piano Trio in G major, Hob. XV:25",
-        "Andante – Poco adagio, cantabile – Rondo all’Ongarese. Presto",
-      ],
-      [
-        "Dmitri Shostakovich",
-        "1906–1975",
-        "Piano Trio No. 2 in E minor, Op. 67",
-        "Andante – Allegro con brio – Largo – Allegretto",
-      ],
-      [
-        "Ludwig van Beethoven",
-        "1770–1827",
-        "Piano Trio in B flat major, Op. 97, Archduke",
-        "Allegro moderato – Scherzo. Allegro – Andante cantabile ma però con moto – Allegro moderato",
-      ],
-    ],
-    ["7.30 pm", "8.20 pm", "8.40 pm", "9.25 pm"],
-    ["H", "14", "£22"],
-    ["aubergine", "sky", "phrases", "circle", 361862],
-  ),
-  concert(
-    "Mira Castell",
-    "Piano",
-    "aDOBzWkFI4E",
-    ["Saturday", "23", "January", "7.30 pm"],
-    "Mira Castell piano",
-    [
-      [
-        "Johann Sebastian Bach",
-        "1685–1750",
-        "Partita No. 6 in E minor, BWV 830",
-        "Toccata – Allemanda – Corrente – Air – Sarabande – Tempo di Gavotta – Gigue",
-      ],
-      [
-        "Leoš Janáček",
-        "1854–1928",
-        "In the Mists",
-        "Andante – Molto adagio – Andantino – Presto",
-      ],
-      [
-        "Robert Schumann",
-        "1810–1856",
-        "Kreisleriana, Op. 16",
-        "Eight fantasies",
-      ],
-    ],
-    ["7.30 pm", "8.15 pm", "8.35 pm", "9.10 pm"],
-    ["C", "7", "£28"],
-    ["prussian", "mint", "metre", "circle", 116267],
-  ),
-  concert(
-    "Ilse Brandt and Oren Lask",
-    "Cello and piano",
-    "rfVkYXHoGEo",
-    ["Tuesday", "13", "April", "7.30 pm"],
-    "Ilse Brandt cello, Oren Lask piano",
-    [
-      [
-        "Claude Debussy",
-        "1862–1918",
-        "Cello Sonata in D minor",
-        "Prologue – Sérénade – Finale",
-      ],
-      [
-        "Benjamin Britten",
-        "1913–1976",
-        "Cello Sonata in C major, Op. 65",
-        "Dialogo – Scherzo-pizzicato – Elegia – Marcia – Moto perpetuo",
-      ],
-      [
-        "Johannes Brahms",
-        "1833–1897",
-        "Cello Sonata No. 1 in E minor, Op. 38",
-        "Allegro non troppo – Allegretto quasi menuetto – Allegro",
-      ],
-    ],
-    ["7.30 pm", "8.05 pm", "8.25 pm", "8.55 pm"],
-    ["D", "9", "£20"],
-    ["umber", "shell", "metre", "tall", 602709],
-  ),
-];
-/** the text fields of one concert's pieces: two works before the interval, one or two after it */
-function concertText(c) {
-  const surname = (name) => name.split(" ").pop();
-  const duo = c.performer.includes(" and ")
-    ? [
-        c.performer.replace(/ and .*/, " and"),
-        c.performer.replace(/.* and /, ""),
-      ]
-    : null;
-  const before = c.works
-      .slice(0, 2)
-      .map((w) => surname(w[0]))
-      .join(", "),
-    after = c.works
-      .slice(2)
-      .map((w) => surname(w[0]))
-      .join(", ");
-  const text = {
-    hall: HALL,
-    series: c.series,
-    performer: c.performer,
-    players: c.players,
-    composers: [...new Set(c.works.map((w) => surname(w[0])))].join(", "),
-    date: `${c.day} ${c.dayNum} ${c.month}, ${c.time}`,
-    dateShort: `${c.day.slice(0, 3)} ${c.dayNum} ${c.month.slice(0, 3)}`,
-    when: `${c.day} ${c.dayNum} ${c.month}, ${c.time.replace(" pm", "")} to about ${c.times[3]}`,
-    day: c.day,
-    dayNum: c.dayNum,
-    month: c.month,
-    time: c.time,
-    dateOnly: `${c.day} ${c.dayNum} ${c.month}`,
-    // on the handout a single name sits on the lower of its two lines; on the screen, on the upper
-    name1: duo ? duo[0] : "",
-    name2: duo ? duo[1] : c.performer,
-    duo1: duo ? duo[0] : c.performer,
-    duo2: duo ? duo[1] : "",
-    interval: "Interval of twenty minutes",
-    tonight: "This evening",
-    area: "Stalls",
-    row: c.row,
-    seat: c.seat,
-    price: c.price,
-    areaLabel: "Area",
-    rowLabel: "Row",
-    seatLabel: "Seat",
-    priceLabel: "Price",
-  };
-  c.works.forEach(([composer, dates, title, movements], i) => {
-    Object.assign(text, {
-      [`w${i + 1}c`]: composer,
-      [`w${i + 1}d`]: dates,
-      [`w${i + 1}t`]: title,
-      [`w${i + 1}m`]: movements,
-    });
-  });
-  [
-    [c.times[0], before],
-    [c.times[1], "Interval"],
-    [c.times[2], after],
-    [c.times[3], "Ends"],
-  ].forEach(([at, part], i) => {
-    Object.assign(text, { [`at${i}`]: at, [`part${i}`]: part });
-  });
-  return text;
-}
-export const SITE = "Problems";
+/** a collection from examples/: items with their text and their stored designs */
+const readCollection = (name) =>
+  lib.parseCollection(
+    readFileSync(
+      new URL(`../../examples/${name}.collection.json`, import.meta.url),
+      "utf8",
+    ),
+  );
+// the four releases shown (examples/records.collection.json), chosen from a longer run of the series
+export const RECORDS = readCollection("records");
+// the four books shown, with their stored designs (examples/books.collection.json); each design leaves out the print
+// slot, which draw fills from its seed
+export const BOOKS = readCollection("books");
+// the four posts shown, with their stored designs (examples/socials.collection.json); three carry a photo (Unsplash),
+// shown in duotone
+const POSTS = readCollection("socials");
+// the four concerts shown, with their stored designs, from the hall's season (examples/concerts.collection.json); each
+// concert's text fills all of its pieces
+const CONCERTS = readCollection("concerts");
+const SITE = "Problems";
 const BASE = process.env.DOCS_BASE || "/moquette/";
+/** an item with its photo's path, given from the site's root, served under the docs' base */
+const served = (item) =>
+  item.content?.photo
+    ? {
+        ...item,
+        content: { ...item.content, photo: BASE + item.content.photo.slice(1) },
+      }
+    : item;
 
 let n = 0;
 const id = (p) => `${p}${(n++).toString(36)}`;
-/** the designs of items given as [id, design]: compose checks each design and returns it as it is */
-const stored = (gen, items) =>
-  gen
-    .compose(items.map(([id, design]) => ({ id, design })))
-    .collection.map((item) => item.design);
-
 /** each record: its sleeve and its disc, drawn from one design */
 export function records(collection = RECORDS) {
   const config = loadExample("records"),
@@ -308,51 +50,28 @@ export function records(collection = RECORDS) {
 export function books() {
   const config = loadExample("books"),
     gen = lib.createGenerator(config);
-  return stored(
-    gen,
-    BOOKS.map(([title, , design]) => [title, design]),
-  ).map((design, i) => {
-    const item = {
-      id: BOOKS[i][0],
-      text: { title: BOOKS[i][0], author: BOOKS[i][1] },
-      design,
-    };
-    return {
-      title: item.text.title,
-      design,
-      cover: fluid(gen.draw(item, "cover", { id: id("bc"), minCell: 6 }).svg),
-      spine: fluid(gen.draw(item, "spine", { id: id("bs"), minCell: 6 }).svg),
-    };
-  });
+  return gen.compose(BOOKS).collection.map((item) => ({
+    title: item.text.title,
+    design: item.design,
+    cover: fluid(gen.draw(item, "cover", { id: id("bc"), minCell: 6 }).svg),
+    spine: fluid(gen.draw(item, "spine", { id: id("bs"), minCell: 6 }).svg),
+  }));
 }
 /** each post in the four formats a publisher needs, from one design; and the site's mark */
 export const FORMATS = ["card", "square", "story", "banner"];
 export function posts() {
   const config = loadExample("socials"),
     gen = lib.createGenerator(config);
-  return stored(
-    gen,
-    POSTS.map(([title, , design]) => [title, design]),
-  ).map((design, i) => {
-    const [title, photo] = POSTS[i];
-    const item = {
-      id: title,
-      text: { title, site: SITE },
-      content: photo ? { photo: `${BASE}photos/${photo}.jpg` } : {},
-      params: { photo: !!photo },
-      design,
-    };
-    return {
-      title,
-      design,
-      ...Object.fromEntries(
-        FORMATS.map((f) => [
-          f,
-          fluid(gen.draw(item, f, { id: id(`p${f[0]}`) }).svg),
-        ]),
-      ),
-    };
-  });
+  return gen.compose(POSTS.map(served)).collection.map((item) => ({
+    title: item.text.title,
+    design: item.design,
+    ...Object.fromEntries(
+      FORMATS.map((f) => [
+        f,
+        fluid(gen.draw(item, f, { id: id(`p${f[0]}`) }).svg),
+      ]),
+    ),
+  }));
 }
 /** the site's mark */
 export function mark() {
@@ -374,30 +93,16 @@ export const PIECES = ["poster", "handout", "ticket", "tile", "screen"];
 export function concerts(pieces = PIECES) {
   const config = loadExample("concerts"),
     gen = lib.createGenerator(config);
-  return stored(
-    gen,
-    CONCERTS.map((c) => [c.performer, c.design]),
-  ).map((design, i) => {
-    const c = CONCERTS[i],
-      four = c.works.length === 4;
-    const item = {
-      id: c.performer,
-      text: concertText(c),
-      content: { photo: `${BASE}photos/${c.photo}.jpg` },
-      params: { three: !four, four },
-      design,
-    };
-    return {
-      title: c.performer,
-      design,
-      ...Object.fromEntries(
-        pieces.map((p) => [
-          p,
-          fluid(gen.draw(item, p, { id: id(`c${p[0]}`) }).svg),
-        ]),
-      ),
-    };
-  });
+  return gen.compose(CONCERTS.map(served)).collection.map((item) => ({
+    title: item.text.performer,
+    design: item.design,
+    ...Object.fromEntries(
+      pieces.map((p) => [
+        p,
+        fluid(gen.draw(item, p, { id: id(`c${p[0]}`) }).svg),
+      ]),
+    ),
+  }));
 }
 
 /**

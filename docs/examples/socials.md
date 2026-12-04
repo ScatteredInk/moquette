@@ -79,7 +79,7 @@ The palette is bright, with white `paper` fixed for the tags. `rules.minContrast
 
 Photos from Unsplash (Unsplash License): [Corentin Bruneau](https://unsplash.com/photos/xpkVVBbVk9U), [Ryunosuke Kikuno](https://unsplash.com/photos/XSEazbZB0WY), [Derick Anies](https://unsplash.com/photos/ZHsG61qr5ak).
 
-## Config
+## The look
 
 [`examples/socials.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/socials.json):
 
@@ -87,7 +87,9 @@ Photos from Unsplash (Unsplash License): [Corentin Bruneau](https://unsplash.com
 
 ## Drawing
 
-The JavaScript that draws the posts: it loads the config and its font, composes a design for each post, and draws each item, with its title and photo, in every format.
+The posts at the top were picked from a longer run. Each is an item of `examples/socials.collection.json` with its stored design, so it draws the same whatever comes before it.
+
+The JavaScript that draws the posts: it loads the look and its font, reads the collection, composes a design for each post without one, and draws each item, with its title and photo, in every format.
 
 <div v-html="data.code.socials"></div>
 

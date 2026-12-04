@@ -79,7 +79,7 @@ Because the ant is a shape, a pattern can use it too, as in this stylish tote ba
 
 <div class="ant-tote"><figure v-html="data.booksPics.ant"></figure><figure v-html="data.booksPics.tote"></figure></div>
 
-## Config
+## The look
 
 [`examples/books.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/books.json):
 
@@ -87,6 +87,8 @@ Because the ant is a shape, a pattern can use it too, as in this stylish tote ba
 
 ## Drawing
 
-The JavaScript that draws the books: it loads the config and its font, composes a design for each book, and draws each item as a cover and a spine.
+The books at the top were picked from a longer run. Each is an item of `examples/books.collection.json` with its stored design, so it draws the same whatever comes before it.
+
+The JavaScript that draws the books: it loads the look and its font, reads the collection, composes a design for each book without one, and draws each item as a cover and a spine.
 
 <div v-html="data.code.books"></div>

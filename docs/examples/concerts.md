@@ -88,7 +88,7 @@ Every piece's text comes from the concert's item, one `text` object per concert,
 
 Photos from Unsplash (Unsplash License): [Alberto Bigoni](https://unsplash.com/photos/AAnoZVR6vm8), [Eric Soubeyrand de Saint Prix](https://unsplash.com/photos/tU8OJ5pdCUQ), [Thái An](https://unsplash.com/photos/aDOBzWkFI4E), [Vidar Nordli-Mathisen](https://unsplash.com/photos/rfVkYXHoGEo).
 
-## Config
+## The look
 
 [`examples/concerts.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/concerts.json):
 
@@ -96,6 +96,8 @@ Photos from Unsplash (Unsplash License): [Alberto Bigoni](https://unsplash.com/p
 
 ## Drawing
 
-The JavaScript that draws the season: it loads the config and its fonts, composes a design for each concert, and draws each item, with its text and photo, as every piece.
+The concerts at the top were picked from a longer run. Each is an item of `examples/concerts.collection.json` with its stored design, so it draws the same whatever comes before it.
+
+The JavaScript that draws the season: it loads the look and its fonts, reads the collection, composes a design for each concert without one, and draws each item, with its text and photo, as every piece.
 
 <div v-html="data.code.concerts"></div>
