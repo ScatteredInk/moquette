@@ -80,6 +80,10 @@ function glyphPath(rows, x0, u) {
   return d;
 }
 
+/** one letter as a solid <path> in `fill`, `u` the side of a grid cell, its top left at (x, y) */
+export const letterPath = (ch, x, y, u, fill) =>
+  `<path transform="translate(${x} ${y})" d="${glyphPath(GLYPHS[ch], 0, u)}" fill="${fill}"/>`;
+
 // the letters of MOQUETTE, as stored designs: base, accents, pattern and seed for each letter in turn
 const LETTERS = [
   ["teal", ["red", "black", "yellow"], "truchet", 197575],
