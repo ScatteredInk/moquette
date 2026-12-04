@@ -1,13 +1,14 @@
 # CLI
 
+The CLI reads the look from a config file and the items from a collection file. It writes a design into the file for each new item, and draws the items.
+
 ```sh
 npx moquette <command> [options]
 ```
 
 The CLI requires Node 20+. Every command except `init` reads a **config file**:
 - a JSON file, or a JS module (`.js`, `.mjs` or `.cjs`) whose default export is the config;
-- the config is the object passed to `createGenerator`;
-- it may also contain `sizes: { <layout>: [width, height] }`, which `draw`, `render` and `gallery` use when neither the command nor the item gives a size.
+- it holds the look: the object passed to `createGenerator`.
 
 [`examples/indigo.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/indigo.json) and [`examples/geometric.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/geometric.json) are complete configs.
 
@@ -46,7 +47,7 @@ A file that isn't a collection is refused with `checkCollection`'s message, pref
 
 Instead of `--items`, `compose`, `render` and `gallery` take ids as arguments: each is a draft `{ "id": … }`. Giving both is an error.
 
-## Keeping a series in one file
+## One file for the series
 
 The items file is the series: the CLI keeps its designs in it, and writes no other file of designs.
 
