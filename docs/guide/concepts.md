@@ -1,18 +1,26 @@
+<script setup>
+import { data } from './concepts.data.js'
+</script>
+
 # Concepts
 
-- A **[generator](#generator)** holds a look and its layouts. The **look** is what every item in a series shares: the palette, fonts, shapes and patterns.
+- A **series** is the thing you make: a label's releases, a press's books, a magazine's posts. Each thing in it is an **[item](#items)**.
+- The **look** is what every item in a series shares: the palette, fonts, shapes, patterns and layouts. A **[generator](#generator)**, made by `createGenerator(look)`, holds it.
+- A **[design](#designs)** is one item's choices: its colours, a pattern for each slot, window shapes and a seed for everything else.
+- A **[collection](#collections)** is the series as data: a list of items in the series' order, each with its text, photos and design. An item without a design is a **draft**.
+- **[Composing](#composing)** gives each draft a design, with `compose`; **[drawing](/guide/drawing)** renders an item with its design into a layout, with `draw`.
 - The **[palette](#palette-and-colour-slots)** holds the colours; patterns and layouts refer to them through **colour slots**.
 - A **[shape](#shapes)** is a closed path in a unit box, built in or your own.
 - A **[pattern](#patterns)** places shapes in a region, chosen by name.
 - A **[layout](#layouts-and-slots)** divides a surface into regions and fills them through **pattern slots**.
-- A **[design](#designs)** is one item's choices: its colours, a pattern for each slot, window shapes and a seed for everything else.
-- **[Composing](#compose-and-draw)** makes a design for each item, with `compose`; **[drawing](#compose-and-draw)** renders a design into a layout, with `draw`.
+
+<div v-html="data.series"></div>
 
 ## Generator
 
-A generator is created by `createGenerator(config)`:
+A generator is created by `createGenerator(look)`. The look is a plain object, and can be stored as JSON:
 
-| config field | content |
+| field | content |
 |---|---|
 | `palette` | the colours available |
 | `motifs` | shapes that fill the motif of open patterns |
@@ -21,7 +29,52 @@ A generator is created by `createGenerator(config)`:
 | `layouts` | named layouts |
 | `fonts` | fonts for text, by name, each loaded with `loadFont` |
 
-Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules`, `spread`, and `sizes` (the size `draw` uses for a layout when neither its options nor the item give one; the CLI reads it too); any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)).
+Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules`, `spread`, and `sizes` (layout → `[width, height]`, the size `draw` uses for a layout when neither its options nor the item give one); any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)).
+
+## Items
+
+An item is one thing in the series. It is a plain object:
+
+| field | holds | read when |
+|---|---|---|
+| `id` | a non-empty string, unique in the collection, such as a post's slug: the item's identity | composing: a draft's design is composed from it. Drawing doesn't depend on it |
+| `text` | field → string, for the layout's `text` nodes | drawing |
+| `content` | pattern slot → image URL, shown in that slot's cutout in place of its pattern | drawing |
+| `params` | name → value, for `param()` in the layouts and patterns | drawing |
+| `sizes` | layout → `[width, height]`, in place of the look's `sizes` | drawing |
+| `data` | anything: the application's own, kept with the item | never |
+| `design` | the item's [design](#designs); without one, the item is a draft | composing, as the context for the items after it, and drawing |
+
+Only `id` is required. A field given as `null` counts as absent: `design: null` is a draft. Any other key is refused.
+
+Composing reads only `id` and `design`. Drawing reads the design, `text`, `content`, `params` and `sizes`; values that belong to one drawing, such as a smaller size, are given with the draw call. See [Drawing](/guide/drawing).
+
+## Collections
+
+A collection is a list of items. The order of the list is the series' order, the order the application shows the items in; nothing else stores it. A collection is stored as one file, or built at each run from the items' own records, each record holding its design. See [Keeping a series](/guide/series).
+
+## Composing
+
+Every design is composed after the designs of the items before it. `gen.compose(collection, { strict })` gives each draft a design this way, and returns `{ collection, added }`: a new collection in which every item has a design, and the ids of the items given one, in the series' order.
+
+- An item that has a design is returned unchanged; its design is the context for the items after it.
+- A design depends only on the items before it: items after it don't change it.
+- Composing items after stored designs gives the designs that composing all the items in one call gives.
+- Every stored design is checked with `check`, wherever it is in the collection.
+- `compose` refuses a collection that isn't a list, an item that isn't an object, an unknown key, a missing, empty or repeated id, and a design that isn't an object. It doesn't check the values of `text`, `content`, `params` and `sizes`; `checkCollection` does.
+- With `strict: true`, a draft is an error and nothing is composed.
+
+Composing spreads choices across the series: patterns, window shapes and layout alternatives are used evenly, and neighbouring items get different colours. See [Spread](/guide/designs#spread) and [Colour](/guide/colour#assignment).
+
+## Checking a design
+
+`gen.check(design)` is the one definition of a valid design. It returns the design, or throws if the design:
+
+- names a colour, pattern, shape or layout alternative the generator doesn't have;
+- has a base that is also one of its accents;
+- has a contrast that is its base or one of its accents.
+
+A design may lack a pattern slot or window slot the generator has; `draw` fills it from the design's seed. `compose`, `draw`, `options`, `choose` and `refit` check designs with `check` and add no rules of their own. `gen.vocabulary` lists the names a generator accepts.
 
 ## Palette and colour slots
 
@@ -38,7 +91,7 @@ Patterns and layouts never use colour names; they use **colour slots**:
 | fixed colours | each colour named in `palette.fixed`: the same on every design, and never chosen as a base or accent |
 | `null` | draw nothing |
 
-Each design assigns palette colours to the colour slots. See [Colour](/guide/colour).
+Each design assigns palette colours to the colour slots. `gen.hex(name)` returns a colour's hex value. See [Colour](/guide/colour).
 
 ## Shapes
 
@@ -68,7 +121,7 @@ A design records the choices for one item:
 | `windows` | window slot (e.g. `window`) → shape name, for cutouts shaped by the design |
 | `layouts` | layout name → alternative name; only for layouts with alternatives |
 | `seed` | integer that seeds every other number |
-| `contrast` | colour name for the `contrast` slot |
+| `contrast` | colour name for the `contrast` slot; `compose` stores the one it derives. Without it, the contrast colour is derived from the palette |
 
 For example, one release from the [records example](/examples/records):
 
@@ -83,31 +136,7 @@ For example, one release from the [records example](/examples/records):
 }
 ```
 
-A design is JSON-serialisable. Drawing it again with the same generator, layout and size gives the same SVG. See [Designs and determinism](/guide/designs).
-
-## compose and draw
-
-A series is composed as a sequence: each item's design depends only on the items before it.
-
-- `compose(items)` returns one design per item. An item is `{ seed, pinned }`, or a bare string or number as its seed. Items are processed in order; each design depends only on the items before it, and pinned fields override generated ones; a pinned `patterns`, `windows` or `layouts` of `null`, `false` or `[]` pins nothing. `compose` refuses items without a seed, unknown keys in `pinned`, and pinned slots the generator doesn't have; a pinned alternative for a layout the generator doesn't have is dropped. Messages number items from 1.
-- `draw(item, layout, options)` draws an item with its design, text, content and params, and returns `{ svg, anchors }`. The size is `options.size`, else the item's `sizes[layout]`, else the look's `sizes[layout]`. An item without a design is refused. See [Draw](/guide/getting-started#draw).
-
-```js
-import { readFileSync } from 'node:fs';
-import { createGenerator, loadFont } from 'moquette';
-
-const look = JSON.parse(readFileSync('records.json', 'utf8'));   // palette, fonts, patterns, layouts
-look.fonts.anton = loadFont(readFileSync('fonts/Anton-Regular.ttf'));
-const generator = createGenerator(look);
-
-const { collection } = generator.compose([
-  { id: 'second-shift', text: { title: 'Second Shift', artist: 'Clarice Odom' } },
-  { id: 'for-auntie-lorna', text: { title: 'For Auntie Lorna', artist: 'Winston Abara Quintet' } },
-]);
-const { svg } = generator.draw(collection[1], 'sleeve');   // at the look's sizes.sleeve
-```
-
-From the command line, `moquette render records.json --items items.json -o out` does the same for every item and layout, loading the fonts named in the config, and writes `out/For-Auntie-Lorna-sleeve.svg` and so on. Each item in `items.json` can carry its own `text`. See [CLI](/guide/cli).
+A design is JSON-serialisable. Drawing it again with the same generator, layout, size and item values gives the same SVG. See [Designs and determinism](/guide/designs).
 
 ## Names and spelling
 
