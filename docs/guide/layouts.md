@@ -4,7 +4,9 @@ import { data as ex } from './layouts.data.js'
 
 # Layouts
 
-A layout is a tree of plain objects that divides a surface into regions. A layout is registered by name in `look.layouts` and an item is drawn into it with `gen.draw(item, name)`.
+A layout is one format an item is drawn in, such as a record sleeve, a poster or a social card. It divides the drawing into regions and says what fills each one: a pattern, a colour, text or an image. A look can define multiple layouts. Layouts that use the same design use the same colours and patterns.
+
+A layout is a tree of nodes, registered by name in `look.layouts`. An item is drawn into it with `gen.draw(item, name)`.
 
 In the examples, the design has the base `kinari`, the accents `indigo`, `shu` and `kin`, and the patterns `seigaiha` (primary), `dots` (secondary) and `zigzag` (trim).
 
@@ -51,11 +53,12 @@ const display = loadFont(await readFile('fonts/Shrikhand-Regular.ttf'));
 const gen = createGenerator({
   …,
   fonts: { display },
+  sizes: { sleeve: [600, 600] },
   layouts: {
     sleeve: over(fill('primary'), box({ at: [.52, .06], size: [.42, .3] }, text({ field: 'title', font: 'display', size: .3, lines: 3, align: 'right' }))),
   },
 });
-gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, sizes: { sleeve: [600, 600] }, design }, 'sleeve');
+gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, design }, 'sleeve');
 ```
 
 | option | default | meaning |
@@ -89,7 +92,7 @@ gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, sizes: { sleeve: [600,
 
 ## Anchors
 
-A layout node with `anchor: 'name'` reports its region's box from `draw`, in `anchors`. The layout constructors that take options take `anchor` among them: `split`, `fill`, `solid`, `edge`, `cutout`, `panels`, `border`, `box` and `text`, as in `solid('base', { anchor: 'text' })` or `cutout({ …, anchor: 'window' }, fill('primary'))`. `over` takes no options; in JSON, any node can carry `"anchor"`. `anchor(name)` is a node that draws nothing and only reports its box.
+A layout node with `anchor: 'name'` reports its region's box from `draw`, in `anchors`. Every layout constructor that takes options accepts `anchor`: `split`, `fill`, `solid`, `edge`, `cutout`, `panels`, `border`, `box` and `text`, as in `solid('base', { anchor: 'text' })` or `cutout({ …, anchor: 'window' }, fill('primary'))`. `over` takes no options; in JSON, any node can carry `"anchor"`. `anchor(name)` is a node that draws nothing and only reports its box.
 
 <div class="example">
 <div v-html="ex.cutout.code"></div>
@@ -154,7 +157,7 @@ layouts: {
 }
 ```
 
-`compose` chooses an alternative for each design and records it (`layouts: { card: 'wide' }`). `options` with `keep: ['layouts']` keeps a design's alternatives.
+`compose` chooses an alternative for each design and records it (`layouts: { card: 'wide' }`). `gen.options` with `keep: ['layouts']` keeps a design's alternatives.
 
 ## Slots
 

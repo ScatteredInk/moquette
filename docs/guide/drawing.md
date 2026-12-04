@@ -58,7 +58,7 @@ With none of them, `draw` throws, naming the item and the layout. A size is `[wi
 
 ## Anchors
 
-A layout node with `anchor: 'name'` reports its region's box, `{ x, y, w, h }`, in `anchors`, in pixels of the drawing; `anchor(name)` is a node that draws nothing and only reports its box. For a cutout, the box is the outline's bounding square. A node that isn't drawn, because its `when` is false, reports no box. [Layouts](/guide/layouts#anchors) shows how layouts name them.
+`draw` returns the box `{ x, y, w, h }` of each region a layout names with `anchor`, in pixels of the drawing; a node that isn't drawn, because its `when` is false, reports no box. [Layouts](/guide/layouts#anchors) shows how to name them.
 
 ### Placing HTML over a drawing
 
