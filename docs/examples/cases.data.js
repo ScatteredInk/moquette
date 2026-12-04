@@ -143,9 +143,9 @@ const CODE = {
   records: `import { readFile } from 'node:fs/promises';
 import { createGenerator, loadFont, parseCollection } from 'moquette';
 
-const config = JSON.parse(await readFile('examples/records.json', 'utf8'));
-config.fonts.anton = loadFont(await readFile('examples/fonts/Anton-Regular.ttf'));
-const gen = createGenerator(config);
+const look = JSON.parse(await readFile('examples/records.json', 'utf8'));
+look.fonts.anton = loadFont(await readFile('examples/fonts/Anton-Regular.ttf'));
+const gen = createGenerator(look);
 
 // each item: { id, text: { title, artist }, design }
 const collection = parseCollection(await readFile('examples/records.collection.json', 'utf8'));
@@ -153,47 +153,36 @@ for (const item of gen.compose(collection).collection) {
   const sleeve = gen.draw(item, 'sleeve').svg; // at the look's sizes
   const disc = gen.draw(item, 'disc').svg;
 }`,
-  books: `const config = JSON.parse(await readFile('examples/books.json', 'utf8'));
-config.fonts.gloock = loadFont(await readFile('examples/fonts/Gloock-Regular.ttf'));
-const gen = createGenerator(config);
+  books: `const look = JSON.parse(await readFile('examples/books.json', 'utf8'));
+look.fonts.gloock = loadFont(await readFile('examples/fonts/Gloock-Regular.ttf'));
+const gen = createGenerator(look);
 
-const books = [
-  { id: 'feedback-hoops', text: { title: 'Feedback Hoops', author: 'Edwin Saar' } },
-  { id: 'many-hands', text: { title: 'Many Hands', author: 'Hanna Kroll' } },
-  /* … */
-];
-const { collection } = gen.compose(books);
-const cover = gen.draw(collection[0], 'cover').svg; // at the look's sizes
-const spine = gen.draw(collection[0], 'spine').svg;`,
-  socials: `const config = JSON.parse(await readFile('examples/socials.json', 'utf8'));
-config.fonts.barlow = loadFont(await readFile('examples/fonts/Barlow-Black.ttf'));
-const gen = createGenerator(config);
+// each item: { id, text: { title, author }, design }
+const collection = parseCollection(await readFile('examples/books.collection.json', 'utf8'));
+for (const item of gen.compose(collection).collection) {
+  const cover = gen.draw(item, 'cover').svg; // at the look's sizes
+  const spine = gen.draw(item, 'spine').svg;
+}`,
+  socials: `const look = JSON.parse(await readFile('examples/socials.json', 'utf8'));
+look.fonts.barlow = loadFont(await readFile('examples/fonts/Barlow-Black.ttf'));
+const gen = createGenerator(look);
 
-const posts = [{
-  id: 'route-setters',
-  text: { title: 'A night shift with the route setters', site: 'Problems' },
-  content: { photo: '/photos/setters.jpg' },
-  params: { photo: true },
-}, /* … */];
-const { collection } = gen.compose(posts);
-const card = gen.draw(collection[0], 'card').svg; // at the look's sizes
-const story = gen.draw(collection[0], 'story').svg;`,
-  concerts: `const config = JSON.parse(await readFile('examples/concerts.json', 'utf8'));
-// the fonts are variable: each is drawn at the instance the config names
-for (const [name, { path, variation }] of Object.entries(config.fonts)) config.fonts[name] = loadFont(await readFile(\`examples/\${path}\`), { variation });
-const gen = createGenerator(config);
+// each item: { id, text: { title, site }, content: { photo }, params: { photo }, design }
+const collection = parseCollection(await readFile('examples/socials.collection.json', 'utf8'));
+for (const item of gen.compose(collection).collection) {
+  const formats = Object.fromEntries(['card', 'square', 'story', 'banner'].map((format) => [format, gen.draw(item, format).svg]));
+}`,
+  concerts: `const look = JSON.parse(await readFile('examples/concerts.json', 'utf8'));
+// the fonts are variable: each is drawn at the instance the look names
+for (const [name, { path, variation }] of Object.entries(look.fonts)) look.fonts[name] = loadFont(await readFile(\`examples/\${path}\`), { variation });
+const gen = createGenerator(look);
 
-const text = {
-  hall: 'Wrenfield Hall', series: 'String quartets', performer: 'Aldous Quartet', composers: 'Haydn, Bartók, Schubert',
-  date: 'Thursday 14 January, 7.30 pm', w1c: 'Joseph Haydn', w1d: '1732–1809', w1t: 'String Quartet in D major, Op. 76 No. 5', /* … */
-};
-// a programme of three works leaves the fourth slot empty and a deeper band of pattern at the foot of the handout
-const concerts = [
-  { id: 'aldous-quartet', text, content: { photo: '/photos/quartet.jpg' }, params: { three: true, four: false } },
-  /* … */
-];
-const { collection } = gen.compose(concerts);
-const pieces = Object.fromEntries(Object.keys(config.sizes).map((piece) => [piece, gen.draw(collection[0], piece).svg]));`,
+// each item: { id, text, content: { photo }, params: { three, four }, design }; a programme of three works leaves the
+// fourth slot empty and a deeper band of pattern at the foot of the handout
+const collection = parseCollection(await readFile('examples/concerts.collection.json', 'utf8'));
+for (const item of gen.compose(collection).collection) {
+  const pieces = Object.fromEntries(Object.keys(look.sizes).map((piece) => [piece, gen.draw(item, piece).svg]));
+}`,
 };
 
 /** the ant drawn filled in its unit box, with the box's grid */
@@ -412,9 +401,9 @@ async function booksParts() {
     antInBox: antInBox(ant),
     // the tote bag for the last book shown (two inks: federal and orange)
     tote: (() => {
-      const [title, , d] = BOOKS.at(-1);
+      const { text, design } = BOOKS.at(-1);
       return fluid(
-        gen.draw({ id: title, design: d }, "tote", { id: "bp-tote" }).svg,
+        gen.draw({ id: text.title, design }, "tote", { id: "bp-tote" }).svg,
       );
     })(),
   };
