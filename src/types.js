@@ -95,7 +95,7 @@
  */
 
 /**
- * The argument to createGenerator.
+ * A look: the argument to createGenerator.
  * @typedef {object} GeneratorConfig
  * @property {Palette} palette
  * @property {Record<string, LayoutNode | Record<string, LayoutNode>>} layouts  layout name → layout, or → { alternative: layout } for a choice the design records

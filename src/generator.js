@@ -36,7 +36,7 @@ export function composeSeeds(generator, items) {
   return fn(items);
 }
 
-// an item never repeats its predecessor's choice when there is another; with `counts` (config.spread, the default) it also
+// an item never repeats its predecessor's choice when there is another; with `counts` (look.spread, the default) it also
 // picks among the options used least so far, so choices are spread evenly over a sequence; one random draw breaks the tie
 const pickFrom = (R, list, avoid, counts) => {
   let pool =
@@ -215,7 +215,7 @@ const over = (mine, given, what, strings) => {
 const isLayout = (x) => isObject(x) && typeof x.type === "string";
 const isNameList = (x) =>
   Array.isArray(x) && x.every((s) => typeof s === "string");
-// the keys a config may have; `sizes` gives draw a size for each layout when the item and the options give none
+// the keys a look may have; `sizes` gives draw a size for each layout when the item and the options give none
 const CONFIG_KEYS = [
   "palette",
   "layouts",
@@ -240,32 +240,32 @@ const checkName = (name, what) => {
 };
 
 /**
- * Creates a generator from a palette and a selection of motifs, window shapes, patterns and layouts.
- * @param {import('./types.js').GeneratorConfig} config
+ * Creates a generator from a look: a palette, fonts, the motifs, window shapes, patterns and layouts to use, and the size of each layout.
+ * @param {import('./types.js').GeneratorConfig} look
  * @returns {import('./types.js').Generator}
- * @throws {Error} if the palette has fewer than accents + 3 colours, or the config names an unknown pattern, shape, colour slot or layout
+ * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout
  */
-export function createGenerator(config) {
-  if (!isObject(config))
-    throw new Error("createGenerator needs a config: { palette, layouts, … }");
-  for (const k of Object.keys(config))
+export function createGenerator(look) {
+  if (!isObject(look))
+    throw new Error("createGenerator needs a look: { palette, layouts, … }");
+  for (const k of Object.keys(look))
     if (!CONFIG_KEYS.includes(k))
       throw new Error(
-        `the config has "${k}"; a config has ${CONFIG_KEYS.join(", ")}`,
+        `the look has "${k}"; a look has ${CONFIG_KEYS.join(", ")}`,
       );
-  if (config.layouts !== undefined && !isObject(config.layouts))
+  if (look.layouts !== undefined && !isObject(look.layouts))
     throw new Error(
       "layouts must be an object: { name: layout node, or { alternative: layout node } }",
     );
   for (const k of ["motifs", "windows"])
-    if (config[k] !== undefined && !isNameList(config[k]))
+    if (look[k] !== undefined && !isNameList(look[k]))
       throw new Error(`${k} must be a list of shape names`);
   for (const k of ["fonts", "slots", "userShapes", "sizes"])
-    if (config[k] !== undefined && !isObject(config[k]))
+    if (look[k] !== undefined && !isObject(look[k]))
       throw new Error(`${k} must be an object of name: value`);
-  if (config.spread !== undefined && typeof config.spread !== "boolean")
+  if (look.spread !== undefined && typeof look.spread !== "boolean")
     throw new Error("spread must be true or false");
-  for (const [name, s] of Object.entries(config.sizes || {})) {
+  for (const [name, s] of Object.entries(look.sizes || {})) {
     if (
       !Array.isArray(s) ||
       s.length !== 2 ||
@@ -273,17 +273,17 @@ export function createGenerator(config) {
     )
       throw new Error(`sizes.${name} must be [width, height], numbers above 0`);
   }
-  // the look's sizes, for draw: copied, so a later change to the config doesn't reach the generator
+  // the look's sizes, for draw: copied, so a later change to the look doesn't reach the generator
   const lookSizes = Object.fromEntries(
-    Object.entries(config.sizes || {}).map(([name, [w, h]]) => [name, [w, h]]),
+    Object.entries(look.sizes || {}).map(([name, [w, h]]) => [name, [w, h]]),
   );
-  config = {
-    ...config,
-    palette: britishPalette(config.palette),
-    layouts: britishSpelling(config.layouts),
-    patterns: britishSpelling(config.patterns),
+  look = {
+    ...look,
+    palette: britishPalette(look.palette),
+    layouts: britishSpelling(look.layouts),
+    patterns: britishSpelling(look.patterns),
   };
-  for (const name of Object.keys(config.userShapes || {})) {
+  for (const name of Object.keys(look.userShapes || {})) {
     if (
       Object.hasOwn(SHAPES, name) ||
       Object.hasOwn(PATTERN_SHAPES, name) ||
@@ -296,7 +296,7 @@ export function createGenerator(config) {
   }
   // patterns: a list of built-in names, or { name: true (the built-in one) | a pattern of your own | { pattern, choice: false } }.
   // A pattern with `choice: false` is drawn only through ref, never chosen for a slot
-  const given = config.patterns;
+  const given = look.patterns;
   if (given !== undefined && !Array.isArray(given) && !isObject(given))
     throw new Error(
       "patterns must be a list of built-in pattern names, or { name: true | pattern }",
@@ -324,13 +324,13 @@ export function createGenerator(config) {
       } else ownPatterns[name] = v;
     }
   }
-  checkConfig(config.layouts, ownPatterns);
-  const { palette, layouts, accents = 3, rules, spread = true } = config;
+  checkConfig(look.layouts, ownPatterns);
+  const { palette, layouts, accents = 3, rules, spread = true } = look;
   const scheme = colourScheme(palette, accents, rules);
   const colourSlots = scheme.slotNames;
 
   const userShapes = Object.fromEntries(
-    Object.entries(config.userShapes || {}).map(([k, v]) => [
+    Object.entries(look.userShapes || {}).map(([k, v]) => [
       k,
       checkShape(k, v),
     ]),
@@ -338,13 +338,13 @@ export function createGenerator(config) {
   const allShapes = { ...PATTERN_SHAPES, ...userShapes };
   const library = { ...PATTERNS, ...ownPatterns };
   // motifs fill the open patterns' shape slot; windows are the shapes a cutout may take from the design
-  const motifs = config.motifs || [];
+  const motifs = look.motifs || [];
   for (const s of motifs) shapeCommands(s, allShapes);
   const windows =
-    config.windows ||
+    look.windows ||
     motifs.filter((s) => !["bar", "arc", "band", "lens"].includes(s));
   for (const s of windows) shapeCommands(s, allShapes);
-  const fonts = config.fonts || {};
+  const fonts = look.fonts || {};
   for (const [name, f] of Object.entries(fonts)) {
     if (typeof f === "string")
       throw new Error(
@@ -469,8 +469,8 @@ export function createGenerator(config) {
     );
   // a slot can be limited to some of the patterns, e.g. a border's slot to ones that read in a thin strip
   const slotChoices = {};
-  for (const [slot, list] of Object.entries(config.slots || {})) {
-    // a slot no layout uses is allowed, so a config can be reused with some of its layouts left out
+  for (const [slot, list] of Object.entries(look.slots || {})) {
+    // a slot no layout uses is allowed, so a look can be reused with some of its layouts left out
     if (!isNameList(list) || !list.length)
       throw new Error(`slots.${slot} must be a list of pattern names`);
     for (const p of list)
@@ -550,7 +550,7 @@ export function createGenerator(config) {
           : undefined;
     items.forEach(({ seed, pinned = {} }, n) => {
       // every choice draws from its own stream, keyed by the seed and what is being chosen, so adding a pattern slot, a window slot or
-      // a layout with alternatives to the config leaves every other choice of every design as it was
+      // a layout with alternatives to the look leaves every other choice of every design as it was
       const R = (key) => rng(hash(`${seed}\u0000${key}`)),
         prev = out[n - 1];
       const { base, accents: acc } = scheme.choose(

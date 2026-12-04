@@ -296,7 +296,7 @@ export type TextOptions = LayoutOptions & ColourOption & {
  */
 export type ShapeCommands = Array<[string, ...number[]]>;
 /**
- * The argument to createGenerator.
+ * A look: the argument to createGenerator.
  */
 export type GeneratorConfig = {
     palette: Palette;

@@ -1,7 +1,7 @@
 /**
- * Creates a generator from a palette and a selection of motifs, window shapes, patterns and layouts.
- * @param {import('./types.js').GeneratorConfig} config
+ * Creates a generator from a look: a palette, fonts, the motifs, window shapes, patterns and layouts to use, and the size of each layout.
+ * @param {import('./types.js').GeneratorConfig} look
  * @returns {import('./types.js').Generator}
- * @throws {Error} if the palette has fewer than accents + 3 colours, or the config names an unknown pattern, shape, colour slot or layout
+ * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout
  */
-export function createGenerator(config: import("./types.js").GeneratorConfig): import("./types.js").Generator;
+export function createGenerator(look: import("./types.js").GeneratorConfig): import("./types.js").Generator;
