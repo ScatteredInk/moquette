@@ -108,7 +108,7 @@ A design records the choices for one item:
 | `windows` | window slot (e.g. `window`) → shape name, for cutouts shaped by the design |
 | `layouts` | layout name → alternative name; only for layouts with alternatives |
 | `seed` | integer that seeds every other number |
-| `contrast` | colour name for the `contrast` slot; `compose` stores the one it derives. Without it, the contrast colour is derived from the palette |
+| `contrast` | colour name for the `contrast` slot; `compose` and `options` store the one they derive. A design without it (saved before 0.2) draws with the contrast derived from the palette, until `refit` stores it |
 
 For example, one release from the [records example](/examples/records):
 
