@@ -16,51 +16,52 @@ npm install moquette
 
 ## Create a generator
 
-`createGenerator` takes a palette and the motifs, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(slot)` names a pattern slot, and every design assigns a pattern to each slot.
+`createGenerator` takes a look: a palette and the motifs, patterns and layouts to use. Layouts are built from layout nodes. Each `fill(slot)` names a pattern slot, and every design assigns a pattern to each slot.
 
 <div v-html="data.create"></div>
 
 `createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), if the config has an unknown key, if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target, or if the layouts have pattern slots and the generator has no patterns to choose; the error gives the path in the config.
 
-## Compose designs
+## Compose a collection
+
+A collection is a list of items in the series' order. Each item is named by an `id`, such as a post's slug, and can hold its `text`, `content` (photos), `params`, `sizes` and `design`; see [Items](/guide/concepts#items).
 
 <div v-html="data.compose"></div>
 
-- **Order:** items are processed in order, and each design depends only on the items before it. Appending an item leaves existing designs unchanged.
-- **Pinning:** `pinned` fields override generated ones. A pinned design still counts as the previous design for the next item's colour rules.
-- **Seeds:** `seed` should be stable for the item, for example a slug.
+`compose` returns a new collection in which every item has a design, and `added`, the ids of the items it gave designs to. Each design is composed after the designs of the items before it. The collection given is unchanged.
 
 ## Draw
 
 <div v-html="data.draw"></div>
 
-The two designs drawn as posters, `first-post` on the left:
+The two items drawn as posters, `first-post` on the left:
 
 <div class="gs-posters"><figure v-for="(p, i) in data.posters" :key="i" v-html="p"></figure></div>
 
-`draw(item, layout, options)` draws an item with its design and returns `{ svg, anchors }`: the SVG, and the boxes of any regions the layout names with `anchor`. The item's `text`, `content` and `params` are drawn. An item without a design is refused, naming the item: `draw` doesn't compose. To draw a design that isn't stored, give it to the item for that call: `draw({ ...item, design }, layout)`.
+`draw(item, layout)` draws an item with its design, at the look's `sizes[layout]`, and returns `{ svg, anchors }`: the SVG, and the boxes of the regions the layout names with `anchor`. An item without a design is refused. Sizes, values for one drawing and anchors are described in [Drawing](/guide/drawing).
 
-The size is `options.size`, else the item's `sizes[layout]`, else the look's `sizes[layout]`. With none, `draw` throws, naming the item and the layout.
+## Keep the designs
 
-The options are values of one drawing: they apply to that drawing only and aren't stored, and the item is unchanged after the call. `text`, `content` and `params` are laid over the item's field by field: a field given in the options replaces the item's, a field given as `null` is left out of that drawing, and the item's other fields are kept. With an item whose text is `{ title, artist }`, `{ text: { title: 'Low Tide' } }` draws the new title and the item's artist, and `{ text: { artist: null } }` draws no artist.
+A design is plain data. Store the collection compose returns, and the next run returns the stored designs as they are and composes only the items without one:
 
-| option | type | effect |
-|---|---|---|
-| `size` | `[width, height]` | the drawing's size, in place of the item's and the look's `sizes[layout]`; numbers above 0 |
-| `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, the size in whole pixels, and a hash of the layout's name, the design, `text`, `content`, `params`, `minCell` and the exact size. The hash does not cover the generator: give an `id` to place two copies of the same drawing, or drawings from two generators, on one page |
-| `content` | `{ slot: url \| null }` | an image shown in the cutout filled by that pattern slot, instead of its pattern; laid over the item's `content` |
-| `params` | object | values for `param()` in the layout and its patterns, laid over the item's `params`. A number must be a number, not text such as `"0.5"` |
-| `text` | `{ field: string \| null }` | text for the layout's `text` nodes, laid over the item's `text` |
-| `minCell` | number | default 1. `subdivide` and a `ref` to a pattern that refers to itself stop at a cell smaller than twice `minCell` px; larger values give smaller files |
-| `inner` | boolean | return the drawing without its `<svg>` wrapper |
-| `preserveAspectRatio` | string | set on the `<svg>` element; must be a valid SVG value such as `xMidYMid slice` or `none` |
+<div v-html="data.save"></div>
 
-`content`, `params` and `text` are plain objects: only their own properties are read.
+`formatCollection` writes one item per line, so a new design is a one-line change in the file:
 
-## Save a design
+<div v-html="data.file"></div>
 
-A design is plain data. Store it as the item's `design`, for example in a post's frontmatter, and draw the item later, or pin it in `compose`. The first post's design:
+A design can also be stored in each item's own record, for example in a post's frontmatter. The first post's design:
 
 <div v-html="data.saved"></div>
 
-`gen.check(design)` throws if a saved design names a colour, pattern, shape or layout alternative that the generator doesn't have. `gen.vocabulary` lists the accepted names.
+[Keeping a series](/guide/series) describes both ways of storing a collection, items without designs, choosing a design and changing the look.
+
+## Colours in CSS
+
+`gen.hex(name)` returns the hex value of a colour in `palette.colours`, so a page can use a design's colours around its drawing:
+
+<div v-html="data.hex"></div>
+
+<div v-html="data.css"></div>
+
+`hex` throws for a name that isn't in `palette.colours`, including the names of fixed colours.
