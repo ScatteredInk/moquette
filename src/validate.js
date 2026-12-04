@@ -682,3 +682,174 @@ export function namesIn(
     });
   return out;
 }
+
+// The counters (see COUNTS) a value can count by in each context: a lattice's cells count by those of their lattice, the
+// copies of a symmetry by copy, and so on; checker needs both column and row, which it is made from. depth is counted
+// everywhere: outside subdivide and ref recursion it is 0, not nested.
+const LATTICE_COUNTERS = {
+  row: ["column"],
+  square: ["column", "row"],
+  rect: ["column", "row"],
+  brick: ["column", "row"],
+  hex: ["column", "row"],
+  tri: ["column", "row", "orientation"],
+};
+const NEEDS = {
+  column: ["column"],
+  row: ["row"],
+  checker: ["column", "row"],
+  copy: ["copy"],
+  depth: [],
+  orientation: ["orientation"],
+};
+const COUNTERS = ["column", "row", "copy", "orientation"];
+const both = (a, b) => a.filter((c) => b.includes(c));
+// the values an option may take: its constants, or any value at all when a param gives it without `otherwise`
+const possible = (v, all) => {
+  const given = leaves(v);
+  return isValue(v) && !given.length ? all : given;
+};
+/** the counters a repeat's cells count by: those every lattice and symmetry it may take provides */
+function repeatCounters(node) {
+  let lattices, copies;
+  if (Object.hasOwn(WALLPAPER, node.group ?? "")) {
+    lattices = [WALLPAPER[node.group][0]];
+    copies = true;
+  } else {
+    lattices = possible(node.lattice, LATTICES).map((l) => l || "square");
+    copies = possible(node.symmetry, ["none"]).every((s) => {
+      const m = /^([cd])(\d+)$/.exec(s);
+      return m && (m[1] === "d" || +m[2] > 1);
+    });
+  }
+  let out = COUNTERS;
+  for (const l of lattices) out = both(out, LATTICE_COUNTERS[l] || []);
+  return copies ? [...out, "copy"] : out;
+}
+
+/** a value that counts by a counter `have` doesn't provide, as [config path, its kind, what it counts by] */
+function countProblem(v, path, have) {
+  if (Array.isArray(v)) {
+    for (const [i, x] of v.entries()) {
+      const p = countProblem(x, `${path}[${i}]`, have);
+      if (p) return p;
+    }
+    return null;
+  }
+  if (!isValue(v)) return null;
+  if (
+    (v.value === "cycle" || v.value === "step") &&
+    !(NEEDS[v.by] || []).every((c) => have.includes(c))
+  )
+    return [`${path}.by`, v.value, v.by];
+  for (const [k, x] of Object.entries(v)) {
+    if (k === "value") continue;
+    // once decides its value once per pattern, outside every cell
+    const p = countProblem(
+      x,
+      `${path}.${k}`,
+      v.value === "once" && k === "of" ? [] : have,
+    );
+    if (p) return p;
+  }
+  return null;
+}
+
+/**
+ * The first value in a look that counts by a counter its context doesn't provide, wherever it is drawn, as [config path,
+ * message]; or null. `roots` are the layouts and the patterns drawn directly in slots, as [node, path, 'layout'|'pattern'];
+ * a pattern drawn with ref is checked with the counters of each place that draws it.
+ */
+export function counterProblem(roots, library) {
+  const done = new Set();
+  const report = ([path, kind, by], have, place) => [
+    path,
+    `${kind} counts by "${by}", which isn't counted ${place ? `where ${place} draws it with ref` : "here"}; the counters ${place ? "there" : "here"} are ${[...have, "depth"].join(", ")}`,
+  ];
+  const options = (node, path, have, place, own = {}) => {
+    for (const [k, x] of Object.entries(node)) {
+      if (["type", "child", "children", "else", "parts", "corner"].includes(k))
+        continue;
+      const p = countProblem(x, `${path}.${k}`, own[k] ?? have);
+      if (p) return report(p, own[k] ?? have, place);
+    }
+    return null;
+  };
+  // a pattern node drawn where the counters `have` are provided; `place` is the ref that draws it, if any
+  function pattern(node, path, have, place) {
+    if (!isObject(node)) return null;
+    let own = {},
+      inner = have;
+    if (node.type === "repeat") {
+      inner = repeatCounters(node);
+      own = { size: ["column"] };
+    } else if (node.type === "concentric") {
+      inner = ["column", "copy"];
+      own = { ratio: inner, step: inner };
+    } else if (node.type === "rays") own = { colour: ["column", "copy"] };
+    else if (node.type === "subdivide") {
+      inner = ["column"];
+      own = { stop: [], ratio: [] };
+    }
+    const p = options(node, path, have, place, own);
+    if (p) return p;
+    if (node.type === "ref") {
+      const target = Object.hasOwn(library, node.name)
+        ? library[node.name]
+        : undefined;
+      const key = `${node.name}|${have.join()}`;
+      if (target && !done.has(key)) {
+        done.add(key);
+        const q = pattern(target, `patterns.${node.name}`, have, path);
+        if (q) return q;
+      }
+    }
+    for (const k of ["child", "else"])
+      if (node[k] !== undefined) {
+        const q = pattern(
+          node[k],
+          `${path}.${k}`,
+          k === "child" ? inner : have,
+          place,
+        );
+        if (q) return q;
+      }
+    if (Array.isArray(node.children))
+      for (const [i, c] of node.children.entries()) {
+        const q = pattern(c, `${path}.children[${i}]`, inner, place);
+        if (q) return q;
+      }
+    return null;
+  }
+  // a layout node: every layout value is resolved with no counters
+  function layout(node, path) {
+    if (!isObject(node)) return null;
+    const p = options(node, path, [], null);
+    if (p) return p;
+    if (isObject(node.corner) && typeof node.corner.type === "string") {
+      const q = pattern(node.corner, `${path}.corner`, [], null);
+      if (q) return q;
+    }
+    if (isObject(node.child)) {
+      const q = layout(node.child, `${path}.child`);
+      if (q) return q;
+    }
+    for (const [i, c] of (node.children || []).entries()) {
+      const q = layout(c, `${path}.children[${i}]`);
+      if (q) return q;
+    }
+    for (const [i, part] of (node.parts || []).entries()) {
+      const q =
+        countProblem(part[0], `${path}.parts[${i}][0]`, []) ||
+        layout(part[1], `${path}.parts[${i}][1]`);
+      if (q) return q.length === 3 ? report(q, [], null) : q;
+    }
+    return null;
+  }
+  for (const [node, path, kind] of roots) {
+    const p =
+      kind === "layout" ? layout(node, path) : pattern(node, path, [], null);
+    if (p) return p;
+  }
+  return null;
+}

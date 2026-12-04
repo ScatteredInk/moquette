@@ -10,6 +10,7 @@ import {
   britishSpelling,
   britishPalette,
   namesIn,
+  counterProblem,
 } from "./validate.js";
 import { SHAPES, checkShape, shapeCommands } from "./geometry.js";
 import { renderLayout, slotsOf } from "./layouts.js";
@@ -493,6 +494,24 @@ export function createGenerator(config) {
   for (const slot of slots.patterns)
     if (own(slotChoices, slot)?.length === 0)
       throw new Error(`slots.${slot} leaves no pattern to choose`);
+  // a value that counts by a counter its context doesn't provide (a row in a single row of cells) is refused, wherever it
+  // is drawn: in a layout, in a slot, or through each ref that draws it
+  const counted = counterProblem(
+    [
+      ...Object.entries(layouts).flatMap(([name, l]) =>
+        isLayout(l)
+          ? [[l, `layouts.${name}`, "layout"]]
+          : Object.entries(l).map(([alt, a]) => [
+              a,
+              `layouts.${name}.${alt}`,
+              "layout",
+            ]),
+      ),
+      ...patterns.map((p) => [library[p], `patterns.${p}`, "pattern"]),
+    ],
+    library,
+  );
+  if (counted) throw new Error(`${counted[0]}: ${counted[1]}`);
 
   const checkPattern = (name) =>
     patternNamed(name, library, motifs) && choices.includes(name)

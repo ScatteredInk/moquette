@@ -44,7 +44,7 @@ Most settings accept a constant or a value node. These take plain values only: r
 | value | result |
 |---|---|
 | `cycle(v1, v2, …)` | the values in turn by column: the first value for the first column, the second for the next, starting again after the last. A single line of things (a fan's rays, a band's stripes, a subdivision's blocks) is one row, each item its own column. In JSON: `{ "value": "cycle", "by": "column", "values": […] }` |
-| `cycleBy(by, v1, …)` | the same, counting by `by`: `'column'`, `'row'`, `'checker'` (column plus row, so neighbours alternate), `'copy'` (each copy of `concentric` or a symmetry), `'depth'` (the level of `subdivide` or `ref` recursion), `'orientation'` (whether a triangle in a `tri` lattice points up or down) |
+| `cycleBy(by, v1, …)` | the same, counting by `by`: `'column'`, `'row'`, `'checker'` (column plus row, so neighbours alternate), `'copy'` (each copy of `concentric` or a symmetry), `'depth'` (the level of `subdivide` or `ref` recursion), `'orientation'` (whether a triangle in a `tri` lattice points up or down). A counter the context doesn't provide, such as `'row'` in a `row` lattice or any counter but `'depth'` in a layout, is refused when the generator is made |
 | `pick(v1, v2, …)` | a seeded random choice per cell |
 | `range(min, max)` | a seeded random number in `[min, max)` per cell |
 | `chance(p)` | `true` with probability `p`, per cell |
