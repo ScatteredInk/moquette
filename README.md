@@ -26,7 +26,7 @@ Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/
 npm install moquette
 ```
 
-The library is ES modules, with one dependency, [opentype.js](https://github.com/opentypejs/opentype.js), used to read fonts. The CLI needs Node 20 or later.
+The library runs in Node 20+, Bun, Deno and browsers; the CLI needs Node 20+.
 
 ## Quick start
 
@@ -59,7 +59,7 @@ writeFileSync('first-post.svg', gen.draw(collection[0], 'poster').svg);
 writeFileSync('posts.json', formatCollection(collection));
 ```
 
-`compose` gives each item without a design one, composed after the items before it, and returns the collection with the designs. A design is plain data: stored with its item, in one file as here or in each item's own record, it is returned unchanged by later runs and draws the same. See [Getting started](https://scatteredink.github.io/moquette/guide/getting-started) and [Collections and changes](https://scatteredink.github.io/moquette/guide/collections).
+`compose` gives each item without a design one, composed after the items before it. Save the collection, as here, so that each item keeps its design: later runs return saved designs unchanged. See [Getting started](https://scatteredink.github.io/moquette/guide/getting-started) and [Collections and changes](https://scatteredink.github.io/moquette/guide/collections).
 
 ## CLI
 
@@ -70,18 +70,18 @@ npx moquette render moquette.json --items posts.json -o covers/
 npx moquette gallery moquette.json -o gallery.html
 ```
 
-A config is the object passed to `createGenerator`, as JSON. It may also give `sizes` for each layout, and `fonts` as file paths relative to the config. The items file is the series, a collection: `compose` stores each item's design in it, and `render` draws each item with its own `text`, `content`, `params` and `sizes`. `moquette <command> --help` lists each command's options; see [CLI](https://scatteredink.github.io/moquette/guide/cli).
+The config file holds the look, as JSON; its `fonts` may be file paths relative to it. The items file holds the collection: `compose` stores each new item's design in it, and `render` draws each item with its own `text`, `content`, `params` and `sizes`. `moquette <command> --help` lists each command's options; see [CLI](https://scatteredink.github.io/moquette/guide/cli).
 
 ## Examples
 
-Each example is a complete config in `examples/`, explained on its page:
+Each example is a look and a collection in `examples/`, explained on its page:
 
 - [Records](https://scatteredink.github.io/moquette/examples/records): a label's rare groove bootlegs, each a sleeve and a disc (`records.json`).
 - [Books](https://scatteredink.github.io/moquette/examples/books): a small press's covers and spines in two inks (`books.json`).
 - [Socials](https://scatteredink.github.io/moquette/examples/socials): a bouldering magazine's posts in every format, with duotone photos (`socials.json`).
 - [Concerts](https://scatteredink.github.io/moquette/examples/concerts): a concert hall's posters, programmes, tickets, listing tiles and foyer screens (`concerts.json`).
 
-`node examples/make-configs.mjs` rebuilds them from source. The fonts in `examples/fonts/` are under the SIL Open Font License.
+`node examples/make-configs.mjs` rebuilds the looks from source. The fonts in `examples/fonts/` are under the SIL Open Font License.
 
 ## Development
 
