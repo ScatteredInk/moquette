@@ -63,7 +63,11 @@ A stored design stays as it is when items are added, removed or reordered, or th
 
 Each choice in a design is drawn from its own random stream, keyed by the item's id and the name of what is chosen: the base, the accents, each pattern slot, each window slot, each layout's alternatives, and the design's seed.
 
-A stored design names its choices, and a change to the look leaves them as they are. Its drawings change where the look draws what it names differently, such as a changed pattern or layout, and it can't be drawn when it names something the look no longer has. `changes` lists such items and `refit` applies the change; see [Changing the look](/guide/collections#changing-the-look). For a draft, which is composed again at each run:
+A stored design names its choices, and a change to the look leaves them as they are. Its drawings change where the look draws what it names differently, such as a changed pattern or layout, and it can't be drawn when it names something the look no longer has. `changes` lists such items and `refit` applies the change; see [Changing the look](/guide/collections#changing-the-look).
+
+A stored design names its contrast colour too, so adding a colour to the palette changes no stored design's drawing. A design saved before 0.2 has no `contrast` and draws with the one derived from the palette, which an added colour can change, until `refit` stores the contrast it derives with the look it runs with.
+
+For a draft, which is composed again at each run:
 
 | look change | effect on a draft's design |
 |---|---|
