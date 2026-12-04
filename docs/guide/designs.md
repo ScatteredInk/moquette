@@ -10,7 +10,7 @@ interface Design {
   windows?: Record<string, string>;  // window slot → shape, for cutouts shaped by the design
   layouts?: Record<string, string>;  // layout → alternative, for layouts with alternatives
   seed: number;                      // integer seed for every other number
-  contrast?: string;                 // pinned contrast colour
+  contrast?: string;                 // contrast colour name; compose stores the one it derives
 }
 ```
 

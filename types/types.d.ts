@@ -377,7 +377,7 @@ export type Design = {
      */
     seed: number;
     /**
-     * the contrast colour's name; without it, the contrast colour is derived
+     * the contrast colour's name. compose and options store it: a pinned contrast, else the palette colour, other than the base and accents, furthest from them. A design without it (saved before 0.2) is drawn with that derived colour
      */
     contrast?: string | undefined;
 };

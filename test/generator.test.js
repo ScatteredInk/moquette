@@ -1552,7 +1552,13 @@ test("designs write windows only when the layouts have window slots; check toler
     layouts: { l: fill("p") },
   });
   const [L] = designsOf(plain, items(1));
-  assert.deepEqual(Object.keys(L), ["base", "accents", "patterns", "seed"]);
+  assert.deepEqual(Object.keys(L), [
+    "base",
+    "accents",
+    "patterns",
+    "seed",
+    "contrast",
+  ]);
   assert.doesNotThrow(() =>
     plain.draw(
       { id: "item", design: { ...L, layouts: { removed: "tall" } } },

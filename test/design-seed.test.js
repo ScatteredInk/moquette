@@ -15,6 +15,8 @@ const renamed = (design) =>
   Object.fromEntries(
     Object.entries(design).map(([k, v]) => [k === "variant" ? "seed" : k, v]),
   );
+// a composed design without the contrast compose stores, to compare with a design 0.1 composed
+const plain = ({ contrast, ...design }) => design;
 const DRAWN = JSON.parse(
   readFileSync(new URL("fixtures/draw-0.1.1.json", import.meta.url), "utf8"),
 );
@@ -112,10 +114,11 @@ test("compose writes seed, with the numbers 0.1 composed", () => {
       ids.map((id) => ({ id })),
     );
     assert.deepEqual(
-      collection.map((item) => item.design),
+      collection.map((item) => plain(item.design)),
       designs.map(renamed),
       name,
     );
+    for (const item of collection) assert.ok(item.design.contrast, name);
   }
 });
 
@@ -133,7 +136,7 @@ test("compose returns a stored design with variant unchanged, and composes the i
       assert.deepEqual(added, ids.slice(6), name);
       for (let n = 0; n < 6; n++) assert.equal(collection[n], given[n], name);
       assert.deepEqual(
-        collection.slice(6).map((item) => item.design),
+        collection.slice(6).map((item) => plain(item.design)),
         designs.slice(6).map(renamed),
         name,
       );
@@ -145,7 +148,7 @@ test("compose returns a stored design with variant unchanged, and composes the i
     const out = gen.compose(middle).collection;
     assert.equal(out[5], middle[5]);
     assert.deepEqual(
-      out.map((item) => item.design),
+      out.map((item, n) => (n === 5 ? item.design : plain(item.design))),
       designs.map((d, n) => (n === 5 ? d : renamed(d))),
       name,
     );
@@ -157,7 +160,7 @@ test("a pinned variant is read as the seed", () => {
   const [design] = FIXTURE.records.designs;
   const [a] = composeSeeds(gen, [{ seed: "x", pinned: design }]);
   const [b] = composeSeeds(gen, [{ seed: "x", pinned: renamed(design) }]);
-  assert.deepEqual(a, renamed(design));
+  assert.deepEqual(plain(a), renamed(design));
   assert.deepEqual(b, a);
 });
 

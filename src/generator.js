@@ -599,7 +599,8 @@ export function createGenerator(config) {
       if (Object.keys(shp).length) design.windows = shp;
       design.seed = designSeed;
       if (Object.keys(lay).length) design.layouts = lay;
-      if (pinned.contrast) design.contrast = pinned.contrast;
+      // the contrast is stored, so a colour added to the palette later doesn't change it
+      design.contrast = pinned.contrast ?? scheme.contrastOf(design);
       check(design);
       for (const [slot, p] of Object.entries(pats))
         tally(counts, `p:${slot}`, p);
@@ -1201,13 +1202,15 @@ export function createGenerator(config) {
       keeps(() => scheme.hex(design.contrast))
     )
       pins.contrast = design.contrast;
-    let fresh;
+    let fresh,
+      keptContrast = pins.contrast !== undefined;
     try {
       fresh = composeSeeds([...context, { seed, pinned: pins }]).pop();
     } catch {
       // the kept colours don't go together: they are chosen again
       const { base, contrast, ...rest } = pins;
       fresh = composeSeeds([...context, { seed, pinned: rest }]).pop();
+      keptContrast = false;
     }
     // each old accent this generator accepts stays in its place; the others are taken, in order, from the fresh design's
     const old = Array.isArray(design.accents) ? design.accents : [];
@@ -1218,7 +1221,7 @@ export function createGenerator(config) {
         typeof c === "string" &&
           keeps(() => scheme.hex(c)) &&
           c !== fresh.base &&
-          c !== fresh.contrast &&
+          (!keptContrast || c !== fresh.contrast) &&
           !kept.includes(c)
           ? c
           : null,
@@ -1229,19 +1232,22 @@ export function createGenerator(config) {
       ...fresh,
       accents: kept.map((c) => c ?? spare.shift()),
     };
+    // a contrast that wasn't kept is derived from the accents as they are now
+    if (!keptContrast) design2.contrast = scheme.contrastOf(design2);
     return keeps(() => check(design2)) ? design2 : fresh;
   };
 
   /**
    * Applies a look change: returns the collection as this generator, the changed look, has it. Every stored design this
    * generator can draw (that passes check) is kept; for a pattern slot or window slot it lacks, the choice draw fills in is
-   * stored on it, so it draws as it did. Every stored design this generator can't draw is given a new design, composed in
-   * its place after the items before it (as compose and options compose), keeping every choice of the old design this
-   * generator accepts: its seed, each layout's alternative, each window slot's shape, each pattern slot's pattern, its base
-   * and contrast, and each accent in its place; only the others are chosen again. These are the items `changes` lists with an error.
-   * Drafts, and every field but `design`, are unchanged; the collection given isn't changed. The same collection gives the
-   * same result. When `changes` lists nothing, no design is renewed and the collection returned is equal to the one given,
-   * apart from the filled-in choices.
+   * stored on it, and a design without a contrast is given the one this generator derives, so it draws as it did. Every
+   * stored design this generator can't draw is given a new design, composed in its place after the items before it (as
+   * compose and options compose), keeping every choice of the old design this generator accepts: its seed, each layout's
+   * alternative, each window slot's shape, each pattern slot's pattern, its base and contrast, and each accent in its
+   * place; only the others are chosen again, and a contrast not kept is derived again. These are the items `changes` lists
+   * with an error. Drafts, and every field but `design`, are unchanged; the collection given isn't changed. The same
+   * collection gives the same result. When `changes` lists nothing, no design is renewed and the collection returned is
+   * equal to the one given, apart from the filled-in choices.
    * @param {import('./types.js').Collection} collection  items in the series' order
    * @returns {import('./types.js').RefitResult}
    * @throws {Error} if the collection isn't one (as compose)
@@ -1262,7 +1268,10 @@ export function createGenerator(config) {
         fits = false;
       }
       if (fits) {
-        const design = filled(item.design);
+        let design = filled(item.design);
+        // a design without a contrast is given the one this generator derives for it
+        if (design.contrast === undefined)
+          design = { ...design, contrast: scheme.contrastOf(design) };
         out.push(design === item.design ? item : { ...item, design });
         continue;
       }

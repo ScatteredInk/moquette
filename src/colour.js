@@ -151,6 +151,14 @@ export function colourScheme(palette, accents = 3, rules = {}) {
     return acc;
   }
 
+  /** the contrast colour a design without one is given: the palette colour, other than its base and accents, furthest from them */
+  function contrastOf(design) {
+    const taken = [design.base, ...design.accents];
+    return names
+      .filter((c) => !taken.includes(c))
+      .sort((x, y) => far(y, taken) - far(x, taken) || (x < y ? -1 : 1))[0];
+  }
+
   return {
     names,
     ink,
@@ -228,17 +236,9 @@ export function colourScheme(palette, accents = 3, rules = {}) {
       accentSlots(accents).forEach((slot, i) => {
         out[slot] = hex(design.accents[i]);
       });
-      const contrastName =
-        design.contrast ??
-        names
-          .filter((c) => c !== design.base && !design.accents.includes(c))
-          .sort(
-            (x, y) =>
-              far(y, [design.base, ...design.accents]) -
-                far(x, [design.base, ...design.accents]) || (x < y ? -1 : 1),
-          )[0];
-      out.contrast = hex(contrastName);
+      out.contrast = hex(design.contrast ?? contrastOf(design));
       return out;
     },
+    contrastOf,
   };
 }
