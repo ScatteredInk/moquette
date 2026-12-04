@@ -7,7 +7,6 @@ import {
   lib,
   fluid,
   designsOf,
-  composeSeeds,
 } from "../.vitepress/render.js";
 import {
   records,
@@ -305,9 +304,12 @@ async function concertsParts() {
     layouts: { swatch: lib.fill("primary") },
     sizes: { swatch: [200, 126] },
   });
-  const [d] = composeSeeds(swatchGen, [
-    { seed: "swatch", pinned: { base: "prussian", accents: ["sky"] } },
-  ]);
+  const d = {
+    base: "prussian",
+    accents: ["sky"],
+    patterns: { primary: "stave" },
+    seed: 408479,
+  };
   const notation = raw.slots.primary.map((name, i) => ({
     name,
     svg: fluid(
@@ -410,8 +412,7 @@ async function booksParts() {
     antInBox: antInBox(ant),
     // the tote bag for the last book shown (two inks: federal and orange)
     tote: (() => {
-      const [title, , pinned] = BOOKS.at(-1);
-      const [d] = composeSeeds(gen, [{ seed: title, pinned }]);
+      const [title, , d] = BOOKS.at(-1);
       return fluid(
         gen.draw({ id: title, design: d }, "tote", { id: "bp-tote" }).svg,
       );

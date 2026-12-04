@@ -4,7 +4,6 @@ import { createHash } from "node:crypto";
 import * as stable from "../../src/index.js";
 import * as unstable from "../../src/unstable.js";
 import { PATTERN_SHAPES } from "../../src/catalogue.js";
-import { composeSeeds } from "../../src/generator.js";
 
 const lib = { ...stable, ...unstable };
 export { lib };
@@ -12,9 +11,6 @@ export { lib };
 /** the designs compose gives items with these ids, in order */
 export const designsOf = (gen, ids) =>
   gen.compose(ids.map((id) => ({ id }))).collection.map((item) => item.design);
-
-// designs for `{ seed, pinned }` items, for pictures drawn from designs with some fields pinned (internal to moquette)
-export { composeSeeds };
 
 /** colour roles used for the grammar examples */
 export const ROLES = {
@@ -50,11 +46,13 @@ export function svgOf(
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img">${body}</svg>`;
 }
 
-/** run example code with the library's exports in scope; the code is an expression or ends with `return` */
-export function run(code) {
-  const names = Object.keys(lib);
+/** run example code with the library's exports, and any names in `scope`, in scope; the code is an expression or ends
+ * with `return` */
+export function run(code, scope = {}) {
+  const all = { ...lib, ...scope },
+    names = Object.keys(all);
   const body = /\breturn\b/.test(code) ? code : `return (${code});`;
-  return new Function(...names, body)(...names.map((k) => lib[k]));
+  return new Function(...names, body)(...names.map((k) => all[k]));
 }
 
 /** strip the width/height attributes so an SVG scales to its container */

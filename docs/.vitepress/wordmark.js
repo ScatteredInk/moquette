@@ -80,7 +80,7 @@ function glyphPath(rows, x0, u) {
   return d;
 }
 
-// the letters of MOQUETTE, pinned: base, accents, pattern and seed for each letter in turn
+// the letters of MOQUETTE, as stored designs: base, accents, pattern and seed for each letter in turn
 const LETTERS = [
   ["teal", ["red", "black", "yellow"], "truchet", 197575],
   ["red", ["blue", "pink", "orange"], "checker", 612020],
@@ -92,7 +92,7 @@ const LETTERS = [
   ["pink", ["black", "blue", "orange"], "dots", 341612],
 ];
 
-// the letters of ENJOY!, pinned for the home page's dark ending: no black, and patterns without visible rows on the N
+// the letters of ENJOY!, as stored designs for the home page's dark ending: no black, and patterns without visible rows on the N
 const ENJOY = [
   ["yellow", ["red", "pink", "blue"], "dots", 104729],
   ["pink", ["blue", "teal", "orange"], "stripes", 220483],

@@ -1,5 +1,5 @@
 // The home page: the wordmark, the four use cases, and one record followed from its look to its drawn sleeve and disc.
-import { artify, svgOf, lib, composeSeeds } from "./.vitepress/render.js";
+import { artify, svgOf, lib } from "./.vitepress/render.js";
 import { readFileSync } from "node:fs";
 import { wordmark } from "./.vitepress/wordmark.js";
 import {
@@ -84,16 +84,20 @@ function grammar() {
     },
     sizes: { card: [160, 160] },
   });
-  const [design] = composeSeeds(gen, [
-    {
-      seed: "grammar",
-      pinned: { base: "navy", accents: ["amber", "cream", "red"] },
+  // the item's stored design: navy, with amber, cream and red, the grammar's colours
+  const item = {
+    id: "grammar",
+    design: {
+      base: "navy",
+      accents: ["amber", "cream", "red"],
+      patterns: { main: "stars" },
+      seed: 77207,
     },
-  ]);
+  };
   steps.push({
     caption: "in a layout",
     svg: gen
-      .draw({ id: "grammar", design }, "card", { id: "grammar-layout" })
+      .draw(item, "card", { id: "grammar-layout" })
       .svg.replace(/ width="[\d.]+" height="[\d.]+"/, ""),
   });
   return steps;
@@ -136,6 +140,6 @@ export default {
       siteMark: siteMark(),
       runtimes: RUNTIMES,
       enjoy: artify(wordmark({ word: "ENJOY!", seed: "enjoy", id: "enjoy" })),
-    }; // the pinned letters, chosen to read on the ink ground
+    }; // the stored letters, chosen to read on the ink ground
   },
 };
