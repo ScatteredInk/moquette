@@ -8,8 +8,10 @@ import { withBase } from 'vitepress'
 import { data } from './index.data.js'
 const tabs = [['records', 'Records'], ['books', 'Books'], ['socials', 'Socials'], ['concerts', 'Concerts']]
 const tab = ref('records')
-const steps = [['look', 'Look'], ['layouts', 'Layouts'], ['generator', 'Generator'], ['designs', 'Designs'], ['series', 'Series'], ['grammar', 'Grammar'], ['runs', 'Where it runs']]
-const how = ref('look')
+// the step after Collections: its key and label are set here only
+const changes = { key: 'changes', label: 'Changes' }
+const steps = [['series', 'Series'], ['look', 'Look'], ['layouts', 'Layouts'], ['designs', 'Designs'], ['collections', 'Collections'], [changes.key, changes.label], ['grammar', 'Grammar'], ['runs', 'Where it runs']]
+const how = ref('series')
 // the install command, copied on request; if the clipboard is refused the command stays selectable
 const copied = ref(false)
 const copy = async () => { try { await navigator.clipboard.writeText('npm install moquette'); copied.value = true; setTimeout(() => { copied.value = false }, 1600) } catch {} }
@@ -79,8 +81,14 @@ onMounted(() => {
     <button v-for="[key, label] in steps" :key="key" role="tab" :id="'how-tab-' + key" :aria-controls="'how-panel-' + key" :aria-selected="how === key" :class="{ on: how === key }" @click="how = key">{{ label }}</button>
   </div>
   <div class="stage">
+    <div v-show="how === 'series'" id="how-panel-series" role="tabpanel" aria-labelledby="how-tab-series" class="how-body">
+      <p>You make things in series: record releases, books, posts, event posters. Each one needs its own design, and together they should look like one set — even the ones you haven't made yet.</p>
+      <figure class="series-diagram wide-only" v-html="data.how.series"></figure>
+      <figure class="series-diagram phone-only" v-html="data.how.seriesTall"></figure>
+      <button class="how-next" @click="how = 'look'">Next: Look →</button>
+    </div>
     <div v-show="how === 'look'" id="how-panel-look" role="tabpanel" aria-labelledby="how-tab-look" class="how-body">
-      <p>A look defines the visual elements shared across a series, as JSON: a palette, fonts, patterns, and the shapes that patterns and cutouts may use.</p>
+      <p>A look defines the visual elements shared across a series: a palette, fonts, patterns and shapes.</p>
       <div class="look-parts">
         <div class="chips"><span v-for="c in data.how.colours" :key="c.name" :style="{ background: c.hex }" :title="c.name"></span></div>
         <figure class="specimen"><div v-html="data.how.font"></div><figcaption>font: Anton</figcaption></figure>
@@ -89,31 +97,30 @@ onMounted(() => {
       <button class="how-next" @click="how = 'layouts'">Next: Layouts →</button>
     </div>
     <div v-show="how === 'layouts'" id="how-panel-layouts" role="tabpanel" aria-labelledby="how-tab-layouts" class="how-body">
-      <p>A layout defines where and how each item's patterns, colours, text and photos are placed. A series can have as many layouts as it needs.</p>
+      <p>A layout defines where and how each item's patterns, colours, text and images are placed. A series can have as many layouts as it needs.</p>
       <div class="how-pair blank"><figure v-for="b in data.how.blank" :key="b.layout" v-html="b.svg"></figure></div>
-      <button class="how-next" @click="how = 'generator'">Next: Generator →</button>
-    </div>
-    <div v-show="how === 'generator'" id="how-panel-generator" role="tabpanel" aria-labelledby="how-tab-generator" class="how-body">
-      <p>A generator applies a look and its layouts to a series of items. It gives each item a design composed after the designs of the items before it, so the series stays balanced: patterns are used evenly, and neighbouring items get different colours. Then it draws each item with the item's own text and photos.</p>
-      <figure class="generator-diagram wide-only" v-html="data.how.generator"></figure>
-      <figure class="generator-diagram phone-only" v-html="data.how.generatorTall"></figure>
       <button class="how-next" @click="how = 'designs'">Next: Designs →</button>
     </div>
     <div v-show="how === 'designs'" id="how-panel-designs" role="tabpanel" aria-labelledby="how-tab-designs" class="how-body">
-      <p>A design is one item's set of choices: a base colour, accents, a pattern for each slot, and a seed for the details. It draws the same in every layout, every time.</p>
+      <p>Each item gets a design: its own base colour, accents, a pattern for each slot, and a seed for the details, all taken from the look. moquette can design sample items, so you can see a look and adjust it before you use it on a real series.</p>
       <figure class="annotated wide-only" v-html="data.how.annotated"></figure>
       <div class="how-pair phone-only"><figure v-for="b in data.how.drawn" :key="b.layout" v-html="b.svg"></figure></div>
-      <button class="how-next" @click="how = 'series'">Next: Series →</button>
+      <button class="how-next" @click="how = 'collections'">Next: Collections →</button>
     </div>
-    <div v-show="how === 'series'" id="how-panel-series" role="tabpanel" aria-labelledby="how-tab-series" class="how-body">
-      <p>A series is the thing you make: your record releases, your books, your posts. moquette keeps it as a collection: a list of your items in the series' order, each with its text, photos and design.</p>
-      <p>Once an item has a design, it stays. Adding, removing or reordering items, or correcting a title, leaves every other design as it is.</p>
-      <!-- Planned visual: the releases as a list → the same list with a design on each row → the drawn sleeves. -->
+    <div v-show="how === 'collections'" id="how-panel-collections" role="tabpanel" aria-labelledby="how-tab-collections" class="how-body">
+      <p>A collection holds the items in your series, in order, along with their designs and any text and images. moquette picks a design for each new item so that the collection stays balanced: patterns are used evenly, and neighbouring items get different colours. Then it draws each item in each of your layouts, at the size you need.</p>
+      <figure v-for="[g, only] in [[data.how.generator, 'wide-only'], [data.how.generatorTall, 'phone-only']]" :key="only" class="generator-diagram layout-swap" :class="only" tabindex="0"><div v-html="g.frame"></div><div v-for="(r, i) in g.records" :key="r.title" class="flip" :style="{ left: r.left, top: r.top, width: r.width, height: r.height, '--i': i }"><div class="flip-card"><div class="face front" v-html="r.sleeve"></div><div class="face back" v-html="r.disc"></div></div></div></figure>
+      <button class="how-next" @click="how = changes.key">Next: {{ changes.label }} →</button>
+    </div>
+    <div v-show="how === changes.key" :id="'how-panel-' + changes.key" role="tabpanel" :aria-labelledby="'how-tab-' + changes.key" class="how-body">
+      <p>A series changes over time: items are added, reordered and corrected, and the look evolves. moquette keeps what you've made and makes each change deliberate. It never changes an item's design on its own: adding, removing or reordering items leaves every design as it is. You can change the look at any time and see which items it affects first.</p>
+      <figure class="changes-diagram wide-only" v-html="data.how.changes"></figure>
+      <figure class="changes-diagram phone-only" v-html="data.how.changesTall"></figure>
       <button class="how-next" @click="how = 'grammar'">Next: Grammar →</button>
     </div>
     <div v-show="how === 'grammar'" id="how-panel-grammar" role="tabpanel" aria-labelledby="how-tab-grammar" class="how-body">
       <p>Looks are built from a small grammar of plain data: shapes; patterns made of lattices, symmetries, rings, rays and recursion; and layouts. There is a library of built-in patterns and you can write your own, so the possibilities are almost endless.</p>
-      <div class="library"><figure v-for="g in data.grammar" :key="g.caption"><div v-html="g.svg"></div><figcaption>{{ g.caption }}</figcaption></figure></div>
+      <ol class="grammar-steps"><li v-for="g in data.grammar" :key="g.action" tabindex="0"><span class="g-action">{{ g.action }}</span><figure><div v-html="g.svg"></div><pre class="g-code"><code>{{ g.code }}</code></pre></figure></li></ol>
       <button class="how-next" @click="how = 'runs'">Next: Where it runs →</button>
     </div>
     <div v-show="how === 'runs'" id="how-panel-runs" role="tabpanel" aria-labelledby="how-tab-runs" class="how-body">

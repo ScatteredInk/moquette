@@ -229,8 +229,34 @@
   .home-body .colophon-links li:first-child { flex-basis: 100%; }
 }
 /* the same grid as the look's pattern swatches */
-.library { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; width: 100%; max-width: 760px; }
-.generator-diagram { width: 100%; max-width: 680px; }
+/* the grammar as steps: an action, and what it gives, left to right with arrows between; the step's code shows over its
+   picture on hover, or when the step has focus (by keyboard or a tap). The code stays in the page for screen readers */
+.home-body .grammar-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 32px; width: 100%; max-width: 760px; }
+.home-body .grammar-steps li { margin: 0; display: grid; gap: 8px; align-content: start; outline: none; }
+.grammar-steps li:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 4px; }
+.grammar-steps .g-action { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--vp-c-text-2); }
+.grammar-steps figure { position: relative; margin: 0; }
+.grammar-steps li + li figure::before { content: '→'; position: absolute; left: -24px; top: 50%; transform: translateY(-50%); font-size: 16px; color: var(--vp-c-text-3); }
+.home-body .grammar-steps .g-code { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 8px 10px; border-radius: 0; background: var(--vp-code-block-bg); opacity: 0; transition: opacity .15s; overflow: hidden; }
+.home-body .grammar-steps .g-code code { display: block; padding: 0; background: none; font-family: var(--vp-font-family-mono); font-size: 11px; line-height: 1.5; color: var(--vp-c-text-1); white-space: pre; }
+.grammar-steps li:hover .g-code, .grammar-steps li:focus-within .g-code { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .grammar-steps .g-code { transition: none; } }
+@media (max-width: 720px) {
+  .home-body .grammar-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+  .grammar-steps li + li figure::before { content: none; }
+  .home-body .grammar-steps .g-code code { font-size: 10px; }
+}
+.generator-diagram, .series-diagram, .changes-diagram { width: 100%; max-width: 680px; }
+/* the collections diagram: on hover, or when the diagram has focus (by keyboard or a tap), each record turns over, one
+   after another, from its sleeve to its disc. The records lie over the rest of the diagram, so it keeps its size */
+.layout-swap { position: relative; outline: none; }
+.layout-swap:focus-visible { outline: 2px solid var(--vp-c-text-1); outline-offset: 4px; }
+.layout-swap .flip { position: absolute; perspective: 600px; }
+.layout-swap .flip-card { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s ease; transition-delay: calc(var(--i) * 60ms); }
+.layout-swap .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.layout-swap .face.back { transform: rotateY(180deg); }
+.layout-swap:hover .flip-card, .layout-swap:focus-within .flip-card { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) { .layout-swap .flip-card { transition: none; } }
 .annotated { width: 100%; max-width: 900px; }
 .how-pair.blank figure:first-child { outline: 1px solid var(--vp-c-divider); }
 @media (max-width: 720px) {

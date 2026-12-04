@@ -1,5 +1,5 @@
 // The home page: the wordmark, the four use cases, and one record followed from its look to its drawn sleeve and disc.
-import { artify, svgOf, lib } from "./.vitepress/render.js";
+import { artify, svgOf, lib, run } from "./.vitepress/render.js";
 import { readFileSync } from "node:fs";
 import { wordmark } from "./.vitepress/wordmark.js";
 import {
@@ -10,49 +10,52 @@ import {
   concerts,
   howItWorks,
   generatorDiagram,
+  seriesDiagram,
+  changesDiagram,
   annotatedDesign,
 } from "./.vitepress/cases.js";
 
-// the grammar at work: a shape, the shape in a lattice, varied from cell to cell, and the pattern placed in a layout
+// the grammar at work, as steps: an action, the code that does it, and what it gives. Each step's picture is built by
+// running its code, so the code shown is the code that draws it; "…" stands for the previous step's shape.
 function grammar() {
-  const {
-    layers,
-    ground,
-    shape,
-    repeat,
-    cycleBy,
-    split,
-    fill,
-    over,
-    solid,
-    cutout,
-  } = lib;
-  const star = (opts) => shape("star(8,2)", opts);
+  const { layers, ground, split, over, solid } = lib;
+  const CODE = {
+    shape: "shape('star(8,2)', {\n  colour: 'base',\n  size: 0.8,\n})",
+    lattice: "repeat(\n  { lattice: 'square',\n    across: 3 },\n  …,\n)",
+    vary: "colour: cycleBy(\n  'checker',\n  'base', 'c')",
+    layout: "fill('main')",
+  };
+  // the parts of the varied star the vary step doesn't show
+  const star = (opts) => lib.shape("star(8,2)", opts);
   const varied = layers(
     ground("b"),
-    repeat(
-      { lattice: "square", across: 3 },
-      star({
-        colour: cycleBy("checker", "base", "c"),
-        rotate: cycleBy("row", 0, 22.5),
-        size: cycleBy("column", 0.9, 0.62),
+    run(CODE.lattice.replace("…", "star"), {
+      star: star({
+        ...run(`({ ${CODE.vary} })`),
+        rotate: lib.cycleBy("row", 0, 22.5),
+        size: lib.cycleBy("column", 0.9, 0.62),
       }),
-    ),
+    }),
   );
   const steps = [
-    ["a shape", layers(ground("b"), star({ colour: "base", size: 0.8 }))],
+    ["Choose a shape", CODE.shape, layers(ground("b"), run(CODE.shape))],
     [
-      "in a lattice",
+      "Repeat in a lattice",
+      CODE.lattice,
       layers(
         ground("b"),
-        repeat({ lattice: "square", across: 3 }, star({ colour: "base" })),
+        run(CODE.lattice.replace("…", "star"), {
+          star: star({ colour: "base" }),
+        }),
       ),
     ],
-    ["varied by cell", varied],
-  ].map(([caption, pattern], i) => ({
-    caption,
+    ["Vary by cell", CODE.vary, varied],
+  ].map(([action, code, pattern], i) => ({
+    action,
+    code,
     svg: svgOf(pattern, 160, 160, { seed: `grammar-${i}` }),
   }));
+  const main = run(CODE.layout);
   const gen = lib.createGenerator({
     palette: {
       colours: {
@@ -72,12 +75,9 @@ function grammar() {
         [
           [
             0.74,
-            over(
-              solid("a"),
-              cutout({ shape: "circle", size: 0.84 }, fill("main")),
-            ),
+            over(solid("a"), lib.cutout({ shape: "circle", size: 0.84 }, main)),
           ],
-          ["*", fill("main")],
+          ["*", main],
         ],
         { rule: 3 },
       ),
@@ -95,7 +95,8 @@ function grammar() {
     },
   };
   steps.push({
-    caption: "in a layout",
+    action: "Place in a layout",
+    code: CODE.layout,
     svg: gen
       .draw(item, "card", { id: "grammar-layout" })
       .svg.replace(/ width="[\d.]+" height="[\d.]+"/, ""),
@@ -134,6 +135,10 @@ export default {
           generator: generatorDiagram(),
           generatorTall: generatorDiagram({ tall: true }),
           annotated: annotatedDesign(),
+          series: seriesDiagram(),
+          seriesTall: seriesDiagram({ tall: true }),
+          changes: changesDiagram(),
+          changesTall: changesDiagram({ tall: true }),
         },
         grammar: grammar(),
       }),

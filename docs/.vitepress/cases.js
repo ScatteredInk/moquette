@@ -1,6 +1,7 @@
 // The use cases shown on the home page and the examples pages: the items, and how each set is drawn.
 import { readFileSync } from "node:fs";
 import { loadExample, fluid, lib, designsOf } from "./render.js";
+import { letterPath } from "./wordmark.js";
 
 // the four releases shown: a collection (examples/records.collection.json), each item with its text and its design, chosen
 // from a longer run of the series
@@ -560,10 +561,76 @@ export function howItWorks(pick = "For Auntie Lorna") {
   };
 }
 
+// labels set as outlines, with the baseline at y and x at the left, centre or right
+const labeller = (font) => {
+  const nest = (svg, x, y, w, h) =>
+    svg.replace(
+      /^<svg /,
+      `<svg x="${+x.toFixed(2)}" y="${+y.toFixed(2)}" width="${+w.toFixed(2)}" height="${+h.toFixed(2)}" `,
+    );
+  const fsFor = (cap) => (cap * font.unitsPerEm) / font.capHeight;
+  return (t, x, y, { cap = 12, colour = "#3c3c43", align = "left" } = {}) => {
+    const gen = lib.createGenerator({
+      palette: {
+        colours: {
+          a: "#111111",
+          b: "#222222",
+          c: "#eeeeee",
+          d: "#dddddd",
+          e: "#777777",
+          f: "#999999",
+        },
+        ink: colour,
+      },
+      patterns: ["dots"],
+      fonts: { f: font },
+      layouts: {
+        l: lib.text({
+          field: "t",
+          font: "f",
+          size: 1 / 3,
+          lines: 1,
+          align: "centre",
+          valign: "middle",
+          colour: "ink",
+          fit: "none",
+        }),
+      },
+    });
+    const [d] = designsOf(gen, ["label"]);
+    const w = font.layout(t, fsFor(cap)).advance + 2 * cap,
+      h = 3 * cap;
+    const left =
+      align === "left" ? x - cap : align === "right" ? x - w + cap : x - w / 2;
+    return nest(
+      fluid(
+        gen.draw(
+          { id: "label", text: { t }, sizes: { l: [w, h] }, design: d },
+          "l",
+          { id: id("gl") },
+        ).svg,
+      ),
+      left,
+      y - 2 * cap,
+      w,
+      h,
+    );
+  };
+};
+// the labels' font: Hanken Grotesk at weight 560
+const hanken560 = () =>
+  lib.loadFont(
+    readFileSync(
+      new URL("../../examples/fonts/HankenGrotesk.ttf", import.meta.url),
+    ),
+    { variation: { wght: 560 } },
+  );
+
 /**
  * The generator as a flow: two cards stand for the JSON going in (the look and its layouts: colours, font, a layout, a
- * pattern; and the list of items), lines run into a dark generator block, and the series' sleeves come out as a grid.
- * One SVG; the sleeves, the pattern chip and the labels are drawn by the library and nested in it.
+ * pattern; and the list of items), lines run into a dark block marked with the moquette M, and the series' sleeves come out as a grid.
+ * The diagram without its output, and each record of the output as a sleeve and as a disc, with its place in the
+ * diagram, for the page to lay over it. The sleeves, the discs, the pattern chip and the labels are drawn by the library.
  */
 export function generatorDiagram({ tall = false } = {}) {
   const C = {
@@ -583,70 +650,8 @@ export function generatorDiagram({ tall = false } = {}) {
       /^<svg /,
       `<svg x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" `,
     );
-  // labels set as outlines, with the baseline at y and x at the left, centre or right
-  const labeller = (font) => {
-    const fsFor = (cap) => (cap * font.unitsPerEm) / font.capHeight;
-    return (t, x, y, { cap = 12, colour = C.ink, align = "left" } = {}) => {
-      const gen = lib.createGenerator({
-        palette: {
-          colours: {
-            a: "#111111",
-            b: "#222222",
-            c: "#eeeeee",
-            d: "#dddddd",
-            e: "#777777",
-            f: "#999999",
-          },
-          ink: colour,
-        },
-        patterns: ["dots"],
-        fonts: { f: font },
-        layouts: {
-          l: lib.text({
-            field: "t",
-            font: "f",
-            size: 1 / 3,
-            lines: 1,
-            align: "centre",
-            valign: "middle",
-            colour: "ink",
-            fit: "none",
-          }),
-        },
-      });
-      const [d] = designsOf(gen, ["label"]);
-      const w = font.layout(t, fsFor(cap)).advance + 2 * cap,
-        h = 3 * cap;
-      const left =
-        align === "left"
-          ? x - cap
-          : align === "right"
-            ? x - w + cap
-            : x - w / 2;
-      return nest(
-        fluid(
-          gen.draw(
-            { id: "label", text: { t }, sizes: { l: [w, h] }, design: d },
-            "l",
-            { id: id("gl") },
-          ).svg,
-        ),
-        left,
-        y - 2 * cap,
-        w,
-        h,
-      );
-    };
-  };
   const config = loadExample("records");
-  const label = labeller(
-    lib.loadFont(
-      readFileSync(
-        new URL("../../examples/fonts/HankenGrotesk.ttf", import.meta.url),
-      ),
-      { variation: { wght: 560 } },
-    ),
-  );
+  const label = labeller(hanken560());
   const anton = labeller(config.fonts.anton);
   const colours = config.palette.colours,
     pal = ["burnt", "mustard", "teal", "plum", "denim", "pink"].map(
@@ -728,10 +733,9 @@ export function generatorDiagram({ tall = false } = {}) {
     );
   }
   s += `<rect x="${gx}" y="${gy}" width="${gs}" height="${gs}" rx="14" fill="${C.ink}"/>`;
-  // a small mark inside: four squares, the shape of what comes out
-  for (let i = 0; i < 4; i++)
-    s += `<rect x="${gx + gs / 2 - 15 + (i % 2) * 17}" y="${gy + 30 + Math.floor(i / 2) * 17}" width="13" height="13" rx="1.5" fill="none" stroke="${C.muted2}" stroke-width="1.5"/>`;
-  s += label("generator", gx + gs / 2, gy + gs - 22, {
+  // the site's mark inside: the moquette M, in the label's colour
+  s += letterPath("M", gx + gs / 2 - 15, gy + 28, 6, C.ground);
+  s += label("moquette", gx + gs / 2, gy + gs - 22, {
     cap: 13,
     colour: C.ground,
     align: "centre",
@@ -746,12 +750,30 @@ export function generatorDiagram({ tall = false } = {}) {
       line(`M${W / 2 - 5} ${sy - 20}l5 6l5 -6`)
     : line(`M${gx + gs + 6} ${gy + gs / 2}H${sx - 14}`) +
       line(`M${sx - 20} ${gy + gs / 2 - 5}l6 5l-6 5`);
-  records().forEach((r, i) => {
+  // the output, for laying over the rest: each record as a sleeve and as a disc (the same design), with its place and
+  // size as percentages of the diagram, so the page can turn each one over
+  const pc = (v, of) => `${r1((v / of) * 100)}%`;
+  const face = (body) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img">${body}</svg>`;
+  const output = records().map((r, i) => {
     const x = sx + (i % 2) * (size + gap),
       y = sy + Math.floor(i / 2) * (size + gap);
-    s += `${nest(r.sleeve, x, y, size, size)}<rect x="${x + 0.5}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${C.div}"/>`;
+    return {
+      title: r.title,
+      left: pc(x, W),
+      top: pc(y, H),
+      width: pc(size, W),
+      height: pc(size, H),
+      sleeve: face(
+        `${nest(r.sleeve, 0, 0, size, size)}<rect x="0.5" y="0.5" width="${size - 1}" height="${size - 1}" fill="none" stroke="${C.div}"/>`,
+      ),
+      disc: face(nest(r.disc, 0, 0, size, size)),
+    };
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="A generator: JSON in, record sleeves out">${s}</svg>`;
+  return {
+    frame: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="moquette: a look and its items in, the series drawn out">${s}</svg>`,
+    records: output,
+  };
 }
 
 /** The design of one release, drawn as its sleeve and disc with what it chose pointed out: colours, and the pattern in each slot */
@@ -900,4 +922,247 @@ export function annotatedDesign(pick = "For Auntie Lorna") {
       200,
     );
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img">${s}</svg>`;
+}
+
+/**
+ * A series as a designer's wireframe sketch, with no design in it: a row of records, each a square sleeve with its disc
+ * half out, the title and the artist scribbled on the sleeve. The last two are dashed and fainter: the records not made
+ * yet. The wobble comes from a seeded stream, so every build draws the same.
+ */
+export function seriesDiagram({ tall = false } = {}) {
+  const C = { paper: "#fbf9f4", pen: "#7a7468" };
+  const R = lib.rng(lib.hash(tall ? "series-tall" : "series"));
+  const j = (a) => (R() * 2 - 1) * a,
+    r1 = (v) => +v.toFixed(1);
+  const pen = (d, dashed) =>
+    `<path d="${d}" fill="none" stroke="${C.pen}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"${dashed ? ' stroke-dasharray="5 4"' : ""}/>`;
+  // a hand-drawn line: it starts and ends a little off, runs past its ends, and bends gently along the way
+  const stroke = (x1, y1, x2, y2, { wob = 1.6, over = 3 } = {}) => {
+    const dx = x2 - x1,
+      dy = y2 - y1,
+      len = Math.hypot(dx, dy) || 1,
+      ux = dx / len,
+      uy = dy / len;
+    const a = [x1 - ux * R() * over + j(0.8), y1 - uy * R() * over + j(0.8)],
+      b = [x2 + ux * R() * over + j(0.8), y2 + uy * R() * over + j(0.8)];
+    const n = Math.max(1, Math.round(len / 34)),
+      pts = [a];
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      pts.push([
+        a[0] + (b[0] - a[0]) * t - uy * j(wob),
+        a[1] + (b[1] - a[1]) * t + ux * j(wob),
+      ]);
+    }
+    pts.push(b);
+    // through the points by quadratic segments, each bowed slightly to one side
+    let d = `M${r1(a[0])} ${r1(a[1])}`;
+    for (let i = 1; i < pts.length; i++) {
+      const [p, q] = [pts[i - 1], pts[i]],
+        bow = j(wob * 1.2);
+      d += `Q${r1((p[0] + q[0]) / 2 - uy * bow)} ${r1((p[1] + q[1]) / 2 + ux * bow)} ${r1(q[0])} ${r1(q[1])}`;
+    }
+    return d;
+  };
+  // a hand-drawn circle: the radius swells and narrows a little in a few slow waves, and the line closes where it began
+  const circle = (cx, cy, r, wob = 1.4) => {
+    const n = Math.max(10, Math.round(r / 5)),
+      waves = [1, 2, 3].map((f) => [f, j(wob), R() * Math.PI * 2]);
+    const pts = [];
+    for (let k = 0; k < n; k++) {
+      const t = (k / n) * Math.PI * 2,
+        dr = waves.reduce(
+          (sum, [f, a, ph]) => sum + a * Math.sin(f * t + ph),
+          0,
+        );
+      pts.push([cx + Math.cos(t) * (r + dr), cy + Math.sin(t) * (r + dr)]);
+    }
+    // a closed curve through the midpoints, each point a control
+    const mid = (p, q) => `${r1((p[0] + q[0]) / 2)} ${r1((p[1] + q[1]) / 2)}`;
+    let d = `M${mid(pts[n - 1], pts[0])}`;
+    for (let k = 0; k < n; k++)
+      d += `Q${r1(pts[k][0])} ${r1(pts[k][1])} ${mid(pts[k], pts[(k + 1) % n])}`;
+    return `${d}Z`;
+  };
+  // a scribble standing for a line of text: a loose run of loops that drifts along its baseline
+  const scribble = (x, y, w, h) => {
+    let d = `M${r1(x + j(1))} ${r1(y + j(1))}`,
+      cx = x;
+    const step = h * 0.9;
+    while (cx + step < x + w) {
+      const nx = cx + step * (0.8 + R() * 0.4);
+      d += `Q${r1((cx + nx) / 2 + j(1))} ${r1(y - h * (0.7 + R() * 0.5))} ${r1(nx)} ${r1(y + j(h * 0.25))}`;
+      cx = nx;
+    }
+    return d;
+  };
+  // one record: the disc half out to the right, behind the sleeve; the sleeve, with the title and the artist scribbled
+  const record = (x, y, s, planned) => {
+    const r = s * 0.45,
+      cx = x + s + r * 0.3,
+      cy = y + s / 2;
+    let disc = circle(cx, cy, r, 1.4);
+    disc += circle(cx, cy, r * 0.36, 0.8);
+    disc += circle(cx, cy, s * 0.025, 0.3);
+    const sleeve = [
+      stroke(x, y, x + s, y, { over: 4 }),
+      stroke(x + s, y, x + s, y + s, { over: 4 }),
+      stroke(x + s, y + s, x, y + s, { over: 4 }),
+      stroke(x, y + s, x, y, { over: 4 }),
+    ].join("");
+    const m = s * 0.12;
+    // the scribbles stay solid on the planned records: dashes would break them up
+    const text =
+      scribble(x + m, y + s * 0.66, s * 0.62, s * 0.06) +
+      scribble(x + m, y + s * 0.76, s * 0.44, s * 0.06) +
+      scribble(x + m, y + s * 0.87, s * 0.5, s * 0.04);
+    const body = `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r - 3)}" fill="${C.paper}"/>${pen(disc, planned)}<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="${C.paper}"/>${pen(sleeve, planned)}${pen(text)}`;
+    return planned ? `<g opacity="${planned}">${body}</g>` : body;
+  };
+  // wide: four records in a row; tall (for phones): two rows of two. The last two are planned.
+  const s = tall ? 108 : 91,
+    foot = s * 1.585,
+    gap = s * 0.14,
+    across = tall ? 2 : 4,
+    W = tall ? 380 : 640,
+    H = tall ? 2 * s + 3 * gap + 20 : s + 2 * gap + 10,
+    x0 = (W - across * foot - (across - 1) * gap) / 2;
+  let out = "";
+  [0, 0, 0.6, 0.38].forEach((planned, i) => {
+    const col = i % across,
+      row = Math.floor(i / across);
+    out += record(
+      r1(x0 + col * (foot + gap)),
+      r1(gap + 5 + row * (s + 2 * gap)),
+      s,
+      planned,
+    );
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="A series of records sketched as wireframes; the last two, not made yet, in dashed lines">${out}</svg>`;
+}
+
+/**
+ * A collection after a release is added partway down: the items' sleeves in the series' order, drawn by the library, each
+ * with its title and artist below, the new item on a lighter band marked "new". Wide, one row; tall (for phones), rows of
+ * three. The collection is composed by the library from the stored one with a draft inserted, and every other item's
+ * design is checked to be its stored design.
+ */
+export function changesDiagram({ tall = false } = {}) {
+  const C = {
+    ground: "#f4f1ea",
+    div: "#d9d4c7",
+    ink: "#3c3c43",
+    muted: "#8f887b",
+  };
+  const config = loadExample("records"),
+    gen = lib.createGenerator(config);
+  const stored = gen.compose(RECORDS).collection;
+  const draft = {
+    id: "routemaster",
+    text: { title: "Routemaster", artist: "Ken Harrow" },
+  };
+  const at = 2;
+  const items = gen.compose([
+    ...RECORDS.slice(0, at),
+    draft,
+    ...RECORDS.slice(at),
+  ]).collection;
+  // the point of the picture: every item but the new one keeps its design
+  for (const item of stored) {
+    const now = items.find((a) => a.id === item.id);
+    if (JSON.stringify(now?.design) !== JSON.stringify(item.design))
+      throw new Error(
+        `changesDiagram: ${item.id}'s design changed when an item was added`,
+      );
+  }
+  const r1 = (v) => +v.toFixed(2);
+  const nest = (svg, x, y, w, h) =>
+    svg.replace(
+      /^<svg /,
+      `<svg x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" `,
+    );
+  const font = hanken560(),
+    label = labeller(font),
+    bold = labeller(
+      lib.loadFont(
+        readFileSync(
+          new URL("../../examples/fonts/HankenGrotesk.ttf", import.meta.url),
+        ),
+        { variation: { wght: 760 } },
+      ),
+    );
+  // a caption broken into lines no wider than w, at cap height cap
+  const lines = (t, w, cap) => {
+    const fs = (cap * font.unitsPerEm) / font.capHeight,
+      out = [];
+    for (const word of t.split(" ")) {
+      const last = out.length ? `${out[out.length - 1]} ${word}` : word;
+      if (out.length && font.layout(last, fs).advance <= w)
+        out[out.length - 1] = last;
+      else out.push(word);
+    }
+    return out;
+  };
+  const size = tall ? 104 : 96,
+    gap = tall ? 18 : 24,
+    across = tall ? 3 : items.length,
+    W = tall ? 380 : 640,
+    x0 = (W - across * size - (across - 1) * gap) / 2,
+    tCap = tall ? 11 : 9.5,
+    aCap = tall ? 9.5 : 8,
+    tLead = tCap * 1.55,
+    aLead = aCap * 1.6,
+    top = 34;
+  const caps = items.map((item) => ({
+    title: lines(item.text.title, size + gap * 0.6, tCap),
+    artist: lines(item.text.artist, size + gap * 0.6, aCap),
+  }));
+  // each row as tall as its longest caption
+  const rows = [];
+  for (let i = 0; i < items.length; i += across) {
+    const c = caps.slice(i, i + across);
+    rows.push(
+      size +
+        10 +
+        Math.max(...c.map((k) => k.title.length)) * tLead +
+        Math.max(...c.map((k) => k.artist.length)) * aLead,
+    );
+  }
+  let s = "",
+    y = top;
+  items.forEach((item, i) => {
+    const col = i % across,
+      row = Math.floor(i / across);
+    if (col === 0 && row > 0) y += rows[row - 1] + top;
+    const x = x0 + col * (size + gap);
+    // the new item: a lighter band from above its sleeve to below its caption, "new" in bold inside it, above the sleeve
+    if (item.id === draft.id) {
+      s += `<rect x="${r1(x - 8)}" y="${y - 28}" width="${size + 16}" height="${size + 38 + caps[i].title.length * tLead + caps[i].artist.length * aLead}" rx="6" fill="${C.ground}"/>`;
+      s += bold("new", x + size / 2, y - 9, {
+        cap: aCap,
+        colour: C.muted,
+        align: "centre",
+      });
+    }
+    s += nest(
+      fluid(gen.draw(item, "sleeve", { id: id("cs") }).svg),
+      x,
+      y,
+      size,
+      size,
+    );
+    s += `<rect x="${r1(x + 0.5)}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${C.div}"/>`;
+    let ty = y + size + 10 + tCap;
+    for (const t of caps[i].title) {
+      s += label(t, x, ty, { cap: tCap, colour: C.ink });
+      ty += tLead;
+    }
+    ty += aLead - tLead;
+    for (const t of caps[i].artist) {
+      s += label(t, x, ty, { cap: aCap, colour: C.muted });
+      ty += aLead;
+    }
+  });
+  const H = y + rows[rows.length - 1] + 6;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${r1(H)}" role="img" aria-label="A collection with a release added third: every other release keeps its design">${s}</svg>`;
 }
