@@ -12,11 +12,12 @@ Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/
 
 ## How it works
 
-- **Look:** the visual elements shared across a series, as JSON: a palette, fonts, patterns, and the shapes that patterns and cutouts may use.
-- **Layouts:** where and how each item's patterns, colours, text and photos are placed. A series can have as many layouts as it needs: a sleeve and a disc, a poster and a ticket.
-- **Generator:** applies a look and its layouts to a series of items. It gives each item a design composed after the designs of the items before it, so the series stays balanced: patterns are used evenly, and neighbouring items get different colours. Then it draws each item with the item's own text and photos.
+- **Series:** the things you make in one look: record releases, books, posts, event posters. Each item has its own design.
+- **Look:** the visual elements shared across a series: a palette, fonts, patterns and shapes.
+- **Layouts:** where and how each item's patterns, colours, text and images are placed. A series can have as many layouts as it needs: a sleeve and a disc, a poster and a ticket.
 - **Design:** one item's set of choices: a base colour, accents, a pattern for each slot, and a seed for the details. It draws the same in every layout, every time.
-- **Series:** the thing you make: your record releases, your books, your posts. moquette keeps it as a collection: a list of your items in the series' order, each with its text, photos and design. Once an item has a design, it stays: adding, removing or reordering items, or correcting a title, leaves every other design as it is.
+- **Collection:** the items in a series, in order, along with their designs and any text and images. moquette picks a design for each new item so that the collection stays balanced: patterns are used evenly, and neighbouring items get different colours. Each item is drawn in each of the series' layouts, at any size, as SVG.
+- **Changes:** moquette never changes an item's design on its own: adding, removing or reordering items leaves every design as it is. An item's design can be replaced by one picked from a set of options. The look can change at any time; moquette lists the items a change affects first.
 - **Grammar:** shapes, patterns and layouts are all written in one grammar of plain data. There is a library of built-in patterns and shapes, and you can write your own.
 
 ## Install
