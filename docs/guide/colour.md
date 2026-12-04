@@ -4,17 +4,7 @@ import { data } from './colour.data.js'
 
 # Colour
 
-## Colour slots
-
-| slot | value |
-|---|---|
-| `base` | `design.base` |
-| `a`, `b`, `c` … | `design.accents[0]`, `[1]`, `[2]` …; the count is `look.accents` (default 3) |
-| `contrast` | `design.contrast`. `compose` and `options` store it: a pinned contrast, else the palette colour, other than the base and accents, with the greatest minimum RGB distance to them. A design without one (saved before 0.2) is drawn with that derived colour, and `refit` stores it |
-| `ink` | `palette.ink` (default `#000000`) |
-| fixed colours | each colour named in `palette.fixed`, under its own name: the same on every design, and never chosen as a base or accent |
-
-A pattern or layout that names a colour slot the generator doesn't define is refused by `createGenerator`. A slot that arrives through `param()` is checked when it is drawn.
+Each design takes its colours from the look's palette: a base, accents and a contrast colour. The palette can mark some colours as loud, strong colours that stand out; the others are quiet. Patterns and layouts refer to a design's colours through colour slots, so one layout draws in each design's colours. `compose` chooses the colours so that neighbouring items differ, and alternates loud and quiet bases in a set rhythm.
 
 ## Palette
 
@@ -29,14 +19,27 @@ palette: {
 
 The palette must contain at least `accents + 3` colours: the base, the accents, the contrast and one spare, so that consecutive designs can differ. `createGenerator` throws with the required number otherwise.
 
+## Colour slots
+
+| slot | value |
+|---|---|
+| `base` | `design.base` |
+| `a`, `b`, `c` … | `design.accents[0]`, `[1]`, `[2]` …; the count is `look.accents` (default 3) |
+| `contrast` | `design.contrast`. `compose` and `options` store it: a pinned contrast, else the palette colour, other than the base and accents, with the greatest minimum RGB distance to them. A design without one (saved before 0.2) is drawn with that derived colour, and `refit` stores it |
+| `ink` | `palette.ink` (default `#000000`) |
+| fixed colours | each colour named in `palette.fixed`, under its own name: the same on every design, and never chosen as a base or accent |
+| `null` | draw nothing |
+
+A pattern or layout that names a colour slot the generator doesn't define is refused by `createGenerator`. A slot that arrives through `param()` is checked when it is drawn.
+
 ## Assignment
 
 `compose` assigns colours to each draft's design, in the series' order:
 
 1. **Loud or quiet.** `rules.rhythm[n % rhythm.length]` decides whether design `n` has a loud base (1) or a quiet one (0). If the palette has no loud colours, every base is quiet.
-2. **Base.** It is drawn at random from the three unused colours of that kind that are furthest (RGB distance) from the previous design's base; the first design draws from all of them. Once every colour of a kind has been used, the record of used colours is reset.
+2. **Base.** It is chosen at random from the three unused colours of that kind that are furthest from the previous design's base, so neighbouring bases differ strongly without always coming in the same order. The first design chooses from all of them. When every colour of that kind has been used, every colour becomes available again.
 3. **Accents.** They are drawn from the palette in a seeded order, excluding the base and, unless `rules.neighboursShare` is true, the previous design's base and accents. Each accent must have a WCAG contrast ratio against the base above `rules.minContrast`. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents`. When the rules leave too few candidates, the contrast threshold is relaxed to 1.3, and then dropped.
-4. **Stored designs.** An item with a stored design keeps its colours, and counts as the previous design for the next item. Its base counts as used; if it has already been used, the record of used colours is reset first, as when a randomly chosen base needs a reset. So composing items after stored designs gives the designs of composing all the items at once.
+4. **Stored designs.** An item with a stored design keeps its colours, and counts as the previous design for the next item. Its base counts as used; if it has already been used, every colour becomes available again first.
 
 ## Rules
 
