@@ -108,7 +108,7 @@
  * @property {number} [accents]  accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
- * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height], the size draw uses for a layout when neither its options nor the item give one; the CLI reads it too
+ * @property {Record<string, [number, number]>} [sizes]  layout name → [width, height], the size draw uses for a layout when neither its options nor the item give one; the CLI reads it too
  */
 
 /**

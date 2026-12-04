@@ -346,7 +346,7 @@ export type GeneratorConfig = {
     /**
      * layout name → [width, height], the size draw uses for a layout when neither its options nor the item give one; the CLI reads it too
      */
-    sizes?: Record<string, [number, number]> | null | undefined;
+    sizes?: Record<string, [number, number]> | undefined;
 };
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output.
