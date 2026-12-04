@@ -81,11 +81,9 @@ Patterns never name colours: they use the colour slots `base`, `a`, `b` and `c`.
 - **Base colour.** A colour of the right kind that hasn't yet been a base, chosen from those furthest from the previous release's base. Once every colour of that kind has been a base, it starts again.
 - **Accents.** Never the previous release's base or accents, and each must stand out against the base. A loud base takes at most one loud accent.
 
-The rules can be changed in the config's `rules`; see [Colour](/guide/colour).
+The rules can be changed in the look's `rules`; see [Colour](/guide/colour).
 
-The releases at the top were picked from a longer run. Each is an item of `examples/records.collection.json` with its stored design, so it draws the same whatever comes before it.
-
-## Config
+## The look
 
 [`examples/records.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/records.json):
 
@@ -93,7 +91,9 @@ The releases at the top were picked from a longer run. Each is an item of `examp
 
 ## Drawing
 
-The JavaScript that draws the releases: it loads the config and its font, reads the collection, composes a design for each release without one, and draws each item as a sleeve and a disc.
+The releases at the top were picked from a longer run. Each is an item of `examples/records.collection.json` with its stored design, so it draws the same whatever comes before it.
+
+The JavaScript that draws the releases: it loads the look and its font, reads the collection, composes a design for each release without one, and draws each item as a sleeve and a disc.
 
 <div v-html="data.code.records"></div>
 
