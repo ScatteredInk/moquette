@@ -244,14 +244,22 @@ test("with no stored designs, compose gives the designs 0.1's compose gives for 
   );
   for (const name of EXAMPLES) {
     const { ids: list, designs } = fixture[name];
-    const { collection, added } = createGenerator(load(name)).compose(
-      drafts(list),
-    );
+    const g = createGenerator(load(name));
+    const { collection, added } = g.compose(drafts(list));
+    // the same designs, each with the contrast 0.1 derived when drawing it stored as `contrast`
     assert.deepEqual(
-      designsOf(collection),
+      designsOf(collection).map(({ contrast, ...d }) => d),
       designs.map(({ variant, ...d }) => ({ ...d, seed: variant })),
       name,
     );
+    designsOf(collection).forEach((d, n) => {
+      for (const layout of g.vocabulary.layouts) {
+        const drawn = (design) =>
+          g.draw({ id: "x", design }, layout, { size: [200, 150], id: "x" })
+            .svg;
+        assert.equal(drawn(d), drawn(designs[n]), `${name} ${n} ${layout}`);
+      }
+    });
     assert.deepEqual(added, list, name);
   }
 });

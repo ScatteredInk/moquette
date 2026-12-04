@@ -33,7 +33,7 @@ Patterns and layouts never use colour names; they use **colour slots**:
 |---|---|
 | `base` | the design's ground colour |
 | `a`, `b`, `c` … | accents; their number is `config.accents` (default 3) |
-| `contrast` | the remaining palette colour furthest from the base and accents |
+| `contrast` | `design.contrast`: when composed, the remaining palette colour furthest from the base and accents |
 | `ink` | `palette.ink`, for rules and outlines |
 | fixed colours | each colour named in `palette.fixed`: the same on every design, and never chosen as a base or accent |
 | `null` | draw nothing |
@@ -68,6 +68,7 @@ A design records the choices for one item:
 | `windows` | window slot (e.g. `window`) → shape name, for cutouts shaped by the design |
 | `layouts` | layout name → alternative name; only for layouts with alternatives |
 | `seed` | integer that seeds every other number |
+| `contrast` | colour name for the `contrast` slot |
 
 For example, one release from the [records example](/examples/records):
 
@@ -77,7 +78,8 @@ For example, one release from the [records example](/examples/records):
   "accents": ["denim", "chocolate", "pink"],
   "patterns": { "primary": "petals", "secondary": "grille", "grooves": "grooves" },
   "layouts": { "sleeve": "right" },
-  "seed": 922094
+  "seed": 922094,
+  "contrast": "sky"
 }
 ```
 

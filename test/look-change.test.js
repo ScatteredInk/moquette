@@ -76,6 +76,9 @@ const gained = config({
   sizes: { ...sizes, banner: [300, 60], badge: [80, 80] },
 });
 const gain = createGenerator(gained);
+// the contrast a generator derives for a design without one: the one compose stores
+const derived = (g, { contrast, ...rest }) =>
+  composeSeeds(g, [{ seed: "x", pinned: rest }]).pop().contrast;
 const usesRed = (d) => [d.base, ...d.accents, d.contrast].includes("red");
 // every drawing of every item, with the default SVG ids
 const drawings = (g, collection) =>
@@ -296,7 +299,11 @@ test("refit keeps every design the look can draw and renews the rest in place, k
       if (c !== "red" && c !== now.design.base)
         assert.equal(now.design.accents[i], c);
     });
-    // a new base is the one composed in its place: after the items before it, as refit left them
+    // the stored contrast is kept when the look still has it; otherwise it is derived from the new base and accents
+    if (was.design.contrast !== "red")
+      assert.equal(now.design.contrast, was.design.contrast);
+    else assert.equal(now.design.contrast, derived(fewer, now.design));
+    // a new base is the one composed in its place, with the kept contrast: after the items before it, as refit left them
     if (was.design.base === "red") {
       const context = collection
         .slice(0, n)
@@ -304,8 +311,10 @@ test("refit keeps every design the look can draw and renews the rest in place, k
       const { base, accents, contrast, ...rest } = was.design;
       assert.equal(
         now.design.base,
-        composeSeeds(fewer, [...context, { seed: was.id, pinned: rest }]).pop()
-          .base,
+        composeSeeds(fewer, [
+          ...context,
+          { seed: was.id, pinned: { ...rest, contrast } },
+        ]).pop().base,
       );
     }
   });
@@ -432,4 +441,31 @@ test("measure: 30 items; a colour added changes nothing; a slot gained, applied,
   assert.deepEqual(plus.refit(applied), { collection: applied, renewed: [] });
   // without the stored choices, the added pattern would change the filled-in ones
   assert.ok(gain.changes(c, plus).length > 0);
+});
+
+test("a stored design without contrast keeps its drawing, ids included, until refit stores the contrast", () => {
+  const c = series(20);
+  const old = c.map(({ design: { contrast, ...d }, ...x }) => ({
+    ...x,
+    design: d,
+  }));
+  // the same image as with the contrast stored; its default ids hash the design as it is, without contrast
+  // (test/draw-0.1.1.js compares such drawings, ids included, with 0.1.1's)
+  for (const [n, x] of old.entries())
+    for (const name of gen.vocabulary.layouts) {
+      assert.equal(
+        gen.draw(x, name, { id: "a" }).svg,
+        gen.draw(c[n], name, { id: "a" }).svg,
+      );
+      assert.notEqual(gen.draw(x, name).svg, gen.draw(c[n], name).svg);
+    }
+  // compose and changes leave it without one
+  assert.equal(gen.compose(old).collection[3], old[3]);
+  assert.deepEqual(gen.changes(old, gen), []);
+  // refit stores the contrast it derives, with its own palette
+  const { collection, renewed } = gen.refit(old);
+  assert.deepEqual(renewed, []);
+  assert.deepEqual(collection, c);
+  for (const [n, x] of more.refit(old).collection.entries())
+    assert.equal(x.design.contrast, derived(more, old[n].design));
 });
