@@ -1,6 +1,6 @@
 [
-  {"id":"feedback-hoops","text":{"title":"Feedback Hoops","author":"Edwin Saar"},"design":{"base":"black","accents":["federal"],"patterns":{"primary":"rays"},"seed":650538}},
-  {"id":"many-hands","text":{"title":"Many Hands","author":"Hanna Kroll"},"design":{"base":"red","accents":["blue"],"patterns":{"primary":"squares"},"seed":815629}},
-  {"id":"how-ideas-spread","text":{"title":"How Ideas Spread","author":"Mila Ferrante"},"design":{"base":"burgundy","accents":["teal"],"patterns":{"primary":"targets"},"seed":396148}},
-  {"id":"open-standards","text":{"title":"Open Standards","author":"Lena Moravec"},"design":{"base":"federal","accents":["orange"],"patterns":{"primary":"moire"},"seed":348652}}
+  {"id":"feedback-hoops","text":{"title":"Feedback Hoops","author":"Edwin Saar"},"design":{"base":"black","accents":["federal"],"patterns":{"primary":"rays"},"seed":650538,"contrast":"orange"}},
+  {"id":"many-hands","text":{"title":"Many Hands","author":"Hanna Kroll"},"design":{"base":"red","accents":["blue"],"patterns":{"primary":"squares"},"seed":815629,"contrast":"black"}},
+  {"id":"how-ideas-spread","text":{"title":"How Ideas Spread","author":"Mila Ferrante"},"design":{"base":"burgundy","accents":["teal"],"patterns":{"primary":"targets"},"seed":396148,"contrast":"black"}},
+  {"id":"open-standards","text":{"title":"Open Standards","author":"Lena Moravec"},"design":{"base":"federal","accents":["orange"],"patterns":{"primary":"moire"},"seed":348652,"contrast":"black"}}
 ]
