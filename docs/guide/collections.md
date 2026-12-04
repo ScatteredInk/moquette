@@ -12,9 +12,7 @@ The examples on this page continue from the `look` and `gen` of [Getting started
 
 ## The collection format
 
-moquette stores neither the look nor the collection. The application decides where they are stored, when an item's design is stored, and every edit to the list: adding, removing and reordering items, and changing their text.
-
-A collection is a list of items, `[{ id, text, content, params, sizes, data, design }, …]`. [Items](/guide/concepts#items) describes the fields.
+A collection is a list of [items](/guide/concepts#items), stored as JSON. moquette has functions to check, read and write collections:
 
 | function | returns | throws |
 |---|---|---|
@@ -22,11 +20,15 @@ A collection is a list of items, `[{ id, text, content, params, sizes, data, des
 | `parseCollection(text)` | the collection read from JSON text | if the text isn't JSON, or isn't a collection |
 | `formatCollection(collection)` | JSON text: one item per line, its keys in the order `id`, `text`, `content`, `params`, `sizes`, `data`, `design`, ending with a newline; a field given as `null` is left out | if it isn't a collection |
 
-`checkCollection` checks the collection's shape, not its designs against a look; `check` does that, and `compose` and `draw` call it. None of the three changes the collection. `parseCollection` reads what `formatCollection` writes as it was.
+`checkCollection` checks the collection's shape, not whether its designs fit a look; see [Checking a design](/guide/concepts#checking-a-design). `parseCollection` reads back exactly what `formatCollection` writes.
 
-## Stored as one file
+## Storing a collection
 
-The whole collection is stored in one file. Each run reads it, composes, and writes it back when an item was given a design. The [CLI](/guide/cli) keeps a series this way. `posts.json` before the run:
+moquette doesn't store anything. Your application stores the collection and makes every edit to it, such as adding, removing and reordering items, or changing their text. There are two ways to store it.
+
+### In one file
+
+Use one file when the collection is the only record of the series, as with the [CLI](/guide/cli). Each run reads it, composes, and writes it back when an item was given a design. `posts.json` before the run:
 
 <div v-html="data.before"></div>
 
@@ -36,9 +38,9 @@ After the run, the third post's line holds its design, and the other lines are u
 
 <div v-html="data.after"></div>
 
-## Stored in the items' own records
+### In the items' own records
 
-The collection is built at each run from the items' own records, such as a post's frontmatter, a page in a CMS or a database row. Each record holds its item's design in one field, and a design `compose` adds is written back to its record.
+Use the items' own records when each item already has one, such as a post's frontmatter, a page in a CMS or a database row. The collection is built at each run from those records. Each record holds its item's design in one field, and a design `compose` adds is written back to its record.
 
 <div v-html="data.records"></div>
 
@@ -46,29 +48,29 @@ The records after the run:
 
 <div v-html="data.recordsAfter"></div>
 
-Keeping designs in a separate file, matched to records by id, also works, but an item whose id changes then loses its design.
+You can also keep the designs in a separate file and match them to the records by id, as long as an item's id never changes.
 
 ## The order
 
-The order of the list is the series' order: the order the application shows the items in. Nothing else stores it.
-
-Every design is composed after the designs of the items before it in the list, and a stored design stays as it is when the list changes: see [Composing](/guide/concepts#composing).
+Keep the collection's items in the series' order. moquette composes each new item's design after the designs of the items before it, so where a new item sits affects its design. A stored design stays as it is when items are added, removed or reordered; see [Composing](/guide/concepts#composing).
 
 ## Drafts
 
-An item without a design is a draft. `compose` gives each draft a design and lists its id in `added`. The design lasts only if the application stores the collection; until then, each run composes the draft again, so it follows changes to the look and to the items before it.
+An item without a design is a draft. `compose` returns `{ collection, added }`: the collection with a design for every draft, and `added`, the drafts' ids. A draft's design lasts only if the application stores the collection; until then, each run composes the draft again, so it follows changes to the look and to the items before it.
 
 To draw a draft, give it a design for that call; see [Drawing](/guide/drawing).
 
 ### Strict builds
 
-With `strict: true`, `compose` composes nothing and throws if any item is a draft, naming every draft. A build that must draw only stored designs uses it; the CLI's `--strict` does the same.
+Use `strict: true` when a build must draw only stored designs. `compose` then gives no item a design: if any item is a draft, it throws an error that lists every draft. The CLI's `--strict` does the same.
 
 <div v-html="data.strict"></div>
 
-## Options and choosing
+## Choosing a design
 
-`gen.options(collection, id, { count, roll, keep, current, at })` returns up to `count` (default 6) distinct designs for one item, each composed after the items before it, as `compose` composes an item in that place. Drafts before the item count as the designs `compose` gives them. Nothing is stored.
+To change an item's design, or to pick one for a new item, ask `options` for some designs to choose from, then store the one you want with `choose`.
+
+`gen.options(collection, id, { count, roll, keep, current, at })` returns up to `count` (default 6) distinct designs for one item, each composed after the items before it, as `compose` composes an item in that place. Drafts before the item count as the designs `compose` gives them.
 
 | option | type | effect |
 |---|---|---|
@@ -97,9 +99,9 @@ The second post's design, and the three options, with its colours kept:
 
 ## Changing the look
 
-Changing the look takes two steps: `changes` lists the items the new look would draw differently, and `refit` applies it.
+A new look can change how stored designs draw, and it can leave some designs it can't draw at all, such as one that uses a pattern the look dropped. See which items it affects with `changes`, then apply it with `refit`.
 
-`gen.changes(collection, next, { sizes })` lists the stored items whose drawings `next`, a generator with the changed look, would change. Nothing is changed.
+`gen.changes(collection, next, { sizes })` lists the stored items whose drawings `next`, a generator with the changed look, would change.
 
 <div v-html="data.changes"></div>
 
@@ -108,11 +110,11 @@ Changing the look takes two steps: `changes` lists the items the new look would 
 - An item whose drawings differ is listed as `{ id, layouts }`, with the layouts whose drawings differ. A layout `next` doesn't have, or has no size for, counts as a change.
 - An item either generator can't draw is listed as `{ id, error }`, the error beginning "the current look" or "the new look".
 - Each item is drawn with both generators in every layout of the current generator, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds. A layout with no size and none added isn't compared, and is listed in the item's `unsized`.
-- Drafts are skipped. The cost is two drawings per item, layout and size.
+- Drafts are skipped.
 
 `next.refit(collection)` applies the change and returns `{ collection, renewed }`:
 
-- A stored design `next` can draw is kept. If it lacks a pattern slot or window slot, `refit` stores the choice `draw` fills in, so the item draws as before (see [A look that gains a slot](#a-look-that-gains-a-slot)).
+- A stored design `next` can draw is kept. If it lacks a pattern slot or window slot, `refit` stores the choice `draw` fills in, so the item draws as before (see [Adding a layout](#adding-a-layout)).
 - A stored design `next` can't draw (an item `changes` lists with an error) is replaced by a new design composed in its place. The new design keeps every choice of the old one that `next` accepts: seed, layout alternatives, window shapes, patterns, base, contrast, and each accent in its place. `renewed` lists these items.
 - Drafts, and every field but `design`, are unchanged. The collection given isn't changed.
 
@@ -122,9 +124,9 @@ Each renewed design keeps its colours, its seed and every pattern but asanoha:
 
 <div v-html="data.refitted"></div>
 
-### A look that gains a slot
+### Adding a layout
 
-A design that lacks a pattern slot or window slot the look has gained is valid: `draw` fills the slot from the design's `seed`, so the choice is the same whatever items surround the design. `changes` doesn't list it, and layouts that don't use the slot draw as before. `refit` stores the filled-in choices on the design, so it draws as before.
+You can add a layout that uses slots your stored designs don't have, such as a badge with a pattern of its own. The stored designs stay valid: `draw` fills each new slot from the design's `seed`, so the choice doesn't depend on the items around it. `changes` doesn't list these designs, and their other layouts draw as before. `refit` stores the filled-in choices on each design, so they stay fixed.
 
 <div v-html="data.grow"></div>
 
