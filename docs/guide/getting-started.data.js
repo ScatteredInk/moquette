@@ -1,4 +1,4 @@
-// Getting started: the page's code, run as written, so the posters shown, the saved design and the CSS are what it makes.
+// Getting started: the page's code, run as written, so the posters shown and the saved design are what it makes.
 import { fluid, highlight, artify } from "../.vitepress/render.js";
 import { CREATE, runSamples, expect, folder } from "../.vitepress/samples.js";
 
@@ -24,12 +24,6 @@ const posts = parseCollection(readFileSync('posts.json', 'utf8'));
 const later = gen.compose([...posts, { id: 'third-post' }]);
 // later.added: ['third-post']; the first two designs are as stored`;
 
-export const HEX = `const { design } = collection[0];
-const css = \`.first-post {
-  --base: \${gen.hex(design.base)};
-  --accent: \${gen.hex(design.accents[0])};
-}\`;`;
-
 /** a design as YAML, as it might sit in a post's frontmatter */
 const yaml = (d) =>
   [
@@ -48,8 +42,8 @@ export default {
   async load() {
     const fs = folder();
     const out = runSamples(
-      [CREATE, COMPOSE, DRAW, SAVE, HEX],
-      "{ gen, collection, added, anchors, posts, later, css }",
+      [CREATE, COMPOSE, DRAW, SAVE],
+      "{ gen, collection, added, anchors, posts, later }",
       fs,
     );
     const page = "getting started";
@@ -74,8 +68,6 @@ export default {
       save: await highlight(SAVE),
       file: await highlight(fs.files.get("posts.json").trim(), "json"),
       saved: await highlight(yaml(out.collection[0].design), "yaml"),
-      hex: await highlight(HEX),
-      css: await highlight(out.css, "css"),
       ...artify({ posters }),
     };
   },

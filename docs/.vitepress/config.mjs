@@ -52,7 +52,7 @@ export default defineConfig({
           { text: "Getting started", link: "/guide/getting-started" },
           { text: "Concepts", link: "/guide/concepts" },
           { text: "Drawing", link: "/guide/drawing" },
-          { text: "Keeping a series", link: "/guide/series" },
+          { text: "Collections and changes", link: "/guide/collections" },
           { text: "Patterns", link: "/guide/patterns" },
           { text: "Layouts", link: "/guide/layouts" },
           { text: "Colour", link: "/guide/colour" },

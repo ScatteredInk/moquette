@@ -1,18 +1,20 @@
 <script setup>
-import { data } from './series.data.js'
+import { data } from './collections.data.js'
 </script>
 
-# Keeping a series
+# Collections and changes
 
-A series is kept as two documents: the look, which `createGenerator` takes, and the collection, the series' items in order, each with its information and its design. moquette stores neither. The application decides where they are stored, when an item's design is stored, and every edit to the list: adding, removing and reordering items, and changing their text.
+A series grows and changes: items are added, reordered and corrected, and the look evolves. This page shows how to store a collection so its designs last, and how to change one item's design or the whole look deliberately.
 
-The examples on this page continue from the generator of [Getting started](/guide/getting-started):
+The examples on this page continue from the `look` and `gen` of [Getting started](/guide/getting-started#create-a-generator):
 
-<div v-html="data.create"></div>
+<details class="excerpt"><summary>the generator from Getting started</summary><div v-html="data.create"></div></details>
 
 ## The collection format
 
-A collection is a list of items, `[{ id, text, content, params, sizes, data, design }, …]`. [Items](/guide/concepts#items) describes the fields. As JSON, it is an array of objects.
+moquette stores neither the look nor the collection. The application decides where they are stored, when an item's design is stored, and every edit to the list: adding, removing and reordering items, and changing their text.
+
+A collection is a list of items, `[{ id, text, content, params, sizes, data, design }, …]`. [Items](/guide/concepts#items) describes the fields.
 
 | function | returns | throws |
 |---|---|---|
@@ -44,17 +46,17 @@ The records after the run:
 
 <div v-html="data.recordsAfter"></div>
 
-A file of designs kept apart from the records and joined to them by id is the application's own arrangement: an item whose id changes loses its design.
+Keeping designs in a separate file, matched to records by id, also works, but an item whose id changes then loses its design.
 
 ## The order
 
 The order of the list is the series' order: the order the application shows the items in. Nothing else stores it.
 
-Every design is composed after the designs of the items before it in the list, and a stored design stays as it is when the list changes: see [Composing](/guide/concepts#composing). A design that isn't stored is composed again at each run, after the items before it at that time.
+Every design is composed after the designs of the items before it in the list, and a stored design stays as it is when the list changes: see [Composing](/guide/concepts#composing).
 
 ## Drafts
 
-An item without a design is a draft. `compose` gives every draft a design and lists their ids in `added`; the collection it returns holds them, and they last if the application stores it. Until a draft's design is stored, each run composes it again, so it follows changes to the look and to the items before it. When a design is stored is the application's choice.
+An item without a design is a draft. `compose` gives each draft a design and lists its id in `added`. The design lasts only if the application stores the collection; until then, each run composes the draft again, so it follows changes to the look and to the items before it.
 
 To draw a draft, give it a design for that call; see [Drawing](/guide/drawing).
 
@@ -68,7 +70,15 @@ With `strict: true`, `compose` composes nothing and throws if any item is a draf
 
 `gen.options(collection, id, { count, roll, keep, current, at })` returns up to `count` (default 6) distinct designs for one item, each composed after the items before it, as `compose` composes an item in that place. Drafts before the item count as the designs `compose` gives them. Nothing is stored.
 
-`gen.choose(collection, id, design, { at })` returns a new collection with `design` stored on the item. Every other item, and every other field of the item, is unchanged, and the collection given isn't changed. A design that fails `check` is refused, naming the item.
+| option | type | effect |
+|---|---|---|
+| `count` | whole number from 1 | default 6. The most designs to return; fewer are returned when no more distinct ones are found |
+| `roll` | whole number | default 0. The same collection, id, `keep` and `current` give the same designs; another `roll` gives others |
+| `keep` | list of `colours`, `patterns`, `windows`, `layouts`, `seed` | parts that are the same in every design. `colours` is the base, accents and contrast. They are taken from `current` if it is given, else from the item's stored design; with neither, `options` throws, naming the item |
+| `current` | design | a design not stored yet to keep parts from, in place of the item's stored design; it must pass `check` |
+| `at` | place from 0 | for an id not in the collection, a new item: its place, before the item now there (default: the end); its designs are composed after the items before that place. Refused for an item in the collection |
+
+`gen.choose(collection, id, design, { at })` returns a new collection with `design` stored on the item. An id not in the collection is added as `{ id, design }` at place `at`, the end by default. Every other item, and every other field of the item, is unchanged, and the collection given isn't changed. A design that fails `check` is refused, naming the item.
 
 <div v-html="data.options"></div>
 
@@ -85,19 +95,9 @@ The second post's design, and the three options, with its colours kept:
 
 <div v-html="data.chosen"></div>
 
-| option | type | effect |
-|---|---|---|
-| `count` | whole number from 1 | default 6. The most designs to return; fewer are returned when no more distinct ones are found |
-| `roll` | whole number | default 0. The same collection, id, `keep` and `current` give the same designs; another `roll` gives others |
-| `keep` | list of `colours`, `patterns`, `windows`, `layouts`, `seed` | parts that are the same in every design. `colours` is the base, accents and contrast. They are taken from `current` if it is given, else from the item's stored design; with neither, `options` throws, naming the item |
-| `current` | design | a design not stored yet to keep parts from, in place of the item's stored design; it must pass `check` |
-| `at` | place from 0 | for an id not in the collection: the new item's place, before the item now there (default: the end). Refused for an item in the collection |
-
-An id not in the collection is a new item. `options` composes its designs after the whole collection, or after the items before place `at`; `choose` adds it as `{ id, design }` at place `at`, the end by default.
-
 ## Changing the look
 
-A look change is checked against the collection, then applied.
+Changing the look takes two steps: `changes` lists the items the new look would draw differently, and `refit` applies it.
 
 `gen.changes(collection, next, { sizes })` lists the stored items whose drawings `next`, a generator with the changed look, would change. Nothing is changed.
 
@@ -110,7 +110,11 @@ A look change is checked against the collection, then applied.
 - Each item is drawn with both generators in every layout of the current generator, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds. A layout with no size and none added isn't compared, and is listed in the item's `unsized`.
 - Drafts are skipped. The cost is two drawings per item, layout and size.
 
-`next.refit(collection)` applies the change and returns `{ collection, renewed }`. Every stored design `next` can draw is kept; for a pattern slot or window slot it lacks, refit also stores on it the choice `draw` fills in, so it draws as before (see [A look that gains a slot](#a-look-that-gains-a-slot)). Every stored design it can't draw, the items `changes` lists with an error, is given a new design composed in its place after the items before it, keeping every choice of the old design `next` accepts: its seed, each layout's alternative, each window slot's shape, each pattern slot's pattern, its base and contrast, and each accent in its place. `renewed` lists those items' ids. Drafts and every other field are unchanged, and the collection given isn't changed.
+`next.refit(collection)` applies the change and returns `{ collection, renewed }`:
+
+- A stored design `next` can draw is kept. If it lacks a pattern slot or window slot, `refit` stores the choice `draw` fills in, so the item draws as before (see [A look that gains a slot](#a-look-that-gains-a-slot)).
+- A stored design `next` can't draw (an item `changes` lists with an error) is replaced by a new design composed in its place. The new design keeps every choice of the old one that `next` accepts: seed, layout alternatives, window shapes, patterns, base, contrast, and each accent in its place. `renewed` lists these items.
+- Drafts, and every field but `design`, are unchanged. The collection given isn't changed.
 
 <div v-html="data.refit"></div>
 

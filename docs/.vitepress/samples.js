@@ -3,7 +3,7 @@
 import { readFileSync as readRepo } from "node:fs";
 import { run } from "./render.js";
 
-/** the generator of Getting started, which the Drawing and Keeping a series pages build on */
+/** the generator of Getting started, which the Drawing and Collections and changes pages build on */
 export const CREATE = `import { createGenerator, split, fill, solid, over, cutout, border } from 'moquette';
 
 const look = {

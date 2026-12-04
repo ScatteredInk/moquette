@@ -6,7 +6,7 @@ import { data as ex } from './patterns.data.js'
 
 Patterns are written in a grammar of nodes. A pattern fills a region with shapes and colour: its nodes draw shapes, repeat them, and turn or divide the space they sit in, and its values vary it from cell to cell and from design to design. The built-in patterns are written in the same grammar; the [Pattern library](/reference/patterns) shows each one with its source.
 
-The examples below are written with the constructor functions, which return the same objects you would write in a JSON config: `shape('circle', { colour: 'a' })` is `{ "type": "shape", "kind": "circle", "colour": "a" }`. Their colour slots are `base` navy, `a` amber, `b` cream and `c` red.
+The examples below are written with the constructor functions, which return the same objects you would write in a JSON look: `shape('circle', { colour: 'a' })` is `{ "type": "shape", "kind": "circle", "colour": "a" }`. Their colour slots are `base` navy, `a` amber, `b` cream and `c` red.
 
 ## Cells and units
 
@@ -220,7 +220,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Adding your own
 
-Give `config.patterns` as an object to add patterns of your own. Each key is a name; the value is a pattern node, `true` to choose the built-in pattern of that name, or `{ pattern, choice: false }` for a pattern drawn only through `ref` and never chosen for a slot. Names use letters, digits, `_`, `-` and `.`.
+Give `look.patterns` as an object to add patterns of your own. Each key is a name; the value is a pattern node, `true` to choose the built-in pattern of that name, or `{ pattern, choice: false }` for a pattern drawn only through `ref` and never chosen for a slot. Names use letters, digits, `_`, `-` and `.`.
 
 ```js
 createGenerator({
@@ -233,7 +233,7 @@ createGenerator({
 });
 ```
 
-- Every pattern given is a choice for every pattern slot; `config.slots` limits a slot to some of them.
+- Every pattern given is a choice for every pattern slot; `look.slots` limits a slot to some of them.
 - Using `'$motif'` makes the pattern open; designs record it as `kites(diamond)` and so on.
 - Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast`, `ink`, and the palette's `fixed` colours. An unknown colour slot, shape or `ref` target is refused when the generator is made.
 - The [Pattern library](/reference/patterns) shows the source of every built-in pattern.

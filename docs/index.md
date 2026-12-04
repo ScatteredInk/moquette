@@ -74,7 +74,7 @@ onMounted(() => {
 
 ## How it works
 
-<p class="how-lede">moquette produces unique but visually consistent SVG designs across a series of items.</p>
+<p class="how-lede">moquette produces unique but visually consistent designs across a series of items.</p>
 
 <div class="how showcase">
   <div class="index" role="tablist">

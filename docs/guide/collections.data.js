@@ -1,4 +1,4 @@
-// Keeping a series: the page's code, run as written after Getting started's generator, so the files, lists and drawings
+// Collections and changes: the page's code, run as written after Getting started's generator, so the files, lists and drawings
 // shown are what it makes.
 import { fluid, highlight, artify, lib } from "../.vitepress/render.js";
 import { CREATE, runSamples, expect, folder } from "../.vitepress/samples.js";
@@ -70,7 +70,7 @@ export default {
       "{ gen, collection, added, records, composed, message, choices, chosen, listed, refitted, grownChanges, kept }",
       fs,
     );
-    const page = "keeping a series";
+    const page = "collections and changes";
     expect(page, "added", out.added, ["third-post"]);
     expect(page, "composed.added", out.composed.added, ["new-post"]);
     expect(
