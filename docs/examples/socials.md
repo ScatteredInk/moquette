@@ -26,7 +26,7 @@ A layout is a tree of nodes. It divides a surface into regions and fills them wi
 - **`box`** places a child region inside its parent, by position and size: the route tag, placed for each format.
 - **`solid`** fills its region with one colour: the tag's white card and its accent stripe.
 - **`split`** divides its region along an axis into parts: the tag, from stripe to site name.
-- **`text`** sets one field of the text passed to `draw` in its region: the title, the site's name and the mark's initial.
+- **`text`** sets one field of the item's `text` in its region: the title, the site's name and the mark's initial.
 - **`anchor`** marks an empty region and reports its position from `draw`: the gap between the title and the site's name, for placing anything else there.
 
 ### Post formats

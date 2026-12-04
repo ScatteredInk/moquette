@@ -1,4 +1,4 @@
-// A composed sequence, shown as swatches: base, accents and contrast for each design.
+// A composed series, shown as swatches: base, accents and contrast for each design.
 import { readFileSync } from "node:fs";
 import { lib } from "../.vitepress/render.js";
 

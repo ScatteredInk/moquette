@@ -42,9 +42,25 @@ Lists the colours, patterns (with open patterns expanded per motif), motifs, win
 
 An item without a design is a draft. Only `compose` writes the file: it stores a design for each draft. `draw`, `render` and `gallery` read it and never write it.
 
-A file that isn't a collection is refused with `checkCollection`'s message, prefixed with the file name (or `stdin`). An item with moquette 0.1's `seed` or `pinned` is refused: an item is named by `id`, and holds a whole design as `design`.
+A file that isn't a collection is refused with `checkCollection`'s message, prefixed with the file name (or `stdin`). In 0.2, `parseCollection` refuses an item with 0.1's `seed` or `pinned`: an item is named by `id`, and holds a whole design as `design`.
 
 Instead of `--items`, `compose`, `render` and `gallery` take ids as arguments: each is a draft `{ "id": … }`. Giving both is an error.
+
+## Keeping a series in one file
+
+The items file is the series: the CLI keeps its designs in it, and writes no other file of designs.
+
+1. Add items to the file, in the series' order, each with an `id` and its `text`, `content`, `params` and `sizes`.
+2. `moquette compose <config> --items <file>` gives each draft a design and writes it into the item's line. Stored designs are unchanged.
+3. `moquette render` and `moquette gallery` draw the items, and never write the file. A draft is drawn with the design `compose` gives it on that run, with a warning; `--strict` makes a draft an error, for builds that must draw only stored designs.
+4. `moquette draw <config> --items <file> --item <id> --layout <name>` draws one stored item.
+
+```sh
+moquette compose moquette.json --items posts.json
+moquette render moquette.json --items posts.json -o covers/ --strict
+```
+
+Removing or reordering lines, or changing an item's text, leaves every stored design as it is. See [Keeping a series](/guide/series).
 
 ## compose
 
@@ -96,7 +112,7 @@ moquette draw examples/indigo.json --design design.json --layout badge --size 12
 moquette render <config> (--items <file | -> | id …) -o <folder> [--layouts a,b] [--strict]
 ```
 
-Writes `<id>-<layout>.svg` for every item and every layout it has a size for, drawn with its `text`, `content` and `params`. An item has a size for a layout when its `sizes` or the config's `sizes` has an entry for it; the size is taken as `draw` takes it. `--layouts a,b` draws only those layouts, and a layout in it with no size for an item is an error naming the item and the layout.
+Writes `<id>-<layout>.svg` for every item and every layout it has a size for, drawn with its `text`, `content` and `params`. An item has a size for a layout when its `sizes` or the config's `sizes` gives one; the size is taken as `draw` takes it. `--layouts a,b` draws only those layouts, and a layout in it with no size for an item is an error naming the item and the layout.
 
 - A draft is drawn with the design `compose` gives it on this run, in the series' order, and a warning listing the drafts goes to stderr. The design isn't stored.
 - With `--strict`, a draft is an error: the message lists every draft, the exit status is 1, and nothing is written.

@@ -72,7 +72,7 @@ The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) p
 
 - British spelling in documentation, messages and option names. American spellings of option names are accepted as aliases.
 - The documentation states facts, types and defaults, without marketing language.
-- Terms: a **look** is what every item in a series shares; a **design** is one item's choices; **patterns** fill regions; **slots** are the colour and pattern slots that layouts and patterns refer to; **motifs** and **windows** are shapes.
+- Terms: a **series** is the thing a user makes, and the everyday word for it; a **collection** is a series as data, a list of items in the series' order; a **look** is what every item in a series shares; a **design** is one item's choices; a **draft** is an item without a design; **patterns** fill regions; **slots** are the colour and pattern slots that layouts and patterns refer to; **motifs** and **windows** are shapes.
 
 ## Releases
 
