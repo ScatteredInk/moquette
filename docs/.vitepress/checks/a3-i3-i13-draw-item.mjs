@@ -3,10 +3,10 @@
 //
 //   node docs/.vitepress/checks/a3-i3-i13-draw-item.mjs
 //
-// 1. Draws every item of examples/records.collection.json in every layout of the records look with draw(item, layout),
-//    from the look and the collection file alone, and compares each drawing, byte for byte, with the SVG draw wrote
-//    before draw took items (docs/.vitepress/checks/draw-item-reference.json, made by draw-item-reference.mjs from
-//    origin/main before the change). Also checks that drawing leaves every item unchanged, and that a corrected title or a
+// 1. Draws every item of test/fixtures/records-0.1.collection.json (the docs' records collection as 0.1 saved it) in every
+//    layout of the records look with draw(item, layout), from the look and the collection file alone, and compares each
+//    drawing, byte for byte, with the SVG draw wrote for the same 0.1 data before draw took items
+//    (docs/.vitepress/checks/draw-item-reference.json, made by draw-item-reference.mjs from origin/main before the change). Also checks that drawing leaves every item unchanged, and that a corrected title or a
 //    replaced photo, in the item or in one drawing's options, leaves the item's design unchanged.
 // 2. Lists every draw call in the docs' code (the .js and .mjs files under docs/, and the code blocks of its .md pages) with
 //    the options it passes, and fails if a call passes anything but the values of one drawing: options other than `id`,
@@ -48,7 +48,7 @@ for (const [k, f] of Object.entries(look.fonts || {}))
   );
 const gen = lib.createGenerator(look);
 const text = readFileSync(
-  join(root, "examples/records.collection.json"),
+  join(root, "test/fixtures/records-0.1.collection.json"),
   "utf8",
 );
 const collection = lib.parseCollection(text);
@@ -66,7 +66,7 @@ console.log(
   `this tree (${commit}) against the reference drawn by ${reference.commit}`,
 );
 console.log(
-  `1. examples/records.collection.json: ${collection.length} items; layouts: ${Object.keys(look.layouts).join(", ")}`,
+  `1. test/fixtures/records-0.1.collection.json: ${collection.length} items; layouts: ${Object.keys(look.layouts).join(", ")}`,
 );
 let compared = 0;
 for (const item of collection)

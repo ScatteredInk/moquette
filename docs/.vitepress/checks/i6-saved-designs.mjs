@@ -1,7 +1,8 @@
 // Story I6 (#74), the docs' part: designs saved with 0.1 keep working.
-// Draws every item of examples/records.collection.json into every layout of the records look with draw(item, layout), as
-// stored (its designs, saved by 0.1, have `variant`) and with each `variant` renamed to `seed`, and compares both, byte for byte, with the SVG moquette
-// 0.1.1 draws for the stored designs. Also checks that compose returns every stored item unchanged.
+// Draws every item of test/fixtures/records-0.1.collection.json (the docs' records collection as 0.1 saved it) into every
+// layout of the records look with draw(item, layout), as stored (its designs have `variant`) and with each `variant`
+// renamed to `seed`, and compares both, byte for byte, with the SVG moquette 0.1.1 draws for the stored designs. Also
+// checks that compose returns every stored item unchanged.
 //
 //   node docs/.vitepress/checks/i6-saved-designs.mjs [path to moquette 0.1.1's src/index.js]
 //
@@ -48,7 +49,7 @@ const renamed = (design) =>
   );
 
 const text = readFileSync(
-  join(root, "examples/records.collection.json"),
+  join(root, "test/fixtures/records-0.1.collection.json"),
   "utf8",
 );
 const collection = lib.parseCollection(text);
@@ -72,7 +73,7 @@ const commit = (() => {
 })();
 console.log(`this tree (${commit}) against moquette 0.1.1 (${old})`);
 console.log(
-  `examples/records.collection.json: ${collection.length} items; layouts: ${Object.keys(now.config.layouts).join(", ")}`,
+  `test/fixtures/records-0.1.collection.json: ${collection.length} items; layouts: ${Object.keys(now.config.layouts).join(", ")}`,
 );
 
 let compared = 0;
