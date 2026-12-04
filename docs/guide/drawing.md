@@ -6,7 +6,7 @@ import { data } from './drawing.data.js'
 
 `gen.draw(item, layout, options)` draws one item into a named layout and returns `{ svg, anchors }`: the SVG as a string, and the boxes of the regions the layout names with `anchor`.
 
-- `item` is an item of a collection, `{ id, text, content, params, sizes, data, design }`. Its design, `text`, `content` and `params` are drawn; its `id` and `data` don't change the drawing.
+- `item` is an item of a collection, `{ id, text, content, params, sizes, data, design }`. Its design, `text`, `content` and `params` are drawn, and its `sizes` gives the size (see [Size](#size)); its `id` and `data` don't change the drawing.
 - An item without a design is refused, naming the item: `draw` doesn't compose. To draw a design that isn't stored, such as one of `options`' designs, give it to the item for that call: `draw({ ...item, design }, layout)`.
 - The item's shape is checked as `compose` checks it, and the values of its `text`, `content`, `params` and `sizes` as `checkCollection` checks them. The design is checked with `check`. A pattern slot or window slot the design lacks is filled from the design's `seed`.
 - The same item, layout, size and options give the same SVG.

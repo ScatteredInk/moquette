@@ -50,13 +50,13 @@ A file of designs kept apart from the records and joined to them by id is the ap
 
 The order of the list is the series' order: the order the application shows the items in. Nothing else stores it.
 
-Every design is composed after the designs of the items before it in the list. An item that has a design keeps it: adding, removing or reordering items, or changing an item's text, leaves every stored design as it is. A design that isn't stored is composed again at each run, after the items before it at that time.
+Every design is composed after the designs of the items before it in the list, and a stored design stays as it is when the list changes: see [Composing](/guide/concepts#composing). A design that isn't stored is composed again at each run, after the items before it at that time.
 
 ## Drafts
 
 An item without a design is a draft. `compose` gives every draft a design and lists their ids in `added`; the collection it returns holds them, and they last if the application stores it. Until a draft's design is stored, each run composes it again, so it follows changes to the look and to the items before it. When a design is stored is the application's choice.
 
-`draw` refuses a draft. A drawing of a design that isn't stored gives it to the item for that call: `draw({ ...item, design }, layout)`.
+To draw a draft, give it a design for that call; see [Drawing](/guide/drawing).
 
 ### Strict builds
 
@@ -110,7 +110,7 @@ A look change is checked against the collection, then applied.
 - Each item is drawn with both generators in every layout of the current generator, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds. A layout with no size and none added isn't compared, and is listed in the item's `unsized`.
 - Drafts are skipped. The cost is two drawings per item, layout and size.
 
-`next.refit(collection)` applies the change and returns `{ collection, renewed }`. Every stored design `next` can draw is kept. Every stored design it can't draw, the items `changes` lists with an error, is given a new design composed in its place after the items before it, keeping every choice of the old design `next` accepts: its seed, each layout's alternative, each window slot's shape, each pattern slot's pattern, its base and contrast, and each accent in its place. `renewed` lists those items' ids. Drafts and every other field are unchanged, and the collection given isn't changed.
+`next.refit(collection)` applies the change and returns `{ collection, renewed }`. Every stored design `next` can draw is kept; for a pattern slot or window slot it lacks, refit also stores on it the choice `draw` fills in, so it draws as before (see [A look that gains a slot](#a-look-that-gains-a-slot)). Every stored design it can't draw, the items `changes` lists with an error, is given a new design composed in its place after the items before it, keeping every choice of the old design `next` accepts: its seed, each layout's alternative, each window slot's shape, each pattern slot's pattern, its base and contrast, and each accent in its place. `renewed` lists those items' ids. Drafts and every other field are unchanged, and the collection given isn't changed.
 
 <div v-html="data.refit"></div>
 
