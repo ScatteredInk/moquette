@@ -1,4 +1,4 @@
-// A palette change over several hundred items per look: see palette-change.js
+// A palette change over a series per look: see palette-change.js
 import { paletteChange, example } from "./palette-change.js";
 
 paletteChange("concerts", example("concerts"));
