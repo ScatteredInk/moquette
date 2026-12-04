@@ -22,6 +22,7 @@ import {
   box,
   step,
   concentric,
+  ref,
 } from "../src/index.js";
 import { composeSeeds } from "../src/generator.js";
 
@@ -1921,12 +1922,14 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
       ),
     ),
   );
-  assert.doesNotThrow(make(cutout({ shape: "circle", size: step(0.9, -0.1) })));
+  assert.doesNotThrow(
+    make(cutout({ shape: "circle", size: step(0.9, -0.1, "depth") })),
+  );
   assert.doesNotThrow(make(edge({ thickness: range(-0.05, 0.2) })));
   assert.doesNotThrow(
     make(
       split("x", [
-        [step(0.3, -0.05), fill("p")],
+        [step(0.3, -0.05, "depth"), fill("p")],
         ["*", fill("q")],
       ]),
     ),
@@ -2347,4 +2350,73 @@ test("an edge with no thickness writes no rect", () => {
       assert.doesNotMatch(svg({ s, t }), /<rect /, `${s}, thickness ${t}`);
   }
   assert.throws(() => svg({ s: "middle", t: 0 }), /"middle" is not a side/);
+});
+
+test("a value counting by a counter its context doesn't provide is refused when the generator is made", () => {
+  const make =
+    (patterns, l = fill("p")) =>
+    () =>
+      createGenerator({ palette, patterns, layouts: { l } });
+  const by = (b) => ground({ value: "cycle", by: b, values: ["a", "b"] });
+  // a single row of cells counts only column
+  assert.throws(
+    make({ band: repeat({ lattice: "row", across: 6 }, by("row")) }),
+    /^Error: patterns\.band\.child\.colour\.by: cycle counts by "row", which isn't counted here; the counters here are column, depth$/,
+  );
+  // a pattern drawn with ref is checked in every place that draws it
+  const shared = { pattern: by("row"), choice: false };
+  assert.doesNotThrow(
+    make({
+      shared,
+      grid: repeat({ lattice: "square" }, ref("shared", { depth: 1 })),
+    }),
+  );
+  assert.throws(
+    make({
+      shared,
+      grid: repeat({ lattice: "square" }, ref("shared", { depth: 1 })),
+      band: repeat({ lattice: "row" }, ref("shared", { depth: 1 })),
+    }),
+    /^Error: patterns\.shared\.colour\.by: cycle counts by "row", which isn't counted where patterns\.band\.child draws it with ref; the counters there are column, depth$/,
+  );
+  // checker is made from column and row
+  assert.throws(
+    make({ band: repeat({ lattice: "row" }, by("checker")) }),
+    /patterns\.band\.child\.colour\.by: cycle counts by "checker"/,
+  );
+  // depth is 0 outside recursion: not nested
+  assert.doesNotThrow(make({ flat: by("depth") }));
+  // each lattice's own counters, and copy in a symmetry, concentric or rays
+  const lattices = {
+    row: ["column"],
+    square: ["column", "row", "checker"],
+    rect: ["column", "row", "checker"],
+    brick: ["column", "row", "checker"],
+    hex: ["column", "row", "checker"],
+    tri: ["column", "row", "checker", "orientation"],
+  };
+  for (const [lattice, counters] of Object.entries(lattices))
+    for (const c of [...counters, "depth"])
+      assert.doesNotThrow(
+        make({ p1: repeat({ lattice }, by(c)) }),
+        `${lattice} ${c}`,
+      );
+  assert.doesNotThrow(
+    make({ p1: repeat({ lattice: "hex", symmetry: "c6" }, by("copy")) }),
+  );
+  assert.throws(
+    make({ p1: repeat({ lattice: "hex" }, by("copy")) }),
+    /patterns\.p1\.child\.colour\.by: cycle counts by "copy"/,
+  );
+  assert.doesNotThrow(
+    make({ p1: concentric({ from: "cover", step: 0.1 }, by("copy")) }),
+  );
+  // a layout counts nothing; values drawn from the seed are allowed there
+  assert.throws(
+    make(["dots"], cutout({ shape: "circle", size: step(0.9, -0.1) })),
+    /^Error: layouts\.l\.size\.by: step counts by "column", which isn't counted here; the counters here are depth$/,
+  );
+  assert.doesNotThrow(
+    make(["dots"], cutout({ shape: "circle", size: range(0.5, 0.9) })),
+  );
 });
