@@ -1,5 +1,7 @@
 # Designs and determinism
 
+A design holds one item's choices as names and one number, so it draws the same wherever and whenever it is drawn. This page gives the design format, what decides a drawing, and how designs stay stable as the series and the look change.
+
 ## Format
 
 ```ts
@@ -24,7 +26,7 @@ In 0.2, `compose` writes `seed`; moquette 0.1 wrote the same number as `variant`
 
 ## Slots a design lacks
 
-A design that lacks a pattern slot or window slot the generator has is valid. Such a design was usually stored before the look gained a layout that uses the slot. `draw` fills the slot from the design's `seed` alone, so the choice is the same whatever items surround the design, and layouts that don't use the slot draw as before. `compose` and `options` use the filled choice when the design is the context for the items after it, and `refit` stores it on the design. See [Adding a layout](/guide/collections#adding-a-layout).
+When a design lacks a slot that `draw` fills from its seed, `compose` and `options` use the filled choice for the items after it. See [Adding a layout](/guide/collections#adding-a-layout).
 
 ## What determines the output
 
@@ -33,9 +35,9 @@ A design that lacks a pattern slot or window slot the generator has is valid. Su
 - the design;
 - the generator's palette, patterns, motifs, windows and layouts;
 - the layout name and size;
-- the item's `text`, `content` and `params` with the options' laid over them, the `id` and `minCell` options, and the generator's fonts.
+- the item's `text`, `content` and `params` with the options' laid over them, the `id` option (not the item's `id`), the `minCell` option, and the generator's fonts.
 
-It doesn't depend on the item's `id` or `data`.
+It doesn't depend on the item's `data`.
 
 The output doesn't depend on the time or on what else has been drawn. It is designed not to depend on the JavaScript engine either:
 
@@ -73,4 +75,4 @@ A stored design names its choices, and a change to the look leaves them as they 
 
 ## Changes between versions
 
-A change to a pattern, a layout or the drawing code changes the output for existing designs. Stored designs store names, not geometry, so they stay valid; they just draw differently. The snapshot tests fail on any such change, and `npm run snapshot` records an intended one.
+A change to a pattern, a layout or the drawing code changes the output for existing designs. Stored designs store names, not geometry, so they stay valid; they just draw differently. A patch release never changes the output; a minor release may. To keep drawings identical, pin moquette's minor version, for example `~0.2.0`.
