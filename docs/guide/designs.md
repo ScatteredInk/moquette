@@ -24,7 +24,7 @@ In 0.2, `compose` writes `seed`; moquette 0.1 wrote the same number as `variant`
 
 ## Slots a design lacks
 
-A design that lacks a pattern slot or window slot the generator has is valid. Such a design was usually stored before the look gained a layout that uses the slot. `draw` fills the slot from the design's `seed` alone, so the choice is the same whatever items surround the design, and layouts that don't use the slot draw as before. `compose` and `options` use the filled choice when the design is the context for the items after it, and `refit` stores it on the design. See [A look that gains a slot](/guide/collections#a-look-that-gains-a-slot).
+A design that lacks a pattern slot or window slot the generator has is valid. Such a design was usually stored before the look gained a layout that uses the slot. `draw` fills the slot from the design's `seed` alone, so the choice is the same whatever items surround the design, and layouts that don't use the slot draw as before. `compose` and `options` use the filled choice when the design is the context for the items after it, and `refit` stores it on the design. See [Adding a layout](/guide/collections#adding-a-layout).
 
 ## What determines the output
 
