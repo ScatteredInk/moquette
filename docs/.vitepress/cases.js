@@ -390,7 +390,7 @@ export function generatorDiagram({ tall = false } = {}) {
     base: chipPin.base,
     accents: chipPin.accents,
     patterns: { primary: chipPin.patterns.primary },
-    seed: chipPin.seed ?? chipPin.variant, // the collection holds designs saved by 0.1, with variant
+    seed: chipPin.seed,
   });
   s += nest(
     fluid(
