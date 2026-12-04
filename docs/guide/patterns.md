@@ -4,9 +4,9 @@ import { data as ex } from './patterns.data.js'
 
 # Patterns
 
-Patterns are written in a grammar of nodes. A pattern fills a region with shapes and colour: its nodes draw shapes, repeat them, and turn or divide the space they sit in, and its values vary it from cell to cell and from design to design. The built-in patterns are written in the same grammar; the [Pattern library](/reference/patterns) shows each one with its source.
+Patterns are written in a grammar of nodes. A pattern fills a region with shapes and colour: its nodes draw shapes, repeat them, and turn or divide the space they sit in, and its values vary it from cell to cell and from design to design. The [Pattern library](/reference/patterns) is written in the same grammar.
 
-The examples below are written with the constructor functions, which return the same objects you would write in a JSON look: `shape('circle', { colour: 'a' })` is `{ "type": "shape", "kind": "circle", "colour": "a" }`. Their colour slots are `base` navy, `a` amber, `b` cream and `c` red.
+The examples below are written with the constructor functions, which return the same objects you would write in a look stored as JSON: `shape('circle', { colour: 'a' })` is `{ "type": "shape", "kind": "circle", "colour": "a" }`. Their colour slots are `base` navy, `a` amber, `b` cream and `c` red.
 
 ## Cells and units
 
