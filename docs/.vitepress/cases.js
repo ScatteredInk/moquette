@@ -1,6 +1,6 @@
 // The use cases shown on the home page and the examples pages: the items, and how each set is drawn.
 import { readFileSync } from "node:fs";
-import { loadExample, fluid, lib, designsOf, composeSeeds } from "./render.js";
+import { loadExample, fluid, lib, designsOf } from "./render.js";
 
 // the four releases shown: a collection (examples/records.collection.json), each item with its text and its design, chosen
 // from a longer run of the series
@@ -10,7 +10,7 @@ export const RECORDS = lib.parseCollection(
     "utf8",
   ),
 );
-// the four books shown are pinned designs
+// the four books shown, with their stored designs; each design leaves out the print slot, which draw fills from its seed
 const book = (base, ink, primary, seed) => ({
   base,
   accents: [ink],
@@ -31,7 +31,7 @@ export const BOOKS = [
     book("federal", "orange", "moire", 348652),
   ],
 ];
-// the four posts shown are pinned designs; three carry a photo (Unsplash), shown in duotone
+// the four posts shown, with their stored designs; three carry a photo (Unsplash), shown in duotone
 const post = (base, accents, primary, seed) => ({
   base,
   accents,
@@ -60,7 +60,7 @@ export const POSTS = [
     post("green", ["violet", "stone", "lime"], "route", 78977),
   ],
 ];
-// the four concerts shown are pinned designs from the hall's season; each concert's text fills all of its pieces
+// the four concerts shown, with their stored designs, from the hall's season; each concert's text fills all of its pieces
 const concert = (
   performer,
   series,
@@ -307,10 +307,9 @@ export function records(collection = RECORDS) {
 export function books() {
   const config = loadExample("books"),
     gen = lib.createGenerator(config);
-  // the books' pinned fields leave out the print slot, which each book's seed chooses
-  return composeSeeds(
+  return stored(
     gen,
-    BOOKS.map(([title, , pinned]) => ({ seed: title, pinned })),
+    BOOKS.map(([title, , design]) => [title, design]),
   ).map((design, i) => {
     const item = {
       id: BOOKS[i][0],
@@ -523,16 +522,14 @@ export function howItWorks(pick = "For Auntie Lorna") {
     },
     layouts: blank(config.layouts),
   });
-  const [plain] = composeSeeds(blankGen, [
-    {
-      seed: "blank",
-      pinned: {
-        base: "g1",
-        accents: ["g2", "g3", "g4"],
-        layouts: design.layouts,
-      },
-    },
-  ]);
+  // a stored design in the greys, with the release's sleeve alternative
+  const plain = {
+    base: "g1",
+    accents: ["g2", "g3", "g4"],
+    patterns: {},
+    layouts: design.layouts,
+    seed: 113365,
+  };
   const slotText = Object.fromEntries(
     Object.keys(config.slots).map((s) => [s, s]),
   );
@@ -683,7 +680,7 @@ export function generatorDiagram({ tall = false } = {}) {
     base: chipPin.base,
     accents: chipPin.accents,
     patterns: { primary: chipPin.patterns.primary },
-    seed: chipPin.seed ?? chipPin.variant,
+    seed: chipPin.seed ?? chipPin.variant, // the collection holds designs saved by 0.1, with variant
   });
   s += nest(
     fluid(
