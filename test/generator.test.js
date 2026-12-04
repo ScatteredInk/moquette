@@ -1471,7 +1471,7 @@ test("the config itself is checked: its keys, the types of its parts, slots and 
   const make = (extra) => () => createGenerator({ ...config, ...extra });
   assert.throws(
     make({ layout: {} }),
-    /the config has "layout"; a config has palette, layouts, patterns/,
+    /the look has "layout"; a look has palette, layouts, patterns/,
   );
   assert.doesNotThrow(make({ sizes: { spine: [60, 300] } }));
   assert.throws(
