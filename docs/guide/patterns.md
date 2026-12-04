@@ -39,7 +39,7 @@ Stretching keeps curved shapes, stars, polygons and hexagons in proportion; othe
 
 ## Values
 
-Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose entries can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. A shape whose `strokeWidth` is 0 or less is not drawn.
+Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose elements can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. A shape whose `strokeWidth` is 0 or less is not drawn.
 
 | value | result |
 |---|---|
@@ -49,9 +49,9 @@ Most settings accept a constant or a value node. These take plain values only: r
 | `range(min, max)` | a seeded random number in `[min, max)` per cell |
 | `chance(p)` | `true` with probability `p`, per cell |
 | `step(from, increment, by)` | `from + increment ×` the count named by `by` (default `'column'`), which grows without bound |
-| `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision |
+| `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision. A `key` holds across a design's layouts: layout settings that use the same `key` get the same value in every layout, and a slot's pattern gets the same value wherever the slot is drawn |
 | `shared(value, key)` | decided once per lattice cell: every node in the same cell that uses the same `key` gets the same value, e.g. one corner for two ring systems |
-| `param(name, otherwise)` | a value from the item's `params` (with draw's `options.params` laid over them), or `otherwise`. It works in patterns and in layouts. A number must be given as a number, not as text |
+| `param(name, otherwise)` | a value from the item's `params` (with draw's `options.params` laid over them), or `otherwise`. `otherwise` can be a value node, such as `param('t', range(.15, .29))`, resolved as if it stood in the param's place. It works in patterns and in layouts. A number must be given as a number, not as text |
 
 Value nodes nest: `cycleBy('copy', true, once(chance(.6)))`.
 

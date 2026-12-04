@@ -89,7 +89,7 @@ gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, sizes: { sleeve: [600,
 
 ## Anchors
 
-Any layout node can carry `anchor: 'name'`. `draw` then returns that region's box (`{ x, y, w, h }`) in `anchors`. For a cutout, the box is the outline's bounding square. Use anchors to place text or other elements over the drawing.
+A layout node with `anchor: 'name'` reports its region's box from `draw`, in `anchors`. The layout constructors that take options take `anchor` among them: `split`, `fill`, `solid`, `edge`, `cutout`, `panels`, `border`, `box` and `text`, as in `solid('base', { anchor: 'text' })` or `cutout({ …, anchor: 'window' }, fill('primary'))`. `over` takes no options; in JSON, any node can carry `"anchor"`. `anchor(name)` is a node that draws nothing and only reports its box.
 
 <div class="example">
 <div v-html="ex.cutout.code"></div>
@@ -101,6 +101,8 @@ Any layout node can carry `anchor: 'name'`. `draw` then returns that region's bo
 ```json-vue
 {{ ex.cutout.anchors }}
 ```
+
+For a cutout, the box is the outline's bounding square. [Drawing](/guide/drawing#anchors) shows how to place HTML over a drawing with these boxes, and how to read a box that depends on the design.
 
 ## Cutout content
 
@@ -141,7 +143,7 @@ Strips use the [strip rules](/guide/patterns#strips): patterns without repetitio
 
 ## Alternatives
 
-A layout entry can be a set of named alternatives instead of a single layout:
+A layout in `layouts` can be a set of named alternatives instead of a single layout:
 
 ```js
 layouts: {
@@ -152,7 +154,7 @@ layouts: {
 }
 ```
 
-`compose` chooses an alternative for each design and records it (`layouts: { card: 'wide' }`). It can be pinned like any other field.
+`compose` chooses an alternative for each design and records it (`layouts: { card: 'wide' }`). `options` with `keep: ['layouts']` keeps a design's alternatives.
 
 ## Slots
 
