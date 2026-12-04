@@ -78,20 +78,7 @@ A design may lack a pattern slot or window slot the generator has; `draw` fills 
 
 ## Palette and colour slots
 
-The palette maps colour names to hex values. It may also list `loud` names and an `ink` colour.
-
-Patterns and layouts never use colour names; they use **colour slots**:
-
-| slot | meaning |
-|---|---|
-| `base` | the design's ground colour |
-| `a`, `b`, `c` … | accents; their number is `look.accents` (default 3) |
-| `contrast` | `design.contrast`: when composed, the remaining palette colour furthest from the base and accents |
-| `ink` | `palette.ink`, for rules and outlines |
-| fixed colours | each colour named in `palette.fixed`: the same on every design, and never chosen as a base or accent |
-| `null` | draw nothing |
-
-Each design assigns palette colours to the colour slots. `gen.hex(name)` returns a colour's hex value. See [Colour](/guide/colour).
+The palette maps colour names to hex values. Patterns and layouts never use colour names; they use **colour slots**, such as `base` and the accents `a`, `b` and `c`, and each design assigns palette colours to them. See [Colour](/guide/colour).
 
 ## Shapes
 
