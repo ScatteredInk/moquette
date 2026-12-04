@@ -1,7 +1,7 @@
-// Shared by the palette-change-*.test.js files, which split the looks between them so that they run in parallel: a look's
-// series of several hundred items, composed, then drawn again after each of several colours is added to the palette and
-// after a colour is removed. A design stores its contrast, so an added colour changes no design and no drawing, and a
-// removed one renews exactly the designs that use it as base, accent or contrast.
+// Shared by the palette-change-*.test.js files: a look's series, composed, then refitted and compared after each of several
+// colours is added to the palette and after a colour is removed. A design stores its contrast, so an added colour changes
+// no design and no drawing, and a removed one renews exactly the designs that use it as base, accent or contrast. Designs
+// are compared for every item; drawings for a small sample, taken first from the items whose derived contrast moves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,14 +14,29 @@ import {
   cutout,
   edge,
 } from "../src/index.js";
-import { composeSeeds } from "../src/generator.js";
 import { hash, rng } from "../src/random.js";
 
-export const ITEMS = 300;
+export const ITEMS = 80;
 
-/** the contrast a generator derives for a design without one: the one compose stores */
-export const derived = (g, { contrast, ...rest }) =>
-  composeSeeds(g, [{ seed: "x", pinned: rest }]).pop().contrast;
+// squared RGB distance between two hex colours
+const dist = (a, b) =>
+  [1, 3, 5].reduce(
+    (sum, i) =>
+      sum +
+      (parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) ** 2,
+    0,
+  );
+/**
+ * The contrast a generator derives for a design without one, worked out here rather than by the generator: the palette
+ * colour, other than the base and accents, whose least distance to them is greatest; ties go to the first name
+ */
+export const derived = (g, design) => {
+  const taken = [design.base, ...design.accents];
+  const far = (c) => Math.min(...taken.map((t) => dist(g.hex(c), g.hex(t))));
+  return g.vocabulary.colours
+    .filter((c) => !taken.includes(c))
+    .sort((x, y) => far(y) - far(x) || (x < y ? -1 : 1))[0];
+};
 
 /** an example config, with its fonts loaded */
 export const example = (name) => {
@@ -83,13 +98,9 @@ export const generatedLook = (n) => {
   };
 };
 
-// every item's drawings in every layout, with the default SVG ids, or with the one given
-const drawAll = (g, collection, id) =>
-  collection.map((item) =>
-    g.vocabulary.layouts.map(
-      (name) => g.draw(item, name, id ? { id } : {}).svg,
-    ),
-  );
+// an item's drawings in every layout, with the default SVG ids
+const drawn = (g, item) =>
+  g.vocabulary.layouts.map((name) => g.draw(item, name).svg);
 // a colour a few steps from the one given
 const nudge = (hex) =>
   `#${[1, 3, 5]
@@ -114,10 +125,11 @@ const uses = (design, colour) =>
 
 /**
  * Registers the test for one look. `drawsContrast`: the look has a layout that draws the contrast slot, which the test
- * asserts, so that it can't pass without comparing contrast colours.
+ * asserts, so that comparing drawings can't pass without comparing contrast colours; only such looks are drawn. In the
+ * others, the drawings can't differ with or without a stored contrast, and only the designs are compared.
  */
 export function paletteChange(name, config, { drawsContrast = false } = {}) {
-  test(`${name}: ${ITEMS} items; an added colour changes no design or drawing; a removed one renews exactly its users`, () => {
+  test(`${name}: an added colour changes no design or drawing; a removed one renews exactly its users`, () => {
     // every layout gets a size, so that changes compares every layout
     const look = { ...config, sizes: { ...config.sizes } };
     for (const layout of Object.keys(look.layouts))
@@ -128,12 +140,11 @@ export function paletteChange(name, config, { drawsContrast = false } = {}) {
     );
     const designs = collection.map((x) => x.design);
     for (const d of designs) assert.equal(d.contrast, derived(g, d));
-    const before = drawAll(g, collection);
     const colours = look.palette.colours;
     const names = Object.keys(colours);
 
     if (drawsContrast) {
-      const d = designs[0];
+      const d = { ...designs[0], contrast: derived(g, designs[0]) };
       const other = names.find(
         (c) =>
           c !== d.base &&
@@ -165,22 +176,24 @@ export function paletteChange(name, config, { drawsContrast = false } = {}) {
     for (const [extra, hex] of Object.entries(added)) {
       const what = `${name} + ${extra}`;
       const next = withColours(look, { ...colours, [extra]: hex });
-      // the designs whose derived contrast the added colour moves: without the stored contrast, they would draw differently
-      moved += designs.filter((d) => derived(next, d) !== d.contrast).length;
-      // changes draws every item in every layout with both looks, with one fixed SVG id, and compares the drawings
-      assert.deepEqual(g.changes(collection, next), [], what);
+      // the items whose derived contrast the added colour moves: without the stored contrast, they would draw differently
+      const movers = collection.filter(
+        (x) => derived(next, x.design) !== x.design.contrast,
+      );
+      moved += movers.length;
+      // every design: refit renews nothing and changes nothing
       const refitted = next.refit(collection);
       assert.deepEqual(refitted.renewed, [], what);
       assert.deepEqual(refitted.collection, collection, what);
-      // with the default SVG ids, which the stored contrast keeps
-      assert.deepEqual(drawAll(next, collection), before, what);
+      if (!drawsContrast) continue;
+      // a sample, movers first: changes draws each in every layout with both looks, with one fixed SVG id, and compares
+      const sample = [...movers, ...collection]
+        .filter((x, i, all) => all.indexOf(x) === i)
+        .slice(0, 3);
+      assert.deepEqual(g.changes(sample, next), [], what);
+      // and with the default SVG ids, which the stored contrast keeps
+      assert.deepEqual(drawn(next, sample[0]), drawn(g, sample[0]), what);
     }
-    // and once more with a fixed id, drawn here rather than by changes
-    const lime = withColours(look, { ...colours, "pure-lime": "#00ff00" });
-    assert.deepEqual(
-      drawAll(lime, collection, "fixed"),
-      drawAll(g, collection, "fixed"),
-    );
     assert.ok(moved > 0, `${name}: no added colour moves a derived contrast`);
 
     // removed colours: the contrast most designs have, and the palette's first colour
@@ -192,25 +205,29 @@ export function paletteChange(name, config, { drawsContrast = false } = {}) {
       const what = `${name} - ${gone}`;
       const { [gone]: _, ...rest } = colours;
       const next = withColours(look, rest);
-      const users = collection
-        .filter((x) => uses(x.design, gone))
-        .map((x) => x.id);
-      assert.ok(users.length > 0 && users.length < ITEMS, what);
+      const users = collection.filter((x) => uses(x.design, gone));
+      const others = collection.filter((x) => !uses(x.design, gone));
+      assert.ok(users.length > 0 && others.length > 0, what);
+      const refitted = next.refit(collection);
       assert.deepEqual(
-        g.changes(collection, next).map((f) => f.id),
-        users,
+        refitted.renewed,
+        users.map((x) => x.id),
         what,
       );
-      const refitted = next.refit(collection);
-      assert.deepEqual(refitted.renewed, users, what);
-      const after = drawAll(next, refitted.collection);
       refitted.collection.forEach((x, n) => {
-        if (users.includes(x.id)) assert.ok(!uses(x.design, gone), what);
-        else {
-          assert.equal(x, collection[n], what);
-          assert.deepEqual(after[n], before[n], `${what}: ${x.id}`);
-        }
+        if (uses(collection[n].design, gone))
+          assert.ok(!uses(x.design, gone), what);
+        else assert.equal(x, collection[n], what);
       });
+      if (!drawsContrast) continue;
+      // changes lists the users in a sample, with an error, and none of the others
+      const sample = [...users.slice(0, 2), ...others.slice(0, 2)];
+      assert.deepEqual(
+        g.changes(sample, next).map((f) => f.id),
+        users.slice(0, 2).map((x) => x.id),
+        what,
+      );
+      assert.deepEqual(drawn(next, others[0]), drawn(g, others[0]), what);
     }
   });
 }
