@@ -55,11 +55,7 @@ By default, for each pattern slot, window slot and layout with alternatives, `co
 
 ## Stability of a series
 
-Every design is composed after the designs of the items before it, and `compose` returns a stored design unchanged. So:
-
-- adding an item never changes stored designs, wherever the item is added;
-- removing or reordering items, or changing an item's text, never changes stored designs;
-- a draft's design can change when the items before it change, because each design avoids the colours of the one before it and is spread against the choices before it. Storing the design keeps it.
+A stored design stays as it is when items are added, removed or reordered, or their text changes: see [Composing](/guide/concepts#composing). A draft's design can change when the items before it change, because each design avoids the colours of the one before it and is spread against the choices before it. Storing the design keeps it.
 
 ## Stability under config changes
 
