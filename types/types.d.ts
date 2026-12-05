@@ -620,7 +620,7 @@ export type Generator = {
      */
     changes: (collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[];
     /**
-     * applies a look change: keeps every stored design this generator can draw, storing the choices filled in for slots it lacks, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
+     * applies a look change: keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
      */
     refit: (collection: Collection) => RefitResult;
     /**
