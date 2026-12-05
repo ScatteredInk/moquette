@@ -25,7 +25,7 @@ The palette must contain at least `accents + 3` colours: the base, the accents, 
 |---|---|
 | `base` | `design.base` |
 | `a`, `b`, `c` … | `design.accents[0]`, `[1]`, `[2]` …; the count is `look.accents` (default 3) |
-| `contrast` | `design.contrast`. `compose` and `options` store it: a pinned contrast, else the palette colour, other than the base and accents, with the greatest minimum RGB distance to them. A design without one (saved before 0.2) is drawn with that derived colour, and `refit` stores it |
+| `contrast` | `design.contrast`, the design's stored contrast colour. `compose` and `options` store it on every design they make: the palette colour, other than the base and accents, with the greatest minimum RGB distance to them, or, with `options`' `keep: ['colours']`, the kept design's contrast. A design without one (saved before 0.2) is drawn with that derived colour, and `refit` stores it |
 | `ink` | `palette.ink` (default `#000000`) |
 | fixed colours | each colour named in `palette.fixed`, under its own name: the same on every design, and never chosen as a base or accent |
 | `null` | draw nothing |
