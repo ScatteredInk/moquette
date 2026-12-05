@@ -11,6 +11,16 @@ moquette follows semantic versioning, with one addition for rendered output, whi
 
 The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output; a release that changes them says so here.
 
+## 0.2.1 - 2026-12-05
+
+No change to rendered SVG or composed designs.
+
+### Fixed
+
+- Read a stored design's `contrast` of `null` as absent: `refit` stores the contrast it derives. `check` refuses a `contrast` of `""`, which `draw` already refused ([#144](https://github.com/ScatteredInk/moquette/pull/144))
+- Read `moquette draw --design` text starting with `[` as inline JSON, so a list gives the "one design, not a list" error rather than `ENOENT` ([#140](https://github.com/ScatteredInk/moquette/pull/140))
+- Make `moquette compose`, `render` and `gallery` refuse an `--items` file that holds no items, naming the file; `gallery` drew sample drafts ([#142](https://github.com/ScatteredInk/moquette/pull/142))
+
 ## 0.2.0 - 2026-12-05
 
 Composed designs and rendered SVG change: see the contrast, base cycle, `shippo` and `edge` lines. `test/catalogue.snapshot.json` changes for `shippo`; `test/draw.snapshot.json` changes for the default SVG ids of newly composed designs, which now store `contrast`.
