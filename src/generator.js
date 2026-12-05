@@ -182,6 +182,17 @@ const isObject = (x) =>
 const isId = (x) => typeof x === "string" && x !== "";
 // the options of a generator's options
 const OPTIONS_KEYS = ["count", "roll", "keep", "current", "at"];
+// the options of a generator's draw
+const DRAW_KEYS = [
+  "size",
+  "id",
+  "text",
+  "content",
+  "params",
+  "inner",
+  "preserveAspectRatio",
+  "minCell",
+];
 // the parts of a design options can keep, as the design fields each fixes
 const PARTS = {
   colours: ["base", "accents", "contrast"],
@@ -931,6 +942,7 @@ export function createGenerator(look) {
    * @param {string} name
    * @param {import('./types.js').DrawOptions} [opts]
    * @returns {import('./types.js').DrawResult}
+   * @throws {Error} if `options` has a key draw doesn't have; the message names it
    */
   function draw(item, name, opts = {}) {
     if (
@@ -952,6 +964,7 @@ export function createGenerator(look) {
       throw new Error(
         'draw\'s options must be an object, e.g. { text: { title: "…" } }',
       );
+    optionsOf(opts, DRAW_KEYS, "draw");
     if (item.design == null)
       throw new Error(
         `${who} has no design; draw doesn't compose: give the item a design with compose, or draw { ...item, design }`,

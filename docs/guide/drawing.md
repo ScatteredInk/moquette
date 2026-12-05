@@ -54,6 +54,8 @@ With none of them, `draw` throws, naming the item and the layout. A size is `[wi
 | `inner` | boolean | default `false`. Return the drawing without its `<svg>` wrapper |
 | `preserveAspectRatio` | string | set on the `<svg>` element; must be a valid SVG value such as `xMidYMid slice` or `none` |
 
+Any other key in `options` is refused, naming it.
+
 `text`, `content` and `params` are plain objects: only their own properties are read.
 
 ## Anchors
