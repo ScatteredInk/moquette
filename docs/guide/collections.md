@@ -107,9 +107,10 @@ A new look can change how stored designs draw, and it can leave some designs it 
 
 <div v-html="data.listed"></div>
 
-- An item whose drawings differ is listed as `{ id, layouts }`, with the layouts whose drawings differ. A layout `next` doesn't have, or has no size for, counts as a change.
-- An item either generator can't draw is listed as `{ id, error }`, the error beginning "the current look" or "the new look".
-- Each item is drawn with both generators in every layout of the current generator, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds. A layout with no size and none added isn't compared, and is listed in the item's `unsized`.
+- An item whose drawings differ is listed as `{ id, layouts, problems }`, with the layouts whose drawings differ. A layout `next` doesn't have, or has no size for, counts as a change.
+- An item either generator can't draw is listed as `{ id, error, problems }`, the error beginning "the current look" or "the new look".
+- Every item listed carries `problems`: its problems against `next`, as `next.problems(item)` gives them ([Missing fields](/guide/drawing#missing-fields)), missing and unread. When `next` can't check the item's design, they are found against `next`'s layouts as a whole, as for a draft. An item with problems is listed even when its drawings are equal, with `layouts: []`.
+- Each item is drawn with both generators in every layout of the current generator, with `placeholders`, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds. A layout with no size and none added isn't compared, and is listed in the item's `unsized`.
 - Drafts are skipped.
 
 `next.refit(collection)` applies the change and returns `{ collection, renewed }`:

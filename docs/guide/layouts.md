@@ -19,12 +19,12 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
-| `cutout({ shape \| windowSlot, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre, default `[.5, .5]`. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region is filled by `child` (a `fill`), or with `colour` (default `'base'`) when there is no child. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
+| `cutout({ shape \| windowSlot, content, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre, default `[.5, .5]`. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, it is filled by `child` (a `fill`), or with `colour` (default `'base'`) when there is no child. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
 | `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
 | `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`. See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
-| `text({ field, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
+| `text({ field, optional, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
 
 Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout.
 
@@ -63,7 +63,8 @@ gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, design }, 'sleeve');
 
 | option | default | meaning |
 |---|---|---|
-| `field` | (required) | key in the item's `text`. A missing or empty field draws nothing; a field longer than 2000 characters is refused |
+| `field` | (required) | key in the item's `text`. A field longer than 2000 characters is refused |
+| `optional` | `false` | `true`: a missing or empty (`""`) field draws nothing. Otherwise the field is required: `draw` refuses an item without it (see [What a layout reads](#what-a-layout-reads)) |
 | `font` | the first font | name in `look.fonts`; an unknown name is refused when the generator is made. In a generator with no fonts, a text node with text to set is refused when drawn |
 | `size` | `.5` | cap height, as a fraction of the region's height (less padding) |
 | `colour` | `'ink'` | colour slot |
@@ -109,14 +110,15 @@ For a cutout, the box is the outline's bounding square. [Drawing](/guide/drawing
 
 ## Cutout content
 
-A cutout is a shaped window, and what shows through it is usually a slot's pattern. Give an image for that slot in the item's `content`, and the window shows the image instead, cropped to fill it (`preserveAspectRatio="xMidYMid slice"`):
+A cutout shows an image from the item when it names one with `content`: the item's `content[name]`, a URL, cropped to fill the shape (`preserveAspectRatio="xMidYMid slice"`). Only cutouts show images; a cutout without `content` shows none.
 
 ```js
-cutout({ shape: 'circle' }, fill('photo'))                 // in the layout: a circle showing the photo slot
-gen.draw({ id: 'quartet', content: { photo: '/quartet.jpg' }, design }, 'poster')   // the circle shows the photo
+cutout({ windowSlot: 'window', content: 'photo' }, fill('photo'))   // the photo, or the photo slot's pattern without one
+cutout({ windowSlot: 'window', content: 'headshot' })                // the headshot, which every item must give
+gen.draw({ id: 'quartet', content: { photo: '/quartet.jpg' }, design }, 'poster')
 ```
 
-Any slot can carry an image. Only cutouts show images; a plain `fill` region draws its pattern.
+With a child, the image is optional: an item without it shows the child's pattern. Without a child, the image is required: `draw` refuses an item without it.
 
 `duotone: [dark, light]` on the cutout recolours the image in two of the design's colour slots: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights).
 
@@ -125,6 +127,33 @@ One end may be a list of slots. The first slot in the list whose contrast with t
 ```js
 cutout({ shape: 'circle', size: .6, duotone: ['ink', 'a'] }, fill('primary'))
 ```
+
+## What a layout reads
+
+A layout reads three kinds of field from an item: text (from its `text` nodes), images (named by its cutouts' `content`) and params (from `param()` anywhere in it, or in a pattern one of its slots can choose). Each is required unless the look gives a fallback:
+
+| field | required unless |
+|---|---|
+| text | every `text` node reading it has `optional: true` |
+| image | every cutout naming it has a child |
+| param | every `param()` reading it has an `otherwise` |
+
+`gen.reads[layout]` states what a layout reads, as plain data, in the look's order:
+
+```js
+gen.reads.card
+// { size: [1200, 630],
+//   text: { title: { required: true }, site: { required: true } },
+//   content: { photo: { required: false } },
+//   params: { photo: { required: false, default: false } },
+//   alternatives: {} }
+```
+
+- `size` is the look's `sizes[layout]`, or `null`.
+- `text`, `content` and `params` list every field the layout can reach, in any alternative and in any pattern its slots can choose, each as `{ required }`. A param that isn't required also has `default` when every read gives the same constant `otherwise`.
+- `alternatives` gives each alternative's `{ text, content, params }`, or `{}` for a layout without alternatives. A field is required at the top level if any alternative requires it.
+
+An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, and the patterns it chose for the slots those nodes fill. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing fields and the fields no layout reads.
 
 ## Borders
 
