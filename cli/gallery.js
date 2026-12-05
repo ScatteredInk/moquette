@@ -4,19 +4,16 @@ const fitWidth = ([w, h]) =>
   Math.round(Math.max(32, Math.min(560, (180 * w) / h)));
 
 /**
- * rows: { item, layouts }, each item with its design, and the layouts to draw it into; draw takes each size from the
- * item's sizes, else the look's
+ * rows: { item, layouts }, each item with the layouts drawn for it; svgs: the drawings, row by row and layout by layout
  * @returns {string} a complete HTML page
  */
-export function galleryPage(gen, rows, title = "Designs") {
+export function galleryPage(rows, svgs, title = "Designs") {
+  let n = 0;
   const sections = rows
-    .map(({ item, layouts }, i) => {
+    .map(({ layouts }) => {
       const cells = layouts
-        .map((name, j) => {
-          // a layout's name may hold characters an SVG id can't; the layout's index keeps ids apart once they are replaced
-          const svg = gen.draw(item, name, {
-            id: `r${i}-${j}-${String(name).replace(/[^\w.-]/g, "_")}`,
-          }).svg;
+        .map(() => {
+          const svg = svgs[n++];
           const [, w, h] = / width="(\d+(?:\.\d+)?)" height="(\d+(?:\.\d+)?)"/
             .exec(svg)
             .map(Number);
