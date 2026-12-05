@@ -14,7 +14,7 @@ const { svg, anchors } = gen.draw(collection[0], 'poster');
 writeFileSync('first-post.svg', svg);
 // anchors: { text: { x: 0, y: 368.28, w: 420, h: 225.72 } }`;
 
-export const SAVE = `import { readFileSync, writeFileSync } from 'node:fs';
+export const SAVE = `import { readFileSync } from 'node:fs';
 import { formatCollection, parseCollection } from 'moquette';
 
 writeFileSync('posts.json', formatCollection(collection));
