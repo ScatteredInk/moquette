@@ -192,6 +192,27 @@ test("an items file with 0.1's seed or pinned, or that isn't a collection, is re
   assert.match(bad.err, /stdin: the collection isn't valid JSON/);
 });
 
+test("compose, render and gallery refuse an items file that holds no items, naming the file", async () => {
+  for (const command of ["compose", "render", "gallery"]) {
+    const extra = command === "compose" ? [] : ["-o", "out"];
+    const cwd = mkdtempSync(join(tmpdir(), "cc-"));
+    writeFileSync(join(cwd, "items.json"), "[]");
+    const r = await cli([command, EXAMPLE, "--items", "items.json", ...extra], {
+      cwd,
+    });
+    assert.equal(r.code, 1, command);
+    assert.match(r.err, /items\.json holds no items/);
+    assert.doesNotMatch(r.err, /give some ids/);
+    assert.equal(readFileSync(join(cwd, "items.json"), "utf8"), "[]");
+    assert.ok(!existsSync(join(cwd, "out")));
+    const piped = await cli([command, EXAMPLE, "--items", "-", ...extra], {
+      stdin: "[]",
+    });
+    assert.equal(piped.code, 1, `${command} from stdin`);
+    assert.match(piped.err, /stdin holds no items/);
+  }
+});
+
 test("render draws stored designs into <id>-<layout>.svg, and never writes the items file or designs.json", async () => {
   const items = gen.compose(SERIES).collection;
   const cwd = seriesIn(items);
