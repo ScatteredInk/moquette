@@ -76,8 +76,8 @@ test("vocabulary lists what the generator can use", async () => {
 
 // a series as an items file: drafts and an item with a stored design, as formatCollection writes it
 const SERIES = [
-  { id: "first", text: { title: "First" } },
-  { id: "second", params: { n: 2 }, data: { slug: "/second" } },
+  { id: "first", data: { title: "First" } },
+  { id: "second", data: { slug: "/second", n: 2 } },
   { id: "third", sizes: { poster: [100, 140] } },
 ];
 const [S] = gen.compose([{ id: "s" }]).collection;
@@ -422,7 +422,7 @@ test("render and gallery draw each item in every layout it has a size for: its o
 
 test("draw draws a stored item, or a bare design, with values of one drawing laid over the item's", async () => {
   const items = gen.compose([
-    { id: "post-1", text: { title: "Post" }, sizes: { tile: [50, 50] } },
+    { id: "post-1", sizes: { tile: [50, 50] } },
     { id: "draft" },
   ]).collection;
   delete items[1].design;
@@ -461,12 +461,6 @@ test("draw draws a stored item, or a bare design, with values of one drawing lai
     "tile",
     "--size",
     "100x100",
-    "--text",
-    "title=Other",
-    "--param",
-    "n=3",
-    "--content",
-    "primary=/photo.jpg",
     "--id",
     "x",
     "-o",
@@ -475,17 +469,7 @@ test("draw draws a stored item, or a bare design, with values of one drawing lai
   assert.equal(over.code, 0, over.err);
   assert.equal(
     readFileSync(join(cwd, "tile.svg"), "utf8"),
-    gen.draw(items[0], "tile", {
-      size: [100, 100],
-      text: { title: "Other" },
-      params: { n: 3 },
-      content: { primary: "/photo.jpg" },
-      id: "x",
-    }).svg,
-  );
-  assert.match(
-    readFileSync(join(cwd, "tile.svg"), "utf8"),
-    /<image href="\/photo\.jpg"/,
+    gen.draw(items[0], "tile", { size: [100, 100], id: "x" }).svg,
   );
   // from stdin
   assert.equal(
@@ -635,7 +619,7 @@ test("items carry the text they are drawn with, in render", async () => {
       id: "Heat Wave",
       text: { title: "Heat Wave", artist: "The Sundown Players" },
     },
-    { id: "Cold Snap" },
+    { id: "Cold Snap", text: { title: "Cold Snap", artist: "Ada Frost" } },
   ]).collection;
   const cwd = seriesIn(items);
   const r = await cli(

@@ -254,9 +254,15 @@ test("with no stored designs, compose gives the designs 0.1's compose gives for 
     );
     designsOf(collection).forEach((d, n) => {
       for (const layout of g.vocabulary.layouts) {
+        // the item: every text field the layout reads, holding its own name
+        const text = Object.fromEntries(
+          Object.keys(g.reads[layout].text).map((f) => [f, f]),
+        );
         const drawn = (design) =>
-          g.draw({ id: "x", design }, layout, { size: [200, 150], id: "x" })
-            .svg;
+          g.draw({ id: "x", design, text }, layout, {
+            size: [200, 150],
+            id: "x",
+          }).svg;
         assert.equal(drawn(d), drawn(designs[n]), `${name} ${n} ${layout}`);
       }
     });

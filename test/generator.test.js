@@ -366,14 +366,32 @@ test("ids are unique within an SVG and can be kept apart across copies", () => {
   assert.ok(a.length && a.every((x) => !b.includes(x)));
 });
 
-test("content replaces a cutout's pattern", () => {
-  const [L] = designsOf(gen, items(1));
+test("a cutout shows the image its content names in place of its child's pattern; without content it shows none", () => {
+  const g = createGenerator({
+    ...config,
+    layouts: {
+      ...layouts,
+      cover: cutout({ content: "cover", size: 0.7 }, fill("primary")),
+    },
+  });
+  const [L] = designsOf(g, items(1));
   assert.match(
-    gen.draw({ id: "item", design: L }, "badge", {
+    g.draw(
+      { id: "item", design: L, content: { cover: "/cover.jpg" } },
+      "cover",
+      {
+        size: [200, 200],
+      },
+    ).svg,
+    /<image href="\/cover\.jpg"/,
+  );
+  // a cutout without content: an image named after its child's slot is unread, and the pattern is drawn
+  assert.doesNotMatch(
+    g.draw({ id: "item", design: L }, "badge", {
       size: [200, 200],
       content: { primary: "/cover.jpg" },
     }).svg,
-    /<image href="\/cover\.jpg"/,
+    /<image/,
   );
 });
 
@@ -680,13 +698,16 @@ test("a cutout can show its content image in duotone, from two of the design's c
     ...config,
     layouts: {
       ...layouts,
-      photo: cutout({ size: 0.8, duotone: ["ink", "a"] }, fill("primary")),
+      photo: cutout(
+        { size: 0.8, content: "photo", duotone: ["ink", "a"] },
+        fill("primary"),
+      ),
     },
   });
   const [L] = designsOf(g, items(1));
   const svg = g.draw({ id: "item", design: L }, "photo", {
     size: [200, 200],
-    content: { primary: "p.jpg" },
+    content: { photo: "p.jpg" },
   }).svg;
   const [ink, a] = [palette.ink, g.hex(L.accents[0])].map((h) =>
     [1, 3, 5].map(
@@ -709,11 +730,14 @@ test("a cutout can show its content image in duotone, from two of the design's c
         ...config,
         layouts: {
           ...layouts,
-          photo: cutout({ duotone: ["ink"] }, fill("primary")),
+          photo: cutout(
+            { content: "photo", duotone: ["ink"] },
+            fill("primary"),
+          ),
         },
       }).draw({ id: "item", design: L }, "photo", {
         size: [200, 200],
-        content: { primary: "p.jpg" },
+        content: { photo: "p.jpg" },
       }),
     /two colour slots/,
   );
@@ -723,7 +747,7 @@ test("a cutout can show its content image in duotone, from two of the design's c
     layouts: {
       ...layouts,
       photo: cutout(
-        { size: 0.8, duotone: ["ink", ["ink", "a"]] },
+        { size: 0.8, content: "photo", duotone: ["ink", ["ink", "a"]] },
         fill("primary"),
       ),
     },
@@ -731,7 +755,7 @@ test("a cutout can show its content image in duotone, from two of the design's c
   assert.match(
     listed.draw({ id: "item", design: L }, "photo", {
       size: [200, 200],
-      content: { primary: "p.jpg" },
+      content: { photo: "p.jpg" },
     }).svg,
     new RegExp(`tableValues="${ink[0]} ${a[0]}"`),
   );
@@ -809,14 +833,14 @@ test("values written into SVG attributes are escaped or refused", () => {
     ...config,
     layouts: {
       ...layouts,
-      photo: cutout({ size: 0.8 }, fill("primary")),
+      photo: cutout({ size: 0.8, content: "photo" }, fill("primary")),
       'poster "x"': fill("primary"),
     },
   });
   const [L] = designsOf(g, items(1));
   const svg = g.draw({ id: "item", design: L }, "photo", {
     size: [100, 100],
-    content: { primary: 'p.jpg?w=1&h=2"onload="x' },
+    content: { photo: 'p.jpg?w=1&h=2"onload="x' },
   }).svg;
   assert.match(svg, /href="p\.jpg\?w=1&amp;h=2&quot;onload=&quot;x"/);
   assert.doesNotMatch(
@@ -2003,9 +2027,6 @@ test("a generator with pattern slots and nothing to fill them is refused when it
   const [L] = composeSeeds(g, [
     { seed: "x", pinned: { layouts: { alt: "b" } } },
   ]);
-  assert.doesNotThrow(() =>
-    g.draw({ id: "item", design: L }, "l", { size: [100, 100] }),
-  );
   assert.throws(
     () =>
       g.draw({ id: "item", design: L }, "l", {

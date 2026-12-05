@@ -69,12 +69,14 @@
 
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
  * @typedef {{ anchor?: string, when?: Value<boolean> }} LayoutOptions
  * @typedef {LayoutOptions & RuleColourOption & { rule?: Value<number | boolean> }} SplitOptions
  * @typedef {LayoutOptions & { strip?: boolean }} FillOptions
  * @typedef {LayoutOptions & ColourOption & { side?: Value<'left' | 'right' | 'top' | 'bottom'>, thickness?: Value<number> }} EdgeOptions
- * @typedef {LayoutOptions & ColourOption & { shape?: string, windowSlot?: string, at?: Point, size?: Value<number>, stroke?: Value<ColourSlot>, strokeWidth?: Value<number>, duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]] }} CutoutOptions
+ * @typedef {LayoutOptions & ColourOption & { shape?: string, windowSlot?: string, content?: string, at?: Point, size?: Value<number>, stroke?: Value<ColourSlot>, strokeWidth?: Value<number>, duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]] }} CutoutOptions
  * @typedef {LayoutOptions & RuleColourOption & { slots: string[], count?: Record<number, number>, jitter?: Value<number>, rule?: Value<number | boolean> }} PanelsOptions
  * @typedef {LayoutOptions & { thickness?: Value<number>, slot: string, join?: Value<'mitre' | 'miter' | 'butt' | 'corner'>, corner?: ColourSlot | 'pattern' | PatternNode }} BorderOptions
  * @typedef {LayoutOptions & { at: Point, size: Point }} BoxOptions
@@ -85,8 +87,9 @@
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
  * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
- * `light` defaults to `'base'`; `color` is accepted for `colour`, and `'center'` for `'centre'`.
- * @typedef {LayoutOptions & ColourOption & { field: string, font?: Value<string>, size?: Value<number>, on?: Value<ColourSlot>, light?: Value<ColourSlot>, align?: Value<'left' | 'centre' | 'center' | 'right'>, valign?: Value<'top' | 'middle' | 'bottom'>, case?: Value<'none' | 'upper'>, tracking?: Value<number>, leading?: Value<number>, lines?: Value<number>, fit?: Value<'shrink' | 'none'>, pad?: Value<number>, rotate?: Value<0 | 90 | 270> }} TextOptions
+ * `light` defaults to `'base'`; `color` is accepted for `colour`, and `'center'` for `'centre'`. The field is required unless
+ * `optional` is true (default false); an optional field that is missing, or `""`, draws nothing.
+ * @typedef {LayoutOptions & ColourOption & { field: string, optional?: boolean, font?: Value<string>, size?: Value<number>, on?: Value<ColourSlot>, light?: Value<ColourSlot>, align?: Value<'left' | 'centre' | 'center' | 'right'>, valign?: Value<'top' | 'middle' | 'bottom'>, case?: Value<'none' | 'upper'>, tracking?: Value<number>, leading?: Value<number>, lines?: Value<number>, fit?: Value<'shrink' | 'none'>, pad?: Value<number>, rotate?: Value<0 | 90 | 270> }} TextOptions
  */
 
 /**
@@ -130,7 +133,7 @@
  * @property {string} id  the item's identity, unique in the collection, e.g. a post's slug; an item without a stored design
  *   is composed from it
  * @property {Record<string, string> | null} [text]  field → text, set by the layout's `text` nodes
- * @property {Record<string, string> | null} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
+ * @property {Record<string, string> | null} [content]  image name → image URL, shown in the cutouts whose `content` names it
  * @property {Record<string, any> | null} [params]  values for param() in the layouts
  * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height] to draw this item at; in place of the look's `sizes`
  * @property {any} [data]  the application's own; kept and not read
@@ -185,13 +188,15 @@
  */
 
 /**
- * One item listed by a generator's changes, named by its id. An item whose drawings differ has `layouts`; an item one of
- * the two generators can't draw has `error` in their place.
+ * One item listed by a generator's changes, named by its id. An item whose drawings differ, or that has problems, has
+ * `layouts`; an item one of the two generators can't draw has `error` in their place. Every item listed has `problems`.
  * @typedef {object} LookChange
  * @property {string} id  the item's id
  * @property {string[]} [layouts]  the layouts whose drawings differ, including those the new generator doesn't have or has no size for
  * @property {string[]} [unsized]  layouts not compared because the current generator has no size for them (not the item's `sizes` or its look's) and the options' `sizes` add none
  * @property {string} [error]  why the item can't be drawn, beginning "the current look" or "the new look"
+ * @property {Problem[]} problems  the item's problems against the new look, as its `problems` gives them; when the new look
+ *   can't check the item's design, against its layouts as a whole, as for a draft
  */
 
 /**
@@ -208,12 +213,13 @@
  * @typedef {object} DrawOptions
  * @property {[number, number] | null} [size]  [width, height] of this drawing (default: the item's `sizes[layout]`, else the look's `sizes[layout]`)
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
- * @property {Record<string, string | null> | null} [content]  pattern slot → image URL, shown in that slot's cutout instead of its pattern
+ * @property {Record<string, string | null> | null} [content]  image name → image URL, shown in the cutouts whose `content` names it
  * @property {Record<string, any> | null} [params]  values for param() in the layout; a number must be a number, not text such as "0.5"
  * @property {Record<string, string | null> | null} [text]  field → text, set by the layout's `text` nodes
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element
  * @property {number} [minCell]  subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
+ * @property {boolean} [placeholders]  draw a drawing that misses required fields instead of throwing: missing text as the field's name in its node's style, a missing image as its cutout's outline; a missing required param still throws (default false)
  */
 
 /**
@@ -236,6 +242,42 @@
  * @typedef {object} DrawResult
  * @property {string} svg  the SVG (or its contents, with `inner`)
  * @property {Record<string, Box>} anchors  the boxes of regions the layout named with `anchor`
+ * @property {Problem[]} problems  with `placeholders`, the required fields this drawing reaches that are missing; otherwise `[]`
+ */
+
+/**
+ * A problem of an item against a look. `missing`: a required field a layout reaches that the item (and draw's options)
+ * don't give. `unread`: a field of the item's text, content or params that no layout reads.
+ * @typedef {object} Problem
+ * @property {string} item  the item's id
+ * @property {string} [layout]  for a missing field, the layout that needs it
+ * @property {string} [alternative]  for a missing field of a layout with alternatives, the alternative the design draws
+ * @property {'text' | 'content' | 'params'} kind
+ * @property {string} field
+ * @property {'missing' | 'unread'} problem
+ */
+
+/**
+ * One field a layout reads. A text field is required unless every text node reading it is optional; an image, when a
+ * cutout naming it has no child; a param, unless every read has `otherwise`.
+ * @typedef {object} FieldRead
+ * @property {boolean} required
+ * @property {any} [default]  for a param that isn't required, its `otherwise`, when every read gives the same constant
+ */
+
+/**
+ * The fields one alternative of a layout reads, by kind, each in the look's order.
+ * @typedef {object} AlternativeReads
+ * @property {Record<string, FieldRead>} text  text field → read
+ * @property {Record<string, FieldRead>} content  image name → read
+ * @property {Record<string, FieldRead>} params  param name → read
+ */
+
+/**
+ * What a layout reads from an item: every field it can reach, in any alternative and in any pattern its slots can choose,
+ * by kind, in the look's order. A field is required if any alternative requires it. `size` is the look's `sizes[layout]`,
+ * or null; `alternatives` gives each alternative's reads, `{}` for a layout without them.
+ * @typedef {AlternativeReads & { size: [number, number] | null, alternatives: Record<string, AlternativeReads> }} LayoutReads
  */
 
 /**
@@ -257,7 +299,9 @@
  * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
  * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[]} changes  the stored items whose drawings `next`, a generator with a changed look, would change, with the layouts affected, and the items either can't draw; changes nothing
  * @property {(collection: Collection) => RefitResult} refit  applies a look change: keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
- * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design or no size for the layout; throws, naming the key, if options has a key draw doesn't have
+ * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param); throws, naming the key, if options has a key draw doesn't have
+ * @property {(item: Item) => Problem[]} problems  the item's missing fields, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against each layout's reads; throws if the item's design doesn't fit
+ * @property {Record<string, LayoutReads>} reads  layout name → what it reads from an item
  * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed
  * @property {(name: string) => string} hex  a palette colour's hex value
  * @property {Vocabulary} vocabulary

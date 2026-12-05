@@ -199,7 +199,9 @@ export type RefOptions = NodeOptions & {
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
  */
 export type LayoutOptions = {
     anchor?: string;
@@ -207,21 +209,27 @@ export type LayoutOptions = {
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
  */
 export type SplitOptions = LayoutOptions & RuleColourOption & {
     rule?: Value<number | boolean>;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
  */
 export type FillOptions = LayoutOptions & {
     strip?: boolean;
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
  */
 export type EdgeOptions = LayoutOptions & ColourOption & {
     side?: Value<"left" | "right" | "top" | "bottom">;
@@ -229,11 +237,14 @@ export type EdgeOptions = LayoutOptions & ColourOption & {
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
  */
 export type CutoutOptions = LayoutOptions & ColourOption & {
     shape?: string;
     windowSlot?: string;
+    content?: string;
     at?: Point;
     size?: Value<number>;
     stroke?: Value<ColourSlot>;
@@ -242,7 +253,9 @@ export type CutoutOptions = LayoutOptions & ColourOption & {
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
  */
 export type PanelsOptions = LayoutOptions & RuleColourOption & {
     slots: string[];
@@ -252,7 +265,9 @@ export type PanelsOptions = LayoutOptions & RuleColourOption & {
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
  */
 export type BorderOptions = LayoutOptions & {
     thickness?: Value<number>;
@@ -262,7 +277,9 @@ export type BorderOptions = LayoutOptions & {
 };
 /**
  * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
  */
 export type BoxOptions = LayoutOptions & {
     at: Point;
@@ -273,10 +290,12 @@ export type BoxOptions = LayoutOptions & {
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
  * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
- * `light` defaults to `'base'`; `color` is accepted for `colour`, and `'center'` for `'centre'`.
+ * `light` defaults to `'base'`; `color` is accepted for `colour`, and `'center'` for `'centre'`. The field is required unless
+ * `optional` is true (default false); an optional field that is missing, or `""`, draws nothing.
  */
 export type TextOptions = LayoutOptions & ColourOption & {
     field: string;
+    optional?: boolean;
     font?: Value<string>;
     size?: Value<number>;
     on?: Value<ColourSlot>;
@@ -396,7 +415,7 @@ export type Item = {
      */
     text?: Record<string, string> | null | undefined;
     /**
-     * pattern slot → image URL, shown in that slot's cutout instead of its pattern
+     * image name → image URL, shown in the cutouts whose `content` names it
      */
     content?: Record<string, string> | null | undefined;
     /**
@@ -492,8 +511,8 @@ export type ChangesOptions = {
     sizes?: Record<string, [number, number][]> | undefined;
 };
 /**
- * One item listed by a generator's changes, named by its id. An item whose drawings differ has `layouts`; an item one of
- * the two generators can't draw has `error` in their place.
+ * One item listed by a generator's changes, named by its id. An item whose drawings differ, or that has problems, has
+ * `layouts`; an item one of the two generators can't draw has `error` in their place. Every item listed has `problems`.
  */
 export type LookChange = {
     /**
@@ -512,6 +531,11 @@ export type LookChange = {
      * why the item can't be drawn, beginning "the current look" or "the new look"
      */
     error?: string | undefined;
+    /**
+     * the item's problems against the new look, as its `problems` gives them; when the new look
+     * can't check the item's design, against its layouts as a whole, as for a draft
+     */
+    problems: Problem[];
 };
 /**
  * The result of a generator's refit.
@@ -541,7 +565,7 @@ export type DrawOptions = {
      */
     id?: string | undefined;
     /**
-     * pattern slot → image URL, shown in that slot's cutout instead of its pattern
+     * image name → image URL, shown in the cutouts whose `content` names it
      */
     content?: Record<string, string | null> | null | undefined;
     /**
@@ -564,6 +588,10 @@ export type DrawOptions = {
      * subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
      */
     minCell?: number | undefined;
+    /**
+     * draw a drawing that misses required fields instead of throwing: missing text as the field's name in its node's style, a missing image as its cutout's outline; a missing required param still throws (default false)
+     */
+    placeholders?: boolean | undefined;
 };
 /**
  * The options of `toPng`.
@@ -597,6 +625,68 @@ export type DrawResult = {
      * the boxes of regions the layout named with `anchor`
      */
     anchors: Record<string, Box>;
+    /**
+     * with `placeholders`, the required fields this drawing reaches that are missing; otherwise `[]`
+     */
+    problems: Problem[];
+};
+/**
+ * A problem of an item against a look. `missing`: a required field a layout reaches that the item (and draw's options)
+ * don't give. `unread`: a field of the item's text, content or params that no layout reads.
+ */
+export type Problem = {
+    /**
+     * the item's id
+     */
+    item: string;
+    /**
+     * for a missing field, the layout that needs it
+     */
+    layout?: string | undefined;
+    /**
+     * for a missing field of a layout with alternatives, the alternative the design draws
+     */
+    alternative?: string | undefined;
+    kind: "text" | "content" | "params";
+    field: string;
+    problem: "missing" | "unread";
+};
+/**
+ * One field a layout reads. A text field is required unless every text node reading it is optional; an image, when a
+ * cutout naming it has no child; a param, unless every read has `otherwise`.
+ */
+export type FieldRead = {
+    required: boolean;
+    /**
+     * for a param that isn't required, its `otherwise`, when every read gives the same constant
+     */
+    default?: any;
+};
+/**
+ * The fields one alternative of a layout reads, by kind, each in the look's order.
+ */
+export type AlternativeReads = {
+    /**
+     * text field → read
+     */
+    text: Record<string, FieldRead>;
+    /**
+     * image name → read
+     */
+    content: Record<string, FieldRead>;
+    /**
+     * param name → read
+     */
+    params: Record<string, FieldRead>;
+};
+/**
+ * What a layout reads from an item: every field it can reach, in any alternative and in any pattern its slots can choose,
+ * by kind, in the look's order. A field is required if any alternative requires it. `size` is the look's `sizes[layout]`,
+ * or null; `alternatives` gives each alternative's reads, `{}` for a layout without them.
+ */
+export type LayoutReads = AlternativeReads & {
+    size: [number, number] | null;
+    alternatives: Record<string, AlternativeReads>;
 };
 /**
  * The names a generator accepts in a design.
@@ -641,9 +731,17 @@ export type Generator = {
      */
     refit: (collection: Collection) => RefitResult;
     /**
-     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design or no size for the layout; throws, naming the key, if options has a key draw doesn't have
+     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param); throws, naming the key, if options has a key draw doesn't have
      */
     draw: (item: Item, layout: string, options?: DrawOptions) => DrawResult;
+    /**
+     * the item's missing fields, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against each layout's reads; throws if the item's design doesn't fit
+     */
+    problems: (item: Item) => Problem[];
+    /**
+     * layout name → what it reads from an item
+     */
+    reads: Record<string, LayoutReads>;
     /**
      * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed
      */

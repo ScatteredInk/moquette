@@ -635,7 +635,13 @@ const social = (() => {
   // the photo, when the post has one, in duotone from ink to the first accent that stands off it
   const photo = (at, size) => ({
     ...cutout(
-      { shape: "tile", at, size, duotone: ["ink", ["a", "b", "c"]] },
+      {
+        shape: "tile",
+        content: "photo",
+        at,
+        size,
+        duotone: ["ink", ["a", "b", "c"]],
+      },
       fill("photo"),
     ),
     when: param("photo", false),
@@ -877,7 +883,13 @@ const concerts = (() => {
   // the photo, in the design's window shape, in duotone from the concert's ink to its stock
   const photo = (at, size) =>
     cutout(
-      { windowSlot: "window", at, size, duotone: ["base", "a"] },
+      {
+        windowSlot: "window",
+        content: "photo",
+        at,
+        size,
+        duotone: ["base", "a"],
+      },
       fill("photo"),
     );
   const SIZES = {
@@ -918,18 +930,22 @@ const concerts = (() => {
       CW = W - 2 * M,
       PITCH = 64,
       Y1 = 172;
-    const work = (k, y) => [
-      t(`w${k}c`, M, y, CW, 9),
-      t(`w${k}t`, M, y + 18, CW, 13, { font: "serif" }),
-    ];
+    // a programme of three works leaves the fourth empty
+    const work = (k, y) => {
+      const fourth = k === 4 ? { optional: true } : {};
+      return [
+        t(`w${k}c`, M, y, CW, 9, fourth),
+        t(`w${k}t`, M, y + 18, CW, 13, { font: "serif", ...fourth }),
+      ];
+    };
     layouts.handout = over(
       solid("a"),
       p(0, H - 4 * STAFF, W, 4 * STAFF, fill("primary", { strip: false })),
       t("hall", M, 32, 200, 8.5),
       t("series", W - M - 160, 32, 160, 8.5, { align: "right" }),
       t("dateOnly", M, 50, CW, 8.5),
-      // a duo's names over two lines; a single name on the lower one
-      t("name1", M, 86, CW, 22, { font: "light" }),
+      // a duo's names over two lines; a single name on the lower one, the upper left empty
+      t("name1", M, 86, CW, 22, { font: "light", optional: true }),
       t("name2", M, 114, CW, 22, { font: "light" }),
       ...[1, 2, 3, 4].flatMap((k) => work(k, Y1 + (k - 1) * PITCH)),
     );
@@ -991,7 +1007,8 @@ const concerts = (() => {
       t("tonight", 64, 64, 400, 15),
       t("hall", 300, 64, 276, 15, { align: "right" }),
       t("duo1", 64, 140, 512, 54, { font: "light" }),
-      t("duo2", 64, 216, 512, 54, { font: "light" }),
+      // a duo's second name; a single name leaves it empty
+      t("duo2", 64, 216, 512, 54, { font: "light", optional: true }),
       ...[0, 1, 2, 3].flatMap((i) => [
         t(`at${i}`, 64, 400 + i * 58, 120, 17),
         t(`part${i}`, 196, 400 + i * 58, 380, 17, { font: "serif" }),
