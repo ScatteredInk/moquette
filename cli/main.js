@@ -414,7 +414,7 @@ const COMMANDS = {
       );
     let item;
     if (values.design) {
-      const src = values.design.trim().startsWith("{")
+      const src = /^\s*[[{]/.test(values.design)
         ? values.design
         : await readText(values.design, io);
       const design = parseJSON(src, "the design");
