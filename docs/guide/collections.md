@@ -34,7 +34,7 @@ Use one file when the collection is the only record of the series, as with the [
 
 <div v-html="data.file"></div>
 
-After the run, the third post's line holds its design, and the other lines are unchanged:
+The file is written with `formatCollection`; a file in another form, such as pretty-printed JSON, is rewritten whole in that form the first time. After the run, the third post's line holds its design, and the other lines are unchanged:
 
 <div v-html="data.after"></div>
 

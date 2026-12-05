@@ -71,7 +71,7 @@ moquette compose <config> (--items <file | -> | id …)
 
 Gives every draft a design, composed after the items before it in the series' order, as `compose` in the library does. Stored designs and every other field are unchanged.
 
-- With `--items <file>`, it writes the collection back to the file with `formatCollection`: one item per line, its keys in the order `id`, `text`, `content`, `params`, `sizes`, `data`, `design`. A draft's line gains its design; no other line changes. With no drafts, the file isn't written.
+- With `--items <file>`, it writes the collection back to the file with `formatCollection`: one item per line, its keys in the order `id`, `text`, `content`, `params`, `sizes`, `data`, `design`. If the file was already in that form, a draft's line gains its design and no other line changes; a file in any other form, such as pretty-printed JSON, is rewritten whole in that form. With no drafts, the file isn't written.
 - With `--items -` or ids as arguments, it prints the collection to stdout.
 
 ```sh
