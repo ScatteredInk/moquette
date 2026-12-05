@@ -36,6 +36,7 @@ const yaml = (d) =>
       .map(([k, v]) => `${k}: ${v}`)
       .join(", ")} }`,
     `seed: ${d.seed}`,
+    `contrast: ${d.contrast}`,
   ].join("\n");
 
 export default {
