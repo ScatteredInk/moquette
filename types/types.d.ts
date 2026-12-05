@@ -565,6 +565,23 @@ export type DrawOptions = {
      */
     minCell?: number | undefined;
 };
+/**
+ * The options of `toPng`.
+ */
+export type PngOptions = {
+    /**
+     * the PNG's width in pixels, a whole number above 0; the height keeps the SVG's proportions (default: the SVG's own width, 1 unit = 1 px)
+     */
+    width?: number | undefined;
+    /**
+     * the rasteriser's WebAssembly file, `@resvg/resvg-wasm/index_bg.wasm`: its URL, a `Response` or its bytes. Needed in a browser; Node, Bun and Deno find it themselves. Ignored once the rasteriser is loaded
+     */
+    wasm?: string | URL | Response | ArrayBuffer | Uint8Array<ArrayBufferLike> | undefined;
+    /**
+     * the bytes of the image at an `<image>`'s href, for every href but a `data:` URL (default: `http(s)` URLs with `fetch`, file paths and `file:` URLs from disk; in a browser, every href with `fetch`, relative URLs against the page)
+     */
+    images?: ((href: string) => Promise<Uint8Array>) | undefined;
+};
 export type Box = {
     x: number;
     y: number;

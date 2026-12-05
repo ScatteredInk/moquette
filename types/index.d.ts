@@ -1,5 +1,6 @@
 export { createGenerator } from "./generator.js";
 export { loadFont } from "./fonts.js";
+export { toPng } from "./png.js";
 export { PATTERNS } from "./catalogue.js";
 export type GeneratorConfig = import("./types.js").GeneratorConfig;
 export type Generator = import("./types.js").Generator;
@@ -19,6 +20,7 @@ export type LookChange = import("./types.js").LookChange;
 export type RefitResult = import("./types.js").RefitResult;
 export type DrawOptions = import("./types.js").DrawOptions;
 export type DrawResult = import("./types.js").DrawResult;
+export type PngOptions = import("./types.js").PngOptions;
 export type Box = import("./types.js").Box;
 export type Vocabulary = import("./types.js").Vocabulary;
 export type PatternNode = import("./types.js").PatternNode;

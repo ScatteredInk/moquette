@@ -44,6 +44,7 @@ export {
   box,
 } from "./layouts.js";
 export { loadFont } from "./fonts.js";
+export { toPng } from "./png.js";
 export { PATTERNS } from "./catalogue.js";
 export { SHAPES, star, polygon, hankin } from "./geometry.js";
 
@@ -65,6 +66,7 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').RefitResult} RefitResult */
 /** @typedef {import('./types.js').DrawOptions} DrawOptions */
 /** @typedef {import('./types.js').DrawResult} DrawResult */
+/** @typedef {import('./types.js').PngOptions} PngOptions */
 /** @typedef {import('./types.js').Box} Box */
 /** @typedef {import('./types.js').Vocabulary} Vocabulary */
 /** @typedef {import('./types.js').PatternNode} PatternNode */
