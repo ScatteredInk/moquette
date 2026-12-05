@@ -18,3 +18,17 @@ export const deepFreeze = (o) => {
   }
   return o;
 };
+
+/** the options object of the call `who`, checked: an object whose keys are all among `keys`; the error names a key that isn't */
+export const optionsOf = (opts, keys, who) => {
+  if (opts === null || typeof opts !== "object" || Array.isArray(opts))
+    throw new Error(
+      `${who}${who.endsWith("s") ? "'" : "'s"} options must be an object: { ${keys.join(", ")} }`,
+    );
+  for (const k of Object.keys(opts))
+    if (!keys.includes(k))
+      throw new Error(
+        `${who} has no option "${k}"; its options are ${keys.join(", ")}`,
+      );
+  return opts;
+};

@@ -2,7 +2,7 @@
 // compose() gives the items of a collection designs; draw() renders an item with its design into any of the generator's layouts.
 
 import { hash, rng } from "./random.js";
-import { own, deepFreeze } from "./util.js";
+import { own, deepFreeze, optionsOf } from "./util.js";
 import { colourScheme } from "./colour.js";
 import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from "./catalogue.js";
 import {
@@ -744,18 +744,6 @@ export function createGenerator(look) {
         `${who}: at, the place of the new ${name}, must be a whole number from 0 to ${collection.length}; got ${JSON.stringify(at) ?? String(at)}`,
       );
     return { n: at, name };
-  };
-  const optionsOf = (opts, keys, who) => {
-    if (opts === null || typeof opts !== "object" || Array.isArray(opts))
-      throw new Error(
-        `${who}${who.endsWith("s") ? "'" : "'s"} options must be an object: { ${keys.join(", ")} }`,
-      );
-    for (const k of Object.keys(opts))
-      if (!keys.includes(k))
-        throw new Error(
-          `${who} has no option "${k}"; its options are ${keys.join(", ")}`,
-        );
-    return opts;
   };
 
   /**
