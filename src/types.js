@@ -219,9 +219,9 @@
 /**
  * The options of `toPng`.
  * @typedef {object} PngOptions
- * @property {number} [width]  the PNG's width in pixels, a whole number above 0; the height keeps the SVG's proportions (default: the SVG's own width, 1 unit = 1 px)
- * @property {string | URL | Response | ArrayBuffer | Uint8Array} [wasm]  the rasteriser's WebAssembly file, `@resvg/resvg-wasm/index_bg.wasm`: its URL, a `Response` or its bytes. Needed in a browser; Node, Bun and Deno find it themselves. Ignored once the rasteriser is loaded
- * @property {(href: string) => Promise<Uint8Array>} [images]  the bytes of the image at an `<image>`'s href, for every href but a `data:` URL (default: `http(s)` URLs with `fetch`, file paths and `file:` URLs from disk; in a browser, every href with `fetch`, relative URLs against the page)
+ * @property {number} [width]  PNG width in pixels, a whole number above 0; the height keeps the SVG's aspect ratio (default: the SVG's `width`)
+ * @property {string | URL | Response | ArrayBuffer | Uint8Array} [wasm]  resvg's WebAssembly file, `@resvg/resvg-wasm/index_bg.wasm`; required in a browser, read from disk in Node, Bun and Deno; used on the first call only
+ * @property {(href: string) => Promise<Uint8Array>} [images]  the bytes of an `<image>`'s href, for any href but a `data:` URL (default: `http(s)` with `fetch`, file paths and `file:` URLs from disk; in a browser, `fetch` relative to the page)
  */
 
 /**
