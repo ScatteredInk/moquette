@@ -212,6 +212,14 @@ async function loadItems(values, positionals, io) {
   }
   return checkCollection(positionals.map((id) => ({ id })));
 }
+/** refuses an items file that holds no items: compose, render and gallery need at least one */
+function someItems(items, values) {
+  if (values.items && !items.length)
+    throw new Error(
+      `${values.items === "-" ? "stdin" : values.items} holds no items`,
+    );
+  return items;
+}
 const quoted = (ids) => ids.map((id) => JSON.stringify(id)).join(", ");
 const haveNoDesign = (ids) =>
   `${ids.length === 1 ? "an item has" : `${ids.length} items have`} no design: ${quoted(ids)}`;
@@ -368,7 +376,7 @@ const COMMANDS = {
     });
     const [file, ...ids] = positionals;
     const gen = createGenerator(await loadConfig(file, io));
-    const items = await loadItems(values, ids, io);
+    const items = someItems(await loadItems(values, ids, io), values);
     if (!items.length) throw new UsageError("give some ids, or --items");
     const { collection, added } = gen.compose(items);
     // a file is the series: its drafts get designs, written back; from stdin or arguments, the collection is printed
@@ -466,7 +474,7 @@ const COMMANDS = {
     const config = await loadConfig(file, io),
       gen = createGenerator(config);
     if (!values.out) throw new UsageError("give a folder with -o");
-    const items = await loadItems(values, ids, io);
+    const items = someItems(await loadItems(values, ids, io), values);
     if (!items.length) throw new UsageError("give some ids, or --items");
     const names = values.layouts
       ?.split(",")
@@ -511,7 +519,7 @@ const COMMANDS = {
     const [file, ...ids] = positionals;
     const config = await loadConfig(file, io),
       gen = createGenerator(config);
-    let items = await loadItems(values, ids, io);
+    let items = someItems(await loadItems(values, ids, io), values);
     if (!items.length) {
       const count = values.count ? Number(values.count) : 6;
       if (!(Number.isInteger(count) && count > 0))
