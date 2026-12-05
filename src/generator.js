@@ -893,7 +893,7 @@ export function createGenerator(look) {
       throw new Error(
         `the design's base "${design.base}" is also one of its accents; a design's base and accents must be different colours`,
       );
-    if (design.contrast) {
+    if (design.contrast != null) {
       scheme.hex(design.contrast);
       if (
         design.contrast === design.base ||
@@ -1240,9 +1240,9 @@ export function createGenerator(look) {
   /**
    * Applies a look change: returns the collection as this generator, the changed look, has it. Every stored design this
    * generator can draw (that passes check) is kept; for a pattern slot or window slot it lacks, the choice draw fills in is
-   * stored on it, and a design without a contrast is given the one this generator derives, so it draws as it did. Every
-   * stored design this generator can't draw is given a new design, composed in its place after the items before it (as
-   * compose and options compose), keeping every choice of the old design this generator accepts: its seed, each layout's
+   * stored on it, and a design without a contrast (or with null) is given the one this generator derives, so it draws as
+   * it did. Every stored design this generator can't draw is given a new design, composed in its place after the items
+   * before it (as compose and options compose), keeping every choice of the old design this generator accepts: its seed, each layout's
    * alternative, each window slot's shape, each pattern slot's pattern, its base and contrast, and each accent in its
    * place; only the others are chosen again, and a contrast not kept is derived again. These are the items `changes` lists
    * with an error. Drafts, and every field but `design`, are unchanged; the collection given isn't changed. The same
@@ -1270,7 +1270,7 @@ export function createGenerator(look) {
       if (fits) {
         let design = filled(item.design);
         // a design without a contrast is given the one this generator derives for it
-        if (design.contrast === undefined)
+        if (design.contrast == null)
           design = { ...design, contrast: scheme.contrastOf(design) };
         out.push(design === item.design ? item : { ...item, design });
         continue;

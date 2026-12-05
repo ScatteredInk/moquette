@@ -469,3 +469,36 @@ test("a stored design without contrast keeps its drawing, ids included, until re
   for (const [n, x] of more.refit(old).collection.entries())
     assert.equal(x.design.contrast, derived(more, old[n].design));
 });
+
+test("a design's contrast of null is absent: refit stores the one draw derives", () => {
+  const c = series(20);
+  const old = c.map((x) => ({ ...x, design: { ...x.design, contrast: null } }));
+  const { collection, renewed } = gen.refit(old);
+  assert.deepEqual(renewed, []);
+  assert.deepEqual(collection, c);
+  for (const [n, x] of collection.entries()) {
+    assert.equal(x.design.contrast, derived(gen, old[n].design));
+    for (const name of gen.vocabulary.layouts)
+      assert.equal(
+        gen.draw(x, name, { id: "a" }).svg,
+        gen.draw(old[n], name, { id: "a" }).svg,
+      );
+  }
+  for (const [n, x] of more.refit(old).collection.entries())
+    assert.equal(x.design.contrast, derived(more, old[n].design));
+});
+
+test('a design\'s contrast of "" fails check, compose and draw', () => {
+  const c = series(4);
+  const bad = { ...c[2].design, contrast: "" };
+  assert.throws(() => gen.check(bad), {
+    message: '"" is not a colour in this palette',
+  });
+  const stored = c.map((item, n) =>
+    n === 2 ? { ...item, design: bad } : item,
+  );
+  const message =
+    /^Error: item "post-3": its design doesn't fit this generator: "" is not a colour in this palette$/;
+  assert.throws(() => gen.compose(stored), message);
+  assert.throws(() => gen.draw(stored[2], "spine"), message);
+});

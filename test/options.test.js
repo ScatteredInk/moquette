@@ -382,6 +382,15 @@ test("a design whose contrast is its base or one of its accents fails check, com
       /options: the current design of item "post-2" doesn't fit this generator: the design's contrast/,
     );
   }
+  // a contrast of "" is refused, as any name that isn't a colour in the palette
+  assert.throws(
+    () =>
+      gen.options(c, "post-2", {
+        keep: ["colours"],
+        current: { ...d, contrast: "" },
+      }),
+    /^Error: options: the current design of item "post-2" doesn't fit this generator: "" is not a colour in this palette$/,
+  );
   // a pinned contrast that is also a pinned accent is refused too
   assert.throws(
     () =>
