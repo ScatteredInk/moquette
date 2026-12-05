@@ -70,9 +70,14 @@ Composing spreads choices across the series: patterns, window shapes and layout 
 
 `gen.check(design)` is the one definition of a valid design. It returns the design, or throws if the design:
 
+- isn't an object;
 - names a colour, pattern, shape or layout alternative the generator doesn't have;
+- doesn't have a list of exactly `look.accents` accents (default 3), or repeats an accent;
 - has a base that is also one of its accents;
-- has a contrast that is its base or one of its accents.
+- has a contrast that is its base or one of its accents;
+- has no `patterns` object, or a pattern that `look.slots` doesn't allow for its slot;
+- has `windows` or `layouts` that isn't an object;
+- has a seed that isn't a whole number, or has both `seed` and `variant`.
 
 A design may lack a pattern slot or window slot the generator has; `draw` fills it from the design's seed. `compose`, `draw`, `options`, `choose` and `refit` check designs with `check` and add no rules of their own. `gen.vocabulary` lists the names a generator accepts.
 
