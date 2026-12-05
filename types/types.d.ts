@@ -641,7 +641,7 @@ export type Generator = {
      */
     refit: (collection: Collection) => RefitResult;
     /**
-     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design or no size for the layout
+     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design or no size for the layout; throws, naming the key, if options has a key draw doesn't have
      */
     draw: (item: Item, layout: string, options?: DrawOptions) => DrawResult;
     /**

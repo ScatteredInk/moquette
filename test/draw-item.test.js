@@ -231,6 +231,29 @@ test("id, inner, preserveAspectRatio and minCell keep their meanings; the result
   assert.equal(svg(item, "sleeve", { minCell: 1 }), svg(item, "sleeve"));
 });
 
+test("draw refuses an option it doesn't have, naming it", () => {
+  for (const key of ["width", "sise", "sizes", "design"])
+    assert.throws(
+      () => gen.draw(item, "sleeve", { size: [100, 100], [key]: 5 }),
+      new RegExp(
+        `^Error: draw has no option "${key}"; its options are size, id, text, content, params, inner, preserveAspectRatio, minCell$`,
+      ),
+    );
+  // every option it has is accepted
+  assert.ok(
+    gen.draw(item, "sleeve", {
+      size: [100, 100],
+      id: "all",
+      text: { title: "T" },
+      content: {},
+      params: {},
+      inner: false,
+      preserveAspectRatio: "none",
+      minCell: 1,
+    }).svg,
+  );
+});
+
 test("an item's own values draw as the same values given in options", () => {
   const bare = { id: "other", design };
   for (const layout of ["sleeve", "disc"]) {
