@@ -80,47 +80,41 @@ A box can move from one design to the next. Here the cut between the pattern and
 
 ## PNG
 
-`toPng(svg, options)` draws an SVG string to a PNG and returns `Promise<Uint8Array>`, the PNG file's bytes. It takes any SVG, not only `draw`'s.
+`toPng(svg, options)` returns `Promise<Uint8Array>`: the PNG file of an SVG string.
 
 ```js
 import { toPng } from 'moquette';
 
 const { svg } = gen.draw(item, 'sleeve', { size: [600, 600] });
-const bytes = await toPng(svg, { width: 1200 });   // a 1200 × 1200 PNG
+const bytes = await toPng(svg, { width: 1200 });   // 1200 × 1200
 ```
 
-- The rasteriser is [resvg](https://github.com/linebender/resvg), compiled to WebAssembly (`@resvg/resvg-wasm`, a dependency of moquette). The same SVG and options give the same bytes in Node, Bun, Deno and a browser.
-- The rasteriser is loaded on the first `toPng` call and shared by later calls. Importing `moquette` loads none of it.
-- System fonts are not loaded and the background is transparent, so the PNG depends only on the SVG. `draw` sets text as outlines, so its drawings need no fonts.
+| option | type | default | |
+|---|---|---|---|
+| `width` | whole number above 0 | the SVG's `width` | PNG width in pixels; the height keeps the SVG's aspect ratio |
+| `wasm` | URL, `Response` or bytes | read from disk in Node, Bun and Deno | resvg's WebAssembly file, `@resvg/resvg-wasm/index_bg.wasm`; required in a browser; used on the first call only |
+| `images` | `(href) => Promise<Uint8Array>` | see [Images](#images) | the bytes of an `<image>`'s `href` |
 
-| option | type | effect |
-|---|---|---|
-| `width` | number | the PNG's width in pixels, a whole number above 0. The height keeps the SVG's proportions. Default: the SVG's own `width`, 1 unit = 1 px |
-| `wasm` | URL, `Response` or bytes | the rasteriser's WebAssembly file, `@resvg/resvg-wasm/index_bg.wasm`. Needed in a browser; Node, Bun and Deno find it themselves. Ignored once the rasteriser is loaded |
-| `images` | `async (href) => Uint8Array` | the bytes of the image at an `<image>`'s `href`, for every `href` but a `data:` URL |
+An unknown option is refused.
 
-An unknown option is refused, naming it.
+The rasteriser is [resvg](https://github.com/linebender/resvg) (`@resvg/resvg-wasm`), loaded on the first call. The same SVG and options give the same bytes in Node, Bun, Deno and browsers. System fonts are not loaded and SVG `<text>` is not drawn; `draw` writes text as paths. The background is transparent.
 
 ### Images
 
-Each `<image>` in the SVG, such as the image in a [cutout](/guide/layouts#cutout-content), is read before drawing, and drawn with it. resvg reads PNG, JPEG and GIF.
+An `<image>` is drawn with its image: PNG, JPEG or GIF. Its `href` is read:
 
-- A `data:` URL is read directly.
-- Any other `href` goes to `images`. Without `images`, `http(s)` URLs are read with `fetch`, and file paths and `file:` URLs from disk; in a browser, every `href` is read with `fetch`, and a relative URL against the page.
-- If an image can't be read, or isn't one resvg reads, `toPng` rejects, naming the `href`. It never leaves a gap where the image would be.
+- `data:` URL: decoded.
+- otherwise, with `images` if given;
+- otherwise, `http(s)` URLs with `fetch`, and file paths and `file:` URLs from disk. In a browser, every `href` is read with `fetch`, relative to the page.
 
-```js
-const bytes = await toPng(svg, { images: async (href) => store.bytes(href) });
-```
+An image that can't be read or decoded rejects the call; the error names the `href`.
 
 ### In a browser
 
-A browser has no filesystem, so the WebAssembly file is passed as `wasm`: its URL, a `Response` or its bytes. Without it, `toPng` rejects and says what to pass. With Vite:
+`wasm` is required. With Vite:
 
 ```js
 import wasm from '@resvg/resvg-wasm/index_bg.wasm?url';
-import { toPng } from 'moquette';
 
 const bytes = await toPng(svg, { width: 1200, wasm });
-const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
 ```
