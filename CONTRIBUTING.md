@@ -66,6 +66,7 @@ A design always draws the same, so users save designs and compare drawings. Vers
 
 - A patch release (0.1.0 → 0.1.1) never changes composed designs or rendered SVG.
 - Any change that does is a minor release before 1.0, and a major release after.
+- A new feature (a call, an option, a node or a dependency) goes in a minor release; a patch holds fixes and documentation.
 
 The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output. If a change moves them, it changes output: refresh them with `npm run snapshot` only when that is intended, and say which drawings changed and why in the pull request; the release's changelog entry records it.
 
