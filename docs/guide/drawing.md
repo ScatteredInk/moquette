@@ -97,7 +97,7 @@ const bytes = await toPng(svg, { width: 1200 });   // 1200 × 1200
 
 An unknown option is refused.
 
-The rasteriser is [resvg](https://github.com/linebender/resvg) (`@resvg/resvg-wasm`), loaded on the first call. The same SVG and options give the same bytes in Node, Bun, Deno and browsers. System fonts are not loaded and SVG `<text>` is not drawn; `draw` writes text as paths. The background is transparent.
+The rasteriser is [resvg](https://github.com/linebender/resvg) (`@resvg/resvg-wasm`), loaded on the first call. The same SVG and options give the same bytes in Node, Bun, Deno and browsers. System fonts are not loaded. The background is transparent.
 
 ### Images
 
