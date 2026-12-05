@@ -61,34 +61,40 @@ With --items - (stdin) or ids as arguments, prints the collection instead.
 
 Draws one item, with its stored design, into one layout and prints the SVG (or writes it with -o). Drawing doesn't
 compose: an item without a design is an error. --text, --content, --param and --size are laid over the item's own
-values for this drawing.
+values for this drawing. A required field the drawing needs and doesn't have is an error; fields of the item no layout
+reads are listed on stderr. A design given with --design is drawn with placeholders for the fields it lacks.
   --layout <name>          the layout to draw
   --items <file|->         the series that holds the item
   --item <id>              the item to draw
   --design <file|json|->   draw a design instead, as a file, inline JSON, or - for stdin
   --size <WxH>             the size (default: the item's sizes, else the config's sizes, for the layout)
-  --content <slot=url>     put an image in a cutout's pattern slot; repeatable
+  --content <name=url>     an image, shown in the cutouts whose content names it; repeatable
   --param <name=value>     a value for param() in the layout; repeatable
   --text <field=text>      text for the layout's text nodes; repeatable
   --id <prefix>            id prefix, to keep two copies on one page apart
+  --strict                 also fail if the item has fields no layout reads
   -o, --out <file>         write to a file instead of stdout`,
   render: `Usage: moquette render <config> (--items <file|-> | id…) -o <folder> [--layouts a,b] [--strict]
 
 Writes <id>-<layout>.svg for every item and every layout it has a size for (from its sizes, else the config's), drawn
 with its text, content and params. Doesn't write the items file: an item without a design is drawn with the design
-compose gives it on this run, with a warning that it isn't stored.
+compose gives it on this run, with a warning that it isn't stored. A drawing that needs a field its item doesn't have is
+an error: every one is listed and nothing is written. Fields no layout reads are listed on stderr. Items named by ids
+as arguments are drawn with placeholders for the fields they lack.
   --items <file|->     the series, as in compose
   --layouts <a,b>      only these layouts (default: every layout the item has a size for)
-  --strict             refuse items without a design: list them and write nothing
+  --strict             refuse items without a design, and items with fields no layout reads: list them and write nothing
   -o, --out <folder>   where to write`,
   gallery: `Usage: moquette gallery <config> [--items <file|-> | id…] [--count n] [--strict] [-o page.html]
 
 Writes an HTML page with every item drawn into every layout it has a size for, one row per item. Doesn't write the
 items file: an item without a design is drawn with the design compose gives it on this run, with a warning that it
-isn't stored.
+isn't stored. A drawing that needs a field its item doesn't have is an error: every one is listed and nothing is
+written. Fields no layout reads are listed on stderr. Items named by ids as arguments, and the items made when none are
+given, are drawn with placeholders for the fields they lack.
   --items <file|->   the series, as in compose (default: n items, item-1, item-2, …)
   --count <n>        how many items when none are given (default 6)
-  --strict           refuse items without a design: list them and write nothing
+  --strict           refuse items without a design, and items with fields no layout reads: list them and write nothing
   -o, --out <file>   write to a file instead of stdout`,
 };
 
@@ -277,6 +283,51 @@ function drawItem(gen, item, layout, opts, hint, name) {
     );
   }
 }
+/**
+ * Every drawing of `jobs` ({ item, layout, opts, hint }), drawn with drawItem. A drawing that misses a required field is
+ * collected, and if any does, one error lists them all
+ */
+function drawAll(gen, jobs) {
+  const svgs = [],
+    missing = [];
+  for (const { item, layout, opts, hint } of jobs) {
+    try {
+      svgs.push(drawItem(gen, item, layout, opts, hint).svg);
+    } catch (e) {
+      if (!e.problems) throw e;
+      missing.push(e.message);
+      svgs.push(null);
+    }
+  }
+  if (missing.length)
+    throw new Error(
+      `${missing.length === 1 ? "a drawing needs" : `${missing.length} drawings need`} fields their items don't have; nothing was written:\n  ${missing.join("\n  ")}`,
+    );
+  return svgs;
+}
+/**
+ * The fields of the items no layout reads, written to stderr as warnings; with --strict, an error listing them. Items the
+ * CLI made have none
+ */
+function unread(gen, items, values, command, io) {
+  const lines = items.flatMap((item) => {
+    const found = gen
+      .problems(item)
+      .filter((p) => p.problem === "unread")
+      .map((p) => `${p.kind}.${p.field}`);
+    return found.length
+      ? [`item ${JSON.stringify(item.id)}: ${found.join(", ")}`]
+      : [];
+  });
+  if (!lines.length) return;
+  if (values.strict)
+    throw new Error(
+      `--strict: fields no layout reads; nothing was written:\n  ${lines.join("\n  ")}`,
+    );
+  io.stderr.write(
+    `moquette ${command}: warning: fields no layout reads:\n  ${lines.join("\n  ")}\n`,
+  );
+}
 const parseSize = (given) => {
   const m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(given);
   if (!m) throw new UsageError(`--size must look like 300x420, not "${given}"`);
@@ -403,6 +454,7 @@ const COMMANDS = {
         param: { type: "string", multiple: true },
         text: { type: "string", multiple: true },
         id: { type: "string" },
+        strict: { type: "boolean" },
         out: { type: "string", short: "o" },
       },
     });
@@ -443,6 +495,8 @@ const COMMANDS = {
     }
     const given = (list, what, typed) =>
       list ? pairs(list, what, typed) : undefined;
+    // a design given alone is drawn with placeholders; an item of the series is checked for fields no layout reads
+    if (!values.design) unread(gen, [item], values, "draw", io);
     const { svg } = drawItem(
       gen,
       item,
@@ -453,6 +507,7 @@ const COMMANDS = {
         content: given(values.content, "--content"),
         params: given(values.param, "--param", true),
         text: given(values.text, "--text"),
+        placeholders: values.design ? true : undefined,
       },
       `pass --size WxH, or add it to ${values.design ? "" : "the item's sizes or "}the config's sizes`,
       values.design ? "the design" : undefined,
@@ -481,7 +536,11 @@ const COMMANDS = {
       .map((s) => checkLayout(config, s.trim()));
     // every layout, size and file name is checked, and every file drawn, before anything is written
     for (const item of items) if (!names) layoutsOf(config, item);
-    const files = new Map();
+    // items named by ids as arguments are the CLI's, drawn with placeholders
+    const placeholders = !values.items;
+    if (!placeholders) unread(gen, items, values, "render", io);
+    const files = new Map(),
+      jobs = [];
     for (const item of forDrawing(gen, items, values, "render", io))
       for (const name of names || layoutsOf(config, item)) {
         const f = `${fileSafe(item.id)}-${fileSafe(name)}.svg`;
@@ -489,17 +548,18 @@ const COMMANDS = {
           throw new UsageError(
             `items ${JSON.stringify(files.get(f).id)} and ${JSON.stringify(item.id)} would both be written to ${f}; make their ids differ in letters or digits`,
           );
-        files.set(f, {
-          id: item.id,
-          svg: drawItem(
-            gen,
-            item,
-            name,
-            {},
-            "add it to the item's sizes or the config's sizes",
-          ).svg,
+        files.set(f, { id: item.id });
+        jobs.push({
+          item,
+          layout: name,
+          opts: placeholders ? { placeholders } : {},
+          hint: "add it to the item's sizes or the config's sizes",
         });
       }
+    const svgs = drawAll(gen, jobs);
+    [...files.values()].forEach((file, n) => {
+      file.svg = svgs[n];
+    });
     const dir = resolvePath(io.cwd, values.out);
     mkdirSync(dir, { recursive: true });
     for (const [f, { svg }] of files) writeFileSync(join(dir, f), `${svg}\n`);
@@ -520,6 +580,8 @@ const COMMANDS = {
     const config = await loadConfig(file, io),
       gen = createGenerator(config);
     let items = someItems(await loadItems(values, ids, io), values);
+    // items named by ids as arguments, or made here, are the CLI's, drawn with placeholders
+    const placeholders = !values.items;
     if (!items.length) {
       const count = values.count ? Number(values.count) : 6;
       if (!(Number.isInteger(count) && count > 0))
@@ -529,11 +591,27 @@ const COMMANDS = {
       }));
     }
     for (const item of items) layoutsOf(config, item);
+    if (!placeholders) unread(gen, items, values, "gallery", io);
     const rows = forDrawing(gen, items, values, "gallery", io).map((item) => ({
       item,
       layouts: layoutsOf(config, item),
     }));
-    write(io, values.out, galleryPage(gen, rows, file));
+    // a layout's name may hold characters an SVG id can't; the row's and layout's indexes keep ids apart once they are replaced
+    const svgs = drawAll(
+      gen,
+      rows.flatMap(({ item, layouts }, i) =>
+        layouts.map((name, j) => ({
+          item,
+          layout: name,
+          opts: {
+            id: `r${i}-${j}-${String(name).replace(/[^\w.-]/g, "_")}`,
+            ...(placeholders ? { placeholders } : {}),
+          },
+          hint: "add it to the item's sizes or the config's sizes",
+        })),
+      ),
+    );
+    write(io, values.out, galleryPage(rows, svgs, file));
   },
 };
 

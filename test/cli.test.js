@@ -650,6 +650,170 @@ test("items carry the text they are drawn with, in render", async () => {
   );
 });
 
+// the records look: a sleeve and a disc, each reading the title and the artist
+const LABEL = fileURLToPath(
+  new URL("../examples/records.json", import.meta.url),
+);
+const labelGen = (() => {
+  const look = JSON.parse(readFileSync(LABEL, "utf8"));
+  look.fonts.anton = loadFont(
+    readFileSync(
+      fileURLToPath(
+        new URL("../examples/fonts/Anton-Regular.ttf", import.meta.url),
+      ),
+    ),
+  );
+  return createGenerator(look);
+})();
+
+test("draw, render and gallery report every missing field, exit 1 and write nothing", async () => {
+  const items = labelGen.compose([
+    {
+      id: "whole",
+      text: { title: "Heat Wave", artist: "The Sundown Players" },
+    },
+    { id: "untitled", text: { artist: "Ada Frost" } },
+    { id: "blank", text: { title: "", artist: "" } },
+  ]).collection;
+  const cwd = seriesIn(items);
+  const draw = await cli(
+    [
+      "draw",
+      LABEL,
+      "--items",
+      "items.json",
+      "--item",
+      "untitled",
+      "--layout",
+      "sleeve",
+    ],
+    { cwd },
+  );
+  assert.equal(draw.code, 1);
+  assert.equal(draw.out, "");
+  assert.match(
+    draw.err,
+    /^moquette draw: item "untitled": layout "sleeve" \(alternative "(left|right)"\) needs text "title"\n$/,
+  );
+  const render = await cli(
+    ["render", LABEL, "--items", "items.json", "-o", "out"],
+    { cwd },
+  );
+  assert.equal(render.code, 1);
+  assert.match(
+    render.err,
+    /4 drawings need fields their items don't have; nothing was written/,
+  );
+  assert.match(
+    render.err,
+    /item "untitled": layout "sleeve" .*needs text "title"/,
+  );
+  assert.match(
+    render.err,
+    /item "untitled": layout "disc" needs text "title"\n/,
+  );
+  assert.match(
+    render.err,
+    /item "blank": layout "disc" needs text "title", "artist"/,
+  );
+  assert.equal(existsSync(join(cwd, "out")), false);
+  const gallery = await cli(
+    ["gallery", LABEL, "--items", "items.json", "-o", "page.html"],
+    { cwd },
+  );
+  assert.equal(gallery.code, 1);
+  assert.match(gallery.err, /4 drawings need fields/);
+  assert.equal(existsSync(join(cwd, "page.html")), false);
+  assert.equal(
+    readFileSync(join(cwd, "items.json"), "utf8"),
+    formatCollection(items),
+  );
+});
+
+test("fields no layout reads are listed on stderr, and with --strict fail", async () => {
+  const items = labelGen.compose([
+    {
+      id: "misspelt",
+      text: {
+        title: "Heat Wave",
+        artist: "The Sundown Players",
+        subtitel: "Live",
+      },
+      params: { speed: 45 },
+      data: { anything: true },
+    },
+  ]).collection;
+  const cwd = seriesIn(items);
+  const run = (command, ...more) =>
+    cli(
+      command === "draw"
+        ? [
+            "draw",
+            LABEL,
+            "--items",
+            "items.json",
+            "--item",
+            "misspelt",
+            "--layout",
+            "disc",
+            ...more,
+          ]
+        : [
+            command,
+            LABEL,
+            "--items",
+            "items.json",
+            "-o",
+            `${command}-out`,
+            ...more,
+          ],
+      { cwd },
+    );
+  for (const command of ["draw", "render", "gallery"]) {
+    const warned = await run(command);
+    assert.equal(warned.code, 0, warned.err);
+    assert.equal(
+      warned.err,
+      `moquette ${command}: warning: fields no layout reads:\n  item "misspelt": text.subtitel, params.speed\n`,
+    );
+    const strict = await run(command, "--strict");
+    assert.equal(strict.code, 1, command);
+    assert.match(
+      strict.err,
+      /--strict: fields no layout reads; nothing was written:\n {2}item "misspelt": text\.subtitel, params\.speed/,
+    );
+  }
+  assert.equal(readdirSync(join(cwd, "render-out")).length, 2);
+});
+
+test("items the CLI makes are drawn with placeholders: gallery samples, ids as arguments, and draw --design", async () => {
+  const [{ design }] = labelGen.compose([{ id: "x" }]).collection;
+  const placeholder = (id, layout) =>
+    labelGen.draw({ id, design }, layout, { placeholders: true }).svg;
+  const drawn = await cli([
+    "draw",
+    LABEL,
+    "--design",
+    JSON.stringify(design),
+    "--layout",
+    "disc",
+  ]);
+  assert.equal(drawn.code, 0, drawn.err);
+  assert.equal(drawn.err, "");
+  assert.equal(drawn.out.trim(), placeholder("cli", "disc"));
+  const rendered = await cli(["render", LABEL, "x", "-o", "out"]);
+  assert.equal(rendered.code, 0, rendered.err);
+  assert.equal(
+    readFileSync(join(rendered.cwd, "out", "x-disc.svg"), "utf8").trim(),
+    placeholder("x", "disc"),
+  );
+  for (const args of [["--count", "2"], ["x"]]) {
+    const page = await cli(["gallery", LABEL, ...args]);
+    assert.equal(page.code, 0, page.err);
+    assert.match(page.out, /<svg/);
+  }
+});
+
 test("a JS config gives the same output as its JSON", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cc-"));
   writeFileSync(
