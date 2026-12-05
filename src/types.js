@@ -120,7 +120,7 @@
  * @property {Record<string, string>} [windows]  window slot (e.g. "window") → shape name, for cutouts shaped by the design
  * @property {Record<string, string>} [layouts]  layout name → chosen alternative, for layouts that have alternatives
  * @property {number} seed  integer seed for all other numbers (layout proportions, pattern details)
- * @property {string} [contrast]  the contrast colour's name. compose and options store it: a pinned contrast, else the palette colour, other than the base and accents, furthest from them. A design without it (saved before 0.2) is drawn with that derived colour
+ * @property {string} [contrast]  the contrast colour's name. compose and options store it on every design they make: the palette colour, other than the base and accents, furthest from them, or, with options' keep: ['colours'], the kept design's contrast. A design without it (saved before 0.2) is drawn with that derived colour
  */
 
 /**
