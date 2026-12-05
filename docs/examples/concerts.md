@@ -38,7 +38,7 @@ The hall and series across the top, a band of pattern seven staves deep with the
 
 ### Handout
 
-The programme on one sheet: the date and the performers, then each work's composer over its title, on a fixed rhythm of slots, with a band of pattern four staves deep at the foot. A field with no text draws nothing, so a programme of three works leaves the last slot empty.
+The programme on one sheet: the date and the performers, then each work's composer over its title, on a fixed rhythm of slots, with a band of pattern four staves deep at the foot. The fourth work's fields are `optional`: a programme of three works leaves the last slot empty. The first of a duo's two name lines is optional too, so a single name sits on the lower line.
 
 <div class="layout-piece"><figure v-html="data.season[0].handout"></figure></div>
 
@@ -76,7 +76,7 @@ Every pattern is drawn from music: staves, notes on the staves, long slurs, bar 
 
 ### Photos
 
-Each concert's photo comes from its item's `content: { photo: url }` and is shown through a `cutout` with `windowSlot`: its shape is the design's window, which `compose` chooses from `windows` (a circle, a square, or `tall`, a rectangle defined in `userShapes`). `duotone: ['base', 'a']` turns the photo into the concert's ink and stock.
+Each concert's photo comes from its item's `content: { photo: url }` and is shown through a `cutout` with `content: 'photo'` and `windowSlot`: its shape is the design's window, which `compose` chooses from `windows` (a circle, a square, or `tall`, a rectangle defined in `userShapes`). `duotone: ['base', 'a']` turns the photo into the concert's ink and stock.
 
 <details class="excerpt"><summary>the windows and the photo cutout in concerts.json</summary><div v-html="data.concertsParts.photo"></div></details>
 
