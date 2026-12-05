@@ -22,7 +22,7 @@ A patch release never changes composed designs or rendered SVG. If the snapshot 
 
 ## Planning
 
-CONTRIBUTING.md's "Planning" describes how releases are planned from stories.
+CONTRIBUTING.md's "Planning" describes how releases are planned from stories. The maintainer's planning starts at `planning/README.md` (local to the maintainer).
 
 - Don't mark your own work as done: show the maintainer the output of the story's check script and the diff that deletes the app's bookkeeping.
 - Before changing a stored format or the shape of a call, write a decision and get it approved. Once approved, it is added to the maintainer's model of record (`planning/model.md`, local to the maintainer) in the same words. The user docs are separate; each pull request updates them.
