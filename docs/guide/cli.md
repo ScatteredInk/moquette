@@ -43,7 +43,7 @@ Lists the colours, patterns (with open patterns expanded per motif), motifs, win
 
 An item without a design is a draft. Only `compose` writes the file: it stores a design for each draft. `draw`, `render` and `gallery` read it and never write it.
 
-A file that isn't a collection is refused with `checkCollection`'s message, prefixed with the file name (or `stdin`). `compose`, `render` and `gallery` refuse a file that holds no items: `items.json holds no items`. In 0.2, `parseCollection` refuses an item with 0.1's `seed` or `pinned`: an item is named by `id`, and holds a whole design as `design`.
+A file that isn't a collection is refused with `checkCollection`'s message, prefixed with the file name (or `stdin`). `compose`, `render` and `gallery` refuse a file that holds no items, with `<file> holds no items` (or `stdin holds no items`). In 0.2, `parseCollection` refuses an item with 0.1's `seed` or `pinned`: an item is named by `id`, and holds a whole design as `design`.
 
 Instead of `--items`, `compose`, `render` and `gallery` take ids as arguments: each is a draft `{ "id": … }`. Giving both is an error.
 
