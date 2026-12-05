@@ -11,6 +11,18 @@ moquette follows semantic versioning, with one addition for rendered output, whi
 
 The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output; a release that changes them says so here.
 
+## 0.3.0 - 2026-12-05
+
+No change to rendered SVG or composed designs.
+
+### Changed
+
+- **Breaking:** `draw` refuses an option it doesn't have, naming it, as `compose`, `options`, `choose` and `changes` do; it was ignored ([#145](https://github.com/ScatteredInk/moquette/pull/145))
+
+### Added
+
+- Add `toPng(svg, options)`, the PNG file of an SVG, drawn by resvg; the same SVG and options give the same bytes in Node, Bun, Deno and browsers. Adds the dependency `@resvg/resvg-wasm` ([#148](https://github.com/ScatteredInk/moquette/pull/148))
+
 ## 0.2.1 - 2026-12-05
 
 No change to rendered SVG or composed designs.
