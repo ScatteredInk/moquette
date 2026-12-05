@@ -17,13 +17,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # the test matrix must pass before anything is published. macOS is left out while GitHub's hosted macOS arm64 runners
-  # fail to start (jobs queued with no runner, then cancelled; since November 2026): a release would never publish.
-  # Pushes to main still run macOS. Remove skip-macos once those runners are reliable again.
+  # the full test matrix, macOS included, must pass before anything is published
   test:
     uses: ./.github/workflows/test.yml
-    with:
-      skip-macos: true
     permissions:
       contents: read
 
