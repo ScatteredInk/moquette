@@ -85,7 +85,7 @@ moquette compose examples/indigo.json first-post second-post
 moquette draw <config> --layout <name> (--items <file | -> --item <id> | --design <file | json | ->) [options]
 ```
 
-Draws one item with its stored design, and prints one SVG or writes it with `-o`. Drawing doesn't compose: an item without a design is an error. `--design` draws a bare design, as an item with no other fields.
+Draws one item with its stored design, and prints one SVG or writes it with `-o`. Drawing doesn't compose: an item without a design is an error. `--design` draws a bare design, as an item with no other fields, with placeholders for the fields it lacks ([Missing fields](/guide/drawing#missing-fields)).
 
 | option | meaning |
 |---|---|
@@ -94,13 +94,16 @@ Draws one item with its stored design, and prints one SVG or writes it with `-o`
 | `--item <id>` | the id of the item to draw |
 | `--design <file \| json \| ->` | a design instead of an item: a file, inline JSON, or `-` for stdin. It must be a single design, not an array |
 | `--size <W>x<H>` | size of this drawing |
-| `--content <slot>=<url>` | image in the cutout filled by that pattern slot; repeatable |
+| `--content <name>=<url>` | an image, shown in the cutouts whose `content` names it; repeatable |
 | `--param <name>=<value>` | value for `param(name)` in the layout; numbers and `true`/`false` are converted; repeatable |
 | `--text <field>=<text>` | text for the layout's text nodes, kept as text; repeatable |
 | `--id <prefix>` | SVG id prefix |
+| `--strict` | also fail, writing nothing, if the item has fields no layout reads |
 | `-o, --out <file>` | output file |
 
 `--text`, `--content` and `--param` are laid over the item's `text`, `content` and `params` field by field, for this drawing only. The size is `--size`, else the item's `sizes[layout]`, else the config's `sizes[layout]`, as `draw` in the library takes it; with none, it is an error.
+
+An item missing a field the drawing requires is an error naming the item, the layout and every field, and the exit status is 1. Fields of the item that no layout reads are listed on stderr as a warning, as `gen.problems` reports them; with `--strict`, they are an error.
 
 ```sh
 moquette draw examples/indigo.json --items items.json --item first-post --layout poster -o poster.svg
@@ -116,7 +119,10 @@ moquette render <config> (--items <file | -> | id …) -o <folder> [--layouts a,
 Writes `<id>-<layout>.svg` for every item and every layout it has a size for, drawn with its `text`, `content` and `params`. An item has a size for a layout when its `sizes` or the config's `sizes` gives one; the size is taken as `draw` takes it. `--layouts a,b` draws only those layouts, and a layout in it with no size for an item is an error naming the item and the layout.
 
 - A draft is drawn with the design `compose` gives it on this run, in the series' order, and a warning listing the drafts goes to stderr. The design isn't stored.
-- With `--strict`, a draft is an error: the message lists every draft, the exit status is 1, and nothing is written.
+- A drawing that needs a field its item doesn't have is an error: the message lists every such drawing, with the item, the layout and the fields, the exit status is 1, and nothing is written.
+- Fields of the items that no layout reads are listed on stderr as a warning.
+- With `--strict`, a draft or a field no layout reads is an error: the message lists them, the exit status is 1, and nothing is written.
+- Items named by ids as arguments have no fields: they are drawn with placeholders ([Missing fields](/guide/drawing#missing-fields)).
 
 In file names, each run of characters other than ASCII letters, digits, `_`, `.` and `-` in an id or layout name becomes one `-`, and a `-` left at either end is dropped: `carte-été` becomes `carte--t`. Every layout, size and file name is checked, and every SVG drawn, before anything is written: an unknown layout, a missing size, or two ids that would share a file name, is an error.
 
@@ -126,4 +132,4 @@ In file names, each run of characters other than ASCII letters, digits, `_`, `.`
 moquette gallery <config> [--items <file | -> | id …] [--count <n>] [--strict] [-o page.html]
 ```
 
-Writes an HTML page showing each item in every layout it has a size for, one row per item. Drafts and `--strict` are handled as in `render`. Without items, it draws `--count` drafts (default 6) with the ids `item-1`, `item-2` and so on.
+Writes an HTML page showing each item in every layout it has a size for, one row per item. Drafts, missing and unread fields, `--strict` and ids as arguments are handled as in `render`. Without items, it draws `--count` drafts (default 6) with the ids `item-1`, `item-2` and so on, with placeholders.

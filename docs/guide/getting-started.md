@@ -36,7 +36,7 @@ The two items drawn as posters, `first-post` on the left:
 
 <div class="gs-posters"><figure v-for="(p, i) in data.posters" :key="i" v-html="p"></figure></div>
 
-`draw(item, layout)` draws an item with its design, at the look's `sizes[layout]`, and returns `{ svg, anchors }`: the SVG, and the boxes of the regions the layout names with `anchor`. An item without a design is refused. [Drawing](/guide/drawing) describes sizes, text, images, params and anchors.
+`draw(item, layout)` draws an item with its design, at the look's `sizes[layout]`, and returns `{ svg, anchors, problems }`: the SVG, the boxes of the regions the layout names with `anchor`, and the fields a drawing with placeholders missed. An item without a design is refused, and so is an item missing a field the layout requires. [Drawing](/guide/drawing) describes sizes, text, images, params and anchors.
 
 ## Save the collection
 
