@@ -522,6 +522,8 @@ test("draw draws a stored item, or a bare design, with values of one drawing lai
       /not both/,
     ],
     [["--design", "list.json"], /--design takes one design/],
+    [["--design", JSON.stringify([design])], /--design takes one design/],
+    [["--design", " [{}]"], /--design takes one design/],
   ];
   for (const [args, message] of cases) {
     const r = await draw([...args, "--layout", "poster"]);
