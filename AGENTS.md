@@ -25,7 +25,7 @@ A patch release never changes composed designs or rendered SVG. If the snapshot 
 CONTRIBUTING.md's "Planning" describes how releases are planned from stories.
 
 - Don't mark your own work as done: show the maintainer the output of the story's check script and the diff that deletes the app's bookkeeping.
-- Before changing a stored format or the shape of a call, write a decision and get it approved. Once approved, it is added to the maintainer's model of record (the "Decisions (the model)" section of the local planning file) in the same words. The user docs are separate; each pull request updates them.
+- Before changing a stored format or the shape of a call, write a decision and get it approved. Once approved, it is added to the maintainer's model of record (`planning/model.md`, local to the maintainer) in the same words. The user docs are separate; each pull request updates them.
 - If an issue doesn't answer something that changes behaviour or the API, stop and report it; don't decide.
 - Don't write implementation issues ahead of building, and don't give an issue a Questions section.
 
