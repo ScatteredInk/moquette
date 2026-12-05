@@ -186,8 +186,8 @@ const look = JSON.parse(await readFile('examples/concerts.json', 'utf8'));
 for (const [name, { path, variation }] of Object.entries(look.fonts)) look.fonts[name] = loadFont(await readFile(\`examples/\${path}\`), { variation });
 const gen = createGenerator(look);
 
-// each item: { id, text, content: { photo }, params: { three, four }, design }; a programme of three works leaves the
-// fourth slot empty and a deeper band of pattern at the foot of the handout
+// each item: { id, text, content: { photo }, design }; the handout's fourth work is optional, so a programme of three
+// works leaves its slot empty
 const collection = parseCollection(await readFile('examples/concerts.collection.json', 'utf8'));
 for (const item of gen.compose(collection).collection) {
   const pieces = Object.fromEntries(Object.keys(look.sizes).map((piece) => [piece, gen.draw(item, piece).svg]));

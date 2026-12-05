@@ -43,7 +43,7 @@ Climbing gyms label their routes with a tag, and each post has one: a white card
 
 ### The mark
 
-The magazine's avatar is the `mark` layout: the initial in white over a grid of bolt holes, drawn from one fixed design.
+The magazine's avatar is the `mark` layout: the initial in white over a grid of bolt holes, drawn from one fixed design. It reads only `initial`, which the posts don't have, so it is drawn for an item of its own: `{ id: 'mark', text: { initial: 'P' }, design }`.
 
 <details class="excerpt"><summary>the mark layout in socials.json</summary><div v-html="data.socialsParts.mark"></div></details>
 
@@ -67,7 +67,7 @@ Each pattern draws a climbing wall. `route` covers it with a grid of bolt holes,
 
 ### Photos
 
-A post with a photo shows it in a `cutout` shaped like `tile`, a rounded square defined in `userShapes` like the holds. The image comes from the post's item, `content: { photo: url }`, and the cutout is drawn only when `param('photo')` is true. `duotone` turns the photo into two colours: its darks become `ink` and its lights the first of the accents that stands out against ink.
+A post with a photo shows it in a `cutout` shaped like `tile`, a rounded square defined in `userShapes` like the holds. The cutout names the image with `content: 'photo'`, and the post's item gives it, `content: { photo: url }`; the cutout is drawn only when `param('photo')` is true. `duotone` turns the photo into two colours: its darks become `ink` and its lights the first of the accents that stands out against ink.
 
 <details class="excerpt"><summary>the photo cutout in socials.json</summary><div v-html="data.socialsParts.photo"></div></details>
 
