@@ -212,6 +212,7 @@
         {
           "type": "cutout",
           "shape": "tile",
+          "content": "photo",
           "at": [0.775, 0.5],
           "size": 0.76,
           "duotone": ["ink", ["a", "b", "c"]],
@@ -284,6 +285,7 @@
         {
           "type": "cutout",
           "shape": "tile",
+          "content": "photo",
           "at": [0.67, 0.31],
           "size": 0.5,
           "duotone": ["ink", ["a", "b", "c"]],
@@ -356,6 +358,7 @@
         {
           "type": "cutout",
           "shape": "tile",
+          "content": "photo",
           "at": [0.5, 0.29],
           "size": 0.76,
           "duotone": ["ink", ["a", "b", "c"]],
@@ -428,6 +431,7 @@
         {
           "type": "cutout",
           "shape": "tile",
+          "content": "photo",
           "at": [0.8, 0.5],
           "size": 0.8,
           "duotone": ["ink", ["a", "b", "c"]],

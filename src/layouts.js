@@ -64,9 +64,11 @@ export function edge(opts) {
   return { type: "edge", ...opts };
 }
 /**
- * a region outlined by a shape: `{ shape | windowSlot, at, size, stroke, strokeWidth, duotone }`, filled by a pattern slot or by content;
+ * a region outlined by a shape: `{ shape | windowSlot, content, at, size, stroke, strokeWidth, duotone }`, showing the image
+ * the item's `content[content]` names, else filled by its child's pattern slot, else by `colour`;
+ * an image is required when the cutout has no child;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
- * `duotone: [dark, light]` (two colour slots) recolours content images from the dark colour to the light one;
+ * `duotone: [dark, light]` (two colour slots) recolours the image from the dark colour to the light one;
  * one end may be a list of slots, of which the first standing off the other end is used
  * @param {import('./types.js').CutoutOptions} opts
  * @param {import('./types.js').LayoutNode} [child]
@@ -101,7 +103,8 @@ export function anchor(name) {
 }
 /**
  * Text from the drawn item's `text: { [field]: '…' }` (with draw's `options.text` laid over it), set in one of the generator's fonts and drawn as outlines:
- * `{ field, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
+ * `{ field, optional, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
+ * The field is required unless `optional` is true; an optional field that is missing draws nothing.
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
  * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
@@ -158,7 +161,7 @@ export function slotsOf(
 }
 
 /**
- * Draw a layout. env: `{ name (the layout's, for errors), design, seed (the design's), colours, pattern(slot) → pattern node, paintOpts, params, content, idPrefix }`
+ * Draw a layout. env: `{ name (the layout's, for errors), design, seed (the design's), colours, pattern(slot) → pattern node, paintOpts, params, content, text, placeholders, idPrefix }`
  * Returns `{ body, anchors }`.
  */
 export function renderLayout(layout, w, h, env) {
@@ -358,8 +361,11 @@ export function renderLayout(layout, w, h, env) {
             w: round(d),
             h: round(d),
           };
+        // the image the cutout names with `content`, else its child's pattern, else a coloured shape; with placeholders, an
+        // image that is required (the cutout has no child) and missing is drawn as the cutout's outline
         const slot = node.child?.slot,
-          content = slot && own(env.content, slot);
+          content =
+            node.content !== undefined ? own(env.content, node.content) : null;
         let s;
         if (content) {
           const cid = id();
@@ -407,8 +413,9 @@ export function renderLayout(layout, w, h, env) {
               clip: outline,
             },
           );
-        } else
-          s = `<path d="${outline}" fill="${colour(v("colour", "base"))}"/>`;
+        } else if (node.content !== undefined && env.placeholders)
+          s = `<path d="${outline}" fill="none" stroke="${colour("ink")}" stroke-width="2"/>`;
+        else s = `<path d="${outline}" fill="${colour(v("colour", "base"))}"/>`;
         const strokeW = sizeOf("strokeWidth", 0);
         if (node.stroke && strokeW)
           s += `<path d="${outline}" fill="none" stroke="${colour(v("stroke"))}" stroke-width="${round(strokeW)}"/>`;
@@ -567,6 +574,9 @@ export function renderLayout(layout, w, h, env) {
       valign = opt("valign", "top"),
       align = opt("align", "left");
     let str = own(env.text, node.field);
+    // with placeholders, a required field that is missing is drawn as its name
+    if ((str == null || str === "") && env.placeholders && !node.optional)
+      str = node.field;
     if (str == null || str === "") return "";
     str = String(str);
     if (str.length > MAX_TEXT)

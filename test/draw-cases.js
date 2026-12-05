@@ -1,4 +1,5 @@
-// The drawings the draw snapshot pins: every layout of each example config, for three designs, with text. No file access,
+// The drawings the draw snapshot pins: every layout of each example config, for three designs, each drawn for an item with
+// every text field the layout reads (gen.reads). No file access,
 // so the same code runs in Node, Bun, Deno and (bundled) in browsers: the caller passes the configs and the font files' bytes.
 
 export const CONFIGS = [
@@ -9,7 +10,7 @@ export const CONFIGS = [
   "socials",
   "concerts",
 ];
-// one set of text fields covers every example's text nodes
+// sample text for the fields the examples read; a field not listed is given its own name
 export const TEXT = {
   title: "Second Shift",
   artist: "Clarice Odom",
@@ -50,13 +51,12 @@ export function drawings({ createGenerator, loadFont }, configs, fonts) {
       .collection.map((item) => item.design);
     for (const layout of Object.keys(config.layouts)) {
       const [w, h] = config.sizes?.[layout] || [400, 300];
+      const text = Object.fromEntries(
+        Object.keys(gen.reads[layout].text).map((f) => [f, TEXT[f] ?? f]),
+      );
       out[`${name}/${layout}`] = designs.map(
-        (d) =>
-          gen.draw({ id: "item", design: d }, layout, {
-            size: [w, h],
-            text: TEXT,
-            params: { photo: false },
-          }).svg,
+        (design) =>
+          gen.draw({ id: "item", design, text }, layout, { size: [w, h] }).svg,
       );
     }
   }

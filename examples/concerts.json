@@ -1764,6 +1764,7 @@
               {
                 "type": "cutout",
                 "windowSlot": "window",
+                "content": "photo",
                 "at": [
                   { "value": "pick", "values": [0.38, 0.5, 0.62] },
                   0.5
@@ -1910,6 +1911,7 @@
             "field": "name1",
             "colour": "base",
             "font": "light",
+            "optional": true,
             "size": 0.69,
             "lines": 1,
             "leading": 1.25
@@ -2021,6 +2023,7 @@
             "type": "text",
             "field": "w4c",
             "colour": "base",
+            "optional": true,
             "font": "sans",
             "size": 0.69,
             "lines": 1,
@@ -2036,6 +2039,7 @@
             "field": "w4t",
             "colour": "base",
             "font": "serif",
+            "optional": true,
             "size": 0.69,
             "lines": 1,
             "leading": 1.25
@@ -2343,6 +2347,7 @@
               {
                 "type": "cutout",
                 "windowSlot": "window",
+                "content": "photo",
                 "at": [0.5, 0.42],
                 "size": 0.84,
                 "duotone": ["base", "a"],
@@ -2438,6 +2443,7 @@
               {
                 "type": "cutout",
                 "windowSlot": "window",
+                "content": "photo",
                 "at": [0.5, 0.5],
                 "size": 0.76,
                 "duotone": ["base", "a"],
@@ -2498,6 +2504,7 @@
             "field": "duo2",
             "colour": "base",
             "font": "light",
+            "optional": true,
             "size": 0.69,
             "lines": 1,
             "leading": 1.25

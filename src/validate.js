@@ -82,6 +82,7 @@ const LAYOUT_OPTIONS = {
     "strokeWidth",
     "colour",
     "duotone",
+    "content",
     "child",
   ],
   panels: ["slots", "count", "jitter", "rule", "ruleColour"],
@@ -89,6 +90,7 @@ const LAYOUT_OPTIONS = {
   anchor: [],
   text: [
     "field",
+    "optional",
     "font",
     "size",
     "colour",
@@ -594,8 +596,15 @@ export function checkLayout(node, path) {
           `${path}.count`,
           `must map minimum lengths to panel counts, e.g. { 0: 2, 600: 3 }: lengths numbers of 0 or more, counts whole numbers from 1 to ${MAX_PANELS}; not ${JSON.stringify(x)}`,
         );
-    } else if (k === "slot" || k === "field") {
+    } else if (
+      k === "slot" ||
+      k === "field" ||
+      (node.type === "cutout" && k === "content")
+    ) {
       if (typeof x !== "string" || !x) fail(`${path}.${k}`, "must be a name");
+    } else if (node.type === "text" && k === "optional") {
+      if (typeof x !== "boolean")
+        fail(`${path}.optional`, "must be true or false");
     } else if (k === "corner" && isObject(x) && typeof x.type === "string")
       checkPattern(x, `${path}.corner`);
     else if (node.type === "text") {

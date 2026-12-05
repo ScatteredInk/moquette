@@ -15,6 +15,14 @@ import {
 import { SHAPES, checkShape, shapeCommands } from "./geometry.js";
 import { renderLayout, slotsOf } from "./layouts.js";
 import { checkItem, checkItems, itemName } from "./collection.js";
+import {
+  KINDS,
+  allReads,
+  designReads,
+  readsData,
+  unionReads,
+  given as isGiven,
+} from "./reads.js";
 
 // each generator's composeSeeds, for the module function of that name
 const SEEDS = new WeakMap();
@@ -192,6 +200,7 @@ const DRAW_KEYS = [
   "inner",
   "preserveAspectRatio",
   "minCell",
+  "placeholders",
 ];
 // the parts of a design options can keep, as the design fields each fixes
 const PARTS = {
@@ -505,6 +514,47 @@ export function createGenerator(look) {
   for (const slot of slots.patterns)
     if (own(slotChoices, slot)?.length === 0)
       throw new Error(`slots.${slot} leaves no pattern to choose`);
+
+  // What each layout reads from an item, in any alternative and any pattern its slots can choose: `reads[layout]` as data,
+  // and the reads of each layout as a whole, for drafts and for fields no layout reads
+  const slotPatterns = (slot) =>
+    [
+      ...new Set(
+        (own(slotChoices, slot) || choices).map((p) => p.split("(")[0]),
+      ),
+    ].map((p) => library[p]);
+  const reads = {},
+    layoutReads = {};
+  const anyRead = { text: new Set(), content: new Set(), params: new Set() };
+  for (const [name, l] of Object.entries(layouts)) {
+    const size = own(lookSizes, name);
+    if (isLayout(l)) {
+      layoutReads[name] = allReads(l, slotPatterns, library);
+      reads[name] = {
+        size: size ? [...size] : null,
+        ...readsData(layoutReads[name]),
+        alternatives: {},
+      };
+    } else {
+      const each = Object.fromEntries(
+        Object.entries(l).map(([alt, a]) => [
+          alt,
+          allReads(a, slotPatterns, library),
+        ]),
+      );
+      layoutReads[name] = unionReads(Object.values(each));
+      reads[name] = {
+        size: size ? [...size] : null,
+        ...readsData(layoutReads[name]),
+        alternatives: Object.fromEntries(
+          Object.entries(each).map(([alt, r]) => [alt, readsData(r)]),
+        ),
+      };
+    }
+    for (const kind of KINDS)
+      for (const field of layoutReads[name][kind].keys())
+        anyRead[kind].add(field);
+  }
   // a value that counts by a counter its context doesn't provide (a row in a single row of cells) is refused, wherever it
   // is drawn: in a layout, in a slot, or through each ref that draws it
   const counted = counterProblem(
@@ -935,14 +985,75 @@ export function createGenerator(look) {
     return design;
   }
 
+  // the alternative of a layout a design draws: the one it records, else the first; null for a layout without alternatives
+  const alternativeOf = (name, design) => {
+    const l = layouts[name];
+    if (isLayout(l)) return null;
+    const chosen = own(design.layouts, name);
+    return chosen !== undefined && Object.hasOwn(l, chosen)
+      ? chosen
+      : Object.keys(l)[0];
+  };
+  // The required fields a layout reads that `fields` ({ text, content, params }) don't give, as problems. With a design
+  // (filled), what it reaches: its alternative, the nodes whose `when` is true, the patterns it chose; without, a draft, the
+  // layout's reads as a whole
+  const missingIn = (id, name, design, fields) => {
+    let alt = null,
+      found;
+    if (design) {
+      alt = alternativeOf(name, design);
+      found = designReads(alt === null ? layouts[name] : layouts[name][alt], {
+        seed: seedOf(design),
+        params: fields.params || {},
+        pattern: (slot) =>
+          patternNamed(own(design.patterns, slot), library, motifs),
+        library,
+      });
+    } else found = layoutReads[name];
+    const out = [];
+    for (const kind of KINDS)
+      for (const [field, r] of found[kind])
+        if (r.required && !isGiven(kind, own(fields[kind], field)))
+          out.push({
+            item: id,
+            layout: name,
+            ...(alt === null ? {} : { alternative: alt }),
+            kind,
+            field,
+            problem: "missing",
+          });
+    return out;
+  };
+  // the error draw throws for missing fields: the item, the layout (and alternative) and every field; `problems` lists them
+  const missingError = (who, missing) => {
+    const [{ layout, alternative }] = missing;
+    const by = KINDS.map((kind) => [
+      kind,
+      missing
+        .filter((p) => p.kind === kind)
+        .map((p) => JSON.stringify(p.field)),
+    ])
+      .filter(([, fields]) => fields.length)
+      .map(([kind, fields]) => `${kind} ${fields.join(", ")}`)
+      .join("; ");
+    const e = new Error(
+      `${who}: layout ${JSON.stringify(layout)}${alternative === undefined ? "" : ` (alternative ${JSON.stringify(alternative)})`} needs ${by}`,
+    );
+    e.problems = missing;
+    return e;
+  };
+
   /**
    * Draw an item of a collection into one of the generator's layouts, with its design, text, content, params and size.
-   * Values given in `options` are laid over the item's for this drawing only; the item isn't changed.
+   * Values given in `options` are laid over the item's for this drawing only; the item isn't changed. Every required field
+   * the drawing reaches must be given (see `reads`); with `placeholders`, missing text and images are drawn as placeholders.
    * @param {import('./types.js').Item} item
    * @param {string} name
    * @param {import('./types.js').DrawOptions} [opts]
    * @returns {import('./types.js').DrawResult}
-   * @throws {Error} if `options` has a key draw doesn't have; the message names it
+   * @throws {Error} if `options` has a key draw doesn't have, the message naming it; if a required field is missing (with
+   *   `placeholders`, a required param), the message naming the item, the layout and every field, and `error.problems`
+   *   listing them
    */
   function draw(item, name, opts = {}) {
     if (
@@ -965,6 +1076,8 @@ export function createGenerator(look) {
         'draw\'s options must be an object, e.g. { text: { title: "…" } }',
       );
     optionsOf(opts, DRAW_KEYS, "draw");
+    if (opts.placeholders != null && typeof opts.placeholders !== "boolean")
+      throw new Error("draw's options.placeholders must be true or false");
     if (item.design == null)
       throw new Error(
         `${who} has no design; draw doesn't compose: give the item a design with compose, or draw { ...item, design }`,
@@ -996,13 +1109,15 @@ export function createGenerator(look) {
         `${who} has no size for layout "${name}": give options.size, the item's sizes["${name}"], or the look's sizes["${name}"]`,
       );
     const [w, h] = size;
-    const chosen = own(design.layouts, name);
-    const alt = isLayout(l)
-      ? null
-      : chosen !== undefined && Object.hasOwn(l, chosen)
-        ? chosen
-        : Object.keys(l)[0];
+    const alt = alternativeOf(name, design);
     const layout = alt === null ? l : l[alt];
+    // a missing required field is refused; with placeholders, only a missing required param, which has no neutral value
+    const missing = missingIn(item.id, name, design, { text, content, params });
+    if (
+      missing.length &&
+      (!opts.placeholders || missing.some((p) => p.kind === "params"))
+    )
+      throw missingError(who, missing);
     const { body, anchors } = renderLayout(layout, w, h, {
       name,
       path: alt === null ? `layouts.${name}` : `layouts.${name}.${alt}`,
@@ -1012,6 +1127,7 @@ export function createGenerator(look) {
       params: params || {},
       content: content || {},
       text: text || {},
+      placeholders: opts.placeholders === true,
       fonts,
       idPrefix: idPrefix(opts.id, name, design, w, h, {
         text,
@@ -1045,12 +1161,51 @@ export function createGenerator(look) {
     const svg = opts.inner
       ? body
       : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"${par}>${body}</svg>`;
-    return { svg, anchors };
+    return { svg, anchors, problems: opts.placeholders ? missing : [] };
+  }
+
+  /**
+   * An item's problems against this look: for each layout, the required fields it reaches that the item doesn't give
+   * (`missing`), and the fields of its text, content and params no layout reads (`unread`). An item with a design reaches
+   * what its design draws; a draft, everything each layout reads. Sees the item alone: a field always given through draw's
+   * options is reported missing. `data` is never read.
+   * @param {import('./types.js').Item} item
+   * @returns {import('./types.js').Problem[]} missing fields layout by layout, in the look's order, then unread fields
+   * @throws {Error} if the item isn't one, or its design doesn't fit this generator; the message names the item
+   */
+  function problems(item) {
+    checkItem(item, undefined, true);
+    let design = null;
+    if (item.design != null) {
+      try {
+        check(item.design);
+      } catch (e) {
+        throw new Error(
+          `${itemName(item)}: its design doesn't fit this generator: ${e.message}`,
+        );
+      }
+      design = filled(item.design);
+    }
+    const fields = {
+      text: item.text || {},
+      content: item.content || {},
+      params: item.params || {},
+    };
+    const out = [];
+    for (const name of Object.keys(layouts))
+      out.push(...missingIn(item.id, name, design, fields));
+    for (const kind of KINDS)
+      for (const field of Object.keys(fields[kind]))
+        if (!anyRead[kind].has(field))
+          out.push({ item: item.id, kind, field, problem: "unread" });
+    return out;
   }
 
   /**
    * Lists the stored items whose drawings `next`, a generator with a changed look, would change: each item drawn with this
-   * generator and with `next`, in every layout of this generator, is compared. Drafts are skipped. Changes nothing.
+   * generator and with `next`, in every layout of this generator, is compared. Both draw with placeholders, so a missing
+   * field is drawn rather than refused. Each item listed carries its problems against `next` (see `problems`), and an item
+   * with problems is listed even when its drawings are equal. Drafts are skipped. Changes nothing.
    *
    * Each generator draws the item at the size it resolves, as draw does: the item's `sizes[layout]`, else that generator's
    * `sizes[layout]`. A drawing that differs only because the look's size changed is a change, and so is a layout `next`
@@ -1060,9 +1215,10 @@ export function createGenerator(look) {
    * @param {import('./types.js').Collection} collection  items in the series' order
    * @param {import('./types.js').Generator} next  a generator from createGenerator, with the changed look
    * @param {import('./types.js').ChangesOptions} [opts]
-   * @returns {import('./types.js').LookChange[]} in the series' order: `{ id, layouts }` for an item whose drawings differ,
-   *   with the layouts affected (a layout `next` doesn't have counts as affected), and `unsized` if a layout had no size;
-   *   `{ id, error }` for an item one of the two generators can't draw, the error saying which and why
+   * @returns {import('./types.js').LookChange[]} in the series' order: `{ id, layouts, problems }` for an item whose
+   *   drawings differ or that has problems, with the layouts affected (a layout `next` doesn't have counts as affected), and
+   *   `unsized` if a layout had no size; `{ id, error, problems }` for an item one of the two generators can't draw, the
+   *   error saying which and why, and its problems against `next`'s layouts as a whole when `next` can't check its design
    * @throws {Error} if the collection isn't one (as compose), if `next` isn't a generator, or if `options.sizes` names a
    *   layout this generator doesn't have or isn't lists of [width, height]
    */
@@ -1105,8 +1261,15 @@ export function createGenerator(look) {
           break;
         }
       }
+      // the item's problems against the new look; against its layouts as a whole when its design doesn't fit it
+      let found;
+      try {
+        found = next.problems(item);
+      } catch {
+        found = next.problems({ ...item, design: null });
+      }
       if (error) {
-        out.push({ id, error });
+        out.push({ id, error, problems: found });
         continue;
       }
       const affected = [],
@@ -1136,7 +1299,10 @@ export function createGenerator(look) {
           for (const [k, [which, g]] of looks.entries()) {
             const size = pair[k];
             try {
-              svgs.push(g.draw(item, name, { size, id: "changes" }).svg);
+              svgs.push(
+                g.draw(item, name, { size, id: "changes", placeholders: true })
+                  .svg,
+              );
             } catch (e) {
               error = `the ${which} look can't draw it in "${name}" at ${size.join(" x ")}: ${e.message}`;
               break;
@@ -1150,12 +1316,12 @@ export function createGenerator(look) {
         }
         if (error) break;
       }
-      if (error) out.push({ id, error });
-      else if (affected.length || unsized.length)
+      if (error) out.push({ id, error, problems: found });
+      else if (affected.length || unsized.length || found.length)
         out.push(
           unsized.length
-            ? { id, layouts: affected, unsized }
-            : { id, layouts: affected },
+            ? { id, layouts: affected, unsized, problems: found }
+            : { id, layouts: affected, problems: found },
         );
     }
     return out;
@@ -1294,6 +1460,8 @@ export function createGenerator(look) {
     changes,
     refit,
     draw,
+    problems,
+    reads,
     check,
     hex: scheme.hex,
     vocabulary: {

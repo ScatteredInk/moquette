@@ -22,11 +22,13 @@ const load = (name) => {
   }
   return config;
 };
+// sample text for the fields the examples read; a field not listed is given its own name
 const TEXT = {
   title: "Brother, Can You Spare a Groove",
   artist: "Lorraine & the Loose Ends",
   author: "Ruth Okafor",
   site: "field notes",
+  initial: "F",
 };
 
 for (const name of [
@@ -44,10 +46,18 @@ for (const name of [
       Array.from({ length: 8 }, (_, i) => ({ id: `${name}-${i}` })),
     ).collection) {
       for (const [layout, [w, h]] of Object.entries(config.sizes)) {
-        const { svg } = gen.draw({ id: "item", design: design }, layout, {
-          size: [w, h],
-          text: TEXT,
-        });
+        // the item for this layout: every text field it reads, as the layout states
+        const text = Object.fromEntries(
+          Object.keys(gen.reads[layout].text).map((f) => [f, TEXT[f] ?? f]),
+        );
+        const { svg, problems } = gen.draw(
+          { id: "item", design, text },
+          layout,
+          {
+            size: [w, h],
+          },
+        );
+        assert.deepEqual(problems, [], `${name} ${layout}`);
         assert.ok(svg.length > 200, `${name} ${layout}`);
         assert.doesNotMatch(svg, /NaN|undefined/, `${name} ${layout}`);
       }

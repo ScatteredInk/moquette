@@ -231,12 +231,39 @@ test("case, rotation and box placement", () => {
   assert.ok(placed.x0 >= 150 && placed.y0 >= 145, `${placed.x0} ${placed.y0}`); // the dot of the i rises a little above the cap height
 });
 
-test("missing text draws nothing; unknown fonts and paths are refused", () => {
+test("missing optional text draws nothing, missing required text is refused or drawn as its name; unknown fonts and paths are refused", () => {
   const layout = over(
     solid("base"),
     text({ field: "title", size: 0.2, colour: "a" }),
   );
-  assert.doesNotMatch(draw(layout, {}), /fill="#f4f1ea"/);
+  const optional = over(
+    solid("base"),
+    text({ field: "title", optional: true, size: 0.2, colour: "a" }),
+  );
+  assert.doesNotMatch(draw(optional, {}), /fill="#f4f1ea"/);
+  assert.doesNotMatch(draw(optional, { title: "" }), /fill="#f4f1ea"/);
+  assert.throws(() => draw(layout, {}), /layout "x" needs text "title"/);
+  assert.throws(() => draw(layout, { title: "" }), /needs text "title"/);
+  // with placeholders, the field's name is drawn in the node's style
+  const placeholder = gen(layout).draw({ id: "item", design }, "x", {
+    size: [300, 300],
+    id: "x",
+    placeholders: true,
+  });
+  assert.equal(placeholder.svg, draw(layout, { title: "title" }));
+  assert.deepEqual(placeholder.problems, [
+    {
+      item: "item",
+      layout: "x",
+      kind: "text",
+      field: "title",
+      problem: "missing",
+    },
+  ]);
+  assert.throws(
+    () => gen(text({ field: "t", optional: "yes" })),
+    /layouts\.x\.optional: must be true or false/,
+  );
   assert.throws(
     () =>
       gen(over(solid("base"), text({ field: "t", font: "serif" }))).draw(
@@ -501,6 +528,8 @@ test("documented limits: newlines count as spaces, and fit: none drops lines bey
 test("text options are checked: plain values when the generator is made, values from value nodes and params when drawn", () => {
   const tx = (opts) =>
     over(solid("base"), text({ field: "t", colour: "a", ...opts }));
+  // an optional field, so an empty one is drawn as nothing rather than refused
+  const optional = (opts) => tx({ optional: true, ...opts });
   // plain values, with the path of the problem
   assert.throws(
     () => gen(tx({ align: "justify" })),
@@ -534,7 +563,7 @@ test("text options are checked: plain values when the generator is made, values 
   const drawn =
     (opts, params = {}, t = { t: "Hello" }) =>
     () =>
-      gen(tx(opts)).draw({ id: "item", design: design }, "x", {
+      gen(optional(opts)).draw({ id: "item", design: design }, "x", {
         size: [300, 100],
         text: t,
         params,
@@ -599,7 +628,14 @@ test("text options are checked: plain values when the generator is made, values 
 });
 
 test("a field named like a property of every object is an ordinary field", () => {
-  assert.doesNotMatch(draw(text({ field: "constructor" }), {}), /<use /);
+  assert.doesNotMatch(
+    draw(text({ field: "constructor", optional: true }), {}),
+    /<use /,
+  );
+  assert.throws(
+    () => draw(text({ field: "constructor" }), {}),
+    /needs text "constructor"/,
+  );
   assert.match(
     draw(text({ field: "constructor" }), { constructor: "Hi" }),
     /<use /,

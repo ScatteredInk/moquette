@@ -58,9 +58,7 @@ const config = (extra = {}) => ({
 const gen = createGenerator(config());
 const ids = (n) => Array.from({ length: n }, (_, i) => `post-${i + 1}`);
 const series = (n = 30) =>
-  gen.compose(
-    ids(n).map((id) => ({ id, text: { title: id }, data: { n: id } })),
-  ).collection;
+  gen.compose(ids(n).map((id) => ({ id, data: { n: id } }))).collection;
 const { red, ...withoutRed } = colours;
 const fewer = createGenerator(config({ palette: { colours: withoutRed } }));
 const more = createGenerator(
@@ -109,7 +107,8 @@ test("removing a colour lists exactly the items that use it, by id, with the rea
     users,
   );
   for (const f of found) {
-    assert.deepEqual(Object.keys(f), ["id", "error"]);
+    assert.deepEqual(Object.keys(f), ["id", "error", "problems"]);
+    assert.deepEqual(f.problems, []);
     assert.match(
       f.error,
       /^the new look can't draw its design: "red" is not a colour in this palette/,
@@ -133,7 +132,7 @@ test("a changed layout lists the items whose drawings differ, for that layout on
   const found = gen.changes([...c, { id: "draft" }], next);
   assert.deepEqual(
     found,
-    c.map((x) => ({ id: x.id, layouts: ["spine"] })),
+    c.map((x) => ({ id: x.id, layouts: ["spine"], problems: [] })),
   );
 });
 
@@ -143,7 +142,7 @@ test("a layout the new look doesn't have counts as a change", () => {
   const next = createGenerator(config({ layouts: rest }));
   assert.deepEqual(
     gen.changes(c, next),
-    c.map((x) => ({ id: x.id, layouts: ["rule"] })),
+    c.map((x) => ({ id: x.id, layouts: ["rule"], problems: [] })),
   );
 });
 
@@ -183,16 +182,16 @@ test("sizes: the item's, else the look's, plus those the options add; a layout w
   ]).collection;
   // "one" has no size for face: not compared, and listed; "two" is compared at its own size
   assert.deepEqual(a.changes(c, changed), [
-    { id: "one", layouts: [], unsized: ["face"] },
-    { id: "two", layouts: ["face"] },
+    { id: "one", layouts: [], unsized: ["face"], problems: [] },
+    { id: "two", layouts: ["face"], problems: [] },
   ]);
   assert.deepEqual(a.changes(c, a), [
-    { id: "one", layouts: [], unsized: ["face"] },
+    { id: "one", layouts: [], unsized: ["face"], problems: [] },
   ]);
   // sizes given in the options are compared for every item
   assert.deepEqual(a.changes(c, changed, { sizes: { face: [[60, 60]] } }), [
-    { id: "one", layouts: ["face"] },
-    { id: "two", layouts: ["face"] },
+    { id: "one", layouts: ["face"], problems: [] },
+    { id: "two", layouts: ["face"], problems: [] },
   ]);
   assert.deepEqual(
     a.changes(c, a, {
@@ -273,7 +272,7 @@ test("compose uses the filled choice of a stored design as context", () => {
 });
 
 test("refit keeps every design the look can draw and renews the rest in place, keeping the parts it accepts", () => {
-  const c = [...series(), { id: "draft", text: { title: "d" } }];
+  const c = [...series(), { id: "draft", data: { n: "d" } }];
   const copy = structuredClone(c);
   const listed = gen.changes(c, fewer).map((f) => f.id);
   const { collection, renewed } = fewer.refit(c);
@@ -384,13 +383,13 @@ test("a change to the new look's sizes is a change, for the layouts whose drawin
   );
   // "b" has its own sizes, so only "a" is drawn differently
   assert.deepEqual(gen.changes(c, resized), [
-    { id: "a", layouts: ["spine", "face"] },
+    { id: "a", layouts: ["spine", "face"], problems: [] },
   ]);
   // a layout the new look has no size for can't be drawn as it was
   const { rule, ...noRule } = sizes;
   assert.deepEqual(gen.changes(c, createGenerator(config({ sizes: noRule }))), [
-    { id: "a", layouts: ["rule"] },
-    { id: "b", layouts: ["rule"] },
+    { id: "a", layouts: ["rule"], problems: [] },
+    { id: "b", layouts: ["rule"], problems: [] },
   ]);
 });
 

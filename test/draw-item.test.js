@@ -35,10 +35,13 @@ const sleeve = over(
   split("y", [
     [
       0.5,
-      cutout({ shape: "circle", size: param("hole", 0.8) }, fill("primary")),
+      cutout(
+        { shape: "circle", content: "cover", size: param("hole", 0.8) },
+        fill("primary"),
+      ),
     ],
     [0.25, text({ field: "title", font: "display", anchor: "title" })],
-    ["*", text({ field: "artist", font: "display" })],
+    ["*", text({ field: "artist", font: "display", optional: true })],
   ]),
 );
 const gen = createGenerator({
@@ -52,7 +55,7 @@ const [{ design }] = gen.compose([{ id: "x" }]).collection;
 const item = {
   id: "low-tide",
   text: { title: "Low Tide at Margate", artist: "Gerald Pike Trio" },
-  content: { primary: "/cover.jpg" },
+  content: { cover: "/cover.jpg" },
   params: { hole: 0.6 },
   sizes: { disc: [240, 240] },
   data: { slug: "low-tide" },
@@ -137,12 +140,12 @@ test("text, content and params in options are laid over the item's field by fiel
   );
   assert.notEqual(noArtist, svg(item, "sleeve"));
   assert.equal(
-    svg(item, "sleeve", { content: { primary: null } }),
+    svg(item, "sleeve", { content: { cover: null } }),
     svg({ ...item, content: undefined }, "sleeve"),
   );
   assert.equal(
-    svg(item, "sleeve", { content: { primary: "/other.jpg" } }),
-    svg({ ...item, content: { primary: "/other.jpg" } }, "sleeve"),
+    svg(item, "sleeve", { content: { cover: "/other.jpg" } }),
+    svg({ ...item, content: { cover: "/other.jpg" } }, "sleeve"),
   );
   assert.equal(
     svg(item, "sleeve", { params: { hole: 0.3 } }),
@@ -154,7 +157,7 @@ test("text, content and params in options are laid over the item's field by fiel
   );
   // each of those changes the drawing
   for (const o of [
-    { content: { primary: null } },
+    { content: { cover: null } },
     { params: { hole: 0.3 } },
     { params: { hole: null } },
   ])
@@ -210,7 +213,11 @@ test("the size is options.size, else the item's sizes[layout], else the look's; 
   assert.equal(
     size(
       g.draw(
-        { id: "a", design: g.compose([{ id: "a" }]).collection[0].design },
+        {
+          id: "a",
+          text: { title: "A" },
+          design: g.compose([{ id: "a" }]).collection[0].design,
+        },
         "sleeve",
       ).svg,
     ),
@@ -218,12 +225,13 @@ test("the size is options.size, else the item's sizes[layout], else the look's; 
   );
 });
 
-test("id, inner, preserveAspectRatio and minCell keep their meanings; the result is { svg, anchors }", () => {
+test("id, inner, preserveAspectRatio and minCell keep their meanings; the result is { svg, anchors, problems }", () => {
   const out = gen.draw(item, "sleeve", {
     id: "one",
     preserveAspectRatio: "xMidYMid slice",
   });
-  assert.deepEqual(Object.keys(out).sort(), ["anchors", "svg"]);
+  assert.deepEqual(Object.keys(out).sort(), ["anchors", "problems", "svg"]);
+  assert.deepEqual(out.problems, []);
   assert.match(out.svg, /id="one-0"/);
   assert.match(out.svg, /preserveAspectRatio="xMidYMid slice"/);
   assert.deepEqual(Object.keys(out.anchors), ["title"]);
@@ -236,7 +244,7 @@ test("draw refuses an option it doesn't have, naming it", () => {
     assert.throws(
       () => gen.draw(item, "sleeve", { size: [100, 100], [key]: 5 }),
       new RegExp(
-        `^Error: draw has no option "${key}"; its options are size, id, text, content, params, inner, preserveAspectRatio, minCell$`,
+        `^Error: draw has no option "${key}"; its options are size, id, text, content, params, inner, preserveAspectRatio, minCell, placeholders$`,
       ),
     );
   // every option it has is accepted
@@ -250,7 +258,12 @@ test("draw refuses an option it doesn't have, naming it", () => {
       inner: false,
       preserveAspectRatio: "none",
       minCell: 1,
+      placeholders: false,
     }).svg,
+  );
+  assert.throws(
+    () => gen.draw(item, "sleeve", { placeholders: "yes" }),
+    /draw's options\.placeholders must be true or false/,
   );
 });
 
