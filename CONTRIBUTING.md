@@ -66,7 +66,7 @@ A design always draws the same, so users save designs and compare drawings. Vers
 - A patch release (0.1.0 → 0.1.1) never changes composed designs or rendered SVG.
 - Any change that does is a minor release before 1.0, and a major release after.
 
-The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output. If a change moves them, it changes output: refresh them with `npm run snapshot` only when that is intended, and record it in the changelog.
+The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output. If a change moves them, it changes output: refresh them with `npm run snapshot` only when that is intended, and say which drawings changed and why in the pull request; the release's changelog entry records it.
 
 ## Writing
 
@@ -74,11 +74,25 @@ The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) p
 - The documentation states facts, types and defaults, without marketing language.
 - Terms: a **series** is the thing a user makes, and the everyday word for it; an **item** is one thing in a series; a **collection** is a series as data, a list of items in the series' order (never "sequence"); a **look** is what every item in a series shares, and the object given to `createGenerator` (the CLI reads it from a config file); a **layout** is one format an item is drawn in; a **design** is one item's choices; a **draft** is an item without a design; **patterns** fill regions (never "recipes"); **slots** are the colour, pattern and window slots that layouts and patterns refer to; **motifs** and **windows** are shapes; an item's pictures are **images**, not photos, unless they are photos.
 
+## Changelog
+
+`CHANGELOG.md` follows [Common Changelog](https://common-changelog.org/), with one addition for output stability.
+
+- The changelog says what changed between versions, for people who use the package. It doesn't repeat the documentation: how a call works, its options and the errors it gives belong there.
+- The entry is written in the release pull request. There is no Unreleased section.
+- Each release has a heading with its version and date: `## 0.2.0 - 2026-12-05`.
+- Under the heading, a line says whether composed designs and rendered SVG change, and which snapshot files changed and why.
+- Changes are grouped under `### Changed`, `### Added`, `### Removed` and `### Fixed`, in that order. Empty groups are left out.
+- One line per change, in the imperative ("Add", "Store", "Fix"), naming the call, option or CLI command. Related changes are merged into one line.
+- A change that breaks compatibility begins with `**Breaking:**` and comes first in its group.
+- Each line ends with a link to the pull request that made the change.
+- Documentation, CI, test and tooling changes aren't listed: the documentation site deploys from `main`.
+
 ## Releases
 
 Maintainers release by pull request and tag:
 
-1. Bump the version in `package.json` and add the release to `CHANGELOG.md`, in a pull request of its own (`chore: release 0.1.1`). The changes being released reach `main` in their own pull requests first. The changelog lists changes to the package; documentation-only changes aren't listed.
+1. Bump the version in `package.json` and add the release to `CHANGELOG.md`, in a pull request of its own (`chore: release 0.1.1`). The changes being released reach `main` in their own pull requests first. The changelog entry follows "Changelog" above.
 2. Once it's merged and CI is green on `main`, check the release's documentation at `/moquette/next/`, then tag the merged commit (`git tag -a v0.1.1 -m "moquette 0.1.1"`) and push the tag.
 3. The release workflow (`.github/workflows/release.yml`) checks the tag against `package.json`, runs the tests and stages the package on npm with trusted publishing.
 4. A maintainer approves the staged version with 2FA, on npmjs.com or with `npm stage approve <id>` (`npm stage list moquette` gives the id); it is published then.
