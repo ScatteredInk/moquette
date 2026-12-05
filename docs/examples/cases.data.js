@@ -153,7 +153,10 @@ for (const item of gen.compose(collection).collection) {
   const sleeve = gen.draw(item, 'sleeve').svg; // at the look's sizes
   const disc = gen.draw(item, 'disc').svg;
 }`,
-  books: `const look = JSON.parse(await readFile('examples/books.json', 'utf8'));
+  books: `import { readFile } from 'node:fs/promises';
+import { createGenerator, loadFont, parseCollection } from 'moquette';
+
+const look = JSON.parse(await readFile('examples/books.json', 'utf8'));
 look.fonts.gloock = loadFont(await readFile('examples/fonts/Gloock-Regular.ttf'));
 const gen = createGenerator(look);
 
@@ -163,7 +166,10 @@ for (const item of gen.compose(collection).collection) {
   const cover = gen.draw(item, 'cover').svg; // at the look's sizes
   const spine = gen.draw(item, 'spine').svg;
 }`,
-  socials: `const look = JSON.parse(await readFile('examples/socials.json', 'utf8'));
+  socials: `import { readFile } from 'node:fs/promises';
+import { createGenerator, loadFont, parseCollection } from 'moquette';
+
+const look = JSON.parse(await readFile('examples/socials.json', 'utf8'));
 look.fonts.barlow = loadFont(await readFile('examples/fonts/Barlow-Black.ttf'));
 const gen = createGenerator(look);
 
@@ -172,7 +178,10 @@ const collection = parseCollection(await readFile('examples/socials.collection.j
 for (const item of gen.compose(collection).collection) {
   const formats = Object.fromEntries(['card', 'square', 'story', 'banner'].map((format) => [format, gen.draw(item, format).svg]));
 }`,
-  concerts: `const look = JSON.parse(await readFile('examples/concerts.json', 'utf8'));
+  concerts: `import { readFile } from 'node:fs/promises';
+import { createGenerator, loadFont, parseCollection } from 'moquette';
+
+const look = JSON.parse(await readFile('examples/concerts.json', 'utf8'));
 // the fonts are variable: each is drawn at the instance the look names
 for (const [name, { path, variation }] of Object.entries(look.fonts)) look.fonts[name] = loadFont(await readFile(\`examples/\${path}\`), { variation });
 const gen = createGenerator(look);
