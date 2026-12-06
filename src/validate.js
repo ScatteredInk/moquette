@@ -242,6 +242,8 @@ const alias = (x, aliases) => {
   }
   return out;
 };
+/** a node's or a call's options with American spellings of keys replaced by British ones; throws if both are given */
+export const britishKeys = (x) => alias(x, KEY_ALIASES);
 /**
  * Layouts or patterns, or part of them, with American spellings replaced by British ones: the keys of every node, and the
  * values of the options that take them. The keys of other objects (layouts and patterns by name, alternatives) are kept.

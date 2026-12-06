@@ -88,5 +88,5 @@ A page can use a design's colours around its drawing. With the generator and col
 `gen.hex(name)` returns the hex value of one colour in `palette.colours`. It throws for a name that isn't in `palette.colours`, including the names of fixed colours.
 
 - `colours` and `textColour` check the design as `draw` does, and throw for a design that holds only layout choices.
-- `textColour` throws without `on`, for a key other than `on`, `colour` and `light`, and for a value that isn't one of the design's colour slots.
+- `textColour` accepts `color` for `colour`. It throws without `on`, for a key other than `on`, `colour` and `light`, for both `colour` and `color`, and for a value that isn't one of the design's colour slots.
 - In a look without a palette, `hex`, `colours` and `textColour` throw "the look has no palette".

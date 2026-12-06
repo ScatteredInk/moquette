@@ -8,6 +8,7 @@ import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from "./catalogue.js";
 import {
   checkConfig,
   britishSpelling,
+  britishKeys,
   britishPalette,
   namesIn,
   counterProblem,
@@ -1645,7 +1646,7 @@ export function createGenerator(look) {
 
   /**
    * The colour of text on a colour slot, as a `text` node with the same `on`, `colour` and `light` draws it: the hex of
-   * `colour` (default ink), or of `light` (default base) if that contrasts more with `on`.
+   * `colour` (default ink), or of `light` (default base) if that contrasts more with `on`. `color` is accepted for `colour`.
    * @param {import('./types.js').Design} design
    * @param {import('./types.js').TextColourOptions} opts
    * @returns {string}
@@ -1654,8 +1655,15 @@ export function createGenerator(look) {
    */
   function textColour(design, opts) {
     const slots = coloursOf(design, "textColour");
+    let british = opts;
+    if (isObject(opts))
+      try {
+        british = britishKeys(opts);
+      } catch (e) {
+        throw new Error(`textColour: ${e.message}`);
+      }
     const { on, colour, light } = optionsOf(
-      opts,
+      british,
       ["on", "colour", "light"],
       "textColour",
     );
