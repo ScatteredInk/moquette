@@ -7,9 +7,11 @@ import { CREATE, runSamples } from "../.vitepress/samples.js";
 const COMPOSE = `const { collection } = gen.compose([{ id: 'first-post' }, { id: 'second-post' }]);`;
 
 export const HEX = `const { design } = collection[0];
+const colours = gen.colours(design);
 const css = \`.first-post {
-  --base: \${gen.hex(design.base)};
-  --accent: \${gen.hex(design.accents[0])};
+  --base: \${colours.base};
+  --accent: \${colours.a};
+  --on-contrast: \${gen.textColour(design, { on: 'contrast' })};
 }\`;`;
 
 export default {

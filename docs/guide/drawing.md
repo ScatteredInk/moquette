@@ -92,7 +92,7 @@ A page can place its own HTML in a box: a title set in the page's fonts, a link,
 
 ### Reading a box that depends on the design
 
-A box can move from one design to the next. Here the cut between the pattern and the title is a `range`, so each design's `seed` sets it; a layout alternative or a window shape can move a box too. To read every item's box before the page is built, for example to size each title, draw each item and keep only `anchors`. A later drawing with the same item, layout and size is identical, so its box is the same.
+A box can move from one design to the next. Here the cut between the pattern and the title is a `range`, so each design's `seed` sets it; a layout alternative or a window shape can move a box too. To read every item's box before the page is built, for example to size each title, read `anchors` from [geometry](#geometry), which doesn't draw: its anchors equal `draw`'s for the same item, layout, size and options.
 
 <div v-html="data.measure"></div>
 
