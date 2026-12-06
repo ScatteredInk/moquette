@@ -22,7 +22,7 @@ A generator is created by `createGenerator(look)`. The look is an object with th
 
 | field | content |
 |---|---|
-| `palette` | the colours available |
+| `palette` | the colours available; optional, see [A look without a palette](#a-look-without-a-palette) |
 | `motifs` | shapes that fill the motif of open patterns |
 | `windows` | shapes a cutout may take (default: `motifs`, without `bar`, `arc`, `band` and `lens`) |
 | `patterns` | the patterns designs may use: built-in names, or `{ name: true \| pattern \| { pattern, choice: false } }` to add patterns of your own (default: every built-in pattern the generator can draw, leaving out open patterns when there are no `motifs`, and patterns that need more accent slots than `accents`) |
@@ -30,7 +30,7 @@ A generator is created by `createGenerator(look)`. The look is an object with th
 | `fonts` | fonts for text, by name, each loaded with `loadFont` |
 | `sizes` | layout → `[width, height]`, the size `draw` uses unless the item or the draw call gives one |
 
-Two generators with the same palette but different selections produce different looks. Optional fields: `slots`, `userShapes`, `accents`, `rules` and `spread`; any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)). The [CLI](/guide/cli) reads the look from a config file.
+Two generators with the same palette but different selections produce different looks. Every field but `layouts` is optional. Optional fields: `slots`, `userShapes`, `accents`, `rules` and `spread`; any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)). The [CLI](/guide/cli) reads the look from a config file.
 
 ## Items
 
@@ -60,11 +60,11 @@ A collection is a list of items. The order of the list is the series' order, the
 
 Each design is composed from the designs of the items before it, so items after it never change it. `gen.compose(collection, { strict })` gives each draft a design this way, and returns `{ collection, added }`: a new collection in which every item has a design, and the ids of the items given one, in the series' order.
 
-- An item that has a design is returned unchanged; its design is the context for the items after it.
+- An item that has a design is returned unchanged; its design is the context for the items after it. In a look with a palette, a design without `base` holds only layout choices: its item is composed as a draft, with those choices kept (see [Designs](#designs)), and is listed in `added`.
 - Composing items after stored designs gives the designs that composing all the items in one call gives.
 - Every stored design is checked with `check`, wherever it is in the collection.
 - `compose` refuses a collection that isn't a list, an item that isn't an object, an unknown key, a missing, empty or repeated id, and a design that isn't an object. It doesn't check the values of `text`, `content`, `params` and `sizes`; `checkCollection` does.
-- With `strict: true`, a draft is an error and nothing is composed.
+- With `strict: true`, a draft is an error and nothing is composed. In a look with a palette, so is a design that holds only layout choices.
 
 Composing spreads choices across the series: patterns, window shapes and layout alternatives are used evenly, and neighbouring items get different colours. See [Spread](/guide/designs#spread) and [Colour](/guide/colour#assignment).
 
@@ -81,11 +81,30 @@ Composing spreads choices across the series: patterns, window shapes and layout 
 - has `windows` or `layouts` that isn't an object;
 - has a seed that isn't a whole number, or has both `seed` and `variant`.
 
+A design without `base`, and any design in a look without a palette, holds only layout choices: `check` checks its `windows`, `layouts` and `seed`, and reads no other field.
+
 A design may lack a pattern slot or window slot the generator has; `draw` fills it from the design's seed. `compose`, `draw`, `options`, `choose` and `refit` check designs with `check` and add no rules of their own. `gen.vocabulary` lists the names a generator accepts.
 
 ## Palette and colour slots
 
 The palette maps colour names to hex values. Patterns and layouts never use colour names; they use **colour slots**, such as `base` and the accents `a`, `b` and `c`, and each design assigns palette colours to them. See [Colour](/guide/colour).
+
+### A look without a palette
+
+`palette` is optional. A look without one is laid out but not drawn: it gives each layout's [geometry](/guide/drawing#geometry), so layouts can be worked on before the colours are chosen.
+
+```js
+const sketch = createGenerator({ fonts, layouts, sizes });
+const [item] = sketch.compose([shift]).collection;   // design: { seed: 986781, layouts: { sleeve: 'right' } }
+sketch.geometry(item, 'sleeve');                      // { size, alternative, anchors, problems, regions }
+sketch.draw(item, 'sleeve');                          // Error: the look has no palette
+```
+
+- `createGenerator` checks only what geometry needs: `layouts`, `fonts`, shapes (`motifs`, `windows`, `userShapes` and the shapes layouts name) and `sizes`. Colour slots (including the palette's `fixed`), `patterns` and `slots` are kept, but neither checked nor read.
+- `compose` gives each draft its layout choices only: `windows`, `layouts` and `seed`. Such a design is a whole design: `strict: true` accepts it.
+- `compose`, `geometry`, `reads`, `problems`, `check`, `choose` and `changes` work. `problems` reads no patterns, so a param that only a pattern reads is listed as unread. `changes` compares geometry.
+- `options`, `draw`, `refit` and `hex` throw "the look has no palette".
+- `vocabulary.colours` and `vocabulary.patterns` are `[]`.
 
 ## Shapes
 
@@ -131,6 +150,23 @@ For example, one release from the [records example](/examples/records):
 ```
 
 A design is JSON-serialisable. Drawing it again with the same generator, layout, size, text, content and params gives the same SVG. See [Designs and determinism](/guide/designs).
+
+### A design without `base`
+
+A design without `base` holds only layout choices: `windows`, `layouts` and `seed`, for example `{ "seed": 986781, "layouts": { "sleeve": "right" } }`. A look without a palette composes such designs. In a look with a palette, its item is a draft with those choices kept:
+
+| call | with a design without `base` |
+|---|---|
+| `compose` | composes the item as a draft, keeping the design's seed, alternatives and window shapes; `strict: true` refuses it |
+| `options` | every design keeps its seed, alternatives and window shapes; `keep: ['colours']` and `keep: ['patterns']` are refused |
+| `problems` | the item is checked as a draft, against the reads of the alternative the design names |
+| `check`, `choose` | accept it, checking only its layout choices |
+| `geometry` | gives its geometry, which reads only layout choices |
+| `draw` | refuses it, as it refuses a draft |
+| `changes` | skips it |
+| `refit` | leaves it as it is |
+
+Each layout choice is drawn from its own stream of the item's id, so a design composed without a palette has the seed, alternatives and window shapes the same item gets once the palette is added.
 
 ## Names and spelling
 
