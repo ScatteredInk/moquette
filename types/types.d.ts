@@ -315,10 +315,15 @@ export type TextOptions = LayoutOptions & ColourOption & {
  */
 export type ShapeCommands = Array<[string, ...number[]]>;
 /**
- * A look: the argument to createGenerator.
+ * A look: the argument to createGenerator. Without a palette, a look gives geometry only: only layouts, fonts, shapes and
+ * sizes are checked; colour slots, `patterns` and `slots` are kept but neither checked nor read; designs hold only layout
+ * choices; and options, draw, refit and hex throw "the look has no palette".
  */
 export type GeneratorConfig = {
-    palette: Palette;
+    /**
+     * the colours designs are drawn in
+     */
+    palette?: Palette | undefined;
     /**
      * layout name → layout, or → { alternative: layout } for a choice the design records
      */
@@ -368,21 +373,23 @@ export type GeneratorConfig = {
     sizes?: Record<string, [number, number]> | undefined;
 };
 /**
- * The choices for one item. JSON-serialisable; drawing the same design again gives identical output.
+ * The choices for one item. JSON-serialisable; drawing the same design again gives identical output. A design without
+ * `base` holds only layout choices (`windows`, `layouts` and `seed`): in a look with a palette, its item is a draft with
+ * those choices pinned; in a look without a palette, every design is one, and is whole.
  */
 export type Design = {
     /**
      * the base colour's name
      */
-    base: string;
+    base?: string | undefined;
     /**
      * accent colour names, in slot order a, b, c …
      */
-    accents: string[];
+    accents?: string[] | undefined;
     /**
      * pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
      */
-    patterns: Record<string, string>;
+    patterns?: Record<string, string> | undefined;
     /**
      * window slot (e.g. "window") → shape name, for cutouts shaped by the design
      */
@@ -445,7 +452,7 @@ export type Collection = Item[];
  */
 export type ComposeOptions = {
     /**
-     * throw, naming every item without a design, in place of composing (default false)
+     * throw, naming every item without a design (in a look with a palette, also every item whose design holds only layout choices), in place of composing (default false)
      */
     strict?: boolean | undefined;
 };
@@ -631,6 +638,118 @@ export type DrawResult = {
     problems: Problem[];
 };
 /**
+ * Options of a generator's geometry: as draw's, laid over the item's fields for this geometry only.
+ */
+export type GeometryOptions = {
+    /**
+     * [width, height] (default: the item's `sizes[layout]`, else the look's `sizes[layout]`)
+     */
+    size?: [number, number] | null | undefined;
+    /**
+     * image name → image URL
+     */
+    content?: Record<string, string | null> | null | undefined;
+    /**
+     * values for param() in the layout
+     */
+    params?: Record<string, any> | null | undefined;
+    /**
+     * field → text, set by the layout's `text` nodes
+     */
+    text?: Record<string, string | null> | null | undefined;
+};
+/**
+ * One line of a text node, as set in its font: the text (after `case`) and its box from cap height to baseline, turned
+ * with the node's `rotate`.
+ */
+export type TextLine = {
+    text: string;
+    /**
+     * [x, y, width, height]
+     */
+    box: [number, number, number, number];
+};
+/**
+ * One node a layout places. `path` is the list of keys that locate the node in the look, e.g.
+ * `["layouts", "sleeve", "right", "parts", 0, 1]`; it is not a stable id. `box` is the region the node is drawn in; for a
+ * `box` node, the box it places its child in; for a cutout, its size square, as its anchor. A cutout's child is a region of
+ * its own (its path ends in `"child"`), with the box its pattern or image is painted in, clipped by the cutout's outline.
+ * Numbers are rounded to 2 decimal places.
+ */
+export type Region = {
+    path: Array<string | number>;
+    /**
+     * the node's type: split, fill, solid, over, edge, cutout, panels, border, anchor, text or box
+     */
+    type: string;
+    /**
+     * as the node names it
+     */
+    slot?: string | undefined;
+    /**
+     * as the node names them
+     */
+    slots?: string[] | undefined;
+    /**
+     * as the node names it
+     */
+    field?: string | undefined;
+    /**
+     * as the node names it
+     */
+    content?: string | undefined;
+    /**
+     * as the node names it
+     */
+    shape?: string | undefined;
+    /**
+     * [x, y, width, height]
+     */
+    box: [number, number, number, number];
+    /**
+     * a text node's lines; `[]` when it sets nothing
+     */
+    lines?: TextLine[] | undefined;
+    /**
+     * a cutout's outline, as SVG path data
+     */
+    outline?: string | undefined;
+    /**
+     * a required text field or image the item doesn't give: the lines are the field's name, as
+     * draw's placeholders set it
+     */
+    missing?: true | undefined;
+    /**
+     * the node's `when` is false: the box is the one it would have had, and no regions inside it follow
+     */
+    when?: false | undefined;
+};
+/**
+ * What a generator's geometry returns.
+ */
+export type Geometry = {
+    /**
+     * [width, height]
+     */
+    size: [number, number];
+    /**
+     * the alternative drawn, or null for a layout without alternatives
+     */
+    alternative: string | null;
+    /**
+     * the boxes of regions the layout named with `anchor`, as draw gives them
+     */
+    anchors: Record<string, Box>;
+    /**
+     * the required text fields and images the layout reaches that are missing
+     */
+    problems: Problem[];
+    /**
+     * every node placed, in the order draw walks them: each node before the nodes inside it
+     */
+    regions: Region[];
+};
+/**
  * A problem of an item against a look. `missing`: a required field a layout reaches that the item (and draw's options)
  * don't give. `unread`: a field of the item's text, content or params that no layout reads.
  */
@@ -692,9 +811,12 @@ export type LayoutReads = AlternativeReads & {
  * The names a generator accepts in a design.
  */
 export type Vocabulary = {
+    /**
+     * `[]` in a look without a palette
+     */
     colours: string[];
     /**
-     * every pattern a design can choose, open ones once per shape
+     * every pattern a design can choose, open ones once per shape; `[]` in a look without a palette
      */
     patterns: string[];
     motifs: string[];
@@ -711,11 +833,11 @@ export type Vocabulary = {
 };
 export type Generator = {
     /**
-     * gives every item without a design one, composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
+     * gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
      */
     compose: (collection: Collection, options?: ComposeOptions) => ComposeResult;
     /**
-     * up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored
+     * up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one
      */
     options: (collection: Collection, id: string, options?: OptionsOptions) => Design[];
     /**
@@ -723,19 +845,23 @@ export type Generator = {
      */
     choose: (collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection;
     /**
-     * the stored items whose drawings `next`, a generator with a changed look, would change, with the layouts affected, and the items either can't draw; changes nothing
+     * the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), with the layouts affected, and the items either can't draw; changes nothing
      */
     changes: (collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[];
     /**
-     * applies a look change: keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
+     * applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
      */
     refit: (collection: Collection) => RefitResult;
     /**
-     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param); throws, naming the key, if options has a key draw doesn't have
+     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param); throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
      */
     draw: (item: Item, layout: string, options?: DrawOptions) => DrawResult;
     /**
-     * the item's missing fields, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against each layout's reads; throws if the item's design doesn't fit
+     * what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing; throws, naming the key, if options has a key geometry doesn't have
+     */
+    geometry: (item: Item, layout: string, options?: GeometryOptions) => Geometry;
+    /**
+     * the item's missing fields, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against each layout's reads, and a design of layout choices only, in a look with a palette, against the reads of the alternative it names; throws if the item's design doesn't fit
      */
     problems: (item: Item) => Problem[];
     /**
@@ -743,11 +869,11 @@ export type Generator = {
      */
     reads: Record<string, LayoutReads>;
     /**
-     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed
+     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without `base`, and any design in a look without a palette, is checked for its layout choices only
      */
     check: (design: Design) => Design;
     /**
-     * a palette colour's hex value
+     * a palette colour's hex value; throws "the look has no palette" in a look without one
      */
     hex: (name: string) => string;
     vocabulary: Vocabulary;
