@@ -244,7 +244,7 @@ test("draw refuses an option it doesn't have, naming it", () => {
     assert.throws(
       () => gen.draw(item, "sleeve", { size: [100, 100], [key]: 5 }),
       new RegExp(
-        `^Error: draw has no option "${key}"; its options are size, id, text, content, params, inner, preserveAspectRatio, minCell, placeholders$`,
+        `^Error: draw has no option "${key}"; its options are size, id, text, content, params, inner, preserveAspectRatio, minCell, placeholders, paintText$`,
       ),
     );
   // every option it has is accepted

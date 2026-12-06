@@ -518,6 +518,47 @@ export function checkPattern(node, path) {
   }
 }
 
+/**
+ * An 'auto' part of a split along `axis`: it must reach a text node, through over, box and split, and every text node it
+ * reaches must run along the axis, with a constant rotate. A text's size is a fraction of its region across its lines, so
+ * its length is known only along them.
+ */
+function autoPart(axis, child, path) {
+  const texts = [];
+  const walk = (node, at) => {
+    if (!isObject(node)) return;
+    if (node.type === "text") texts.push([node, at]);
+    else if (node.type === "over" && Array.isArray(node.children))
+      node.children.forEach((c, i) => {
+        walk(c, `${at}.children[${i}]`);
+      });
+    else if (node.type === "box") walk(node.child, `${at}.child`);
+    else if (node.type === "split" && Array.isArray(node.parts))
+      node.parts.forEach((p, i) => {
+        if (Array.isArray(p)) walk(p[1], `${at}.parts[${i}][1]`);
+      });
+  };
+  walk(child, `${path}[1]`);
+  if (!texts.length)
+    fail(
+      `${path}[0]`,
+      "an 'auto' part takes the length of its text, and this part holds no text node",
+    );
+  for (const [t, at] of texts) {
+    if (isValue(t.rotate))
+      fail(
+        `${at}.rotate`,
+        "a text node in an 'auto' part needs a constant rotate, so the direction of its lines is known",
+      );
+    const along = !t.rotate ? "x" : "y";
+    if (along !== axis)
+      fail(
+        at,
+        `a text node in an 'auto' part must run along the split's axis ("${axis}"); its lines run along "${along}", and a text's size is a fraction of its region across its lines`,
+      );
+  }
+}
+
 /** a layout node, and everything inside it */
 export function checkLayout(node, path) {
   if (!isObject(node))
@@ -554,24 +595,45 @@ export function checkLayout(node, path) {
       if (!Array.isArray(x) || !x.length)
         fail(`${path}.parts`, "must be a list of [size, layout node] pairs");
       x.forEach((p, i) => {
-        if (!Array.isArray(p) || p.length !== 2)
-          fail(`${path}.parts[${i}]`, "must be a [size, layout node] pair");
-        if (p[0] !== "*") {
+        if (!Array.isArray(p) || (p.length !== 2 && p.length !== 3))
+          fail(
+            `${path}.parts[${i}]`,
+            "must be a [size, layout node] pair, or [size, layout node, { min }]",
+          );
+        const sizeProblem = (leaf) =>
+          `a part's size must be a number of 0 or more, '*' for the rest or 'auto' for its text's length, not ${JSON.stringify(leaf)}`;
+        if (p[0] !== "*" && p[0] !== "auto") {
           checkValue(p[0], `${path}.parts[${i}][0]`);
           for (const leaf of leaves(p[0]))
             if (!isNumber(leaf))
-              fail(
-                `${path}.parts[${i}][0]`,
-                `a part's size must be a number of 0 or more, or '*' for the rest, not ${JSON.stringify(leaf)}`,
-              );
+              fail(`${path}.parts[${i}][0]`, sizeProblem(leaf));
           for (const leaf of givenLeaves(p[0]))
-            if (leaf < 0)
-              fail(
-                `${path}.parts[${i}][0]`,
-                `a part's size must be a number of 0 or more, or '*' for the rest, not ${JSON.stringify(leaf)}`,
-              );
+            if (leaf < 0) fail(`${path}.parts[${i}][0]`, sizeProblem(leaf));
         }
         checkLayout(p[1], `${path}.parts[${i}][1]`);
+        if (p.length === 3) {
+          const at = `${path}.parts[${i}][2]`;
+          if (!isObject(p[2]))
+            fail(at, "a part's third element must be { min }");
+          for (const key of Object.keys(p[2]))
+            if (key !== "min")
+              fail(at, `a part has no option "${key}"; its option is min`);
+          if (p[0] === "auto" && p[2].min !== undefined)
+            fail(
+              `${at}.min`,
+              "an 'auto' part takes its text's length and doesn't give way; min is for parts that do",
+            );
+          if (p[2].min !== undefined) {
+            checkValue(p[2].min, `${at}.min`);
+            for (const leaf of leaves(p[2].min))
+              if (!isNumber(leaf) || leaf < 0)
+                fail(
+                  `${at}.min`,
+                  `a part's min must be a number of 0 or more, not ${JSON.stringify(leaf)}`,
+                );
+          }
+        }
+        if (p[0] === "auto") autoPart(node.axis, p[1], `${path}.parts[${i}]`);
       });
     } else if (k === "slots") {
       if (
@@ -852,6 +914,9 @@ export function counterProblem(roots, library) {
     for (const [i, part] of (node.parts || []).entries()) {
       const q =
         countProblem(part[0], `${path}.parts[${i}][0]`, []) ||
+        (part[2]?.min === undefined
+          ? null
+          : countProblem(part[2].min, `${path}.parts[${i}][2].min`, [])) ||
         layout(part[1], `${path}.parts[${i}][1]`);
       if (q) return q.length === 3 ? report(q, [], null) : q;
     }

@@ -1,12 +1,14 @@
 /**
- * cut the region along x or y; parts are [size, child], size a fraction (or value) of the length, '*' for the rest;
+ * cut the region along x or y; parts are [size, child] or [size, child, { min }], size a fraction (or value) of the length,
+ * '*' for the rest, or 'auto' for the length its text needs along its lines; when 'auto' parts need room, '*' parts give
+ * way first, then parts with a `min` (a fraction or value of the length), each down to its min;
  * `{ rule, ruleColour }` draws a line of that width in px (`true` = 4) on each cut, in `ruleColour` (default `ink`)
  * @param {'x' | 'y'} axis
- * @param {Array<[import('./types.js').Value<number> | '*', import('./types.js').LayoutNode]>} parts
+ * @param {Array<import('./types.js').SplitPart>} parts
  * @param {import('./types.js').SplitOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
-export function split(axis: "x" | "y", parts: Array<[import("./types.js").Value<number> | "*", import("./types.js").LayoutNode]>, opts?: import("./types.js").SplitOptions): import("./types.js").LayoutNode;
+export function split(axis: "x" | "y", parts: Array<import("./types.js").SplitPart>, opts?: import("./types.js").SplitOptions): import("./types.js").LayoutNode;
 /**
  * fill the region with the design's pattern for a pattern slot; `{ strip: false }` turns off the strip rules for long thin regions
  * @param {string} slot

@@ -208,6 +208,7 @@ const DRAW_KEYS = [
   "preserveAspectRatio",
   "minCell",
   "placeholders",
+  "paintText",
 ];
 // the parts of a design options can keep, as the design fields each fixes
 const PARTS = {
@@ -1182,6 +1183,8 @@ export function createGenerator(look) {
     optionsOf(opts, DRAW_KEYS, "draw");
     if (opts.placeholders != null && typeof opts.placeholders !== "boolean")
       throw new Error("draw's options.placeholders must be true or false");
+    if (opts.paintText != null && typeof opts.paintText !== "boolean")
+      throw new Error("draw's options.paintText must be true or false");
     if (item.design == null)
       throw new Error(
         `${who} has no design; draw doesn't compose: give the item a design with compose, or draw { ...item, design }`,
@@ -1236,6 +1239,7 @@ export function createGenerator(look) {
       content: content || {},
       text: text || {},
       placeholders: opts.placeholders === true,
+      paintText: opts.paintText !== false,
       fonts,
       idPrefix: idPrefix(opts.id, name, design, w, h, {
         text,

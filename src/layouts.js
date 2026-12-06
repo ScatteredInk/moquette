@@ -20,10 +20,12 @@ import { attr, own } from "./util.js";
 import { britishValue, textOptionProblem } from "./validate.js";
 
 /**
- * cut the region along x or y; parts are [size, child], size a fraction (or value) of the length, '*' for the rest;
+ * cut the region along x or y; parts are [size, child] or [size, child, { min }], size a fraction (or value) of the length,
+ * '*' for the rest, or 'auto' for the length its text needs along its lines; when 'auto' parts need room, '*' parts give
+ * way first, then parts with a `min` (a fraction or value of the length), each down to its min;
  * `{ rule, ruleColour }` draws a line of that width in px (`true` = 4) on each cut, in `ruleColour` (default `ink`)
  * @param {'x' | 'y'} axis
- * @param {Array<[import('./types.js').Value<number> | '*', import('./types.js').LayoutNode]>} parts
+ * @param {Array<import('./types.js').SplitPart>} parts
  * @param {import('./types.js').SplitOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
@@ -325,7 +327,7 @@ export function renderLayout(layout, w, h, env) {
       case "split": {
         const L = node.axis === "y" ? h : w;
         const sizes = node.parts.map(([size], i) =>
-          size === "*"
+          size === "*" || size === "auto"
             ? null
             : number(
                 resolve(size, ctx, `p${i}`),
@@ -337,6 +339,8 @@ export function renderLayout(layout, w, h, env) {
           rest = (L - sizes.reduce((a, s) => a + (s || 0), 0)) / (stars || 1);
         if (rest < -1e-6)
           throw new Error("split parts add up to more than the whole");
+        if (node.parts.some(([size]) => size === "auto"))
+          giveWay(node, sizes, L, node.axis === "y" ? w : h, ctx, path, keys);
         const ruleW = ruleWidth(v("rule", 0), "split's rule", 4),
           ruleC = ruleW ? colour(v("ruleColour", "ink")) : "";
         let s = "",
@@ -622,8 +626,166 @@ export function renderLayout(layout, w, h, env) {
       }
     }
   }
-  /** set a text node's field in its region: wrapped, fitted, aligned, and drawn as one path of outlines */
-  function setText(node, x, y, w, h, v, keys, region) {
+  /**
+   * A node's need along `axis`, in px, in a region `across` px across it: the length its text needs, combined through over
+   * (the largest), box (divided by its size along the axis) and split (along the axis, each part's need divided by its
+   * share, the largest; across it, the largest part's need). Other nodes, nodes whose `when` is false and parts of size 0
+   * need nothing. Values resolve as the walk that draws resolves them
+   */
+  function needOf(node, axis, across, path, keys) {
+    if (!node || typeof node !== "object") return 0;
+    const ctx = ctxFor(path),
+      v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
+    if (node.when !== undefined && !v("when")) return 0;
+    switch (node.type) {
+      case "text":
+        return textNeed(node, across, v, keys);
+      case "over":
+        return Math.max(
+          0,
+          ...node.children.map((c, i) =>
+            needOf(c, axis, across, `${path}+${i}`, [...keys, "children", i]),
+          ),
+        );
+      case "box": {
+        if (!node.child) return 0;
+        const size = node.size || [1, 1],
+          frac = (i) =>
+            number(resolve(size[i], ctx, i ? "h" : "w"), `box's size[${i}]`);
+        const along = frac(axis === "x" ? 0 : 1),
+          cross = frac(axis === "x" ? 1 : 0);
+        if (along <= 0) return 0;
+        return (
+          needOf(node.child, axis, across * cross, `${path}/b`, [
+            ...keys,
+            "child",
+          ]) / along
+        );
+      }
+      case "split": {
+        const shares = node.parts.map(([size], i) =>
+          size === "*" || size === "auto"
+            ? null
+            : number(
+                resolve(size, ctx, `p${i}`),
+                `split's parts[${i}] size`,
+                0,
+              ),
+        );
+        const open = shares.filter((s) => s === null).length,
+          left = (1 - shares.reduce((a, s) => a + (s || 0), 0)) / (open || 1);
+        let most = 0;
+        node.parts.forEach(([, child], i) => {
+          const share = shares[i] ?? left;
+          if (share <= 0) return;
+          const at = `${path}/${i}`,
+            childKeys = [...keys, "parts", i, 1];
+          most = Math.max(
+            most,
+            node.axis === axis
+              ? needOf(child, axis, across, at, childKeys) / share
+              : needOf(child, axis, across * share, at, childKeys),
+          );
+        });
+        return most;
+      }
+    }
+    return 0;
+  }
+  /**
+   * The lengths of a split's parts when some are 'auto': each 'auto' part asks for its need, and the others give way in
+   * order. '*' parts share what the 'auto' parts leave, each down to its min; then numbered parts with a min shrink by one
+   * factor, each stopping at its min; parts without a min keep their size. 'auto' parts still short of room share it in
+   * proportion to their needs; without '*' parts, they share what is left over equally. Fills `sizes` in place
+   */
+  function giveWay(node, sizes, L, across, ctx, path, keys) {
+    const parts = node.parts;
+    const minOf = (i) => {
+      const m = parts[i][2]?.min;
+      return m === undefined
+        ? null
+        : Math.max(
+            0,
+            number(resolve(m, ctx, `m${i}`), `split's parts[${i}] min`),
+          ) * L;
+    };
+    const autos = [],
+      stars = [],
+      needs = [];
+    parts.forEach(([size, child], i) => {
+      if (size === "auto") {
+        autos.push(i);
+        needs[i] = needOf(child, node.axis, across, `${path}/${i}`, [
+          ...keys,
+          "parts",
+          i,
+          1,
+        ]);
+      } else if (size === "*") stars.push(i);
+    });
+    const N = autos.reduce((a, i) => a + needs[i], 0),
+      free = L - sizes.reduce((a, s) => a + (s || 0), 0);
+    // shrink parts to `target` in all: each part's size is max(its floor, fn(t)) for the one t found; parts whose floor
+    // is above fn(t) are pinned at it
+    const shrink = (list, full, floor, fn, inverse, target) => {
+      const pinned = new Set();
+      let t = 0;
+      for (;;) {
+        const active = list.filter((i) => !pinned.has(i)),
+          held = [...pinned].reduce((a, i) => a + floor(i), 0);
+        t = active.length ? inverse(target - held, active) : 0;
+        const newly = active.filter((i) => floor(i) > fn(i, t));
+        if (!newly.length) break;
+        for (const i of newly) pinned.add(i);
+      }
+      for (const i of list) sizes[i] = Math.max(floor(i), fn(i, t));
+      return list.reduce((a, i) => a + full(i) - sizes[i], 0);
+    };
+    let room = free;
+    if (stars.length) {
+      // '*' parts at an equal level e, from their share of the room down to their min
+      const share = free / stars.length;
+      for (const i of stars) sizes[i] = share;
+      shrink(
+        stars,
+        () => share,
+        (i) => Math.min(share, minOf(i) ?? 0),
+        (_, e) => Math.min(share, Math.max(0, e)),
+        (room, active) => room / active.length,
+        free - N,
+      );
+      room = free - stars.reduce((a, i) => a + sizes[i], 0);
+    }
+    if (room < N) {
+      // numbered parts with a min, each its size × f, f from 1 down
+      const givers = parts
+        .map((_, i) => i)
+        .filter((i) => sizes[i] !== null && minOf(i) !== null);
+      const nominal = givers.map((i) => sizes[i]),
+        full = (i) => nominal[givers.indexOf(i)];
+      room += shrink(
+        givers,
+        full,
+        (i) => Math.min(full(i), minOf(i)),
+        (i, f) => full(i) * Math.min(1, Math.max(0, f)),
+        (room, active) => {
+          const sum = active.reduce((a, i) => a + full(i), 0);
+          return sum > 0 ? room / sum : 0;
+        },
+        nominal.reduce((a, s) => a + s, 0) - (N - room),
+      );
+    }
+    for (const i of autos)
+      sizes[i] =
+        room < N
+          ? (room * needs[i]) / N
+          : needs[i] + (stars.length ? 0 : (room - N) / autos.length);
+  }
+  /**
+   * A text node's options, resolved and checked, and its text: `{ ...options, str, missing, font, fontName }`, `str` null
+   * when there is nothing to set. Setting the text and measuring its need both start here, so they can't drift apart
+   */
+  function textOf(node, v, keys) {
     // every option is resolved and checked, whether or not there is text to set, so a value node that can give a bad value
     // is refused even for an empty field
     const opt = (name, dflt) => {
@@ -632,16 +794,18 @@ export function renderLayout(layout, w, h, env) {
       if (problem) throw new Error(`text "${node.field}": ${problem}`);
       return value;
     };
-    const textCase = opt("case", "none"),
-      turn = opt("rotate", 0),
-      padFraction = opt("pad", 0),
-      lines = opt("lines", 3),
-      leading = opt("leading", 1.15);
-    const tracking = opt("tracking", 0),
-      fit = opt("fit", "shrink"),
-      size = opt("size", 0.5),
-      valign = opt("valign", "top"),
-      align = opt("align", "left");
+    const o = {
+      textCase: opt("case", "none"),
+      turn: opt("rotate", 0),
+      padFraction: opt("pad", 0),
+      lines: opt("lines", 3),
+      leading: opt("leading", 1.15),
+      tracking: opt("tracking", 0),
+      fit: opt("fit", "shrink"),
+      size: opt("size", 0.5),
+      valign: opt("valign", "top"),
+      align: opt("align", "left"),
+    };
     let str = own(env.text, node.field),
       missing = false;
     // with placeholders, a required field that is missing is drawn as its name
@@ -649,14 +813,13 @@ export function renderLayout(layout, w, h, env) {
       str = node.field;
       missing = true;
     }
-    if (region) region.lines = [];
-    if (str == null || str === "") return "";
+    if (str == null || str === "") return { ...o, str: null, missing };
     str = String(str);
     if (str.length > MAX_TEXT)
       throw new Error(
         `text field "${node.field}" is longer than ${MAX_TEXT} characters`,
       );
-    if (textCase === "upper") str = str.toUpperCase();
+    if (o.textCase === "upper") str = str.toUpperCase();
     if (!Object.keys(env.fonts).length)
       throw new Error(
         `${pathText(keys)}: a text node needs a font, and this generator has no fonts; give it fonts, loaded with loadFont`,
@@ -667,12 +830,51 @@ export function renderLayout(layout, w, h, env) {
       throw new Error(
         `"${fontName}" is not one of this generator's fonts${Object.keys(env.fonts).length ? `: ${Object.keys(env.fonts).join(", ")}` : " (it has none)"}`,
       );
+    return { ...o, str, missing, font, fontName };
+  }
+  // the inset and the room for a text's lines in a region W along its lines and H across them, and its full cap height
+  const textRoom = (t, W, H) => {
+    const pad = t.padFraction * Math.min(W, H);
+    return { pad, maxW: W - 2 * pad, maxH: H - 2 * pad };
+  };
+  const fontSize = (t, capPx) => (capPx * t.font.unitsPerEm) / t.font.capHeight;
+  /**
+   * A text node's need: the length along its lines of its text on one line at its `size`, plus `pad` at each end, in a
+   * region `across` long across its lines. The pad is a fraction of the region's shorter side, which may be the length
+   * itself, so the need is the length L at which the line, set as setText sets it in L by `across`, just fits
+   */
+  function textNeed(node, across, v, keys) {
+    const t = textOf(node, v, keys);
+    if (t.str === null) return 0;
+    const line = t.str.split(/\s+/).join(" ");
+    // the line's length per px of cap height (a line's advance is proportional to its font size)
+    const perCap = t.font.layout(line, fontSize(t, 1), {
+      tracking: t.tracking,
+    }).advance;
+    const p = t.padFraction,
+      A = t.size * perCap;
+    // a length of `across` or more: the pad is p × across
+    const full = A * across * (1 - 2 * p) + 2 * p * across;
+    // a shorter one: L = A (across − 2pL) + 2pL
+    const L = full >= across ? full : (A * across) / (1 + 2 * p * (A - 1));
+    // a hair over, so the line isn't wrapped by rounding when set in exactly this length
+    return L * (1 + 1e-9);
+  }
+  /** set a text node's field in its region: wrapped, fitted, aligned, and drawn as one path of outlines */
+  function setText(node, x, y, w, h, v, keys, region) {
+    const t = textOf(node, v, keys);
+    const { turn, lines, leading, tracking, fit, size, valign, align } = t;
+    if (region) {
+      region.lines = [];
+      region.rotate = turn;
+    }
+    if (t.str === null) return "";
+    const { str, font, fontName, missing } = t;
+    if (region) region.font = fontName;
     const [W, H] = turn ? [h, w] : [w, h];
-    const pad = padFraction * Math.min(W, H),
-      maxW = W - 2 * pad,
-      maxH = H - 2 * pad;
+    const { pad, maxW, maxH } = textRoom(t, W, H);
     let cap = size * maxH;
-    const sizeFor = (capPx) => (capPx * font.unitsPerEm) / font.capHeight;
+    const sizeFor = (capPx) => fontSize(t, capPx);
     const wrap = (fs) => {
       const out = [];
       for (const word of str.split(/\s+/)) {
@@ -726,6 +928,7 @@ export function renderLayout(layout, w, h, env) {
     // transform, holding a <use> per glyph at its x in font units
     const k = fs / font.unitsPerEm,
       fill = region ? null : textColour(v);
+    if (region) region.fontSize = round(fs);
     let out = "";
     for (const row of shown) {
       const run = font.glyphRun(row, { tracking }),
@@ -763,7 +966,8 @@ export function renderLayout(layout, w, h, env) {
           return ref ? `<use href="#${ref}" x="${round(gx)}"/>` : "";
         })
         .join("");
-      if (uses)
+      // without paintText, each glyph still takes its id, so the rest of the drawing keeps its ids
+      if (uses && env.paintText !== false)
         out += `<g transform="matrix(${mul(
           frame,
           mul(translate(dx, base), scale(k)),
@@ -800,8 +1004,9 @@ export function renderLayout(layout, w, h, env) {
   };
 
   const body = go(layout, 0, 0, w, h, "L", env.path || ["layouts", env.name]);
+  // without paintText, the glyphs' outlines are left out with the text
   const defs = [...glyphs.values()]
-    .filter(Boolean)
+    .filter((g) => g && env.paintText !== false)
     .map((g) => `<path id="${g.id}" d="${g.d}"/>`)
     .join("");
   return { body: defs ? `<defs>${defs}</defs>${body}` : body, anchors };

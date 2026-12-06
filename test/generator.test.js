@@ -1157,7 +1157,7 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
     });
   assert.throws(
     make(-0.2),
-    /layouts\.l\.parts\[0\]\[0\]: a part's size must be a number of 0 or more, or '\*' for the rest, not -0\.2/,
+    /layouts\.l\.parts\[0\]\[0\]: a part's size must be a number of 0 or more, '\*' for the rest or 'auto' for its text's length, not -0\.2/,
   );
   assert.throws(
     make("half"),

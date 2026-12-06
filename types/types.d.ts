@@ -222,6 +222,15 @@ export type SplitOptions = LayoutOptions & RuleColourOption & {
  * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
  * required. A cutout without `content` shows no image.
  */
+export type SplitPart = [Value<number> | "*" | "auto", LayoutNode] | [Value<number> | "*" | "auto", LayoutNode, {
+    min?: Value<number>;
+}];
+/**
+ * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
+ * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
+ * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
+ * required. A cutout without `content` shows no image.
+ */
 export type FillOptions = LayoutOptions & {
     strip?: boolean;
 };
@@ -599,6 +608,10 @@ export type DrawOptions = {
      * draw a drawing that misses required fields instead of throwing: missing text as the field's name in its node's style, a missing image as its cutout's outline; a missing required param still throws (default false)
      */
     placeholders?: boolean | undefined;
+    /**
+     * `false` leaves the text nodes' glyphs and their `<defs>` out of the drawing; the rest of the SVG, ids included, is the same (default true)
+     */
+    paintText?: boolean | undefined;
 };
 /**
  * The options of `toPng`.
@@ -731,6 +744,18 @@ export type Region = {
      * a text node's lines; `[]` when it sets nothing
      */
     lines?: TextLine[] | undefined;
+    /**
+     * a text node's font, as its name in the look's `fonts`; given when the node sets text
+     */
+    font?: string | undefined;
+    /**
+     * a text node's fitted font size, in px; given when the node sets text
+     */
+    fontSize?: number | undefined;
+    /**
+     * a text node's rotation: which edge of each line's box is its baseline
+     */
+    rotate?: 0 | 90 | 270 | undefined;
     /**
      * a cutout's outline, as SVG path data
      */
