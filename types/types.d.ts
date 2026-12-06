@@ -671,6 +671,10 @@ export type TextColourOptions = {
      */
     colour?: string | undefined;
     /**
+     * `colour`, in American spelling
+     */
+    color?: string | undefined;
+    /**
      * the colour used instead when it contrasts more with `on` (default base)
      */
     light?: string | undefined;
@@ -882,7 +886,7 @@ export type Generator = {
      */
     colours: (design: Design) => Record<string, string>;
     /**
-     * the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
+     * the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or both `colour` and `color` or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
      */
     textColour: (design: Design, options: TextColourOptions) => string;
     /**

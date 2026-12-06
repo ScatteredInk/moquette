@@ -116,9 +116,19 @@ test("textColour's options", () => {
   assert.throws(() => gen.textColour(d, {}), {
     message: "textColour needs options.on: the colour slot the text sits on",
   });
-  assert.throws(() => gen.textColour(d, { on: "base", color: "ink" }), {
+  // the American spelling is accepted, as on a text node
+  for (const o of TEXTS.filter((x) => x.colour))
+    assert.equal(
+      gen.textColour(d, defined({ ...o, colour: undefined, color: o.colour })),
+      gen.textColour(d, defined(o)),
+    );
+  assert.throws(
+    () => gen.textColour(d, { on: "base", colour: "ink", color: "a" }),
+    { message: 'textColour: both "color" and "colour" are given; use one' },
+  );
+  assert.throws(() => gen.textColour(d, { on: "base", colr: "ink" }), {
     message:
-      'textColour has no option "color"; its options are on, colour, light',
+      'textColour has no option "colr"; its options are on, colour, light',
   });
   assert.throws(() => gen.textColour(d, { on: "cobalt" }), {
     message: `textColour: "cobalt" is not a colour slot; the colour slots are ${Object.keys(c).join(", ")}`,
