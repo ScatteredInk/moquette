@@ -66,6 +66,10 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').RefitResult} RefitResult */
 /** @typedef {import('./types.js').DrawOptions} DrawOptions */
 /** @typedef {import('./types.js').DrawResult} DrawResult */
+/** @typedef {import('./types.js').GeometryOptions} GeometryOptions */
+/** @typedef {import('./types.js').Geometry} Geometry */
+/** @typedef {import('./types.js').Region} Region */
+/** @typedef {import('./types.js').TextLine} TextLine */
 /** @typedef {import('./types.js').Problem} Problem */
 /** @typedef {import('./types.js').FieldRead} FieldRead */
 /** @typedef {import('./types.js').AlternativeReads} AlternativeReads */

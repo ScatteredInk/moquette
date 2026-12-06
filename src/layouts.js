@@ -13,6 +13,7 @@ import {
   pathData,
   shapeCommands,
   extent,
+  apply,
 } from "./geometry.js";
 import { contrast, rgb } from "./colour.js";
 import { attr, own } from "./util.js";
@@ -160,11 +161,32 @@ export function slotsOf(
   return out;
 }
 
+// a config path as a list of keys, written for messages: layouts.sleeve.right.parts[0][1]
+const pathText = (keys) =>
+  keys
+    .map((k, i) => (typeof k === "number" ? `[${k}]` : i ? `.${k}` : k))
+    .join("");
+// a box [x, y, w, h], rounded as anchors are
+const roundBox = (b) => b.map(round);
+
 /**
- * Draw a layout. env: `{ name (the layout's, for errors), design, seed (the design's), colours, pattern(slot) → pattern node, paintOpts, params, content, text, placeholders, idPrefix }`
- * Returns `{ body, anchors }`.
+ * Draw a layout. env: `{ name (the layout's, for errors), path (the layout's keys in the look), design, seed (the design's),
+ * colours, pattern(slot) → pattern node, paintOpts, params, content, text, placeholders, idPrefix, regions }`.
+ * With `regions` (a list), nothing is painted and no colour is read: the walk adds each node's region to the list, for
+ * geometry. Returns `{ body, anchors }`.
  */
 export function renderLayout(layout, w, h, env) {
+  const regions = Array.isArray(env.regions) ? env.regions : null;
+  // a node's region: its path in the look, its type, the names it gives (slot, slots, field, content, shape) and its box
+  const addRegion = (node, keys, box) => {
+    const r = { path: keys, type: node.type };
+    for (const k of ["slot", "slots", "field", "content", "shape"])
+      if (node[k] !== undefined)
+        r[k] = Array.isArray(node[k]) ? [...node[k]] : node[k];
+    r.box = roundBox(box);
+    regions.push(r);
+    return r;
+  };
   let n = 0;
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
   const anchors = {},
@@ -177,6 +199,7 @@ export function renderLayout(layout, w, h, env) {
     params: env.params,
   });
   const colour = (slot) => {
+    if (regions) return null;
     const c = own(env.colours, slot);
     if (!c) throw new Error(`"${slot}" is not a colour slot here`);
     return c;
@@ -197,22 +220,28 @@ export function renderLayout(layout, w, h, env) {
   const ruleWidth = (x, what, dflt) =>
     x === true ? dflt : x === false ? 0 : Math.max(0, number(x, what));
   const rect = (x, y, w, h, c) =>
-    `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
+    regions
+      ? ""
+      : `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
   const paintSlot = (slot, x, y, w, h, node = {}) =>
-    paint(
-      node.strip === false ? env.pattern(slot) : fit(env.pattern(slot), w, h),
-      { w, h, m: translate(x, y) },
-      {
-        ...env.paintOpts,
-        colours: env.colours,
-        seed: `${env.seed}/${slot}`,
-        id: id(),
-      },
-    );
+    regions
+      ? ""
+      : paint(
+          node.strip === false
+            ? env.pattern(slot)
+            : fit(env.pattern(slot), w, h),
+          { w, h, m: translate(x, y) },
+          {
+            ...env.paintOpts,
+            colours: env.colours,
+            seed: `${env.seed}/${slot}`,
+            id: id(),
+          },
+        );
 
-  // path keys the randomness; cpath is the node's config path, for messages
-  function go(node, x, y, w, h, path, cpath) {
+  // path keys the randomness; keys is the node's config path (a list of keys), for messages and regions
+  function go(node, x, y, w, h, path, keys) {
     if (!node || !LAYOUT_NODES.includes(node.type))
       throw new Error(
         `"${node?.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(", ")}`,
@@ -224,7 +253,39 @@ export function renderLayout(layout, w, h, env) {
       Math.max(0, number(v(name, dflt), `${node.type}'s ${name}`));
     const frac = (option, list, i, name) =>
       number(resolve(list[i], ctx, name), `${node.type}'s ${option}[${i}]`);
-    if (node.when !== undefined && !v("when")) return "";
+    // the box a box node places its child in, and the size square of a cutout
+    const inner = () => {
+      const at = node.at || [0, 0],
+        size = node.size || [1, 1];
+      return [
+        x + frac("at", at, 0, "x") * w,
+        y + frac("at", at, 1, "y") * h,
+        frac("size", size, 0, "w") * w,
+        frac("size", size, 1, "h") * h,
+      ];
+    };
+    const square = () => {
+      const at = node.at || [0.5, 0.5],
+        d = sizeOf("size", 0.6) * Math.min(w, h);
+      return {
+        d,
+        cx: x + frac("at", at, 0, "x") * w,
+        cy: y + frac("at", at, 1, "y") * h,
+      };
+    };
+    const region = regions ? addRegion(node, keys, [x, y, w, h]) : null;
+    if (node.when !== undefined && !v("when")) {
+      // a node that isn't drawn gives its region with the box it would have had, and nothing inside it
+      if (region) {
+        if (node.type === "box") region.box = roundBox(inner());
+        else if (node.type === "cutout") {
+          const { d, cx, cy } = square();
+          region.box = roundBox([cx - d / 2, cy - d / 2, d, d]);
+        }
+        region.when = false;
+      }
+      return "";
+    }
     if (node.anchor)
       anchors[node.anchor] = {
         x: round(x),
@@ -236,12 +297,8 @@ export function renderLayout(layout, w, h, env) {
       case "anchor":
         return "";
       case "box": {
-        const at = node.at || [0, 0],
-          size = node.size || [1, 1];
-        const bx = x + frac("at", at, 0, "x") * w,
-          by = y + frac("at", at, 1, "y") * h,
-          bw = frac("size", size, 0, "w") * w,
-          bh = frac("size", size, 1, "h") * h;
+        const [bx, by, bw, bh] = inner();
+        if (region) region.box = roundBox([bx, by, bw, bh]);
         if (node.anchor)
           anchors[node.anchor] = {
             x: round(bx),
@@ -250,11 +307,11 @@ export function renderLayout(layout, w, h, env) {
             h: round(bh),
           };
         return node.child
-          ? go(node.child, bx, by, bw, bh, `${path}/b`, `${cpath}.child`)
+          ? go(node.child, bx, by, bw, bh, `${path}/b`, [...keys, "child"])
           : "";
       }
       case "text":
-        return setText(node, x, y, w, h, v, cpath);
+        return setText(node, x, y, w, h, v, keys, region);
       case "solid":
         return rect(x, y, w, h, colour(v("colour")));
       case "fill":
@@ -262,7 +319,7 @@ export function renderLayout(layout, w, h, env) {
       case "over":
         return node.children
           .map((k, i) =>
-            go(k, x, y, w, h, `${path}+${i}`, `${cpath}.children[${i}]`),
+            go(k, x, y, w, h, `${path}+${i}`, [...keys, "children", i]),
           )
           .join("");
       case "split": {
@@ -289,24 +346,18 @@ export function renderLayout(layout, w, h, env) {
           const len = sizes[i] ?? rest;
           s +=
             node.axis === "y"
-              ? go(
-                  child,
-                  x,
-                  y + p,
-                  w,
-                  len,
-                  `${path}/${i}`,
-                  `${cpath}.parts[${i}][1]`,
-                )
-              : go(
-                  child,
-                  x + p,
-                  y,
-                  len,
-                  h,
-                  `${path}/${i}`,
-                  `${cpath}.parts[${i}][1]`,
-                );
+              ? go(child, x, y + p, w, len, `${path}/${i}`, [
+                  ...keys,
+                  "parts",
+                  i,
+                  1,
+                ])
+              : go(child, x + p, y, len, h, `${path}/${i}`, [
+                  ...keys,
+                  "parts",
+                  i,
+                  1,
+                ]);
           p += len;
           if (i < node.parts.length - 1) cuts.push(p);
         });
@@ -340,10 +391,7 @@ export function renderLayout(layout, w, h, env) {
           throw new Error(
             `the design has no window shape for "${node.windowSlot || "window"}"`,
           );
-        const at = node.at || [0.5, 0.5],
-          d = sizeOf("size", 0.6) * Math.min(w, h);
-        const cx = x + frac("at", at, 0, "x") * w,
-          cy = y + frac("at", at, 1, "y") * h;
+        const { d, cx, cy } = square();
         const cmds = shapeCommands(kind, env.paintOpts.shapes);
         const outline = pathData(cmds, mul(translate(cx, cy), scale(d)));
         // the box a pattern or image fills: 1.2 × size around the centre, grown to cover a shape that reaches beyond it
@@ -361,6 +409,20 @@ export function renderLayout(layout, w, h, env) {
             w: round(d),
             h: round(d),
           };
+        if (region) {
+          // its size square, its outline, and its child's region: the box the child's pattern (or the image) is painted
+          // in, clipped by the outline. A required image that is missing is marked
+          region.box = roundBox([cx - d / 2, cy - d / 2, d, d]);
+          region.outline = outline;
+          if (
+            node.content !== undefined &&
+            !node.child &&
+            !own(env.content, node.content)
+          )
+            region.missing = true;
+          if (node.child) addRegion(node.child, [...keys, "child"], box);
+          return "";
+        }
         // the image the cutout names with `content`, else its child's pattern, else a coloured shape; with placeholders, an
         // image that is required (the cutout has no child) and missing is drawn as the cutout's outline
         const slot = node.child?.slot,
@@ -462,12 +524,19 @@ export function renderLayout(layout, w, h, env) {
       }
       case "border": {
         const t = sizeOf("thickness", 14),
-          pattern = fit(env.pattern(node.slot), 1000, t),
           join = britishValue(
             "border",
             "join",
             v("join", node.corner !== undefined ? "corner" : "mitre"),
           );
+        if (regions) {
+          if (!["mitre", "butt", "corner"].includes(join))
+            throw new Error(
+              `"${join}" is not a border join; use mitre, butt or corner`,
+            );
+          return "";
+        }
+        const pattern = fit(env.pattern(node.slot), 1000, t);
         // Each strip is drawn in its own coordinates: x along the strip from the corner it leaves (clockwise from the top-right),
         // y = 0 at the outer edge, so a larger border shows more of the same pattern. How the strips meet:
         //   mitre  — full-length strips cut at 45° where they meet, like a picture frame (the default)
@@ -554,7 +623,7 @@ export function renderLayout(layout, w, h, env) {
     }
   }
   /** set a text node's field in its region: wrapped, fitted, aligned, and drawn as one path of outlines */
-  function setText(node, x, y, w, h, v, cpath) {
+  function setText(node, x, y, w, h, v, keys, region) {
     // every option is resolved and checked, whether or not there is text to set, so a value node that can give a bad value
     // is refused even for an empty field
     const opt = (name, dflt) => {
@@ -573,10 +642,14 @@ export function renderLayout(layout, w, h, env) {
       size = opt("size", 0.5),
       valign = opt("valign", "top"),
       align = opt("align", "left");
-    let str = own(env.text, node.field);
+    let str = own(env.text, node.field),
+      missing = false;
     // with placeholders, a required field that is missing is drawn as its name
-    if ((str == null || str === "") && env.placeholders && !node.optional)
+    if ((str == null || str === "") && env.placeholders && !node.optional) {
       str = node.field;
+      missing = true;
+    }
+    if (region) region.lines = [];
     if (str == null || str === "") return "";
     str = String(str);
     if (str.length > MAX_TEXT)
@@ -586,7 +659,7 @@ export function renderLayout(layout, w, h, env) {
     if (textCase === "upper") str = str.toUpperCase();
     if (!Object.keys(env.fonts).length)
       throw new Error(
-        `${cpath}: a text node needs a font, and this generator has no fonts; give it fonts, loaded with loadFont`,
+        `${pathText(keys)}: a text node needs a font, and this generator has no fonts; give it fonts, loaded with loadFont`,
       );
     const fontName = v("font") ?? Object.keys(env.fonts)[0];
     const font = own(env.fonts, fontName);
@@ -652,7 +725,7 @@ export function renderLayout(layout, w, h, env) {
     // each glyph's outline is written once per drawing, in font units, in <defs>; each line is a group placed and scaled by one
     // transform, holding a <use> per glyph at its x in font units
     const k = fs / font.unitsPerEm,
-      fill = textColour(v);
+      fill = region ? null : textColour(v);
     let out = "";
     for (const row of shown) {
       const run = font.glyphRun(row, { tracking }),
@@ -664,6 +737,26 @@ export function renderLayout(layout, w, h, env) {
           : align === "right"
             ? maxW - advance
             : 0);
+      if (region) {
+        // the line's box from cap height to baseline, through the node's rotation
+        const corners = [
+          [dx, base - set.cap],
+          [dx + advance, base],
+        ].map(([px, py]) => apply(frame, px, py));
+        const xs = corners.map((c) => c[0]),
+          ys = corners.map((c) => c[1]);
+        region.lines.push({
+          text: row,
+          box: roundBox([
+            Math.min(...xs),
+            Math.min(...ys),
+            Math.max(...xs) - Math.min(...xs),
+            Math.max(...ys) - Math.min(...ys),
+          ]),
+        });
+        base += lineH;
+        continue;
+      }
       const uses = run.glyphs
         .map(({ id: g, x: gx }) => {
           const ref = glyphRef(fontName, font, g);
@@ -679,6 +772,7 @@ export function renderLayout(layout, w, h, env) {
           .join(" ")})" fill="${fill}">${uses}</g>`;
       base += lineH;
     }
+    if (region && missing) region.missing = true;
     return out;
   }
   /** the id of a glyph's outline in this drawing's <defs>, adding it the first time; null for a glyph with no outline */
@@ -706,7 +800,7 @@ export function renderLayout(layout, w, h, env) {
       : dark;
   }
 
-  const body = go(layout, 0, 0, w, h, "L", env.path || `layouts.${env.name}`);
+  const body = go(layout, 0, 0, w, h, "L", env.path || ["layouts", env.name]);
   const defs = [...glyphs.values()]
     .filter(Boolean)
     .map((g) => `<path id="${g.id}" d="${g.d}"/>`)

@@ -28,6 +28,10 @@ import {
 const SEEDS = new WeakMap();
 // each generator's look sizes, for changes to resolve another generator's default size
 const SIZES = new WeakMap();
+// the generators whose look has a palette, for changes to know whether another generator can draw
+const COLOURED = new WeakSet();
+// the error of a call that needs colours, in a look without a palette
+const NO_PALETTE = "the look has no palette";
 
 /**
  * Internal, not part of the package's API: designs for `{ seed, pinned }` items (or bare seeds), each composed after the
@@ -190,6 +194,8 @@ const isObject = (x) =>
 const isId = (x) => typeof x === "string" && x !== "";
 // the options of a generator's options
 const OPTIONS_KEYS = ["count", "roll", "keep", "current", "at"];
+// the options of a generator's geometry
+const GEOMETRY_KEYS = ["size", "text", "content", "params"];
 // the options of a generator's draw
 const DRAW_KEYS = [
   "size",
@@ -215,17 +221,19 @@ const isSize = (s) =>
   Array.isArray(s) &&
   s.length === 2 &&
   s.every((n) => typeof n === "number" && n > 0 && Number.isFinite(n));
-// one of draw's text, content or params: the options' fields laid over the item's, for one drawing; a field given as
-// null in the options is left out. With `strings`, every value the options give must be a string or null
-const over = (mine, given, what, strings) => {
+// one of draw's (or geometry's) text, content or params: the options' fields laid over the item's, for one drawing; a
+// field given as null in the options is left out. With `strings`, every value the options give must be a string or null
+const over = (mine, given, what, strings, call = "draw") => {
   if (given == null) return mine ?? undefined;
   if (!isObject(given))
-    throw new Error(`draw's options.${what} must be an object of name: value`);
+    throw new Error(
+      `${call}'s options.${what} must be an object of name: value`,
+    );
   if (strings)
     for (const [k, v] of Object.entries(given))
       if (v !== null && typeof v !== "string")
         throw new Error(
-          `draw's options.${what}.${k} must be a string, or null to leave it out`,
+          `${call}'s options.${what}.${k} must be a string, or null to leave it out`,
         );
   return Object.fromEntries([
     ...Object.entries(mine || {}).filter(([k]) => !Object.hasOwn(given, k)),
@@ -261,6 +269,8 @@ const checkName = (name, what) => {
 
 /**
  * Creates a generator from a look: a palette, fonts, the motifs, window shapes, patterns and layouts to use, and the size of each layout.
+ * Without a palette, only what geometry needs is checked (layouts, fonts, shapes and sizes); colour slots, `patterns` and
+ * `slots` are kept but neither checked nor read, designs hold only layout choices, and the calls that need colours throw.
  * @param {import('./types.js').GeneratorConfig} look
  * @returns {import('./types.js').Generator}
  * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout
@@ -297,12 +307,21 @@ export function createGenerator(look) {
   const lookSizes = Object.fromEntries(
     Object.entries(look.sizes || {}).map(([name, [w, h]]) => [name, [w, h]]),
   );
-  look = {
-    ...look,
-    palette: britishPalette(look.palette),
-    layouts: britishSpelling(look.layouts),
-    patterns: britishSpelling(look.patterns),
-  };
+  // without a palette, the look's colours, patterns and slots are neither checked nor read
+  const coloured = look.palette != null;
+  look = coloured
+    ? {
+        ...look,
+        palette: britishPalette(look.palette),
+        layouts: britishSpelling(look.layouts),
+        patterns: britishSpelling(look.patterns),
+      }
+    : {
+        ...look,
+        layouts: britishSpelling(look.layouts),
+        patterns: undefined,
+        slots: undefined,
+      };
   for (const name of Object.keys(look.userShapes || {})) {
     if (
       Object.hasOwn(SHAPES, name) ||
@@ -346,8 +365,8 @@ export function createGenerator(look) {
   }
   checkConfig(look.layouts, ownPatterns);
   const { palette, layouts, accents = 3, rules, spread = true } = look;
-  const scheme = colourScheme(palette, accents, rules);
-  const colourSlots = scheme.slotNames;
+  const scheme = coloured ? colourScheme(palette, accents, rules) : null;
+  const colourSlots = coloured ? scheme.slotNames : null;
 
   const userShapes = Object.fromEntries(
     Object.entries(look.userShapes || {}).map(([k, v]) => [
@@ -395,10 +414,11 @@ export function createGenerator(look) {
     }
   };
   const problemOf = (names, seen) => {
-    for (const [c, path] of names.colours) {
-      const p = colourProblem(c, path);
-      if (p) return p;
-    }
+    if (coloured)
+      for (const [c, path] of names.colours) {
+        const p = colourProblem(c, path);
+        if (p) return p;
+      }
     for (const [kind, path] of names.shapes) {
       const p = shapeProblem(kind, path);
       if (p) return p;
@@ -409,12 +429,17 @@ export function createGenerator(look) {
           path,
           `${JSON.stringify(f)} is not one of this generator's fonts${Object.keys(fonts).length ? `: ${Object.keys(fonts).join(", ")}` : " (it has none)"}`,
         ];
-    for (const [r, path] of names.refs) {
-      if (typeof r !== "string" || !Object.hasOwn(library, r))
-        return [path, `${JSON.stringify(r)} is not a pattern to draw with ref`];
-      const p = patternProblem(r, seen);
-      if (p) return p;
-    }
+    // without a palette nothing is painted, so the patterns a layout draws with ref aren't checked
+    if (coloured)
+      for (const [r, path] of names.refs) {
+        if (typeof r !== "string" || !Object.hasOwn(library, r))
+          return [
+            path,
+            `${JSON.stringify(r)} is not a pattern to draw with ref`,
+          ];
+        const p = patternProblem(r, seen);
+        if (p) return p;
+      }
     return null;
   };
   // the first problem in a pattern, or in a pattern it draws with ref
@@ -426,8 +451,10 @@ export function createGenerator(look) {
 
   // by default every built-in pattern this generator can draw: open ones only when there are motifs to fill them, and only
   // those whose colour slots it has (with fewer than 3 accents, some built-in patterns use slots it lacks)
-  const patterns =
-    given === undefined
+  // without a palette, none: nothing is painted
+  const patterns = !coloured
+    ? []
+    : given === undefined
       ? Object.keys(PATTERNS).filter(
           (p) => (motifs.length || !isOpen(p, PATTERNS)) && !patternProblem(p),
         )
@@ -502,7 +529,7 @@ export function createGenerator(look) {
   }
   // every pattern slot the layouts use must have patterns to choose from
   const slotList = [...slots.patterns].sort().join(", ");
-  if (slots.patterns.size && !choices.length) {
+  if (coloured && slots.patterns.size && !choices.length) {
     if (given !== undefined)
       throw new Error(
         `the layouts have pattern slots (${slotList}), but patterns gives none to choose${helpers.size ? " (each has choice: false)" : ""}; give the generator patterns`,
@@ -518,13 +545,16 @@ export function createGenerator(look) {
   // What each layout reads from an item, in any alternative and any pattern its slots can choose: `reads[layout]` as data,
   // and the reads of each layout as a whole, for drafts and for fields no layout reads
   const slotPatterns = (slot) =>
-    [
-      ...new Set(
-        (own(slotChoices, slot) || choices).map((p) => p.split("(")[0]),
-      ),
-    ].map((p) => library[p]);
+    !coloured
+      ? []
+      : [
+          ...new Set(
+            (own(slotChoices, slot) || choices).map((p) => p.split("(")[0]),
+          ),
+        ].map((p) => library[p]);
   const reads = {},
-    layoutReads = {};
+    layoutReads = {},
+    altReads = {};
   const anyRead = { text: new Set(), content: new Set(), params: new Set() };
   for (const [name, l] of Object.entries(layouts)) {
     const size = own(lookSizes, name);
@@ -542,6 +572,7 @@ export function createGenerator(look) {
           allReads(a, slotPatterns, library),
         ]),
       );
+      altReads[name] = each;
       layoutReads[name] = unionReads(Object.values(each));
       reads[name] = {
         size: size ? [...size] : null,
@@ -614,24 +645,28 @@ export function createGenerator(look) {
       // a layout with alternatives to the look leaves every other choice of every design as it was
       const R = (key) => rng(hash(`${seed}\u0000${key}`)),
         prev = out[n - 1];
-      const { base, accents: acc } = scheme.choose(
-        R("base"),
-        R("accents"),
-        n,
-        used,
-        prev,
-        pinned,
-      );
-      used.add(base);
+      // without a palette, a design holds only layout choices: each comes from its own stream, as it does with one
+      let base, acc;
       const pats = {};
-      for (const slot of [...slots.patterns].sort())
-        pats[slot] = pickFrom(
-          R(`pattern:${slot}`),
-          own(slotChoices, slot) || choices,
-          prev?.patterns[slot],
-          seen(`p:${slot}`),
-        );
-      Object.assign(pats, pinned.patterns);
+      if (coloured) {
+        ({ base, accents: acc } = scheme.choose(
+          R("base"),
+          R("accents"),
+          n,
+          used,
+          prev,
+          pinned,
+        ));
+        used.add(base);
+        for (const slot of [...slots.patterns].sort())
+          pats[slot] = pickFrom(
+            R(`pattern:${slot}`),
+            own(slotChoices, slot) || choices,
+            prev?.patterns[slot],
+            seen(`p:${slot}`),
+          );
+        Object.assign(pats, pinned.patterns);
+      }
       const shp = {};
       for (const slot of [...slots.windows].sort())
         shp[slot] = pickFrom(
@@ -656,12 +691,13 @@ export function createGenerator(look) {
       // the stream keeps 0.1's name, so each design gets the seed 0.1 gave it
       const designSeed = pinned.seed ?? Math.floor(R("variant")() * 1e6);
       // windows and layouts are written only when the generator has window slots or layout alternatives
-      const design = { base, accents: acc, patterns: pats };
+      const design = coloured ? { base, accents: acc, patterns: pats } : {};
       if (Object.keys(shp).length) design.windows = shp;
       design.seed = designSeed;
       if (Object.keys(lay).length) design.layouts = lay;
       // the contrast is stored, so a colour added to the palette later doesn't change it
-      design.contrast = pinned.contrast ?? scheme.contrastOf(design);
+      if (coloured)
+        design.contrast = pinned.contrast ?? scheme.contrastOf(design);
       check(design);
       for (const [slot, p] of Object.entries(pats))
         tally(counts, `p:${slot}`, p);
@@ -674,13 +710,21 @@ export function createGenerator(look) {
     return out;
   }
 
+  // A design holds only layout choices (windows, layouts, seed) in a look without a palette, and, in a look with one, when
+  // it has no base: there it is a draft with those choices pinned
+  const choicesOnly = (design) => coloured && design.base == null;
+
   // A design with a choice for every pattern slot and window slot of this generator. A slot the design lacks (one the look
   // gained after the design was made) is filled from the design's seed alone, so the choice doesn't depend on the items
-  // around it. A design that lacks none is returned as it is. Expects a design that passes check
+  // around it. A design that lacks none is returned as it is. A design of layout choices only is given window slots only.
+  // Expects a design that passes check
   const filled = (design) => {
     const lacks = (field, set) =>
       [...set].sort().filter((slot) => own(design[field], slot) === undefined);
-    const lackP = lacks("patterns", slots.patterns),
+    const lackP =
+        coloured && !choicesOnly(design)
+          ? lacks("patterns", slots.patterns)
+          : [],
       lackW = lacks("windows", slots.windows);
     if (!lackP.length && !lackW.length) return design;
     const R = (key) => rng(hash(`~fill~${seedOf(design)}\u0000${key}`));
@@ -704,14 +748,35 @@ export function createGenerator(look) {
   // A stored design as the fields that fix it while the items after it are composed: its patterns and windows for this
   // generator's slots, and each layout's alternative as drawn (the first, when the design names none), so that the items
   // after it are composed as if it had been composed in its place
+  // A design of layout choices only in a look with a palette pins only the choices it holds, for this generator's window
+  // slots and layouts; the others are composed, as for a draft. Without a palette, only layout choices are pinned
   const pinsOf = (stored) => {
+    if (choicesOnly(stored)) {
+      const pins = { seed: seedOf(stored) };
+      const windows = Object.fromEntries(
+        [...slots.windows]
+          .filter((slot) => own(stored.windows, slot) !== undefined)
+          .map((slot) => [slot, stored.windows[slot]]),
+      );
+      if (Object.keys(windows).length) pins.windows = windows;
+      const lay = {};
+      for (const [name, alts] of Object.entries(alternatives)) {
+        const alt = own(stored.layouts, name);
+        if (alts && alt !== undefined && alts.includes(alt)) lay[name] = alt;
+      }
+      if (Object.keys(lay).length) pins.layouts = lay;
+      return pins;
+    }
     const design = filled(stored);
     const pins = {};
-    for (const k of PINNABLE) if (design[k] !== undefined) pins[k] = design[k];
+    if (coloured)
+      for (const k of PINNABLE)
+        if (design[k] !== undefined) pins[k] = design[k];
     pins.seed = seedOf(design);
-    pins.patterns = Object.fromEntries(
-      [...slots.patterns].map((slot) => [slot, design.patterns[slot]]),
-    );
+    if (coloured)
+      pins.patterns = Object.fromEntries(
+        [...slots.patterns].map((slot) => [slot, design.patterns[slot]]),
+      );
     if (slots.windows.size)
       pins.windows = Object.fromEntries(
         [...slots.windows].map((slot) => [slot, design.windows[slot]]),
@@ -730,14 +795,16 @@ export function createGenerator(look) {
 
   /**
    * Gives every item of a collection that has no design one, composed after the items before it. An item that has a design
-   * is returned unchanged, and is context for the items after it. Every stored design is checked against this generator,
-   * wherever it is in the collection. Reads each item's `id` and `design` only; a design given as `null` counts as absent.
+   * is returned unchanged, and is context for the items after it. In a look with a palette, a design without `base` holds
+   * only layout choices: its item is composed as a draft, with those choices pinned. Every stored design is checked against
+   * this generator, wherever it is in the collection. Reads each item's `id` and `design` only; a design given as `null`
+   * counts as absent.
    * @param {import('./types.js').Collection} collection  items in the series' order
    * @param {import('./types.js').ComposeOptions} [options]
    * @returns {import('./types.js').ComposeResult}
    * @throws {Error} if the collection isn't one (a list of objects with no unknown keys and unique ids; the values of fields
    *   compose doesn't read aren't checked), if any stored design doesn't fit this generator, or with `strict` if an item has
-   *   no design; the message names the items
+   *   no design or one of layout choices only; the message names the items
    */
   function compose(collection, options = {}) {
     checkItems(collection);
@@ -748,15 +815,18 @@ export function createGenerator(look) {
         throw new Error(`compose has no option "${k}"; its option is strict`);
     if (options.strict !== undefined && typeof options.strict !== "boolean")
       throw new Error("compose's strict must be true or false");
-    const draft = (item) => item.design == null;
+    // an item without a design, or with layout choices only in a look with a palette, is given one
+    const draft = (item) =>
+      item.design == null ||
+      (isObject(item.design) && choicesOnly(item.design));
     const added = collection.filter(draft).map((item) => item.id);
     if (options.strict && added.length)
       throw new Error(
-        `compose (strict): ${added.length === 1 ? "an item has" : `${added.length} items have`} no design: ${added.map((id) => JSON.stringify(id)).join(", ")}`,
+        `compose (strict): ${added.length === 1 ? "an item has" : `${added.length} items have`} no design${coloured && collection.some((item) => item.design != null && draft(item)) ? " or only layout choices" : ""}: ${added.map((id) => JSON.stringify(id)).join(", ")}`,
       );
     // every stored design is checked, so a collection passes or fails whatever the order of its items
     collection.forEach((item, n) => {
-      if (draft(item)) return;
+      if (item.design == null) return;
       try {
         check(item.design);
       } catch (e) {
@@ -770,7 +840,7 @@ export function createGenerator(look) {
     const seeds = collection
       .slice(0, end)
       .map((item) =>
-        draft(item)
+        item.design == null
           ? { seed: item.id }
           : { seed: item.id, pinned: pinsOf(item.design) },
       );
@@ -811,16 +881,18 @@ export function createGenerator(look) {
    * Up to `count` distinct designs for one item, each composed in the item's place: after the items before it (designs
    * compose would give the drafts among them), with this generator. The same arguments give the same designs; another
    * `roll` gives others. Nothing is stored. The parts listed in `keep` are the same in every design, taken from `current`,
-   * else from the item's stored design. Fewer than `count` are returned when no more distinct designs are found.
+   * else from the item's stored design. Fewer than `count` are returned when no more distinct designs are found. An item
+   * whose design (or `current`) holds only layout choices is a draft with those choices pinned: every design keeps them.
    * @param {import('./types.js').Collection} collection  items in the series' order
    * @param {string} id  the item's id; an id not in the collection is a new item, placed at the end or at `at`
    * @param {import('./types.js').OptionsOptions} [opts]
    * @returns {import('./types.js').Design[]}
    * @throws {Error} if the collection isn't one or a stored design doesn't fit this generator (as compose), if `current`
    *   doesn't fit it, if a part to keep has no design to come from, or if `at` is given for an item in the collection or
-   *   isn't a place from 0 to the collection's length; the message names the item
+   *   isn't a place from 0 to the collection's length; the message names the item; in a look without a palette
    */
   function options(collection, id, opts = {}) {
+    if (!coloured) throw new Error(NO_PALETTE);
     checkItems(collection);
     const {
       count = 6,
@@ -864,7 +936,15 @@ export function createGenerator(look) {
       from = current;
     }
     const kept = {};
-    if (parts.length) {
+    if (from != null && choicesOnly(from)) {
+      // a design of layout choices only pins those it holds; it has no colours or patterns to keep
+      Object.assign(kept, pinsOf(from));
+      for (const p of parts)
+        if (p === "colours" || p === "patterns")
+          throw new Error(
+            `options: the design of ${name} holds only layout choices, so it has no ${p} to keep`,
+          );
+    } else if (parts.length) {
       if (from == null)
         throw new Error(
           `options: ${name} has no stored design to keep ${parts.join(", ")} from; give the design as current`,
@@ -923,13 +1003,19 @@ export function createGenerator(look) {
   /**
    * Refuse a design that names anything outside this generator. An alternative recorded for a layout the generator no longer
    * has, or that no longer has alternatives, is ignored. A design may lack a pattern slot or window slot the generator has
-   * (one the look gained after the design was made): draw fills it from the design's seed.
+   * (one the look gained after the design was made): draw fills it from the design's seed. Only the layout choices
+   * (windows, layouts and seed) are checked in a design without `base`, and in any design in a look without a palette.
    * @param {import('./types.js').Design} design
    * @returns {import('./types.js').Design}
    */
   function check(design) {
     if (!isObject(design))
       throw new Error("a design must be an object, as compose returns");
+    if (coloured && !choicesOnly(design)) checkColours(design);
+    return checkChoices(design);
+  }
+  // a design's colours and patterns
+  function checkColours(design) {
     scheme.hex(design.base);
     if (!Array.isArray(design.accents) || design.accents.length !== accents)
       throw new Error(`a design needs exactly ${accents} accents`);
@@ -964,6 +1050,9 @@ export function createGenerator(look) {
           `"${name}" isn't one of the patterns allowed for "${slot}"`,
         );
     }
+  }
+  // a design's layout choices: windows, layouts and seed
+  function checkChoices(design) {
     if (design.windows !== undefined && !isObject(design.windows))
       throw new Error(
         "a design's windows must be an object: { window slot: shape name }",
@@ -995,18 +1084,31 @@ export function createGenerator(look) {
       : Object.keys(l)[0];
   };
   // The required fields a layout reads that `fields` ({ text, content, params }) don't give, as problems. With a design
-  // (filled), what it reaches: its alternative, the nodes whose `when` is true, the patterns it chose; without, a draft, the
-  // layout's reads as a whole
-  const missingIn = (id, name, design, fields) => {
+  // (filled), what it reaches: its alternative, the nodes whose `when` is true, the patterns it chose (none with
+  // `noPatterns`, for geometry, and none in a look without a palette); without, a draft, the layout's reads as a whole. A
+  // design of layout choices only in a look with a palette is a draft with its alternative pinned: that alternative's reads
+  const missingIn = (id, name, design, fields, noPatterns = false) => {
     let alt = null,
       found;
-    if (design) {
+    if (design && choicesOnly(design) && !noPatterns) {
+      const chosen = own(design.layouts, name);
+      if (
+        own(altReads, name) &&
+        chosen !== undefined &&
+        own(altReads[name], chosen)
+      ) {
+        alt = chosen;
+        found = altReads[name][chosen];
+      } else found = layoutReads[name];
+    } else if (design) {
       alt = alternativeOf(name, design);
       found = designReads(alt === null ? layouts[name] : layouts[name][alt], {
         seed: seedOf(design),
         params: fields.params || {},
         pattern: (slot) =>
-          patternNamed(own(design.patterns, slot), library, motifs),
+          coloured && !noPatterns
+            ? patternNamed(own(design.patterns, slot), library, motifs)
+            : null,
         library,
       });
     } else found = layoutReads[name];
@@ -1053,9 +1155,10 @@ export function createGenerator(look) {
    * @returns {import('./types.js').DrawResult}
    * @throws {Error} if `options` has a key draw doesn't have, the message naming it; if a required field is missing (with
    *   `placeholders`, a required param), the message naming the item, the layout and every field, and `error.problems`
-   *   listing them
+   *   listing them; if the item's design holds only layout choices; in a look without a palette
    */
   function draw(item, name, opts = {}) {
+    if (!coloured) throw new Error(NO_PALETTE);
     if (
       isObject(item) &&
       !Object.hasOwn(item, "id") &&
@@ -1089,6 +1192,10 @@ export function createGenerator(look) {
         `${who}: its design doesn't fit this generator: ${e.message}`,
       );
     }
+    if (choicesOnly(item.design))
+      throw new Error(
+        `${who}: its design holds only layout choices; draw doesn't compose: give the item a design with compose`,
+      );
     // a slot the design lacks is filled from its seed; the drawing, and its ids, are those of the filled design
     const design = filled(item.design);
     const text = over(item.text, opts.text, "text", true),
@@ -1120,7 +1227,7 @@ export function createGenerator(look) {
       throw missingError(who, missing);
     const { body, anchors } = renderLayout(layout, w, h, {
       name,
-      path: alt === null ? `layouts.${name}` : `layouts.${name}.${alt}`,
+      path: alt === null ? ["layouts", name] : ["layouts", name, alt],
       design,
       seed: seedOf(design),
       colours: scheme.slots(design),
@@ -1165,10 +1272,101 @@ export function createGenerator(look) {
   }
 
   /**
+   * What a layout places for an item, as data, without drawing: each region with its box, the lines of each text node and
+   * the outline of each cutout, the anchors and the alternative drawn. It comes from the same walk of the layout as `draw`
+   * with `placeholders: true`, and equals it for the same item, layout, size and options. Reads only the design's layout
+   * choices (windows, layouts and seed), and needs no palette.
+   * @param {import('./types.js').Item} item
+   * @param {string} name
+   * @param {import('./types.js').GeometryOptions} [opts]
+   * @returns {import('./types.js').Geometry}
+   * @throws {Error} if the item has no design, or its design doesn't fit this generator; if `options` has a key geometry
+   *   doesn't have, the message naming it; if the item has no size for the layout; if a required param is missing, the
+   *   message naming the item, the layout and every missing field, and `error.problems` listing them
+   */
+  function geometry(item, name, opts = {}) {
+    checkItem(item, undefined, true);
+    const who = itemName(item);
+    if (opts === null || typeof opts !== "object" || Array.isArray(opts))
+      throw new Error(
+        "geometry's options must be an object, e.g. { size: [600, 600] }",
+      );
+    optionsOf(opts, GEOMETRY_KEYS, "geometry");
+    if (item.design == null)
+      throw new Error(
+        `${who} has no design; geometry doesn't compose: give the item a design with compose, or give { ...item, design }`,
+      );
+    try {
+      check(item.design);
+    } catch (e) {
+      throw new Error(
+        `${who}: its design doesn't fit this generator: ${e.message}`,
+      );
+    }
+    // a window slot the design lacks is filled from its seed, as draw fills it
+    const design = filled({ ...item.design, base: undefined });
+    const text = over(item.text, opts.text, "text", true, "geometry"),
+      content = over(item.content, opts.content, "content", true, "geometry"),
+      params = over(item.params, opts.params, "params", false, "geometry");
+    const l = own(layouts, name);
+    if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
+    let size;
+    if (opts.size != null) {
+      if (!isSize(opts.size))
+        throw new Error(
+          "geometry's options.size must be [width, height], numbers above 0",
+        );
+      size = opts.size;
+    } else size = own(item.sizes, name) ?? own(lookSizes, name);
+    if (!size)
+      throw new Error(
+        `${who} has no size for layout "${name}": give options.size, the item's sizes["${name}"], or the look's sizes["${name}"]`,
+      );
+    const [w, h] = size;
+    const alt = alternativeOf(name, design);
+    const layout = alt === null ? l : l[alt];
+    // what the design reaches, without patterns; missing text and images are placeholders, a missing required param throws
+    const missing = missingIn(
+      item.id,
+      name,
+      design,
+      { text, content, params },
+      true,
+    );
+    if (missing.some((p) => p.kind === "params"))
+      throw missingError(who, missing);
+    const regions = [];
+    const { anchors } = renderLayout(layout, w, h, {
+      name,
+      path: alt === null ? ["layouts", name] : ["layouts", name, alt],
+      design,
+      seed: seedOf(design),
+      colours: null,
+      params: params || {},
+      content: content || {},
+      text: text || {},
+      placeholders: true,
+      fonts,
+      idPrefix: "geometry",
+      pattern: () => null,
+      paintOpts: { shapes: allShapes, params: params || {} },
+      regions,
+    });
+    return {
+      size: [w, h],
+      alternative: alt,
+      anchors,
+      problems: missing,
+      regions,
+    };
+  }
+
+  /**
    * An item's problems against this look: for each layout, the required fields it reaches that the item doesn't give
    * (`missing`), and the fields of its text, content and params no layout reads (`unread`). An item with a design reaches
-   * what its design draws; a draft, everything each layout reads. Sees the item alone: a field always given through draw's
-   * options is reported missing. `data` is never read.
+   * what its design draws; a draft, everything each layout reads. A design of layout choices only, in a look with a palette,
+   * is a draft with those choices pinned: it reaches everything the alternative it names reads. Sees the item alone: a field
+   * always given through draw's options is reported missing. `data` is never read.
    * @param {import('./types.js').Item} item
    * @returns {import('./types.js').Problem[]} missing fields layout by layout, in the look's order, then unread fields
    * @throws {Error} if the item isn't one, or its design doesn't fit this generator; the message names the item
@@ -1204,8 +1402,10 @@ export function createGenerator(look) {
   /**
    * Lists the stored items whose drawings `next`, a generator with a changed look, would change: each item drawn with this
    * generator and with `next`, in every layout of this generator, is compared. Both draw with placeholders, so a missing
-   * field is drawn rather than refused. Each item listed carries its problems against `next` (see `problems`), and an item
-   * with problems is listed even when its drawings are equal. Drafts are skipped. Changes nothing.
+   * field is drawn rather than refused. When either look has no palette, their geometry is compared in place of their
+   * drawings. Each item listed carries its problems against `next` (see `problems`), and an item with problems is listed
+   * even when its drawings are equal. Drafts are skipped, and in a look with a palette, so are designs of layout choices
+   * only. Changes nothing.
    *
    * Each generator draws the item at the size it resolves, as draw does: the item's `sizes[layout]`, else that generator's
    * `sizes[layout]`. A drawing that differs only because the look's size changed is a change, and so is a layout `next`
@@ -1248,9 +1448,15 @@ export function createGenerator(look) {
       ["current", generator],
       ["new", next],
     ];
+    // without a palette on either side, the two looks' geometry is compared
+    const geometric = !coloured || !COLOURED.has(next);
     const out = [];
     for (const item of collection) {
-      if (item.design == null) continue;
+      if (
+        item.design == null ||
+        (isObject(item.design) && choicesOnly(item.design))
+      )
+        continue;
       const { id } = item;
       let error = null;
       for (const [which, g] of looks) {
@@ -1300,8 +1506,13 @@ export function createGenerator(look) {
             const size = pair[k];
             try {
               svgs.push(
-                g.draw(item, name, { size, id: "changes", placeholders: true })
-                  .svg,
+                geometric
+                  ? JSON.stringify(g.geometry(item, name, { size }))
+                  : g.draw(item, name, {
+                      size,
+                      id: "changes",
+                      placeholders: true,
+                    }).svg,
               );
             } catch (e) {
               error = `the ${which} look can't draw it in "${name}" at ${size.join(" x ")}: ${e.message}`;
@@ -1414,17 +1625,21 @@ export function createGenerator(look) {
    * place; only the others are chosen again, and a contrast not kept is derived again. These are the items `changes` lists
    * with an error. Drafts, and every field but `design`, are unchanged; the collection given isn't changed. The same
    * collection gives the same result. When `changes` lists nothing, no design is renewed and the collection returned is
-   * equal to the one given, apart from the filled-in choices.
+   * equal to the one given, apart from the filled-in choices. A design of layout choices only is left as it is.
    * @param {import('./types.js').Collection} collection  items in the series' order
    * @returns {import('./types.js').RefitResult}
-   * @throws {Error} if the collection isn't one (as compose)
+   * @throws {Error} if the collection isn't one (as compose); in a look without a palette
    */
   function refit(collection) {
+    if (!coloured) throw new Error(NO_PALETTE);
     checkItems(collection);
     const out = [],
       renewed = [];
     for (const item of collection) {
-      if (item.design == null) {
+      if (
+        item.design == null ||
+        (isObject(item.design) && choicesOnly(item.design))
+      ) {
         out.push(item);
         continue;
       }
@@ -1460,12 +1675,17 @@ export function createGenerator(look) {
     changes,
     refit,
     draw,
+    geometry,
     problems,
     reads,
     check,
-    hex: scheme.hex,
+    hex: coloured
+      ? scheme.hex
+      : () => {
+          throw new Error(NO_PALETTE);
+        },
     vocabulary: {
-      colours: scheme.names.slice(),
+      colours: coloured ? scheme.names.slice() : [],
       patterns: choices.slice(),
       motifs: motifs.slice(),
       windows: windows.slice(),
@@ -1479,5 +1699,6 @@ export function createGenerator(look) {
   });
   SEEDS.set(generator, composeSeeds);
   SIZES.set(generator, lookSizes);
+  if (coloured) COLOURED.add(generator);
   return generator;
 }

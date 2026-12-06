@@ -98,9 +98,11 @@
  */
 
 /**
- * A look: the argument to createGenerator.
+ * A look: the argument to createGenerator. Without a palette, a look gives geometry only: only layouts, fonts, shapes and
+ * sizes are checked; colour slots, `patterns` and `slots` are kept but neither checked nor read; designs hold only layout
+ * choices; and options, draw, refit and hex throw "the look has no palette".
  * @typedef {object} GeneratorConfig
- * @property {Palette} palette
+ * @property {Palette} [palette]  the colours designs are drawn in
  * @property {Record<string, LayoutNode | Record<string, LayoutNode>>} layouts  layout name → layout, or → { alternative: layout } for a choice the design records
  * @property {string[] | Record<string, true | PatternNode | { pattern: PatternNode, choice: boolean }>} [patterns]  the patterns designs may use: a list of built-in pattern names, or `{ name: true | pattern | { pattern, choice } }`, where `true` chooses the built-in pattern of that name and a pattern node adds one of your own; `{ pattern, choice: false }` adds one that is drawn only through `ref` and is never chosen for a slot (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use accent slots beyond `accents`). Open patterns such as "tiles" are filled from `motifs`. Every pattern given is a choice for every slot unless `slots` limits it. Names of your own patterns use letters, digits, `_`, `-` and `.`.
  * @property {string[]} [motifs]  shapes that fill open patterns' motif
@@ -115,11 +117,13 @@
  */
 
 /**
- * The choices for one item. JSON-serialisable; drawing the same design again gives identical output.
+ * The choices for one item. JSON-serialisable; drawing the same design again gives identical output. A design without
+ * `base` holds only layout choices (`windows`, `layouts` and `seed`): in a look with a palette, its item is a draft with
+ * those choices pinned; in a look without a palette, every design is one, and is whole.
  * @typedef {object} Design
- * @property {string} base  the base colour's name
- * @property {string[]} accents  accent colour names, in slot order a, b, c …
- * @property {Record<string, string>} patterns  pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
+ * @property {string} [base]  the base colour's name
+ * @property {string[]} [accents]  accent colour names, in slot order a, b, c …
+ * @property {Record<string, string>} [patterns]  pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
  * @property {Record<string, string>} [windows]  window slot (e.g. "window") → shape name, for cutouts shaped by the design
  * @property {Record<string, string>} [layouts]  layout name → chosen alternative, for layouts that have alternatives
  * @property {number} seed  integer seed for all other numbers (layout proportions, pattern details)
@@ -149,7 +153,7 @@
 /**
  * Options of a generator's compose.
  * @typedef {object} ComposeOptions
- * @property {boolean} [strict]  throw, naming every item without a design, in place of composing (default false)
+ * @property {boolean} [strict]  throw, naming every item without a design (in a look with a palette, also every item whose design holds only layout choices), in place of composing (default false)
  */
 
 /**
@@ -246,6 +250,55 @@
  */
 
 /**
+ * Options of a generator's geometry: as draw's, laid over the item's fields for this geometry only.
+ * @typedef {object} GeometryOptions
+ * @property {[number, number] | null} [size]  [width, height] (default: the item's `sizes[layout]`, else the look's `sizes[layout]`)
+ * @property {Record<string, string | null> | null} [content]  image name → image URL
+ * @property {Record<string, any> | null} [params]  values for param() in the layout
+ * @property {Record<string, string | null> | null} [text]  field → text, set by the layout's `text` nodes
+ */
+
+/**
+ * One line of a text node, as set in its font: the text (after `case`) and its box from cap height to baseline, turned
+ * with the node's `rotate`.
+ * @typedef {object} TextLine
+ * @property {string} text
+ * @property {[number, number, number, number]} box  [x, y, width, height]
+ */
+
+/**
+ * One node a layout places. `path` is the list of keys that locate the node in the look, e.g.
+ * `["layouts", "sleeve", "right", "parts", 0, 1]`; it is not a stable id. `box` is the region the node is drawn in; for a
+ * `box` node, the box it places its child in; for a cutout, its size square, as its anchor. A cutout's child is a region of
+ * its own (its path ends in `"child"`), with the box its pattern or image is painted in, clipped by the cutout's outline.
+ * Numbers are rounded to 2 decimal places.
+ * @typedef {object} Region
+ * @property {Array<string | number>} path
+ * @property {string} type  the node's type: split, fill, solid, over, edge, cutout, panels, border, anchor, text or box
+ * @property {string} [slot]  as the node names it
+ * @property {string[]} [slots]  as the node names them
+ * @property {string} [field]  as the node names it
+ * @property {string} [content]  as the node names it
+ * @property {string} [shape]  as the node names it
+ * @property {[number, number, number, number]} box  [x, y, width, height]
+ * @property {TextLine[]} [lines]  a text node's lines; `[]` when it sets nothing
+ * @property {string} [outline]  a cutout's outline, as SVG path data
+ * @property {true} [missing]  a required text field or image the item doesn't give: the lines are the field's name, as
+ *   draw's placeholders set it
+ * @property {false} [when]  the node's `when` is false: the box is the one it would have had, and no regions inside it follow
+ */
+
+/**
+ * What a generator's geometry returns.
+ * @typedef {object} Geometry
+ * @property {[number, number]} size  [width, height]
+ * @property {string | null} alternative  the alternative drawn, or null for a layout without alternatives
+ * @property {Record<string, Box>} anchors  the boxes of regions the layout named with `anchor`, as draw gives them
+ * @property {Problem[]} problems  the required text fields and images the layout reaches that are missing
+ * @property {Region[]} regions  every node placed, in the order draw walks them: each node before the nodes inside it
+ */
+
+/**
  * A problem of an item against a look. `missing`: a required field a layout reaches that the item (and draw's options)
  * don't give. `unread`: a field of the item's text, content or params that no layout reads.
  * @typedef {object} Problem
@@ -283,8 +336,8 @@
 /**
  * The names a generator accepts in a design.
  * @typedef {object} Vocabulary
- * @property {string[]} colours
- * @property {string[]} patterns  every pattern a design can choose, open ones once per shape
+ * @property {string[]} colours  `[]` in a look without a palette
+ * @property {string[]} patterns  every pattern a design can choose, open ones once per shape; `[]` in a look without a palette
  * @property {string[]} motifs
  * @property {string[]} windows
  * @property {string[]} layouts
@@ -294,16 +347,17 @@
 
 /**
  * @typedef {object} Generator
- * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one, composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
- * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored
+ * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
+ * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one
  * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
- * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[]} changes  the stored items whose drawings `next`, a generator with a changed look, would change, with the layouts affected, and the items either can't draw; changes nothing
- * @property {(collection: Collection) => RefitResult} refit  applies a look change: keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
- * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param); throws, naming the key, if options has a key draw doesn't have
- * @property {(item: Item) => Problem[]} problems  the item's missing fields, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against each layout's reads; throws if the item's design doesn't fit
+ * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[]} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), with the layouts affected, and the items either can't draw; changes nothing
+ * @property {(collection: Collection) => RefitResult} refit  applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
+ * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param); throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
+ * @property {(item: Item, layout: string, options?: GeometryOptions) => Geometry} geometry  what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing; throws, naming the key, if options has a key geometry doesn't have
+ * @property {(item: Item) => Problem[]} problems  the item's missing fields, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against each layout's reads, and a design of layout choices only, in a look with a palette, against the reads of the alternative it names; throws if the item's design doesn't fit
  * @property {Record<string, LayoutReads>} reads  layout name → what it reads from an item
- * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed
- * @property {(name: string) => string} hex  a palette colour's hex value
+ * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without `base`, and any design in a look without a palette, is checked for its layout choices only
+ * @property {(name: string) => string} hex  a palette colour's hex value; throws "the look has no palette" in a look without one
  * @property {Vocabulary} vocabulary
  */
 
