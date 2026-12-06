@@ -56,6 +56,7 @@ With none of them, `draw` throws, naming the item and the layout. A size is `[wi
 | `inner` | boolean | default `false`. Return the drawing without its `<svg>` wrapper |
 | `preserveAspectRatio` | string | set on the `<svg>` element; must be a valid SVG value such as `xMidYMid slice` or `none` |
 | `placeholders` | boolean | default `false`. Draw an item that misses required fields instead of refusing it; see [Missing fields](#missing-fields) |
+| `paintText` | boolean | default `true`. `false` leaves the text nodes' glyphs and their `<defs>` out of the drawing, so a page can set the text itself on the lines [geometry](#geometry) gives. Each glyph still takes its id, so the rest of the SVG, ids included, is the same. Sizes, anchors and `problems` don't change |
 
 Any other key in `options` is refused, naming it.
 
@@ -112,7 +113,8 @@ gen.geometry(collection[0], 'sleeve');
 //   { path: ['layouts', 'sleeve', 'right', 'parts', 0, 1], type: 'fill', slot: 'primary', box: [0, 0, 360, 600] },
 //   …
 //   { path: [ …, 'child', 'parts', 0, 1], type: 'text', field: 'title', box: [384, 268.8, 192, 211.68],
-//     lines: [{ text: 'SECOND', box: [384, 381.49, 139.16, 42.34] }, { text: 'SHIFT', box: [384, 438.14, 97.61, 42.34] }] },
+//     lines: [{ text: 'SECOND', box: [384, 381.49, 139.16, 42.34] }, { text: 'SHIFT', box: [384, 438.14, 97.61, 42.34] }],
+//     rotate: 0, font: 'anton', fontSize: 49.26 },
 //   … ] }
 ```
 
@@ -135,6 +137,9 @@ Each region has:
 | `slot`, `slots`, `field`, `content`, `shape` | as the node names them |
 | `box` | `[x, y, width, height]`: the region the node is drawn in. For a `box` node, the box it places its child in; for a cutout, its size square, as its anchor |
 | `lines` | a text node's lines, each `{ text, box }`: the text after `case`, and its box from cap height to baseline, turned with the node's `rotate`. `[]` when the node sets nothing |
+| `font` | a text node's font, as its name in `look.fonts`. Given when the node sets text |
+| `fontSize` | a text node's font size in px, after fitting. Given when the node sets text |
+| `rotate` | a text node's `rotate`: `0`, `90` or `270`. It says which edge of each line's box is the baseline: the bottom edge for `0`, the left edge for `90`, the right edge for `270` |
 | `outline` | a cutout's outline, as SVG path data |
 | `missing` | `true` for a required text field or image the item doesn't give |
 | `when` | `false` for a node whose `when` is false |
