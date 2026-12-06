@@ -7,7 +7,8 @@ import { data } from './drawing.data.js'
 `gen.draw(item, layout, options)` draws one item into a named layout and returns `{ svg, anchors, problems }`: the SVG as a string, the boxes of the regions the layout names with `anchor`, and, with `placeholders`, the fields the drawing missed (see [Missing fields](#missing-fields)).
 
 - `item` is an item of a collection, `{ id, text, content, params, sizes, data, design }`. Its design, `text`, `content` and `params` are drawn, and its `sizes` gives the size (see [Size](#size)); its `id` and `data` don't change the drawing.
-- An item without a design is refused, naming the item: `draw` doesn't compose. To draw a design that isn't stored, such as one that `gen.options` returns, give it to the item for that call: `draw({ ...item, design }, layout)`.
+- An item without a design is refused, naming the item: `draw` doesn't compose. So is a design that holds only layout choices ([A design without `base`](/guide/concepts#a-design-without-base)).
+- In a look without a palette, `draw` throws "the look has no palette"; [geometry](#geometry) gives what the layout places. To draw a design that isn't stored, such as one that `gen.options` returns, give it to the item for that call: `draw({ ...item, design }, layout)`.
 - `draw` checks the item as `checkCollection` does, and its design with [`check`](/guide/concepts#checking-a-design).
 - An item missing a field the drawing requires is refused, naming the item, the layout and every field; see [Missing fields](#missing-fields).
 - The same item, layout, size and options give the same SVG.
@@ -96,6 +97,63 @@ A box can move from one design to the next. Here the cut between the pattern and
 <div v-html="data.measure"></div>
 
 <div v-html="data.boxes"></div>
+
+## Geometry
+
+`gen.geometry(item, layout, options)` gives what a layout places for an item as data, without drawing: each region with its box, where the item's text lines and images fall, set in the look's fonts, and each cutout's outline. An application draws its own wireframe from it. It needs no palette.
+
+```js
+const { collection } = gen.compose([
+  { id: 'second-shift', text: { title: 'Second Shift', artist: 'Clarice Odom' } },
+]);
+gen.geometry(collection[0], 'sleeve');
+// { size: [600, 600], alternative: 'right', anchors: {}, problems: [], regions: [
+//   { path: ['layouts', 'sleeve', 'right'], type: 'split', box: [0, 0, 600, 600] },
+//   { path: ['layouts', 'sleeve', 'right', 'parts', 0, 1], type: 'fill', slot: 'primary', box: [0, 0, 360, 600] },
+//   …
+//   { path: [ …, 'child', 'parts', 0, 1], type: 'text', field: 'title', box: [384, 268.8, 192, 211.68],
+//     lines: [{ text: 'SECOND', box: [384, 381.49, 139.16, 42.34] }, { text: 'SHIFT', box: [384, 438.14, 97.61, 42.34] }] },
+//   … ] }
+```
+
+It returns `{ size, alternative, anchors, problems, regions }`:
+
+| field | content |
+|---|---|
+| `size` | `[width, height]`, resolved as `draw` resolves it |
+| `alternative` | the alternative drawn, or `null` for a layout without alternatives |
+| `anchors` | the boxes of the regions the layout names with `anchor`, as `draw` returns them |
+| `problems` | the required text fields and images the layout reaches that are missing |
+| `regions` | every node the layout places, in the order `draw` walks them: each node before the nodes inside it |
+
+Each region has:
+
+| field | content |
+|---|---|
+| `path` | the keys that locate the node in the look, e.g. `['layouts', 'disc', 'children', 3]`. It is not a stable id: editing the layout changes it |
+| `type` | the node's type |
+| `slot`, `slots`, `field`, `content`, `shape` | as the node names them |
+| `box` | `[x, y, width, height]`: the region the node is drawn in. For a `box` node, the box it places its child in; for a cutout, its size square, as its anchor |
+| `lines` | a text node's lines, each `{ text, box }`: the text after `case`, and its box from cap height to baseline, turned with the node's `rotate`. `[]` when the node sets nothing |
+| `outline` | a cutout's outline, as SVG path data |
+| `missing` | `true` for a required text field or image the item doesn't give |
+| `when` | `false` for a node whose `when` is false |
+
+A cutout's child is a region of its own, its path ending in `'child'`, with the box its pattern or image is painted in, clipped by the outline. A cutout whose `content` names an image the item gives shows the image in that box.
+
+```js
+gen.geometry(collection[0], 'disc').regions[6];
+// { path: ['layouts', 'disc', 'children', 3], type: 'cutout', shape: 'circle', box: [219, 219, 162, 162],
+//   outline: 'M219 300A81 81 0 0 1 381 300A81 81 0 0 1 219 300Z' }
+```
+
+- Geometry comes from the same walk of the layout as `draw`, and equals `draw` with `placeholders: true` for the same item, layout, size and options: its anchors, text lines and outlines are those of the drawing.
+- A missing required text field gives the lines of its field name, as `placeholders` sets them, and `missing: true`. A missing required image gives `missing: true`. Both are listed in `problems`. A missing required param throws, naming the item, the layout and every missing field, with `error.problems`.
+- A node whose `when` is false gives its region with the box it would have had and `when: false`, and no regions inside it.
+- Numbers are rounded to 2 decimal places, as anchors are.
+- Geometry doesn't compose: an item without a design is refused, naming the item. It reads only the design's `windows`, `layouts` and `seed`; a window slot the design lacks is filled as `draw` fills it. A design that holds only layout choices is accepted.
+- Its missing fields are those the design reaches, as for `draw`, without patterns: a param that only a pattern reads isn't needed.
+- `options` takes `size`, `text`, `content` and `params`, as `draw` does. Any other key is refused, naming it. Text nodes need the look's fonts.
 
 ## PNG
 

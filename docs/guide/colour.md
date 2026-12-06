@@ -17,6 +17,8 @@ palette: {
 }
 ```
 
+`palette` is optional: a look without one gives geometry and no drawings ([A look without a palette](/guide/concepts#a-look-without-a-palette)). Adding a palette to such a look leaves every design's layout choices, and so every geometry, as they were.
+
 The palette must contain at least `accents + 3` colours: the base, the accents, the contrast and one spare, so that consecutive designs can differ. `createGenerator` throws with the required number otherwise.
 
 ## Colour slots

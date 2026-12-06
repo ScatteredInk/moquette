@@ -111,13 +111,15 @@ A new look can change how stored designs draw, and it can leave some designs it 
 - An item either generator can't draw is listed as `{ id, error, problems }`, the error beginning "the current look" or "the new look".
 - Every item listed carries `problems`: its problems against `next`, as `next.problems(item)` gives them ([Missing fields](/guide/drawing#missing-fields)), missing and unread. When `next` can't check the item's design, they are found against `next`'s layouts as a whole, as for a draft. An item with problems is listed even when its drawings are equal, with `layouts: []`.
 - Each item is drawn with both generators in every layout of the current generator, with `placeholders`, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds. A layout with no size and none added isn't compared, and is listed in the item's `unsized`.
-- Drafts are skipped.
+- When either look has no palette ([A look without a palette](/guide/concepts#a-look-without-a-palette)), the two looks' [geometry](/guide/drawing#geometry) is compared in place of their drawings.
+- Drafts are skipped, and, in a look with a palette, so are designs that hold only layout choices.
 
 `next.refit(collection)` applies the change and returns `{ collection, renewed }`:
 
 - A stored design `next` can draw is kept. If it lacks a pattern slot or window slot, `refit` stores the choice `draw` fills in, and if it lacks `contrast` or has `null`, the contrast `next` derives, so the item draws as before (see [Adding a layout](#adding-a-layout)).
 - A stored design `next` can't draw (an item `changes` lists with an error) is replaced by a new design composed in its place. The new design keeps every choice of the old one that `next` accepts: seed, layout alternatives, window shapes, patterns, base, contrast, and each accent in its place. Only the others are chosen again: removing a colour from the palette renews the base, accent or contrast that was that colour. `renewed` lists these items.
-- Drafts, and every field but `design`, are unchanged. The collection given isn't changed.
+- Drafts, designs that hold only layout choices, and every field but `design`, are unchanged. The collection given isn't changed.
+- In a look without a palette, `refit` throws "the look has no palette".
 
 <div v-html="data.refit"></div>
 
