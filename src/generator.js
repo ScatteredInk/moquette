@@ -3,7 +3,7 @@
 
 import { hash, rng } from "./random.js";
 import { own, deepFreeze, optionsOf } from "./util.js";
-import { colourScheme } from "./colour.js";
+import { colourScheme, textColourOf } from "./colour.js";
 import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from "./catalogue.js";
 import {
   checkConfig,
@@ -1615,6 +1615,67 @@ export function createGenerator(look) {
     return keeps(() => check(design2)) ? design2 : fresh;
   };
 
+  // the colour slot → hex map of a design, checked as draw checks it; `who` names the call in errors
+  const coloursOf = (design, who) => {
+    if (!coloured) throw new Error(NO_PALETTE);
+    try {
+      check(design);
+    } catch (e) {
+      throw new Error(
+        `${who}: the design doesn't fit this generator: ${e.message}`,
+      );
+    }
+    if (choicesOnly(design))
+      throw new Error(
+        `${who}: the design holds only layout choices, so it has no colours: give a design with compose`,
+      );
+    return scheme.slots(design);
+  };
+
+  /**
+   * The colours of a design, without drawing: the colour slot → hex map draw paints with (base, the accent slots, contrast,
+   * ink and every fixed colour). A design without a contrast (or with null) is given the derived one, as draw gives it.
+   * @param {import('./types.js').Design} design
+   * @returns {Record<string, string>}
+   * @throws {Error} if the design doesn't pass check, or holds only layout choices; in a look without a palette
+   */
+  function colours(design) {
+    return coloursOf(design, "colours");
+  }
+
+  /**
+   * The colour of text on a colour slot, as a `text` node with the same `on`, `colour` and `light` draws it: the hex of
+   * `colour` (default ink), or of `light` (default base) if that contrasts more with `on`.
+   * @param {import('./types.js').Design} design
+   * @param {import('./types.js').TextColourOptions} opts
+   * @returns {string}
+   * @throws {Error} if `options` has a key textColour doesn't have, or no `on`; if a value isn't one of the design's colour
+   *   slots; if the design doesn't pass check, or holds only layout choices; in a look without a palette
+   */
+  function textColour(design, opts) {
+    const slots = coloursOf(design, "textColour");
+    const { on, colour, light } = optionsOf(
+      opts,
+      ["on", "colour", "light"],
+      "textColour",
+    );
+    if (on == null)
+      throw new Error(
+        "textColour needs options.on: the colour slot the text sits on",
+      );
+    return textColourOf(
+      (slot) => {
+        const c = typeof slot === "string" ? own(slots, slot) : undefined;
+        if (!c)
+          throw new Error(
+            `textColour: ${JSON.stringify(slot)} is not a colour slot; the colour slots are ${Object.keys(slots).join(", ")}`,
+          );
+        return c;
+      },
+      { on, colour, light },
+    );
+  }
+
   /**
    * Applies a look change: returns the collection as this generator, the changed look, has it. Every stored design this
    * generator can draw (that passes check) is kept; for a pattern slot or window slot it lacks, the choice draw fills in is
@@ -1676,6 +1737,8 @@ export function createGenerator(look) {
     refit,
     draw,
     geometry,
+    colours,
+    textColour,
     problems,
     reads,
     check,

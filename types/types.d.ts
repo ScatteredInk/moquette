@@ -317,7 +317,7 @@ export type ShapeCommands = Array<[string, ...number[]]>;
 /**
  * A look: the argument to createGenerator. Without a palette, a look gives geometry only: only layouts, fonts, shapes and
  * sizes are checked; colour slots, `patterns` and `slots` are kept but neither checked nor read; designs hold only layout
- * choices; and options, draw, refit and hex throw "the look has no palette".
+ * choices; and options, draw, refit, hex, colours and textColour throw "the look has no palette".
  */
 export type GeneratorConfig = {
     /**
@@ -659,6 +659,23 @@ export type GeometryOptions = {
     text?: Record<string, string | null> | null | undefined;
 };
 /**
+ * Options of a generator's textColour: colour slots, as a `text` node's options of the same names.
+ */
+export type TextColourOptions = {
+    /**
+     * the slot the text sits on
+     */
+    on: string;
+    /**
+     * the text's colour (default ink)
+     */
+    colour?: string | undefined;
+    /**
+     * the colour used instead when it contrasts more with `on` (default base)
+     */
+    light?: string | undefined;
+};
+/**
  * One line of a text node, as set in its font: the text (after `case`) and its box from cap height to baseline, turned
  * with the node's `rotate`.
  */
@@ -860,6 +877,14 @@ export type Generator = {
      * what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing; throws, naming the key, if options has a key geometry doesn't have
      */
     geometry: (item: Item, layout: string, options?: GeometryOptions) => Geometry;
+    /**
+     * the colour slot → hex map draw paints a design with: base, the accent slots, contrast (the derived one, for a design without one), ink and every fixed colour; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
+     */
+    colours: (design: Design) => Record<string, string>;
+    /**
+     * the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
+     */
+    textColour: (design: Design, options: TextColourOptions) => string;
     /**
      * the item's missing fields, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against each layout's reads, and a design of layout choices only, in a look with a palette, against the reads of the alternative it names; throws if the item's design doesn't fit
      */

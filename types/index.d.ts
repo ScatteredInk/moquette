@@ -22,6 +22,7 @@ export type DrawOptions = import("./types.js").DrawOptions;
 export type DrawResult = import("./types.js").DrawResult;
 export type GeometryOptions = import("./types.js").GeometryOptions;
 export type Geometry = import("./types.js").Geometry;
+export type TextColourOptions = import("./types.js").TextColourOptions;
 export type Region = import("./types.js").Region;
 export type TextLine = import("./types.js").TextLine;
 export type Problem = import("./types.js").Problem;
