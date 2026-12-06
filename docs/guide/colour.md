@@ -69,10 +69,24 @@ Eight consecutive designs from `examples/geometric.json`: base, then accents. A 
 
 ## Colours in CSS
 
-`gen.hex(name)` returns the hex value of a colour in `palette.colours`, so a page can use a design's colours around its drawing. With the generator and collection of [Getting started](/guide/getting-started):
+A page can use a design's colours around its drawing. With the generator and collection of [Getting started](/guide/getting-started):
 
 <div v-html="data.hex"></div>
 
 <div v-html="data.css"></div>
 
-`hex` throws for a name that isn't in `palette.colours`, including the names of fixed colours.
+`gen.colours(design)` returns the map from colour slot to hex value that `draw` paints the design with: `base`, the accent slots, `contrast`, `ink` and every fixed colour. A design without a contrast, or with `contrast: null`, is given the derived one, as `draw` gives it.
+
+`gen.textColour(design, { on, colour, light })` returns the hex value a `text` node with the same `on`, `colour` and `light` draws in ([Text](/guide/layouts#text)): `colour` (default `'ink'`), or `light` (default `'base'`) if that contrasts more with `on`. `on` is required. Each value is a colour slot. HTML text over a drawing given the same options takes the same colour as the drawing's text.
+
+| option | default | value |
+|---|---|---|
+| `on` | none (required) | the colour slot the text sits on, such as `'base'` |
+| `colour` | `'ink'` | the text's colour slot |
+| `light` | `'base'` | the colour slot taken instead when it contrasts more with `on`, such as `'paper'` for `fixed: { paper: '#ffffff' }` |
+
+`gen.hex(name)` returns the hex value of one colour in `palette.colours`. It throws for a name that isn't in `palette.colours`, including the names of fixed colours.
+
+- `colours` and `textColour` check the design as `draw` does, and throw for a design that holds only layout choices.
+- `textColour` throws without `on`, for a key other than `on`, `colour` and `light`, and for a value that isn't one of the design's colour slots.
+- In a look without a palette, `hex`, `colours` and `textColour` throw "the look has no palette".

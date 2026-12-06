@@ -45,7 +45,7 @@ const html = \`<figure style="position: relative; margin: 0">
 // anchors.title: { x: 428.24, y: 0, w: 771.76, h: 400 }`;
 
 export const MEASURE = `const boxes = Object.fromEntries(
-  collection.map((one) => [one.id, gen.draw(one, 'banner').anchors.title]),
+  collection.map((one) => [one.id, gen.geometry(one, 'banner').anchors.title]),
 );`;
 
 const sizeOf = (svg) =>

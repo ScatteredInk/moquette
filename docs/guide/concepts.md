@@ -103,7 +103,7 @@ sketch.draw(item, 'sleeve');                          // Error: the look has no 
 - `createGenerator` checks only what geometry needs: `layouts`, `fonts`, shapes (`motifs`, `windows`, `userShapes` and the shapes layouts name) and `sizes`. Colour slots (including the palette's `fixed`), `patterns` and `slots` are kept, but neither checked nor read.
 - `compose` gives each draft its layout choices only: `windows`, `layouts` and `seed`. Such a design is a whole design: `strict: true` accepts it.
 - `compose`, `geometry`, `reads`, `problems`, `check`, `choose` and `changes` work. `problems` reads no patterns, so a param that only a pattern reads is listed as unread. `changes` compares geometry.
-- `options`, `draw`, `refit` and `hex` throw "the look has no palette".
+- `options`, `draw`, `refit`, `hex`, `colours` and `textColour` throw "the look has no palette".
 - `vocabulary.colours` and `vocabulary.patterns` are `[]`.
 
 ## Shapes
