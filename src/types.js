@@ -74,6 +74,7 @@
  * required. A cutout without `content` shows no image.
  * @typedef {{ anchor?: string, when?: Value<boolean> }} LayoutOptions
  * @typedef {LayoutOptions & RuleColourOption & { rule?: Value<number | boolean> }} SplitOptions
+ * @typedef {[Value<number> | '*' | 'auto', LayoutNode] | [Value<number> | '*' | 'auto', LayoutNode, { min?: Value<number> }]} SplitPart
  * @typedef {LayoutOptions & { strip?: boolean }} FillOptions
  * @typedef {LayoutOptions & ColourOption & { side?: Value<'left' | 'right' | 'top' | 'bottom'>, thickness?: Value<number> }} EdgeOptions
  * @typedef {LayoutOptions & ColourOption & { shape?: string, windowSlot?: string, content?: string, at?: Point, size?: Value<number>, stroke?: Value<ColourSlot>, strokeWidth?: Value<number>, duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]] }} CutoutOptions
@@ -224,6 +225,7 @@
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element
  * @property {number} [minCell]  subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
  * @property {boolean} [placeholders]  draw a drawing that misses required fields instead of throwing: missing text as the field's name in its node's style, a missing image as its cutout's outline; a missing required param still throws (default false)
+ * @property {boolean} [paintText]  `false` leaves the text nodes' glyphs and their `<defs>` out of the drawing; the rest of the SVG, ids included, is the same (default true)
  */
 
 /**
@@ -291,6 +293,9 @@
  * @property {string} [shape]  as the node names it
  * @property {[number, number, number, number]} box  [x, y, width, height]
  * @property {TextLine[]} [lines]  a text node's lines; `[]` when it sets nothing
+ * @property {string} [font]  a text node's font, as its name in the look's `fonts`; given when the node sets text
+ * @property {number} [fontSize]  a text node's fitted font size, in px; given when the node sets text
+ * @property {0 | 90 | 270} [rotate]  a text node's rotation: which edge of each line's box is its baseline
  * @property {string} [outline]  a cutout's outline, as SVG path data
  * @property {true} [missing]  a required text field or image the item doesn't give: the lines are the field's name, as
  *   draw's placeholders set it

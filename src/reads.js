@@ -98,8 +98,9 @@ export function layoutReads(node, reads, env, path = "L") {
         layoutReads(c, reads, env, `${path}+${i}`);
       });
     else if (k === "parts")
-      x.forEach(([size, c], i) => {
+      x.forEach(([size, c, opts], i) => {
         valueReads(size, reads);
+        if (opts?.min !== undefined) valueReads(opts.min, reads);
         layoutReads(c, reads, env, `${path}/${i}`);
       });
     else if (k === "corner" && isObject(x))
