@@ -15,7 +15,7 @@ import {
   extent,
   apply,
 } from "./geometry.js";
-import { contrast, rgb } from "./colour.js";
+import { contrast, rgb, textColourOf } from "./colour.js";
 import { attr, own } from "./util.js";
 import { britishValue, textOptionProblem } from "./validate.js";
 
@@ -789,16 +789,15 @@ export function renderLayout(layout, w, h, env) {
     }
     return glyphs.get(key)?.id ?? null;
   }
-  /** `colour` (default ink), or with `on`, whichever of `colour` and `light` (default base) reads better on that slot's colour */
-  function textColour(v) {
-    const dark = colour(v("colour", "ink")),
+  // the text node's colour: the rule a generator's textColour uses
+  const textColour = (v) => {
+    const dark = v("colour", "ink"),
       on = v("on");
-    if (!on) return dark;
-    const light = colour(v("light", "base"));
-    return contrast(light, colour(on)) > contrast(dark, colour(on))
-      ? light
-      : dark;
-  }
+    return textColourOf(
+      colour,
+      on ? { on, colour: dark, light: v("light", "base") } : { colour: dark },
+    );
+  };
 
   const body = go(layout, 0, 0, w, h, "L", env.path || ["layouts", env.name]);
   const defs = [...glyphs.values()]

@@ -124,6 +124,10 @@ const chosen: Collection = gen.choose(result.collection, 'y', choices[0], { at: 
 const listed: LookChange[] = gen.changes(chosen, gen, { sizes: { divider: [[100, 10]] } });
 const applied: RefitResult = gen.refit(chosen);
 const renewed: string[] = applied.renewed;
+const colours: Record<string, string> = gen.colours(designs[0]);
+const title: string = gen.textColour(designs[0], { on: 'base', light: 'ink' });
+// @ts-expect-error: textColour needs on
+gen.textColour(designs[0], {});
 // @ts-expect-error: changes' sizes are lists of sizes
 gen.changes(chosen, gen, { sizes: { divider: [100, 10] } });
 // @ts-expect-error: a part options can keep
@@ -152,7 +156,7 @@ const strand: Array<[number, number]> = hankin(6, 60);
 star('5', 2);
 declare const font: Font;
 const run: number = font.glyphRun('Hi').glyphs[0].id + font.glyphOutline(1).length;
-export { svg, added, read, chosen, listed, renewed, pinned, us, square, dots, kite, hex, strand, run };
+export { svg, added, read, chosen, listed, renewed, colours, title, pinned, us, square, dots, kite, hex, strand, run };
 `,
   );
   const r = spawnSync(

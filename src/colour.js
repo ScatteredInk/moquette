@@ -22,6 +22,18 @@ export const contrast = (a, b) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
+/**
+ * The colour of text: `colour` (default ink), or, with `on`, whichever of `colour` and `light` (default base) contrasts more
+ * with `on`. Each is a colour slot, and `hexOf` gives its hex value. A text node and a generator's textColour both use it.
+ */
+export const textColourOf = (hexOf, { on, colour = "ink", light = "base" }) => {
+  const dark = hexOf(colour);
+  if (on == null) return dark;
+  const lighter = hexOf(light),
+    under = hexOf(on);
+  return contrast(lighter, under) > contrast(dark, under) ? lighter : dark;
+};
+
 /** squared straight-line distance between two hex colours in RGB: an exact integer, so orderings are the same in every engine */
 export const dist = (a, b) => {
   const x = rgb(a),
