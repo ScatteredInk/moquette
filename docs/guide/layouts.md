@@ -14,7 +14,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 
 | node | effect |
 |---|---|
-| `split(axis, parts, { rule, ruleColour })` | cuts the region along `'x'` or `'y'`. Each part is `[size, child]`; `size` is a fraction of the length, 0 or more (or a value); a part with no length draws nothing; and `'*'` parts share whatever is left. `rule` draws a line of that width in px on each cut (`true` = 4), in `ruleColour` (default `'ink'`) |
+| `split(axis, parts, { rule, ruleColour })` | cuts the region along `'x'` or `'y'`. Each part is `[size, child]` or `[size, child, { min }]`; `size` is a fraction of the length, 0 or more (or a value); a part with no length draws nothing; `'*'` parts share whatever is left; and an `'auto'` part takes the length its text needs (see [A region sized by its text](#a-region-sized-by-its-text)). `min`, a fraction of the length (or a value), is the least a part gives way to an `'auto'` part. `rule` draws a line of that width in px on each cut (`true` = 4), in `ruleColour` (default `'ink'`) |
 | `fill(slot, { strip })` | fills the region with the design's pattern for `slot`. In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
@@ -90,6 +90,28 @@ gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, design }, 'sleeve');
 - Glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional layout. Complex scripts and right-to-left text are not supported. Ligatures apply only where opentype.js supports the font's substitutions; otherwise the text is set one character at a time.
 - Newlines and other whitespace count as spaces. Lines break only where the text wraps.
 - With `fit: 'none'`, lines beyond `lines` are dropped without an error.
+
+## A region sized by its text
+
+A split part whose size is `'auto'` takes the length its text needs along its lines, and the other parts give up room for it. Here the title of a book's spine takes the length it needs, and the patterned ends shrink to make room, each to no less than 7% of the spine:
+
+```js
+spine: split('y', [
+  [range(.15, .29), fill('top'), { min: .07 }],
+  ['auto', text({ field: 'spine', font: 'display', rotate: 90, case: 'upper', size: .45, pad: .16, align: 'centre', valign: 'middle', lines: 2 })],
+  [range(.2, .37), fill('bottom'), { min: .07 }],
+])
+```
+
+- A text node's need is its text on one line at its `size`, plus `pad` at each end, measured along its lines. At 60 × 300, "CONSECTETUR ADIPISCING" in Big Shoulders Display Black is set at 22.95px, 216.64px long; with 9.6px of pad at each end, the part needs 235.84px. When the text is shorter than the region is across, the pad is a fraction of the part's own length (`pad` is a fraction of the shorter side), and the need is the length at which the text just fits on one line at its size.
+- Containers combine the needs inside them: `over` needs its largest child's need; `box` its child's need divided by its size along the axis; a `split` along the same axis, the largest of each part's need divided by its share (`'*'` and `'auto'` parts sharing what the numbered parts leave); a `split` across the axis, its largest part's need. A numbered part of size 0, a node whose `when` is false, a missing optional text and every other node need nothing.
+- The parts give way in order. `'*'` parts share what the `'auto'` parts leave, each down to its `min` if it has one. Then numbered parts with a `min` shrink by one factor, each stopping at its min. Parts without a `min` keep their size. A `min` larger than the part's size keeps that size.
+- `'auto'` parts that are still short of room share it in proportion to their needs; the text then fits in what it got, as text does in any region: it wraps up to `lines`, then shrinks. Without `'*'` parts, `'auto'` parts share what is left over equally.
+- A `min` counts only when an `'auto'` part needs room: a split without `'auto'` parts draws as it would without it.
+- The text decides how the layout is divided, never the layout's size: `reads[layout].size` is the look's size.
+- An `'auto'` part is refused when the generator is made if it reaches no `text` node (through `over`, `box` and `split`), if a text node it reaches runs across the split's axis (its size is a fraction of its region across its lines), or if that text node's `rotate` isn't a constant. An `'auto'` part takes no `min`.
+
+A page can set the text itself, as HTML on moquette's lines: `draw` with `paintText: false` leaves the glyphs out ([Options](/guide/drawing#options)), and [geometry](/guide/drawing#geometry) gives each text region's lines, `font`, `fontSize` and `rotate`.
 
 ## Anchors
 
