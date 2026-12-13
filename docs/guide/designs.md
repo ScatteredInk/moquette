@@ -79,4 +79,72 @@ For a draft, which is composed again at each run:
 
 ## Changes between versions
 
-A change to a pattern, a layout or the drawing code changes the output for existing designs. Stored designs store names, not geometry, so they stay valid; they just draw differently. A patch release never changes the output; a minor release may. To keep drawings identical, pin moquette's minor version, for example `~0.2.0`.
+A change to a pattern, a layout or the drawing code changes the output for existing designs. Stored designs store names, not geometry, so they stay valid; they just draw differently. A patch release never changes the output; before 1.0 a minor release may, and from 1.0 a major release may. To keep drawings identical, pin moquette's minor version, for example `~0.2.0`.
+
+### The look's version
+
+A look may hold `moquette`: the major.minor version its designs were approved under, such as `"0.4"`. The application or the designer writes it when the drawings are accepted; moquette never writes it. `version`, exported by moquette, is the installed version, such as `"0.4.0"`:
+
+```js
+import { version } from 'moquette';
+look.moquette = version.split('.').slice(0, 2).join('.');   // '0.4'
+```
+
+`createGenerator` refuses a look whose `moquette` names a version that may draw it differently, older or newer: before 1.0, another minor version; from 1.0, another major version. The error names both versions. A look without `moquette` is never refused for its version.
+
+```js
+createGenerator({ ...look, moquette: '0.3' });
+// Error: the look's designs were approved under moquette 0.3; this is 0.4: list the items that draw differently
+// with changesSince, using createGenerator(look, { upgrading: true }), then set the look's moquette to "0.4"
+createGenerator({ ...look, moquette: '0.3' }, { upgrading: true });   // a generator
+```
+
+| option | type | default | effect |
+|---|---|---|---|
+| `upgrading` | boolean | `false` | make the generator for a look whose `moquette` names another version |
+
+`moquette` must be major.minor: `"0.4.0"` is refused.
+
+### Upgrading
+
+To move a series to a new version, install it with the previous version beside it under another package name, an alias:
+
+| | previous version under an alias |
+|---|---|
+| npm | `npm install moquette-0.3@npm:moquette@0.3.0`, which writes `"moquette-0.3": "npm:moquette@0.3.0"` in `package.json` |
+| Bun | `bun add moquette-0.3@npm:moquette@0.3.0` |
+| Deno | `import { createGenerator } from 'npm:moquette@0.3.0'` |
+| a browser bundle | the alias installed with npm; the bundler resolves `moquette-0.3` as any other package |
+
+`gen.changesSince(collection, previous, { sizes })` lists the stored items whose drawings differ between `previous`, a generator from the previous version, and `gen`. Both are made from the same look. With the [records example](/examples/records):
+
+```js
+import { createGenerator as previousVersion } from 'moquette-0.3';
+import { createGenerator } from 'moquette';
+
+const records = createGenerator(look, { upgrading: true });   // look.moquette is '0.3'
+const { moquette, ...unversioned } = look;                    // 0.3 refuses the moquette key
+const previous = previousVersion(unversioned);
+records.changesSince(collection, previous);
+// []
+// with previous made from a look whose rainbow pattern steps from .12 in place of .1:
+// [{ id: 'telephone-exchange', layouts: ['sleeve', 'disc'] }]
+```
+
+- `previous` is a generator from moquette 0.2 or later, from another installed copy or from this one. A generator from moquette 0.1, whose `draw` takes a design, is refused.
+- Each stored design is drawn by both generators in every layout of `gen`, with only the `size` and `id` options: items are drawn as stored. A value an application gives only at draw time, such as an image or a param, is compared only if the items passed hold it.
+- Each layout is drawn at the size `gen` resolves for the item (the item's `sizes[layout]`, else the look's `sizes[layout]`) and at every size the option `sizes` (layout → list of `[width, height]`) adds. The list is exact only at the sizes drawn; for a layout whose drawing changes with its size, such as `panels` with a count by width, give a size for each case.
+- An item and layout with no size resolved and none in `sizes` throws, naming both, so an empty list means every layout was drawn.
+- An item whose drawings differ is listed as `{ id, layouts }`, with the layouts whose drawings differ.
+- An item either generator can't draw is listed as `{ id, error }`, the error beginning "the previous version" or "this version".
+- Items are not listed for their problems ([Missing fields](/guide/drawing#missing-fields)).
+- Drafts are skipped, and, in a look with a palette, so are designs that hold only layout choices.
+- In a look without a palette, both generators' [geometry](/guide/drawing#geometry) is compared in place of their drawings. Versions before 0.4 refuse such a look.
+- The items are listed in the series' order. Nothing is changed.
+
+Each item listed is shown drawn with `previous.draw` beside `gen.draw`. Then either:
+
+- set the look's `moquette` to the new version, after redesigning any listed item with `options` and `choose` ([Choosing a design](/guide/collections#choosing-a-design)); or
+- keep the previous minor version pinned, with the look's `moquette` unchanged.
+
+The look is upgraded unchanged. The new version's look features are adopted afterwards, as a look change checked with `changes` ([Changing the look](/guide/collections#changing-the-look)).

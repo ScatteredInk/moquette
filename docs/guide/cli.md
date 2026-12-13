@@ -8,7 +8,7 @@ npx moquette <command> [options]
 
 The CLI requires Node 20+. Every command except `init` reads a **config file**:
 - a JSON file, or a JS module (`.js`, `.mjs` or `.cjs`) whose default export is the config;
-- it holds the look: the object passed to `createGenerator`.
+- it holds the look: the object passed to `createGenerator`. A config whose `moquette` names another version is refused, as `createGenerator` refuses it ([The look's version](/guide/designs#the-look-s-version)); the CLI has no `upgrading` option.
 
 [`examples/indigo.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/indigo.json) and [`examples/geometric.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/geometric.json) are complete configs.
 
