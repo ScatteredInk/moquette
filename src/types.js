@@ -115,6 +115,13 @@
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
  * @property {Record<string, [number, number]>} [sizes]  layout name → [width, height], the size draw uses for a layout when neither its options nor the item give one; the CLI reads it too
+ * @property {string} [moquette]  the major.minor version of moquette the look's designs were approved under, such as "0.4"; written by the application or designer, never by moquette. createGenerator refuses the look when it names another minor version (from 1.0, another major), unless given `upgrading`
+ */
+
+/**
+ * Options of createGenerator.
+ * @typedef {object} CreateGeneratorOptions
+ * @property {boolean} [upgrading]  make the generator for a look whose `moquette` names another version, which is otherwise refused (default false)
  */
 
 /**
@@ -202,6 +209,21 @@
  * @property {string} [error]  why the item can't be drawn, beginning "the current look" or "the new look"
  * @property {Problem[]} problems  the item's problems against the new look, as its `problems` gives them; when the new look
  *   can't check the item's design, against its layouts as a whole, as for a draft
+ */
+
+/**
+ * Options of a generator's changesSince.
+ * @typedef {object} ChangesSinceOptions
+ * @property {Record<string, Array<[number, number]>>} [sizes]  layout name → sizes [width, height] at which both generators also draw every item, besides the size this generator resolves (the item's `sizes[layout]`, else the look's)
+ */
+
+/**
+ * One item listed by a generator's changesSince, named by its id: `layouts` for an item whose drawings differ between the
+ * two versions, `error` for an item either can't draw.
+ * @typedef {object} VersionChange
+ * @property {string} id  the item's id
+ * @property {string[]} [layouts]  the layouts whose drawings differ, in the order of this generator's layouts
+ * @property {string} [error]  why the item can't be drawn, beginning "the previous version" or "this version"
  */
 
 /**
@@ -365,6 +387,7 @@
  * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one
  * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
  * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[]} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), with the layouts affected, and the items either can't draw; changes nothing
+ * @property {(collection: Collection, previous: Generator, options?: ChangesSinceOptions) => VersionChange[]} changesSince  the stored items whose drawings differ between `previous`, a generator from the version of moquette their designs were drawn with (0.2 or later), and this generator, each drawn as stored in every layout at the size this generator resolves and at each size in `options.sizes` (their geometry, in a look without a palette), with the layouts that differ, and the items either can't draw; skips drafts and, in a look with a palette, designs of layout choices only; throws for a 0.1 generator, and for an item and layout with no size; changes nothing
  * @property {(collection: Collection) => RefitResult} refit  applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
  * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param); throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
  * @property {(item: Item, layout: string, options?: GeometryOptions) => Geometry} geometry  what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing; throws, naming the key, if options has a key geometry doesn't have
