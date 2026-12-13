@@ -24,6 +24,7 @@ import {
   unionReads,
   given as isGiven,
 } from "./reads.js";
+import { versionMismatch } from "./version.js";
 
 // each generator's composeSeeds, for the module function of that name
 const SEEDS = new WeakMap();
@@ -259,6 +260,7 @@ const CONFIG_KEYS = [
   "rules",
   "spread",
   "sizes",
+  "moquette",
 ];
 // names of user shapes and patterns: letters, digits, _, - and . (brackets and commas are kept for "tiles(star(8,3))")
 const NAME = /^[\p{L}\p{N}_.-]+$/u;
@@ -273,18 +275,38 @@ const checkName = (name, what) => {
  * Creates a generator from a look: a palette, fonts, the motifs, window shapes, patterns and layouts to use, and the size of each layout.
  * Without a palette, only what geometry needs is checked (layouts, fonts, shapes and sizes); colour slots, `patterns` and
  * `slots` are kept but neither checked nor read, designs hold only layout choices, and the calls that need colours throw.
+ *
+ * A look whose `moquette` names the version its designs were approved under is refused when this version may draw them
+ * differently: before 1.0, when it names another minor version; from 1.0, another major version; older or newer.
+ * `options.upgrading` makes the generator anyway. A look without `moquette` is never refused for its version.
  * @param {import('./types.js').GeneratorConfig} look
+ * @param {import('./types.js').CreateGeneratorOptions} [opts]
  * @returns {import('./types.js').Generator}
- * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout
+ * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout;
+ *   if the look's `moquette` isn't major.minor, or names another version, naming both, unless `options.upgrading` is true;
+ *   if options has a key createGenerator doesn't have
  */
-export function createGenerator(look) {
+export function createGenerator(look, opts = {}) {
   if (!isObject(look))
     throw new Error("createGenerator needs a look: { palette, layouts, … }");
+  const { upgrading = false } = optionsOf(
+    opts,
+    ["upgrading"],
+    "createGenerator",
+  );
+  if (typeof upgrading !== "boolean")
+    throw new Error(
+      "createGenerator's options.upgrading must be true or false",
+    );
   for (const k of Object.keys(look))
     if (!CONFIG_KEYS.includes(k))
       throw new Error(
         `the look has "${k}"; a look has ${CONFIG_KEYS.join(", ")}`,
       );
+  if (look.moquette !== undefined) {
+    const mismatch = versionMismatch(look.moquette);
+    if (mismatch && !upgrading) throw new Error(mismatch);
+  }
   if (look.layouts !== undefined && !isObject(look.layouts))
     throw new Error(
       "layouts must be an object: { name: layout node, or { alternative: layout node } }",
@@ -1543,6 +1565,126 @@ export function createGenerator(look) {
     return out;
   }
 
+  /**
+   * Lists the stored items whose drawings differ between `previous`, a generator from the version of moquette the designs
+   * were drawn with (0.2 or later, typically installed beside this one under another package name), and this generator.
+   * Each stored design is drawn by both, in every layout of this generator, with only the `size` and `id` options: items
+   * are drawn as stored. In a look without a palette, both generators' geometry is compared in place of their drawings.
+   * Drafts are skipped, and in a look with a palette, so are designs of layout choices only. Items aren't listed for their
+   * problems. Changes nothing.
+   *
+   * Each layout is drawn at the size this generator resolves for the item (the item's `sizes[layout]`, else the look's)
+   * and at every size `options.sizes` gives for it. The list is exact only at the sizes drawn. Both drawings use one fixed
+   * SVG id prefix. The cost is two drawings per item, layout and size.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {import('./types.js').Generator} previous  a generator from the previous version, made with the same look
+   * @param {import('./types.js').ChangesSinceOptions} [opts]
+   * @returns {import('./types.js').VersionChange[]} in the series' order: `{ id, layouts }` for an item whose drawings
+   *   differ, with the layouts that differ; `{ id, error }` for an item either generator can't draw, the error beginning
+   *   "the previous version" or "this version"
+   * @throws {Error} if the collection isn't one (as compose); if `previous` isn't a generator, or is from moquette 0.1; if
+   *   an item and layout compared have no size (none resolved and none in `options.sizes`), naming both; if
+   *   `options.sizes` names a layout this generator doesn't have or isn't lists of [width, height]; if options has a key
+   *   changesSince doesn't have
+   */
+  function changesSince(collection, previous, opts = {}) {
+    checkItems(collection);
+    if (
+      previous === null ||
+      typeof previous !== "object" ||
+      typeof previous.draw !== "function"
+    )
+      throw new Error(
+        "changesSince compares with the previous version: give it a generator from that version's createGenerator",
+      );
+    if (typeof previous.choose !== "function")
+      throw new Error(
+        "changesSince compares with moquette 0.2 or later: this generator is from moquette 0.1, whose draw takes a design",
+      );
+    const { sizes: more = {} } = optionsOf(opts, ["sizes"], "changesSince");
+    if (!isObject(more))
+      throw new Error(
+        "changesSince's sizes must be an object: { layout: [[width, height], …] }",
+      );
+    for (const [name, list] of Object.entries(more)) {
+      if (!own(layouts, name))
+        throw new Error(
+          `changesSince's sizes: "${name}" is not one of this generator's layouts`,
+        );
+      if (!Array.isArray(list) || !list.every(isSize))
+        throw new Error(
+          `changesSince's sizes.${name} must be a list of [width, height], numbers above 0`,
+        );
+    }
+    const names = Object.keys(layouts);
+    // the items compared, each with layout → the sizes it is drawn at; an item and layout with none throws
+    const compared = [];
+    for (const item of collection) {
+      if (
+        item.design == null ||
+        (isObject(item.design) && choicesOnly(item.design))
+      )
+        continue;
+      const sizes = {};
+      for (const name of names) {
+        const resolved = own(item.sizes, name) ?? own(lookSizes, name);
+        sizes[name] = [
+          ...(resolved ? [resolved] : []),
+          ...(own(more, name) || []),
+        ];
+        if (!sizes[name].length)
+          throw new Error(
+            `changesSince: item "${item.id}" has no size for "${name}": give one in the item's sizes, the look's sizes or the options' sizes`,
+          );
+      }
+      compared.push([item, sizes]);
+    }
+    const versions = [
+      ["the previous version", previous],
+      ["this version", generator],
+    ];
+    const out = [];
+    for (const [item, sizes] of compared) {
+      const { id } = item;
+      let error = null;
+      for (const [which, g] of versions) {
+        try {
+          g.check(item.design);
+        } catch (e) {
+          error = `${which} can't draw its design: ${e.message}`;
+          break;
+        }
+      }
+      const differ = [];
+      for (const name of error ? [] : names) {
+        for (const size of sizes[name]) {
+          const drawn = [];
+          for (const [which, g] of versions) {
+            try {
+              drawn.push(
+                coloured
+                  ? g.draw(item, name, { size, id: "changes" }).svg
+                  : JSON.stringify(g.geometry(item, name, { size })),
+              );
+            } catch (e) {
+              error = `${which} can't draw it in "${name}" at ${size.join(" x ")}: ${e.message}`;
+              break;
+            }
+          }
+          if (error) break;
+          if (drawn[0] !== drawn[1]) {
+            differ.push(name);
+            break;
+          }
+        }
+        if (error) break;
+      }
+      if (error) out.push({ id, error });
+      else if (differ.length) out.push({ id, layouts: differ });
+    }
+    return out;
+  }
+
   // A new design for a stored design this generator can't draw, composed after `context`, keeping every choice of the old
   // design this generator still accepts: its seed, each layout's alternative, each window slot's shape, each pattern
   // slot's pattern, its base and contrast, and each accent in its place. Only what it can't accept is chosen again
@@ -1746,6 +1888,7 @@ export function createGenerator(look) {
     options,
     choose,
     changes,
+    changesSince,
     refit,
     draw,
     geometry,

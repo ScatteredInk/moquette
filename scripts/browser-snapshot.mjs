@@ -1,5 +1,7 @@
 // Renders in real browsers and compares the hashes with the snapshots the tests pin: every built-in pattern
 // (test/catalogue.snapshot.json), and the example configs' layouts with their designs and text (test/draw.snapshot.json).
+// It also runs changesSince on the records example against moquette 0.3.0, bundled from its alias moquette-0.3, which
+// lists nothing.
 // The font files are read here and passed to the page as base64, so text is set from the same bytes as in the tests.
 // Run in CI: node scripts/browser-snapshot.mjs (needs playwright and its browsers installed).
 import { readFileSync } from "node:fs";
@@ -23,12 +25,17 @@ import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(
 import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))};
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
+import { createGenerator as previousVersion } from "moquette-0.3";
 const colours = { base: '#1d2a6b', a: '#ff9f1c', b: '#f2ee6a', c: '#e0368a', ink: '#000000' };
 const SIZES = [[160, 160], [50, 160], [480, 20], [1200, 300]];
 const names = Object.keys(PATTERNS).map((n) => (isOpen(n) ? n + '(triangle)' : n));
 window.renderPatterns = () => Object.fromEntries(names.map((name) => [name,
   SIZES.map(([w, h]) => paint(fit(patternNamed(name), w, h), region(0, 0, w, h), { colours, seed: name, id: 'r', patterns: PATTERNS, shapes: PATTERN_SHAPES }))]));
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+window.changesSince = (config, collection, fonts) => {
+  const look = { ...config, fonts: Object.fromEntries(Object.entries(config.fonts).map(([k, f]) => [k, loadFont(bytes(fonts[f]))])) };
+  return createGenerator(look).changesSince(collection, previousVersion(look));
+};
 window.renderDrawings = (configs, fonts) => drawings({ createGenerator, loadFont }, configs, Object.fromEntries(Object.entries(fonts).map(([k, v]) => [k, bytes(v)])));
 `;
 const bundle = (
@@ -41,6 +48,9 @@ const bundle = (
   })
 ).outputFiles[0].text;
 const { configs, fonts } = inputs();
+const records = JSON.parse(
+  readFileSync(here("../examples/records.collection.json"), "utf8"),
+);
 const fonts64 = Object.fromEntries(
   Object.entries(fonts).map(([k, v]) => [k, Buffer.from(v).toString("base64")]),
 );
@@ -72,8 +82,21 @@ for (const type of [chromium, firefox, webkit]) {
     ([c, f]) => window.renderDrawings(c, f),
     [configs, fonts64],
   );
+  const listed = await page.evaluate(
+    ([c, r, f]) => window.changesSince(c, r, f),
+    [configs.records, records, fonts64],
+  );
   await browser.close();
   compare(type.name(), "patterns", patterns, catalogueSnapshot);
   compare(type.name(), "layouts", drawn, drawSnapshot);
+  if (JSON.stringify(listed) !== "[]") {
+    failed++;
+    console.error(
+      `${type.name()}: changesSince against moquette 0.3.0 listed ${JSON.stringify(listed)}`,
+    );
+  } else
+    console.log(
+      `${type.name()}: changesSince against moquette 0.3.0 listed nothing`,
+    );
 }
 if (failed) process.exit(1);

@@ -2,8 +2,15 @@
  * Creates a generator from a look: a palette, fonts, the motifs, window shapes, patterns and layouts to use, and the size of each layout.
  * Without a palette, only what geometry needs is checked (layouts, fonts, shapes and sizes); colour slots, `patterns` and
  * `slots` are kept but neither checked nor read, designs hold only layout choices, and the calls that need colours throw.
+ *
+ * A look whose `moquette` names the version its designs were approved under is refused when this version may draw them
+ * differently: before 1.0, when it names another minor version; from 1.0, another major version; older or newer.
+ * `options.upgrading` makes the generator anyway. A look without `moquette` is never refused for its version.
  * @param {import('./types.js').GeneratorConfig} look
+ * @param {import('./types.js').CreateGeneratorOptions} [opts]
  * @returns {import('./types.js').Generator}
- * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout
+ * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout;
+ *   if the look's `moquette` isn't major.minor, or names another version, naming both, unless `options.upgrading` is true;
+ *   if options has a key createGenerator doesn't have
  */
-export function createGenerator(look: import("./types.js").GeneratorConfig): import("./types.js").Generator;
+export function createGenerator(look: import("./types.js").GeneratorConfig, opts?: import("./types.js").CreateGeneratorOptions): import("./types.js").Generator;

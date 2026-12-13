@@ -380,6 +380,19 @@ export type GeneratorConfig = {
      * layout name → [width, height], the size draw uses for a layout when neither its options nor the item give one; the CLI reads it too
      */
     sizes?: Record<string, [number, number]> | undefined;
+    /**
+     * the major.minor version of moquette the look's designs were approved under, such as "0.4"; written by the application or designer, never by moquette. createGenerator refuses the look when it names another minor version (from 1.0, another major), unless given `upgrading`
+     */
+    moquette?: string | undefined;
+};
+/**
+ * Options of createGenerator.
+ */
+export type CreateGeneratorOptions = {
+    /**
+     * make the generator for a look whose `moquette` names another version, which is otherwise refused (default false)
+     */
+    upgrading?: boolean | undefined;
 };
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output. A design without
@@ -552,6 +565,33 @@ export type LookChange = {
      * can't check the item's design, against its layouts as a whole, as for a draft
      */
     problems: Problem[];
+};
+/**
+ * Options of a generator's changesSince.
+ */
+export type ChangesSinceOptions = {
+    /**
+     * layout name → sizes [width, height] at which both generators also draw every item, besides the size this generator resolves (the item's `sizes[layout]`, else the look's)
+     */
+    sizes?: Record<string, [number, number][]> | undefined;
+};
+/**
+ * One item listed by a generator's changesSince, named by its id: `layouts` for an item whose drawings differ between the
+ * two versions, `error` for an item either can't draw.
+ */
+export type VersionChange = {
+    /**
+     * the item's id
+     */
+    id: string;
+    /**
+     * the layouts whose drawings differ, in the order of this generator's layouts
+     */
+    layouts?: string[] | undefined;
+    /**
+     * why the item can't be drawn, beginning "the previous version" or "this version"
+     */
+    error?: string | undefined;
 };
 /**
  * The result of a generator's refit.
@@ -894,6 +934,10 @@ export type Generator = {
      * the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), with the layouts affected, and the items either can't draw; changes nothing
      */
     changes: (collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[];
+    /**
+     * the stored items whose drawings differ between `previous`, a generator from the version of moquette their designs were drawn with (0.2 or later), and this generator, each drawn as stored in every layout at the size this generator resolves and at each size in `options.sizes` (their geometry, in a look without a palette), with the layouts that differ, and the items either can't draw; skips drafts and, in a look with a palette, designs of layout choices only; throws for a 0.1 generator, and for an item and layout with no size; changes nothing
+     */
+    changesSince: (collection: Collection, previous: Generator, options?: ChangesSinceOptions) => VersionChange[];
     /**
      * applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
      */

@@ -1,5 +1,6 @@
 // moquette: one look across many layouts, from a palette you supply.
 export { createGenerator } from "./generator.js";
+export { version } from "./version.js";
 export {
   checkCollection,
   parseCollection,
@@ -49,6 +50,7 @@ export { PATTERNS } from "./catalogue.js";
 export { SHAPES, star, polygon, hankin } from "./geometry.js";
 
 /** @typedef {import('./types.js').GeneratorConfig} GeneratorConfig */
+/** @typedef {import('./types.js').CreateGeneratorOptions} CreateGeneratorOptions */
 /** @typedef {import('./types.js').Generator} Generator */
 /** @typedef {import('./types.js').Palette} Palette */
 /** @typedef {import('./types.js').PaletteOptions} PaletteOptions */
@@ -63,6 +65,8 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').DesignPart} DesignPart */
 /** @typedef {import('./types.js').ChangesOptions} ChangesOptions */
 /** @typedef {import('./types.js').LookChange} LookChange */
+/** @typedef {import('./types.js').ChangesSinceOptions} ChangesSinceOptions */
+/** @typedef {import('./types.js').VersionChange} VersionChange */
 /** @typedef {import('./types.js').RefitResult} RefitResult */
 /** @typedef {import('./types.js').DrawOptions} DrawOptions */
 /** @typedef {import('./types.js').DrawResult} DrawResult */
