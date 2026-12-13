@@ -18,7 +18,7 @@ The library runs in Node 20+, Bun, Deno and browsers; the CLI needs Node 20+.
 
 <div v-html="data.create"></div>
 
-`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), if the look has an unknown key, if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target, or if the layouts have pattern slots and the generator has no patterns to choose; the error gives the path in the look.
+`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), if the look has an unknown key, if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target, or if the layouts have pattern slots and the generator has no patterns to choose; the error gives the path in the look. It also refuses a look whose `moquette` names another version: see [The look's version](/guide/designs#the-look-s-version).
 
 ## Compose a collection
 

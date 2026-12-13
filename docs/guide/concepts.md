@@ -29,8 +29,11 @@ A generator is created by `createGenerator(look)`. The look is an object with th
 | `layouts` | named layouts |
 | `fonts` | fonts for text, by name, each loaded with `loadFont` |
 | `sizes` | layout → `[width, height]`, the size `draw` uses unless the item or the draw call gives one |
+| `moquette` | the major.minor version of moquette the look's designs were approved under, such as `"0.4"`; see [Changes between versions](/guide/designs#changes-between-versions) |
 
 Two generators with the same palette but different selections produce different looks. Every field but `layouts` is optional. Optional fields: `slots`, `userShapes`, `accents`, `rules` and `spread`; any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)). The [CLI](/guide/cli) reads the look from a config file.
+
+`createGenerator` refuses a look whose `moquette` names another minor version (from 1.0, another major version), older or newer; `createGenerator(look, { upgrading: true })` makes the generator anyway. See [The look's version](/guide/designs#the-look-s-version).
 
 ## Items
 
@@ -102,7 +105,7 @@ sketch.draw(item, 'sleeve');                          // Error: the look has no 
 
 - `createGenerator` checks only what geometry needs: `layouts`, `fonts`, shapes (`motifs`, `windows`, `userShapes` and the shapes layouts name) and `sizes`. Colour slots (including the palette's `fixed`), `patterns` and `slots` are kept, but neither checked nor read.
 - `compose` gives each draft its layout choices only: `windows`, `layouts` and `seed`. Such a design is a whole design: `strict: true` accepts it.
-- `compose`, `geometry`, `reads`, `problems`, `check`, `choose` and `changes` work. `problems` reads no patterns, so a param that only a pattern reads is listed as unread. `changes` compares geometry.
+- `compose`, `geometry`, `reads`, `problems`, `check`, `choose`, `changes` and `changesSince` work. `problems` reads no patterns, so a param that only a pattern reads is listed as unread. `changes` and `changesSince` compare geometry.
 - `options`, `draw`, `refit`, `hex`, `colours` and `textColour` throw "the look has no palette".
 - `vocabulary.colours` and `vocabulary.patterns` are `[]`.
 
@@ -163,7 +166,7 @@ A design without `base` holds only layout choices: `windows`, `layouts` and `see
 | `check`, `choose` | accept it, checking only its layout choices |
 | `geometry` | gives its geometry, which reads only layout choices |
 | `draw` | refuses it, as it refuses a draft |
-| `changes` | skips it |
+| `changes`, `changesSince` | skip it |
 | `refit` | leaves it as it is |
 
 Each layout choice is drawn from its own stream of the item's id, so a design composed without a palette has the seed, alternatives and window shapes the same item gets once the palette is added.
