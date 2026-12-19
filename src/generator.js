@@ -20,6 +20,7 @@ import {
   KINDS,
   allReads,
   designReads,
+  draftReads,
   readsData,
   unionReads,
   given as isGiven,
@@ -1107,10 +1108,24 @@ export function createGenerator(look, opts = {}) {
       ? chosen
       : Object.keys(l)[0];
   };
-  // The required fields a layout reads that `fields` ({ text, content, params }) don't give, as problems. With a design
-  // (filled), what it reaches: its alternative, the nodes whose `when` is true, the patterns it chose (none with
-  // `noPatterns`, for geometry, and none in a look without a palette); without, a draft, the layout's reads as a whole. A
-  // design of layout choices only in a look with a palette is a draft with its alternative pinned: that alternative's reads
+  // A draft's reads of a layout, in the alternative `alt`, or in every alternative as one when alt is null: the entries
+  // its lookups choose by the params given, the nodes whose `when` those params decide (all inside a `when` with a value
+  // drawn at random), and every pattern its slots allow
+  const draftFound = (name, alt, params) => {
+    const l = layouts[name];
+    const roots =
+      alt !== null ? [l[alt]] : isLayout(l) ? [l] : Object.values(l);
+    return unionReads(
+      roots.map((root) =>
+        draftReads(root, { params, patterns: slotPatterns, library }),
+      ),
+    );
+  };
+  // The required fields a layout reads that `fields` ({ text, content, params }) don't give, and the params a lookup it
+  // reaches finds no entry for, as problems. With a design (filled), what it reaches: its alternative, the nodes whose
+  // `when` is true, the entries its lookups choose, the patterns it chose (none with `noPatterns`, for geometry, and none
+  // in a look without a palette); without, a draft, what draftFound reads in every alternative. A design of layout
+  // choices only in a look with a palette is a draft with its alternative pinned
   const missingIn = (id, name, design, fields, noPatterns = false) => {
     let alt = null,
       found;
@@ -1120,10 +1135,9 @@ export function createGenerator(look, opts = {}) {
         own(altReads, name) &&
         chosen !== undefined &&
         own(altReads[name], chosen)
-      ) {
+      )
         alt = chosen;
-        found = altReads[name][chosen];
-      } else found = layoutReads[name];
+      found = draftFound(name, alt, fields.params || {});
     } else if (design) {
       alt = alternativeOf(name, design);
       found = designReads(alt === null ? layouts[name] : layouts[name][alt], {
@@ -1135,7 +1149,7 @@ export function createGenerator(look, opts = {}) {
             : null,
         library,
       });
-    } else found = layoutReads[name];
+    } else found = draftFound(name, null, fields.params || {});
     const out = [];
     for (const kind of KINDS)
       for (const [field, r] of found[kind])
@@ -1148,22 +1162,37 @@ export function createGenerator(look, opts = {}) {
             field,
             problem: "missing",
           });
+        else if (r.unmatched)
+          out.push({
+            item: id,
+            layout: name,
+            ...(alt === null ? {} : { alternative: alt }),
+            kind,
+            field,
+            value: r.unmatched.value,
+            problem: "unmatched",
+          });
     return out;
   };
-  // the error draw throws for missing fields: the item, the layout (and alternative) and every field; `problems` lists them
+  // the error draw throws for missing fields and unmatched params: the item, the layout (and alternative) and every
+  // field; `problems` lists them
   const missingError = (who, missing) => {
     const [{ layout, alternative }] = missing;
     const by = KINDS.map((kind) => [
       kind,
       missing
-        .filter((p) => p.kind === kind)
+        .filter((p) => p.kind === kind && p.problem === "missing")
         .map((p) => JSON.stringify(p.field)),
     ])
       .filter(([, fields]) => fields.length)
       .map(([kind, fields]) => `${kind} ${fields.join(", ")}`)
       .join("; ");
+    const unmatched = missing
+      .filter((p) => p.problem === "unmatched")
+      .map((p) => `${JSON.stringify(p.field)} (${JSON.stringify(p.value)})`)
+      .join(", ");
     const e = new Error(
-      `${who}: layout ${JSON.stringify(layout)}${alternative === undefined ? "" : ` (alternative ${JSON.stringify(alternative)})`} needs ${by}`,
+      `${who}: layout ${JSON.stringify(layout)}${alternative === undefined ? "" : ` (alternative ${JSON.stringify(alternative)})`}${by ? ` needs ${by}` : ""}${by && unmatched ? ";" : ""}${unmatched ? ` has no entry for params ${unmatched}` : ""}`,
     );
     e.problems = missing;
     return e;
