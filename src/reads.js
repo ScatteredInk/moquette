@@ -1,8 +1,9 @@
 // What a layout reads from an item: text fields (from its text nodes), images (named by its cutouts' `content`) and params
-// (from param() anywhere in it, or in the patterns its slots can draw). Each read is required unless the look gives a
-// fallback: an optional text node, a cutout with a child to draw without its image, a param with `otherwise`.
+// (from param() and lookup() anywhere in it, or in the patterns its slots can draw). Each read is required unless the look
+// gives a fallback: an optional text node, a cutout with a child to draw without its image, a param or lookup with
+// `otherwise`. A lookup's entry is chosen from params alone: when the params are known, only the chosen entry is read.
 
-import { isValue, resolve } from "./values.js";
+import { isValue, isLookup, lookupEntry, resolve } from "./values.js";
 import { own } from "./util.js";
 
 export const KINDS = ["text", "content", "params"];
@@ -15,64 +16,142 @@ const constant = (v) =>
     ? v.every(constant)
     : !isObject(v) || (!isValue(v) && Object.values(v).every(constant));
 
-/** an empty record of reads: kind → field → { required, otherwise: [the `otherwise` of each read that has one] } */
+/**
+ * an empty record of reads: kind → field → { required, otherwise: [the `otherwise` of each read that has one] }; a param
+ * also has `values` (the keys of the lookups reading it, null when none does), `open` (a read that isn't a lookup without
+ * `otherwise`), `noDefault` (a lookup with `otherwise` reads it) and `unmatched` ({ value } of a reached lookup without
+ * `otherwise` that no key matches)
+ */
 export const newReads = () => ({
   text: new Map(),
   content: new Map(),
   params: new Map(),
 });
+const record = (reads, kind, field) =>
+  reads[kind].get(field) ||
+  reads[kind]
+    .set(field, {
+      required: false,
+      otherwise: [],
+      values: null,
+      open: false,
+      noDefault: false,
+      unmatched: undefined,
+    })
+    .get(field);
 const add = (reads, kind, field, required, otherwise) => {
-  const r =
-    reads[kind].get(field) ||
-    reads[kind].set(field, { required: false, otherwise: [] }).get(field);
+  const r = record(reads, kind, field);
   if (required) r.required = true;
   if (otherwise !== undefined) r.otherwise.push(otherwise);
+  if (kind === "params") r.open = true;
+};
+const addKeys = (r, keys) => {
+  r.values ??= [];
+  for (const k of keys) if (!r.values.includes(k)) r.values.push(k);
 };
 
-/** the params a value reads: a param, and anything inside a value node, an array or an object */
-function valueReads(v, reads) {
+// values that may differ from cell to cell: a lookup under one counts with all its entries
+const PER_CELL = ["cycle", "pick", "range", "chance", "step", "shared"];
+// values drawn at random
+const RANDOM = ["pick", "range", "chance"];
+/** whether a value holds a value drawn at random */
+const random = (v) =>
+  Array.isArray(v)
+    ? v.some(random)
+    : isObject(v) &&
+      ((isValue(v) && RANDOM.includes(v.value)) ||
+        Object.values(v).some(random));
+
+/**
+ * A lookup read: records its param, its keys and whether it is required, and gives the entries it reaches. Without
+ * params (null), every entry and `otherwise`; with them, the one it chooses (none when it chooses none, and a value no key
+ * matches is recorded as unmatched), or, under a per-cell value (`cell`), every one
+ */
+function lookupReads(v, reads, params, cell) {
+  const r = record(reads, "params", v.name),
+    table = isObject(v.values) ? v.values : {};
+  addKeys(r, Object.keys(table));
+  if (v.otherwise === undefined) r.required = true;
+  else {
+    r.open = true;
+    r.noDefault = true;
+  }
+  const all = [
+    ...Object.values(table),
+    ...(v.otherwise === undefined ? [] : [v.otherwise]),
+  ];
+  if (params === null) return all;
+  const e = lookupEntry(v, params);
+  if (e.found === "unmatched" && r.unmatched === undefined)
+    r.unmatched = { value: e.given };
+  if (cell) return all;
+  return e.node === undefined ? [] : [e.node];
+}
+
+/**
+ * the params a value reads: a param, a lookup and the entries it reaches (see lookupReads), and anything inside a value
+ * node, an array or an object
+ */
+function valueReads(v, reads, params = null, cell = false) {
   if (Array.isArray(v)) {
-    for (const x of v) valueReads(x, reads);
+    for (const x of v) valueReads(x, reads, params, cell);
     return;
   }
   if (!isObject(v)) return;
   if (v.value === "param" && isValue(v)) {
     add(reads, "params", v.name, v.otherwise === undefined, v.otherwise);
-    if (v.otherwise !== undefined) valueReads(v.otherwise, reads);
+    if (v.otherwise !== undefined) valueReads(v.otherwise, reads, params, cell);
     return;
   }
+  if (isLookup(v)) {
+    for (const e of lookupReads(v, reads, params, cell))
+      valueReads(e, reads, params, cell);
+    return;
+  }
+  const inner = cell || (isValue(v) && PER_CELL.includes(v.value));
   for (const [k, x] of Object.entries(v))
-    if (k !== "value") valueReads(x, reads);
+    if (k !== "value") valueReads(x, reads, params, inner);
 }
 
-/** the params a pattern reads, and those of every pattern it draws with ref */
-function patternReads(node, reads, library, seen) {
+/** the params a pattern reads, and those of every pattern it draws with ref; a `when` in a pattern isn't resolved */
+function patternReads(node, reads, library, seen, params = null) {
   if (Array.isArray(node)) {
-    for (const x of node) patternReads(x, reads, library, seen);
+    for (const x of node) patternReads(x, reads, library, seen, params);
     return;
   }
   if (!isObject(node)) return;
-  if (isValue(node)) return valueReads(node, reads);
+  if (isValue(node)) return valueReads(node, reads, params);
   if (
     node.type === "ref" &&
     typeof node.name === "string" &&
     !seen.has(node.name)
   ) {
     seen.add(node.name);
-    patternReads(own(library, node.name), reads, library, seen);
+    patternReads(own(library, node.name), reads, library, seen, params);
   }
-  for (const x of Object.values(node)) patternReads(x, reads, library, seen);
+  for (const x of Object.values(node))
+    patternReads(x, reads, library, seen, params);
+}
+
+/** what a layout node in a child's place reads: a lookup standing for one reads its param and the entries it reaches */
+function childReads(node, reads, env, path) {
+  if (!isLookup(node)) return layoutReads(node, reads, env, path);
+  for (const e of lookupReads(node, reads, env.params ?? null, false))
+    childReads(e, reads, env, path);
+  return reads;
 }
 
 /**
  * Records what a layout node reads, in look order. `env`: `{ reached(node, path) → whether a node with `when` is drawn,
- * patterns(slot) → the pattern nodes a slot may draw, library }`. Paths are renderLayout's, so `when` resolves as it is drawn.
+ * patterns(slot) → the pattern nodes a slot may draw, library, params }`, `params` null to read every entry of every
+ * lookup. Paths are renderLayout's, so `when` resolves as it is drawn.
  */
 export function layoutReads(node, reads, env, path = "L") {
   if (!isObject(node)) return reads;
+  const params = env.params ?? null;
   // a node's `when` is read whether or not it is true; what is inside is read only when it is
   if (node.when !== undefined) {
-    valueReads(node.when, reads);
+    valueReads(node.when, reads, params);
     if (!env.reached(node, path)) return reads;
   }
   if (node.type === "text")
@@ -81,7 +160,7 @@ export function layoutReads(node, reads, env, path = "L") {
     add(reads, "content", node.content, !node.child);
   const slot = (s) => {
     for (const p of env.patterns(s))
-      patternReads(p, reads, env.library, new Set());
+      patternReads(p, reads, env.library, new Set(), params);
   };
   for (const [k, x] of Object.entries(node)) {
     if (["type", "when", "anchor", "field", "content", "optional"].includes(k))
@@ -90,39 +169,49 @@ export function layoutReads(node, reads, env, path = "L") {
       // a cutout draws its fill node's slot itself, never its when
       if (node.type === "cutout") {
         for (const [ck, cx] of Object.entries(x || {}))
-          if (!["type", "when", "slot"].includes(ck)) valueReads(cx, reads);
+          if (!["type", "when", "slot"].includes(ck))
+            valueReads(cx, reads, params);
         if (x) slot(x.slot);
-      } else layoutReads(x, reads, env, `${path}/b`);
+      } else childReads(x, reads, env, `${path}/b`);
     } else if (k === "children")
       x.forEach((c, i) => {
-        layoutReads(c, reads, env, `${path}+${i}`);
+        childReads(c, reads, env, `${path}+${i}`);
       });
     else if (k === "parts")
       x.forEach(([size, c, opts], i) => {
-        valueReads(size, reads);
-        if (opts?.min !== undefined) valueReads(opts.min, reads);
-        layoutReads(c, reads, env, `${path}/${i}`);
+        valueReads(size, reads, params);
+        if (opts?.min !== undefined) valueReads(opts.min, reads, params);
+        childReads(c, reads, env, `${path}/${i}`);
       });
     else if (k === "corner" && isObject(x))
-      patternReads(x, reads, env.library, new Set());
-    else valueReads(x, reads);
+      patternReads(x, reads, env.library, new Set(), params);
+    else valueReads(x, reads, params);
   }
   if (node.type === "fill" || node.type === "border") slot(node.slot);
   if (node.type === "panels") for (const s of node.slots) slot(s);
   return reads;
 }
 
-/** every read of a layout node, as if every `when` were true and every slot could draw any of its patterns */
+/**
+ * every read of a layout node, as if every `when` were true, every slot could draw any of its patterns and every lookup
+ * any of its entries
+ */
 export const allReads = (node, patterns, library, reads = newReads()) =>
-  layoutReads(node, reads, { reached: () => true, patterns, library });
+  layoutReads(node, reads, {
+    reached: () => true,
+    patterns,
+    library,
+    params: null,
+  });
 
 /**
- * The reads of a layout node drawn with one design: the nodes whose `when` is true for its seed and the params given, and
- * the pattern the design chose for each slot. A `when` that can't be resolved (it reads a param that isn't given) draws
- * nothing inside it.
+ * The reads of a layout node drawn with one design: the nodes whose `when` is true for its seed and the params given, the
+ * entries its lookups choose by those params, and the pattern the design chose for each slot. A `when` that can't be
+ * resolved (it reads a param that isn't given) draws nothing inside it.
  */
 export const designReads = (node, { seed, params, pattern, library }) =>
   layoutReads(node, newReads(), {
+    params,
     reached: (n, path) => {
       try {
         return !!resolve(
@@ -138,22 +227,64 @@ export const designReads = (node, { seed, params, pattern, library }) =>
     library,
   });
 
-/** reads as plain data: kind → field → { required } (params also `default`, when every read's `otherwise` is one constant) */
+/**
+ * The reads of a layout node for a draft, an item without a design: the entries its lookups choose by the params given,
+ * and every pattern its slots allow. A `when` without a value drawn at random is resolved by the params, as a design's
+ * is; one with such a value may be true, so what is inside it is read.
+ */
+export const draftReads = (node, { params, patterns, library }) =>
+  layoutReads(node, newReads(), {
+    params,
+    reached: (n, path) => {
+      if (random(n.when)) return true;
+      try {
+        return !!resolve(
+          n.when,
+          { seed: "", key: path, pkey: path, idx: {}, params },
+          "when",
+        );
+      } catch {
+        return false;
+      }
+    },
+    patterns,
+    library,
+  });
+
+// a key JSON and JavaScript order first: a whole number from 0, written plainly
+const indexKey = (k) => /^(0|[1-9]\d*)$/.test(k) && Number(k) <= 4294967294;
+/** a param's keys as `reads` gives them: whole numbers from 0 written plainly first, ascending, then the rest in order */
+const ordered = (keys) => [
+  ...keys.filter(indexKey).sort((a, b) => Number(a) - Number(b)),
+  ...keys.filter((k) => !indexKey(k)),
+];
+
+/**
+ * reads as plain data: kind → field → { required } (params also `default`, when every read's `otherwise` is one constant
+ * and no lookup with `otherwise` reads it; `values`, the keys of the lookups reading it; `closed`, when every read is a
+ * lookup without `otherwise`)
+ */
 export function readsData(reads) {
   const out = {};
   for (const kind of KINDS) {
     out[kind] = {};
-    for (const [field, { required, otherwise }] of reads[kind]) {
+    for (const [field, rec] of reads[kind]) {
+      const { required, otherwise } = rec;
       const r = { required };
       if (
         kind === "params" &&
         !required &&
+        !rec.noDefault &&
         otherwise.every(constant) &&
         otherwise.every(
           (o) => JSON.stringify(o) === JSON.stringify(otherwise[0]),
         )
       )
         r.default = otherwise[0];
+      if (kind === "params" && rec.values) {
+        r.values = ordered(rec.values);
+        if (!rec.open) r.closed = true;
+      }
       out[kind][field] = r;
     }
   }
@@ -166,8 +297,13 @@ export function unionReads(list) {
   for (const reads of list)
     for (const kind of KINDS)
       for (const [field, r] of reads[kind]) {
-        add(out, kind, field, r.required);
-        out[kind].get(field).otherwise.push(...r.otherwise);
+        const o = record(out, kind, field);
+        if (r.required) o.required = true;
+        o.otherwise.push(...r.otherwise);
+        if (r.values) addKeys(o, r.values);
+        if (r.open) o.open = true;
+        if (r.noDefault) o.noDefault = true;
+        if (o.unmatched === undefined) o.unmatched = r.unmatched;
       }
   return out;
 }
