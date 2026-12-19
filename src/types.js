@@ -26,14 +26,14 @@
  */
 
 /**
- * A value: a constant, or a value node made by cycle(), cycleBy(), pick(), range(), step(), chance(), once(), shared() or param().
+ * A value: a constant, or a value node made by cycle(), cycleBy(), pick(), range(), step(), chance(), once(), shared(), param() or lookup().
  * @template T
  * @typedef {T | ValueNode} Value
  */
 
 /**
- * A value node, as plain data: `{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param', … }`.
- * @typedef {{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param', [key: string]: any }} ValueNode
+ * A value node, as plain data: `{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param' | 'lookup', … }`.
+ * @typedef {{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param' | 'lookup', [key: string]: any }} ValueNode
  */
 
 /**
@@ -44,7 +44,8 @@
 
 /**
  * A layout node, as plain data: `{ type: 'split' | 'fill' | 'solid' | 'over' | 'edge' | 'cutout' | 'panels' | 'border' | 'anchor' | 'text' | 'box', … }`, with `child`, `children` or `parts`.
- * Any layout node can carry `anchor: 'name'` to have its box reported by draw().
+ * Any layout node can carry `anchor: 'name'` to have its box reported by draw(). A box's child, a split part's child and
+ * an entry of over can be a lookup() whose entries and `otherwise` are layout nodes.
  * @typedef {{ type: string, anchor?: string, [key: string]: any }} LayoutNode
  */
 
@@ -304,6 +305,8 @@
  * `["layouts", "sleeve", "right", "parts", 0, 1]`; it is not a stable id. `box` is the region the node is drawn in; for a
  * `box` node, the box it places its child in; for a cutout, its size square, as its anchor. A cutout's child is a region of
  * its own (its path ends in `"child"`), with the box its pattern or image is painted in, clipped by the cutout's outline.
+ * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
+ * `[…, "child", "values", "12"]`; the lookup has no region of its own.
  * Numbers are rounded to 2 decimal places.
  * @typedef {object} Region
  * @property {Array<string | number>} path
@@ -336,22 +339,30 @@
 
 /**
  * A problem of an item against a look. `missing`: a required field a layout reaches that the item (and draw's options)
- * don't give. `unread`: a field of the item's text, content or params that no layout reads.
+ * don't give. `unmatched`: a param whose value matches no key of a lookup without `otherwise` that a layout reaches.
+ * `unread`: a field of the item's text, content or params that no layout reads.
  * @typedef {object} Problem
  * @property {string} item  the item's id
- * @property {string} [layout]  for a missing field, the layout that needs it
- * @property {string} [alternative]  for a missing field of a layout with alternatives, the alternative the design draws
+ * @property {string} [layout]  for a missing or unmatched field, the layout that reads it
+ * @property {string} [alternative]  for a missing or unmatched field of a layout with alternatives, the alternative the
+ *   design draws
  * @property {'text' | 'content' | 'params'} kind
  * @property {string} field
- * @property {'missing' | 'unread'} problem
+ * @property {any} [value]  for an unmatched param, its value
+ * @property {'missing' | 'unmatched' | 'unread'} problem
  */
 
 /**
  * One field a layout reads. A text field is required unless every text node reading it is optional; an image, when a
- * cutout naming it has no child; a param, unless every read has `otherwise`.
+ * cutout naming it has no child; a param, unless every read (param() or lookup()) has `otherwise`.
  * @typedef {object} FieldRead
  * @property {boolean} required
- * @property {any} [default]  for a param that isn't required, its `otherwise`, when every read gives the same constant
+ * @property {any} [default]  for a param that isn't required, its `otherwise`, when every read gives the same constant;
+ *   never given for a param a lookup with `otherwise` reads
+ * @property {string[]} [values]  for a param a lookup reads, the keys of every lookup reading it, each once: whole numbers
+ *   from 0 written plainly first, ascending, then the rest in the order given
+ * @property {true} [closed]  for a param every read of which is a lookup without `otherwise`: `values` are all the look
+ *   accepts
  */
 
 /**
@@ -389,11 +400,11 @@
  * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[]} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), with the layouts affected, and the items either can't draw; changes nothing
  * @property {(collection: Collection, previous: Generator, options?: ChangesSinceOptions) => VersionChange[]} changesSince  the stored items whose drawings differ between `previous`, a generator from the version of moquette their designs were drawn with (0.2 or later), and this generator, each drawn as stored in every layout at the size this generator resolves and at each size in `options.sizes` (their geometry, in a look without a palette), with the layouts that differ, and the items either can't draw; skips drafts and, in a look with a palette, designs of layout choices only; throws for a 0.1 generator, and for an item and layout with no size; changes nothing
  * @property {(collection: Collection) => RefitResult} refit  applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
- * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param); throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
- * @property {(item: Item, layout: string, options?: GeometryOptions) => Geometry} geometry  what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing; throws, naming the key, if options has a key geometry doesn't have
+ * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
+ * @property {(item: Item, layout: string, options?: GeometryOptions) => Geometry} geometry  what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing or a param matches no entry of a lookup on a layout node it reaches; throws, naming the key, if options has a key geometry doesn't have
  * @property {(design: Design) => Record<string, string>} colours  the colour slot → hex map draw paints a design with: base, the accent slots, contrast (the derived one, for a design without one), ink and every fixed colour; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
  * @property {(design: Design, options: TextColourOptions) => string} textColour  the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or both `colour` and `color` or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
- * @property {(item: Item) => Problem[]} problems  the item's missing fields, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against each layout's reads, and a design of layout choices only, in a look with a palette, against the reads of the alternative it names; throws if the item's design doesn't fit
+ * @property {(item: Item) => Problem[]} problems  the item's missing fields and unmatched params, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against what each layout reaches by the item's params in every alternative and every pattern its slots allow, and a design of layout choices only, in a look with a palette, against the reads of the alternative it names; throws if the item's design doesn't fit
  * @property {Record<string, LayoutReads>} reads  layout name → what it reads from an item
  * @property {(design: Design) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without `base`, and any design in a look without a palette, is checked for its layout choices only
  * @property {(name: string) => string} hex  a palette colour's hex value; throws "the look has no palette" in a look without one

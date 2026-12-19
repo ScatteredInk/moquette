@@ -47,14 +47,14 @@ export type ColourRules = {
     neighboursShare?: boolean | undefined;
 };
 /**
- * A value: a constant, or a value node made by cycle(), cycleBy(), pick(), range(), step(), chance(), once(), shared() or param().
+ * A value: a constant, or a value node made by cycle(), cycleBy(), pick(), range(), step(), chance(), once(), shared(), param() or lookup().
  */
 export type Value<T> = T | ValueNode;
 /**
- * A value node, as plain data: `{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param', … }`.
+ * A value node, as plain data: `{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param' | 'lookup', … }`.
  */
 export type ValueNode = {
-    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "param";
+    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "param" | "lookup";
     [key: string]: any;
 };
 /**
@@ -67,7 +67,8 @@ export type PatternNode = {
 };
 /**
  * A layout node, as plain data: `{ type: 'split' | 'fill' | 'solid' | 'over' | 'edge' | 'cutout' | 'panels' | 'border' | 'anchor' | 'text' | 'box', … }`, with `child`, `children` or `parts`.
- * Any layout node can carry `anchor: 'name'` to have its box reported by draw().
+ * Any layout node can carry `anchor: 'name'` to have its box reported by draw(). A box's child, a split part's child and
+ * an entry of over can be a lookup() whose entries and `otherwise` are layout nodes.
  */
 export type LayoutNode = {
     type: string;
@@ -748,6 +749,8 @@ export type TextLine = {
  * `["layouts", "sleeve", "right", "parts", 0, 1]`; it is not a stable id. `box` is the region the node is drawn in; for a
  * `box` node, the box it places its child in; for a cutout, its size square, as its anchor. A cutout's child is a region of
  * its own (its path ends in `"child"`), with the box its pattern or image is painted in, clipped by the cutout's outline.
+ * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
+ * `[…, "child", "values", "12"]`; the lookup has no region of its own.
  * Numbers are rounded to 2 decimal places.
  */
 export type Region = {
@@ -837,7 +840,8 @@ export type Geometry = {
 };
 /**
  * A problem of an item against a look. `missing`: a required field a layout reaches that the item (and draw's options)
- * don't give. `unread`: a field of the item's text, content or params that no layout reads.
+ * don't give. `unmatched`: a param whose value matches no key of a lookup without `otherwise` that a layout reaches.
+ * `unread`: a field of the item's text, content or params that no layout reads.
  */
 export type Problem = {
     /**
@@ -845,27 +849,43 @@ export type Problem = {
      */
     item: string;
     /**
-     * for a missing field, the layout that needs it
+     * for a missing or unmatched field, the layout that reads it
      */
     layout?: string | undefined;
     /**
-     * for a missing field of a layout with alternatives, the alternative the design draws
+     * for a missing or unmatched field of a layout with alternatives, the alternative the
+     * design draws
      */
     alternative?: string | undefined;
     kind: "text" | "content" | "params";
     field: string;
-    problem: "missing" | "unread";
+    /**
+     * for an unmatched param, its value
+     */
+    value?: any;
+    problem: "missing" | "unmatched" | "unread";
 };
 /**
  * One field a layout reads. A text field is required unless every text node reading it is optional; an image, when a
- * cutout naming it has no child; a param, unless every read has `otherwise`.
+ * cutout naming it has no child; a param, unless every read (param() or lookup()) has `otherwise`.
  */
 export type FieldRead = {
     required: boolean;
     /**
-     * for a param that isn't required, its `otherwise`, when every read gives the same constant
+     * for a param that isn't required, its `otherwise`, when every read gives the same constant;
+     * never given for a param a lookup with `otherwise` reads
      */
     default?: any;
+    /**
+     * for a param a lookup reads, the keys of every lookup reading it, each once: whole numbers
+     * from 0 written plainly first, ascending, then the rest in the order given
+     */
+    values?: string[] | undefined;
+    /**
+     * for a param every read of which is a lookup without `otherwise`: `values` are all the look
+     * accepts
+     */
+    closed?: true | undefined;
 };
 /**
  * The fields one alternative of a layout reads, by kind, each in the look's order.
@@ -943,11 +963,11 @@ export type Generator = {
      */
     refit: (collection: Collection) => RefitResult;
     /**
-     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param); throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
+     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
      */
     draw: (item: Item, layout: string, options?: DrawOptions) => DrawResult;
     /**
-     * what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing; throws, naming the key, if options has a key geometry doesn't have
+     * what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing or a param matches no entry of a lookup on a layout node it reaches; throws, naming the key, if options has a key geometry doesn't have
      */
     geometry: (item: Item, layout: string, options?: GeometryOptions) => Geometry;
     /**
@@ -959,7 +979,7 @@ export type Generator = {
      */
     textColour: (design: Design, options: TextColourOptions) => string;
     /**
-     * the item's missing fields, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against each layout's reads, and a design of layout choices only, in a look with a palette, against the reads of the alternative it names; throws if the item's design doesn't fit
+     * the item's missing fields and unmatched params, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against what each layout reaches by the item's params in every alternative and every pattern its slots allow, and a design of layout choices only, in a look with a palette, against the reads of the alternative it names; throws if the item's design doesn't fit
      */
     problems: (item: Item) => Problem[];
     /**

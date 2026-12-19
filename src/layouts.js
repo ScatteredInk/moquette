@@ -2,7 +2,7 @@
 // The library defines no surfaces of its own: spines, banners, cards and borders are all layouts a user writes.
 // Any node can carry `anchor: 'name'`, and draw() reports that region's box, e.g. where text can go.
 
-import { resolve } from "./values.js";
+import { resolve, isLookup, lookupChosen } from "./values.js";
 import { paint, fit } from "./patterns.js";
 import {
   mul,
@@ -149,6 +149,12 @@ export function slotsOf(
   out = { patterns: new Set(), windows: new Set() },
 ) {
   if (!layout || typeof layout !== "object") return out;
+  // a lookup standing for a child: any of its entries may be drawn
+  if (isLookup(layout)) {
+    for (const e of Object.values(layout.values || {})) slotsOf(e, out);
+    if (layout.otherwise !== undefined) slotsOf(layout.otherwise, out);
+    return out;
+  }
   if (layout.type === "fill" || layout.type === "border")
     out.patterns.add(layout.slot);
   if (layout.type === "panels")
@@ -242,8 +248,29 @@ export function renderLayout(layout, w, h, env) {
           },
         );
 
-  // path keys the randomness; keys is the node's config path (a list of keys), for messages and regions
+  // a lookup standing for a child: the node it chooses by the item's params, and that node's config path, through
+  // `values` and its key or through `otherwise`; a lookup it chooses chooses in turn. Throws when it chooses none
+  const chosen = (node, keys) => {
+    while (isLookup(node)) {
+      let e;
+      try {
+        e = lookupChosen(node, env.params);
+      } catch (err) {
+        throw new Error(`${pathText(keys)}: ${err.message}`);
+      }
+      keys =
+        e.found === "entry"
+          ? [...keys, "values", e.key]
+          : [...keys, "otherwise"];
+      node = e.node;
+    }
+    return [node, keys];
+  };
+
+  // path keys the randomness; keys is the node's config path (a list of keys), for messages and regions. A lookup is
+  // transparent to the randomness: the node it chooses keeps the lookup's path
   function go(node, x, y, w, h, path, keys) {
+    if (isLookup(node)) [node, keys] = chosen(node, keys);
     if (!node || !LAYOUT_NODES.includes(node.type))
       throw new Error(
         `"${node?.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(", ")}`,
@@ -629,10 +656,11 @@ export function renderLayout(layout, w, h, env) {
   /**
    * A node's need along `axis`, in px, in a region `across` px across it: the length its text needs, combined through over
    * (the largest), box (divided by its size along the axis) and split (along the axis, each part's need divided by its
-   * share, the largest; across it, the largest part's need). Other nodes, nodes whose `when` is false and parts of size 0
-   * need nothing. Values resolve as the walk that draws resolves them
+   * share, the largest; across it, the largest part's need); a lookup, what the entry it chooses needs. Other nodes, nodes
+   * whose `when` is false and parts of size 0 need nothing. Values resolve as the walk that draws resolves them
    */
   function needOf(node, axis, across, path, keys) {
+    if (isLookup(node)) [node, keys] = chosen(node, keys);
     if (!node || typeof node !== "object") return 0;
     const ctx = ctxFor(path),
       v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);

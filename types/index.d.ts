@@ -65,7 +65,7 @@ export type TextOptions = import("./types.js").TextOptions;
 export type BoxOptions = import("./types.js").BoxOptions;
 export type Value<T> = import("./types.js").Value<T>;
 export { checkCollection, parseCollection, formatCollection } from "./collection.js";
-export { cycle, cycleBy, pick, range, step, chance, once, shared, param } from "./values.js";
+export { cycle, cycleBy, pick, range, step, chance, once, shared, param, lookup } from "./values.js";
 export { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref } from "./patterns.js";
 export { split, fill, solid, over, edge, cutout, panels, border, anchor, text, box } from "./layouts.js";
 export { SHAPES, star, polygon, hankin } from "./geometry.js";
