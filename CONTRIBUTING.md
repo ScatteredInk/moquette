@@ -11,6 +11,7 @@
 - moquette is developed through applications that use it as people do. Each has its own stories. A moquette story comes from an application story the library can't yet serve, and its check is a script in that application.
 - A release milestone is a set of moquette stories, each an issue labelled `story`, with its check: which application, and what would fail it.
 - A story is closed when its check passes against `main` and the app's own code for that job (its bookkeeping) has been deleted. A story that no app exercises is deferred, not built. A story is closed whole; any part that is deferred becomes a separate story.
+- The CLI keeps a series in files, with no code. A story that changes what can be done to a stored look or collection includes its CLI part, checked on the records series in moquette's CI (`examples/records.collection.json`, `test/cli-records.test.js`). Calls that only make sense inside an application's code, such as `geometry`, stay out of the CLI.
 - A change to a stored format (look, item, design) or to the shape of a call starts with a decision: a short note, checked by the maintainer before building, saying what changes, the model and why, before and after, the rules, and the check.
 - Implementation issues are short, written just before building, and link their stories. They carry no open questions; questions are settled with the maintainer first.
 - Work is built on `main` in small pull requests. Unreleased `main` may change freely. A release is tagged when its milestone's stories are closed.
