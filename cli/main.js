@@ -69,7 +69,7 @@ reads are listed on stderr. A design given with --design is drawn with placehold
   --design <file|json|->   draw a design instead, as a file, inline JSON, or - for stdin
   --size <WxH>             the size (default: the item's sizes, else the config's sizes, for the layout)
   --content <name=url>     an image, shown in the cutouts whose content names it; repeatable
-  --param <name=value>     a value for param() in the layout; repeatable
+  --param <name=value>     a value for param() and lookup() in the layout; repeatable
   --text <field=text>      text for the layout's text nodes; repeatable
   --id <prefix>            id prefix, to keep two copies on one page apart
   --strict                 also fail if the item has fields no layout reads

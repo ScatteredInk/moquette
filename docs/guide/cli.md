@@ -95,7 +95,7 @@ Draws one item with its stored design, and prints one SVG or writes it with `-o`
 | `--design <file \| json \| ->` | a design instead of an item: a file, inline JSON, or `-` for stdin. It must be a single design, not an array |
 | `--size <W>x<H>` | size of this drawing |
 | `--content <name>=<url>` | an image, shown in the cutouts whose `content` names it; repeatable |
-| `--param <name>=<value>` | value for `param(name)` in the layout; numbers and `true`/`false` are converted; repeatable |
+| `--param <name>=<value>` | value for `param(name)` and `lookup(name, …)` in the layout; numbers and `true`/`false` are converted; repeatable |
 | `--text <field>=<text>` | text for the layout's text nodes, kept as text; repeatable |
 | `--id <prefix>` | SVG id prefix |
 | `--strict` | also fail, writing nothing, if the item has fields no layout reads |

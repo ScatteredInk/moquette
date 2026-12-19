@@ -44,7 +44,7 @@ An item is one thing in the series: an object with these fields.
 | `id` | a non-empty string, unique in the collection, such as a post's slug: the item's identity | composing: a draft's design is composed from it. Drawing doesn't depend on it |
 | `text` | field → string, for the layout's `text` nodes | drawing |
 | `content` | image name → image URL, shown in the cutouts whose `content` names it | drawing |
-| `params` | name → value, for `param()` in the layouts and patterns | drawing |
+| `params` | name → value, for `param()` and `lookup()` in the layouts and patterns | drawing |
 | `sizes` | layout → `[width, height]`, in place of the look's `sizes` | drawing |
 | `data` | anything: the application's own, kept with the item | never |
 | `design` | the item's [design](#designs); without one, the item is a draft | composing, as the context for the items after it, and drawing |
@@ -53,7 +53,7 @@ Only `id` is required. A field given as `null` counts as absent: `design: null` 
 
 Composing reads only `id` and `design`. Drawing reads the design, `text`, `content`, `params` and `sizes`; values that belong to one drawing, such as a smaller size, are given with the draw call. See [Drawing](/guide/drawing).
 
-Each layout states which fields of `text`, `content` and `params` it reads, and which it requires, in `gen.reads` ([What a layout reads](/guide/layouts#what-a-layout-reads)). `draw` refuses an item missing a required field, and `gen.problems(item)` lists an item's missing fields and the fields no layout reads ([Missing fields](/guide/drawing#missing-fields)).
+Each layout states which fields of `text`, `content` and `params` it reads, and which it requires, in `gen.reads` ([What a layout reads](/guide/layouts#what-a-layout-reads)). `draw` refuses an item missing a required field, and `gen.problems(item)` lists an item's missing fields, its params no lookup has an entry for, and the fields no layout reads ([Missing fields](/guide/drawing#missing-fields)).
 
 ## Collections
 

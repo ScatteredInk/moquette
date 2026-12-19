@@ -979,7 +979,7 @@ export type Generator = {
      */
     textColour: (design: Design, options: TextColourOptions) => string;
     /**
-     * the item's missing fields and unmatched params, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against what each layout reaches by the item's params in every alternative and every pattern its slots allow, and a design of layout choices only, in a look with a palette, against the reads of the alternative it names; throws if the item's design doesn't fit
+     * the item's missing fields and unmatched params, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against what its params reach in every alternative of each layout and every pattern its slots allow, and a design of layout choices only, in a look with a palette, against what its params reach in the alternative it names; throws if the item's design doesn't fit
      */
     problems: (item: Item) => Problem[];
     /**
