@@ -26,7 +26,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, optional, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
 
-Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout.
+Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a `split` part's child and an entry of `over` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
 
 <div class="example">
 <div v-html="ex.split.code"></div>
@@ -150,15 +150,39 @@ One end may be a list of slots. The first slot in the list whose contrast with t
 cutout({ shape: 'circle', size: .6, duotone: ['ink', 'a'] }, fill('primary'))
 ```
 
+## Choosing by an item's params
+
+`lookup(name, values, otherwise)` gives the entry of the table `values` whose key is the item's param `name`, else `otherwise`. In JSON it is `{ "value": "lookup", "name": …, "values": { … }, "otherwise": … }`.
+
+```js
+// a deck of cards: each card holds its suit and rank
+{ id: 'spades-q', text: { index: 'Q' }, params: { suit: 'spade', rank: 12 } }
+{ id: 'joker-1', text: { index: 'JOKER' }, params: { rank: 'joker' } }
+
+box({ at: [.17, .12], size: [.66, .76] }, lookup('rank', { 11: jack, 12: queen, 13: king, joker: jester }, fill('face')))
+box({ at: [.03, .03], size: [.12, .08], when: lookup('rank', { joker: false }, true) },
+    text({ field: 'index', colour: lookup('suit', { spade: 'ink', heart: 'red' }) }))
+```
+
+- The param is read as `param` reads it: the item's `params`, with draw's `options.params` laid over them.
+- Keys are text. A value matches the key that is its text form: `12` and `"12"` match the key `12`, `true` matches `"true"`. A param that isn't a string, a number or a boolean is refused where it is looked up, naming the param.
+- `otherwise` is given when the param is missing or matches no key. Without `otherwise`, the param is required.
+- An entry, or `otherwise`, can be a value node, resolved in its place, as in `pick`, or another lookup, reached only for that entry: `lookup('suit', { spade: false, heart: lookup('rank', { 12: true }, false) })` is true only for the queen of hearts.
+- A lookup works wherever a value does: in layouts and patterns, in any option and in `when`.
+- In place of a child, a lookup's entries and `otherwise` are layout nodes, and exactly one is drawn: a `box`'s child, a `split` part's child or an entry of `over`. A layout, an alternative and a cutout's child (a `fill`) can't be a lookup; a cutout's `shape` is a fixed name, so a lookup chooses between cutouts. In an `'auto'` split part, each entry and `otherwise` must reach a `text` node, and the part's need is the chosen entry's.
+- A table can't have the key `type` or `value`: `createGenerator` refuses it, naming the key, so a table is never taken for a node.
+- The entry is chosen from params alone. The design records nothing for a lookup: changing a param changes the drawing, never the stored design. Alternatives are still chosen by `compose`.
+- A value no key of a lookup matches, when the lookup has no `otherwise`, is a problem, `unmatched` ([Missing fields](/guide/drawing#missing-fields)).
+
 ## What a layout reads
 
-A layout reads three kinds of field from an item: text (from its `text` nodes), images (named by its cutouts' `content`) and params (from `param()` anywhere in it, or in a pattern one of its slots can choose). Each is required unless the look gives a fallback:
+A layout reads three kinds of field from an item: text (from its `text` nodes), images (named by its cutouts' `content`) and params (from `param()` and `lookup()` anywhere in it, or in a pattern one of its slots can choose). Each is required unless the look gives a fallback:
 
 | field | required unless |
 |---|---|
 | text | every `text` node reading it has `optional: true` |
 | image | every cutout naming it has a child |
-| param | every `param()` reading it has an `otherwise` |
+| param | every `param()` and `lookup()` reading it has an `otherwise` |
 
 `gen.reads[layout]` states what a layout reads, as plain data, in the look's order:
 
@@ -172,10 +196,18 @@ gen.reads.card
 ```
 
 - `size` is the look's `sizes[layout]`, or `null`.
-- `text`, `content` and `params` list every field the layout can reach, in any alternative and in any pattern its slots can choose, each as `{ required }`. A param that isn't required also has `default` when every read gives the same constant `otherwise`.
+- `text`, `content` and `params` list every field the layout can reach, in any alternative, in any pattern its slots can choose and in any entry of a lookup, each as `{ required }`. A param that isn't required also has `default` when every read gives the same constant `otherwise`; a lookup's `otherwise` is its result, not the param's default, so a param a lookup with `otherwise` reads has no `default`.
+- A param a lookup reads also has `values`: the keys of every lookup reading it, each once. Whole numbers from 0 written plainly (`"1"`, `"12"`) come first, ascending, then the rest in the order given, as JSON orders keys (`"-1"`, `"1.5"` and `"07"` keep their place). A param no lookup reads has no `values`.
+- A param every read of which is a lookup without `otherwise` also has `closed: true`: its `values` are all the look accepts. A param's type isn't declared: `12` and `"12"` match the same key.
+
+```js
+deck.reads.face.params.suit   // { required: true, values: ['spade', 'heart'], closed: true }
+deck.reads.face.params.rank   // { required: true, values: ['1', …, '13', 'joker'] }   a pattern also reads it with param('rank')
+```
+
 - `alternatives` gives each alternative's `{ text, content, params }`, or `{}` for a layout without alternatives. A field is required at the top level if any alternative requires it.
 
-An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, and the patterns it chose for the slots those nodes fill. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing fields and the fields no layout reads.
+An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the entries its lookups choose by its params, and the patterns it chose for the slots those nodes fill. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
 
 ## Borders
 

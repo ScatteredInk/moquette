@@ -50,7 +50,7 @@ With none of them, `draw` throws, naming the item and the layout. A size is `[wi
 | `size` | `[width, height]` | the drawing's size, in place of the item's and the look's `sizes[layout]`; numbers above 0 |
 | `text` | `{ field: string \| null }` | text for the layout's `text` nodes, laid over the item's `text` |
 | `content` | `{ name: url \| null }` | images, each shown in the cutouts whose `content` names it; laid over the item's `content` |
-| `params` | object | values for `param()` in the layout and its patterns, laid over the item's `params`. A number must be a number, not text such as `"0.5"` |
+| `params` | object | values for `param()` and `lookup()` in the layout and its patterns, laid over the item's `params`. A number must be a number, not text such as `"0.5"` |
 | `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, the size in whole pixels, and a hash of the layout's name, the design, `text`, `content`, `params`, `minCell` and the exact size. The hash does not cover the generator: give an `id` to place two copies of the same drawing, or drawings from two generators, on one page |
 | `minCell` | number | default 1. `subdivide` and a `ref` to a pattern that refers to itself stop at a cell smaller than twice `minCell` px; larger values give smaller files |
 | `inner` | boolean | default `false`. Return the drawing without its `<svg>` wrapper |
@@ -69,12 +69,14 @@ Each layout states what it reads from an item, and which fields are required ([W
 <div v-html="data.missing"></div>
 
 - Without `placeholders`, `draw` throws for the missing required fields of the drawing, with one error naming the item, the layout (and the alternative drawn) and every field. `error.problems` lists them as `{ item, layout, alternative, kind, field, problem: 'missing' }`, `kind` being `'text'`, `'content'` or `'params'`; `alternative` is given for a layout with alternatives. A missing optional field draws as it would without the field, and isn't listed.
-- With `placeholders: true`, `draw` draws the item: missing text as the field's name, in the node's style; a missing required image as the cutout's outline, in `ink`. It returns the missing fields in `problems`. A missing required param still throws: a param has no neutral value.
+- A param whose value matches no key of a [lookup](/guide/layouts#choosing-by-an-item-s-params) the drawing reaches, when the lookup has no `otherwise`, is unmatched. `draw` throws for it in the same error as the missing fields, listing it in `error.problems` as `{ item, layout, alternative, kind: 'params', field, value, problem: 'unmatched' }`.
+- With `placeholders: true`, `draw` draws the item: missing text as the field's name, in the node's style; a missing required image as the cutout's outline, in `ink`. It returns the missing fields in `problems`. A missing required param or an unmatched param still throws: a param has no neutral value.
 - Without `placeholders`, `problems` is `[]`.
 
 `gen.problems(item)` lists an item's problems against the whole look, without drawing:
 
-- `missing`: the required fields each layout needs that the item doesn't give, layout by layout. An item with a design needs what its design reaches; a draft, everything each layout reads.
+- `missing`: the required fields each layout needs that the item doesn't give, layout by layout. An item with a design needs what its design reaches; a draft, what its params reach in each layout's alternatives and in every pattern its slots allow ([What a layout reads](/guide/layouts#what-a-layout-reads)).
+- `unmatched`: each param whose value matches no key of a lookup without `otherwise` that a layout reaches, once per field and layout, as `{ item, layout, alternative, kind: 'params', field, value, problem: 'unmatched' }`. `alternative` is given for a design in a layout with alternatives; a draft is checked in every alternative at once.
 - `unread`: each field of the item's `text`, `content` or `params` that no layout reads, as `{ item, kind, field, problem: 'unread' }`. Such a field isn't an error: a later layout may read it. It is listed so a misspelt field is found. `data` is never read.
 
 `problems` sees the item alone: a required field that is always given in `draw`'s options is listed as missing. It throws if the item's design doesn't fit the generator.
@@ -155,9 +157,10 @@ gen.geometry(collection[0], 'disc').regions[6];
 - Geometry comes from the same walk of the layout as `draw`, and equals `draw` with `placeholders: true` for the same item, layout, size and options: its anchors, text lines and outlines are those of the drawing.
 - A missing required text field gives the lines of its field name, as `placeholders` sets them, and `missing: true`. A missing required image gives `missing: true`. Both are listed in `problems`. A missing required param throws, naming the item, the layout and every missing field, with `error.problems`.
 - A node whose `when` is false gives its region with the box it would have had and `when: false`, and no regions inside it.
+- A lookup in place of a child gives the regions of the node it chooses only, with a path through the lookup's `values` and key, or through `otherwise`: `['layouts', 'face', 'panel', 'children', 1, 'child', 'values', '12']`. The lookup has no region of its own.
 - Numbers are rounded to 2 decimal places, as anchors are.
 - Geometry doesn't compose: an item without a design is refused, naming the item. It reads only the design's `windows`, `layouts` and `seed`; a window slot the design lacks is filled as `draw` fills it. A design that holds only layout choices is accepted.
-- Its missing fields are those the design reaches, as for `draw`, without patterns: a param that only a pattern reads isn't needed.
+- Its missing fields are those the design reaches, as for `draw`, without patterns: a param that only a pattern reads isn't needed. A param that matches no entry of a lookup on a layout node it reaches (standing for a child, in `when` or in an option) throws, as a missing param does; a lookup in a pattern isn't read.
 - `options` takes `size`, `text`, `content` and `params`, as `draw` does. Any other key is refused, naming it. Text nodes need the look's fonts.
 
 ## PNG

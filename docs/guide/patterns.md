@@ -52,6 +52,7 @@ Most settings accept a constant or a value node. These take plain values only: r
 | `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision. A `key` holds across a design's layouts: layout settings that use the same `key` get the same value in every layout, and a slot's pattern gets the same value wherever the slot is drawn |
 | `shared(value, key)` | decided once per lattice cell: every node in the same cell that uses the same `key` gets the same value, e.g. one corner for two ring systems |
 | `param(name, otherwise)` | a value from the item's `params` (with draw's `options.params` laid over them), or `otherwise`. `otherwise` can be a value node, such as `param('t', range(.15, .29))`, resolved as if it stood in the param's place. It works in patterns and in layouts. A number must be given as a number, not as text |
+| `lookup(name, values, otherwise)` | the entry of the table `values` whose key is the item's param `name` as text (`12` matches the key `12`), or `otherwise` when the param is missing or matches no key; without `otherwise`, the param is required. An entry can be a value node or another lookup. It works in patterns and in layouts; in a pattern it gives a value, not a node. In JSON: `{ "value": "lookup", "name": "suit", "values": { "spade": "ink", "heart": "red" } }`. See [Choosing by an item's params](/guide/layouts#choosing-by-an-item-s-params) |
 
 Value nodes nest: `cycleBy('copy', true, once(chance(.6)))`.
 

@@ -1207,8 +1207,9 @@ export function createGenerator(look, opts = {}) {
    * @param {import('./types.js').DrawOptions} [opts]
    * @returns {import('./types.js').DrawResult}
    * @throws {Error} if `options` has a key draw doesn't have, the message naming it; if a required field is missing (with
-   *   `placeholders`, a required param), the message naming the item, the layout and every field, and `error.problems`
-   *   listing them; if the item's design holds only layout choices; in a look without a palette
+   *   `placeholders`, a required param) or a param matches no entry of a lookup the drawing reaches (with `placeholders`
+   *   too), the message naming the item, the layout and every field, and `error.problems` listing them; if the item's
+   *   design holds only layout choices; in a look without a palette
    */
   function draw(item, name, opts = {}) {
     if (!coloured) throw new Error(NO_PALETTE);
@@ -1337,8 +1338,9 @@ export function createGenerator(look, opts = {}) {
    * @param {import('./types.js').GeometryOptions} [opts]
    * @returns {import('./types.js').Geometry}
    * @throws {Error} if the item has no design, or its design doesn't fit this generator; if `options` has a key geometry
-   *   doesn't have, the message naming it; if the item has no size for the layout; if a required param is missing, the
-   *   message naming the item, the layout and every missing field, and `error.problems` listing them
+   *   doesn't have, the message naming it; if the item has no size for the layout; if a required param is missing, or a
+   *   param matches no entry of a lookup on a layout node it reaches, the message naming the item, the layout and every
+   *   such field, and `error.problems` listing them
    */
   function geometry(item, name, opts = {}) {
     checkItem(item, undefined, true);
@@ -1419,12 +1421,15 @@ export function createGenerator(look, opts = {}) {
 
   /**
    * An item's problems against this look: for each layout, the required fields it reaches that the item doesn't give
-   * (`missing`), and the fields of its text, content and params no layout reads (`unread`). An item with a design reaches
-   * what its design draws; a draft, everything each layout reads. A design of layout choices only, in a look with a palette,
-   * is a draft with those choices pinned: it reaches everything the alternative it names reads. Sees the item alone: a field
-   * always given through draw's options is reported missing. `data` is never read.
+   * (`missing`) and the params it reaches whose value no key of a lookup without `otherwise` matches (`unmatched`), and
+   * the fields of its text, content and params no layout reads (`unread`). An item with a design reaches what its design
+   * draws; a draft, what its params reach in every alternative of each layout and in every pattern its slots allow (its
+   * lookups, and each `when` without a value drawn at random, resolved by its params). A design of layout choices only, in
+   * a look with a palette, is a draft with those choices pinned: it reaches what its params reach in the alternative it
+   * names. Sees the item alone: a field always given through draw's options is reported missing. `data` is never read.
    * @param {import('./types.js').Item} item
-   * @returns {import('./types.js').Problem[]} missing fields layout by layout, in the look's order, then unread fields
+   * @returns {import('./types.js').Problem[]} missing and unmatched fields layout by layout, in the look's order, then
+   *   unread fields
    * @throws {Error} if the item isn't one, or its design doesn't fit this generator; the message names the item
    */
   function problems(item) {
