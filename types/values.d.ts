@@ -64,3 +64,15 @@ export function shared(value: any, key: string): import("./types.js").ValueNode;
  * @returns {import('./types.js').ValueNode}
  */
 export function param(name: string, otherwise?: any): import("./types.js").ValueNode;
+/**
+ * The entry of a table chosen by one of the item's params: the entry of `values` whose key is the param's value as text
+ * (`12` matches `"12"`, `true` matches `"true"`), else `otherwise`. The param is read as `param` reads it, and is required
+ * unless `otherwise` is given. An entry, or `otherwise`, may be a value node, resolved in its place, or another lookup.
+ * Where a layout node takes a child (a box's child, a split part's child, an entry of `over`), a lookup may stand for it,
+ * its entries and `otherwise` being layout nodes. In JSON, `{ value: 'lookup', name, values, otherwise }`.
+ * @param {string} name
+ * @param {Record<string, any>} values  key → entry; a key can't be `type` or `value`
+ * @param {any} [otherwise]
+ * @returns {import('./types.js').ValueNode}
+ */
+export function lookup(name: string, values: Record<string, any>, otherwise?: any): import("./types.js").ValueNode;

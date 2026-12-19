@@ -16,6 +16,7 @@ export {
   once,
   shared,
   param,
+  lookup,
 } from "./values.js";
 export {
   ground,

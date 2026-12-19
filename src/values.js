@@ -94,6 +94,67 @@ export function param(name, otherwise) {
     : { value: "param", name, otherwise };
 }
 
+/**
+ * The entry of a table chosen by one of the item's params: the entry of `values` whose key is the param's value as text
+ * (`12` matches `"12"`, `true` matches `"true"`), else `otherwise`. The param is read as `param` reads it, and is required
+ * unless `otherwise` is given. An entry, or `otherwise`, may be a value node, resolved in its place, or another lookup.
+ * Where a layout node takes a child (a box's child, a split part's child, an entry of `over`), a lookup may stand for it,
+ * its entries and `otherwise` being layout nodes. In JSON, `{ value: 'lookup', name, values, otherwise }`.
+ * @param {string} name
+ * @param {Record<string, any>} values  key → entry; a key can't be `type` or `value`
+ * @param {any} [otherwise]
+ * @returns {import('./types.js').ValueNode}
+ */
+export function lookup(name, values, otherwise) {
+  return otherwise === undefined
+    ? { value: "lookup", name, values }
+    : { value: "lookup", name, values, otherwise };
+}
+
+/** whether a param's value can be looked up: a string, a number or a boolean */
+const scalar = (x) =>
+  typeof x === "string" || typeof x === "boolean" || typeof x === "number";
+
+/**
+ * How a lookup chooses from params: `{ found: 'entry', key, node }`, `{ found: 'otherwise', node }`, or, when nothing is
+ * chosen, `{ found: 'missing' }`, `{ found: 'unmatched', given }` or `{ found: 'refused', given }` (a value that isn't a
+ * string, a number or a boolean)
+ */
+export function lookupEntry(v, params) {
+  const given = own(params, v.name);
+  const fallback = (none) =>
+    v.otherwise !== undefined
+      ? { found: "otherwise", node: v.otherwise }
+      : none;
+  if (given === undefined) return fallback({ found: "missing" });
+  if (!scalar(given)) return { found: "refused", given };
+  const key = String(given);
+  if (Object.hasOwn(v.values, key))
+    return { found: "entry", key, node: v.values[key] };
+  return fallback({ found: "unmatched", given });
+}
+
+/** the entry a lookup chooses, as lookupEntry gives it; throws when it chooses none */
+export function lookupChosen(v, params) {
+  const e = lookupEntry(v, params);
+  if (e.found === "missing")
+    throw new Error(`no value supplied for param "${v.name}"`);
+  if (e.found === "refused")
+    throw new Error(
+      `param "${v.name}" is looked up, so it must be a string, a number or a boolean, not ${JSON.stringify(e.given)}`,
+    );
+  if (e.found === "unmatched")
+    throw new Error(
+      `param "${v.name}" is ${JSON.stringify(e.given)}, which no entry of its lookup matches`,
+    );
+  return e;
+}
+export const isLookup = (v) =>
+  v !== null &&
+  typeof v === "object" &&
+  !Array.isArray(v) &&
+  v.value === "lookup";
+
 // what cycle and step count by: the names in a config, and the counters the patterns keep (i along the repetition,
 // j the row, k the copy, d the depth, p the triangle's orientation)
 export const COUNTS = {
@@ -129,6 +190,7 @@ export const VALUE_KINDS = [
   "once",
   "shared",
   "param",
+  "lookup",
 ];
 export const isValue = (v) =>
   v !== null &&
@@ -176,6 +238,8 @@ export function resolve(v, ctx, name) {
       if (v.otherwise !== undefined) return resolve(v.otherwise, ctx, name);
       throw new Error(`no value supplied for param "${v.name}"`);
     }
+    case "lookup":
+      return resolve(lookupChosen(v, ctx.params).node, ctx, name);
   }
   throw new Error(`"${v.value}" is not a kind of value`);
 }
