@@ -146,6 +146,7 @@
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
  * @property {Record<string, [number, number]>} [sizes]  layout name → [width, height], the size draw uses for a layout when neither its options nor the item give one; the CLI reads it too
+ * @property {Record<string, Design>} [fixed]  layout name → the fixed design that layout is drawn with on every item, in place of the item's design. It is checked as a design and given in full: base, accents, contrast, a pattern for every pattern slot and a shape for every window slot the layout reaches with it, the layout's alternative if it has alternatives, and the seed; without a palette, only window slots, alternative and seed. The layout reads nothing of the item but its size: text, param, lookup, a cutout's content and 'auto' parts are refused in it, in the patterns its fixed design reaches and in the built shapes those name. Slots only such layouts reach aren't chosen by items' designs
  * @property {string} [moquette]  the major.minor version of moquette the look's designs were approved under, such as "0.4"; written by the application or designer, never by moquette. createGenerator refuses the look when it names another minor version (from 1.0, another major), unless given `upgrading`
  */
 
@@ -240,6 +241,15 @@
  * @property {string} [error]  why the item can't be drawn, beginning "the current look" or "the new look"
  * @property {Problem[]} problems  the item's problems against the new look, as its `problems` gives them; when the new look
  *   can't check the item's design, against its layouts as a whole, as for a draft
+ */
+
+/**
+ * The entry changes and changesSince list first, once, for the layouts with a fixed design in both looks (for changesSince,
+ * in this generator's look) whose drawings differ. Such layouts are left out of the items' entries.
+ * @typedef {object} FixedChange
+ * @property {true} fixed
+ * @property {string[]} layouts  the layouts with a fixed design whose drawings differ, including those the new generator has no size for
+ * @property {string[]} [unsized]  (changes) layouts not compared because the current generator has no size for them, no stored item gives one and the options' `sizes` add none
  */
 
 /**
@@ -407,7 +417,8 @@
 /**
  * What a layout reads from an item: every field it can reach, in any alternative and in any pattern its slots can choose,
  * by kind, in the look's order. A field is required if any alternative requires it. `size` is the look's `sizes[layout]`,
- * or null; `alternatives` gives each alternative's reads, `{}` for a layout without them.
+ * or null; `alternatives` gives each alternative's reads, `{}` for a layout without them. A layout with a fixed design reads
+ * nothing.
  * @typedef {AlternativeReads & { size: [number, number] | null, alternatives: Record<string, AlternativeReads> }} LayoutReads
  */
 
@@ -420,7 +431,7 @@
  * @property {string[]} windows
  * @property {string[]} layouts
  * @property {string[]} fonts
- * @property {{ patterns: string[], windows: string[] }} slots  the pattern slots and window slots the layouts use
+ * @property {{ patterns: string[], windows: string[] }} slots  the pattern slots and window slots items' designs choose: those the layouts use, but for those only layouts with a fixed design reach
  */
 
 /**
@@ -428,8 +439,8 @@
  * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
  * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one
  * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
- * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChange[]} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), with the layouts affected, and the items either can't draw; changes nothing
- * @property {(collection: Collection, previous: Generator, options?: ChangesSinceOptions) => VersionChange[]} changesSince  the stored items whose drawings differ between `previous`, a generator from the version of moquette their designs were drawn with (0.2 or later), and this generator, each drawn as stored in every layout at the size this generator resolves and at each size in `options.sizes` (their geometry, in a look without a palette), with the layouts that differ, and the items either can't draw; skips drafts and, in a look with a palette, designs of layout choices only; throws for a 0.1 generator, and for an item and layout with no size; changes nothing
+ * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => Array<FixedChange | LookChange>} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), with the layouts affected, and the items either can't draw; a layout both looks give a fixed design is compared once and listed first, in one `{ fixed: true, layouts }` entry, when the collection holds a stored design; changes nothing
+ * @property {(collection: Collection, previous: Generator, options?: ChangesSinceOptions) => Array<FixedChange | VersionChange>} changesSince  the layouts with a fixed design that differ, in one entry first, and the stored items whose drawings differ between `previous`, a generator from the version of moquette their designs were drawn with (0.2 or later), and this generator, each drawn as stored in every layout at the size this generator resolves and at each size in `options.sizes` (their geometry, in a look without a palette), with the layouts that differ, and the items either can't draw; skips drafts and, in a look with a palette, designs of layout choices only; throws for a 0.1 generator, and for an item and layout with no size; changes nothing
  * @property {(collection: Collection) => RefitResult} refit  applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
  * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
  * @property {(item: Item, layout: string, options?: GeometryOptions) => Geometry} geometry  what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing or a param matches no entry of a lookup on a layout node it reaches; throws, naming the key, if options has a key geometry doesn't have

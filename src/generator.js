@@ -12,16 +12,20 @@ import {
   britishPalette,
   namesIn,
   counterProblem,
+  leaves,
 } from "./validate.js";
 import { SHAPES, checkShape, shapeCommands } from "./geometry.js";
 import { isBuilt, checkBuiltShapes, shapesFor } from "./shapes.js";
 import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
+import { isValue, isLookup } from "./values.js";
+import { refNames } from "./patterns.js";
 import { checkItem, checkItems, itemName } from "./collection.js";
 import {
   KINDS,
   allReads,
   designReads,
   draftReads,
+  newReads,
   readsData,
   unionReads,
   given as isGiven,
@@ -34,6 +38,8 @@ const SEEDS = new WeakMap();
 const SIZES = new WeakMap();
 // the generators whose look has a palette, for changes to know whether another generator can draw
 const COLOURED = new WeakSet();
+// each generator's fixed designs, layout → design, for changes to know which layouts another generator fixes
+const FIXED = new WeakMap();
 // the error of a call that needs colours, in a look without a palette
 const NO_PALETTE = "the look has no palette";
 
@@ -262,6 +268,7 @@ const CONFIG_KEYS = [
   "rules",
   "spread",
   "sizes",
+  "fixed",
   "moquette",
 ];
 // names of user shapes and patterns: letters, digits, _, - and . (brackets and commas are kept for "tiles(star(8,3))")
@@ -287,6 +294,9 @@ const checkName = (name, what) => {
  * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout;
  *   if a built shape in `userShapes` has a part it refuses, names a shape that doesn't exist or reaches itself;
  *   if the look's `moquette` isn't major.minor, or names another version, naming both, unless `options.upgrading` is true;
+ *   if a fixed design names a layout, colour, pattern, window or alternative the look doesn't have, or lacks a choice its
+ *   layout draws, naming the layout and the field; if a layout with a fixed design reads the item (text, param, lookup, a
+ *   cutout's content or an 'auto' part, in the layout, a pattern its fixed design reaches or a built shape), naming the node;
  *   if options has a key createGenerator doesn't have
  */
 export function createGenerator(look, opts = {}) {
@@ -330,6 +340,21 @@ export function createGenerator(look, opts = {}) {
     )
       throw new Error(`sizes.${name} must be [width, height], numbers above 0`);
   }
+  if (look.fixed !== undefined && !isObject(look.fixed))
+    throw new Error("fixed must be an object: { layout: design }");
+  for (const [name, d] of Object.entries(look.fixed || {}))
+    if (!isObject(d))
+      throw new Error(
+        `fixed.${name} must be a design: { base, accents, contrast, patterns, windows, layouts, seed }`,
+      );
+  // the look's fixed designs: copied, so a later change to the look doesn't reach the generator
+  const fixed = Object.fromEntries(
+    Object.entries(look.fixed || {}).map(([name, d]) => [
+      name,
+      structuredClone(d),
+    ]),
+  );
+  const isFixed = (name) => own(fixed, name) !== undefined;
   // the look's sizes, for draw: copied, so a later change to the look doesn't reach the generator
   const lookSizes = Object.fromEntries(
     Object.entries(look.sizes || {}).map(([name, [w, h]]) => [name, [w, h]]),
@@ -539,8 +564,15 @@ export function createGenerator(look, opts = {}) {
         `layout "${name}" must be a layout or { name: layout, … }`,
       );
   }
+  for (const name of Object.keys(fixed))
+    if (!own(layouts, name))
+      throw new Error(
+        `fixed.${name}: "${name}" is not one of the look's layouts`,
+      );
+  // the slots every layout fills, and those the layouts without a fixed design fill, which items' designs choose
   const slots = { patterns: new Set(), windows: new Set() },
-    inCorners = { patterns: new Set(), windows: new Set() };
+    inCorners = { patterns: new Set(), windows: new Set() },
+    designSlots = { patterns: new Set(), windows: new Set() };
   for (const [name, l] of Object.entries(layouts)) {
     for (const [path, one] of isLayout(l)
       ? [[`layouts.${name}`, l]]
@@ -548,6 +580,7 @@ export function createGenerator(look, opts = {}) {
       slotsOf(one, slots);
       // with the slots filled inside its borders' corner patterns, which are added after the layouts' own are checked
       if (coloured) slotsOf(one, inCorners, library);
+      if (!isFixed(name)) slotsOf(one, designSlots, coloured ? library : null);
       const problem = problemOf(namesIn(one, path), new Set());
       if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
     }
@@ -603,10 +636,10 @@ export function createGenerator(look, opts = {}) {
       patterns: new Set(slots.patterns),
       windows: new Set(slots.windows),
     };
-    const discover = (choicesOf) => {
+    const discover = (choicesOf, from = fromLayouts) => {
       const found = {
-        patterns: new Set(fromLayouts.patterns),
-        windows: new Set(fromLayouts.windows),
+        patterns: new Set(from.patterns),
+        windows: new Set(from.windows),
       };
       const todo = [...found.patterns];
       while (todo.length) {
@@ -650,6 +683,14 @@ export function createGenerator(look, opts = {}) {
     const found = discover((slot) => own(slotChoices, slot) || choices);
     slots.patterns = found.patterns;
     slots.windows = found.windows;
+    if (Object.keys(fixed).length) {
+      const forDesigns = discover(
+        (slot) => own(slotChoices, slot) || choices,
+        designSlots,
+      );
+      designSlots.patterns = forDesigns.patterns;
+      designSlots.windows = forDesigns.windows;
+    }
     for (const slot of [...slots.patterns].sort())
       if (own(slotChoices, slot)?.length === 0)
         throw new Error(
@@ -660,6 +701,12 @@ export function createGenerator(look, opts = {}) {
     throw new Error(
       "a pattern has a cutout shaped by the design: give the generator windows (or motifs)",
     );
+  // every slot is checked; from here on, the slots are those items' designs choose: a slot only layouts with fixed
+  // designs reach isn't chosen
+  if (Object.keys(fixed).length) {
+    slots.patterns = designSlots.patterns;
+    slots.windows = designSlots.windows;
+  }
 
   // What each layout reads from an item, in any alternative and any pattern its slots can choose: `reads[layout]` as data,
   // and the reads of each layout as a whole, for drafts and for fields no layout reads
@@ -680,6 +727,23 @@ export function createGenerator(look, opts = {}) {
   const anyRead = { text: new Set(), content: new Set(), params: new Set() };
   for (const [name, l] of Object.entries(layouts)) {
     const size = own(lookSizes, name);
+    // a layout with a fixed design reads nothing of the item: what would read it is refused, below
+    if (isFixed(name)) {
+      layoutReads[name] = newReads();
+      const alts = isLayout(l) ? [] : Object.keys(l);
+      if (alts.length)
+        altReads[name] = Object.fromEntries(
+          alts.map((alt) => [alt, newReads()]),
+        );
+      reads[name] = {
+        size: size ? [...size] : null,
+        ...readsData(newReads()),
+        alternatives: Object.fromEntries(
+          alts.map((alt) => [alt, readsData(newReads())]),
+        ),
+      };
+      continue;
+    }
     if (isLayout(l)) {
       layoutReads[name] = allReads(
         l,
@@ -739,6 +803,194 @@ export function createGenerator(look, opts = {}) {
       : (() => {
           throw new Error(`"${name}" is not one of this generator's patterns`);
         })();
+
+  // A fixed design: checked as a design is, field by field, given in full, and drawing nothing of the item (see itemRead)
+  const inField = (path, f) => {
+    try {
+      return f();
+    } catch (e) {
+      throw new Error(`${path}: ${e.message}`);
+    }
+  };
+  const isMissing = (path) =>
+    new Error(
+      `${path} is missing: a fixed design gives every choice its layout draws`,
+    );
+  const checkFixed = (name) => {
+    const d = fixed[name],
+      at = `fixed.${name}`;
+    if (coloured) {
+      if (d.base == null) throw isMissing(`${at}.base`);
+      inField(`${at}.base`, () => scheme.hex(d.base));
+      if (d.accents == null) throw isMissing(`${at}.accents`);
+      if (Array.isArray(d.accents))
+        d.accents.forEach((c, i) => {
+          inField(`${at}.accents[${i}]`, () => scheme.hex(c));
+        });
+      if (d.contrast == null) throw isMissing(`${at}.contrast`);
+      inField(`${at}.contrast`, () => scheme.hex(d.contrast));
+      if (d.patterns == null) throw isMissing(`${at}.patterns`);
+      if (isObject(d.patterns))
+        for (const [slot, p] of Object.entries(d.patterns))
+          inField(`${at}.patterns.${slot}`, () => {
+            checkPattern(p);
+            if (own(slotChoices, slot) && !own(slotChoices, slot).includes(p))
+              throw new Error(
+                `"${p}" isn't one of the patterns allowed for "${slot}"`,
+              );
+          });
+    }
+    if (isObject(d.windows))
+      for (const [slot, w] of Object.entries(d.windows))
+        if (!windows.includes(w))
+          throw new Error(
+            `${at}.windows.${slot}: "${w}" is not one of this generator's windows`,
+          );
+    const alts = alternatives[name];
+    if (isObject(d.layouts) && alts) {
+      const alt = own(d.layouts, name);
+      if (alt !== undefined && !alts.includes(alt))
+        throw new Error(
+          `${at}.layouts.${name}: "${alt}" is not an alternative of layout "${name}"`,
+        );
+    }
+    if (inField(at, () => seedOf(d)) === undefined)
+      throw isMissing(`${at}.seed`);
+    inField(at, () => check(d));
+    if (alts && own(d.layouts, name) === undefined)
+      throw isMissing(`${at}.layouts.${name}`);
+    // every slot the layout reaches with this design: its own, and those filled inside the patterns the design names
+    const node = alts ? layouts[name][d.layouts[name]] : layouts[name];
+    const reach = slotsOf(
+      node,
+      { patterns: new Set(), windows: new Set() },
+      coloured ? library : null,
+    );
+    if (coloured) {
+      const todo = [...reach.patterns].sort().reverse();
+      while (todo.length) {
+        const slot = todo.pop();
+        const p = own(d.patterns, slot);
+        if (p === undefined) throw isMissing(`${at}.patterns.${slot}`);
+        const inner = regionSlots(library[p.split("(")[0]], library);
+        for (const w of inner.windows) reach.windows.add(w);
+        for (const t of [...inner.patterns].sort().reverse())
+          if (!reach.patterns.has(t)) {
+            reach.patterns.add(t);
+            todo.push(t);
+          }
+      }
+    }
+    for (const slot of [...reach.windows].sort())
+      if (own(d.windows, slot) === undefined)
+        throw isMissing(`${at}.windows.${slot}`);
+    const read = itemRead(name, d);
+    if (read)
+      throw new Error(
+        `${read[0]}: ${read[1]}; layout "${name}" has a fixed design, which reads nothing of the item`,
+      );
+  };
+  // The first node that would read the item in a layout with the fixed design `d`, as [config path, what it reads]: text,
+  // a param, a lookup, a cutout's content or an 'auto' part, in any of the layout's alternatives, in every pattern the
+  // design names for the slots it reaches and every pattern those draw with ref, and in every built shape those name
+  const itemRead = (name, d) => {
+    const seen = new Set(),
+      seenShapes = new Set();
+    // a pattern by the name it is drawn with: an open pattern once per motif
+    const pattern = (key, node, path) => {
+      if (seen.has(key)) return null;
+      seen.add(key);
+      return walk(node, path);
+    };
+    const chosen = (p) => {
+      if (!coloured || typeof p !== "string") return null;
+      let node;
+      try {
+        node = patternNamed(p, library, motifs);
+      } catch {
+        return null;
+      }
+      return pattern(p, node, `patterns.${p.split("(")[0]}`);
+    };
+    const shape = (n) => {
+      if (typeof n !== "string" || !own(built, n) || seenShapes.has(n))
+        return null;
+      seenShapes.add(n);
+      for (const [i, part] of built[n].parts.entries()) {
+        const path = `userShapes.${n}.parts[${i}]`;
+        const r = walk(part, path);
+        if (r) return r;
+        for (const k of leaves(part.shape)) {
+          const inner = shape(k);
+          if (inner) return inner;
+        }
+      }
+      return null;
+    };
+    const walk = (node, path) => {
+      if (Array.isArray(node)) {
+        for (const [i, x] of node.entries()) {
+          const r = walk(x, `${path}[${i}]`);
+          if (r) return r;
+        }
+        return null;
+      }
+      if (!isObject(node)) return null;
+      if (isLookup(node))
+        return [path, `a lookup reads the item's param "${node.name}"`];
+      if (isValue(node) && node.value === "param")
+        return [path, `a param reads the item's param "${node.name}"`];
+      const found = [];
+      if (!isValue(node)) {
+        if (node.type === "text")
+          return [path, `a text node reads the item's text "${node.field}"`];
+        if (node.type === "cutout" && node.content !== undefined)
+          return [
+            `${path}.content`,
+            `a cutout's content reads the item's image "${node.content}"`,
+          ];
+        if (node.type === "split" && Array.isArray(node.parts))
+          for (const [i, p] of node.parts.entries())
+            if (Array.isArray(p) && p[0] === "auto")
+              return [
+                `${path}.parts[${i}][0]`,
+                "an 'auto' part is sized by the item's text",
+              ];
+        if (coloured && node.type === "ref")
+          for (const r of refNames(node.name))
+            if (typeof r === "string" && Object.hasOwn(library, r))
+              found.push(() => pattern(r, library[r], `patterns.${r}`));
+        if (node.type === "fill" || node.type === "border")
+          found.push(() => chosen(own(d.patterns, node.slot)));
+        if (node.type === "panels" && Array.isArray(node.slots))
+          for (const slot of node.slots)
+            found.push(() => chosen(own(d.patterns, slot)));
+        if (node.type === "shape")
+          for (const k of leaves(node.kind)) found.push(() => shape(k));
+        if (node.type === "cutout")
+          for (const k of node.shape !== undefined
+            ? leaves(node.shape)
+            : [own(d.windows, node.windowSlot || "window")])
+            found.push(() => shape(k));
+      }
+      for (const [k, x] of Object.entries(node)) {
+        const r = walk(x, `${path}.${k}`);
+        if (r) return r;
+      }
+      for (const f of found) {
+        const r = f();
+        if (r) return r;
+      }
+      return null;
+    };
+    const l = layouts[name];
+    return isLayout(l)
+      ? walk(l, `layouts.${name}`)
+      : Object.entries(l).reduce(
+          (r, [alt, a]) => r || walk(a, `layouts.${name}.${alt}`),
+          null,
+        );
+  };
 
   // Designs, composed oldest first: each depends only on the items before it, so a new item never changes an earlier
   // design. Anything pinned wins, and a pinned design still counts as a neighbour.
@@ -1235,6 +1487,8 @@ export function createGenerator(look, opts = {}) {
   // in a look without a palette); without, a draft, what draftFound reads in every alternative. A design of layout
   // choices only in a look with a palette is a draft with its alternative pinned
   const missingIn = (id, name, design, fields, noPatterns = false) => {
+    // a layout with a fixed design reads nothing of the item
+    if (isFixed(name)) return [];
     let alt = null,
       found;
     if (design && choicesOnly(design) && !noPatterns) {
@@ -1317,6 +1571,9 @@ export function createGenerator(look, opts = {}) {
    * Draw an item of a collection into one of the generator's layouts, with its design, text, content, params and size.
    * Values given in `options` are laid over the item's for this drawing only; the item isn't changed. Every required field
    * the drawing reaches must be given (see `reads`); with `placeholders`, missing text and images are drawn as placeholders.
+   * A layout with a fixed design is drawn with it for any item, a draft included, and reads nothing of the item but its
+   * size; its default ids hash the layout's name, the fixed design, the size and `minCell`, so every item's drawing at one
+   * size is the same SVG.
    * @param {import('./types.js').Item} item
    * @param {string} name
    * @param {import('./types.js').DrawOptions} [opts]
@@ -1324,7 +1581,8 @@ export function createGenerator(look, opts = {}) {
    * @throws {Error} if `options` has a key draw doesn't have, the message naming it; if a required field is missing (with
    *   `placeholders`, a required param) or a param matches no entry of a lookup the drawing reaches (with `placeholders`
    *   too), the message naming the item, the layout and every field, and `error.problems` listing them; if the item's
-   *   design holds only layout choices; in a look without a palette
+   *   design holds only layout choices; in a look without a palette. For a layout with a fixed design, the item's design
+   *   isn't read
    */
   function draw(item, name, opts = {}) {
     if (!coloured) throw new Error(NO_PALETTE);
@@ -1352,26 +1610,31 @@ export function createGenerator(look, opts = {}) {
       throw new Error("draw's options.placeholders must be true or false");
     if (opts.paintText != null && typeof opts.paintText !== "boolean")
       throw new Error("draw's options.paintText must be true or false");
-    if (item.design == null)
-      throw new Error(
-        `${who} has no design; draw doesn't compose: give the item a design with compose, or draw { ...item, design }`,
-      );
-    try {
-      check(item.design);
-    } catch (e) {
-      throw new Error(
-        `${who}: its design doesn't fit this generator: ${e.message}`,
-      );
+    // a layout with a fixed design is drawn with it, for any item, a draft included, and reads nothing of the item but its size
+    const fixedDesign = own(fixed, name);
+    if (fixedDesign === undefined) {
+      if (item.design == null)
+        throw new Error(
+          `${who} has no design; draw doesn't compose: give the item a design with compose, or draw { ...item, design }`,
+        );
+      try {
+        check(item.design);
+      } catch (e) {
+        throw new Error(
+          `${who}: its design doesn't fit this generator: ${e.message}`,
+        );
+      }
+      if (choicesOnly(item.design))
+        throw new Error(
+          `${who}: its design holds only layout choices; draw doesn't compose: give the item a design with compose`,
+        );
     }
-    if (choicesOnly(item.design))
-      throw new Error(
-        `${who}: its design holds only layout choices; draw doesn't compose: give the item a design with compose`,
-      );
     // a slot the design lacks is filled from its seed; the drawing, and its ids, are those of the filled design
-    const design = filled(item.design);
-    const text = over(item.text, opts.text, "text", true),
+    const design = fixedDesign ?? filled(item.design);
+    let text = over(item.text, opts.text, "text", true),
       content = over(item.content, opts.content, "content", true),
       params = over(item.params, opts.params, "params", false);
+    if (fixedDesign) [text, content, params] = [{}, {}, {}];
     const l = own(layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     let size;
@@ -1447,7 +1710,8 @@ export function createGenerator(look, opts = {}) {
    * What a layout places for an item, as data, without drawing: each region with its box, the lines of each text node and
    * the outline of each cutout, the anchors and the alternative drawn. It comes from the same walk of the layout as `draw`
    * with `placeholders: true`, and equals it for the same item, layout, size and options. Reads only the design's layout
-   * choices (windows, layouts and seed), and needs no palette.
+   * choices (windows, layouts and seed), and needs no palette. A layout with a fixed design is placed with it for any
+   * item, a draft included.
    * @param {import('./types.js').Item} item
    * @param {string} name
    * @param {import('./types.js').GeometryOptions} [opts]
@@ -1465,22 +1729,29 @@ export function createGenerator(look, opts = {}) {
         "geometry's options must be an object, e.g. { size: [600, 600] }",
       );
     optionsOf(opts, GEOMETRY_KEYS, "geometry");
-    if (item.design == null)
-      throw new Error(
-        `${who} has no design; geometry doesn't compose: give the item a design with compose, or give { ...item, design }`,
-      );
-    try {
-      check(item.design);
-    } catch (e) {
-      throw new Error(
-        `${who}: its design doesn't fit this generator: ${e.message}`,
-      );
+    // a layout with a fixed design is placed with it, for any item, as draw draws it
+    const fixedDesign = own(fixed, name);
+    if (fixedDesign === undefined) {
+      if (item.design == null)
+        throw new Error(
+          `${who} has no design; geometry doesn't compose: give the item a design with compose, or give { ...item, design }`,
+        );
+      try {
+        check(item.design);
+      } catch (e) {
+        throw new Error(
+          `${who}: its design doesn't fit this generator: ${e.message}`,
+        );
+      }
     }
     // a window slot the design lacks is filled from its seed, as draw fills it
-    const design = filled({ ...item.design, base: undefined });
-    const text = over(item.text, opts.text, "text", true, "geometry"),
+    const design = fixedDesign
+      ? { ...fixedDesign, base: undefined }
+      : filled({ ...item.design, base: undefined });
+    let text = over(item.text, opts.text, "text", true, "geometry"),
       content = over(item.content, opts.content, "content", true, "geometry"),
       params = over(item.params, opts.params, "params", false, "geometry");
+    if (fixedDesign) [text, content, params] = [{}, {}, {}];
     const l = own(layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     let size;
@@ -1578,6 +1849,41 @@ export function createGenerator(look, opts = {}) {
     return out;
   }
 
+  // The sizes a fixed layout is compared at besides the look's: each size a stored item gives for it, then each the
+  // options add, each once
+  const fixedSizes = (name, stored, more) => {
+    const out = [],
+      seen = new Set();
+    for (const size of [
+      ...stored.map((item) => own(item.sizes, name)).filter(Boolean),
+      ...(own(more, name) || []),
+    ]) {
+      const key = JSON.stringify(size);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(size);
+    }
+    return out;
+  };
+  // A fixed layout drawn by `g` at one size, as a string to compare: its SVG with one fixed id prefix, or its geometry; a
+  // drawing that fails gives its error, so two that fail alike are equal
+  const drawnFixed = (g, name, size, geometric, placeholders) => {
+    const item = { id: "fixed" };
+    try {
+      return geometric
+        ? JSON.stringify(g.geometry(item, name, { size }))
+        : g.draw(
+            item,
+            name,
+            placeholders
+              ? { size, id: "changes", placeholders }
+              : { size, id: "changes" },
+          ).svg;
+    } catch (e) {
+      return `error: ${e.message}`;
+    }
+  };
+
   /**
    * Lists the stored items whose drawings `next`, a generator with a changed look, would change: each item drawn with this
    * generator and with `next`, in every layout of this generator, is compared. Both draw with placeholders, so a missing
@@ -1591,10 +1897,16 @@ export function createGenerator(look, opts = {}) {
    * has no size for. Both also draw the item at every size `options.sizes` adds for that layout. A layout this generator
    * has no size for, with none added, isn't compared, and is listed in the item's `unsized`. Both drawings use one fixed
    * SVG id prefix: SVG ids aren't compared, only the drawings. The cost is two drawings per item, layout and size.
+   *
+   * A layout both looks give a fixed design is compared once, not per item: at the look's size, each size a stored item
+   * gives for it and each size `options.sizes` adds, and only when the collection holds a stored design. Those that differ
+   * are listed in one entry, first, and left out of the items' entries. A layout only one look gives a fixed design is
+   * compared per item.
    * @param {import('./types.js').Collection} collection  items in the series' order
    * @param {import('./types.js').Generator} next  a generator from createGenerator, with the changed look
    * @param {import('./types.js').ChangesOptions} [opts]
-   * @returns {import('./types.js').LookChange[]} in the series' order: `{ id, layouts, problems }` for an item whose
+   * @returns {Array<import('./types.js').FixedChange | import('./types.js').LookChange>} first, `{ fixed: true, layouts }`
+   *   for the layouts both looks fix whose drawings differ, with `unsized` if one had no size; then in the series' order: `{ id, layouts, problems }` for an item whose
    *   drawings differ or that has problems, with the layouts affected (a layout `next` doesn't have counts as affected), and
    *   `unsized` if a layout had no size; `{ id, error, problems }` for an item one of the two generators can't draw, the
    *   error saying which and why, and its problems against `next`'s layouts as a whole when `next` can't check its design
@@ -1629,13 +1941,54 @@ export function createGenerator(look, opts = {}) {
     ];
     // without a palette on either side, the two looks' geometry is compared
     const geometric = !coloured || !COLOURED.has(next);
+    const stored = collection.filter(
+      (item) =>
+        item.design != null &&
+        !(isObject(item.design) && choicesOnly(item.design)),
+    );
+    // a layout both looks give a fixed design is compared once, not per item, and only once an item is stored
+    const theirFixed = FIXED.get(next);
+    const both = Object.keys(layouts).filter(
+      (name) => isFixed(name) && own(theirFixed, name) !== undefined,
+    );
     const out = [];
-    for (const item of collection) {
-      if (
-        item.design == null ||
-        (isObject(item.design) && choicesOnly(item.design))
-      )
-        continue;
+    if (both.length && stored.length) {
+      const affected = [],
+        unsized = [];
+      for (const name of both) {
+        const mine = own(lookSizes, name),
+          yours = own(SIZES.get(next), name);
+        if (mine && !yours) {
+          affected.push(name);
+          continue;
+        }
+        const pairs = fixedSizes(name, stored, more).map((size) => [
+          size,
+          size,
+        ]);
+        if (mine) pairs.unshift([mine, yours]);
+        if (!pairs.length) {
+          unsized.push(name);
+          continue;
+        }
+        for (const pair of pairs) {
+          const [a, b] = looks.map(([, g], k) =>
+            drawnFixed(g, name, pair[k], geometric, true),
+          );
+          if (a !== b) {
+            affected.push(name);
+            break;
+          }
+        }
+      }
+      if (affected.length || unsized.length)
+        out.push(
+          unsized.length
+            ? { fixed: true, layouts: affected, unsized }
+            : { fixed: true, layouts: affected },
+        );
+    }
+    for (const item of stored) {
       const { id } = item;
       let error = null;
       for (const [which, g] of looks) {
@@ -1660,6 +2013,7 @@ export function createGenerator(look, opts = {}) {
       const affected = [],
         unsized = [];
       for (const name of Object.keys(layouts)) {
+        if (both.includes(name)) continue;
         if (!theirs.has(name)) {
           affected.push(name);
           continue;
@@ -1728,14 +2082,19 @@ export function createGenerator(look, opts = {}) {
    * Each layout is drawn at the size this generator resolves for the item (the item's `sizes[layout]`, else the look's)
    * and at every size `options.sizes` gives for it. The list is exact only at the sizes drawn. Both drawings use one fixed
    * SVG id prefix. The cost is two drawings per item, layout and size.
+   *
+   * A layout this generator gives a fixed design is compared once, not per item, as `changes` compares it, when the
+   * collection holds a stored design.
    * @param {import('./types.js').Collection} collection  items in the series' order
    * @param {import('./types.js').Generator} previous  a generator from the previous version, made with the same look
    * @param {import('./types.js').ChangesSinceOptions} [opts]
-   * @returns {import('./types.js').VersionChange[]} in the series' order: `{ id, layouts }` for an item whose drawings
+   * @returns {Array<import('./types.js').FixedChange | import('./types.js').VersionChange>} first, `{ fixed: true, layouts }`
+   *   for the fixed layouts that differ; then in the series' order: `{ id, layouts }` for an item whose drawings
    *   differ, with the layouts that differ; `{ id, error }` for an item either generator can't draw, the error beginning
    *   "the previous version" or "this version"
    * @throws {Error} if the collection isn't one (as compose); if `previous` isn't a generator, or is from moquette 0.1; if
-   *   an item and layout compared have no size (none resolved and none in `options.sizes`), naming both; if
+   *   an item and layout compared have no size (none resolved and none in `options.sizes`), naming both, or a fixed layout
+   *   has none, naming it; if
    *   `options.sizes` names a layout this generator doesn't have or isn't lists of [width, height]; if options has a key
    *   changesSince doesn't have
    */
@@ -1768,7 +2127,9 @@ export function createGenerator(look, opts = {}) {
           `changesSince's sizes.${name} must be a list of [width, height], numbers above 0`,
         );
     }
-    const names = Object.keys(layouts);
+    // a layout with a fixed design is compared once, not per item
+    const names = Object.keys(layouts).filter((name) => !isFixed(name)),
+      fixedNames = Object.keys(layouts).filter(isFixed);
     // the items compared, each with layout → the sizes it is drawn at; an item and layout with none throws
     const compared = [];
     for (const item of collection) {
@@ -1796,6 +2157,37 @@ export function createGenerator(look, opts = {}) {
       ["this version", generator],
     ];
     const out = [];
+    // each fixed layout at the look's size, each size a stored item gives for it and each the options add
+    if (fixedNames.length && compared.length) {
+      const differ = [];
+      for (const name of fixedNames) {
+        const resolved = own(lookSizes, name),
+          sizes = fixedSizes(
+            name,
+            compared.map(([item]) => item),
+            more,
+          );
+        if (
+          resolved &&
+          !sizes.some((s) => s[0] === resolved[0] && s[1] === resolved[1])
+        )
+          sizes.unshift(resolved);
+        if (!sizes.length)
+          throw new Error(
+            `changesSince: "${name}" has a fixed design and no size: give one in the look's sizes, an item's sizes or the options' sizes`,
+          );
+        for (const size of sizes) {
+          const [a, b] = versions.map(([, g]) =>
+            drawnFixed(g, name, size, !coloured, false),
+          );
+          if (a !== b) {
+            differ.push(name);
+            break;
+          }
+        }
+      }
+      if (differ.length) out.push({ fixed: true, layouts: differ });
+    }
     for (const [item, sizes] of compared) {
       const { id } = item;
       let error = null;
@@ -2035,6 +2427,8 @@ export function createGenerator(look, opts = {}) {
     return { collection: out, renewed };
   }
 
+  for (const name of Object.keys(fixed)) checkFixed(name);
+
   const generator = deepFreeze({
     compose,
     options,
@@ -2069,6 +2463,7 @@ export function createGenerator(look, opts = {}) {
   });
   SEEDS.set(generator, composeSeeds);
   SIZES.set(generator, lookSizes);
+  FIXED.set(generator, fixed);
   if (coloured) COLOURED.add(generator);
   return generator;
 }
