@@ -155,13 +155,15 @@ export function slotsOf(
   layout,
   out = { patterns: new Set(), windows: new Set() },
   library = null,
+  seen = new Set(),
 ) {
   if (!layout || typeof layout !== "object") return out;
   // a lookup standing for a child: any of its entries may be drawn
   if (isLookup(layout)) {
     for (const e of Object.values(layout.values || {}))
-      slotsOf(e, out, library);
-    if (layout.otherwise !== undefined) slotsOf(layout.otherwise, out, library);
+      slotsOf(e, out, library, seen);
+    if (layout.otherwise !== undefined)
+      slotsOf(layout.otherwise, out, library, seen);
     return out;
   }
   if (layout.type === "fill" || layout.type === "border")
@@ -169,7 +171,7 @@ export function slotsOf(
   if (layout.type === "panels")
     for (const r of layout.slots) out.patterns.add(r);
   if (layout.type === "cutout") {
-    if (layout.child) slotsOf(layout.child, out, library);
+    if (layout.child) slotsOf(layout.child, out, library, seen);
     if (!layout.shape) out.windows.add(layout.windowSlot || "window");
   }
   if (
@@ -178,11 +180,11 @@ export function slotsOf(
     layout.corner &&
     typeof layout.corner === "object"
   )
-    regionSlots(layout.corner, library, out);
+    regionSlots(layout.corner, library, out, seen);
   if (layout.type === "box" && layout.child)
-    slotsOf(layout.child, out, library);
-  for (const c of layout.children || []) slotsOf(c, out, library);
-  for (const p of layout.parts || []) slotsOf(p[1], out, library);
+    slotsOf(layout.child, out, library, seen);
+  for (const c of layout.children || []) slotsOf(c, out, library, seen);
+  for (const p of layout.parts || []) slotsOf(p[1], out, library, seen);
   return out;
 }
 
@@ -208,7 +210,7 @@ export function regionSlots(
       regionSlots(node.otherwise, library, out, seen);
     return out;
   }
-  if (isLayoutNode(node)) return slotsOf(node, out, library);
+  if (isLayoutNode(node)) return slotsOf(node, out, library, seen);
   if (node.type === "ref")
     for (const name of refNames(node.name))
       if (!seen.has(name) && Object.hasOwn(library, name)) {
@@ -297,10 +299,12 @@ export function renderLayout(layout, w, h, env) {
         : `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
   // the options every pattern is painted with: layout nodes in its regions are drawn by this layout, and a pattern
   // painted inside a pattern's region starts at that region's nesting
+  // A pattern painted inside a pattern's region writes every cell in place, so each counts against the drawing's limits
   const paintWith = (F) => ({
     ...env.paintOpts,
     colours: env.colours,
     layout: inRegion,
+    ...(F ? { reuse: false } : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
   });
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
@@ -560,7 +564,10 @@ export function renderLayout(layout, w, h, env) {
             !own(env.content, node.content)
           )
             region.missing = true;
-          if (kidFill) addRegion(kid, kidKeys, box);
+          // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
+          const shown =
+            node.content !== undefined && !!own(env.content, node.content);
+          if (kidFill || (kid && shown)) addRegion(kid, kidKeys, box);
           else if (kid) {
             const [fx, fy, fw, fh] = frame();
             go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys);
@@ -764,6 +771,10 @@ export function renderLayout(layout, w, h, env) {
                 { w: t, h: t, m: place(translate(cx, cy), F) },
                 {
                   ...paintWith(F),
+                  // a corner's own pattern inside a pattern's region counts the refs around it
+                  ...(F && corner !== "pattern" && F.pctx.depth
+                    ? { depth: F.pctx.depth }
+                    : {}),
                   seed: `${env.seed}/${node.slot}`,
                   id: id(),
                 },

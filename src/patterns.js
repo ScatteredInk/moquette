@@ -2,7 +2,7 @@
 // A cell is a local box [0,w]×[0,h] with a matrix m to page space, and optionally a symmetry centre c.
 // Every pattern is plain data (JSON-safe), so patterns can be written by hand, stored, and passed to a CLI.
 
-import { resolve, isLookup, lookupChosen } from "./values.js";
+import { resolve, isLookup, lookupChosen, lookupEntry } from "./values.js";
 import { own } from "./util.js";
 import {
   IDENTITY,
@@ -613,13 +613,15 @@ function draw(node, cell, ctx) {
             ),
           ),
         };
-        // the clip: the outline grown by a quarter pixel all round its box, so neighbouring shapes meet without a seam
-        const k = 1 + 0.5 / (Math.min(fw, fh) * scaleOf(cell.m)),
+        // the clip: the outline grown by a quarter pixel on each side of its box, so neighbouring shapes meet without a
+        // seam; each axis is scaled by its own factor
+        const kx = 1 + 0.5 / (fw * scaleOf(cell.m)),
+          ky = 1 + 0.5 / (fh * scaleOf(cell.m)),
           mx = (x0 + x1) / 2,
           my = (y0 + y1) / 2;
         const grown = mul(
           m,
-          mul(translate(mx, my), mul(scale(k), translate(-mx, -my))),
+          mul(translate(mx, my), mul(scale(kx, ky), translate(-mx, -my))),
         );
         let out = clipTo(
           pathData(cmds, grown),
@@ -956,25 +958,39 @@ function draw(node, cell, ctx) {
   throw new Error(`"${node.type}" is not a kind of pattern node`);
 }
 
-/** the names a ref's name can give: a name, or the constants of a value that gives one */
-export function refNames(v) {
-  if (typeof v === "string") return [v];
-  if (!v || typeof v !== "object" || Array.isArray(v)) return [];
-  switch (v.value) {
-    case "cycle":
-    case "pick":
-      return (Array.isArray(v.values) ? v.values : []).flatMap(refNames);
-    case "once":
-    case "shared":
-      return refNames(v.of);
-    case "lookup":
-      return [
-        ...Object.values(
-          v.values && typeof v.values === "object" ? v.values : {},
-        ),
-        ...(v.otherwise === undefined ? [] : [v.otherwise]),
-      ].flatMap(refNames);
-  }
+/**
+ * The names a ref's name can give: a name, or the names of a value whose results are written in the look (lookup, cycle,
+ * cycleBy, pick, once, shared). With `params`, a lookup outside per-cell values gives only the entry it chooses. `bad` is
+ * called with anything else found in their place
+ */
+export function refNames(v, opts = {}, cell = false) {
+  if (typeof v === "string" && v) return [v];
+  const each = (list, inner) => list.flatMap((x) => refNames(x, opts, inner));
+  if (v && typeof v === "object" && !Array.isArray(v))
+    switch (v.value) {
+      case "lookup": {
+        if (opts.params != null && !cell) {
+          const e = lookupEntry(v, opts.params);
+          return e.node === undefined ? [] : refNames(e.node, opts, cell);
+        }
+        const table =
+          v.values && typeof v.values === "object"
+            ? Object.values(v.values)
+            : [];
+        return each(
+          v.otherwise === undefined ? table : [...table, v.otherwise],
+          cell,
+        );
+      }
+      case "cycle":
+      case "pick":
+        return each(Array.isArray(v.values) ? v.values : [], true);
+      case "once":
+        return refNames(v.of, opts, cell);
+      case "shared":
+        return refNames(v.of, opts, true);
+    }
+  opts.bad?.(v);
   return [];
 }
 // the names of the patterns a node refers to
@@ -1048,8 +1064,9 @@ export const fit = (pattern, w, h) => {
 
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
- * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest }`; `layout(node,
- * cell, ctx)` draws a layout node in a region, and `nest` is the nesting of subdivide and ref the drawing starts at
+ * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth }`; `layout(node,
+ * cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the drawing starts at, and
+ * `depth` the refs around it
  */
 export function paint(pattern, cell, opts) {
   const {
@@ -1082,6 +1099,7 @@ export function paint(pattern, cell, opts) {
     layout: opts.layout,
   };
   if (opts.nest) ctx.nest = opts.nest;
+  if (opts.depth) ctx.depth = opts.depth;
   ctx.view = bounds({ m: IDENTITY, ...cell });
   const body = draw(pattern, { m: IDENTITY, ...cell }, ctx);
   return `<clipPath id="${id}"><path d="${clip || boxPath({ m: IDENTITY, ...cell })}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;

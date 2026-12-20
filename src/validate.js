@@ -493,33 +493,16 @@ function checkOption(kind, k, x, path) {
   checkValue(x, `${path}.${k}`);
 }
 
-// the kinds of value whose results are written in the look, which can give ref's name
-const REF_NAME_VALUES = ["lookup", "cycle", "pick", "once", "shared"];
 /** a ref's name: a pattern's name, or a value whose results are written in the look and are names */
 function checkRefName(v, path) {
-  const walk = (x) => {
-    if (typeof x === "string" && x) return;
-    if (isValue(x) && REF_NAME_VALUES.includes(x.value)) {
-      for (const n of x.value === "lookup"
-        ? [
-            ...Object.values(isObject(x.values) ? x.values : {}),
-            ...(x.otherwise === undefined ? [] : [x.otherwise]),
-          ]
-        : x.value === "once" || x.value === "shared"
-          ? [x.of]
-          : Array.isArray(x.values)
-            ? x.values
-            : [])
-        walk(n);
-      return;
-    }
-    fail(
-      `${path}.name`,
-      `ref's name must be a pattern's name, or a value whose names are written in the look (lookup, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
-    );
-  };
   checkValue(v, `${path}.name`);
-  walk(v);
+  refNames(v, {
+    bad: (x) =>
+      fail(
+        `${path}.name`,
+        `ref's name must be a pattern's name, or a value whose names are written in the look (lookup, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
+      ),
+  });
 }
 
 /**
