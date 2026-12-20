@@ -932,7 +932,9 @@ function draw(node, cell, ctx) {
       const name = v("name");
       const target = own(ctx.patterns, name);
       if (!target) throw new Error(`${JSON.stringify(name)} is not a pattern`);
+      // the depth counter counts every enclosing ref; the level, the refs around this one that drew the same pattern
       const depth = (ctx.depth || 0) + 1;
+      const level = (ctx.refs?.get(name) || 0) + 1;
       if (
         !(
           Number.isInteger(node.depth) &&
@@ -944,7 +946,7 @@ function draw(node, cell, ctx) {
       // the size floor applies only to a ref that recurses, one any of whose names can reach a ref that gives it again:
       // other refs draw at any size
       if (
-        depth > node.depth ||
+        level > node.depth ||
         (refNames(node.name).some((r) => recurses(ctx.patterns, r)) &&
           short(cell) * scaleOf(cell.m) < ctx.minCell * 2)
       )
@@ -952,6 +954,7 @@ function draw(node, cell, ctx) {
       return draw(target, cell, {
         ...nested(ctx, "@"),
         depth,
+        refs: new Map(ctx.refs).set(name, level),
         nest: nestedTo((ctx.nest || 0) + 1),
       });
     }
@@ -1101,6 +1104,7 @@ export function paint(pattern, cell, opts) {
   };
   if (opts.nest) ctx.nest = opts.nest;
   if (opts.depth) ctx.depth = opts.depth;
+  if (opts.refs) ctx.refs = opts.refs;
   ctx.view = bounds({ m: IDENTITY, ...cell });
   const body = draw(pattern, { m: IDENTITY, ...cell }, ctx);
   return `<clipPath id="${id}"><path d="${clip || boxPath({ m: IDENTITY, ...cell })}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;

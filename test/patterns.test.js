@@ -43,6 +43,8 @@ const draw = (pattern, w = 120, h = 120, more = {}) =>
   paint(pattern, region(0, 0, w, h), { colours, seed: "s", id: "x", ...more });
 const paths = (svg) =>
   [...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]).slice(1); // drop the clip path
+const filledBy = (svg, hex) =>
+  (svg.match(new RegExp(`fill="${hex}"`, "g")) || []).length;
 const numbers = (svg) => [...svg.matchAll(/-?\d+(\.\d+)?/g)].map((m) => m[0]);
 
 const busy = layers(
@@ -370,6 +372,141 @@ test("ref recursion stops at its depth, and at the pixel floor", () => {
     draw(patterns.deep, 81, 81, { patterns, minCell: 3, reuse: false }),
   ).length;
   assert.ok(deep > 0 && deep < MAX, `${deep} cells`);
+});
+
+test("a ref's depth counts only the refs around it that drew its own pattern", () => {
+  const chain = {
+    inner: ground("a"),
+    middle: ref("inner", { depth: 1, else: ground("c") }),
+    outer: ref("middle", { depth: 1 }),
+  };
+  const svg = draw(ref("outer", { depth: 1 }), 120, 120, {
+    patterns: chain,
+  });
+  assert.match(svg, new RegExp(`fill="${colours.a}"`));
+  assert.doesNotMatch(svg, new RegExp(`fill="${colours.c}"`));
+  // a pattern that refers to itself, reached through other refs, gets its full depth
+  const nest = layers(
+    shape("square", { size: 0.8, colour: "a" }),
+    ref("nest", {
+      depth: 4,
+      else: shape("circle", { size: 0.5, colour: "c" }),
+    }),
+  );
+  const direct = draw(nest, 90, 90, { patterns: { nest }, reuse: false });
+  const through = draw(ref("top", { depth: 1 }), 90, 90, {
+    patterns: {
+      nest,
+      mid: ref("nest", { depth: 1 }),
+      top: ref("mid", { depth: 1 }),
+    },
+    reuse: false,
+  });
+  assert.equal(paths(direct).length, 5 + 1);
+  assert.equal(paths(through).length, 4 + 1); // reached by a ref, the first square is that ref's level 1
+});
+
+test("the depth counter counts every enclosing ref through a chain", () => {
+  const svg = draw(ref("outer", { depth: 1 }), 120, 120, {
+    patterns: {
+      inner: ground(cycleBy("depth", "a", "b", "c", "base")),
+      middle: ref("inner", { depth: 1 }),
+      outer: ref("middle", { depth: 1 }),
+    },
+  });
+  // the third enclosing ref
+  assert.match(svg, new RegExp(`fill="${colours.base}"`));
+});
+
+test("mutual recursion nests each pattern up to its ref's depth", () => {
+  // a square in each level, its circle holding the next pattern in the loop
+  const step = (next, depth) =>
+    layers(
+      shape("square", { size: 0.9, colour: "a" }),
+      shape("circle", { size: 0.9 }, ref(next, { depth })),
+    );
+  const squares = (patterns, depth) =>
+    filledBy(
+      draw(ref("p0", { depth }), 600, 600, { patterns, reuse: false }),
+      colours.a,
+    );
+  // a loop through k patterns nests k × depth levels
+  assert.equal(squares({ p0: step("p1", 2), p1: step("p0", 2) }, 2), 4);
+  assert.equal(
+    squares({ p0: step("p1", 2), p1: step("p2", 2), p2: step("p0", 2) }, 2),
+    6,
+  );
+  // refs naming one pattern share its count, each comparing it with its own depth: p0, p1, p0, then p1 stops at 1
+  assert.equal(squares({ p0: step("p1", 1), p1: step("p0", 3) }, 3), 3);
+  // past the limits, drawing stops with the error naming the limit
+  const loop = {};
+  for (let i = 0; i < 5; i++)
+    loop[`p${i}`] = layers(ground("a"), ref(`p${(i + 1) % 5}`, { depth: 64 }));
+  assert.throws(
+    () => draw(ref("p0", { depth: 64 }), 120, 120, { patterns: loop }),
+    /would nest subdivide and ref more than 256 levels deep/,
+  );
+  const lattice = (next) =>
+    layers(
+      ground("a"),
+      repeat(
+        { lattice: "square", across: 3 },
+        shape("circle", { size: 0.9 }, ref(next, { depth: 3 })),
+      ),
+    );
+  assert.throws(
+    () =>
+      paint(ref("p0", { depth: 3 }), region(0, 0, 3000, 3000), {
+        colours,
+        seed: "s",
+        id: "x",
+        patterns: { p0: lattice("p1"), p1: lattice("p0") },
+        reuse: false,
+      }),
+    /more than \d+ pattern nodes/,
+  );
+});
+
+test("a ref by a value counts the name it gives in each cell", () => {
+  // columns alternate between recursing and drawing a leaf, whose colour is its depth counter
+  const patterns = {
+    nest: repeat(
+      { lattice: "square", across: 2 },
+      ref(cycleBy("column", "nest", "leaf"), {
+        depth: 2,
+        else: ground("ink"),
+      }),
+    ),
+    leaf: ground(cycleBy("depth", "a", "b", "c", "base")),
+  };
+  const svg = draw(patterns.nest, 400, 400, { patterns, reuse: false });
+  // leaves inside one, two and three refs: the refs to nest don't stop the leaf's
+  for (const hex of [colours.b, colours.c, colours.base])
+    assert.match(svg, new RegExp(`fill="${hex}"`));
+  // and nest stops at its own depth
+  assert.match(svg, new RegExp(`fill="${colours.ink}"`));
+});
+
+test("a pattern named like an object's property stops at its depth", () => {
+  const nest = (name) =>
+    layers(
+      shape("square", { size: 0.8, colour: "a" }),
+      ref(name, { depth: 3 }),
+    );
+  for (const name of ["constructor", "toString", "__proto__"]) {
+    const patterns = Object.defineProperty(
+      { via: ref(name, { depth: 3 }) },
+      name,
+      { value: nest(name), enumerable: true },
+    );
+    // reached through another ref: the pattern at its levels 1 to 3
+    assert.equal(
+      paths(draw(ref("via", { depth: 1 }), 90, 90, { patterns, reuse: false }))
+        .length,
+      3,
+      name,
+    );
+  }
 });
 
 test("once() decides a value once per pattern, and a key shares it between nodes", () => {
