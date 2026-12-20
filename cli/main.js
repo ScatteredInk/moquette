@@ -488,7 +488,11 @@ const COMMANDS = {
         throw new UsageError(
           `no item ${JSON.stringify(values.item)} in ${values.items === "-" ? "stdin" : values.items}`,
         );
-      if (item.design == null)
+      // a layout with a fixed design is drawn for a draft too
+      if (
+        item.design == null &&
+        !Object.hasOwn(config.fixed ?? {}, values.layout)
+      )
         throw new UsageError(
           `item ${JSON.stringify(item.id)} has no design; drawing doesn't compose: store one with moquette compose --items <file>`,
         );

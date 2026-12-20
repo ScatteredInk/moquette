@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
-import { parseCollection, toPng } from "../src/index.js";
+import { formatCollection, parseCollection, toPng } from "../src/index.js";
 import { pixel } from "./pixel.js";
 
 const BIN = fileURLToPath(new URL("../bin/moquette.js", import.meta.url));
@@ -27,6 +27,9 @@ const RECORDS = fileURLToPath(
   new URL("../examples/records.collection.json", import.meta.url),
 );
 const EXAMPLES = fileURLToPath(new URL("../examples/", import.meta.url));
+const INNER = fileURLToPath(
+  new URL("./fixtures/records-inner.json", import.meta.url),
+);
 
 /** runs bin/moquette.js in `cwd`; returns { code, out, err } */
 function moquette(cwd, ...args) {
@@ -400,6 +403,132 @@ test("draw draws a disc whose label is a built circle with a cut spindle hole, a
   assert.notDeepEqual(pixel(png, 300, 300), paper);
   assert.deepEqual(pixel(png, 300, 300), pixel(bare, 300, 300));
   assert.deepEqual(pixel(png, 240, 300), paper);
+});
+
+test("a fixed design: every record's inner sleeve is the same SVG, drafts included, and compose chooses nothing for it (#163 D13)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const config = JSON.parse(readFileSync(CONFIG, "utf8"));
+  config.fonts = {
+    anton: join(EXAMPLES, "fonts", "Anton-Regular.ttf"),
+  };
+  // the records look with `inner`, the label's inner sleeve, given a fixed design
+  const inner = JSON.parse(readFileSync(INNER, "utf8"));
+  const look = {
+    ...config,
+    layouts: { ...config.layouts, ...inner.layouts },
+    sizes: { ...config.sizes, ...inner.sizes },
+    fixed: inner.fixed,
+  };
+  writeFileSync(join(dir, "records.json"), JSON.stringify(config));
+  writeFileSync(join(dir, "inner.json"), JSON.stringify(look));
+  // one record a draft
+  const items = parseCollection(original);
+  const draft = items[1].id;
+  delete items[1].design;
+  writeFileSync(join(dir, "items.json"), formatCollection(items));
+
+  const render = (file, out) => {
+    const r = moquette(dir, "render", file, "--items", "items.json", "-o", out);
+    assert.equal(r.code, 0, r.err);
+    return files(join(dir, out));
+  };
+  const before = render("records.json", "before"),
+    after = render("inner.json", "after");
+  const sleeves = after.filter((f) => f.endsWith("-inner.svg"));
+  assert.equal(sleeves.length, items.length);
+  const svg = readFileSync(join(dir, "after", sleeves[0]), "utf8");
+  assert.match(svg, /id="inner-[0-9a-z]+-600x600/);
+  for (const f of sleeves)
+    assert.equal(readFileSync(join(dir, "after", f), "utf8"), svg, f);
+  t.diagnostic(
+    `inner.json renders ${sleeves.length} inner sleeves, ${draft} a draft among them: one SVG, byte for byte (${svg.length} bytes)`,
+  );
+  for (const f of before)
+    assert.equal(
+      readFileSync(join(dir, "after", f), "utf8"),
+      readFileSync(join(dir, "before", f), "utf8"),
+      f,
+    );
+  t.diagnostic(
+    `the records layouts draw byte for byte as before: ${before.length} SVG files compared`,
+  );
+
+  // draw draws the draft's inner sleeve; its sleeve still needs a design
+  const drawn = moquette(
+    dir,
+    "draw",
+    "inner.json",
+    "--layout",
+    "inner",
+    "--items",
+    "items.json",
+    "--item",
+    draft,
+    "-o",
+    "draft-inner.svg",
+  );
+  assert.equal(drawn.code, 0, drawn.err);
+  assert.equal(
+    readFileSync(join(dir, "draft-inner.svg"), "utf8").trim(),
+    svg.trim(),
+  );
+  const sleeve = moquette(
+    dir,
+    "draw",
+    "inner.json",
+    "--layout",
+    "sleeve",
+    "--items",
+    "items.json",
+    "--item",
+    draft,
+  );
+  assert.equal(sleeve.code, 1);
+  t.diagnostic(`draw --layout inner --item ${draft}: the same SVG`);
+
+  // compose writes no choice for the slots only inner reaches
+  const composed = moquette(
+    dir,
+    "compose",
+    "inner.json",
+    "--items",
+    "items.json",
+  );
+  assert.equal(composed.code, 0, composed.err);
+  const stored = parseCollection(readFileSync(join(dir, "items.json"), "utf8"));
+  const design = stored.find((item) => item.id === draft).design;
+  assert.deepEqual(Object.keys(design.patterns).sort(), [
+    "grooves",
+    "primary",
+    "secondary",
+  ]);
+  t.diagnostic(
+    `compose gives ${draft} patterns for ${Object.keys(design.patterns).sort().join(", ")}: none for sleevefield or sleevelabel`,
+  );
+
+  // a fixed design naming a colour the palette lacks is refused, and nothing is drawn
+  const missing = structuredClone(look);
+  missing.fixed.inner.base = "lilac";
+  writeFileSync(join(dir, "missing.json"), JSON.stringify(missing));
+  const refused = moquette(
+    dir,
+    "draw",
+    "missing.json",
+    "--layout",
+    "inner",
+    "--items",
+    "items.json",
+    "--item",
+    draft,
+    "-o",
+    "missing.svg",
+  );
+  assert.equal(refused.code, 1);
+  assert.match(refused.err, /fixed\.inner\.base: .*lilac/);
+  assert.ok(!existsSync(join(dir, "missing.svg")));
+  t.diagnostic(`a fixed design with base "lilac": ${refused.err.trim()}`);
 });
 
 test("the CLI writes no second file beside the collection or the config (#78 I9, #79 I12)", {
