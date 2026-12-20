@@ -146,7 +146,7 @@ Each region has:
 | `missing` | `true` for a required text field or image the item doesn't give |
 | `when` | `false` for a node whose `when` is false |
 
-A cutout's child is a region of its own, its path ending in `'child'`, with the box its pattern or image is painted in, clipped by the outline. A cutout whose `content` names an image the item gives shows the image in that box.
+A cutout's child is a region of its own, its path ending in `'child'`, clipped by the outline. A `fill` child has the box its pattern or image is painted in; any other child has the outline's bounding box, and the regions inside it follow. A cutout whose `content` names an image the item gives shows the image in the `fill`'s box. Nothing inside a pattern has a region.
 
 ```js
 gen.geometry(collection[0], 'disc').regions[6];
