@@ -142,7 +142,7 @@ Each region has:
 | `font` | a text node's font, as its name in `look.fonts`. Given when the node sets text |
 | `fontSize` | a text node's font size in px, after fitting. Given when the node sets text |
 | `rotate` | a text node's `rotate`: `0`, `90` or `270`. It says which edge of each line's box is the baseline: the bottom edge for `0`, the left edge for `90`, the right edge for `270` |
-| `outline` | a cutout's outline, as SVG path data |
+| `outline` | a cutout's outline, as SVG path data. For a [built shape](/reference/shapes#built-shapes), the outline built for the design, its `shape` the shape's name; its parts are not regions. `""` for a shape whose area is empty, whose box is still its size square; as `draw` paints nothing inside it, it gives no regions inside it |
 | `missing` | `true` for a required text field or image the item doesn't give |
 | `when` | `false` for a node whose `when` is false |
 
@@ -160,7 +160,7 @@ gen.geometry(collection[0], 'disc').regions[6];
 - A lookup in place of a child gives the regions of the node it chooses only, with a path through the lookup's `values` and key, or through `otherwise`: `['layouts', 'face', 'panel', 'children', 1, 'child', 'values', '12']`. The lookup has no region of its own.
 - Numbers are rounded to 2 decimal places, as anchors are.
 - Geometry doesn't compose: an item without a design is refused, naming the item. It reads only the design's `windows`, `layouts` and `seed`; a window slot the design lacks is filled as `draw` fills it. A design that holds only layout choices is accepted.
-- Its missing fields are those the design reaches, as for `draw`, without patterns: a param that only a pattern reads isn't needed. A param that matches no entry of a lookup on a layout node it reaches (standing for a child, in `when` or in an option) throws, as a missing param does; a lookup in a pattern isn't read.
+- Its missing fields are those the design reaches, as for `draw`, without patterns: a param that only a pattern reads isn't needed. A param that matches no entry of a lookup on a layout node it reaches (standing for a child, in `when` or in an option), or in the parts of a reached cutout's shape, throws, as a missing param does; a lookup in a pattern isn't read.
 - `options` takes `size`, `text`, `content` and `params`, as `draw` does. Any other key is refused, naming it. Text nodes need the look's fonts.
 
 ## PNG
