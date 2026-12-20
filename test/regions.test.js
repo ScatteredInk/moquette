@@ -436,6 +436,71 @@ test("a cutout's child can be any layout node, framed by the outline's box; its 
   );
 });
 
+test("a cutout showing its image draws no child: geometry gives the child's box and nothing inside, as draw", () => {
+  const gen = make(
+    {},
+    {
+      layouts: {
+        tile: cutout(
+          { shape: "circle", size: 0.5, content: "photo" },
+          over(
+            solid("red"),
+            box({ at: [0, 0], size: [1, 1], anchor: "inner" }, solid("gold")),
+          ),
+        ),
+      },
+      sizes: { tile: [200, 200] },
+    },
+  );
+  const [item] = gen.compose([{ id: "c" }]).collection;
+  const shown = { ...item, content: { photo: "/photo.jpg" } };
+  const regions = (it) =>
+    gen
+      .geometry(it, "tile")
+      .regions.map((r) => [r.path.slice(2).join("/"), r.type, r.box]);
+  assert.deepEqual(regions(shown), [
+    ["", "cutout", [50, 50, 100, 100]],
+    ["child", "over", [40, 40, 120, 120]],
+  ]);
+  assert.deepEqual(gen.geometry(shown, "tile").anchors, {});
+  assert.deepEqual(gen.draw(shown, "tile").anchors, {});
+  // without the image, the child is drawn, and its regions and anchors follow
+  assert.equal(regions(item).length, 5);
+  assert.deepEqual(
+    Object.keys(gen.geometry(item, "tile").anchors),
+    Object.keys(gen.draw(item, "tile").anchors),
+  );
+  assert.deepEqual(Object.keys(gen.draw(item, "tile").anchors), ["inner"]);
+});
+
+test("a stretched shape's clip grows a quarter pixel on each side, along each axis", () => {
+  const svg = drawn(
+    make(
+      { face: shape("square", { size: 0.5, stretch: true }, solid("red")) },
+      { slots: { face: ["face"] }, sizes: { tile: [200, 100] } },
+    ),
+  );
+  assert.match(
+    svg,
+    /<clipPath id="t-0-k0"><path d="M49.75 24.75L150.25 24.75L150.25 75.25L49.75 75.25Z"\/>/,
+  );
+});
+
+test("a cutout shaped by the design inside a pattern needs windows, and says so", () => {
+  assert.throws(
+    () =>
+      make(
+        { face: shape("circle", {}, cutout({ size: 0.5 }, solid("red"))) },
+        { slots: { face: ["face"] } },
+      ),
+    /^Error: a pattern has a cutout shaped by the design: give the generator windows \(or motifs\)$/,
+  );
+  assert.throws(
+    () => make({}, { layouts: { tile: cutout({}, fill("face")) } }),
+    /^Error: a layout has a cutout shaped by the design/,
+  );
+});
+
 test("ref's name can be a value, resolved in each region", () => {
   const gen = make(
     {
@@ -706,15 +771,12 @@ test("a pattern that can draw a slot again is not a choice for it; a slot left w
 });
 
 test("the limits count every node drawn, with layout nodes in regions and the slot patterns they draw", () => {
-  // a lattice nested in a cell draws in place, so each of its cells is counted
+  // layout nodes in a lattice's cells count, each cell drawing its own choices
   const many = make(
     {
       face: repeat(
-        { lattice: "square", across: 1 },
-        repeat(
-          { lattice: "square", across: 100 },
-          over(...Array.from({ length: 30 }, () => solid("red"))),
-        ),
+        { lattice: "square", across: 100 },
+        over(...Array.from({ length: 30 }, () => solid(pick("red", "gold")))),
       ),
     },
     { slots: { face: ["face"] } },
@@ -723,47 +785,104 @@ test("the limits count every node drawn, with layout nodes in regions and the sl
     () => drawn(many),
     /this drawing would write more than 250000 pattern nodes/,
   );
-  // the same cells without the layout nodes draw
+  // the same cells without them draw
   const few = make(
-    {
-      face: repeat(
-        { lattice: "square", across: 1 },
-        repeat({ lattice: "square", across: 100 }, solid("red")),
-      ),
-    },
+    { face: repeat({ lattice: "square", across: 100 }, solid("red")) },
     { slots: { face: ["face"] } },
   );
   assert.ok(drawn(few).length > 0);
-  // a slot's pattern drawn in many regions counts in each
+  // a slot's pattern drawn in a lattice's cells writes every one of its own cells, each counted
   const nested = make(
     {
-      outer: repeat(
-        { lattice: "square", across: 1 },
-        repeat({ lattice: "square", across: 60 }, fill("inner")),
-      ),
-      inner: repeat(
-        { lattice: "square", across: 1 },
-        repeat({ lattice: "square", across: 10 }, ground("red")),
+      outer: repeat({ lattice: "square", across: 30 }, fill("pip")),
+      pip: repeat(
+        { lattice: "square", across: 30 },
+        shape("circle", { colour: "red" }),
       ),
     },
-    { slots: { face: ["outer"], inner: ["inner"] } },
+    { slots: { face: ["outer"], pip: ["pip"] } },
   );
   assert.throws(
     () => drawn(nested),
     /this drawing would write more than 250000 pattern nodes/,
   );
-  // refs and subdivide nested through slots count together
+  // subdivide's blocks through slots count together
   const deep = make(
     {
-      outer: subdivide({ depth: 2 }, fill("inner")),
-      inner: subdivide({ depth: 2 }, ground("red")),
+      outer: subdivide({ depth: 8 }, fill("inner")),
+      inner: subdivide({ depth: 10 }, ground("red")),
     },
     {
       slots: { face: ["outer"], inner: ["inner"] },
-      sizes: { tile: [400, 400] },
+      sizes: { tile: [2000, 2000] },
     },
   );
-  assert.ok(drawn(deep).length > 0);
+  assert.throws(
+    () => drawn(deep),
+    /this drawing would write more than 250000 pattern nodes/,
+  );
+});
+
+test("a ref back to a pattern through a border's corner in its region ends at its depth", () => {
+  const loop = (depth) =>
+    make(
+      {
+        face: layers(
+          ground("red"),
+          shape(
+            "square",
+            { size: 0.8 },
+            border({
+              slot: "edge",
+              thickness: 4,
+              corner: ref("face", { depth }),
+            }),
+          ),
+        ),
+      },
+      { slots: { face: ["face"], edge: ["dots"] } },
+    );
+  // depth counts every enclosing ref: each level's four corners hold the face again, up to the depth
+  assert.equal(filled(drawn(loop(1)), RED).length, 1 + 4);
+  assert.equal(filled(drawn(loop(2)), RED).length, 1 + 4 + 16);
+  assert.deepEqual(loop(2).reads.tile, {
+    size: [100, 100],
+    text: {},
+    content: {},
+    params: {},
+    alternatives: {},
+  });
+  // in a layout's own border
+  const g = make(
+    {
+      loop: {
+        pattern: layers(
+          ground("a"),
+          shape(
+            "square",
+            { size: 0.8 },
+            border({
+              slot: "edge",
+              thickness: 4,
+              corner: ref("loop", { depth: 2 }),
+            }),
+          ),
+        ),
+        choice: false,
+      },
+    },
+    {
+      slots: { edge: ["dots"] },
+      layouts: {
+        tile: border({
+          slot: "edge",
+          thickness: 10,
+          corner: ref("loop", { depth: 2 }),
+        }),
+      },
+    },
+  );
+  assert.ok(drawn(g).length > 0);
 });
 
 test("a look without these draws as before: a cutout's fill and a shape without a child", () => {

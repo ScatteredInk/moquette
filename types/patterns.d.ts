@@ -91,8 +91,9 @@ export function subdivide(opts: import("./types.js").SubdivideOptions, child: im
 export function ref(name: import("./types.js").Value<string>, opts: import("./types.js").RefOptions): import("./types.js").PatternNode;
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
- * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest }`; `layout(node,
- * cell, ctx)` draws a layout node in a region, and `nest` is the nesting of subdivide and ref the drawing starts at
+ * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth }`; `layout(node,
+ * cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the drawing starts at, and
+ * `depth` the refs around it
  */
 export function paint(pattern: any, cell: any, opts: any): string;
 export namespace WALLPAPER {

@@ -5,7 +5,7 @@
 
 import { isValue, isLookup, lookupEntry, resolve } from "./values.js";
 import { own } from "./util.js";
-import { isLayoutNode } from "./patterns.js";
+import { isLayoutNode, refNames } from "./patterns.js";
 
 export const KINDS = ["text", "content", "params"];
 
@@ -115,38 +115,6 @@ function valueReads(v, reads, params = null, cell = false) {
 }
 
 /**
- * the names a ref's name reaches: every name it can give, but for a lookup outside per-cell values, with params known,
- * only the one it chooses
- */
-function namesReached(v, params, cell = false) {
-  if (typeof v === "string") return [v];
-  if (!isValue(v)) return [];
-  const each = (list, inner) =>
-    list.flatMap((x) => namesReached(x, params, inner));
-  switch (v.value) {
-    case "lookup": {
-      if (params !== null && !cell) {
-        const e = lookupEntry(v, params);
-        return e.node === undefined ? [] : namesReached(e.node, params, cell);
-      }
-      const table = isObject(v.values) ? Object.values(v.values) : [];
-      return each(
-        v.otherwise === undefined ? table : [...table, v.otherwise],
-        cell,
-      );
-    }
-    case "cycle":
-    case "pick":
-      return each(Array.isArray(v.values) ? v.values : [], true);
-    case "once":
-      return namesReached(v.of, params, cell);
-    case "shared":
-      return namesReached(v.of, params, true);
-  }
-  return [];
-}
-
-/**
  * the reads of what a pattern's region holds: a pattern node, a layout node, or a lookup standing for one, which reads its
  * param and, with params known, only the entry it chooses
  */
@@ -162,7 +130,12 @@ function regionReads(node, reads, env, seen) {
   }
   if (isLayoutNode(node)) {
     // a `when` inside a pattern isn't resolved: everything inside it is read
-    layoutReads(node, reads, { ...env, reached: () => true }, "L");
+    layoutReads(
+      node,
+      reads,
+      { ...env, reached: () => true, refsSeen: seen },
+      "L",
+    );
     return;
   }
   patternReads(node, reads, env, seen);
@@ -181,7 +154,7 @@ function patternReads(node, reads, env, seen) {
   if (!isObject(node)) return;
   if (isValue(node)) return valueReads(node, reads, params);
   if (node.type === "ref")
-    for (const name of namesReached(node.name, params))
+    for (const name of refNames(node.name, { params }))
       if (!seen.has(name)) {
         seen.add(name);
         patternReads(own(env.library, name), reads, env, seen);
@@ -238,13 +211,15 @@ export function layoutReads(node, reads, env, path = "L") {
       if (env.slotsRead.has(s)) return;
       env.slotsRead.add(s);
     }
-    for (const p of env.patterns(s))
+    for (const p of env.patterns(s)) {
+      const refsSeen = new Set();
       patternReads(
         p,
         reads,
-        { ...env, slotsRead: env.slotsRead ?? new Set() },
-        new Set(),
+        { ...env, slotsRead: env.slotsRead ?? new Set(), refsSeen },
+        refsSeen,
       );
+    }
   };
   for (const [k, x] of Object.entries(node)) {
     if (["type", "when", "anchor", "field", "content", "optional"].includes(k))
@@ -264,7 +239,8 @@ export function layoutReads(node, reads, env, path = "L") {
         childReads(c, reads, env, `${path}/${i}`);
       });
     else if (k === "corner" && isObject(x))
-      patternReads(x, reads, env, new Set());
+      // a corner inside a pattern shares its refs, so a ref back to that pattern is read once
+      patternReads(x, reads, env, env.refsSeen ?? new Set());
     else valueReads(x, reads, params);
   }
   if (node.type === "fill" || node.type === "border") slot(node.slot);

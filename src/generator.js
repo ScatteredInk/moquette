@@ -525,16 +525,25 @@ export function createGenerator(look, opts = {}) {
         `layout "${name}" must be a layout or { name: layout, … }`,
       );
   }
-  const slots = { patterns: new Set(), windows: new Set() };
+  const slots = { patterns: new Set(), windows: new Set() },
+    inCorners = { patterns: new Set(), windows: new Set() };
   for (const [name, l] of Object.entries(layouts)) {
     for (const [path, one] of isLayout(l)
       ? [[`layouts.${name}`, l]]
       : Object.entries(l).map(([alt, a]) => [`layouts.${name}.${alt}`, a])) {
-      slotsOf(one, slots, coloured ? library : null);
+      slotsOf(one, slots);
+      // with the slots filled inside its borders' corner patterns, which are added after the layouts' own are checked
+      if (coloured) slotsOf(one, inCorners, library);
       const problem = problemOf(namesIn(one, path), new Set());
       if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
     }
   }
+  if (slots.windows.size && !windows.length)
+    throw new Error(
+      "a layout has a cutout shaped by the design: give the generator windows (or motifs)",
+    );
+  for (const k of ["patterns", "windows"])
+    for (const x of inCorners[k]) slots[k].add(x);
   // a slot can be limited to some of the patterns, e.g. a border's slot to ones that read in a thin strip
   const slotChoices = {};
   for (const [slot, list] of Object.entries(look.slots || {})) {
@@ -635,7 +644,7 @@ export function createGenerator(look, opts = {}) {
   }
   if (slots.windows.size && !windows.length)
     throw new Error(
-      "a layout has a cutout shaped by the design: give the generator windows (or motifs)",
+      "a pattern has a cutout shaped by the design: give the generator windows (or motifs)",
     );
 
   // What each layout reads from an item, in any alternative and any pattern its slots can choose: `reads[layout]` as data,
