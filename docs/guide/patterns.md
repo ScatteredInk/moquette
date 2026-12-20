@@ -24,7 +24,7 @@ In a cell 300 wide and 100 tall, the shorter side is the height: `size: .5` is 5
 | node | draws |
 |---|---|
 | `ground(colour)` | fills the cell |
-| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth }, child)` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its shorter side; `strokeWidth` draws the shape as an outline of that width (a fraction of the shorter side) in `stroke` (default: `colour`) instead of a fill; 0 or less draws nothing. With a `child`, the shape is filled by the child instead (see [Regions](#regions)) |
+| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth }, child)` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its shorter side; `strokeWidth` draws the shape as an outline of that width (a fraction of the shorter side) in `stroke` (default: `colour`) instead of a fill; 0 or less draws nothing. With a `child`, the shape is filled by the child instead, and `strokeWidth` draws its edge over the child; 0 or less draws the child without an edge (see [Regions](#regions)) |
 | `line(points, { colour, width, cap, dash, dashOffset })` | an open polyline. Points are relative to the cell's centre, in units of its shorter side. The width is never less than 1 px. `dash: [on, off, …]` dashes it, in the same units as `width`, and `null`, `false` or `0` leaves it solid; `dashOffset` shifts the dashes along the line |
 | `layers(...nodes)` | the nodes in order, later ones on top. A node in a layer may carry `key: name`, so its randomness stays the same when layers are added before it |
 
@@ -39,7 +39,7 @@ Stretching keeps curved shapes, stars, polygons and hexagons in proportion; othe
 
 ## Values
 
-Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `depth`; and the `at` arrays, whose elements can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. A shape whose `strokeWidth` is 0 or less is not drawn.
+Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `depth`; and the `at` arrays, whose elements can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. A shape without a child whose `strokeWidth` is 0 or less is not drawn; a shape with a child draws the child without an edge.
 
 | value | result |
 |---|---|
@@ -197,7 +197,7 @@ A region is the part of a drawing a node gives its child. It has a **frame**, a 
 | `shape` | the shape |
 | `layers` | its region, given to each entry |
 
-Each takes one child (each entry, for `layers`), which can be a pattern node or a layout node, so a pip can hold a layout of the design's patterns:
+Each takes one child (each entry, for `layers`), which can be a pattern node or a layout node, so a pip can hold a layout of the design's patterns. In these examples, `spade` and `heart` are the look's own shapes, given in `look.userShapes`:
 
 ```js
 patterns: {
@@ -213,7 +213,7 @@ patterns: {
 **Frames and outlines:**
 - A shape's child is framed by the outline's bounding box at its drawn size, turned, mirrored and stretched with the shape: in `shape('hexagon', { size: .5 }, child)` in a 100 × 100 cell, the frame is 43.3 × 50.
 - A wedge's frame is turned along its ray. x runs from the ray's point along the middle of the wedge, for one length for every wedge: the distance from the point to the region's farthest corner. y runs across, as wide as the wedge is at that length. A wedge of 180° or more (`count` 1 or 2) holds nothing.
-- The child is clipped to the outline grown by a quarter pixel, so neighbouring shapes and wedges meet without a seam. With a child, a shape or wedge needs no `colour`. A shape's `strokeWidth` draws its edge over the child, in `stroke`, else `colour`; with neither, it draws no edge. Without a child, both draw as before.
+- The child is clipped to the outline grown by a quarter pixel on each side of its box, so neighbouring shapes and wedges meet without a seam. With a child, a shape or wedge needs no `colour`. A shape's `strokeWidth` draws its edge over the child, in `stroke`, else `colour`; with neither, or a `strokeWidth` of 0 or less, it draws no edge. Without a child, both draw as before.
 
 **Counters.** A region's child gets its counters from the nearest node that gives them: `repeat`'s cells give its lattice's counters, plus `copy` when its symmetry makes copies; `concentric`'s copies and `rays`' wedges give `column` and `copy`; `subdivide`'s blocks give `column`. `layers`, `turn`, `skew`, `shape`, `ref` and layout nodes pass on what they were given, and `depth` works everywhere.
 
