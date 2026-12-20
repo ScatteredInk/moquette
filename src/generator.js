@@ -564,6 +564,10 @@ export function createGenerator(look, opts = {}) {
         `layout "${name}" must be a layout or { name: layout, … }`,
       );
   }
+  // the layouts whose alternative items' designs choose: a layout with a fixed design takes the one its design names
+  const chosenAlternatives = Object.fromEntries(
+    Object.entries(alternatives).filter(([name]) => !isFixed(name)),
+  );
   for (const name of Object.keys(fixed))
     if (!own(layouts, name))
       throw new Error(
@@ -1058,7 +1062,7 @@ export function createGenerator(look, opts = {}) {
       Object.assign(shp, pinned.windows);
       // a pinned alternative of a layout this generator doesn't have (or that has no alternatives) is dropped, as check() ignores it
       const lay = {};
-      for (const [name, alts] of Object.entries(alternatives))
+      for (const [name, alts] of Object.entries(chosenAlternatives))
         if (alts)
           lay[name] = pickFrom(
             R(`layout:${name}`),
@@ -1067,7 +1071,7 @@ export function createGenerator(look, opts = {}) {
             seen(`l:${name}`),
           );
       for (const [name, alt] of Object.entries(pinned.layouts || {}))
-        if (own(alternatives, name)) lay[name] = alt;
+        if (own(chosenAlternatives, name)) lay[name] = alt;
       // the stream keeps 0.1's name, so each design gets the seed 0.1 gave it
       const designSeed = pinned.seed ?? Math.floor(R("variant")() * 1e6);
       // windows and layouts are written only when the generator has window slots or layout alternatives
@@ -1140,7 +1144,7 @@ export function createGenerator(look, opts = {}) {
       );
       if (Object.keys(windows).length) pins.windows = windows;
       const lay = {};
-      for (const [name, alts] of Object.entries(alternatives)) {
+      for (const [name, alts] of Object.entries(chosenAlternatives)) {
         const alt = own(stored.layouts, name);
         if (alts && alt !== undefined && alts.includes(alt)) lay[name] = alt;
       }
@@ -1163,7 +1167,7 @@ export function createGenerator(look, opts = {}) {
       );
     else delete pins.windows;
     const lay = {};
-    for (const [name, alts] of Object.entries(alternatives))
+    for (const [name, alts] of Object.entries(chosenAlternatives))
       if (alts) {
         const alt = own(design.layouts, name);
         lay[name] = alt !== undefined && alts.includes(alt) ? alt : alts[0];
@@ -2251,8 +2255,8 @@ export function createGenerator(look, opts = {}) {
       pins.seed = seedOf(design);
     pins.layouts = pick(
       design.layouts,
-      Object.keys(alternatives),
-      (name, alt) => own(alternatives, name)?.includes(alt),
+      Object.keys(chosenAlternatives),
+      (name, alt) => own(chosenAlternatives, name)?.includes(alt),
     );
     pins.windows = pick(design.windows, slots.windows, (_, s) =>
       windows.includes(s),
