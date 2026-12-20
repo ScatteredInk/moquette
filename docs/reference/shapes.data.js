@@ -34,6 +34,63 @@ function inBox(cmds) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" role="img">${g}<path d="${pathData(cmds, m)}" fill="${INK}"/></svg>`;
 }
 
+// the built shapes on the page, drawn by geometry: a cutout of each, and the club for three designs
+const { range, once, cutout, createGenerator } = lib;
+const HEART = [
+  ["M", 0, 0.425],
+  ["L", -0.4, -0.005],
+  ["A", 0.25, 1, 1, 0, -0.294],
+  ["A", 0.25, 1, 1, 0.4, -0.005],
+  ["Z"],
+];
+const leaf = () => once(range(0.38, 0.44), "leaf");
+const BUILT = {
+  heart: HEART,
+  spade: {
+    parts: [
+      { shape: "heart", at: [0.5, 0.42], size: 0.84, mirror: "y" },
+      { shape: "triangle", at: [0.5, 0.82], size: [0.3, 0.36] },
+    ],
+  },
+  club: {
+    parts: [
+      { shape: "circle", at: [0.5, range(0.26, 0.3)], size: leaf() },
+      { shape: "circle", at: [range(0.27, 0.31), 0.55], size: leaf() },
+      { shape: "circle", at: [range(0.69, 0.73), 0.55], size: leaf() },
+      { shape: "circle", at: [0.5, 0.48], size: 0.3 },
+      { shape: "triangle", at: [0.5, 0.72], size: [0.22, 0.56] },
+    ],
+  },
+  "open-heart": {
+    parts: [
+      { shape: "heart" },
+      { shape: "circle", at: [0.5, 0.45], size: 0.2, cut: true },
+    ],
+  },
+};
+function built() {
+  const S = 120,
+    names = ["spade", "open-heart", "club"];
+  const gen = createGenerator({
+    userShapes: BUILT,
+    layouts: Object.fromEntries(
+      names.map((n) => [n, cutout({ shape: n, size: 0.8 })]),
+    ),
+    sizes: Object.fromEntries(names.map((n) => [n, [S, S]])),
+  });
+  const items = gen.compose(["a", "b", "c"].map((id) => ({ id }))).collection;
+  const svg = (item, name) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" role="img"><path d="${gen.geometry(item, name).regions[0].outline}" fill="#3c3a36"/></svg>`;
+  return [
+    { name: "spade", svg: svg(items[0], "spade") },
+    { name: "open-heart", svg: svg(items[0], "open-heart") },
+    ...items.map((item, i) => ({
+      name: `club, design ${i + 1}`,
+      svg: svg(item, "club"),
+    })),
+  ];
+}
+
 export default {
   load() {
     return {
@@ -49,6 +106,7 @@ export default {
         ),
       })),
       kite: inBox(KITE),
+      built: built(),
     };
   },
 };
