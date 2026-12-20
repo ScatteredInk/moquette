@@ -1458,3 +1458,79 @@ test("a look of built shapes within the limits draws: a lattice of spades, clubs
     assert.match(draw().svg, /<path d="M/, kind);
   }
 });
+
+// `levels` built shapes, each of 8 parts naming the one below: the top one draws 8 + 64 + … + 8^levels parts
+const deep = (levels) => {
+  const out = {};
+  for (let l = 0; l < levels; l++)
+    out[`level${l}`] = {
+      parts: Array.from({ length: 8 }, (_, i) => ({
+        shape: l ? `level${l - 1}` : "square",
+        size: (i + 1) / 8,
+      })),
+    };
+  return out;
+};
+
+test("the limits count a built shape's parts in a cutout outside any pattern, and in a window", () => {
+  const drawOf = (levels) => {
+    const top = `level${levels - 1}`;
+    const gen = createGenerator({
+      palette,
+      userShapes: deep(levels),
+      windows: [top],
+      layouts: {
+        cut: over(solid("base"), cutout({ shape: top, size: 0.8 })),
+        window: over(solid("base"), cutout({ size: 0.8 })),
+      },
+      sizes: { cut: [S, S], window: [S, S] },
+    });
+    const [item] = gen.compose([{ id: "deep" }]).collection;
+    return (layout) => () => gen.draw(item, layout);
+  };
+  // 8 + … + 8^6 parts, drawn once, are over the written limit; 8 + … + 8^5 aren't
+  for (const layout of ["cut", "window"]) {
+    assert.throws(drawOf(6)(layout), OVER, layout);
+    assert.ok(drawOf(5)(layout)().svg, layout);
+  }
+});
+
+test("a part left out by its when counts as one node; the built shape it names doesn't count", () => {
+  // n parts, all but the last left out, or every one when `all`
+  const off = (n, kind = "square", all = false) => ({
+    parts: Array.from({ length: n }, (_, i) => ({
+      shape: kind,
+      size: (i + 1) / n,
+      when: !all && i === n - 1,
+    })),
+  });
+  const cell = (kind) => shape(kind, { size: 0.9 }, fill("pip"));
+  // 59 of 60 parts left out: still 60 nodes each time, so the issue's lattice is still refused
+  assert.throws(
+    latticeOf({ many: off(60), motif: nest(2) }, cell("many"), 100, 600),
+    OVER,
+  );
+  assert.ok(
+    latticeOf({ one: nest(1), motif: nest(2) }, cell("one"), 100, 600)().svg,
+  );
+  // 5 parts left out, each naming a 60-part shape: 5 nodes each time, not 300
+  assert.ok(
+    latticeOf(
+      { many: nest(60), five: off(5, "many", true), motif: nest(2) },
+      cell("five"),
+      100,
+      600,
+    )().svg,
+  );
+});
+
+test("built shapes' parts count against the visited limit, in lattice cells written as copies", () => {
+  const cell = (kind) => shape(kind, { size: 0.9, colour: "a" });
+  assert.throws(
+    latticeOf({ many: nest(300), motif: nest(2) }, cell("many"), 100),
+    /this drawing would visit more than 2500000 pattern nodes/,
+  );
+  assert.ok(
+    latticeOf({ many: nest(100), motif: nest(2) }, cell("many"), 100)().svg,
+  );
+});
