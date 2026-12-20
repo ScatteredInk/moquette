@@ -223,6 +223,118 @@ test("render --strict on a file with a draft fails and writes nothing (#79 I12)"
   );
 });
 
+test("render draws a look with regions: a cutout holding a split, a shape and rays with a child, ref by a value", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  // the records look, its fonts found from the scratch folder, with a layout of the new forms; no slot is added, so
+  // the stored designs are drawn as they are
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  const badge = {
+    type: "over",
+    children: [
+      { type: "solid", colour: "paper" },
+      {
+        type: "cutout",
+        shape: "circle",
+        size: 0.8,
+        stroke: "ink",
+        strokeWidth: 4,
+        child: {
+          type: "split",
+          axis: "y",
+          parts: [
+            [0.5, { type: "fill", slot: "primary" }],
+            ["*", { type: "fill", slot: "secondary" }],
+          ],
+        },
+      },
+      {
+        type: "border",
+        slot: "secondary",
+        thickness: 60,
+        corner: {
+          type: "layers",
+          children: [
+            { type: "ground", colour: "paper" },
+            {
+              type: "rays",
+              count: 6,
+              child: {
+                type: "ref",
+                name: {
+                  value: "cycle",
+                  by: "column",
+                  values: ["grille", "grooves"],
+                },
+                depth: 1,
+              },
+            },
+            {
+              type: "shape",
+              kind: "circle",
+              size: 0.6,
+              stroke: "ink",
+              strokeWidth: 0.03,
+              child: { type: "fill", slot: "primary" },
+            },
+          ],
+        },
+      },
+    ],
+  };
+  writeFileSync(
+    join(dir, "regions.json"),
+    JSON.stringify({
+      ...look,
+      layouts: { ...look.layouts, badge },
+      sizes: { ...look.sizes, badge: [400, 400] },
+    }),
+  );
+  const run = (config, out) => {
+    const r = moquette(
+      dir,
+      "render",
+      config,
+      "--items",
+      "items.json",
+      "-o",
+      out,
+    );
+    assert.equal(r.code, 0, r.err);
+    return files(join(dir, out));
+  };
+  const before = run("records.json", "before"),
+    after = run("regions.json", "after");
+  const badges = after.filter((f) => f.endsWith("-badge.svg"));
+  assert.equal(badges.length, parseCollection(original).length);
+  for (const f of badges) {
+    const svg = readFileSync(join(dir, "after", f), "utf8");
+    assert.equal(svgSize(svg), "400x400", f);
+    // the cutout's split and the corners' shapes are clipped to their outlines
+    assert.ok((svg.match(/<clipPath/g) || []).length > 8, f);
+  }
+  t.diagnostic(
+    `regions.json draws ${badges.length} badges, each a cutout holding a split and corners of wedges and a shape`,
+  );
+  assert.deepEqual(
+    after.filter((f) => !f.endsWith("-badge.svg")),
+    before,
+  );
+  for (const f of before)
+    assert.equal(
+      readFileSync(join(dir, "after", f), "utf8"),
+      readFileSync(join(dir, "before", f), "utf8"),
+      f,
+    );
+  t.diagnostic(
+    `the records layouts draw byte for byte as before: ${before.length} SVG files compared`,
+  );
+});
+
 test("the CLI writes no second file beside the collection or the config (#78 I9, #79 I12)", {
   skip,
 }, (t) => {
