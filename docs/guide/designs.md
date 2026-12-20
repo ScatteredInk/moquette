@@ -137,6 +137,7 @@ records.changesSince(collection, previous);
 - An item and layout with no size resolved and none in `sizes` throws, naming both, so an empty list means every layout was drawn.
 - An item whose drawings differ is listed as `{ id, layouts }`, with the layouts whose drawings differ.
 - An item either generator can't draw is listed as `{ id, error }`, the error beginning "the previous version" or "this version".
+- A layout `gen` gives a [fixed design](/guide/layouts#fixed-designs) is compared once, not per item, at the look's size, at each size a stored item gives for it and at each size in `sizes`, when the collection holds a stored design. The fixed layouts that differ are listed in one entry, first: `{ fixed: true, layouts }`. A fixed layout with no size throws, naming it. A version that doesn't know `fixed` refuses it: upgrade the look without `fixed`, then add it and check the change with `changes`.
 - Items are not listed for their problems ([Missing fields](/guide/drawing#missing-fields)).
 - Drafts are skipped, and, in a look with a palette, so are designs that hold only layout choices.
 - In a look without a palette, both generators' [geometry](/guide/drawing#geometry) is compared in place of their drawings. Versions before 0.4 refuse such a look.

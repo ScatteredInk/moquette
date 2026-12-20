@@ -107,6 +107,8 @@ A new look can change how stored designs draw, and it can leave some designs it 
 
 <div v-html="data.listed"></div>
 
+- A layout both looks give a [fixed design](/guide/layouts#fixed-designs) is compared once, not per item: at the look's size (each generator its own), at each size a stored item gives for it and at each size the option `sizes` adds. The layouts that differ are listed in one entry, first: `{ fixed: true, layouts }`, with `unsized` for a layout with no size to draw. It has no `id`, `problems` or `error`. Such layouts are left out of the items' entries, so a change to them alone lists no item. They are compared only when the collection holds a stored design.
+- A layout only one of the two looks gives a fixed design is compared per item, as any other.
 - An item whose drawings differ is listed as `{ id, layouts, problems }`, with the layouts whose drawings differ. A layout `next` doesn't have, or has no size for, counts as a change.
 - An item either generator can't draw is listed as `{ id, error, problems }`, the error beginning "the current look" or "the new look".
 - Every item listed carries `problems`: its problems against `next`, as `next.problems(item)` gives them ([Missing fields](/guide/drawing#missing-fields)): missing, unmatched and unread. When `next` can't check the item's design, they are found against `next`'s layouts as a whole, as for a draft. An item with problems is listed even when its drawings are equal, with `layouts: []`.
