@@ -671,6 +671,9 @@ export function createGenerator(look, opts = {}) {
             (own(slotChoices, slot) || choices).map((p) => p.split("(")[0]),
           ),
         ].map((p) => library[p]);
+  // the shapes a layout can reach: built shapes, read wherever reached; every motif an open pattern can draw; every window
+  // a cutout can take (a design's reads take its own window)
+  const shapeReach = { built, motifs, windows: () => windows };
   const reads = {},
     layoutReads = {},
     altReads = {};
@@ -678,7 +681,13 @@ export function createGenerator(look, opts = {}) {
   for (const [name, l] of Object.entries(layouts)) {
     const size = own(lookSizes, name);
     if (isLayout(l)) {
-      layoutReads[name] = allReads(l, slotPatterns, library);
+      layoutReads[name] = allReads(
+        l,
+        slotPatterns,
+        library,
+        undefined,
+        shapeReach,
+      );
       reads[name] = {
         size: size ? [...size] : null,
         ...readsData(layoutReads[name]),
@@ -688,7 +697,7 @@ export function createGenerator(look, opts = {}) {
       const each = Object.fromEntries(
         Object.entries(l).map(([alt, a]) => [
           alt,
-          allReads(a, slotPatterns, library),
+          allReads(a, slotPatterns, library, undefined, shapeReach),
         ]),
       );
       altReads[name] = each;
@@ -1211,7 +1220,12 @@ export function createGenerator(look, opts = {}) {
       alt !== null ? [l[alt]] : isLayout(l) ? [l] : Object.values(l);
     return unionReads(
       roots.map((root) =>
-        draftReads(root, { params, patterns: slotPatterns, library }),
+        draftReads(root, {
+          params,
+          patterns: slotPatterns,
+          library,
+          shapes: shapeReach,
+        }),
       ),
     );
   };
@@ -1242,6 +1256,13 @@ export function createGenerator(look, opts = {}) {
             ? patternNamed(own(design.patterns, slot), library, motifs)
             : null,
         library,
+        shapes: {
+          ...shapeReach,
+          windows: (slot) => {
+            const w = own(design.windows, slot);
+            return w === undefined ? [] : [w];
+          },
+        },
       });
     } else found = draftFound(name, null, fields.params || {});
     const out = [];

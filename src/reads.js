@@ -1,5 +1,6 @@
 // What a layout reads from an item: text fields (from its text nodes), images (named by its cutouts' `content`) and params
-// (from param() and lookup() anywhere in it, or in the patterns its slots can draw). Each read is required unless the look
+// (from param() and lookup() anywhere in it, in the patterns its slots can draw, or in the parts of the built shapes it can
+// reach). Each read is required unless the look
 // gives a fallback: an optional text node, a cutout with a child to draw without its image, a param or lookup with
 // `otherwise`. A lookup's entry is chosen from params alone: when the params are known, only the chosen entry is read.
 
@@ -114,6 +115,76 @@ function valueReads(v, reads, params = null, cell = false) {
     if (k !== "value") valueReads(x, reads, params, inner);
 }
 
+// the look's built shapes, the motifs an open pattern can draw and the windows a cutout can take, when none are given
+const NO_SHAPES = { built: {}, motifs: [], windows: () => [] };
+
+/**
+ * The shapes a shape value can name: a name (`$motif`, every motif), every name a per-cell value can give, the entry a
+ * lookup chooses (every entry without params or under a per-cell value), and for a param the shape the item's value names,
+ * or without params every built shape
+ */
+function shapeNames(v, params, cell, shapes) {
+  if (typeof v === "string") return v === "$motif" ? shapes.motifs : [v];
+  if (Array.isArray(v))
+    return v.flatMap((x) => shapeNames(x, params, cell, shapes));
+  if (!isObject(v) || !isValue(v)) return [];
+  if (v.value === "param") {
+    if (params === null) return Object.keys(shapes.built);
+    const given = own(params, v.name);
+    if (given !== undefined) return typeof given === "string" ? [given] : [];
+    return v.otherwise === undefined
+      ? []
+      : shapeNames(v.otherwise, params, cell, shapes);
+  }
+  if (isLookup(v)) {
+    const table = isObject(v.values) ? v.values : {};
+    const all = [
+      ...Object.values(table),
+      ...(v.otherwise === undefined ? [] : [v.otherwise]),
+    ];
+    if (params === null || cell)
+      return all.flatMap((x) => shapeNames(x, params, cell, shapes));
+    const e = lookupEntry(v, params);
+    return e.node === undefined ? [] : shapeNames(e.node, params, cell, shapes);
+  }
+  const inner = cell || PER_CELL.includes(v.value);
+  return Object.entries(v).flatMap(([k, x]) =>
+    k === "value" ? [] : shapeNames(x, params, inner, shapes),
+  );
+}
+
+/**
+ * What a shape reads, wherever it is reached: the options of each of a built shape's parts, and the shapes those parts
+ * name. A part's `when` is read; with params, one without a value drawn at random is resolved by them, and a part it
+ * leaves out is read no further. Parts never vary from cell to cell.
+ */
+function shapeReads(name, reads, params, shapes, seen = new Set()) {
+  if (!Object.hasOwn(shapes.built, name) || seen.has(name)) return;
+  seen.add(name);
+  for (const part of shapes.built[name].parts) {
+    if (part.when !== undefined) {
+      valueReads(part.when, reads, params);
+      if (params !== null && !random(part.when)) {
+        let kept;
+        try {
+          kept = !!resolve(
+            part.when,
+            { seed: "", key: "", pkey: "", idx: {}, params },
+            "when",
+          );
+        } catch {
+          kept = false;
+        }
+        if (!kept) continue;
+      }
+    }
+    for (const [k, x] of Object.entries(part))
+      if (k !== "when" && k !== "key") valueReads(x, reads, params);
+    for (const n of shapeNames(part.shape, params, false, shapes))
+      shapeReads(n, reads, params, shapes, seen);
+  }
+}
+
 /**
  * the reads of what a pattern's region holds: a pattern node, a layout node, or a lookup standing for one, which reads its
  * param and, with params known, only the entry it chooses
@@ -142,8 +213,9 @@ function regionReads(node, reads, env, seen) {
 }
 
 /**
- * the params a pattern reads, and those of every pattern it draws with ref and every slot the layout nodes in its regions
- * fill; a `when` in a pattern isn't resolved. `env`: `{ library, patterns(slot), params }`
+ * the params a pattern reads, and those of every pattern it draws with ref, every slot the layout nodes in its regions
+ * fill and every built shape a `shape` node can draw; a `when` in a pattern isn't resolved. `env`: `{ library,
+ * patterns(slot), params, shapes }`
  */
 function patternReads(node, reads, env, seen) {
   const params = env.params ?? null;
@@ -159,6 +231,15 @@ function patternReads(node, reads, env, seen) {
         seen.add(name);
         patternReads(own(env.library, name), reads, env, seen);
       }
+  // a shape node's kind: the parts of every built shape it can name
+  if (node.type === "shape")
+    for (const n of shapeNames(
+      node.kind,
+      params,
+      false,
+      env.shapes ?? NO_SHAPES,
+    ))
+      shapeReads(n, reads, params, env.shapes ?? NO_SHAPES);
   for (const [k, x] of Object.entries(node))
     if (k === "child" || k === "children") regionReads(x, reads, env, seen);
     else patternReads(x, reads, env, seen);
@@ -190,7 +271,8 @@ function cutoutChildReads(x, reads, env, path, slot) {
 
 /**
  * Records what a layout node reads, in look order. `env`: `{ reached(node, path) → whether a node with `when` is drawn,
- * patterns(slot) → the pattern nodes a slot may draw, library, params }`, `params` null to read every entry of every
+ * patterns(slot) → the pattern nodes a slot may draw, library, params, shapes }`; `shapes`: `{ built (name → built
+ * shape), motifs (the shapes `$motif` can be), windows(slot) → the shapes a cutout's window can be }`, `params` null to read every entry of every
  * lookup. Paths are renderLayout's, so `when` resolves as it is drawn.
  */
 export function layoutReads(node, reads, env, path = "L") {
@@ -205,6 +287,13 @@ export function layoutReads(node, reads, env, path = "L") {
     add(reads, "text", node.field, node.optional !== true);
   if (node.type === "cutout" && node.content !== undefined)
     add(reads, "content", node.content, !node.child);
+  const shapes = env.shapes ?? NO_SHAPES;
+  // a cutout's shape: its own, or the window the design takes (for a draft, every window)
+  if (node.type === "cutout")
+    for (const n of node.shape !== undefined
+      ? [node.shape]
+      : shapes.windows(node.windowSlot || "window"))
+      shapeReads(n, reads, params, shapes);
   // a slot's patterns; inside a pattern's region, each slot is read once
   const slot = (s) => {
     if (env.slotsRead) {
@@ -249,25 +338,37 @@ export function layoutReads(node, reads, env, path = "L") {
 }
 
 /**
- * every read of a layout node, as if every `when` were true, every slot could draw any of its patterns and every lookup
- * any of its entries
+ * every read of a layout node, as if every `when` were true, every slot could draw any of its patterns, every lookup
+ * any of its entries, every cutout without a shape of its own any window, and every kind given by `param` any built shape
  */
-export const allReads = (node, patterns, library, reads = newReads()) =>
+export const allReads = (
+  node,
+  patterns,
+  library,
+  reads = newReads(),
+  shapes = NO_SHAPES,
+) =>
   layoutReads(node, reads, {
     reached: () => true,
     patterns,
     library,
     params: null,
+    shapes,
   });
 
 /**
  * The reads of a layout node drawn with one design: the nodes whose `when` is true for its seed and the params given, the
- * entries its lookups choose by those params, and the pattern the design chose for each slot. A `when` that can't be
- * resolved (it reads a param that isn't given) draws nothing inside it.
+ * entries its lookups choose by those params, the pattern the design chose for each slot and the window it chose for
+ * each cutout (`shapes.windows`). A `when` that can't be resolved (it reads a param that isn't given) draws nothing
+ * inside it.
  */
-export const designReads = (node, { seed, params, pattern, library }) =>
+export const designReads = (
+  node,
+  { seed, params, pattern, library, shapes = NO_SHAPES },
+) =>
   layoutReads(node, newReads(), {
     params,
+    shapes,
     reached: (n, path) => {
       try {
         return !!resolve(
@@ -285,12 +386,16 @@ export const designReads = (node, { seed, params, pattern, library }) =>
 
 /**
  * The reads of a layout node for a draft, an item without a design: the entries its lookups choose by the params given,
- * and every pattern its slots allow. A `when` without a value drawn at random is resolved by the params, as a design's
- * is; one with such a value may be true, so what is inside it is read.
+ * every pattern its slots allow, and every window and motif. A `when` without a value drawn at random is resolved by
+ * the params, as a design's is; one with such a value may be true, so what is inside it is read.
  */
-export const draftReads = (node, { params, patterns, library }) =>
+export const draftReads = (
+  node,
+  { params, patterns, library, shapes = NO_SHAPES },
+) =>
   layoutReads(node, newReads(), {
     params,
+    shapes,
     reached: (n, path) => {
       if (random(n.when)) return true;
       try {
