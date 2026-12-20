@@ -254,15 +254,19 @@ export function shapesFor(shapes, built, rigid, seed, params) {
     cache = {};
   const outline = (name) => {
     if (Object.hasOwn(cache, name)) return cache[name];
-    const cmds = commandsOf(buildEdges(name));
+    let parts = 0;
+    const cmds = commandsOf(buildEdges(name, (n) => (parts += n)));
     cmds.rigid = rigid[name];
+    // the nodes drawing it counts against the limits: each of its parts, and the parts of the built shapes they name
+    cmds.parts = parts;
     cache[name] = cmds;
     return cmds;
   };
-  // a built shape's area, as edges in its unit box
-  const buildEdges = (name) => {
+  // a built shape's area, as edges in its unit box; `count` is given the number of parts it draws
+  const buildEdges = (name, count) => {
     let area = [];
     built[name].parts.forEach((part, i) => {
+      count(1);
       // the part by its key or its place, which can't be mistaken for each other, after the shape's name, which can't
       // hold a "|"
       const path = `userShapes.${name}.parts[${i}]`,
@@ -317,6 +321,7 @@ export function shapesFor(shapes, built, rigid, seed, params) {
       const cmds = Object.hasOwn(built, kind)
         ? outline(kind)
         : shapeCommands(kind, shapes);
+      if (cmds.parts) count(cmds.parts);
       if (wh && (cmds.rigid ?? isRigid(kind, cmds)))
         throw new Error(
           `${path}.size: [w, h] can't size "${kind}", which keeps its proportions`,

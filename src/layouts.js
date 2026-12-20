@@ -3,7 +3,14 @@
 // Any node can carry `anchor: 'name'`, and draw() reports that region's box, e.g. where text can go.
 
 import { resolve, isLookup, lookupChosen } from "./values.js";
-import { paint, fit, countNode, isLayoutNode, refNames } from "./patterns.js";
+import {
+  paint,
+  fit,
+  countNode,
+  countParts,
+  isLayoutNode,
+  refNames,
+} from "./patterns.js";
 import {
   mul,
   translate,
@@ -523,6 +530,8 @@ export function renderLayout(layout, w, h, env) {
           );
         const { d, cx, cy } = square();
         const cmds = shapeCommands(kind, env.paintOpts.shapes);
+        // a drawing counts the built shape's parts against its limits; geometry, which draws nothing, has no budget
+        if (env.paintOpts.budget) countParts(cmds, env.paintOpts.budget);
         const outline = pathData(
           cmds,
           place(mul(translate(cx, cy), scale(d)), F),

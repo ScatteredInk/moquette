@@ -1381,3 +1381,80 @@ test("geometry gives no regions inside an empty built shape, as draw paints noth
     [["card-1", undefined]],
   );
 });
+
+// the limits count each part of a built shape as a node drawn, every time the shape is drawn, with the parts of the built
+// shapes it names; over a limit, draw throws the limit's error
+const OVER = /this drawing would write more than 250000 pattern nodes/;
+// a look drawing `cell` in each cell of a lattice, holding a child, so each cell is written in full
+const latticeOf = (userShapes, cell, across = 50, size = 500) => {
+  const gen = createGenerator({
+    palette,
+    userShapes,
+    motifs: ["motif"],
+    patterns: {
+      grid: repeat({ lattice: "square", across }, cell),
+      pip: ground("a"),
+    },
+    slots: { face: ["grid"], pip: ["pip"] },
+    layouts: { tile: fill("face") },
+    sizes: { tile: [size, size] },
+  });
+  return () => gen.draw(gen.compose([{ id: "tile" }]).collection[0], "tile");
+};
+// n squares, one inside another, each a part; together the box
+const nest = (n) => ({
+  parts: Array.from({ length: n }, (_, i) => ({
+    shape: "square",
+    size: (i + 1) / n,
+  })),
+});
+
+test("the limits count a built shape's parts: 60 parts holding a child in a 100 × 100 lattice are refused", () => {
+  const draw = latticeOf(
+    { many: nest(60), motif: nest(2) },
+    shape("many", { size: 0.9 }, fill("pip")),
+    100,
+    600,
+  );
+  assert.throws(draw, OVER);
+});
+
+test("the limits count the parts of the built shapes a part names, in a pattern's shape, a motif and a cutout", () => {
+  // `nested` has four parts, each the 30 parts of `inner`: 124 nodes each time it is drawn; `flat` has four squares
+  const quad = (kind) => ({
+    parts: [0.25, 0.75].flatMap((x) =>
+      [0.25, 0.75].map((y) => ({ shape: kind, at: [x, y], size: 0.5 })),
+    ),
+  });
+  const shapes = {
+    inner: nest(30),
+    nested: quad("inner"),
+    flat: quad("square"),
+  };
+  const cells = {
+    shape: (kind) => shape(kind, { size: 0.9 }, fill("pip")),
+    motif: () => shape("$motif", { size: 0.9 }, fill("pip")),
+    cutout: (kind) =>
+      cutout({ shape: kind, size: 0.9, colour: "a" }, fill("pip")),
+  };
+  for (const [where, cell] of Object.entries(cells)) {
+    // as a motif, the look's only motif is the shape
+    const drawOf = (kind) =>
+      latticeOf({ ...shapes, motif: shapes[kind] }, cell(kind));
+    assert.throws(drawOf("nested"), OVER, where);
+    // the shape it names, drawn alone, and a shape of as many parts that names no built shape, stay within the limits
+    assert.ok(drawOf("inner")().svg, where);
+    assert.ok(drawOf("flat")().svg, where);
+  }
+});
+
+test("a look of built shapes within the limits draws: a lattice of spades, clubs and open hearts", () => {
+  for (const kind of ["spade", "club", "open-heart"]) {
+    const draw = latticeOf(
+      { ...SUITS, motif: SUITS.spade },
+      shape(kind, { size: 0.9 }, fill("pip")),
+      20,
+    );
+    assert.match(draw().svg, /<path d="M/, kind);
+  }
+});

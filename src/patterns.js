@@ -158,9 +158,10 @@ const SQRT3 = Math.sqrt(3);
 const EPS = 1e-9;
 const MAX_CELLS = 20000;
 // the most pattern nodes one drawing may write, across every pattern it paints: deep recursion, nested lattices or huge
-// counts stop with a clear error instead of running out of memory. Nodes drawn for a lattice cell that is left out (outside
-// the region) or written as a <use> of an identical cell are not counted; every node visited counts against MAX_VISITS,
-// which bounds the time a drawing takes
+// counts stop with a clear error instead of running out of memory. Each part of a built shape counts as a node every
+// time the shape is drawn (countParts). Nodes drawn for a lattice cell that is left out (outside the region) or written
+// as a <use> of an identical cell are not counted; every node visited counts against MAX_VISITS, which bounds the time a
+// drawing takes
 const MAX_NODES = 250000,
   MAX_VISITS = 10 * MAX_NODES;
 const MAX_SYMMETRY = 360,
@@ -488,6 +489,10 @@ export function countNode(budget) {
       `this drawing would visit more than ${MAX_VISITS} pattern nodes; reduce recursion depth, nesting or counts`,
     );
 }
+/** count a built shape's parts, and those of the built shapes they name, as nodes drawn */
+export function countParts(cmds, budget) {
+  for (let i = 0; i < (cmds.parts ?? 0); i++) countNode(budget);
+}
 const freshId = (ctx) => `${ctx.ids.prefix}-k${(ctx.ids.n++).toString(36)}`;
 /** a drawing clipped to SVG path data; nothing when there is nothing to clip */
 const clipTo = (d, body, ctx) => {
@@ -580,6 +585,7 @@ function draw(node, cell, ctx) {
       }
       const kind = v("kind"),
         cmds = shapeCommands(kind, ctx.shapes);
+      countParts(cmds, ctx.budget);
       if (!cmds.length) return ""; // a built shape whose area is empty draws nothing
       if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy); // circles stay round and stars stay regular, even when stretched
       const m = mul(
