@@ -19,7 +19,14 @@ import { isBuilt, checkBuiltShapes, shapesFor } from "./shapes.js";
 import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
 import { isValue, isLookup } from "./values.js";
 import { refNames } from "./patterns.js";
-import { checkItem, checkItems, itemName } from "./collection.js";
+import {
+  checkItem,
+  checkItems,
+  itemName,
+  imagePath,
+  imagePathError,
+  imageDataUrl,
+} from "./collection.js";
 import {
   KINDS,
   allReads,
@@ -75,6 +82,40 @@ const tally = (counts, key, value) => {
   const m = counts.get(key) || counts.set(key, new Map()).get(key);
   m.set(value, (m.get(value) || 0) + 1);
   return m;
+};
+// draw's href for an image: a value with a scheme or starting with / as given; a path beside the collection read with
+// options.images, once per drawing, its bytes written as a data: URL or its string as given. `who` names the item
+const imageOf = (who, opts) => {
+  const asWritten = opts[PATHS_AS_WRITTEN] === true,
+    read = new Map();
+  return (field, value) => {
+    const path = imagePath(value);
+    if (path === null || asWritten) return value;
+    if (read.has(path)) return read.get(path);
+    const at = `${who}: image ${JSON.stringify(field)} is a path beside the collection, ${path}`;
+    if (opts.images == null)
+      throw new Error(`${at}; give draw's images to read it`);
+    let got;
+    try {
+      got = opts.images(path);
+    } catch (e) {
+      throw new Error(`${at}; images can't read it: ${e?.message ?? e}`);
+    }
+    let href;
+    if (typeof got === "string" && got !== "") href = got;
+    else if (got instanceof Uint8Array) {
+      href = imageDataUrl(got);
+      if (!href)
+        throw new Error(
+          `${at}; its bytes aren't a PNG, JPEG or GIF, the types draw takes`,
+        );
+    } else
+      throw new Error(
+        `${at}; images gave ${got == null || got === "" ? "nothing" : /^[aeiou]/.test(typeof got) ? `an ${typeof got}` : `a ${typeof got}`} for it: give a Uint8Array or a URL`,
+      );
+    read.set(path, href);
+    return href;
+  };
 };
 // SVG ids: an id given to draw must be a valid name. The default is built from the layout's name (with characters an id can't
 // hold replaced), the size in whole pixels, and a hash of what the drawing depends on besides the generator: the layout's
@@ -218,7 +259,11 @@ const DRAW_KEYS = [
   "minCell",
   "placeholders",
   "paintText",
+  "images",
 ];
+// an internal option of draw, for changes and changesSince: a path beside the collection is written as itself and no file
+// is read, so two looks are compared, not images. A registered symbol, so another copy of moquette reads it too
+const PATHS_AS_WRITTEN = Symbol.for("moquette.draw.pathsAsWritten");
 // the parts of a design options can keep, as the design fields each fixes
 const PARTS = {
   colours: ["base", "accents", "contrast"],
@@ -1578,6 +1623,8 @@ export function createGenerator(look, opts = {}) {
    * A layout with a fixed design is drawn with it for any item, a draft included, and reads nothing of the item but its
    * size; its default ids hash the layout's name, the fixed design, the size and `minCell`, so every item's drawing at one
    * size is the same SVG.
+   * An image's path beside the collection is read with `options.images`: bytes are written as a `data:` URL, a string as
+   * the href.
    * @param {import('./types.js').Item} item
    * @param {string} name
    * @param {import('./types.js').DrawOptions} [opts]
@@ -1585,8 +1632,10 @@ export function createGenerator(look, opts = {}) {
    * @throws {Error} if `options` has a key draw doesn't have, the message naming it; if a required field is missing (with
    *   `placeholders`, a required param) or a param matches no entry of a lookup the drawing reaches (with `placeholders`
    *   too), the message naming the item, the layout and every field, and `error.problems` listing them; if the item's
-   *   design holds only layout choices; in a look without a palette. For a layout with a fixed design, the item's design
-   *   isn't read
+   *   design holds only layout choices; naming the item, the image and the path, for a path beside the collection that
+   *   `options.images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF, with
+   *   `placeholders` too), and for a path in `options.content` with a `..` segment or a backslash; in a look without a palette.
+   *   For a layout with a fixed design, the item's design isn't read, and no image path is read
    */
   function draw(item, name, opts = {}) {
     if (!coloured) throw new Error(NO_PALETTE);
@@ -1614,6 +1663,10 @@ export function createGenerator(look, opts = {}) {
       throw new Error("draw's options.placeholders must be true or false");
     if (opts.paintText != null && typeof opts.paintText !== "boolean")
       throw new Error("draw's options.paintText must be true or false");
+    if (opts.images != null && typeof opts.images !== "function")
+      throw new Error(
+        "draw's options.images must be a function, (path) => Uint8Array | string",
+      );
     // a layout with a fixed design is drawn with it, for any item, a draft included, and reads nothing of the item but its size
     const fixedDesign = own(fixed, name);
     if (fixedDesign === undefined) {
@@ -1638,7 +1691,17 @@ export function createGenerator(look, opts = {}) {
     let text = over(item.text, opts.text, "text", true),
       content = over(item.content, opts.content, "content", true),
       params = over(item.params, opts.params, "params", false);
+    if (isObject(opts.content))
+      for (const [field, v] of Object.entries(opts.content)) {
+        const e = imagePathError(
+          `${who}: image ${JSON.stringify(field)} in draw's options.content`,
+          v,
+        );
+        if (e) throw e;
+      }
+    // a layout with a fixed design reads nothing of the item but its size, so it reads no image path
     if (fixedDesign) [text, content, params] = [{}, {}, {}];
+    const image = imageOf(who, opts);
     const l = own(layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     let size;
@@ -1674,6 +1737,7 @@ export function createGenerator(look, opts = {}) {
       text: text || {},
       placeholders: opts.placeholders === true,
       paintText: opts.paintText !== false,
+      image,
       fonts,
       idPrefix: idPrefix(opts.id, name, design, w, h, {
         text,
@@ -2049,6 +2113,7 @@ export function createGenerator(look, opts = {}) {
                       size,
                       id: "changes",
                       placeholders: true,
+                      [PATHS_AS_WRITTEN]: true,
                     }).svg,
               );
             } catch (e) {
@@ -2211,7 +2276,11 @@ export function createGenerator(look, opts = {}) {
             try {
               drawn.push(
                 coloured
-                  ? g.draw(item, name, { size, id: "changes" }).svg
+                  ? g.draw(item, name, {
+                      size,
+                      id: "changes",
+                      [PATHS_AS_WRITTEN]: true,
+                    }).svg
                   : JSON.stringify(g.geometry(item, name, { size })),
               );
             } catch (e) {

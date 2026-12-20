@@ -16,7 +16,7 @@ A collection is a list of [items](/guide/concepts#items), stored as JSON. moquet
 
 | function | returns | throws |
 |---|---|---|
-| `checkCollection(collection)` | the collection | if it isn't a list; naming the item, by id or by its place from 0, if an item isn't an object, has an unknown key, has a missing, empty or repeated `id`, or has a field of the wrong type (`text`, `content`, `params`, `sizes`, `design`) |
+| `checkCollection(collection)` | the collection | if it isn't a list; naming the item, by id or by its place from 0, if an item isn't an object, has an unknown key, has a missing, empty or repeated `id`, has a field of the wrong type (`text`, `content`, `params`, `sizes`, `design`), or names an image by a path with a `..` segment or a `\` ([Image paths](/guide/drawing#image-paths)) |
 | `parseCollection(text)` | the collection read from JSON text | if the text isn't JSON, or isn't a collection |
 | `formatCollection(collection)` | JSON text: one item per line, its keys in the order `id`, `text`, `content`, `params`, `sizes`, `data`, `design`, ending with a newline; a field given as `null` is left out | if it isn't a collection |
 
@@ -115,6 +115,7 @@ A new look can change how stored designs draw, and it can leave some designs it 
 - Each item is drawn with both generators in every layout of the current generator, with `placeholders`, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds. A layout with no size and none added isn't compared, and is listed in the item's `unsized`.
 - When either look has no palette ([A look without a palette](/guide/concepts#a-look-without-a-palette)), the two looks' [geometry](/guide/drawing#geometry) is compared in place of their drawings.
 - Drafts are skipped, and, in a look with a palette, so are designs that hold only layout choices.
+- An image named by a path beside the collection is written as its path; no file is read ([Image paths](/guide/drawing#image-paths)).
 
 `next.refit(collection)` applies the change and returns `{ collection, renewed }`:
 

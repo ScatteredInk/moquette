@@ -128,7 +128,7 @@ test("a collection is checked, naming the item", () => {
     ],
     [
       [{ id: "a", content: [] }],
-      /item "a": content must be an object of pattern slot: image URL/,
+      /item "a": content must be an object of image name: path or URL/,
       VALUE,
     ],
     [

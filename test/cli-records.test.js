@@ -12,6 +12,7 @@ import {
   existsSync,
   copyFileSync,
   rmSync,
+  mkdirSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -33,8 +34,13 @@ const INNER = fileURLToPath(
 
 /** runs bin/moquette.js in `cwd`; returns { code, out, err } */
 function moquette(cwd, ...args) {
+  return moquetteWith(cwd, "", ...args);
+}
+/** runs bin/moquette.js in `cwd` with `input` on stdin; returns { code, out, err } */
+function moquetteWith(cwd, input, ...args) {
   const r = spawnSync(process.execPath, [BIN, ...args], {
     cwd,
+    input,
     encoding: "utf8",
   });
   return { code: r.status, out: r.stdout, err: r.stderr };
@@ -67,6 +73,11 @@ const skip = !!(globalThis.Bun || globalThis.Deno);
 
 const original = readFileSync(RECORDS, "utf8");
 const examplesBefore = files(EXAMPLES);
+// the CLI's file names: an id with its other characters replaced
+const fileSafe = (s) =>
+  String(s)
+    .replace(/[^\w.-]+/g, "-")
+    .replace(/^-|-$/g, "") || "item";
 const svgSize = (svg) =>
   svg
     .match(/^<svg[^>]* width="(\d+)" height="(\d+)"/)
@@ -529,6 +540,246 @@ test("a fixed design: every record's inner sleeve is the same SVG, drafts includ
   assert.match(refused.err, /fixed\.inner\.base: .*lilac/);
   assert.ok(!existsSync(join(dir, "missing.svg")));
   t.diagnostic(`a fixed design with base "lilac": ${refused.err.trim()}`);
+});
+
+test("draw and render, run from another folder, write an item's image beside the collection as a data: URL (#171 I15)", {
+  skip,
+}, async (t) => {
+  const dir = scratch(t);
+  const elsewhere = mkdtempSync(join(tmpdir(), "moquette-elsewhere-"));
+  t.after(() => rmSync(elsewhere, { recursive: true, force: true }));
+  // the records look, its fonts found from the scratch folder, with content: "label" on the paper label cutout; the
+  // label's paper becomes its child, so the image is optional and the items without one draw as before
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  const children = look.layouts.disc.children;
+  const at = children.findIndex((c) => c.colour === "paper");
+  assert.ok(at >= 0);
+  const { colour, ...label } = children[at];
+  children[at] = {
+    ...label,
+    content: "label",
+    child: { type: "solid", colour },
+  };
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  // a 64 × 64 PNG, green with a red mark in its top-left corner, beside the copy
+  const image = await toPng(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#00ff00"/><rect width="32" height="32" fill="#ff0000"/></svg>',
+  );
+  mkdirSync(join(dir, "images"));
+  writeFileSync(join(dir, "images", "low-tide.png"), image);
+  const href = `data:image/png;base64,${Buffer.from(image).toString("base64")}`;
+  const items = parseCollection(original);
+  const id = items[0].id;
+  items[0] = { ...items[0], content: { label: "images/low-tide.png" } };
+  writeFileSync(join(dir, "items.json"), formatCollection(items));
+  const config = join(dir, "records.json"),
+    itemsFile = join(dir, "items.json");
+  t.diagnostic(
+    `${id} names images/low-tide.png; draw and render run in ${elsewhere}`,
+  );
+
+  const drawn = moquette(
+    elsewhere,
+    "draw",
+    config,
+    "--layout",
+    "disc",
+    "--items",
+    itemsFile,
+    "--item",
+    id,
+  );
+  assert.equal(drawn.code, 0, drawn.err);
+  const images = (svg) =>
+    [...svg.matchAll(/<image href="([^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(images(drawn.out), [href]);
+  t.diagnostic(
+    `draw: the SVG's one <image> holds the file's ${image.length} bytes as a data: URL`,
+  );
+  const r = moquette(
+    elsewhere,
+    "render",
+    config,
+    "--items",
+    itemsFile,
+    "-o",
+    "out",
+  );
+  assert.equal(r.code, 0, r.err);
+  const out = join(elsewhere, "out");
+  for (const f of files(out)) {
+    const svg = readFileSync(join(out, f), "utf8");
+    assert.deepEqual(
+      images(svg),
+      f === `${fileSafe(id)}-disc.svg` ? [href] : [],
+      f,
+    );
+  }
+  assert.equal(
+    readFileSync(join(out, `${fileSafe(id)}-disc.svg`), "utf8"),
+    `${drawn.out.trimEnd()}\n`,
+  );
+  t.diagnostic(
+    `render: ${fileSafe(id)}-disc.svg is draw's SVG; no other file holds an <image>`,
+  );
+  // toPng, given no images, shows the mark in the label's top-left and green in its bottom-right
+  const png = await toPng(drawn.out, {
+    images: () => {
+      throw new Error("toPng read an href");
+    },
+  });
+  t.diagnostic(
+    `toPng: the label at (232, 280) is ${pixel(png, 232, 280)}, at (368, 320) ${pixel(png, 368, 320)}`,
+  );
+  assert.deepEqual(pixel(png, 232, 280), [255, 0, 0, 255]);
+  assert.deepEqual(pixel(png, 368, 320), [0, 255, 0, 255]);
+
+  // the gallery page holds the image too
+  const page = moquette(elsewhere, "gallery", config, "--items", itemsFile);
+  assert.equal(page.code, 0, page.err);
+  assert.equal(page.out.split(href).length, 2);
+  t.diagnostic("gallery: the page holds the image once, as a data: URL");
+
+  // --content is read from the working folder
+  mkdirSync(join(elsewhere, "shots"));
+  writeFileSync(join(elsewhere, "shots", "a.png"), image);
+  const typed = moquette(
+    elsewhere,
+    "draw",
+    config,
+    "--layout",
+    "disc",
+    "--items",
+    itemsFile,
+    "--item",
+    items[1].id,
+    "--content",
+    "label=shots/a.png",
+  );
+  assert.equal(typed.code, 0, typed.err);
+  assert.deepEqual(images(typed.out), [href]);
+  t.diagnostic(
+    "--content label=shots/a.png reads ./shots/a.png from the working folder",
+  );
+
+  // --items - and --design: an item's paths, and --content's, are read from the working folder
+  const piped = moquetteWith(
+    elsewhere,
+    formatCollection([{ ...items[1], content: { label: "./shots/a.png" } }]),
+    "draw",
+    config,
+    "--layout",
+    "disc",
+    "--items",
+    "-",
+    "--item",
+    items[1].id,
+  );
+  assert.equal(piped.code, 0, piped.err);
+  assert.deepEqual(images(piped.out), [href]);
+  const designed = moquette(
+    elsewhere,
+    "draw",
+    config,
+    "--layout",
+    "disc",
+    "--design",
+    JSON.stringify(items[1].design),
+    "--content",
+    "label=shots/a.png",
+  );
+  assert.equal(designed.code, 0, designed.err);
+  assert.deepEqual(images(designed.out), [href]);
+  t.diagnostic(
+    "--items - and --design read ./shots/a.png from the working folder",
+  );
+
+  // one path string in the item and in --content, for two images of one drawing: the typed one is the working
+  // folder's file, the item's other image the series' file
+  const blue = await toPng(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#0000ff"/></svg>',
+  );
+  writeFileSync(join(dir, "a.png"), blue);
+  writeFileSync(join(elsewhere, "a.png"), image);
+  const pair = structuredClone(look);
+  pair.layouts.pair = {
+    type: "split",
+    axis: "x",
+    parts: [
+      [0.5, { type: "cutout", shape: "circle", content: "label" }],
+      ["*", { type: "cutout", shape: "circle", content: "back" }],
+    ],
+  };
+  pair.sizes = { pair: [200, 100] };
+  writeFileSync(join(dir, "pair.json"), JSON.stringify(pair));
+  writeFileSync(
+    join(dir, "pair-items.json"),
+    formatCollection([
+      { ...items[1], content: { label: "a.png", back: "a.png" } },
+    ]),
+  );
+  const clash = moquette(
+    elsewhere,
+    "draw",
+    join(dir, "pair.json"),
+    "--layout",
+    "pair",
+    "--items",
+    join(dir, "pair-items.json"),
+    "--item",
+    items[1].id,
+    "--content",
+    "label=a.png",
+  );
+  assert.equal(clash.code, 0, clash.err);
+  assert.deepEqual(images(clash.out), [
+    href,
+    `data:image/png;base64,${Buffer.from(blue).toString("base64")}`,
+  ]);
+  t.diagnostic(
+    "--content label=a.png beside an item's back: a.png: the label is the working folder's a.png, the back the series'",
+  );
+
+  // a path that leaves the folder is refused, in the items file and in --content
+  writeFileSync(join(elsewhere, "a.png"), image);
+  items[0] = { ...items[0], content: { label: "../a.png" } };
+  writeFileSync(itemsFile, JSON.stringify(items));
+  const refused = moquette(
+    elsewhere,
+    "draw",
+    config,
+    "--layout",
+    "disc",
+    "--items",
+    itemsFile,
+    "--item",
+    id,
+  );
+  assert.notEqual(refused.code, 0);
+  assert.match(
+    refused.err,
+    new RegExp(
+      `item "${id}": image "label" is the path "\\.\\./a\\.png", which has a "\\.\\." segment`,
+    ),
+  );
+  const typedOut = moquette(
+    join(elsewhere, "shots"),
+    "draw",
+    config,
+    "--layout",
+    "disc",
+    "--items",
+    join(dir, "items.json"),
+    "--item",
+    items[1].id,
+    "--content",
+    "label=../a.png",
+  );
+  assert.notEqual(typedOut.code, 0);
+  assert.match(typedOut.err, /has a "\.\." segment/);
+  t.diagnostic(`../a.png is refused: ${refused.err.trim()}`);
 });
 
 test("the CLI writes no second file beside the collection or the config (#78 I9, #79 I12)", {

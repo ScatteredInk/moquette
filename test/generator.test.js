@@ -707,7 +707,7 @@ test("a cutout can show its content image in duotone, from two of the design's c
   const [L] = designsOf(g, items(1));
   const svg = g.draw({ id: "item", design: L }, "photo", {
     size: [200, 200],
-    content: { photo: "p.jpg" },
+    content: { photo: "/p.jpg" },
   }).svg;
   const [ink, a] = [palette.ink, g.hex(L.accents[0])].map((h) =>
     [1, 3, 5].map(
@@ -718,7 +718,7 @@ test("a cutout can show its content image in duotone, from two of the design's c
     svg,
     new RegExp(`<feFuncR type="table" tableValues="${ink[0]} ${a[0]}"/>`),
   );
-  assert.match(svg, /<image href="p\.jpg"[^>]* filter="url\(#[^)]+\)"\/>/);
+  assert.match(svg, /<image href="\/p\.jpg"[^>]* filter="url\(#[^)]+\)"\/>/);
   // without content the pattern is drawn and no filter is written
   assert.doesNotMatch(
     g.draw({ id: "item", design: L }, "photo", { size: [200, 200] }).svg,
@@ -737,7 +737,7 @@ test("a cutout can show its content image in duotone, from two of the design's c
         },
       }).draw({ id: "item", design: L }, "photo", {
         size: [200, 200],
-        content: { photo: "p.jpg" },
+        content: { photo: "/p.jpg" },
       }),
     /two colour slots/,
   );
@@ -755,7 +755,7 @@ test("a cutout can show its content image in duotone, from two of the design's c
   assert.match(
     listed.draw({ id: "item", design: L }, "photo", {
       size: [200, 200],
-      content: { photo: "p.jpg" },
+      content: { photo: "/p.jpg" },
     }).svg,
     new RegExp(`tableValues="${ink[0]} ${a[0]}"`),
   );
@@ -840,9 +840,9 @@ test("values written into SVG attributes are escaped or refused", () => {
   const [L] = designsOf(g, items(1));
   const svg = g.draw({ id: "item", design: L }, "photo", {
     size: [100, 100],
-    content: { photo: 'p.jpg?w=1&h=2"onload="x' },
+    content: { photo: '/p.jpg?w=1&h=2"onload="x' },
   }).svg;
-  assert.match(svg, /href="p\.jpg\?w=1&amp;h=2&quot;onload=&quot;x"/);
+  assert.match(svg, /href="\/p\.jpg\?w=1&amp;h=2&quot;onload=&quot;x"/);
   assert.doesNotMatch(
     g.draw({ id: "item", design: L }, 'poster "x"', { size: [100, 100] }).svg,
     /id="[^"]*"x/,

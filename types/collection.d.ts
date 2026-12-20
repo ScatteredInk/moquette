@@ -5,8 +5,8 @@
  * @param {import('./types.js').Collection} collection
  * @returns {import('./types.js').Collection} the collection
  * @throws {Error} naming the item (by id, or by its place from 0): an item that isn't an object, an unknown key (including
- *   `pinned` and `seed`), a missing, repeated or empty id, or a field of the wrong type (`text`, `content`, `params`, `sizes`,
- *   `design`)
+ *   `pinned` and `seed`), a missing, repeated or empty id, a field of the wrong type (`text`, `content`, `params`, `sizes`,
+ *   `design`), or an image named by a path with a `..` segment or a backslash
  */
 export function checkCollection(collection: import("./types.js").Collection): import("./types.js").Collection;
 /**

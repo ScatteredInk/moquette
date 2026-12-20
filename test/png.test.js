@@ -60,7 +60,8 @@ const [{ design }] = gen.compose([{ id: "x" }]).collection;
 const item = { id: "x", design };
 const plain = gen.draw(item, "card").svg;
 const withImage = (href) =>
-  gen.draw(item, "card", { content: { cover: href } }).svg;
+  gen.draw(item, "card", { content: { cover: href }, images: (path) => path })
+    .svg;
 
 // an image to show in the cutout: a 4 × 4 blue PNG, made by toPng itself
 const blue = await toPng(

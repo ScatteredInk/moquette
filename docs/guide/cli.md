@@ -41,6 +41,8 @@ Lists the colours, patterns (with open patterns expanded per motif), motifs, win
 ]
 ```
 
+An image in an item's `content` that is a path, such as `images/low-tide.png`, is a file beside the items file, read from the items file's folder (the working folder with `--items -`). `draw`, `render` and `gallery` write its bytes into the SVG as a `data:` URL ([Image paths](/guide/drawing#image-paths)), so their SVG files and the gallery page hold their images, wherever they are written and opened. A path with a `..` segment or a `\` is refused.
+
 An item without a design is a draft. Only `compose` writes the file: it stores a design for each draft. `draw`, `render` and `gallery` read it and never write it.
 
 A file that isn't a collection is refused with `checkCollection`'s message, prefixed with the file name (or `stdin`). `compose`, `render` and `gallery` refuse a file that holds no items, with `<file> holds no items` (or `stdin holds no items`). In 0.2, `parseCollection` refuses an item with 0.1's `seed` or `pinned`: an item is named by `id`, and holds a whole design as `design`.
@@ -94,7 +96,7 @@ Draws one item with its stored design, and prints one SVG or writes it with `-o`
 | `--item <id>` | the id of the item to draw |
 | `--design <file \| json \| ->` | a design instead of an item: a file, inline JSON, or `-` for stdin. It must be a single design, not an array |
 | `--size <W>x<H>` | size of this drawing |
-| `--content <name>=<url>` | an image, shown in the cutouts whose `content` names it; repeatable |
+| `--content <name>=<url>` | an image, shown in the cutouts whose `content` names it: a URL, or a path read from the working folder (`--content label=shots/a.png` reads `./shots/a.png`); repeatable |
 | `--param <name>=<value>` | value for `param(name)` and `lookup(name, …)` in the layout; numbers and `true`/`false` are converted; repeatable |
 | `--text <field>=<text>` | text for the layout's text nodes, kept as text; repeatable |
 | `--id <prefix>` | SVG id prefix |
