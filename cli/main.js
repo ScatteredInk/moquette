@@ -20,6 +20,7 @@ import {
   parseCollection,
   formatCollection,
 } from "../src/index.js";
+import { imagePath, imagePathError, imageDataUrl } from "../src/collection.js";
 import { compact } from "./json.js";
 import { galleryPage } from "./gallery.js";
 
@@ -40,7 +41,9 @@ A config is a JSON file (or a JS module, .js, .mjs or .cjs, exporting one) with 
 and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" } (or { path, variation: { wght: 700 } } for a variable font).
 
 An items file (--items) is the series: a JSON array of items { id, text, content, params, sizes, data, design }, in the
-series' order. compose stores each item's design in it; the other commands only read it.
+series' order. compose stores each item's design in it; the other commands only read it. An image in an item's content
+that is a path, such as images/a.png, is a file beside the items file (in the working folder for --items -), and
+is written into the SVG.
 
 Run moquette <command> --help for a command's options.`,
   init: `Usage: moquette init [file] [--force]
@@ -68,7 +71,8 @@ reads are listed on stderr. A design given with --design is drawn with placehold
   --item <id>              the item to draw
   --design <file|json|->   draw a design instead, as a file, inline JSON, or - for stdin
   --size <WxH>             the size (default: the item's sizes, else the config's sizes, for the layout)
-  --content <name=url>     an image, shown in the cutouts whose content names it; repeatable
+  --content <name=url>     an image, shown in the cutouts whose content names it: a URL, or a path read from the
+                           working folder; repeatable
   --param <name=value>     a value for param() and lookup() in the layout; repeatable
   --text <field=text>      text for the layout's text nodes; repeatable
   --id <prefix>            id prefix, to keep two copies on one page apart
@@ -217,6 +221,47 @@ async function loadItems(values, positionals, io) {
     }
   }
   return checkCollection(positionals.map((id) => ({ id })));
+}
+/**
+ * draw's images for a series: an item's paths are read from the items file's folder, or the working folder for stdin
+ * and items made here
+ */
+function imagesOf(values, io) {
+  const folder =
+    values.items && values.items !== "-"
+      ? dirname(resolvePath(io.cwd, values.items))
+      : io.cwd;
+  return (path) => readFileSync(join(folder, path));
+}
+/**
+ * --content values: a path is typed on the command line, so it is read from the working folder, here, and given to draw
+ * as the data: URL draw itself would write; an item's own paths are left to draw's images, read from the items folder
+ */
+function typedContent(content, who, io) {
+  if (!content) return content;
+  return Object.fromEntries(
+    Object.entries(content).map(([name, v]) => {
+      const path = imagePath(v);
+      if (path === null) return [name, v];
+      const at = `${who}: image ${JSON.stringify(name)} in --content`;
+      const e = imagePathError(at, v);
+      if (e) throw e;
+      let bytes;
+      try {
+        bytes = readFileSync(join(io.cwd, path));
+      } catch (err) {
+        throw new Error(
+          `${at} is a path read from the working folder, ${path}; it can't be read: ${err.message}`,
+        );
+      }
+      const href = imageDataUrl(bytes);
+      if (!href)
+        throw new Error(
+          `${at} is a path read from the working folder, ${path}; its bytes aren't a PNG, JPEG or GIF, the types draw takes`,
+        );
+      return [name, href];
+    }),
+  );
 }
 /** refuses an items file that holds no items: compose, render and gallery need at least one */
 function someItems(items, values) {
@@ -508,10 +553,15 @@ const COMMANDS = {
       {
         size: values.size ? parseSize(values.size) : undefined,
         id: values.id,
-        content: given(values.content, "--content"),
+        content: typedContent(
+          given(values.content, "--content"),
+          values.design ? "the design" : `item ${JSON.stringify(item.id)}`,
+          io,
+        ),
         params: given(values.param, "--param", true),
         text: given(values.text, "--text"),
         placeholders: values.design ? true : undefined,
+        images: imagesOf(values, io),
       },
       `pass --size WxH, or add it to ${values.design ? "" : "the item's sizes or "}the config's sizes`,
       values.design ? "the design" : undefined,
@@ -543,6 +593,7 @@ const COMMANDS = {
     // items named by ids as arguments are the CLI's, drawn with placeholders
     const placeholders = !values.items;
     if (!placeholders) unread(gen, items, values, "render", io);
+    const images = imagesOf(values, io);
     const files = new Map(),
       jobs = [];
     for (const item of forDrawing(gen, items, values, "render", io))
@@ -556,7 +607,7 @@ const COMMANDS = {
         jobs.push({
           item,
           layout: name,
-          opts: placeholders ? { placeholders } : {},
+          opts: placeholders ? { placeholders, images } : { images },
           hint: "add it to the item's sizes or the config's sizes",
         });
       }
@@ -600,6 +651,7 @@ const COMMANDS = {
       item,
       layouts: layoutsOf(config, item),
     }));
+    const images = imagesOf(values, io);
     // a layout's name may hold characters an SVG id can't; the row's and layout's indexes keep ids apart once they are replaced
     const svgs = drawAll(
       gen,
@@ -609,6 +661,7 @@ const COMMANDS = {
           layout: name,
           opts: {
             id: `r${i}-${j}-${String(name).replace(/[^\w.-]/g, "_")}`,
+            images,
             ...(placeholders ? { placeholders } : {}),
           },
           hint: "add it to the item's sizes or the config's sizes",

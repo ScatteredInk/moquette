@@ -172,7 +172,7 @@ for (const name of [
           content: Object.fromEntries(
             Object.keys(reads.content)
               .filter(() => n % 2 === 0)
-              .map((c) => [c, `${c}.jpg`]),
+              .map((c) => [c, `/${c}.jpg`]),
           ),
           params: Object.fromEntries(
             Object.keys(reads.params).map((p) => [p, n % 4 === 0]),
@@ -293,7 +293,7 @@ test("geometry gives a node that isn't drawn with the box it would have had, and
     {
       id: "x",
       text: { title: "Hi", subtitle: "There" },
-      content: { headshot: "h.jpg" },
+      content: { headshot: "/h.jpg" },
       params: { show: false },
     },
   ]).collection;
@@ -337,7 +337,7 @@ test("geometry takes size, text, content and params, and refuses anything else",
   const geo = gen.geometry(item, "card", {
     size: [800, 600],
     text: { title: "Wide" },
-    content: { headshot: "h.jpg" },
+    content: { headshot: "/h.jpg" },
     params: { band: 0.2 },
   });
   assert.deepEqual(geo.size, [800, 600]);

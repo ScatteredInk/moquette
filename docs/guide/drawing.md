@@ -49,7 +49,8 @@ With none of them, `draw` throws, naming the item and the layout. A size is `[wi
 |---|---|---|
 | `size` | `[width, height]` | the drawing's size, in place of the item's and the look's `sizes[layout]`; numbers above 0 |
 | `text` | `{ field: string \| null }` | text for the layout's `text` nodes, laid over the item's `text` |
-| `content` | `{ name: url \| null }` | images, each shown in the cutouts whose `content` names it; laid over the item's `content` |
+| `content` | `{ name: path \| url \| null }` | images, each shown in the cutouts whose `content` names it; laid over the item's `content`. A path is a path beside the collection ([Image paths](#image-paths)) |
+| `images` | `(path) => Uint8Array \| string` | reads a path beside the collection: its bytes, PNG, JPEG or GIF, or a URL to write in its place; see [Image paths](#image-paths) |
 | `params` | object | values for `param()` and `lookup()` in the layout and its patterns, laid over the item's `params`. A number must be a number, not text such as `"0.5"` |
 | `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, the size in whole pixels, and a hash of the layout's name, the design, `text`, `content`, `params`, `minCell` and the exact size; for a layout with a [fixed design](/guide/layouts#fixed-designs), of the layout's name, the fixed design, `minCell` and the exact size, so every item's drawing at one size has the same ids. The hash does not cover the generator: give an `id` to place two copies of the same drawing, or drawings from two generators, on one page. Two drawings of a fixed layout at one size are identical, so they may share their ids on one page; give an `id` to a page that hides or removes one of them |
 | `minCell` | number | default 1. `subdivide` and a `ref` to a pattern that refers to itself stop at a cell smaller than twice `minCell` px; larger values give smaller files |
@@ -61,6 +62,36 @@ With none of them, `draw` throws, naming the item and the layout. A size is `[wi
 Any other key in `options` is refused, naming it.
 
 `text`, `content` and `params` are plain objects: only their own properties are read.
+
+## Image paths
+
+A series kept as files is a folder: the collection, with its images beside it. A value in `content` is either a path to one of those files or a URL:
+
+- A value with a scheme (letters, digits, `+`, `-` or `.` before a `:` that comes before any `/`, as in `https:`, `data:`, `file:` or `C:\`), or starting with `/`, is a URL. It is written into the SVG as given.
+- Any other value is a path beside the collection: `images/low-tide.png` is the file `images/low-tide.png` in the collection's folder. A leading `./` is left off: `./images/a.png` is `images/a.png`. A path is used as written, not URL-decoded, and its case counts.
+- `""` is no image.
+
+A path with a `..` segment or a `\` is refused, naming the item and the image: in an item, by `checkCollection`, `parseCollection`, `draw`, `geometry` and `problems`; in `options.content`, by `draw`. A path can't leave the collection's folder.
+
+`draw` reads a path with `options.images`, called once a drawing for each path the drawing shows:
+
+```js
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const item = { id: 'low-tide-at-margate', content: { label: 'images/low-tide.png' }, design };
+gen.draw(item, 'sleeve', { images: (path) => readFileSync(join(folder, path)) });
+// <image href="data:image/png;base64,iVBORw0KGgo…" …>
+gen.draw(item, 'sleeve');
+// Error: item "low-tide-at-margate": image "label" is a path beside the collection, images/low-tide.png; give draw's images to read it
+```
+
+- Bytes (a `Uint8Array`) are written as a `data:` URL, its type read from the first bytes. Only PNG, JPEG and GIF are taken, the types `toPng` reads; other bytes throw, naming the item, the image and the path. The drawing holds its images, so it shows them wherever it is opened, and `toPng` needs no `images` for it.
+- A string is written as the `href`, such as an object URL for bytes a page holds: `blob:http://localhost:5317/9f1c…`.
+- Without `images`, `draw` throws for a path, naming the item, the image and the path. A path is never written into SVG.
+- If `images` throws or returns nothing, `draw` throws, naming the item, the image and the path. `placeholders` doesn't change this.
+
+`images` is called synchronously, as `draw` is. `geometry`, `reads` and `problems` read no file. `changes` and `changesSince` write each path as itself and read no file: they compare looks, not images.
 
 ## Missing fields
 
@@ -188,7 +219,7 @@ The rasteriser is [resvg](https://github.com/linebender/resvg) (`@resvg/resvg-wa
 
 An `<image>` is drawn with its image: PNG, JPEG or GIF. Its `href` is read:
 
-- `data:` URL: decoded.
+- `data:` URL: decoded. `draw` writes the images it reads with its own `images` this way ([Image paths](#image-paths)).
 - otherwise, with `images` if given;
 - otherwise, `http(s)` URLs with `fetch`, and file paths and `file:` URLs from disk. In a browser, every `href` is read with `fetch`, relative to the page.
 

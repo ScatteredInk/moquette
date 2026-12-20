@@ -239,7 +239,8 @@ const roundBox = (b) => b.map(round);
 
 /**
  * Draw a layout. env: `{ name (the layout's, for errors), path (the layout's keys in the look), design, seed (the design's),
- * colours, pattern(slot) → pattern node, paintOpts, params, content, text, placeholders, idPrefix, regions }`.
+ * colours, pattern(slot) → pattern node, paintOpts, params, content, text, placeholders, idPrefix, regions, image }`.
+ * `image(name, value)` gives the href a cutout's image is drawn with (default: the value).
  * With `regions` (a list), nothing is painted and no colour is read: the walk adds each node's region to the list, for
  * geometry. Returns `{ body, anchors }`.
  */
@@ -626,7 +627,7 @@ export function renderLayout(layout, w, h, env) {
             filter = `<filter id="${fid}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" ${table(0)}/><feFuncG type="table" ${table(1)}/><feFuncB type="table" ${table(2)}/></feComponentTransfer></filter>`;
             use = ` filter="url(#${fid})"`;
           }
-          s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(content)}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"${use}/></g>`;
+          s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(env.image ? env.image(node.content, content) : content)}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"${use}/></g>`;
         } else if (slot) {
           s = paint(
             fit(env.pattern(slot), box[2], box[3]),

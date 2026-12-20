@@ -500,7 +500,7 @@ export type Item = {
      */
     text?: Record<string, string> | null | undefined;
     /**
-     * image name → image URL, shown in the cutouts whose `content` names it
+     * image name → a path beside the collection (`images/a.png`, read with draw's `images`) or a URL (with a scheme, or starting with `/`), shown in the cutouts whose `content` names it; a path with a `..` segment or a backslash is refused
      */
     content?: Record<string, string> | null | undefined;
     /**
@@ -692,7 +692,7 @@ export type DrawOptions = {
      */
     id?: string | undefined;
     /**
-     * image name → image URL, shown in the cutouts whose `content` names it
+     * image name → a path beside the collection or a URL, shown in the cutouts whose `content` names it
      */
     content?: Record<string, string | null> | null | undefined;
     /**
@@ -703,6 +703,10 @@ export type DrawOptions = {
      * field → text, set by the layout's `text` nodes
      */
     text?: Record<string, string | null> | null | undefined;
+    /**
+     * reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL, or a URL written as the href. Without it, a path throws
+     */
+    images?: ((path: string) => Uint8Array | string) | undefined;
     /**
      * return the drawing without its `<svg>` wrapper
      */
@@ -735,7 +739,7 @@ export type PngOptions = {
     /**
      * resvg's WebAssembly file, `@resvg/resvg-wasm/index_bg.wasm`; required in a browser, read from disk in Node, Bun and Deno; used on the first call only
      */
-    wasm?: string | URL | Response | ArrayBuffer | Uint8Array<ArrayBufferLike> | undefined;
+    wasm?: string | ArrayBuffer | Uint8Array<ArrayBufferLike> | URL | Response | undefined;
     /**
      * the bytes of an `<image>`'s href, for any href but a `data:` URL (default: `http(s)` with `fetch`, file paths and `file:` URLs from disk; in a browser, `fetch` relative to the page)
      */
@@ -770,7 +774,7 @@ export type GeometryOptions = {
      */
     size?: [number, number] | null | undefined;
     /**
-     * image name → image URL
+     * image name → a path beside the collection or a URL
      */
     content?: Record<string, string | null> | null | undefined;
     /**
@@ -1035,7 +1039,7 @@ export type Generator = {
      */
     refit: (collection: Collection) => RefitResult;
     /**
-     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
+     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), and for a path in `options.content` with a `..` segment or a backslash; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
      */
     draw: (item: Item, layout: string, options?: DrawOptions) => DrawResult;
     /**

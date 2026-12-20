@@ -132,7 +132,7 @@ records.changesSince(collection, previous);
 ```
 
 - `previous` is a generator from moquette 0.2 or later, from another installed copy or from this one. A generator from moquette 0.1, whose `draw` takes a design, is refused.
-- Each stored design is drawn by both generators in every layout of `gen`, with only the `size` and `id` options: items are drawn as stored. A value an application gives only at draw time, such as an image or a param, is compared only if the items passed hold it.
+- Each stored design is drawn by both generators in every layout of `gen`, with only the `size` and `id` options: items are drawn as stored. A value an application gives only at draw time, such as an image or a param, is compared only if the items passed hold it. An image named by a path beside the collection is written as its path; no file is read.
 - Each layout is drawn at the size `gen` resolves for the item (the item's `sizes[layout]`, else the look's `sizes[layout]`) and at every size the option `sizes` (layout → list of `[width, height]`) adds. The list is exact only at the sizes drawn; for a layout whose drawing changes with its size, such as `panels` with a count by width, give a size for each case.
 - An item and layout with no size resolved and none in `sizes` throws, naming both, so an empty list means every layout was drawn.
 - An item whose drawings differ is listed as `{ id, layouts }`, with the layouts whose drawings differ.

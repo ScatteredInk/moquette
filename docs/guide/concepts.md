@@ -44,7 +44,7 @@ An item is one thing in the series: an object with these fields.
 |---|---|---|
 | `id` | a non-empty string, unique in the collection, such as a post's slug: the item's identity | composing: a draft's design is composed from it. Drawing doesn't depend on it |
 | `text` | field → string, for the layout's `text` nodes | drawing |
-| `content` | image name → image URL, shown in the cutouts whose `content` names it | drawing |
+| `content` | image name → a path beside the collection, such as `images/low-tide.png`, or a URL; shown in the cutouts whose `content` names it ([Image paths](/guide/drawing#image-paths)) | drawing |
 | `params` | name → value, for `param()` and `lookup()` in the layouts and patterns | drawing |
 | `sizes` | layout → `[width, height]`, in place of the look's `sizes` | drawing |
 | `data` | anything: the application's own, kept with the item | never |
