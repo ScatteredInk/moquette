@@ -330,6 +330,52 @@ export type TextOptions = LayoutOptions & ColourOption & {
  */
 export type ShapeCommands = Array<[string, ...number[]]>;
 /**
+ * A shape built from other shapes, an entry of a look's `userShapes`: its parts, each placed in the unit box and joined
+ * to the area built so far, or cut from it, in order. The result is clipped to the box. Random values in its parts are
+ * drawn once per design, from the design's seed and the shape's name, so a design draws the same shape wherever it is used.
+ */
+export type BuiltShape = {
+    parts: ShapePart[];
+};
+/**
+ * One part of a built shape. Options other than `shape` and `key` can be `pick`, `range`, `chance`, `lookup`, `param` or
+ * `once(value, key)`; `shape` can be a name, `pick` or `lookup`.
+ */
+export type ShapePart = {
+    /**
+     * a shape's name: built-in, parametric, or one of the look's own, built or not
+     */
+    shape: Value<string>;
+    /**
+     * the part's centre, as fractions of the box from its top-left corner (default [.5, .5]); each number a value, or the point one value
+     */
+    at?: [Value<number>, Value<number>] | Value<[number, number]> | undefined;
+    /**
+     * a fraction of the box, or [w, h] (default 1); [w, h] only when no shape the part can name keeps its proportions
+     */
+    size?: [Value<number>, Value<number>] | Value<number | [number, number]> | undefined;
+    /**
+     * degrees about the part's centre (default 0)
+     */
+    rotate?: Value<number> | undefined;
+    /**
+     * flip the part across its centre
+     */
+    mirror?: Value<"x" | "y"> | undefined;
+    /**
+     * true cuts the part from the area; false joins it (default false)
+     */
+    cut?: Value<boolean> | undefined;
+    /**
+     * false leaves the part out
+     */
+    when?: Value<boolean> | undefined;
+    /**
+     * names the part for its random values in place of its place in `parts`, so a part inserted before it changes none of them
+     */
+    key?: string | undefined;
+};
+/**
  * A look: the argument to createGenerator. Without a palette, a look gives geometry only: only layouts, fonts, shapes and
  * sizes are checked; colour slots, `patterns` and `slots` are kept but neither checked nor read; designs hold only layout
  * choices; and options, draw, refit, hex, colours and textColour throw "the look has no palette".
@@ -367,9 +413,9 @@ export type GeneratorConfig = {
      */
     slots?: Record<string, string[]> | undefined;
     /**
-     * additional shapes, by name (letters, digits, `_`, `-` and `.`)
+     * additional shapes, by name (letters, digits, `_`, `-` and `.`): path commands, or a shape built from other shapes
      */
-    userShapes?: Record<string, ShapeCommands> | undefined;
+    userShapes?: Record<string, ShapeCommands | BuiltShape> | undefined;
     /**
      * accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
      */

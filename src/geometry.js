@@ -211,9 +211,13 @@ export function shapeCommands(kind, user = {}) {
   return c;
 }
 const isCurved = (cmds) => cmds.some((c) => c[0] === "A");
-/** shapes that keep their proportions when a pattern stretches them: anything curved or with rotational symmetry */
+/**
+ * shapes that keep their proportions when a pattern stretches them: anything curved or with rotational symmetry; a built
+ * shape's outline says for itself (`rigid`), from every shape its parts can name
+ */
 export const isRigid = (kind, cmds) =>
-  isCurved(cmds) || /^(star|polygon)\(/.test(kind) || kind === "hexagon";
+  cmds.rigid ??
+  (isCurved(cmds) || /^(star|polygon)\(/.test(kind) || kind === "hexagon");
 
 /** the extent of shape commands' points, in the unit box's coordinates (arcs counted by their end points) */
 export const extent = (cmds) => {

@@ -580,6 +580,7 @@ function draw(node, cell, ctx) {
       }
       const kind = v("kind"),
         cmds = shapeCommands(kind, ctx.shapes);
+      if (!cmds.length) return ""; // a built shape whose area is empty draws nothing
       if (isRigid(kind, cmds)) sx = sy = Math.min(sx, sy); // circles stay round and stars stay regular, even when stretched
       const m = mul(
         cell.m,

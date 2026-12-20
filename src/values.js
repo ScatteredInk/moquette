@@ -200,8 +200,9 @@ export const isValue = (v) =>
   VALUE_KINDS.includes(v.value);
 
 /**
- * Resolve a value in a context: `{ seed, key, pkey, idx, params }`.
- * key identifies the cell (path plus index), pkey the node regardless of cell (for once()).
+ * Resolve a value in a context: `{ seed, key, pkey, idx, params, okey }`.
+ * key identifies the cell (path plus index), pkey the node regardless of cell (for once()); okey, when given, scopes a
+ * keyed once (a built shape's, to that shape).
  */
 export function resolve(v, ctx, name) {
   if (!isValue(v)) return v;
@@ -228,7 +229,12 @@ export function resolve(v, ctx, name) {
     case "once":
       return resolve(
         v.of,
-        { ...ctx, key: v.key === undefined ? ctx.pkey : "#", idx: {} },
+        // a keyed once is shared across the design's layouts and patterns, or within a shape (`okey`, the shape's scope)
+        {
+          ...ctx,
+          key: v.key === undefined ? ctx.pkey : (ctx.okey ?? "#"),
+          idx: {},
+        },
         v.key ?? name,
       );
     case "shared":

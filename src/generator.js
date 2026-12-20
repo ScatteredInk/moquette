@@ -14,6 +14,7 @@ import {
   counterProblem,
 } from "./validate.js";
 import { SHAPES, checkShape, shapeCommands } from "./geometry.js";
+import { isBuilt, checkBuiltShapes, shapesFor } from "./shapes.js";
 import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
 import { checkItem, checkItems, itemName } from "./collection.js";
 import {
@@ -284,6 +285,7 @@ const checkName = (name, what) => {
  * @param {import('./types.js').CreateGeneratorOptions} [opts]
  * @returns {import('./types.js').Generator}
  * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout;
+ *   if a built shape in `userShapes` has a part it refuses, names a shape that doesn't exist or reaches itself;
  *   if the look's `moquette` isn't major.minor, or names another version, naming both, unless `options.upgrading` is true;
  *   if options has a key createGenerator doesn't have
  */
@@ -393,13 +395,25 @@ export function createGenerator(look, opts = {}) {
   const scheme = coloured ? colourScheme(palette, accents, rules) : null;
   const colourSlots = coloured ? scheme.slotNames : null;
 
-  const userShapes = Object.fromEntries(
-    Object.entries(look.userShapes || {}).map(([k, v]) => [
-      k,
-      checkShape(k, v),
-    ]),
-  );
-  const allShapes = { ...PATTERN_SHAPES, ...userShapes };
+  // the look's own shapes: path commands, or built from other shapes ({ parts }), worked out for each design when drawn
+  const userShapes = {},
+    built = {};
+  for (const [k, v] of Object.entries(look.userShapes || {}))
+    if (isBuilt(v)) built[k] = v;
+    else
+      try {
+        userShapes[k] = checkShape(k, v);
+      } catch (e) {
+        throw new Error(
+          `${e.message}, or a shape built from others: { parts: [...] }`,
+        );
+      }
+  const plainShapes = { ...PATTERN_SHAPES, ...userShapes };
+  const rigidBuilt = checkBuiltShapes(built, plainShapes);
+  // every shape by name, for checking names; a drawing gets its own, with each built shape's outline (shapesFor)
+  const allShapes = { ...plainShapes, ...built };
+  const shapesOf = (design, params) =>
+    shapesFor(plainShapes, built, rigidBuilt, seedOf(design), params);
   const library = { ...PATTERNS, ...ownPatterns };
   // motifs fill the open patterns' shape slot; windows are the shapes a cutout may take from the design
   const motifs = look.motifs || [];
@@ -1383,7 +1397,7 @@ export function createGenerator(look, opts = {}) {
         patternNamed(own(design.patterns, slot), library, motifs),
       paintOpts: {
         patterns: library,
-        shapes: allShapes,
+        shapes: shapesOf(design, params || {}),
         minCell: opts.minCell ?? 1,
         params: params || {},
         budget: { n: 0 },
@@ -1487,7 +1501,10 @@ export function createGenerator(look, opts = {}) {
       fonts,
       idPrefix: "geometry",
       pattern: () => null,
-      paintOpts: { shapes: allShapes, params: params || {} },
+      paintOpts: {
+        shapes: shapesOf(design, params || {}),
+        params: params || {},
+      },
       regions,
     });
     return {
