@@ -721,12 +721,16 @@ test("createGenerator refuses a lookup where it can't stand, and a table key tha
     () => make({ tile: { one: solid("ink"), two: choice } }),
     /layouts\.tile\.two: an alternative can't be a lookup/,
   );
+  // a cutout's child can be a lookup, whose entries are layout nodes
   assert.throws(
     () =>
       make({
-        tile: cutout({ shape: "circle" }, lookup("suit", { spade: fill("x") })),
+        tile: cutout(
+          { shape: "circle" },
+          lookup("suit", { spade: ground("a") }),
+        ),
       }),
-    /layouts\.tile\.child: a cutout's child is a fill node and can't be a lookup/,
+    /layouts\.tile\.child\.values\["spade"\]: "ground" is not a kind of layout node/,
   );
   for (const key of ["type", "value"])
     assert.throws(
@@ -766,16 +770,27 @@ test("createGenerator refuses a lookup where it can't stand, and a table key tha
     () => make({ tile: solid(lookup("suit", { spade: "nope" })) }),
     /layouts\.tile\.colour: "nope" is not a colour slot/,
   );
-  // a lookup can't stand for a pattern node
+  // a lookup can stand for an entry of layers, but not for a pattern itself
   assert.throws(
     () =>
       make(
         { tile: fill("x") },
         {
-          mine: layers(ground("base"), lookup("suit", { spade: ground("a") })),
+          mine: layers(
+            ground("base"),
+            lookup("suit", { spade: { type: "blob" } }),
+          ),
         },
       ),
-    /patterns\.mine\.children\[1\]: a lookup can't stand for a pattern node/,
+    /patterns\.mine\.children\[1\]\.values\["spade"\]: "blob" is not a kind of pattern node/,
+  );
+  assert.throws(
+    () =>
+      make(
+        { tile: fill("x") },
+        { mine: lookup("suit", { spade: ground("a") }) },
+      ),
+    /patterns\.mine: a lookup can't stand for a pattern/,
   );
   // a cutout's shape stays a fixed name
   assert.throws(

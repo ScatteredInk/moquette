@@ -3,7 +3,7 @@
 // Any node can carry `anchor: 'name'`, and draw() reports that region's box, e.g. where text can go.
 
 import { resolve, isLookup, lookupChosen } from "./values.js";
-import { paint, fit } from "./patterns.js";
+import { paint, fit, countNode, isLayoutNode, refNames } from "./patterns.js";
 import {
   mul,
   translate,
@@ -14,6 +14,8 @@ import {
   shapeCommands,
   extent,
   apply,
+  outlineBox,
+  polygonPath,
 } from "./geometry.js";
 import { contrast, rgb, textColourOf } from "./colour.js";
 import { attr, own } from "./util.js";
@@ -68,7 +70,8 @@ export function edge(opts) {
 }
 /**
  * a region outlined by a shape: `{ shape | windowSlot, content, at, size, stroke, strokeWidth, duotone }`, showing the image
- * the item's `content[content]` names, else filled by its child's pattern slot, else by `colour`;
+ * the item's `content[content]` names, else its child, else `colour`; the child, any layout node or a lookup of them, is
+ * clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size about the centre;
  * an image is required when the cutout has no child;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
  * `duotone: [dark, light]` (two colour slots) recolours the image from the dark colour to the light one;
@@ -143,16 +146,22 @@ const LAYOUT_NODES = [
   "box",
 ];
 
-/** every pattern slot a layout fills, and every window slot its cutouts take from the design */
+/**
+ * every pattern slot a layout fills, and every window slot its cutouts take from the design. With `library` (the
+ * patterns by name), also those filled by layout nodes inside a border's corner pattern, and in the patterns it draws
+ * with ref
+ */
 export function slotsOf(
   layout,
   out = { patterns: new Set(), windows: new Set() },
+  library = null,
 ) {
   if (!layout || typeof layout !== "object") return out;
   // a lookup standing for a child: any of its entries may be drawn
   if (isLookup(layout)) {
-    for (const e of Object.values(layout.values || {})) slotsOf(e, out);
-    if (layout.otherwise !== undefined) slotsOf(layout.otherwise, out);
+    for (const e of Object.values(layout.values || {}))
+      slotsOf(e, out, library);
+    if (layout.otherwise !== undefined) slotsOf(layout.otherwise, out, library);
     return out;
   }
   if (layout.type === "fill" || layout.type === "border")
@@ -160,12 +169,54 @@ export function slotsOf(
   if (layout.type === "panels")
     for (const r of layout.slots) out.patterns.add(r);
   if (layout.type === "cutout") {
-    if (layout.child) slotsOf(layout.child, out);
+    if (layout.child) slotsOf(layout.child, out, library);
     if (!layout.shape) out.windows.add(layout.windowSlot || "window");
   }
-  if (layout.type === "box" && layout.child) slotsOf(layout.child, out);
-  for (const c of layout.children || []) slotsOf(c, out);
-  for (const p of layout.parts || []) slotsOf(p[1], out);
+  if (
+    library &&
+    layout.type === "border" &&
+    layout.corner &&
+    typeof layout.corner === "object"
+  )
+    regionSlots(layout.corner, library, out);
+  if (layout.type === "box" && layout.child)
+    slotsOf(layout.child, out, library);
+  for (const c of layout.children || []) slotsOf(c, out, library);
+  for (const p of layout.parts || []) slotsOf(p[1], out, library);
+  return out;
+}
+
+/**
+ * every pattern slot and window slot the layout nodes in a pattern's regions take from the design, in the pattern and in
+ * every pattern it can draw with ref (`library`: the patterns by name), but not inside the slots' own patterns
+ */
+export function regionSlots(
+  node,
+  library,
+  out = { patterns: new Set(), windows: new Set() },
+  seen = new Set(),
+) {
+  if (Array.isArray(node)) {
+    for (const k of node) regionSlots(k, library, out, seen);
+    return out;
+  }
+  if (!node || typeof node !== "object") return out;
+  if (isLookup(node)) {
+    for (const e of Object.values(node.values || {}))
+      regionSlots(e, library, out, seen);
+    if (node.otherwise !== undefined)
+      regionSlots(node.otherwise, library, out, seen);
+    return out;
+  }
+  if (isLayoutNode(node)) return slotsOf(node, out, library);
+  if (node.type === "ref")
+    for (const name of refNames(node.name))
+      if (!seen.has(name) && Object.hasOwn(library, name)) {
+        seen.add(name);
+        regionSlots(library[name], library, out, seen);
+      }
+  for (const k of ["child", "children", "else"])
+    if (node[k] !== undefined) regionSlots(node[k], library, out, seen);
   return out;
 }
 
@@ -199,13 +250,24 @@ export function renderLayout(layout, w, h, env) {
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
   const anchors = {},
     glyphs = new Map();
-  const ctxFor = (path) => ({
-    seed: String(env.seed),
-    key: path,
-    pkey: path,
-    idx: {},
-    params: env.params,
-  });
+  // the context a layout node's values resolve in: in a pattern's region (F), the pattern's, with its counters, the
+  // randomness keyed by the region's place
+  const ctxFor = (path, F) =>
+    F
+      ? {
+          ...F.pctx,
+          key: `${F.pctx.key}|${path}`,
+          pkey: `${F.pctx.pkey}|${path}`,
+        }
+      : {
+          seed: String(env.seed),
+          key: path,
+          pkey: path,
+          idx: {},
+          params: env.params,
+        };
+  // a box in a region's frame on the page: in a pattern's region, through the frame's matrix
+  const place = (m, F) => (F ? mul(F.m, m) : m);
   const colour = (slot) => {
     if (regions) return null;
     const c = own(env.colours, slot);
@@ -227,22 +289,32 @@ export function renderLayout(layout, w, h, env) {
   // a rule's width: true for the default width, false or 0 for none; a value node or param that gives less than 0 gives none
   const ruleWidth = (x, what, dflt) =>
     x === true ? dflt : x === false ? 0 : Math.max(0, number(x, what));
-  const rect = (x, y, w, h, c) =>
+  const rect = (x, y, w, h, c, F) =>
     regions
       ? ""
-      : `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
+      : F
+        ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), F.m)}" fill="${c}"/>`
+        : `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
+  // the options every pattern is painted with: layout nodes in its regions are drawn by this layout, and a pattern
+  // painted inside a pattern's region starts at that region's nesting
+  const paintWith = (F) => ({
+    ...env.paintOpts,
+    colours: env.colours,
+    layout: inRegion,
+    ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
+  });
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
-  const paintSlot = (slot, x, y, w, h, node = {}) =>
+  // a slot's pattern is seeded by the design and the slot, so it draws the same in every region it fills
+  const paintSlot = (slot, x, y, w, h, node = {}, F = null) =>
     regions
       ? ""
       : paint(
           node.strip === false
             ? env.pattern(slot)
             : fit(env.pattern(slot), w, h),
-          { w, h, m: translate(x, y) },
+          { w, h, m: place(translate(x, y), F) },
           {
-            ...env.paintOpts,
-            colours: env.colours,
+            ...paintWith(F),
             seed: `${env.seed}/${slot}`,
             id: id(),
           },
@@ -267,15 +339,26 @@ export function renderLayout(layout, w, h, env) {
     return [node, keys];
   };
 
+  // a layout node in a pattern's region: drawn in the region's frame, its values resolved with the pattern's counters
+  function inRegion(node, cell, pctx) {
+    return go(node, 0, 0, cell.w, cell.h, "L", ["(a pattern's region)"], {
+      m: cell.m,
+      pctx,
+    });
+  }
+
   // path keys the randomness; keys is the node's config path (a list of keys), for messages and regions. A lookup is
-  // transparent to the randomness: the node it chooses keeps the lookup's path
-  function go(node, x, y, w, h, path, keys) {
+  // transparent to the randomness: the node it chooses keeps the lookup's path. F, inside a pattern's region: the
+  // region's frame matrix `m` and the pattern's context `pctx`
+  function go(node, x, y, w, h, path, keys, F = null) {
     if (isLookup(node)) [node, keys] = chosen(node, keys);
     if (!node || !LAYOUT_NODES.includes(node.type))
       throw new Error(
         `"${node?.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(", ")}`,
       );
-    const ctx = ctxFor(path),
+    // inside a pattern, a layout node counts against the drawing's limits as a pattern node does
+    if (F) countNode(env.paintOpts.budget);
+    const ctx = ctxFor(path, F),
       v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
     // a width or size: a constant below 0 is refused when the generator is made; one from a value node or param counts as 0
     const sizeOf = (name, dflt) =>
@@ -302,7 +385,7 @@ export function renderLayout(layout, w, h, env) {
         cy: y + frac("at", at, 1, "y") * h,
       };
     };
-    const region = regions ? addRegion(node, keys, [x, y, w, h]) : null;
+    const region = regions && !F ? addRegion(node, keys, [x, y, w, h]) : null;
     if (node.when !== undefined && !v("when")) {
       // a node that isn't drawn gives its region with the box it would have had, and nothing inside it
       if (region) {
@@ -315,6 +398,10 @@ export function renderLayout(layout, w, h, env) {
       }
       return "";
     }
+    if (F && (node.anchor !== undefined || node.type === "text"))
+      throw new Error(
+        `${node.type === "text" ? "text" : "an anchor"} can't be drawn inside a pattern`,
+      );
     if (node.anchor)
       anchors[node.anchor] = {
         x: round(x),
@@ -336,19 +423,19 @@ export function renderLayout(layout, w, h, env) {
             h: round(bh),
           };
         return node.child
-          ? go(node.child, bx, by, bw, bh, `${path}/b`, [...keys, "child"])
+          ? go(node.child, bx, by, bw, bh, `${path}/b`, [...keys, "child"], F)
           : "";
       }
       case "text":
         return setText(node, x, y, w, h, v, keys, region);
       case "solid":
-        return rect(x, y, w, h, colour(v("colour")));
+        return rect(x, y, w, h, colour(v("colour")), F);
       case "fill":
-        return paintSlot(node.slot, x, y, w, h, node);
+        return paintSlot(node.slot, x, y, w, h, node, F);
       case "over":
         return node.children
           .map((k, i) =>
-            go(k, x, y, w, h, `${path}+${i}`, [...keys, "children", i]),
+            go(k, x, y, w, h, `${path}+${i}`, [...keys, "children", i], F),
           )
           .join("");
       case "split": {
@@ -377,18 +464,26 @@ export function renderLayout(layout, w, h, env) {
           const len = sizes[i] ?? rest;
           s +=
             node.axis === "y"
-              ? go(child, x, y + p, w, len, `${path}/${i}`, [
-                  ...keys,
-                  "parts",
-                  i,
-                  1,
-                ])
-              : go(child, x + p, y, len, h, `${path}/${i}`, [
-                  ...keys,
-                  "parts",
-                  i,
-                  1,
-                ]);
+              ? go(
+                  child,
+                  x,
+                  y + p,
+                  w,
+                  len,
+                  `${path}/${i}`,
+                  [...keys, "parts", i, 1],
+                  F,
+                )
+              : go(
+                  child,
+                  x + p,
+                  y,
+                  len,
+                  h,
+                  `${path}/${i}`,
+                  [...keys, "parts", i, 1],
+                  F,
+                );
           p += len;
           if (i < node.parts.length - 1) cuts.push(p);
         });
@@ -396,8 +491,8 @@ export function renderLayout(layout, w, h, env) {
           for (const c of cuts)
             s +=
               node.axis === "y"
-                ? rect(x, y + c - ruleW / 2, w, ruleW, ruleC)
-                : rect(x + c - ruleW / 2, y, ruleW, h, ruleC);
+                ? rect(x, y + c - ruleW / 2, w, ruleW, ruleC, F)
+                : rect(x + c - ruleW / 2, y, ruleW, h, ruleC, F);
         return s;
       }
       case "edge": {
@@ -410,10 +505,10 @@ export function renderLayout(layout, w, h, env) {
           throw new Error(`"${side}" is not a side`);
         // an edge with no thickness draws nothing, so it writes no rect
         if (size <= 0) return "";
-        if (side === "left") return rect(x, y, size, h, c);
-        if (side === "right") return rect(x + w - size, y, size, h, c);
-        if (side === "top") return rect(x, y, w, size, c);
-        return rect(x, y + h - size, w, size, c);
+        if (side === "left") return rect(x, y, size, h, c, F);
+        if (side === "right") return rect(x + w - size, y, size, h, c, F);
+        if (side === "top") return rect(x, y, w, size, c, F);
+        return rect(x, y + h - size, w, size, c, F);
       }
       case "cutout": {
         const kind =
@@ -424,7 +519,10 @@ export function renderLayout(layout, w, h, env) {
           );
         const { d, cx, cy } = square();
         const cmds = shapeCommands(kind, env.paintOpts.shapes);
-        const outline = pathData(cmds, mul(translate(cx, cy), scale(d)));
+        const outline = pathData(
+          cmds,
+          place(mul(translate(cx, cy), scale(d)), F),
+        );
         // the box a pattern or image fills: 1.2 × size around the centre, grown to cover a shape that reaches beyond it
         const [bx0, by0, bx1, by1] = extent(cmds);
         const box = [
@@ -433,6 +531,17 @@ export function renderLayout(layout, w, h, env) {
           (Math.max(0.6, bx1 + 0.1) - Math.min(-0.6, bx0 - 0.1)) * d,
           (Math.max(0.6, by1 + 0.1) - Math.min(-0.6, by0 - 0.1)) * d,
         ];
+        // the child, or the node a lookup chooses for it. A fill fills the box above; any other node is framed by the
+        // outline's bounding box
+        const [kid, kidKeys] =
+          node.child === undefined
+            ? [undefined, null]
+            : chosen(node.child, [...keys, "child"]);
+        const kidFill = kid?.type === "fill";
+        const frame = () => {
+          const [x0, y0, x1, y1] = outlineBox(cmds);
+          return [cx + x0 * d, cy + y0 * d, (x1 - x0) * d, (y1 - y0) * d];
+        };
         if (node.anchor)
           anchors[node.anchor] = {
             x: round(cx - d / 2),
@@ -451,12 +560,16 @@ export function renderLayout(layout, w, h, env) {
             !own(env.content, node.content)
           )
             region.missing = true;
-          if (node.child) addRegion(node.child, [...keys, "child"], box);
+          if (kidFill) addRegion(kid, kidKeys, box);
+          else if (kid) {
+            const [fx, fy, fw, fh] = frame();
+            go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys);
+          }
           return "";
         }
         // the image the cutout names with `content`, else its child's pattern, else a coloured shape; with placeholders, an
         // image that is required (the cutout has no child) and missing is drawn as the cutout's outline
-        const slot = node.child?.slot,
+        const slot = kidFill ? kid.slot : undefined,
           content =
             node.content !== undefined ? own(env.content, node.content) : null;
         let s;
@@ -497,15 +610,25 @@ export function renderLayout(layout, w, h, env) {
         } else if (slot) {
           s = paint(
             fit(env.pattern(slot), box[2], box[3]),
-            { w: box[2], h: box[3], m: translate(box[0], box[1]) },
+            { w: box[2], h: box[3], m: place(translate(box[0], box[1]), F) },
             {
-              ...env.paintOpts,
-              colours: env.colours,
+              ...paintWith(F),
               seed: `${env.seed}/${slot}`,
               id: id(),
               clip: outline,
             },
           );
+        } else if (kid) {
+          // any other child is drawn in the outline's bounding box, clipped to the outline
+          const cid = id(),
+            [fx, fy, fw, fh] = frame();
+          const body =
+            fw > 0 && fh > 0
+              ? go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys, F)
+              : "";
+          s = body
+            ? `<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})">${body}</g>`
+            : "";
         } else if (node.content !== undefined && env.placeholders)
           s = `<path d="${outline}" fill="none" stroke="${colour("ink")}" stroke-width="2"/>`;
         else s = `<path d="${outline}" fill="${colour(v("colour", "base"))}"/>`;
@@ -532,7 +655,7 @@ export function renderLayout(layout, w, h, env) {
             i / count +
               resolve(
                 { value: "range", min: -0.5, max: 0.5 },
-                ctxFor(`${path}#${i}`),
+                ctxFor(`${path}#${i}`, F),
                 "jitter",
               ) *
                 jitter,
@@ -544,12 +667,12 @@ export function renderLayout(layout, w, h, env) {
             b = cuts[i + 1] * along,
             slot = node.slots[i % node.slots.length];
           s += alongX
-            ? paintSlot(slot, x + a, y, b - a, h)
-            : paintSlot(slot, x, y + a, w, b - a);
+            ? paintSlot(slot, x + a, y, b - a, h, {}, F)
+            : paintSlot(slot, x, y + a, w, b - a, {}, F);
           if (i && ruleW)
             s += alongX
-              ? rect(x + a - ruleW / 2, y, ruleW, h, ruleC)
-              : rect(x, y + a - ruleW / 2, w, ruleW, ruleC);
+              ? rect(x + a - ruleW / 2, y, ruleW, h, ruleC, F)
+              : rect(x, y + a - ruleW / 2, w, ruleW, ruleC, F);
         }
         return s;
       }
@@ -615,13 +738,12 @@ export function renderLayout(layout, w, h, env) {
           .map(([L, m]) =>
             paint(
               pattern,
-              { w: L, h: t, m },
+              { w: L, h: t, m: place(m, F) },
               {
-                ...env.paintOpts,
-                colours: env.colours,
+                ...paintWith(F),
                 seed: `${env.seed}/${node.slot}`,
                 id: id(),
-                clip: pathData(outline(L), m),
+                clip: pathData(outline(L), place(m, F)),
               },
             ),
           )
@@ -635,14 +757,13 @@ export function renderLayout(layout, w, h, env) {
             [x + w - t, y + h - t],
           ]) {
             if (typeof corner === "string" && corner !== "pattern")
-              s += rect(cx, cy, t, t, colour(corner));
+              s += rect(cx, cy, t, t, colour(corner), F);
             else
               s += paint(
                 corner === "pattern" ? env.pattern(node.slot) : corner,
-                { w: t, h: t, m: translate(cx, cy) },
+                { w: t, h: t, m: place(translate(cx, cy), F) },
                 {
-                  ...env.paintOpts,
-                  colours: env.colours,
+                  ...paintWith(F),
                   seed: `${env.seed}/${node.slot}`,
                   id: id(),
                 },

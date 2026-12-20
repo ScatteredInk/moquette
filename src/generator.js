@@ -14,7 +14,7 @@ import {
   counterProblem,
 } from "./validate.js";
 import { SHAPES, checkShape, shapeCommands } from "./geometry.js";
-import { renderLayout, slotsOf } from "./layouts.js";
+import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
 import { checkItem, checkItems, itemName } from "./collection.js";
 import {
   KINDS,
@@ -530,15 +530,11 @@ export function createGenerator(look, opts = {}) {
     for (const [path, one] of isLayout(l)
       ? [[`layouts.${name}`, l]]
       : Object.entries(l).map(([alt, a]) => [`layouts.${name}.${alt}`, a])) {
-      slotsOf(one, slots);
+      slotsOf(one, slots, coloured ? library : null);
       const problem = problemOf(namesIn(one, path), new Set());
       if (problem) throw new Error(`${problem[0]}: ${problem[1]}`);
     }
   }
-  if (slots.windows.size && !windows.length)
-    throw new Error(
-      "a layout has a cutout shaped by the design: give the generator windows (or motifs)",
-    );
   // a slot can be limited to some of the patterns, e.g. a border's slot to ones that read in a thin strip
   const slotChoices = {};
   for (const [slot, list] of Object.entries(look.slots || {})) {
@@ -566,6 +562,81 @@ export function createGenerator(look, opts = {}) {
   for (const slot of slots.patterns)
     if (own(slotChoices, slot)?.length === 0)
       throw new Error(`slots.${slot} leaves no pattern to choose`);
+
+  // The look's slots also include those the layout nodes in a pattern's regions fill, in any pattern a filled slot can
+  // choose, through refs. A pattern that can draw a slot again, through fills, refs or other slots' patterns, is not a
+  // choice for that slot, as if look.slots left it out; whether it can is judged with every pattern each slot could take
+  if (coloured) {
+    const baseOf = (p) => p.split("(")[0];
+    const candidates = (slot) => own(slotChoices, slot) || choices;
+    const inside = new Map();
+    const slotsIn = (name) => {
+      if (!inside.has(name))
+        inside.set(name, regionSlots(library[name], library));
+      return inside.get(name);
+    };
+    // the slots and window slots the layouts fill, and those filled inside the patterns their slots can choose
+    const fromLayouts = {
+      patterns: new Set(slots.patterns),
+      windows: new Set(slots.windows),
+    };
+    const discover = (choicesOf) => {
+      const found = {
+        patterns: new Set(fromLayouts.patterns),
+        windows: new Set(fromLayouts.windows),
+      };
+      const todo = [...found.patterns];
+      while (todo.length) {
+        const slot = todo.pop();
+        for (const p of choicesOf(slot)) {
+          const inner = slotsIn(baseOf(p));
+          for (const w of inner.windows) found.windows.add(w);
+          for (const t of inner.patterns)
+            if (!found.patterns.has(t)) {
+              found.patterns.add(t);
+              todo.push(t);
+            }
+        }
+      }
+      return found;
+    };
+    const first = discover(candidates);
+    // the slots a pattern can draw: those filled in it, and in turn those of the patterns those slots could take
+    const reach = new Map();
+    const reachOf = (name) => {
+      if (reach.has(name)) return reach.get(name);
+      const seen = new Set(slotsIn(name).patterns),
+        todo = [...seen];
+      while (todo.length)
+        for (const q of candidates(todo.pop()))
+          for (const t of slotsIn(baseOf(q)).patterns)
+            if (!seen.has(t)) {
+              seen.add(t);
+              todo.push(t);
+            }
+      reach.set(name, seen);
+      return seen;
+    };
+    const left = {};
+    for (const slot of [...first.patterns].sort()) {
+      const list = candidates(slot),
+        kept = list.filter((p) => !reachOf(baseOf(p)).has(slot));
+      if (kept.length < list.length) left[slot] = kept;
+    }
+    Object.assign(slotChoices, left);
+    const found = discover((slot) => own(slotChoices, slot) || choices);
+    slots.patterns = found.patterns;
+    slots.windows = found.windows;
+    for (const slot of [...slots.patterns].sort())
+      if (own(slotChoices, slot)?.length === 0)
+        throw new Error(
+          `the pattern slot "${slot}" has no pattern to choose: every pattern it could choose can draw "${slot}" again`,
+        );
+  }
+  if (slots.windows.size && !windows.length)
+    throw new Error(
+      "a layout has a cutout shaped by the design: give the generator windows (or motifs)",
+    );
 
   // What each layout reads from an item, in any alternative and any pattern its slots can choose: `reads[layout]` as data,
   // and the reads of each layout as a whole, for drafts and for fields no layout reads
