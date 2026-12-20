@@ -158,6 +158,50 @@ test("a shape's child is framed by the outline's bounding box, turned, mirrored 
   );
 });
 
+test("a turned shape's frame covers the whole outline", () => {
+  const HEART = [
+    ["M", 0, 0.425],
+    ["L", -0.4, -0.005],
+    ["A", 0.25, 1, 1, 0, -0.294],
+    ["A", 0.25, 1, 1, 0.4, -0.005],
+    ["Z"],
+  ];
+  const svg = drawn(
+    make(
+      {
+        face: shape(
+          "heart",
+          { size: 0.9, rotate: 30, stroke: "ink", strokeWidth: 0.01 },
+          solid("red"),
+        ),
+      },
+      { slots: { face: ["face"] }, userShapes: { heart: HEART } },
+    ),
+  );
+  const nums = (d) => d.match(/-?[\d.]+/g).map(Number);
+  const [frame] = filled(svg, RED);
+  const [x0, y0, x1, y1, , , x3, y3] = nums(frame);
+  // the frame's axes, and every point of the outline in them
+  const ux = [x1 - x0, y1 - y0],
+    uy = [x3 - x0, y3 - y0],
+    w = Math.hypot(...ux),
+    h = Math.hypot(...uy);
+  const edge = svg.match(/<path d="([^"]+)" fill="none"/)[1];
+  const points = [];
+  for (const [, c, args] of edge.matchAll(/([MLA])([^MLAZ]*)/g)) {
+    const n = nums(args);
+    points.push(c === "A" ? n.slice(5, 7) : n.slice(0, 2));
+  }
+  for (const [px, py] of points) {
+    const u = ((px - x0) * ux[0] + (py - y0) * ux[1]) / w,
+      v = ((px - x0) * uy[0] + (py - y0) * uy[1]) / h;
+    assert.ok(u >= -0.02 && u <= w + 0.02, `${px},${py} along: ${u} of ${w}`);
+    assert.ok(v >= -0.02 && v <= h + 0.02, `${px},${py} across: ${v} of ${h}`);
+  }
+  // the frame is as wide as the heart is, its edges touching the outline's farthest points
+  assert.ok(Math.abs(w - 0.947 * 90) < 0.1 && Math.abs(h - 0.857 * 90) < 0.1);
+});
+
 test("a shape's child is clipped to its outline grown by a quarter pixel, and its edge is drawn over it", () => {
   const svg = drawn(
     make(
