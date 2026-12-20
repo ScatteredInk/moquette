@@ -19,6 +19,7 @@ export type ChooseOptions = import("./types.js").ChooseOptions;
 export type DesignPart = import("./types.js").DesignPart;
 export type ChangesOptions = import("./types.js").ChangesOptions;
 export type LookChange = import("./types.js").LookChange;
+export type FixedChange = import("./types.js").FixedChange;
 export type ChangesSinceOptions = import("./types.js").ChangesSinceOptions;
 export type VersionChange = import("./types.js").VersionChange;
 export type RefitResult = import("./types.js").RefitResult;

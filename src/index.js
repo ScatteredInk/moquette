@@ -66,6 +66,7 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').DesignPart} DesignPart */
 /** @typedef {import('./types.js').ChangesOptions} ChangesOptions */
 /** @typedef {import('./types.js').LookChange} LookChange */
+/** @typedef {import('./types.js').FixedChange} FixedChange */
 /** @typedef {import('./types.js').ChangesSinceOptions} ChangesSinceOptions */
 /** @typedef {import('./types.js').VersionChange} VersionChange */
 /** @typedef {import('./types.js').RefitResult} RefitResult */

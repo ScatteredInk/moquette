@@ -12,6 +12,9 @@
  * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout;
  *   if a built shape in `userShapes` has a part it refuses, names a shape that doesn't exist or reaches itself;
  *   if the look's `moquette` isn't major.minor, or names another version, naming both, unless `options.upgrading` is true;
+ *   if a fixed design names a layout, colour, pattern, window or alternative the look doesn't have, or lacks a choice its
+ *   layout draws, naming the layout and the field; if a layout with a fixed design reads the item (text, param, lookup, a
+ *   cutout's content or an 'auto' part, in the layout, a pattern its fixed design reaches or a built shape), naming the node;
  *   if options has a key createGenerator doesn't have
  */
 export function createGenerator(look: import("./types.js").GeneratorConfig, opts?: import("./types.js").CreateGeneratorOptions): import("./types.js").Generator;
