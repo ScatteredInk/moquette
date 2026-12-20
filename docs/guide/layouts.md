@@ -19,14 +19,14 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
-| `cutout({ shape \| windowSlot, content, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre, default `[.5, .5]`. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, it is filled by `child` (a `fill`), or with `colour` (default `'base'`) when there is no child. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
+| `cutout({ shape \| windowSlot, content, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre, default `[.5, .5]`. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` about the centre, grown to cover a shape that reaches past it; any other child is framed by the outline's bounding box. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
 | `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
 | `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`. See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, optional, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
 
-Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a `split` part's child and an entry of `over` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
+Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a cutout's child, a `split` part's child and an entry of `over` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
 
 <div class="example">
 <div v-html="ex.split.code"></div>
@@ -140,7 +140,7 @@ cutout({ windowSlot: 'window', content: 'headshot' })                // the head
 gen.draw({ id: 'quartet', content: { photo: '/quartet.jpg' }, design }, 'poster')
 ```
 
-With a child, the image is optional: an item without it shows the child's pattern. Without a child, the image is required: `draw` refuses an item without it.
+With a child, the image is optional: an item without it shows the child. Without a child, the image is required: `draw` refuses an item without it.
 
 `duotone: [dark, light]` on the cutout recolours the image in two of the design's colour slots: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights).
 
@@ -169,7 +169,7 @@ box({ at: [.03, .03], size: [.12, .08], when: lookup('rank', { joker: false }, t
 - `otherwise` is given when the param is missing or matches no key. Without `otherwise`, the param is required.
 - An entry, or `otherwise`, can be a value node, resolved in its place, as in `pick`, or another lookup, reached only for that entry: `lookup('suit', { spade: false, heart: lookup('rank', { 12: true }, false) })` is true only for the queen of hearts.
 - A lookup works wherever a value does: in layouts and patterns, in any option and in `when`.
-- In place of a child, a lookup's entries and `otherwise` are layout nodes, and exactly one is drawn: a `box`'s child, a `split` part's child or an entry of `over`. A layout, an alternative and a cutout's child (a `fill`) can't be a lookup; a cutout's `shape` is a fixed name, so a lookup chooses between cutouts. In an `'auto'` split part, each entry and `otherwise` must reach a `text` node, and the part's need is the chosen entry's.
+- In place of a child, a lookup's entries and `otherwise` are layout nodes, and exactly one is drawn: a `box`'s child, a cutout's child, a `split` part's child or an entry of `over`. In a pattern, a lookup can stand for any child and for an entry of `layers` ([Regions](/guide/patterns#regions)). A layout and an alternative can't be a lookup; a cutout's `shape` is a fixed name, so a lookup chooses between cutouts. A `fill` a lookup chooses for a cutout fills the same box as the cutout's own `fill`. In an `'auto'` split part, each entry and `otherwise` must reach a `text` node, and the part's need is the chosen entry's.
 - A table can't have the key `type` or `value`: `createGenerator` refuses it, naming the key, so a table is never taken for a node.
 - The entry is chosen from params alone. The design records nothing for a lookup: changing a param changes the drawing, never the stored design. Alternatives are still chosen by `compose`.
 - A value no key of a lookup matches, when the lookup has no `otherwise`, is a problem, `unmatched` ([Missing fields](/guide/drawing#missing-fields)).
@@ -207,7 +207,7 @@ deck.reads.face.params.rank   // { required: true, values: ['1', …, '13', 'jok
 
 - `alternatives` gives each alternative's `{ text, content, params }`, or `{}` for a layout without alternatives. A field is required at the top level if any alternative requires it.
 
-An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the entries its lookups choose by its params, and the patterns it chose for the slots those nodes fill. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
+An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the entries its lookups choose by its params, and the patterns it chose for the slots those nodes fill. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved; a lookup standing for a child in a pattern is resolved by the params, like one in a layout. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
 
 ## Borders
 
@@ -244,7 +244,9 @@ layouts: {
 
 ## Slots
 
-The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`. `compose` fills each slot for every design; `gen.vocabulary.slots` lists them.
+The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts, and in the layout nodes inside any pattern a filled slot can choose, including through `ref`. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`, in the same places. `compose` fills each slot for every design; `gen.vocabulary.slots` lists them. A design made before the look gained a slot still fits it: `draw` fills the slot from the design's seed. Without a palette, patterns aren't read, so the slots inside them aren't found.
+
+A pattern that can draw a slot again, through `fill`, `ref` or other slots' patterns, is not a choice for that slot, as if `look.slots` left it out. A slot left with no choices is refused when the generator is made, naming it. A design chooses one pattern per slot, however many regions draw it.
 
 `look.slots` limits a pattern slot to some of the patterns:
 

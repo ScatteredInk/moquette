@@ -24,7 +24,7 @@ In a cell 300 wide and 100 tall, the shorter side is the height: `size: .5` is 5
 | node | draws |
 |---|---|
 | `ground(colour)` | fills the cell |
-| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth })` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its shorter side; `strokeWidth` draws the shape as an outline of that width (a fraction of the shorter side) in `stroke` (default: `colour`) instead of a fill; 0 or less draws nothing |
+| `shape(kind, { colour, at, size, rotate, mirror, stretch, stroke, strokeWidth }, child)` | one shape. `rotate` is in degrees; `mirror` is `'x'` or `'y'`; `stretch` scales to the cell's width and height instead of its shorter side; `strokeWidth` draws the shape as an outline of that width (a fraction of the shorter side) in `stroke` (default: `colour`) instead of a fill; 0 or less draws nothing. With a `child`, the shape is filled by the child instead (see [Regions](#regions)) |
 | `line(points, { colour, width, cap, dash, dashOffset })` | an open polyline. Points are relative to the cell's centre, in units of its shorter side. The width is never less than 1 px. `dash: [on, off, …]` dashes it, in the same units as `width`, and `null`, `false` or `0` leaves it solid; `dashOffset` shifts the dashes along the line |
 | `layers(...nodes)` | the nodes in order, later ones on top. A node in a layer may carry `key: name`, so its randomness stays the same when layers are added before it |
 
@@ -39,12 +39,12 @@ Stretching keeps curved shapes, stars, polygons and hexagons in proportion; othe
 
 ## Values
 
-Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `name` and `depth`; and the `at` arrays, whose elements can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. A shape whose `strokeWidth` is 0 or less is not drawn.
+Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `depth`; and the `at` arrays, whose elements can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. A shape whose `strokeWidth` is 0 or less is not drawn.
 
 | value | result |
 |---|---|
 | `cycle(v1, v2, …)` | the values in turn by column: the first value for the first column, the second for the next, starting again after the last. A single line of things (a fan's rays, a band's stripes, a subdivision's blocks) is one row, each item its own column. In JSON: `{ "value": "cycle", "by": "column", "values": […] }` |
-| `cycleBy(by, v1, …)` | the same, counting by `by`: `'column'`, `'row'`, `'checker'` (column plus row, so neighbours alternate), `'copy'` (each copy of `concentric` or a symmetry), `'depth'` (the level of `subdivide` or `ref` recursion), `'orientation'` (whether a triangle in a `tri` lattice points up or down). A counter the context doesn't provide, such as `'row'` in a `row` lattice or any counter but `'depth'` in a layout, is refused when the generator is made |
+| `cycleBy(by, v1, …)` | the same, counting by `by`: `'column'`, `'row'`, `'checker'` (column plus row, so neighbours alternate), `'copy'` (each copy of `concentric` or a symmetry), `'depth'` (the level of `subdivide` or `ref` recursion), `'orientation'` (whether a triangle in a `tri` lattice points up or down). A counter the context doesn't provide, such as `'row'` in a `row` lattice or any counter but `'depth'` in a layout outside a pattern, is refused when the generator is made |
 | `pick(v1, v2, …)` | a seeded random choice per cell |
 | `range(min, max)` | a seeded random number in `[min, max)` per cell |
 | `chance(p)` | `true` with probability `p`, per cell |
@@ -52,7 +52,7 @@ Most settings accept a constant or a value node. These take plain values only: r
 | `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision. A `key` holds across a design's layouts: layout settings that use the same `key` get the same value in every layout, and a slot's pattern gets the same value wherever the slot is drawn |
 | `shared(value, key)` | decided once per lattice cell: every node in the same cell that uses the same `key` gets the same value, e.g. one corner for two ring systems |
 | `param(name, otherwise)` | a value from the item's `params` (with draw's `options.params` laid over them), or `otherwise`. `otherwise` can be a value node, such as `param('t', range(.15, .29))`, resolved as if it stood in the param's place. It works in patterns and in layouts. A number must be given as a number, not as text |
-| `lookup(name, values, otherwise)` | the entry of the table `values` whose key is the item's param `name` as text (`12` matches the key `12`), or `otherwise` when the param is missing or matches no key; without `otherwise`, the param is required. An entry can be a value node or another lookup. It works in patterns and in layouts; in a pattern it gives a value, not a node. In JSON: `{ "value": "lookup", "name": "suit", "values": { "spade": "ink", "heart": "red" } }`. See [Choosing by an item's params](/guide/layouts#choosing-by-an-item-s-params) |
+| `lookup(name, values, otherwise)` | the entry of the table `values` whose key is the item's param `name` as text (`12` matches the key `12`), or `otherwise` when the param is missing or matches no key; without `otherwise`, the param is required. An entry can be a value node or another lookup. It works in patterns and in layouts, as a value or in place of a child (see [Regions](#regions)). In JSON: `{ "value": "lookup", "name": "suit", "values": { "spade": "ink", "heart": "red" } }`. See [Choosing by an item's params](/guide/layouts#choosing-by-an-item-s-params) |
 
 Value nodes nest: `cycleBy('copy', true, once(chance(.6)))`.
 
@@ -151,7 +151,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 | node | effect |
 |---|---|
 | `concentric({ at, from, step \| ratio, count }, child)` | nested copies of the child, largest first. `from` (required) is a radius (fraction of the shorter side) or `'cover'`; each copy shrinks by `step` or by the factor `ratio`. Counts `copy` |
-| `rays({ at, count, from, colour })` | `count` wedges from a point; `from` is the starting angle in degrees |
+| `rays({ at, count, from, colour }, child)` | `count` wedges from a point; `from` is the starting angle in degrees. Each wedge is filled with `colour`, or holds the `child` (see [Regions](#regions)). Counts `column` and `copy` |
 | `turn(angle, child)` | rotates the frame, enlarged to cover the cell |
 | `skew(angle, child)` | shears the frame along the longer side, enlarged to cover the cell |
 
@@ -183,10 +183,54 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 <div v-html="ex.skew.svg"></div>
 </div>
 
+## Regions
+
+A region is the part of a drawing a node gives its child. It has a **frame**, a rectangle with its own axes in which sizes and lattices are measured, and a shape or a wedge also has an **outline** that clips the child.
+
+| node | its child's regions |
+|---|---|
+| `repeat` | each cell, and each copy its symmetry makes |
+| `concentric` | each copy |
+| `subdivide` | each block it leaves |
+| `turn`, `skew` | the turned or sheared frame |
+| `rays` | each wedge |
+| `shape` | the shape |
+| `layers` | its region, given to each entry |
+
+Each takes one child (each entry, for `layers`), which can be a pattern node or a layout node, so a pip can hold a layout of the design's patterns:
+
+```js
+patterns: {
+  pips: layers(ground('paper'),
+    repeat({ lattice: 'square', across: param('rank') },
+      shape(lookup('suit', { spade: 'spade', heart: 'heart' }), { size: .7, stroke: 'ink', strokeWidth: .02 },
+        split('y', [[.5, fill('inside')], ['*', solid(cycleBy('checker', 'a', 'b'))]])))),
+  sectors: layers(ground('a'),
+    rays({ count: param('rank'), from: range(0, 30) }, ref(cycle('stripes', 'checker', 'zigzag'), { depth: 1 }))),
+}
+```
+
+**Frames and outlines:**
+- A shape's child is framed by the outline's bounding box at its drawn size, turned, mirrored and stretched with the shape: in `shape('hexagon', { size: .5 }, child)` in a 100 × 100 cell, the frame is 43.3 × 50.
+- A wedge's frame is turned along its ray. x runs from the ray's point along the middle of the wedge, for one length for every wedge: the distance from the point to the region's farthest corner. y runs across, as wide as the wedge is at that length. A wedge of 180° or more (`count` 1 or 2) holds nothing.
+- The child is clipped to the outline grown by a quarter pixel, so neighbouring shapes and wedges meet without a seam. With a child, a shape or wedge needs no `colour`. A shape's `strokeWidth` draws its edge over the child, in `stroke`, else `colour`; with neither, it draws no edge. Without a child, both draw as before.
+
+**Counters.** A region's child gets its counters from the nearest node that gives them: `repeat`'s cells give its lattice's counters, plus `copy` when its symmetry makes copies; `concentric`'s copies and `rays`' wedges give `column` and `copy`; `subdivide`'s blocks give `column`. `layers`, `turn`, `skew`, `shape`, `ref` and layout nodes pass on what they were given, and `depth` works everywhere.
+
+**Layout nodes in a region** draw the design's choices: `fill('inside')` draws the design's pattern for the slot `inside`, `solid` a colour slot, and a cutout without a fixed `shape` its window slot. They keep their units: fractions are of the frame, pixels are page pixels, and `fill` applies the [strip rules](#strips) to its frame. Their values see the pattern's counters, and random values are keyed by place, as in patterns. Text, anchors (as a node or an option), a cutout's `content` and `'auto'` split parts can't be drawn inside a pattern, and are refused when the generator is made; text inside a shape goes in a cutout ([Layouts](/guide/layouts#nodes)).
+
+**A slot's pattern draws the same in every region** it fills: it is seeded by the design and the slot, and starts its own counters and `depth`. What varies by region is written in the region: `ref` by a value, counters, and random values.
+
+**Lookups.** A `lookup` can stand for any child, and for an entry of `layers`. It is chosen by the item's params alone, so only its chosen entry's reads count. A pattern itself can't be a lookup.
+
+```js
+layers(ground('base'), lookup('suit', { spade: shape('spade', { colour: 'ink' }), heart: shape('heart', { colour: 'red' }) }))
+```
+
 ## Recursion
 
 - `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its longer side and recurses into each half. A cell stops splitting at `depth` (a whole number from 1 to 64), when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels (twice `minCell`). `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's shorter side) along each cut. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
-- `ref(name, { depth, else })` draws the named pattern in the current cell. A pattern that refers to itself, directly or through other patterns, recurses up to `depth` levels (a whole number from 1 to 64) or until the cell is smaller than two pixels (twice `minCell`); after that, `else` is drawn. Other patterns are drawn at any size. `depth` counts every enclosing `ref`, whatever it names (1 for the first), so `cycleBy('depth', …)` varies colours or sizes by level.
+- `ref(name, { depth, else })` draws the named pattern in the current cell. `name` can be a value whose results are written in the look, resolved in each region: `ref(cycle('stripes', 'dots'), { depth: 1 })` draws stripes and dots in turn by column, and `ref(lookup('suit', { spade: 'stripes', heart: 'dots' }), { depth: 1 })` chooses by the item's params. `lookup`, `cycle`, `cycleBy`, `pick`, `once` and `shared` can give it; a `param` can't. Every name it can give must be a pattern. A pattern that refers to itself, directly or through other patterns (a ref recurses when any name it can give can reach it), recurses up to `depth` levels (a whole number from 1 to 64) or until the cell is smaller than two pixels (twice `minCell`); after that, `else` is drawn. Other patterns are drawn at any size. `depth` counts every enclosing `ref`, whatever it names (1 for the first), so `cycleBy('depth', …)` varies colours or sizes by level.
 - Grounds that meet at fractional coordinates show antialiasing seams between them. A ground laid beneath the recursion, as in the `ref` example below, hides them.
 
 <div class="example">
@@ -234,14 +278,14 @@ createGenerator({
 });
 ```
 
-- Every pattern given is a choice for every pattern slot; `look.slots` limits a slot to some of them.
+- Every pattern given is a choice for every pattern slot; `look.slots` limits a slot to some of them. A pattern that can draw a slot again, through `fill`, `ref` or other slots' patterns, is not a choice for that slot; a slot left with no choices is refused when the generator is made.
 - Using `'$motif'` makes the pattern open; designs record it as `kites(diamond)` and so on.
 - Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast`, `ink`, and the palette's `fixed` colours. An unknown colour slot, shape or `ref` target is refused when the generator is made.
 - The [Pattern library](/reference/patterns) shows the source of every built-in pattern.
 
 ## Output
 
-**Limits.** One drawing may write at most 250,000 pattern nodes across all its patterns, not counting lattice cells drawn outside the region or written as copies of an identical cell, and may visit at most 2,500,000; a symmetry has at most 360 copies, `rays` at most 3600 rays, a lattice at most 20,000 cells, and `subdivide` levels and `ref`s may nest at most 256 deep in total. Beyond these, drawing stops with an error that says which limit was reached. The limits bound the output's size, not drawing time: a pattern whose identical lattice cells each hold a large body is counted once per cell written, so it can stay within them and still take tens of seconds to draw.
+**Limits.** One drawing may write at most 250,000 pattern nodes across all its patterns, counting the layout nodes in their regions and the slot patterns those draw, not counting lattice cells drawn outside the region or written as copies of an identical cell, and may visit at most 2,500,000; a symmetry has at most 360 copies, `rays` at most 3600 rays, a lattice at most 20,000 cells, and `subdivide` levels and `ref`s may nest at most 256 deep in total. Beyond these, drawing stops with an error that says which limit was reached. The limits bound the output's size, not drawing time: a pattern whose identical lattice cells each hold a large body is counted once per cell written, so it can stay within them and still take tens of seconds to draw.
 
 - Coordinates are rounded to two decimal places, and right-angle rotations use exact values.
 - Filled shapes, and grounds inside `subdivide`, carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.
