@@ -16,7 +16,8 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
-import { parseCollection } from "../src/index.js";
+import { parseCollection, toPng } from "../src/index.js";
+import { pixel } from "./pixel.js";
 
 const BIN = fileURLToPath(new URL("../bin/moquette.js", import.meta.url));
 const CONFIG = fileURLToPath(
@@ -333,6 +334,72 @@ test("render draws a look with regions: a cutout holding a split, a shape and ra
   t.diagnostic(
     `the records layouts draw byte for byte as before: ${before.length} SVG files compared`,
   );
+});
+
+test("draw draws a disc whose label is a built circle with a cut spindle hole, and the hole is unfilled (#115 L3)", {
+  skip,
+}, async (t) => {
+  const dir = scratch(t);
+  const config = JSON.parse(readFileSync(CONFIG, "utf8"));
+  config.fonts = {
+    anton: join(EXAMPLES, "fonts", "Anton-Regular.ttf"),
+  };
+  // the paper label becomes a built shape: a circle, with a spindle hole cut from it; the vinyl dot that stood for the
+  // hole is left out, so the hole shows what is under the label
+  const children = config.layouts.disc.children;
+  const label = children.findIndex((c) => c.colour === "paper");
+  const dot = children.findIndex((c) => c.size === 0.022);
+  assert.ok(label >= 0 && dot >= 0);
+  const withLabel = structuredClone(config);
+  withLabel.userShapes = {
+    label: {
+      parts: [{ shape: "circle" }, { shape: "circle", size: 0.08, cut: true }],
+    },
+  };
+  withLabel.layouts.disc.children[label].shape = "label";
+  withLabel.layouts.disc.children.splice(dot, 1);
+  // the same disc without a label at all, to show what the hole should show
+  const without = structuredClone(config);
+  without.layouts.disc.children.splice(Math.max(label, dot), 1);
+  without.layouts.disc.children.splice(Math.min(label, dot), 1);
+  writeFileSync(join(dir, "label.json"), JSON.stringify(withLabel));
+  writeFileSync(join(dir, "bare.json"), JSON.stringify(without));
+  const id = parseCollection(original)[0].id;
+  for (const [file, out] of [
+    ["label.json", "label.svg"],
+    ["bare.json", "bare.svg"],
+  ]) {
+    const r = moquette(
+      dir,
+      "draw",
+      file,
+      "--layout",
+      "disc",
+      "--items",
+      "items.json",
+      "--item",
+      id,
+      "-o",
+      out,
+    );
+    assert.equal(r.code, 0, r.err);
+  }
+  const svg = readFileSync(join(dir, "label.svg"), "utf8");
+  // the label's outline: the circle and the hole, wound against it
+  assert.match(
+    svg,
+    /M219 300A81 81 0 0 1 300 219A81 81 0 0 1 381 300A81 81 0 0 1 300 381A81 81 0 0 1 219 300ZM293\.52 300A6\.48 6\.48 0 0 0 300 306\.48A6\.48 6\.48 0 0 0 306\.48 300A6\.48 6\.48 0 0 0 300 293\.52A6\.48 6\.48 0 0 0 293\.52 300Z/,
+  );
+  const png = await toPng(svg),
+    bare = await toPng(readFileSync(join(dir, "bare.svg"), "utf8"));
+  const paper = [244, 236, 216, 255];
+  // the hole's centre shows what is under the label; the label beside it is paper
+  t.diagnostic(
+    `${id}, disc at 600 × 600: the hole's centre is ${pixel(png, 300, 300)}, the same disc without a label ${pixel(bare, 300, 300)}; the label at (240, 300) is ${pixel(png, 240, 300)}`,
+  );
+  assert.notDeepEqual(pixel(png, 300, 300), paper);
+  assert.deepEqual(pixel(png, 300, 300), pixel(bare, 300, 300));
+  assert.deepEqual(pixel(png, 240, 300), paper);
 });
 
 test("the CLI writes no second file beside the collection or the config (#78 I9, #79 I12)", {
