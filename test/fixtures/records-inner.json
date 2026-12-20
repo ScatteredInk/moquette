@@ -1,0 +1,23 @@
+{
+  "layouts": {
+    "inner": {
+      "type": "over",
+      "children": [
+        { "type": "fill", "slot": "sleevefield" },
+        { "type": "cutout", "shape": "circle", "size": 0.44, "colour": "paper" },
+        { "type": "cutout", "shape": "circle", "size": 0.4, "colour": "vinyl" },
+        { "type": "cutout", "shape": "circle", "size": 0.15, "child": { "type": "fill", "slot": "sleevelabel" } }
+      ]
+    }
+  },
+  "fixed": {
+    "inner": {
+      "base": "cream",
+      "accents": ["chocolate", "tan", "burnt"],
+      "contrast": "teal",
+      "patterns": { "sleevefield": "grille", "sleevelabel": "fan" },
+      "seed": 1
+    }
+  },
+  "sizes": { "inner": [600, 600] }
+}
