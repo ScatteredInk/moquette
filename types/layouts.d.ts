@@ -37,7 +37,8 @@ export function over(...children: import("./types.js").LayoutNode[]): import("./
 export function edge(opts: import("./types.js").EdgeOptions): import("./types.js").LayoutNode;
 /**
  * a region outlined by a shape: `{ shape | windowSlot, content, at, size, stroke, strokeWidth, duotone }`, showing the image
- * the item's `content[content]` names, else filled by its child's pattern slot, else by `colour`;
+ * the item's `content[content]` names, else its child, else `colour`; the child, any layout node or a lookup of them, is
+ * clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size about the centre;
  * an image is required when the cutout has no child;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
  * `duotone: [dark, light]` (two colour slots) recolours the image from the dark colour to the light one;

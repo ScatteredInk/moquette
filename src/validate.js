@@ -3,7 +3,7 @@
 // normalisation of American spellings in a config to British ones.
 
 import { VALUE_KINDS, isValue, COUNTS } from "./values.js";
-import { LATTICES, WALLPAPER, MAX_DEPTH } from "./patterns.js";
+import { LATTICES, WALLPAPER, MAX_DEPTH, refNames } from "./patterns.js";
 
 // Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node.
 const PATTERN_OPTIONS = {
@@ -18,6 +18,7 @@ const PATTERN_OPTIONS = {
     "mirror",
     "stroke",
     "strokeWidth",
+    "child",
   ],
   line: [
     "points",
@@ -48,7 +49,7 @@ const PATTERN_OPTIONS = {
     "child",
   ],
   concentric: ["at", "from", "step", "ratio", "count", "child"],
-  rays: ["at", "count", "from", "colour"],
+  rays: ["at", "count", "from", "colour", "child"],
   turn: ["angle", "child"],
   skew: ["angle", "child"],
   subdivide: ["ratio", "depth", "min", "stop", "rule", "ruleColour", "child"],
@@ -142,7 +143,7 @@ const PLAIN = {
   concentric: ["at"],
   rays: ["at"],
   subdivide: ["depth", "min", "rule", "ruleColour"],
-  ref: ["name", "depth"],
+  ref: ["depth"],
   fill: ["strip"],
   cutout: ["shape", "windowSlot", "at"],
   panels: ["count"],
@@ -316,9 +317,9 @@ function checkKeys(node, kind, allowed, required, path, what) {
 }
 
 const isLookup = (x) => isObject(x) && x.value === "lookup";
-// where a lookup may stand for a layout node, for messages
+// where a lookup may stand for a node, for messages
 const LOOKUP_PLACES =
-  "a lookup can stand for a box's child, a split part's child or an entry of over";
+  "a lookup can stand for a node's child, a split part's child, or an entry of over or layers";
 /** a lookup's name and table: a table key is never `type` or `value`, so a table is never taken for a node */
 function checkTable(v, path) {
   if (typeof v.name !== "string" || !v.name)
@@ -492,12 +493,67 @@ function checkOption(kind, k, x, path) {
   checkValue(x, `${path}.${k}`);
 }
 
+// the kinds of value whose results are written in the look, which can give ref's name
+const REF_NAME_VALUES = ["lookup", "cycle", "pick", "once", "shared"];
+/** a ref's name: a pattern's name, or a value whose results are written in the look and are names */
+function checkRefName(v, path) {
+  const walk = (x) => {
+    if (typeof x === "string" && x) return;
+    if (isValue(x) && REF_NAME_VALUES.includes(x.value)) {
+      for (const n of x.value === "lookup"
+        ? [
+            ...Object.values(isObject(x.values) ? x.values : {}),
+            ...(x.otherwise === undefined ? [] : [x.otherwise]),
+          ]
+        : x.value === "once" || x.value === "shared"
+          ? [x.of]
+          : Array.isArray(x.values)
+            ? x.values
+            : [])
+        walk(n);
+      return;
+    }
+    fail(
+      `${path}.name`,
+      `ref's name must be a pattern's name, or a value whose names are written in the look (lookup, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
+    );
+  };
+  checkValue(v, `${path}.name`);
+  walk(v);
+}
+
+/**
+ * what a pattern's region holds: a pattern node, a layout node (`inPattern`, so text, anchors, content and 'auto' parts
+ * are refused), or a lookup standing for one, whose entries and `otherwise` are either
+ */
+function checkRegionChild(node, path) {
+  if (isLookup(node)) {
+    checkKeys(
+      node,
+      "lookup",
+      [...VALUE_OPTIONS.lookup, "value"],
+      VALUE_REQUIRED,
+      path,
+      "value",
+    );
+    checkTable(node, path);
+    for (const [k, e] of Object.entries(node.values))
+      checkRegionChild(e, entryPath(path, k));
+    if (node.otherwise !== undefined)
+      checkRegionChild(node.otherwise, `${path}.otherwise`);
+    return;
+  }
+  if (isObject(node) && Object.hasOwn(LAYOUT_OPTIONS, node.type))
+    return checkLayout(node, path, true);
+  checkPattern(node, path);
+}
+
 /** a pattern node, and everything inside it */
 export function checkPattern(node, path) {
   if (isLookup(node))
     fail(
       path,
-      `a lookup can't stand for a pattern node; use it in a pattern node's option. In a layout, ${LOOKUP_PLACES}`,
+      `a lookup can't stand for a pattern; ${LOOKUP_PLACES}, in a pattern as in a layout`,
     );
   if (!isObject(node))
     fail(path, 'a pattern node must be an object with a "type"');
@@ -516,14 +572,16 @@ export function checkPattern(node, path) {
   );
   for (const [k, x] of Object.entries(node)) {
     if (k === "type" || x === undefined) continue; // an option given as undefined is left out, as in JSON
-    if (k === "child" || k === "else") checkPattern(x, `${path}.${k}`);
+    if (k === "child") checkRegionChild(x, `${path}.child`);
+    else if (k === "else") checkPattern(x, `${path}.else`);
     else if (k === "children") {
       if (!Array.isArray(x))
         fail(`${path}.children`, "must be an array of pattern nodes");
       x.forEach((c, i) => {
-        checkPattern(c, `${path}.children[${i}]`);
+        checkRegionChild(c, `${path}.children[${i}]`);
       });
-    } else if (
+    } else if (node.type === "ref" && k === "name") checkRefName(x, path);
+    else if (
       (node.type === "subdivide" || node.type === "ref") &&
       k === "depth"
     ) {
@@ -624,8 +682,8 @@ function autoPart(axis, child, path) {
 }
 
 /** a layout node in a child's place, or a lookup standing for one, whose entries and `otherwise` are layout nodes */
-function checkChild(node, path) {
-  if (!isLookup(node)) return checkLayout(node, path);
+function checkChild(node, path, inPattern) {
+  if (!isLookup(node)) return checkLayout(node, path, inPattern);
   checkKeys(
     node,
     "lookup",
@@ -636,13 +694,17 @@ function checkChild(node, path) {
   );
   checkTable(node, path);
   for (const [k, e] of Object.entries(node.values))
-    checkChild(e, entryPath(path, k));
+    checkChild(e, entryPath(path, k), inPattern);
   if (node.otherwise !== undefined)
-    checkChild(node.otherwise, `${path}.otherwise`);
+    checkChild(node.otherwise, `${path}.otherwise`, inPattern);
 }
 
-/** a layout node, and everything inside it */
-export function checkLayout(node, path) {
+// what can't be drawn inside a pattern: geometry, which equals draw, doesn't read patterns, so it couldn't report them
+const NOT_IN_PATTERN =
+  "can't be drawn inside a pattern, where geometry can't report it; text inside a shape goes in a cutout";
+
+/** a layout node, and everything inside it; `inPattern` for one in a pattern's region */
+export function checkLayout(node, path, inPattern = false) {
   if (isLookup(node))
     fail(path, `a lookup can't stand for this node; ${LOOKUP_PLACES}`);
   if (!isObject(node))
@@ -660,25 +722,27 @@ export function checkLayout(node, path) {
     path,
     "layout node",
   );
+  if (inPattern) {
+    if (node.type === "text" || node.type === "anchor")
+      fail(path, `${node.type} ${NOT_IN_PATTERN}`);
+    if (node.anchor !== undefined)
+      fail(`${path}.anchor`, `an anchor ${NOT_IN_PATTERN}`);
+    if (node.type === "cutout" && node.content !== undefined)
+      fail(`${path}.content`, `a cutout's content ${NOT_IN_PATTERN}`);
+    if (node.type === "split" && Array.isArray(node.parts))
+      node.parts.forEach((p, i) => {
+        if (Array.isArray(p) && p[0] === "auto")
+          fail(`${path}.parts[${i}][0]`, `an 'auto' part ${NOT_IN_PATTERN}`);
+      });
+  }
   for (const [k, x] of Object.entries(node)) {
     if (k === "type" || k === "anchor" || x === undefined) continue;
-    if (k === "child") {
-      if (node.type === "cutout" && isLookup(x))
-        fail(
-          `${path}.child`,
-          "a cutout's child is a fill node and can't be a lookup; a lookup can choose between cutouts",
-        );
-      checkChild(x, `${path}.child`);
-      if (node.type === "cutout" && x.type !== "fill")
-        fail(
-          `${path}.child`,
-          "a cutout is filled by a fill node; for a plain colour, use the cutout's colour",
-        );
-    } else if (k === "children") {
+    if (k === "child") checkChild(x, `${path}.child`, inPattern);
+    else if (k === "children") {
       if (!Array.isArray(x))
         fail(`${path}.children`, "must be an array of layout nodes");
       x.forEach((c, i) => {
-        checkChild(c, `${path}.children[${i}]`);
+        checkChild(c, `${path}.children[${i}]`, inPattern);
       });
     } else if (k === "parts") {
       if (!Array.isArray(x) || !x.length)
@@ -699,7 +763,7 @@ export function checkLayout(node, path) {
           for (const leaf of givenLeaves(p[0]))
             if (leaf < 0) fail(`${path}.parts[${i}][0]`, sizeProblem(leaf));
         }
-        checkChild(p[1], `${path}.parts[${i}][1]`);
+        checkChild(p[1], `${path}.parts[${i}][1]`, inPattern);
         if (p.length === 3) {
           const at = `${path}.parts[${i}][2]`;
           if (!isObject(p[2]))
@@ -842,7 +906,8 @@ export function namesIn(
         out.colours.push([c, `${path}.duotone[${i}]`]);
     });
   }
-  if (node.type === "ref") out.refs.push([node.name, `${path}.name`]);
+  if (node.type === "ref")
+    for (const r of refNames(node.name)) out.refs.push([r, `${path}.name`]);
   if (node.type === "text" && node.font !== undefined)
     for (const f of leaves(node.font)) out.fonts.push([f, `${path}.font`]);
   if (node.type === "border" && node.corner !== undefined) {
@@ -964,9 +1029,23 @@ export function counterProblem(roots, library) {
     }
     return null;
   };
-  // a pattern node drawn where the counters `have` are provided; `place` is the ref that draws it, if any
+  // a pattern node drawn where the counters `have` are provided; `place` is the ref that draws it, if any. A region's child
+  // may be a layout node, which sees the counters, or a lookup standing for either
   function pattern(node, path, have, place) {
     if (!isObject(node)) return null;
+    if (isLookup(node)) {
+      for (const [k, e] of Object.entries(
+        isObject(node.values) ? node.values : {},
+      )) {
+        const q = pattern(e, entryPath(path, k), have, place);
+        if (q) return q;
+      }
+      return node.otherwise === undefined
+        ? null
+        : pattern(node.otherwise, `${path}.otherwise`, have, place);
+    }
+    if (Object.hasOwn(LAYOUT_OPTIONS, node.type))
+      return layout(node, path, have, place);
     let own = {},
       inner = have;
     if (node.type === "repeat") {
@@ -975,24 +1054,25 @@ export function counterProblem(roots, library) {
     } else if (node.type === "concentric") {
       inner = ["column", "copy"];
       own = { ratio: inner, step: inner };
-    } else if (node.type === "rays") own = { colour: ["column", "copy"] };
-    else if (node.type === "subdivide") {
+    } else if (node.type === "rays") {
+      inner = ["column", "copy"];
+      own = { colour: inner };
+    } else if (node.type === "subdivide") {
       inner = ["column"];
       own = { stop: [], ratio: [] };
     }
     const p = options(node, path, have, place, own);
     if (p) return p;
-    if (node.type === "ref") {
-      const target = Object.hasOwn(library, node.name)
-        ? library[node.name]
-        : undefined;
-      const key = `${node.name}|${have.join()}`;
-      if (target && !done.has(key)) {
-        done.add(key);
-        const q = pattern(target, `patterns.${node.name}`, have, path);
-        if (q) return q;
+    if (node.type === "ref")
+      for (const name of refNames(node.name)) {
+        const target = Object.hasOwn(library, name) ? library[name] : undefined;
+        const key = `${name}|${have.join()}`;
+        if (target && !done.has(key)) {
+          done.add(key);
+          const q = pattern(target, `patterns.${name}`, have, path);
+          if (q) return q;
+        }
       }
-    }
     for (const k of ["child", "else"])
       if (node[k] !== undefined) {
         const q = pattern(
@@ -1010,40 +1090,41 @@ export function counterProblem(roots, library) {
       }
     return null;
   }
-  // a layout node: every layout value is resolved with no counters
-  function layout(node, path) {
+  // a layout node: in a layout, every layout value is resolved with no counters; in a pattern's region, with the
+  // pattern's (`have`)
+  function layout(node, path, have = [], place = null) {
     if (!isObject(node)) return null;
     if (isLookup(node)) {
       for (const [k, e] of Object.entries(node.values || {})) {
-        const q = layout(e, entryPath(path, k));
+        const q = layout(e, entryPath(path, k), have, place);
         if (q) return q;
       }
       return node.otherwise === undefined
         ? null
-        : layout(node.otherwise, `${path}.otherwise`);
+        : layout(node.otherwise, `${path}.otherwise`, have, place);
     }
-    const p = options(node, path, [], null);
+    const p = options(node, path, have, place);
     if (p) return p;
     if (isObject(node.corner) && typeof node.corner.type === "string") {
       const q = pattern(node.corner, `${path}.corner`, [], null);
       if (q) return q;
     }
     if (isObject(node.child)) {
-      const q = layout(node.child, `${path}.child`);
+      const q = layout(node.child, `${path}.child`, have, place);
       if (q) return q;
     }
     for (const [i, c] of (node.children || []).entries()) {
-      const q = layout(c, `${path}.children[${i}]`);
+      const q = layout(c, `${path}.children[${i}]`, have, place);
       if (q) return q;
     }
     for (const [i, part] of (node.parts || []).entries()) {
       const q =
-        countProblem(part[0], `${path}.parts[${i}][0]`, []) ||
+        countProblem(part[0], `${path}.parts[${i}][0]`, have) ||
         (part[2]?.min === undefined
           ? null
-          : countProblem(part[2].min, `${path}.parts[${i}][2].min`, [])) ||
-        layout(part[1], `${path}.parts[${i}][1]`);
-      if (q) return q.length === 3 ? report(q, [], null) : q;
+          : countProblem(part[2].min, `${path}.parts[${i}][2].min`, have)) ||
+        layout(part[1], `${path}.parts[${i}][1]`, have, place);
+      if (q) return q.length === 3 ? report(q, have, place) : q;
     }
     return null;
   }

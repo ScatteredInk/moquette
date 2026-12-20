@@ -2,7 +2,7 @@
 // A cell is a local box [0,w]×[0,h] with a matrix m to page space, and optionally a symmetry centre c.
 // Every pattern is plain data (JSON-safe), so patterns can be written by hand, stored, and passed to a CLI.
 
-import { resolve } from "./values.js";
+import { resolve, isLookup, lookupChosen } from "./values.js";
 import { own } from "./util.js";
 import {
   IDENTITY,
@@ -18,6 +18,7 @@ import {
   isRigid,
   pathData,
   lineData,
+  outlineBox,
 } from "./geometry.js";
 
 /* ── node constructors ── */
@@ -32,13 +33,18 @@ export function ground(colour) {
 /**
  * one shape: `{ colour, at:[x,y], size, stretch, rotate, mirror:'x'|'y', stroke, strokeWidth }` — any of them can be a value;
  * with `strokeWidth` (a fraction of the cell's shorter side) the shape is drawn as an outline in `stroke` (default: `colour`);
- * a `strokeWidth` of 0 or less draws nothing
+ * a `strokeWidth` of 0 or less draws nothing. With a child (a pattern node, a layout node or a lookup of them), the shape is
+ * filled by the child, framed by the outline's bounding box and clipped to the outline, and `strokeWidth` draws its edge
+ * over the child, in `stroke`, else `colour`
  * @param {import('./types.js').Value<string>} kind
  * @param {import('./types.js').ShapeOptions} [opts]
+ * @param {import('./types.js').RegionChild} [child]
  * @returns {import('./types.js').PatternNode}
  */
-export function shape(kind, opts = {}) {
-  return { type: "shape", kind, ...opts };
+export function shape(kind, opts = {}, child) {
+  return child === undefined
+    ? { type: "shape", kind, ...opts }
+    : { type: "shape", kind, ...opts, child };
 }
 /**
  * a band of fixed width along an open path, points relative to the cell's centre in units of its shorter side;
@@ -51,8 +57,8 @@ export function line(points, opts = {}) {
   return { type: "line", points, ...opts };
 }
 /**
- * draw nodes in z-order
- * @param {...import('./types.js').PatternNode} children
+ * draw nodes in z-order; each is a pattern node, a layout node or a lookup of them
+ * @param {...import('./types.js').RegionChild} children
  * @returns {import('./types.js').PatternNode}
  */
 export function layers(...children) {
@@ -62,7 +68,7 @@ export function layers(...children) {
  * lattice × symmetry: `{ lattice, across, cell, aspect, offset, bleed, symmetry }` or `{ group: 'p6m' }`;
  * `cell` fixes the cell's width in page pixels, in place of `across`
  * @param {import('./types.js').RepeatOptions} opts
- * @param {import('./types.js').PatternNode} child
+ * @param {import('./types.js').RegionChild} child
  * @returns {import('./types.js').PatternNode}
  */
 export function repeat(opts, child) {
@@ -71,7 +77,7 @@ export function repeat(opts, child) {
 /**
  * cells along the longer side: `{ size, of: 'along' }`
  * @param {import('./types.js').RowOptions} opts
- * @param {import('./types.js').PatternNode} child
+ * @param {import('./types.js').RegionChild} child
  * @returns {import('./types.js').PatternNode}
  */
 export function row(opts, child) {
@@ -80,24 +86,28 @@ export function row(opts, child) {
 /**
  * nested copies, largest first: `{ at, from: number | 'cover', step | ratio, count }`
  * @param {import('./types.js').ConcentricOptions} opts
- * @param {import('./types.js').PatternNode} child
+ * @param {import('./types.js').RegionChild} child
  * @returns {import('./types.js').PatternNode}
  */
 export function concentric(opts, child) {
   return { type: "concentric", ...opts, child };
 }
 /**
- * wedges from a point: `{ at, count, from, colour }`
+ * wedges from a point: `{ at, count, from, colour }`; with a child (a pattern node, a layout node or a lookup of them), each
+ * wedge is filled by the child, in a frame turned along its ray, and needs no colour
  * @param {import('./types.js').RaysOptions} opts
+ * @param {import('./types.js').RegionChild} [child]
  * @returns {import('./types.js').PatternNode}
  */
-export function rays(opts) {
-  return { type: "rays", ...opts };
+export function rays(opts, child) {
+  return child === undefined
+    ? { type: "rays", ...opts }
+    : { type: "rays", ...opts, child };
 }
 /**
  * rotate the frame, growing it to cover the cell
  * @param {import('./types.js').Value<number>} angle
- * @param {import('./types.js').PatternNode} child
+ * @param {import('./types.js').RegionChild} child
  * @returns {import('./types.js').PatternNode}
  */
 export function turn(angle, child) {
@@ -106,7 +116,7 @@ export function turn(angle, child) {
 /**
  * shear the frame along the longer side, growing it to cover the cell
  * @param {import('./types.js').Value<number>} angle
- * @param {import('./types.js').PatternNode} child
+ * @param {import('./types.js').RegionChild} child
  * @returns {import('./types.js').PatternNode}
  */
 export function skew(angle, child) {
@@ -115,15 +125,16 @@ export function skew(angle, child) {
 /**
  * split in two across the longer side and recurse: `{ ratio, depth, min, stop, rule, ruleColour }`
  * @param {import('./types.js').SubdivideOptions} opts
- * @param {import('./types.js').PatternNode} child
+ * @param {import('./types.js').RegionChild} child
  * @returns {import('./types.js').PatternNode}
  */
 export function subdivide(opts, child) {
   return { type: "subdivide", ...opts, child };
 }
 /**
- * draw a named pattern here (recursion when it names itself): `{ depth, else }`
- * @param {string} name
+ * draw a named pattern here (recursion when it names itself): `{ depth, else }`; the name can be a value whose results are
+ * written in the look (lookup, cycle, cycleBy, pick, once, shared), resolved in each region
+ * @param {import('./types.js').Value<string>} name
  * @param {import('./types.js').RefOptions} opts
  * @returns {import('./types.js').PatternNode}
  */
@@ -448,18 +459,57 @@ function colourOf(node, name, ctx) {
   return hex;
 }
 
-function draw(node, cell, ctx) {
-  if (!node || typeof node !== "object")
-    throw new Error("a pattern node must be an object");
-  if (++ctx.budget.n > MAX_NODES)
+// the kinds of layout node, which a pattern's regions may hold: a generator's draw draws them with ctx.layout
+const LAYOUT_TYPES = new Set([
+  "split",
+  "fill",
+  "solid",
+  "over",
+  "edge",
+  "cutout",
+  "panels",
+  "border",
+  "anchor",
+  "text",
+  "box",
+]);
+/** whether a node is a layout node */
+export const isLayoutNode = (node) =>
+  !!node && typeof node === "object" && LAYOUT_TYPES.has(node.type);
+/** count a node drawn against the limits, throwing when one is passed */
+export function countNode(budget) {
+  if (++budget.n > MAX_NODES)
     throw new Error(
       `this drawing would write more than ${MAX_NODES} pattern nodes; reduce recursion depth, nesting or counts`,
     );
-  ctx.budget.all = (ctx.budget.all ?? 0) + 1;
-  if (ctx.budget.all > MAX_VISITS)
+  budget.all = (budget.all ?? 0) + 1;
+  if (budget.all > MAX_VISITS)
     throw new Error(
       `this drawing would visit more than ${MAX_VISITS} pattern nodes; reduce recursion depth, nesting or counts`,
     );
+}
+const freshId = (ctx) => `${ctx.ids.prefix}-k${(ctx.ids.n++).toString(36)}`;
+/** a drawing clipped to SVG path data; nothing when there is nothing to clip */
+const clipTo = (d, body, ctx) => {
+  if (!body) return "";
+  const id = freshId(ctx);
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
+};
+
+function draw(node, cell, ctx) {
+  // a lookup standing for a child: the entry it chooses by the item's params
+  while (isLookup(node)) node = lookupChosen(node, ctx.params).node;
+  if (!node || typeof node !== "object")
+    throw new Error("a pattern node must be an object");
+  // a layout node in a region is drawn by the layout that painted the pattern; it counts its own nodes
+  if (LAYOUT_TYPES.has(node.type)) {
+    if (!ctx.layout)
+      throw new Error(
+        `a layout node ("${node.type}") in a pattern's region is drawn only by a generator's draw`,
+      );
+    return ctx.layout(node, cell, ctx);
+  }
+  countNode(ctx.budget);
   if (node.when !== undefined && !resolve(node.when, ctx, "when")) return "";
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
   // a number option, checked once resolved: a value from a param can be anything
@@ -486,8 +536,10 @@ function draw(node, cell, ctx) {
         .join("");
     case "shape":
     case "line": {
+      // a shape with a child is filled by it, and needs no colour
+      const filled = node.type === "shape" && node.child !== undefined;
       const c = colourOf(node, "colour", ctx);
-      if (!c) return "";
+      if (!c && !filled) return "";
       const [c0, c1] = centreOf(cell),
         at = node.at;
       const cx = at ? atOf(node, at, 0, ctx) * cell.w : c0,
@@ -538,6 +590,49 @@ function draw(node, cell, ctx) {
       );
       const sw =
         node.strokeWidth === undefined ? undefined : num("strokeWidth");
+      if (filled) {
+        // the child's frame: the outline's bounding box at its drawn size, turned, mirrored and stretched with the shape
+        const [x0, y0, x1, y1] = outlineBox(cmds),
+          fw = (x1 - x0) * sx,
+          fh = (y1 - y0) * sy;
+        if (!(fw > 0 && fh > 0)) return "";
+        const frame = {
+          w: fw,
+          h: fh,
+          m: mul(
+            cell.m,
+            mul(
+              translate(cx, cy),
+              mul(
+                rot,
+                mul(
+                  scale(mir === "x" ? -1 : 1, mir === "y" ? -1 : 1),
+                  translate(x0 * sx, y0 * sy),
+                ),
+              ),
+            ),
+          ),
+        };
+        // the clip: the outline grown by a quarter pixel all round its box, so neighbouring shapes meet without a seam
+        const k = 1 + 0.5 / (Math.min(fw, fh) * scaleOf(cell.m)),
+          mx = (x0 + x1) / 2,
+          my = (y0 + y1) / 2;
+        const grown = mul(
+          m,
+          mul(translate(mx, my), mul(scale(k), translate(-mx, -my))),
+        );
+        let out = clipTo(
+          pathData(cmds, grown),
+          draw(node.child, frame, nested(ctx, "^")),
+          ctx,
+        );
+        // the edge, over the child, in stroke, else colour
+        const ec =
+          node.stroke !== undefined ? colourOf(node, "stroke", ctx) : c;
+        if (sw > 0 && ec)
+          out += `<path d="${pathData(cmds, m)}" fill="none" stroke="${ec}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`;
+        return out;
+      }
       if (sw !== undefined && sw <= 0) return ""; // an outline with no width draws nothing
       const sc =
         sw && node.stroke !== undefined ? colourOf(node, "stroke", ctx) : c;
@@ -601,7 +696,7 @@ function draw(node, cell, ctx) {
           node.clip
             ? `<clipPath id="${cid}"><path d="${boxPath(grow(box, 0.25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>`
             : out;
-        const fresh = () => `${ctx.ids.prefix}-k${(ctx.ids.n++).toString(36)}`;
+        const fresh = () => freshId(ctx);
         if (!reuse) {
           const out = drawCell(c, kc, idx);
           if (!ctx.inLattice && misses(drawnBounds(out), ctx.view)) {
@@ -692,6 +787,53 @@ function draw(node, cell, ctx) {
         a0 = num("from", 0);
       if (!(n >= 1 && n <= MAX_RAYS))
         throw new Error(`rays needs a count from 1 to ${MAX_RAYS}`);
+      if (node.child !== undefined) {
+        // each wedge's frame is turned along its ray: x from the point along the middle of the wedge, as far as the
+        // region's farthest corner, y across it, as wide as the wedge is there. A wedge of 180° or more holds nothing
+        const theta = 360 / n;
+        if (theta >= 180) return "";
+        const L = Math.max(
+            Math.hypot(cx, cy),
+            Math.hypot(cell.w - cx, cy),
+            Math.hypot(cx, cell.h - cy),
+            Math.hypot(cell.w - cx, cell.h - cy),
+          ),
+          half = (theta * Math.PI) / 360,
+          W = 2 * L * Math.tan(half),
+          back = 0.25 / scaleOf(cell.m) / Math.sin(half);
+        if (!(L > 0)) return "";
+        let s = "";
+        for (let k = 0; k < n; k++) {
+          const mid = a0 + theta * (k + 0.5),
+            a = ((a0 + theta * k) * Math.PI) / 180,
+            b = ((a0 + theta * (k + 1)) * Math.PI) / 180,
+            u = (mid * Math.PI) / 180;
+          const frame = {
+            w: L,
+            h: W,
+            m: mul(
+              cell.m,
+              mul(translate(cx, cy), mul(rotate(mid), translate(0, -W / 2))),
+            ),
+          };
+          // the clip: the wedge grown by a quarter pixel, its point moved back along the middle so its sides move out
+          const px = cx - back * Math.cos(u),
+            py = cy - back * Math.sin(u);
+          s += clipTo(
+            pathData(
+              polygonPath(
+                [px, py],
+                [px + R * Math.cos(a), py + R * Math.sin(a)],
+                [px + R * Math.cos(b), py + R * Math.sin(b)],
+              ),
+              cell.m,
+            ),
+            draw(node.child, frame, child(ctx, "y", { i: k, k })),
+            ctx,
+          );
+        }
+        return s;
+      }
       let s = "";
       for (let k = 0; k < n; k++) {
         const c = colourOf(node, "colour", child(ctx, "y", { i: k, k }));
@@ -783,8 +925,10 @@ function draw(node, cell, ctx) {
     case "strip":
       return draw(node.child, cell, { ...ctx, strip: true });
     case "ref": {
-      const target = own(ctx.patterns, node.name);
-      if (!target) throw new Error(`"${node.name}" is not a pattern`);
+      // the name can be a value, resolved in each region
+      const name = v("name");
+      const target = own(ctx.patterns, name);
+      if (!target) throw new Error(`${JSON.stringify(name)} is not a pattern`);
       const depth = (ctx.depth || 0) + 1;
       if (
         !(
@@ -793,13 +937,12 @@ function draw(node, cell, ctx) {
           node.depth <= MAX_DEPTH
         )
       )
-        throw new Error(
-          `ref("${node.name}") needs a depth from 1 to ${MAX_DEPTH}`,
-        );
-      // the size floor applies only to a pattern that can reach itself: other refs draw at any size
+        throw new Error(`ref("${name}") needs a depth from 1 to ${MAX_DEPTH}`);
+      // the size floor applies only to a ref that recurses, one any of whose names can reach a ref that gives it again:
+      // other refs draw at any size
       if (
         depth > node.depth ||
-        (recurses(ctx.patterns, node.name) &&
+        (refNames(node.name).some((r) => recurses(ctx.patterns, r)) &&
           short(cell) * scaleOf(cell.m) < ctx.minCell * 2)
       )
         return node.else ? draw(node.else, cell, ctx) : "";
@@ -813,6 +956,27 @@ function draw(node, cell, ctx) {
   throw new Error(`"${node.type}" is not a kind of pattern node`);
 }
 
+/** the names a ref's name can give: a name, or the constants of a value that gives one */
+export function refNames(v) {
+  if (typeof v === "string") return [v];
+  if (!v || typeof v !== "object" || Array.isArray(v)) return [];
+  switch (v.value) {
+    case "cycle":
+    case "pick":
+      return (Array.isArray(v.values) ? v.values : []).flatMap(refNames);
+    case "once":
+    case "shared":
+      return refNames(v.of);
+    case "lookup":
+      return [
+        ...Object.values(
+          v.values && typeof v.values === "object" ? v.values : {},
+        ),
+        ...(v.otherwise === undefined ? [] : [v.otherwise]),
+      ].flatMap(refNames);
+  }
+  return [];
+}
 // the names of the patterns a node refers to
 function refsIn(node, out = new Set()) {
   if (Array.isArray(node))
@@ -820,7 +984,7 @@ function refsIn(node, out = new Set()) {
       refsIn(k, out);
     });
   else if (node && typeof node === "object") {
-    if (node.type === "ref") out.add(node.name);
+    if (node.type === "ref") for (const r of refNames(node.name)) out.add(r);
     Object.values(node).forEach((k) => {
       refsIn(k, out);
     });
@@ -884,7 +1048,8 @@ export const fit = (pattern, w, h) => {
 
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
- * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip }`
+ * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest }`; `layout(node,
+ * cell, ctx)` draws a layout node in a region, and `nest` is the nesting of subdivide and ref the drawing starts at
  */
 export function paint(pattern, cell, opts) {
   const {
@@ -913,7 +1078,10 @@ export function paint(pattern, cell, opts) {
     budget: opts.budget || { n: 0 },
     reuse: opts.reuse === false ? null : { prefix: id, n: 0, seen: new Map() },
     ids: { prefix: id, n: 0 },
+    // the layout node drawn in a region, given by a generator's draw; and the nesting a slot's pattern starts at
+    layout: opts.layout,
   };
+  if (opts.nest) ctx.nest = opts.nest;
   ctx.view = bounds({ m: IDENTITY, ...cell });
   const body = draw(pattern, { m: IDENTITY, ...cell }, ctx);
   return `<clipPath id="${id}"><path d="${clip || boxPath({ m: IDENTITY, ...cell })}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;

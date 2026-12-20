@@ -44,9 +44,16 @@
 
 /**
  * A layout node, as plain data: `{ type: 'split' | 'fill' | 'solid' | 'over' | 'edge' | 'cutout' | 'panels' | 'border' | 'anchor' | 'text' | 'box', … }`, with `child`, `children` or `parts`.
- * Any layout node can carry `anchor: 'name'` to have its box reported by draw(). A box's child, a split part's child and
- * an entry of over can be a lookup() whose entries and `otherwise` are layout nodes.
+ * Any layout node can carry `anchor: 'name'` to have its box reported by draw(). A box's child, a split part's child, a
+ * cutout's child and an entry of over can be a lookup() whose entries and `otherwise` are layout nodes.
  * @typedef {{ type: string, anchor?: string, [key: string]: any }} LayoutNode
+ */
+
+/**
+ * What a pattern's region holds: a pattern node, a layout node, or a lookup() whose entries and `otherwise` are either.
+ * Layout nodes in a region draw the design's slots and see the pattern's counters; text, anchors, a cutout's `content` and
+ * `'auto'` split parts can't be drawn inside a pattern.
+ * @typedef {PatternNode | LayoutNode | ValueNode} RegionChild
  */
 
 /** a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null to draw nothing @typedef {string | null} ColourSlot */
@@ -66,6 +73,7 @@
  * @typedef {{ ruleColour?: ColourSlot, ruleColor?: ColourSlot }} RuleColourOption
  * @typedef {NodeOptions & RuleColourOption & { ratio?: Value<number>, depth: number, min?: number, stop?: Value<boolean>, rule?: number }} SubdivideOptions
  * @typedef {NodeOptions & { depth: number, else?: PatternNode }} RefOptions
+ * `name`, given to ref(), is a pattern's name or a value that gives one (lookup, cycle, cycleBy, pick, once, shared).
  */
 
 /**
@@ -304,7 +312,8 @@
  * One node a layout places. `path` is the list of keys that locate the node in the look, e.g.
  * `["layouts", "sleeve", "right", "parts", 0, 1]`; it is not a stable id. `box` is the region the node is drawn in; for a
  * `box` node, the box it places its child in; for a cutout, its size square, as its anchor. A cutout's child is a region of
- * its own (its path ends in `"child"`), with the box its pattern or image is painted in, clipped by the cutout's outline.
+ * its own (its path ends in `"child"`), clipped by the cutout's outline: a `fill` with the box its pattern or image is
+ * painted in, any other node with the outline's bounding box. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
  * `[…, "child", "values", "12"]`; the lookup has no region of its own.
  * Numbers are rounded to 2 decimal places.

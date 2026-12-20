@@ -5,6 +5,7 @@
 
 import { isValue, isLookup, lookupEntry, resolve } from "./values.js";
 import { own } from "./util.js";
+import { isLayoutNode } from "./patterns.js";
 
 export const KINDS = ["text", "content", "params"];
 
@@ -113,24 +114,81 @@ function valueReads(v, reads, params = null, cell = false) {
     if (k !== "value") valueReads(x, reads, params, inner);
 }
 
-/** the params a pattern reads, and those of every pattern it draws with ref; a `when` in a pattern isn't resolved */
-function patternReads(node, reads, library, seen, params = null) {
+/**
+ * the names a ref's name reaches: every name it can give, but for a lookup outside per-cell values, with params known,
+ * only the one it chooses
+ */
+function namesReached(v, params, cell = false) {
+  if (typeof v === "string") return [v];
+  if (!isValue(v)) return [];
+  const each = (list, inner) =>
+    list.flatMap((x) => namesReached(x, params, inner));
+  switch (v.value) {
+    case "lookup": {
+      if (params !== null && !cell) {
+        const e = lookupEntry(v, params);
+        return e.node === undefined ? [] : namesReached(e.node, params, cell);
+      }
+      const table = isObject(v.values) ? Object.values(v.values) : [];
+      return each(
+        v.otherwise === undefined ? table : [...table, v.otherwise],
+        cell,
+      );
+    }
+    case "cycle":
+    case "pick":
+      return each(Array.isArray(v.values) ? v.values : [], true);
+    case "once":
+      return namesReached(v.of, params, cell);
+    case "shared":
+      return namesReached(v.of, params, true);
+  }
+  return [];
+}
+
+/**
+ * the reads of what a pattern's region holds: a pattern node, a layout node, or a lookup standing for one, which reads its
+ * param and, with params known, only the entry it chooses
+ */
+function regionReads(node, reads, env, seen) {
   if (Array.isArray(node)) {
-    for (const x of node) patternReads(x, reads, library, seen, params);
+    for (const x of node) regionReads(x, reads, env, seen);
+    return;
+  }
+  if (isLookup(node)) {
+    for (const e of lookupReads(node, reads, env.params ?? null, false))
+      regionReads(e, reads, env, seen);
+    return;
+  }
+  if (isLayoutNode(node)) {
+    // a `when` inside a pattern isn't resolved: everything inside it is read
+    layoutReads(node, reads, { ...env, reached: () => true }, "L");
+    return;
+  }
+  patternReads(node, reads, env, seen);
+}
+
+/**
+ * the params a pattern reads, and those of every pattern it draws with ref and every slot the layout nodes in its regions
+ * fill; a `when` in a pattern isn't resolved. `env`: `{ library, patterns(slot), params }`
+ */
+function patternReads(node, reads, env, seen) {
+  const params = env.params ?? null;
+  if (Array.isArray(node)) {
+    for (const x of node) patternReads(x, reads, env, seen);
     return;
   }
   if (!isObject(node)) return;
   if (isValue(node)) return valueReads(node, reads, params);
-  if (
-    node.type === "ref" &&
-    typeof node.name === "string" &&
-    !seen.has(node.name)
-  ) {
-    seen.add(node.name);
-    patternReads(own(library, node.name), reads, library, seen, params);
-  }
-  for (const x of Object.values(node))
-    patternReads(x, reads, library, seen, params);
+  if (node.type === "ref")
+    for (const name of namesReached(node.name, params))
+      if (!seen.has(name)) {
+        seen.add(name);
+        patternReads(own(env.library, name), reads, env, seen);
+      }
+  for (const [k, x] of Object.entries(node))
+    if (k === "child" || k === "children") regionReads(x, reads, env, seen);
+    else patternReads(x, reads, env, seen);
 }
 
 /** what a layout node in a child's place reads: a lookup standing for one reads its param and the entries it reaches */
@@ -139,6 +197,22 @@ function childReads(node, reads, env, path) {
   for (const e of lookupReads(node, reads, env.params ?? null, false))
     childReads(e, reads, env, path);
   return reads;
+}
+
+/** what a cutout's child reads: a fill's options and slot, any other node as a child, or a lookup choosing either */
+function cutoutChildReads(x, reads, env, path, slot) {
+  if (isLookup(x)) {
+    for (const e of lookupReads(x, reads, env.params ?? null, false))
+      cutoutChildReads(e, reads, env, path, slot);
+    return;
+  }
+  if (!isObject(x)) return;
+  if (x.type === "fill") {
+    for (const [ck, cx] of Object.entries(x))
+      if (!["type", "when", "slot"].includes(ck))
+        valueReads(cx, reads, env.params ?? null);
+    slot(x.slot);
+  } else childReads(x, reads, env, `${path}/c`);
 }
 
 /**
@@ -158,21 +232,27 @@ export function layoutReads(node, reads, env, path = "L") {
     add(reads, "text", node.field, node.optional !== true);
   if (node.type === "cutout" && node.content !== undefined)
     add(reads, "content", node.content, !node.child);
+  // a slot's patterns; inside a pattern's region, each slot is read once
   const slot = (s) => {
+    if (env.slotsRead) {
+      if (env.slotsRead.has(s)) return;
+      env.slotsRead.add(s);
+    }
     for (const p of env.patterns(s))
-      patternReads(p, reads, env.library, new Set(), params);
+      patternReads(
+        p,
+        reads,
+        { ...env, slotsRead: env.slotsRead ?? new Set() },
+        new Set(),
+      );
   };
   for (const [k, x] of Object.entries(node)) {
     if (["type", "when", "anchor", "field", "content", "optional"].includes(k))
       continue;
     if (k === "child") {
-      // a cutout draws its fill node's slot itself, never its when
-      if (node.type === "cutout") {
-        for (const [ck, cx] of Object.entries(x || {}))
-          if (!["type", "when", "slot"].includes(ck))
-            valueReads(cx, reads, params);
-        if (x) slot(x.slot);
-      } else childReads(x, reads, env, `${path}/b`);
+      // a cutout draws a fill node's slot itself, never its when; a lookup may choose that fill, or any other child
+      if (node.type === "cutout") cutoutChildReads(x, reads, env, path, slot);
+      else childReads(x, reads, env, `${path}/b`);
     } else if (k === "children")
       x.forEach((c, i) => {
         childReads(c, reads, env, `${path}+${i}`);
@@ -184,7 +264,7 @@ export function layoutReads(node, reads, env, path = "L") {
         childReads(c, reads, env, `${path}/${i}`);
       });
     else if (k === "corner" && isObject(x))
-      patternReads(x, reads, env.library, new Set(), params);
+      patternReads(x, reads, env, new Set());
     else valueReads(x, reads, params);
   }
   if (node.type === "fill" || node.type === "border") slot(node.slot);

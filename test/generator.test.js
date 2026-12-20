@@ -1068,8 +1068,8 @@ test("configs are validated when the generator is made, with the path of the pro
     /layouts\.x: layout node "fill" needs "slot"/,
   );
   assert.throws(
-    make({ layouts: { ...layouts, x: cutout({}, solid("a")) } }),
-    /a cutout is filled by a fill node/,
+    make({ layouts: { ...layouts, x: cutout({}, { type: "blob" }) } }),
+    /layouts\.x\.child: "blob" is not a kind of layout node/,
   );
   assert.throws(
     make({

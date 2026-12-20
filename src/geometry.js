@@ -241,6 +241,73 @@ export const extent = (cmds) => {
   return [x0, y0, x1, y1];
 };
 
+/**
+ * The bounding box of shape commands, [x0, y0, x1, y1] in the unit box's coordinates: every point, and the farthest
+ * reach of each arc, found as SVG draws it (a radius too small for its end points grows to fit them)
+ */
+export const outlineBox = (cmds) => {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  const add = (x, y) => {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  };
+  let px = 0,
+    py = 0,
+    sx = 0,
+    sy = 0;
+  for (const c of cmds) {
+    if (c[0] === "Z") {
+      px = sx;
+      py = sy;
+      continue;
+    }
+    if (c[0] === "A") {
+      const [, r0, large, sweep, x, y] = c;
+      // the arc's centre and the angles it runs between (SVG's arc from end points, without rotation)
+      const hx = (px - x) / 2,
+        hy = (py - y) / 2,
+        d2 = hx * hx + hy * hy;
+      if (d2 > 0) {
+        const r = Math.max(r0, Math.sqrt(d2));
+        const k =
+          (large !== sweep ? 1 : -1) * Math.sqrt(Math.max(0, r * r - d2) / d2);
+        const cx = k * hy + (px + x) / 2,
+          cy = -k * hx + (py + y) / 2;
+        const t0 = Math.atan2(py - cy, px - cx);
+        let dt = Math.atan2(y - cy, x - cx) - t0;
+        if (sweep && dt < 0) dt += 2 * Math.PI;
+        if (!sweep && dt > 0) dt -= 2 * Math.PI;
+        // the points where the circle is farthest along an axis, if the arc passes them
+        for (let q = -4; q <= 4; q++) {
+          const t = (q * Math.PI) / 2,
+            u = sweep ? t - t0 : t0 - t,
+            span = Math.abs(dt),
+            w = ((u % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          if (w <= span) add(cx + r * Math.cos(t), cy + r * Math.sin(t));
+        }
+      }
+      add(px, py);
+      add(x, y);
+      px = x;
+      py = y;
+      continue;
+    }
+    for (let k = 1; k < c.length; k += 2) add(c[k], c[k + 1]);
+    px = c[c.length - 2];
+    py = c[c.length - 1];
+    if (c[0] === "M") {
+      sx = px;
+      sy = py;
+    }
+  }
+  return [x0, y0, x1, y1];
+};
+
 /** SVG path data for commands under a matrix; arcs need a similarity (uniform scale), which callers guarantee */
 export function pathData(cmds, m) {
   const d = det(m),
