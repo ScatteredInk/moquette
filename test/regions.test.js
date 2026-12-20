@@ -842,7 +842,7 @@ test("a ref back to a pattern through a border's corner in its region ends at it
       },
       { slots: { face: ["face"], edge: ["dots"] } },
     );
-  // depth counts every enclosing ref: each level's four corners hold the face again, up to the depth
+  // each level's four corners hold the face again, up to the depth
   assert.equal(filled(drawn(loop(1)), RED).length, 1 + 4);
   assert.equal(filled(drawn(loop(2)), RED).length, 1 + 4 + 16);
   assert.deepEqual(loop(2).reads.tile, {
@@ -883,6 +883,57 @@ test("a ref back to a pattern through a border's corner in its region ends at it
     },
   );
   assert.ok(drawn(g).length > 0);
+});
+
+test("a ref inside other patterns' refs draws its pattern, whatever their depth", () => {
+  const gen = make(
+    {
+      inner: { pattern: ground("red"), choice: false },
+      middle: { pattern: ref("inner", { depth: 1 }), choice: false },
+      outer: ref("middle", { depth: 1 }),
+    },
+    { slots: { face: ["outer"] } },
+  );
+  assert.equal(filled(drawn(gen), RED).length, 1);
+});
+
+test("a border's corner in a pattern's region keeps the counts of the refs around the region", () => {
+  const corners = (patterns) =>
+    filled(
+      drawn(
+        make(
+          {
+            ...patterns,
+            face: layers(ground("paper"), ref("framed", { depth: 1 })),
+          },
+          { slots: { face: ["face"], edge: ["dots"] } },
+        ),
+      ),
+      RED,
+    ).length;
+  const framed = (corner) => ({
+    pattern: shape(
+      "square",
+      { size: 0.8 },
+      border({ slot: "edge", thickness: 10, corner }),
+    ),
+    choice: false,
+  });
+  // a corner's ref to another pattern draws it, inside the ref to framed
+  assert.equal(
+    corners({
+      framed: framed(ref("dot", { depth: 1 })),
+      dot: { pattern: ground("red"), choice: false },
+    }),
+    4,
+  );
+  // a corner's ref back to framed counts the ref around the region, so it stops at depth 1
+  assert.equal(
+    corners({
+      framed: framed(ref("framed", { depth: 1, else: ground("red") })),
+    }),
+    4,
+  );
 });
 
 test("a look without these draws as before: a cutout's fill and a shape without a child", () => {

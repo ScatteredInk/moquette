@@ -786,7 +786,7 @@ export function renderLayout(layout, w, h, env) {
                   ...paintWith(F),
                   // a corner's own pattern inside a pattern's region counts the refs around it
                   ...(F && corner !== "pattern" && F.pctx.depth
-                    ? { depth: F.pctx.depth }
+                    ? { depth: F.pctx.depth, refs: F.pctx.refs }
                     : {}),
                   seed: `${env.seed}/${node.slot}`,
                   id: id(),
