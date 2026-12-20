@@ -567,6 +567,8 @@ export function renderLayout(layout, w, h, env) {
           // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
           const shown =
             node.content !== undefined && !!own(env.content, node.content);
+          // an empty built shape draws nothing, so it gives no regions inside it, as a node whose when is false
+          if (!cmds.length) return "";
           if (kidFill || (kid && shown)) addRegion(kid, kidKeys, box);
           else if (kid) {
             const [fx, fy, fw, fh] = frame();
@@ -574,6 +576,8 @@ export function renderLayout(layout, w, h, env) {
           }
           return "";
         }
+        // a built shape whose area is empty draws nothing: no child, image, placeholder or stroke
+        if (!cmds.length) return "";
         // the image the cutout names with `content`, else its child's pattern, else a coloured shape; with placeholders, an
         // image that is required (the cutout has no child) and missing is drawn as the cutout's outline
         const slot = kidFill ? kid.slot : undefined,

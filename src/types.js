@@ -108,6 +108,28 @@
  */
 
 /**
+ * A shape built from other shapes, an entry of a look's `userShapes`: its parts, each placed in the unit box and joined
+ * to the area built so far, or cut from it, in order. The result is clipped to the box. Random values in its parts are
+ * drawn once per design, from the design's seed and the shape's name, so a design draws the same shape wherever it is used.
+ * @typedef {object} BuiltShape
+ * @property {ShapePart[]} parts
+ */
+
+/**
+ * One part of a built shape. Options other than `shape` and `key` can be `pick`, `range`, `chance`, `lookup`, `param` or
+ * `once(value, key)`; `shape` can be a name, `pick` or `lookup`.
+ * @typedef {object} ShapePart
+ * @property {Value<string>} shape  a shape's name: built-in, parametric, or one of the look's own, built or not
+ * @property {[Value<number>, Value<number>] | Value<[number, number]>} [at]  the part's centre, as fractions of the box from its top-left corner (default [.5, .5]); each number a value, or the point one value
+ * @property {Value<number | [number, number]> | [Value<number>, Value<number>]} [size]  a fraction of the box, or [w, h] (default 1); [w, h] only when no shape the part can name keeps its proportions
+ * @property {Value<number>} [rotate]  degrees about the part's centre (default 0)
+ * @property {Value<'x' | 'y'>} [mirror]  flip the part across its centre
+ * @property {Value<boolean>} [cut]  true cuts the part from the area; false joins it (default false)
+ * @property {Value<boolean>} [when]  false leaves the part out
+ * @property {string} [key]  names the part for its random values in place of its place in `parts`, so a part inserted before it changes none of them
+ */
+
+/**
  * A look: the argument to createGenerator. Without a palette, a look gives geometry only: only layouts, fonts, shapes and
  * sizes are checked; colour slots, `patterns` and `slots` are kept but neither checked nor read; designs hold only layout
  * choices; and options, draw, refit, hex, colours and textColour throw "the look has no palette".
@@ -119,7 +141,7 @@
  * @property {string[]} [windows]  shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens)
  * @property {Record<string, Font>} [fonts]  fonts for `text` layout nodes, by name, loaded with loadFont
  * @property {Record<string, string[]>} [slots]  limit a pattern slot to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
- * @property {Record<string, ShapeCommands>} [userShapes]  additional shapes, by name (letters, digits, `_`, `-` and `.`)
+ * @property {Record<string, ShapeCommands | BuiltShape>} [userShapes]  additional shapes, by name (letters, digits, `_`, `-` and `.`): path commands, or a shape built from other shapes
  * @property {number} [accents]  accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice

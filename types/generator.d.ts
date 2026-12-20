@@ -10,6 +10,7 @@
  * @param {import('./types.js').CreateGeneratorOptions} [opts]
  * @returns {import('./types.js').Generator}
  * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout;
+ *   if a built shape in `userShapes` has a part it refuses, names a shape that doesn't exist or reaches itself;
  *   if the look's `moquette` isn't major.minor, or names another version, naming both, unless `options.upgrading` is true;
  *   if options has a key createGenerator doesn't have
  */

@@ -336,7 +336,7 @@ function checkTable(v, path) {
 const entryPath = (path, k) => `${path}.values[${JSON.stringify(k)}]`;
 
 /** a value: a constant, an array of values, or a value node */
-function checkValue(v, path) {
+export function checkValue(v, path) {
   if (Array.isArray(v)) {
     v.forEach((x, i) => {
       checkValue(x, `${path}[${i}]`);
