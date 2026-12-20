@@ -29,6 +29,7 @@ A generator is created by `createGenerator(look)`. The look is an object with th
 | `layouts` | named layouts |
 | `fonts` | fonts for text, by name, each loaded with `loadFont` |
 | `sizes` | layout → `[width, height]`, the size `draw` uses unless the item or the draw call gives one |
+| `fixed` | layout → a design, the [fixed design](/guide/layouts#fixed-designs) that layout is drawn with on every item |
 | `moquette` | the major.minor version of moquette the look's designs were approved under, such as `"0.4"`; see [Changes between versions](/guide/designs#changes-between-versions) |
 
 Two generators with the same palette but different selections produce different looks. Every field but `layouts` is optional. Optional fields: `slots`, `userShapes`, `accents`, `rules` and `spread`; any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)). The [CLI](/guide/cli) reads the look from a config file.

@@ -246,7 +246,7 @@ layouts: {
 
 ## Slots
 
-The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts, and in the layout nodes inside any pattern a filled slot can choose, including through `ref`. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`, in the same places. `compose` fills each slot for every design; `gen.vocabulary.slots` lists them. A design made before the look gained a slot still fits it: `draw` fills the slot from the design's seed. Without a palette, patterns aren't read, so the slots inside them aren't found.
+The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts, and in the layout nodes inside any pattern a filled slot can choose, including through `ref`. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`, in the same places. `compose` fills each slot for every design, but for a slot only layouts with a [fixed design](#fixed-designs) reach; `gen.vocabulary.slots` lists the slots it fills. A design made before the look gained a slot still fits it: `draw` fills the slot from the design's seed. Without a palette, patterns aren't read, so the slots inside them aren't found.
 
 A pattern that can draw a slot again, through `fill`, `ref` or other slots' patterns, is not a choice for that slot, as if `look.slots` left it out. A slot left with no choices is refused when the generator is made, naming it. A design chooses one pattern per slot, however many regions draw it.
 
@@ -255,3 +255,29 @@ A pattern that can draw a slot again, through `fill`, `ref` or other slots' patt
 ```js
 slots: { trim: ['dots', 'zigzag'] }
 ```
+
+## Fixed designs
+
+A layout is drawn with the item's design. A layout that must be the same on every item, such as the back of a deck of cards, can be given a design of its own in the look's `fixed`: the fixed design. It is drawn with that design on every item, in place of the item's.
+
+```js
+layouts: {
+  face: over(fill('primary'), text({ field: 'rank', font: 'serif' })),
+  back: over(solid('paper'), box({ at: [.05, .035], size: [.9, .93] }, over(fill('back'), border({ thickness: 14, slot: 'back' })))),
+},
+fixed: {
+  back: { base: 'plum', accents: ['saffron', 'cream', 'sky'], contrast: 'jade', patterns: { back: 'backfield' }, seed: 1 },
+},
+```
+
+- A fixed design has the [design format](/guide/designs#format) and is checked by [`check`](/guide/concepts#checking-a-design)'s rules when the generator is made. A colour, pattern, window or alternative the look doesn't have is refused, naming the layout and the field: `fixed.back.base: …`. So is a fixed design for a layout the look doesn't have. Removing a colour from the palette that a fixed design names is refused in the same way.
+- It is given in full: `base`, `accents`, `contrast`, `seed`, a pattern for every pattern slot and a shape for every window slot the layout reaches with it, including the slots filled inside the patterns it names, and the layout's alternative if it has [alternatives](#alternatives). A missing one is refused, naming it: `fixed.back.contrast is missing: …`.
+- Inside the layout, colour slots, pattern slots, window slots, the alternative and every random value come from the fixed design and its seed, as they would from an item's design.
+- The layout reads nothing of the item but its size. A `text` node, `param()`, `lookup()`, a cutout's `content` and an `'auto'` part are refused when the generator is made, naming the node: in the layout, in each of its alternatives, in every pattern its fixed design names and every pattern those draw with `ref` or through the slots filled inside them, and in every [built shape](/reference/shapes#built-shapes) those name. Counters and `anchor` are allowed.
+- Its size is resolved as for any layout ([Size](/guide/drawing#size)), so it may come from the item. At equal sizes, every item's drawing is the same SVG, byte for byte, ids included.
+- `draw` and `geometry` draw it for any item, a draft included.
+- Items' designs don't choose a slot only layouts with fixed designs reach: `compose` and `options` give them no choice for it, and `gen.vocabulary.slots` doesn't list it. A slot other layouts also reach is chosen by each item. A stored design that names such a slot still fits; its choice isn't drawn.
+- `gen.reads[layout]` lists no field for it, and `gen.problems` finds none in it.
+- `compose`, `options`, `choose` and `refit` don't read or change a fixed design.
+- Without a palette, a fixed design holds layout choices only: `windows`, `layouts` and `seed`.
+- `changes` lists a layout both looks give a fixed design once, not per item; see [Changing the look](/guide/collections#changing-the-look).

@@ -85,7 +85,7 @@ moquette compose examples/indigo.json first-post second-post
 moquette draw <config> --layout <name> (--items <file | -> --item <id> | --design <file | json | ->) [options]
 ```
 
-Draws one item with its stored design, and prints one SVG or writes it with `-o`. Drawing doesn't compose: an item without a design is an error. `--design` draws a bare design, as an item with no other fields, with placeholders for the fields it lacks ([Missing fields](/guide/drawing#missing-fields)).
+Draws one item with its stored design, and prints one SVG or writes it with `-o`. Drawing doesn't compose: an item without a design is an error, but for a layout with a [fixed design](/guide/layouts#fixed-designs), which is drawn for any item. `--design` draws a bare design, as an item with no other fields, with placeholders for the fields it lacks ([Missing fields](/guide/drawing#missing-fields)).
 
 | option | meaning |
 |---|---|
@@ -118,7 +118,7 @@ moquette render <config> (--items <file | -> | id …) -o <folder> [--layouts a,
 
 Writes `<id>-<layout>.svg` for every item and every layout it has a size for, drawn with its `text`, `content` and `params`. An item has a size for a layout when its `sizes` or the config's `sizes` gives one; the size is taken as `draw` takes it. `--layouts a,b` draws only those layouts, and a layout in it with no size for an item is an error naming the item and the layout.
 
-- A draft is drawn with the design `compose` gives it on this run, in the series' order, and a warning listing the drafts goes to stderr. The design isn't stored.
+- A draft is drawn with the design `compose` gives it on this run, in the series' order, and a warning listing the drafts goes to stderr. The design isn't stored. A layout with a [fixed design](/guide/layouts#fixed-designs) is drawn with it, for drafts too.
 - A drawing that needs a field its item doesn't have is an error: the message lists every such drawing, with the item, the layout and the fields, the exit status is 1, and nothing is written.
 - Fields of the items that no layout reads are listed on stderr as a warning.
 - With `--strict`, a draft or a field no layout reads is an error: the message lists them, the exit status is 1, and nothing is written.
