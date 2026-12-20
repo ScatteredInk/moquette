@@ -433,7 +433,7 @@ export type GeneratorConfig = {
      */
     sizes?: Record<string, [number, number]> | undefined;
     /**
-     * layout name → the fixed design that layout is drawn with on every item, in place of the item's design. It is checked as a design and given in full: base, accents, contrast, a pattern for every pattern slot and a shape for every window slot the layout reaches with it, the layout's alternative if it has alternatives, and the seed; without a palette, only window slots, alternative and seed. The layout reads nothing of the item but its size: text, param, lookup, a cutout's content and 'auto' parts are refused in it, in the patterns its fixed design reaches and in the built shapes those name. Slots only such layouts reach aren't chosen by items' designs
+     * layout name → the fixed design that layout is drawn with on every item, in place of the item's design. It is checked as a design and given in full: base, accents, contrast, a pattern for every pattern slot and a shape for every window slot the layout reaches with it, the layout's alternative if it has alternatives, and the seed; without a palette, only window slots, alternative and seed. The layout reads nothing of the item but its size: text, param, lookup, a cutout's content and 'auto' parts are refused in it, in the patterns its fixed design reaches and in the built shapes those name. Slots only such layouts reach, and such a layout's alternative, aren't chosen by items' designs
      */
     fixed?: Record<string, Design> | undefined;
     /**

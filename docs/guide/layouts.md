@@ -276,7 +276,7 @@ fixed: {
 - The layout reads nothing of the item but its size. A `text` node, `param()`, `lookup()`, a cutout's `content` and an `'auto'` part are refused when the generator is made, naming the node: in the layout, in each of its alternatives, in every pattern its fixed design names and every pattern those draw with `ref` or through the slots filled inside them, and in every [built shape](/reference/shapes#built-shapes) those name. Counters and `anchor` are allowed.
 - Its size is resolved as for any layout ([Size](/guide/drawing#size)), so it may come from the item. At equal sizes, every item's drawing is the same SVG, byte for byte, ids included.
 - `draw` and `geometry` draw it for any item, a draft included.
-- Items' designs don't choose a slot only layouts with fixed designs reach: `compose` and `options` give them no choice for it, and `gen.vocabulary.slots` doesn't list it. A slot other layouts also reach is chosen by each item. A stored design that names such a slot still fits; its choice isn't drawn.
+- Items' designs don't choose a slot only layouts with fixed designs reach, or the alternative of a layout with a fixed design: `compose` and `options` give them no choice for it, and `gen.vocabulary.slots` doesn't list such a slot. A slot other layouts also reach is chosen by each item. A stored design that names such a slot or alternative still fits; its choice isn't drawn.
 - `gen.reads[layout]` lists no field for it, and `gen.problems` finds none in it.
 - `compose`, `options`, `choose` and `refit` don't read or change a fixed design.
 - Without a palette, a fixed design holds layout choices only: `windows`, `layouts` and `seed`.

@@ -128,6 +128,32 @@ test("items' designs don't choose a slot only a layout with a fixed design reach
   assert.deepEqual(gen.compose([withChoice]).collection, [withChoice]);
 });
 
+test("items' designs don't choose the alternative of a layout with a fixed design", () => {
+  const alts = createGenerator(
+    look({
+      layouts: {
+        ...layouts,
+        back: { plain: fill("backfield"), framed: layouts.back },
+      },
+      fixed: { back: { ...back, layouts: { back: "framed" } } },
+    }),
+  );
+  const collection = stored(alts);
+  for (const { design } of collection) assert.equal(design.layouts, undefined);
+  // a stored design that names one still fits, and it isn't drawn
+  const naming = {
+    ...collection[0],
+    design: { ...collection[0].design, layouts: { back: "plain" } },
+  };
+  assert.doesNotThrow(() => alts.check(naming.design));
+  assert.deepEqual(alts.compose([naming]).collection, [naming]);
+  assert.equal(
+    alts.draw(naming, "back").svg,
+    alts.draw({ id: "draft" }, "back").svg,
+  );
+  assert.deepEqual(alts.refit([naming]).collection, [naming]);
+});
+
 test("a fixed layout draws to the same bytes on every item at one size, drafts included, ids too", () => {
   const items = stored();
   const svg = gen.draw(items[0], "back").svg;
