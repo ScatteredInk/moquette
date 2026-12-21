@@ -31,7 +31,7 @@ CONTRIBUTING.md's "Planning" describes how releases are planned from stories. Th
 
 ### Writing a decision
 
-1. What it changes: one line, plus what's already done if part is.
+1. What it changes: one line, plus what earlier work it builds on, if any. No build status: a note comes before building.
 2. The model: two or three plain sentences on what the thing is and why. No API names before they're explained.
 3. Before and after: a short code example with real data, showing the old form and the new.
 4. Rules: numbered, one behaviour each. Mark what follows from an earlier decision, naming it, and what changes something already documented.
