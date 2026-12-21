@@ -72,6 +72,7 @@
     "snapshot": "node test/catalogue-render.js --refresh && node test/draw-render.js --refresh",
     "gallery": "node examples/review.mjs",
     "types": "node scripts/types.mjs",
+    "reference": "node scripts/looks-reference.mjs",
     "docs:api": "typedoc",
     "docs:dev": "node docs/.vitepress/make-logo.mjs && typedoc && vitepress dev docs",
     "docs:build": "node docs/.vitepress/make-logo.mjs && typedoc && vitepress build docs",

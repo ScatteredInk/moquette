@@ -16,7 +16,7 @@ The library runs in Node 20+, Bun, Deno and browsers; the CLI needs Node 20+.
 
 ## Create a generator
 
-`createGenerator` takes a look: a palette; the patterns, motifs and window shapes to use; the layouts; and the size of each layout. Layouts are built from layout nodes. Each `fill(slot)` names a pattern slot, and every design assigns a pattern to each slot.
+`createGenerator` takes a look: a palette; the patterns, motifs and window shapes to use; the layouts; and the size of each layout. Layouts are built from layout nodes. Each `fill(slot)` names a pattern slot, and every design assigns a pattern to each slot. [Looks](/reference/looks) lists everything a look can contain.
 
 <div v-html="data.create"></div>
 

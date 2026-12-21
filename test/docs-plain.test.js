@@ -198,7 +198,7 @@ test("llms.txt lists the look's reference first, then the guide, the libraries, 
       items: [
         { text: "API", link: "/reference/api/", items: [] },
         { text: "Pattern library", link: "/reference/patterns" },
-        { text: "What a look can contain", link: "/reference/look" },
+        { text: "Looks", link: "/reference/looks" },
       ],
     },
     {
@@ -210,7 +210,7 @@ test("llms.txt lists the look's reference first, then the guide, the libraries, 
     "guide/layouts.md",
     "reference/api/index.md",
     "reference/patterns.md",
-    "reference/look.md",
+    "reference/looks.md",
     "examples/records.md",
   ];
   const txt = llmsTxt(sidebar, pages, { url: (p) => `https://x/${p}` });
@@ -218,7 +218,7 @@ test("llms.txt lists the look's reference first, then the guide, the libraries, 
     txt.split("\n").filter((l) => /^(##|-) /.test(l)),
     [
       "## Reference",
-      "- [What a look can contain](https://x/reference/look.md)",
+      "- [Looks](https://x/reference/looks.md)",
       "## Guide",
       "- [Layouts](https://x/guide/layouts.md)",
       "## Libraries",

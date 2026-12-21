@@ -602,7 +602,7 @@ export function llmsTxt(sidebar, pages, { url, released }) {
       .map((i) => ({ text: i.text, page: pageOf(i.link) })),
   }));
   const all = groups.flatMap((g) => g.items);
-  const look = all.filter((i) => i.page === "reference/look.md");
+  const look = all.filter((i) => i.page === "reference/looks.md");
   const api = all.filter((i) => i.page === "reference/api/index.md");
   const sections = [["Reference", look]];
   for (const g of groups) {

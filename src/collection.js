@@ -2,7 +2,7 @@
 // An item is { id, text, content, params, sizes, data, design }; it has a design once composed.
 
 // the keys an item may have, in the order formatCollection writes them: the design last
-const ITEM_KEYS = [
+export const ITEM_KEYS = [
   "id",
   "text",
   "content",

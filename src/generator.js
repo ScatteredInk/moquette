@@ -388,7 +388,7 @@ const isLayout = (x) => isObject(x) && typeof x.type === "string";
 const isNameList = (x) =>
   Array.isArray(x) && x.every((s) => typeof s === "string");
 // the keys a look may have; `sizes` gives draw a size for each layout when the item and the options give none
-const CONFIG_KEYS = [
+export const CONFIG_KEYS = [
   "palette",
   "layouts",
   "patterns",
