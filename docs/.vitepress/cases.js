@@ -46,6 +46,23 @@ export function records(collection = RECORDS) {
     disc: fluid(gen.draw(item, "disc", { id: id("rd") }).svg),
   }));
 }
+/** each record as a picture disc: an item's photo, read from beside the collection, is drawn from its small copy in
+ * docs/public/photos/small/ (as the other examples' photos are), so the page stays light */
+export function pictures(collection = RECORDS) {
+  const config = loadExample("records"),
+    gen = lib.createGenerator(config);
+  const images = (path) =>
+    readFileSync(
+      new URL(
+        `../public/photos/small/${path.slice(path.lastIndexOf("/") + 1)}`,
+        import.meta.url,
+      ),
+    );
+  return gen.compose(collection).collection.map((item) => ({
+    title: item.text.title,
+    picture: fluid(gen.draw(item, "picture", { id: id("rpd"), images }).svg),
+  }));
+}
 /** each book: its cover and its spine */
 export function books() {
   const config = loadExample("books"),

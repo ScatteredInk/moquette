@@ -9,7 +9,10 @@ import { createGenerator, loadFont, version } from "../src/index.js";
 import { versionMismatch } from "../src/version.js";
 
 const examples = (p) => new URL(`../examples/${p}`, import.meta.url);
+// the records look without its picture layout, whose cutout names its image with `content`, which moquette 0.3 can't read
 const records = JSON.parse(readFileSync(examples("records.json"), "utf8"));
+delete records.layouts.picture;
+delete records.sizes.picture;
 for (const [k, f] of Object.entries(records.fonts))
   records.fonts[k] = loadFont(readFileSync(examples(f)));
 const collection = JSON.parse(

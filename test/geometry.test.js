@@ -510,10 +510,17 @@ test("without a palette: the calls that work and those that throw", () => {
         field: "artist",
         problem: "missing",
       },
+      {
+        item: "second-shift",
+        layout: "picture",
+        kind: "text",
+        field: "artist",
+        problem: "missing",
+      },
       { item: "second-shift", kind: "text", field: "extra", problem: "unread" },
     ],
   );
-  assert.deepEqual(Object.keys(sketch.reads), ["sleeve", "disc"]);
+  assert.deepEqual(Object.keys(sketch.reads), ["sleeve", "disc", "picture"]);
   assert.throws(
     () => sketch.check({ seed: 1, layouts: { sleeve: "middle" } }),
     /"middle" is not an alternative/,
@@ -605,6 +612,20 @@ test("with a palette, a design without base holds layout choices", () => {
       field: "artist",
       problem: "missing",
     },
+    {
+      item: "x",
+      layout: "picture",
+      kind: "text",
+      field: "title",
+      problem: "missing",
+    },
+    {
+      item: "x",
+      layout: "picture",
+      kind: "text",
+      field: "artist",
+      problem: "missing",
+    },
   ]);
   // check accepts it, checking only its layout choices, so choose stores it
   assert.deepEqual(full.check(choices), choices);
@@ -625,7 +646,10 @@ test("with a palette, a design without base holds layout choices", () => {
   assert.deepEqual(
     full.changes(
       [item],
-      createGenerator({ ...records, sizes: { sleeve: [1, 1], disc: [1, 1] } }),
+      createGenerator({
+        ...records,
+        sizes: { sleeve: [1, 1], disc: [1, 1], picture: [1, 1] },
+      }),
     ),
     [],
   );

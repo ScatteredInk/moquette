@@ -1,7 +1,7 @@
 // Renders in real browsers and compares the hashes with the snapshots the tests pin: every built-in pattern
 // (test/catalogue.snapshot.json), and the example configs' layouts with their designs and text (test/draw.snapshot.json).
 // It also runs changesSince on the records example against moquette 0.3.0, bundled from its alias moquette-0.3, which
-// lists nothing.
+// lists nothing. The look is compared without its picture layout, whose cutout `content` moquette 0.3 can't read.
 // The font files are read here and passed to the page as base64, so text is set from the same bytes as in the tests.
 // Run in CI: node scripts/browser-snapshot.mjs (needs playwright and its browsers installed).
 import { readFileSync } from "node:fs";
@@ -33,7 +33,9 @@ window.renderPatterns = () => Object.fromEntries(names.map((name) => [name,
   SIZES.map(([w, h]) => paint(fit(patternNamed(name), w, h), region(0, 0, w, h), { colours, seed: name, id: 'r', patterns: PATTERNS, shapes: PATTERN_SHAPES }))]));
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 window.changesSince = (config, collection, fonts) => {
-  const look = { ...config, fonts: Object.fromEntries(Object.entries(config.fonts).map(([k, f]) => [k, loadFont(bytes(fonts[f]))])) };
+  const { picture, ...layouts } = config.layouts;
+  const { picture: size, ...sizes } = config.sizes;
+  const look = { ...config, layouts, sizes, fonts: Object.fromEntries(Object.entries(config.fonts).map(([k, f]) => [k, loadFont(bytes(fonts[f]))])) };
   return createGenerator(look).changesSince(collection, previousVersion(look));
 };
 window.renderDrawings = (configs, fonts) => drawings({ createGenerator, loadFont }, configs, Object.fromEntries(Object.entries(fonts).map(([k, v]) => [k, bytes(v)])));

@@ -10,6 +10,7 @@ import {
 } from "../.vitepress/render.js";
 import {
   records,
+  pictures,
   books,
   posts,
   mark,
@@ -61,6 +62,10 @@ async function recordsParts() {
   right.parts[1][1].parts[1][1].children[1].child = CUT;
   const disc = structuredClone(raw.layouts.disc);
   disc.children = disc.children
+    .map((c) => (c.type === "box" ? CUT : c))
+    .filter((c, i, a) => c !== CUT || a[i - 1] !== CUT);
+  const picture = structuredClone(raw.layouts.picture);
+  picture.children = picture.children
     .map((c) => (c.type === "box" ? CUT : c))
     .filter((c, i, a) => c !== CUT || a[i - 1] !== CUT);
   const titleNode =
@@ -117,6 +122,7 @@ async function recordsParts() {
   return {
     sleeve: await json({ sleeve: { right, left: CUT } }),
     disc: await json({ disc }),
+    picture: await json({ picture }),
     text: await json({ fonts: raw.fonts, "…": CUT, text: titleNode }),
     draw: await highlight(
       "const item = {\n  id: 'for-auntie-lorna',\n  text: { title: 'For Auntie Lorna', artist: 'Winston Abara Quintet' },\n  design,\n};\ngen.draw(item, 'sleeve'); // at the look's sizes.sleeve, 600 × 600",
@@ -140,18 +146,22 @@ async function recordsParts() {
 }
 
 const CODE = {
-  records: `import { readFile } from 'node:fs/promises';
+  records: `import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createGenerator, loadFont, parseCollection } from 'moquette';
 
 const look = JSON.parse(await readFile('examples/records.json', 'utf8'));
 look.fonts.anton = loadFont(await readFile('examples/fonts/Anton-Regular.ttf'));
 const gen = createGenerator(look);
 
-// each item: { id, text: { title, artist }, design }
+// each item: { id, text: { title, artist }, content, design }
 const collection = parseCollection(await readFile('examples/records.collection.json', 'utf8'));
+// an item's photo is a path beside the collection: { photo: 'photos/botany-bay-1965.jpg' }
+const images = (path) => readFileSync(\`examples/\${path}\`);
 for (const item of gen.compose(collection).collection) {
   const sleeve = gen.draw(item, 'sleeve').svg; // at the look's sizes
   const disc = gen.draw(item, 'disc').svg;
+  const picture = gen.draw(item, 'picture', { images }).svg;
 }`,
   books: `import { readFile } from 'node:fs/promises';
 import { createGenerator, loadFont, parseCollection } from 'moquette';
@@ -434,6 +444,7 @@ export default {
     return {
       ...artify({
         records: records(),
+        pictures: pictures(),
         books: books(),
         posts: posts(),
         season: concerts(),
