@@ -74,6 +74,7 @@ export default defineConfig({
           },
           { text: "Pattern library", link: "/reference/patterns" },
           { text: "Shape library", link: "/reference/shapes" },
+          { text: "Looks", link: "/reference/looks" },
         ],
       },
       {

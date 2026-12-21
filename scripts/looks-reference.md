@@ -1,0 +1,16 @@
+# Looks
+
+A look is what every item in a series shares: the object given to `createGenerator`, and the config file the [CLI](../guide/cli.html) reads. Nodes are given in their JSON form; the constructor functions, linked from each node, return the same objects. A type that ends "or a value" also takes a value node. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`, `'center'` for `'centre'` and `'miter'` for `'mitre'`.
+
+<!-- generated -->
+
+## Limitations
+
+- Gradients.
+- Transparency or opacity, including alpha in colours.
+- Blend modes, shadows or blur.
+- Bézier or elliptical curves: shapes use straight lines and circular arcs.
+- Dashed shape outlines, strokes of varying width, or joins other than mitred.
+- Text at angles other than 0, 90 and 270, along a path, outlined, or in right-to-left or complex scripts.
+- System or web fonts, or bold and italic other than by another font file.
+- Animation, or output other than SVG and PNG.

@@ -56,7 +56,7 @@ export const PATTERN_OPTIONS = {
   subdivide: ["ratio", "depth", "min", "stop", "rule", "ruleColour", "child"],
   ref: ["name", "depth", "else"],
 };
-const PATTERN_REQUIRED = {
+export const PATTERN_REQUIRED = {
   shape: ["kind"],
   line: ["points"],
   layers: ["children"],
@@ -110,7 +110,7 @@ export const LAYOUT_OPTIONS = {
   ],
   box: ["at", "size", "child"],
 };
-const LAYOUT_REQUIRED = {
+export const LAYOUT_REQUIRED = {
   split: ["axis", "parts"],
   fill: ["slot"],
   over: ["children"],
@@ -120,7 +120,7 @@ const LAYOUT_REQUIRED = {
   box: ["child"],
 };
 // fixed choices, checked when the option is a plain value (a value node is checked when it resolves)
-const CHOICES = {
+export const CHOICES = {
   "split.axis": ["x", "y"],
   "edge.side": ["left", "right", "top", "bottom"],
   "border.join": ["mitre", "butt", "corner"],
@@ -137,7 +137,7 @@ const CHOICES = {
 };
 
 // options read as they are, never resolved: a value node there is refused
-const PLAIN = {
+export const PLAIN = {
   shape: ["stretch", "at"],
   line: ["cap", "at"],
   repeat: ["bleed", "group", "of", "overlap", "clip"],
@@ -207,7 +207,7 @@ export const VALUE_OPTIONS = {
   param: ["name", "otherwise"],
   lookup: ["name", "values", "otherwise"],
 };
-const VALUE_REQUIRED = {
+export const VALUE_REQUIRED = {
   cycle: ["by", "values"],
   pick: ["values"],
   range: ["min", "max"],
@@ -224,8 +224,8 @@ const VALUE_REQUIRED = {
 // and the palette's own colors → colours. Values, only for the options that take them: text's align center → centre,
 // border's join miter → mitre. Names (of layouts, patterns, slots, colours, fonts, shapes, alternatives, anchors and fields)
 // are never changed.
-const KEY_ALIASES = { color: "colour", ruleColor: "ruleColour" };
-const VALUE_ALIASES = {
+export const KEY_ALIASES = { color: "colour", ruleColor: "ruleColour" };
+export const VALUE_ALIASES = {
   "text.align": { center: "centre" },
   "border.join": { miter: "mitre" },
 };

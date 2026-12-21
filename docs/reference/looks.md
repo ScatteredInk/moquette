@@ -1,0 +1,465 @@
+# Looks
+
+A look is what every item in a series shares: the object given to `createGenerator`, and the config file the [CLI](../guide/cli.html) reads. Nodes are given in their JSON form; the constructor functions, linked from each node, return the same objects. A type that ends "or a value" also takes a value node. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`, `'center'` for `'centre'` and `'miter'` for `'mitre'`.
+
+## The look
+
+A look: the argument to `createGenerator`.
+
+| key | type | default | what it does |
+|---|---|---|---|
+| `palette` | [palette](#palette) |  | the colours designs are drawn in; without one, a look is laid out but not drawn. Explained in [Palette](../guide/colour.html#palette) and [A look without a palette](../guide/concepts.html#a-look-without-a-palette). |
+| `layouts` | object | required | the layouts: each key a layout's name, each value a layout node, or an object of alternatives, such as `{ "left": …, "right": … }`, one of which each design records. Explained in [Layouts](../guide/layouts.html). |
+| `patterns` | list of string or object |  | the patterns designs may use: a list of built-in names, such as `["dots", "zigzag"]`, or an object, each key a pattern's name, each value `true` (the built-in pattern), a pattern node or `{ pattern, choice }` (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use accent slots beyond `accents`). Explained in [Adding your own](../guide/patterns.html#adding-your-own). |
+| `motifs` | list of string |  | shapes that fill open patterns' motif. Explained in [Patterns](../guide/concepts.html#patterns). |
+| `windows` | list of string |  | shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens). Explained in [Using a shape](shapes.html#using-a-shape). |
+| `fonts` | object |  | the fonts `text` nodes set text in: each key a font's name, each value a font from loadFont. Explained in [Text](../guide/layouts.html#text). |
+| `slots` | object |  | the patterns a slot may choose from: each key a pattern slot, each value a list of patterns, such as `{ "trim": ["dots", "zigzag"] }`. Explained in [Slots](../guide/layouts.html#slots). |
+| `userShapes` | [object](#usershapes) |  | the look's own shapes. Explained in [Your own shapes](shapes.html#your-own-shapes). |
+| `accents` | number | `3` | accent colours per design, 0 to 26. Explained in [Colour slots](../guide/colour.html#colour-slots). |
+| `rules` | [rules](#rules) |  | colour rules. Explained in [Rules](../guide/colour.html#rules). |
+| `spread` | `true` or `false` | `true` | spreads choices evenly over the series. Explained in [Spread](../guide/designs.html#spread). |
+| `sizes` | object |  | the size each layout is drawn at, unless the item or the call gives one: each key a layout's name, each value its `[width, height]`. Explained in [Size](../guide/drawing.html#size). |
+| `fixed` | object |  | the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives. Explained in [Fixed designs](../guide/layouts.html#fixed-designs). |
+| `moquette` | string |  | the major.minor version of moquette the look's designs were approved under, such as "0.4". Explained in [The look's version](../guide/designs.html#the-look-s-version). |
+
+### `palette`
+
+The colours designs are drawn in.
+
+| key | type | default | what it does |
+|---|---|---|---|
+| `colours` | object | required | the colours: each key a colour's name, each value its hex, such as `{ "cream": "#f4f1ea" }` |
+| `loud` | list of string |  | the colours that are loud, by name |
+| `ink` | string | `'#000000'` | hex colour for rules and outlines |
+| `fixed` | object |  | colours of the look itself, never chosen as a design's base or accents: each key a name, each value its hex |
+
+### `rules`
+
+Rules for assigning palette colours to a design's colour slots.
+
+| key | type | default | what it does |
+|---|---|---|---|
+| `rhythm` | list of number | `[0, 1, 0, 0, 1, 0, 1, 0]` | 1 = a loud base, 0 = a quiet one, cycled through the series in order |
+| `maxLoudAccents` | number | `2` | loud accents allowed on a quiet base |
+| `minContrast` | number | `1.5` | WCAG contrast an accent should have against the base |
+| `neighboursShare` | `true` or `false` | `false` | may a design reuse its predecessor's colours as accents? |
+
+### `userShapes`
+
+A look's own shapes, an object: each key a shape's name, used wherever a shape is named (a `shape` node's `kind`, a cutout's `shape`, `motifs`, `windows`), each value the shape, such as `{ "kite": [['M', 0, -.5], ['L', .35, 0], ['L', 0, .5], ['L', -.35, 0], ['Z']] }`. A shape is either path commands or built from other shapes. Explained in [Your own shapes](shapes.html#your-own-shapes).
+
+#### Path commands
+
+A shape as path commands in a box from -.5 to .5 on each axis, x to the right and y down; the first command is `M`.
+
+| command | draws |
+|---|---|
+| `['M', x, y]` | starts an outline at (x, y) |
+| `['L', x, y]` | a straight line to (x, y) |
+| `['A', r, large, sweep, x, y]` | a circular arc of radius r to (x, y): `large` 1 takes the longer of the two arcs, 0 the shorter; `sweep` 1 runs clockwise, 0 anticlockwise |
+| `['Z']` | closes the outline |
+
+#### Built from other shapes
+
+A shape built from other shapes, `{ parts: [ … ] }`: each part is placed in the box, and joined to the shape so far or cut from it, in order. Explained in [Built shapes](shapes.html#built-shapes).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `shape` | string, or a value | required | a shape's name |
+| `at` | point `[x, y]`, or a value | `[.5, .5]` | the part's centre, as fractions of the box from its top-left corner |
+| `size` | number or `[w, h]`, or a value | `1` | a fraction of the box, or [w, h] |
+| `rotate` | number, or a value | `0` | degrees about the part's centre |
+| `mirror` | `'x'`, `'y'` or `false`, or a value | `false` | flips the part across its centre |
+| `cut` | `true` or `false`, or a value | `false` | true cuts the part from the area; false joins it |
+| `when` | `true` or `false`, or a value |  | false leaves the part out |
+| `key` | string |  | names the part for its random values |
+
+## Colour slots
+
+A colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null to draw nothing. Explained in [Colour slots](../guide/colour.html#colour-slots).
+
+## Pattern nodes
+
+A pattern node is an object whose `type` names its kind, such as `{ "type": "shape", … }`. Explained in [Patterns](../guide/patterns.html). Every pattern node also takes:
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `when` | `true` or `false`, or a value |  | false leaves the node out |
+| `key` | string |  | names the node for its random values |
+
+### `ground`
+
+A pattern node that fills the cell with a colour slot. In code: [`ground()`](api/functions/ground.html). Explained in [Paint nodes](../guide/patterns.html#paint-nodes).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `colour` | colour slot, or a value |  | the colour slot |
+
+### `shape`
+
+A pattern node that draws one shape, filled, outlined, or filled by its child. In code: [`shape()`](api/functions/shape.html). Explained in [Paint nodes](../guide/patterns.html#paint-nodes) and [Regions](../guide/patterns.html#regions).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `kind` | string, or a value | required | the shape's name |
+| `colour` | colour slot, or a value |  | the fill's colour slot |
+| `at` | point `[x, y]` |  | the shape's centre, as fractions of the cell (default: the cell's centre) |
+| `size` | number, or a value | `1` | a fraction of the cell's shorter side |
+| `stretch` | `true` or `false` | `false` | scales the shape to the cell's width and height, not its shorter side |
+| `rotate` | number, or a value | `0` | degrees |
+| `mirror` | `'x'` or `'y'`, or a value |  | flip across the x or y axis |
+| `stroke` | colour slot, or a value |  | the outline's colour slot (default: the shape's `colour`) |
+| `strokeWidth` | number, or a value |  | draws the shape as an outline of this width, a fraction of the cell's shorter side |
+| `child` | pattern node, layout node or lookup |  | fills the shape in place of `colour` |
+
+### `line`
+
+A pattern node that draws a band of fixed width along an open path. In code: [`line()`](api/functions/line.html). Explained in [Paint nodes](../guide/patterns.html#paint-nodes).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `points` | list of `[number, number]` | required | at least two points, relative to the cell's centre |
+| `colour` | colour slot, or a value |  | the colour slot |
+| `width` | number, or a value | `.06` | a fraction of the cell's shorter side |
+| `cap` | `'butt'`, `'round'` or `'square'` | `'butt'` | the ends' shape |
+| `dash` | list of number, `0`, `false` or `null`, or a value | `false` | the dashes, `[on, off, …]` |
+| `dashOffset` | number, or a value | `0` | shifts the dashes along the line |
+| `at` | point `[x, y]` |  | where the points' origin is, as fractions of the cell (default: the cell's centre) |
+| `size` | number, or a value | `1` | scales the points |
+| `rotate` | number, or a value | `0` | degrees |
+| `mirror` | `'x'` or `'y'`, or a value |  | flip across the x or y axis |
+
+### `layers`
+
+A pattern node that draws its children in order, later ones on top. In code: [`layers()`](api/functions/layers.html). Explained in [Paint nodes](../guide/patterns.html#paint-nodes) and [Regions](../guide/patterns.html#regions).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `children` | list of pattern node, layout node or lookup | required | the nodes, each drawn in the whole cell |
+
+### `repeat`
+
+A pattern node that repeats its child in the cells of a lattice. In code: [`repeat()`](api/functions/repeat.html) or [`row()`](api/functions/row.html). Explained in [Repetition](../guide/patterns.html#repetition-lattice-×-symmetry) and [Regions](../guide/patterns.html#regions).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `lattice` | `'row'`, `'square'`, `'rect'`, `'brick'`, `'hex'` or `'tri'`, or a value | `'square'` | the cells' arrangement |
+| `across` | number, or a value | `2` | cells across the shorter side |
+| `cell` | number, or a value |  | a cell's width in page pixels, in place of `across` |
+| `aspect` | number, or a value | `1` | a rect cell's height as a multiple of its width |
+| `offset` | number, or a value | `0` | each row's shift, as a fraction of a cell |
+| `bleed` | number | `0` | rows drawn beyond the region above and below |
+| `symmetry` | string, or a value | `'none'` | the copies of the child in each cell: `'none'`, `'cN'` or `'dN'` |
+| `group` | `'p4m'`, `'p4'`, `'p6m'`, `'p6'`, `'p3m1'` or `'p3'` |  | a wallpaper group, in place of `lattice` and `symmetry` |
+| `clip` | `true` or `false` | `false` | clips each cell's drawing to the cell |
+| `size` | number, or a value | `1` | a row cell's length, a fraction of the shorter side |
+| `of` | `'along'` |  | measures a row cell's `size` along the longer side |
+| `overlap` | `true` or `false` | `false` | overlaps row cells, so no seam shows |
+| `child` | pattern node, layout node or lookup | required | drawn in each cell |
+
+### `concentric`
+
+A pattern node that draws nested copies of its child, largest first. In code: [`concentric()`](api/functions/concentric.html). Explained in [Other repetition and frames](../guide/patterns.html#other-repetition-and-frames) and [Regions](../guide/patterns.html#regions).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `at` | point `[x, y]` |  | the copies' centre, as fractions of the cell (default: the cell's centre) |
+| `from` | `Value<number> \| 'cover'` | required | the largest copy's radius, a fraction of the cell's shorter side, or `'cover'` to reach the farthest corner |
+| `step` | number, or a value |  | each copy's radius is the last's less this, a fraction of the shorter side |
+| `ratio` | number, or a value |  | each copy's radius is the last's times this, in place of `step` |
+| `count` | number, or a value | `200` | the most copies |
+| `child` | pattern node, layout node or lookup | required | drawn in each copy |
+
+### `rays`
+
+A pattern node that draws wedges from a point, each filled with a colour or holding its child. In code: [`rays()`](api/functions/rays.html). Explained in [Other repetition and frames](../guide/patterns.html#other-repetition-and-frames) and [Regions](../guide/patterns.html#regions).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `at` | point `[x, y]` | `[.5, .5]` | the point, as fractions of the cell |
+| `count` | number, or a value | required | the number of wedges |
+| `from` | number, or a value | `0` | the first wedge's starting angle, in degrees |
+| `colour` | colour slot, or a value |  | each wedge's colour slot |
+| `child` | pattern node, layout node or lookup |  | fills each wedge in place of `colour` |
+
+### `turn`
+
+A pattern node that rotates the frame, growing it to cover the cell. In code: [`turn()`](api/functions/turn.html). Explained in [Other repetition and frames](../guide/patterns.html#other-repetition-and-frames) and [Regions](../guide/patterns.html#regions).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `angle` | number, or a value | required | degrees |
+| `child` | pattern node, layout node or lookup | required | drawn in the turned frame |
+
+### `skew`
+
+A pattern node that shears the frame along the longer side, growing it to cover the cell. In code: [`skew()`](api/functions/skew.html). Explained in [Other repetition and frames](../guide/patterns.html#other-repetition-and-frames) and [Regions](../guide/patterns.html#regions).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `angle` | number, or a value | required | degrees |
+| `child` | pattern node, layout node or lookup | required | drawn in the sheared frame |
+
+### `subdivide`
+
+A pattern node that splits the cell in two, recursively, and draws its child in each block. In code: [`subdivide()`](api/functions/subdivide.html). Explained in [Recursion](../guide/patterns.html#recursion) and [Regions](../guide/patterns.html#regions).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `ratio` | number, or a value | `.5` | where a block is split, as a fraction of its longer side |
+| `depth` | number | required | the most levels of splitting |
+| `min` | number | `1` | the levels split before `stop` is read |
+| `stop` | `true` or `false`, or a value | `false` | true stops splitting a block, from level `min` |
+| `rule` | number | `0` | the width of a line on each cut, a fraction of the cell's shorter side |
+| `ruleColour` | colour slot | `'ink'` | the lines' colour slot |
+| `child` | pattern node, layout node or lookup | required | drawn in each block |
+
+### `ref`
+
+A pattern node that draws another pattern of the look by name, or the same one recursively. In code: [`ref()`](api/functions/ref.html). Explained in [Recursion](../guide/patterns.html#recursion).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `name` | string, or a value | required | a pattern's name, or a value that gives one |
+| `depth` | number | required | how many times it may draw the same pattern inside itself |
+| `else` | pattern node |  | drawn in its place where it stops |
+
+## Layout nodes
+
+A layout node is an object whose `type` names its kind, such as `{ "type": "split", … }`. Explained in [Nodes](../guide/layouts.html#nodes). Every layout node also takes:
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `anchor` | string |  | reports the node's box from draw under this name |
+| `when` | `true` or `false`, or a value |  | false leaves the node out |
+
+### `split`
+
+A layout node that cuts the region along x or y into parts. In code: [`split()`](api/functions/split.html). Explained in [A region sized by its text](../guide/layouts.html#a-region-sized-by-its-text).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `axis` | `'x'` or `'y'` | required | the direction the parts run in |
+| `parts` | list of `[size, child]` or `[size, child, { min }]` | required | the parts, in order, each child a layout node or lookup |
+| `rule` | `number \| boolean`, or a value | `0` | the width in px of a line on each cut |
+| `ruleColour` | colour slot | `'ink'` | the lines' colour slot |
+
+### `fill`
+
+A layout node that fills the region with the design's pattern for a pattern slot. In code: [`fill()`](api/functions/fill.html). Explained in [Strips](../guide/patterns.html#strips).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `slot` | string | required | the pattern slot |
+| `strip` | `true` or `false` | `true` | applies the strip rules in a long thin region |
+
+### `solid`
+
+A layout node that fills the region with a colour slot. In code: [`solid()`](api/functions/solid.html). Explained in [Nodes](../guide/layouts.html#nodes).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `colour` | colour slot, or a value |  | the colour slot |
+
+### `over`
+
+A layout node that draws its children over the same region, in order. In code: [`over()`](api/functions/over.html). Explained in [Nodes](../guide/layouts.html#nodes).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `children` | list of layout node or lookup | required | drawn in order over the region |
+
+### `edge`
+
+A layout node that draws a stripe along one side of the region. In code: [`edge()`](api/functions/edge.html). Explained in [Nodes](../guide/layouts.html#nodes).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `side` | `'left'`, `'right'`, `'top'` or `'bottom'`, or a value | `'left'` | the side |
+| `thickness` | number, or a value | `.1` | a fraction of the region's width, or of its height for top and bottom |
+| `colour` | colour slot, or a value | `'contrast'` | the colour slot |
+
+### `cutout`
+
+A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions/cutout.html). Explained in [Cutout content](../guide/layouts.html#cutout-content).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `shape` | string |  | the outline's shape, by name |
+| `windowSlot` | string | `'window'` | the window slot whose shape the design gives, when there is no `shape` |
+| `content` | string |  | the name of the item's image it shows; only a cutout shows images |
+| `at` | point `[x, y]` | `[.5, .5]` | the outline's centre, as fractions of the region |
+| `size` | number, or a value | `.6` | the outline's diameter, a fraction of the region's shorter side |
+| `stroke` | colour slot, or a value |  | the edge's colour slot |
+| `strokeWidth` | number, or a value | `0` | the edge's width, in px |
+| `colour` | colour slot, or a value | `'base'` | fills the outline when there is no image and no child |
+| `duotone` | `[ColourSlot \| ColourSlot[], ColourSlot \| ColourSlot[]]` |  | `[dark, light]`: recolours the image between two colour slots |
+| `child` | layout node or lookup |  | shown in the outline when there is no image |
+
+### `panels`
+
+A layout node that draws a run of panels along the longer side, filled with pattern slots in turn. In code: [`panels()`](api/functions/panels.html). Explained in [Nodes](../guide/layouts.html#nodes).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `slots` | list of string | required | the pattern slots, in turn |
+| `count` | object | `{ 0: 3 }` | the number of panels by length: each key a length in px, each value the number of panels from that length, such as `{ "0": 2, "600": 3 }` |
+| `jitter` | number, or a value | `0` | how far each cut may move, a fraction of the length |
+| `rule` | `number \| boolean`, or a value | `0` | the width in px of a line between panels |
+| `ruleColour` | colour slot | `'ink'` | the lines' colour slot |
+
+### `border`
+
+A layout node that draws strips round all four sides of the region, filled with a pattern slot. In code: [`border()`](api/functions/border.html). Explained in [Borders](../guide/layouts.html#borders).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `thickness` | number, or a value | `14` | in px |
+| `slot` | string | required | the pattern slot |
+| `join` | `'mitre'`, `'miter'`, `'butt'` or `'corner'`, or a value |  | how the strips meet (default: `'corner'` when the node has a `corner`, else `'mitre'`) |
+| `corner` | colour slot, `'pattern'` or pattern node | `'ink'` | the corner squares, with `join: 'corner'` |
+
+### `anchor`
+
+A layout node: an empty region that only reports its box, under its `anchor`. In code: [`anchor()`](api/functions/anchor.html). Explained in [Anchors](../guide/layouts.html#anchors).
+
+### `text`
+
+A layout node that sets a field of the item's `text`. In code: [`text()`](api/functions/text.html). Explained in [Text](../guide/layouts.html#text).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `field` | string | required | the key in the item's `text`, which holds at most 2000 characters |
+| `optional` | `true` or `false` | `false` | a missing or empty field draws nothing |
+| `font` | string, or a value |  | a name in the look's `fonts` (default: the first) |
+| `size` | number, or a value | `.5` | the cap height, a fraction of the region's height less padding |
+| `colour` | colour slot, or a value | `'ink'` | the colour slot |
+| `on` | colour slot, or a value |  | the colour slot the text sits on |
+| `light` | colour slot, or a value | `'base'` | the alternative to `colour` on `on` |
+| `align` | `'left'`, `'centre'`, `'center'` or `'right'`, or a value | `'left'` | how the lines are aligned across the region |
+| `valign` | `'top'`, `'middle'` or `'bottom'`, or a value | `'top'` | where the lines sit up and down the region |
+| `case` | `'none'` or `'upper'`, or a value | `'none'` | `'upper'` sets capitals |
+| `tracking` | number, or a value | `0` | extra space between letters, a fraction of the font size |
+| `leading` | number, or a value | `1.15` | line spacing, a multiple of the font size |
+| `lines` | number, or a value | `3` | the most lines; text wraps at spaces, and newlines count as spaces |
+| `fit` | `'shrink'` or `'none'`, or a value | `'shrink'` | what happens to text that doesn't fit |
+| `pad` | number, or a value | `0` | inset, a fraction of the region's shorter side, below .5 |
+| `rotate` | `0`, `90` or `270`, or a value | `0` | turns the text to run along a tall region |
+
+### `box`
+
+A layout node that places its child at a position and size within the region. In code: [`box()`](api/functions/box.html). Explained in [Nodes](../guide/layouts.html#nodes).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `at` | point `[x, y]` | `[0, 0]` | the child's top-left corner, as fractions of the region |
+| `size` | point `[x, y]` | `[1, 1]` | the child's width and height, as fractions of the region |
+| `child` | layout node or lookup | required | drawn in the box at `at` and `size` |
+
+## Values
+
+A value: a constant, or a value node. A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`. Explained in [Values](../guide/patterns.html#values).
+
+### `cycle`
+
+A value node that gives its values in turn by a count. In code: [`cycle()`](api/functions/cycle.html) or [`cycleBy()`](api/functions/cycleBy.html). Explained in [Values](../guide/patterns.html#values).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `by` | `'column'`, `'row'`, `'checker'`, `'copy'`, `'depth'` or `'orientation'` | required | the counter the values turn by |
+| `values` | list of any value | required | the values, in turn |
+
+### `pick`
+
+A value node that gives a seeded random choice per cell. In code: [`pick()`](api/functions/pick.html). Explained in [Values](../guide/patterns.html#values).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `values` | list of any value | required | the values chosen from |
+
+### `range`
+
+A value node that gives a seeded random number per cell. In code: [`range()`](api/functions/range.html). Explained in [Values](../guide/patterns.html#values).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `min` | number | required | the lower bound, included |
+| `max` | number | required | the upper bound, not included |
+
+### `chance`
+
+A value node that gives true with a probability, per cell. In code: [`chance()`](api/functions/chance.html). Explained in [Values](../guide/patterns.html#values).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `probability` | number | required | from 0 to 1 |
+
+### `step`
+
+A value node that gives `from + increment ×` a count. In code: [`step()`](api/functions/step.html). Explained in [Values](../guide/patterns.html#values).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `from` | number or value node | required | the first value |
+| `increment` | number | required | added for each count |
+| `by` | `'column'`, `'row'`, `'checker'`, `'copy'`, `'depth'` or `'orientation'` | required | the counter `increment` is multiplied by |
+
+### `once`
+
+A value node decided once for the whole pattern, not per cell. In code: [`once()`](api/functions/once.html). Explained in [Values](../guide/patterns.html#values).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `of` | any value | required | the value decided |
+| `key` | string |  | nodes with the same key share the decision |
+
+### `shared`
+
+A value node decided once per lattice cell and key. In code: [`shared()`](api/functions/shared.html). Explained in [Values](../guide/patterns.html#values).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `of` | any value | required | the value decided |
+| `key` | string | required | nodes in the same cell with the same key get the same value |
+
+### `param`
+
+A value node that gives one of the item's params. In code: [`param()`](api/functions/param.html). Explained in [Values](../guide/patterns.html#values).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `name` | string | required | the param's name in the item's `params` |
+| `otherwise` | any value |  | the value when the item doesn't give the param |
+
+### `lookup`
+
+A value node that gives the entry of a table chosen by one of the item's params. In code: [`lookup()`](api/functions/lookup.html). Explained in [Choosing by an item's params](../guide/layouts.html#choosing-by-an-item-s-params).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `name` | string | required | the param's name in the item's `params` |
+| `values` | object | required | the entries: each key a value of the param, as text, each value its entry |
+| `otherwise` | any value |  | the entry when the param is missing or matches no key |
+
+## Shapes
+
+Explained in [Shape library](shapes.html).
+
+- Built-in: `square`, `circle`, `triangle`, `half`, `quarter`, `semi`, `diamond`, `chevron`, `bar`, `band`, `arc`, `hexagon`, `arch`
+- Parametric: `star(n,k)` and `polygon(n)`, by name. Explained in [Parametric shapes](shapes.html#parametric-shapes).
+
+## Built-in patterns
+
+`bands`, `disc`, `target`, `zigzag`, `checker`, `sunrise`, `stripes`, `quarters`, `dots`, `split`, `burst`, `truchet`, `herringbone`, `scales`, `progression`, `tiles`, `scatter`, `brick`, `steps`, `mirrored`, `nested`, `ring`, `star-and-cross`, `hankin-8`, `hankin-6`, `rosette-12`, `seigaiha`, `asanoha`, `shippo`, `mondrian`, `carpet`. Explained in [Pattern library](patterns.html).
+
+## Limitations
+
+- Gradients.
+- Transparency or opacity, including alpha in colours.
+- Blend modes, shadows or blur.
+- Bézier or elliptical curves: shapes use straight lines and circular arcs.
+- Dashed shape outlines, strokes of varying width, or joins other than mitred.
+- Text at angles other than 0, 90 and 270, along a path, outlined, or in right-to-left or complex scripts.
+- System or web fonts, or bold and italic other than by another font file.
+- Animation, or output other than SVG and PNG.

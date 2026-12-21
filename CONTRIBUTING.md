@@ -29,6 +29,7 @@ npm run lint                   # Biome's lint rules
 npm run format                 # format the code with Biome
 npm run snapshot               # re-pin the drawing snapshots after an intended change
 npm run types                  # regenerate types/ from the JSDoc
+npm run reference              # regenerate docs/reference/looks.md from the JSDoc
 npm run docs:dev               # the documentation site, locally
 node examples/make-configs.mjs # rebuild the example configs in examples/
 node scripts/readme-images.mjs # redraw the README's pictures

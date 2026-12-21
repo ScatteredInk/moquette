@@ -18,21 +18,9 @@ import { data } from './concepts.data.js'
 
 ## Generator
 
-A generator is created by `createGenerator(look)`. The look is an object with these fields, and can be stored as JSON:
+A generator is created by `createGenerator(look)`. The look is an object, and can be stored as JSON. [Looks](/reference/looks) lists every key it can have and everything those keys can hold.
 
-| field | content |
-|---|---|
-| `palette` | the colours available; optional, see [A look without a palette](#a-look-without-a-palette) |
-| `motifs` | shapes that fill the motif of open patterns |
-| `windows` | shapes a cutout may take (default: `motifs`, without `bar`, `arc`, `band` and `lens`) |
-| `patterns` | the patterns designs may use: built-in names, or `{ name: true \| pattern \| { pattern, choice: false } }` to add patterns of your own (default: every built-in pattern the generator can draw, leaving out open patterns when there are no `motifs`, and patterns that need more accent slots than `accents`) |
-| `layouts` | named layouts |
-| `fonts` | fonts for text, by name, each loaded with `loadFont` |
-| `sizes` | layout → `[width, height]`, the size `draw` uses unless the item or the draw call gives one |
-| `fixed` | layout → a design, the [fixed design](/guide/layouts#fixed-designs) that layout is drawn with on every item |
-| `moquette` | the major.minor version of moquette the look's designs were approved under, such as `"0.4"`; see [Changes between versions](/guide/designs#changes-between-versions) |
-
-Two generators with the same palette but different selections produce different looks. Every field but `layouts` is optional. Optional fields: `slots`, `userShapes`, `accents`, `rules` and `spread`; any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)). The [CLI](/guide/cli) reads the look from a config file.
+Two generators with the same palette but different selections produce different looks. Every field but `layouts` is optional, and any other key is refused. The [CLI](/guide/cli) reads the look from a config file.
 
 `createGenerator` refuses a look whose `moquette` names another minor version (from 1.0, another major version), older or newer; `createGenerator(look, { upgrading: true })` makes the generator anyway. See [The look's version](/guide/designs#the-look-s-version).
 

@@ -37,7 +37,15 @@ userShapes: { kite: [['M', 0, -.5], ['L', .35, 0], ['L', 0, .5], ['L', -.35, 0],
 
 <figure class="kite" v-html="data.kite"></figure>
 
-- The commands are `['M', x, y]`, `['L', x, y]`, `['A', r, large, sweep, x, y]` and `['Z']`, and the first must be `M`.
+Path commands are in a box from -.5 to .5 on each axis, x to the right and y down; the first command is `M`.
+
+| command | draws |
+|---|---|
+| `['M', x, y]` | starts an outline at (x, y) |
+| `['L', x, y]` | a straight line to (x, y) |
+| `['A', r, large, sweep, x, y]` | a circular arc of radius r to (x, y): `large` 1 takes the longer of the two arcs, 0 the shorter; `sweep` 1 runs clockwise, 0 anticlockwise |
+| `['Z']` | closes the outline |
+
 - A shape is filled by the nonzero rule: where outlines overlap, an area wound the same way stays filled, and only an area wound against its outline is a hole.
 - Circles, stars, polygons, hexagons and any shape containing arcs keep their proportions when a pattern stretches them; other shapes stretch to the cell.
 

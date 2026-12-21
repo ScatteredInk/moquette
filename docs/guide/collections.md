@@ -139,3 +139,9 @@ You can add a layout that uses slots your stored designs don't have, such as a b
 The first post's design in `kept`, with `mark` and `badge` stored:
 
 <div v-html="data.kept"></div>
+
+## For people building agent tools
+
+- The look and the collection are the only state an agent needs: designs are stored on the items, and drawing an item with the same look, layout and size always gives the same SVG.
+- The agent needs to know when the state it is shown was taken, so it can tell whether the look or the collection has changed since.
+- A tool's result should say what changed, before and after, such as the designs or drawings `changes` lists, rather than only that the call succeeded.
