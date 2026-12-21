@@ -1393,3 +1393,43 @@ test("refit fails in a look without a palette, with the library's message", asyn
   assert.equal(r.err, "moquette refit: the look has no palette\n");
   assert.equal(readFileSync(join(cwd, "items.json"), "utf8"), RECORDS_TEXT);
 });
+
+test("changes --since lists an item this version can't draw for a missing field, and the page shows the previous version's drawing", async () => {
+  const dir = recordsIn();
+  const items = join(dir, "notitle.json");
+  writeFileSync(items, RECORDS_TEXT.replace('"title":"Second Shift",', ""));
+  const page = join(dir, "changes.html");
+  // from the repository, where the moquette-0.3 alias is installed
+  const r = await cli(
+    [
+      "changes",
+      join(dir, "records.json"),
+      "--items",
+      items,
+      "--since",
+      "moquette-0.3",
+      "-o",
+      page,
+    ],
+    { cwd: fileURLToPath(new URL("../", import.meta.url)) },
+  );
+  assert.equal(r.code, 0, r.err);
+  assert.equal(
+    r.out,
+    `second-shift  error: this version can't draw it in "sleeve" at 600 x 600: item "second-shift": layout "sleeve" (alternative "right") needs text "title"\n`,
+  );
+  const shown = [
+    ...readFileSync(page, "utf8").matchAll(
+      /<h2>([^<]*)<\/h2>((?:<figure.*?<\/figure>)*)/g,
+    ),
+  ].map(([, label, figures]) => [
+    label,
+    [...figures.matchAll(/<figcaption>([^<]*)<\/figcaption>/g)].map(
+      (m) => m[1],
+    ),
+  ]);
+  assert.deepEqual(shown, [
+    ["second-shift  sleeve", ["the previous version"]],
+    ["second-shift  disc", ["the previous version"]],
+  ]);
+});
