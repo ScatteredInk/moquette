@@ -4,9 +4,10 @@
 
 import { VALUE_KINDS, isValue, COUNTS } from "./values.js";
 import { LATTICES, WALLPAPER, MAX_DEPTH, refNames } from "./patterns.js";
+import { DEFAULTS } from "./defaults.js";
 
 // Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node.
-const PATTERN_OPTIONS = {
+export const PATTERN_OPTIONS = {
   ground: ["colour"],
   shape: [
     "kind",
@@ -68,7 +69,7 @@ const PATTERN_REQUIRED = {
   ref: ["name", "depth"],
 };
 
-const LAYOUT_OPTIONS = {
+export const LAYOUT_OPTIONS = {
   split: ["axis", "parts", "rule", "ruleColour"],
   fill: ["slot", "strip"],
   solid: ["colour"],
@@ -195,7 +196,7 @@ const POINTS = {
   box: ["at", "size"],
 };
 
-const VALUE_OPTIONS = {
+export const VALUE_OPTIONS = {
   cycle: ["by", "values"],
   pick: ["values"],
   range: ["min", "max"],
@@ -944,7 +945,9 @@ function repeatCounters(node) {
     lattices = [WALLPAPER[node.group][0]];
     copies = true;
   } else {
-    lattices = possible(node.lattice, LATTICES).map((l) => l || "square");
+    lattices = possible(node.lattice, LATTICES).map(
+      (l) => l || DEFAULTS.repeat.lattice,
+    );
     copies = possible(node.symmetry, ["none"]).every((s) => {
       const m = /^([cd])(\d+)$/.exec(s);
       return m && (m[1] === "d" || +m[2] > 1);

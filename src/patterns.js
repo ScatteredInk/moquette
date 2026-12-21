@@ -20,6 +20,7 @@ import {
   lineData,
   outlineBox,
 } from "./geometry.js";
+import { DEFAULTS } from "./defaults.js";
 
 /* ── node constructors ── */
 /**
@@ -239,7 +240,11 @@ function* latticeCells(node, kind, cell, ctx) {
         throw new Error(`a row would draw more than ${MAX_CELLS} cells`);
       const size =
         (node.of === "along" ? along : cross) *
-        resolve(node.size ?? 1, child(ctx, "g", { i }), "size");
+        resolve(
+          node.size ?? DEFAULTS.repeat.size,
+          child(ctx, "g", { i }),
+          "size",
+        );
       if (!(size > 0)) throw new Error("a row cell must have a size above 0");
       yield {
         cell: alongX
@@ -265,8 +270,8 @@ function* latticeCells(node, kind, cell, ctx) {
       ? 1
       : px !== undefined
         ? (sh * scaleOf(cell.m)) / px
-        : v("across", 2);
-  const bleed = node.bleed ?? 0,
+        : v("across", DEFAULTS.repeat.across);
+  const bleed = node.bleed ?? DEFAULTS.repeat.bleed,
     W = cell.w,
     H = cell.h,
     X = ctx.inLattice ? 0 : 1;
@@ -283,11 +288,15 @@ function* latticeCells(node, kind, cell, ctx) {
   // loop bounds take the same tolerance, so a cell that would start within rounding error of an edge is not drawn
   const first = (x) => Math.floor(x + EPS);
   if (kind === "square" || kind === "rect" || kind === "brick") {
-    const aspect = kind === "square" ? 1 : v("aspect", 1),
+    const aspect = kind === "square" ? 1 : v("aspect", DEFAULTS.repeat.aspect),
       off =
         kind === "brick"
           ? 0.5
-          : checkNumber("repeat", "offset", v("offset", 0));
+          : checkNumber(
+              "repeat",
+              "offset",
+              v("offset", DEFAULTS.repeat.offset),
+            );
     if (!(isNum(aspect) && aspect > 0))
       throw new Error('a lattice needs "aspect" above 0');
     const cw = sh / across,
@@ -549,9 +558,9 @@ function draw(node, cell, ctx) {
         at = node.at;
       const cx = at ? atOf(node, at, 0, ctx) * cell.w : c0,
         cy = at ? atOf(node, at, 1, ctx) * cell.h : c1;
-      const size = num("size", 1),
+      const size = num("size", DEFAULTS[node.type].size),
         mir = v("mirror"),
-        rot = rotate(num("rotate", 0));
+        rot = rotate(num("rotate", DEFAULTS[node.type].rotate));
       let sx = size * short(cell),
         sy = sx;
       if (node.stretch) {
@@ -581,7 +590,7 @@ function draw(node, cell, ctx) {
         const dashes = dash?.length
           ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(" ")}"${node.dashOffset ? ` stroke-dashoffset="${round(num("dashOffset") * scaleOf(m))}"` : ""}`
           : "";
-        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num("width", 0.06) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : "butt"}" stroke-linejoin="miter"${dashes}/>`;
+        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num("width", DEFAULTS.line.width) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : DEFAULTS.line.cap}" stroke-linejoin="miter"${dashes}/>`;
       }
       const kind = v("kind"),
         cmds = shapeCommands(kind, ctx.shapes);
@@ -651,7 +660,8 @@ function draw(node, cell, ctx) {
           `<path d="${pathData(cmds, m)}" fill="${c}" stroke="${c}" stroke-width=".5"/>`;
     }
     case "repeat": {
-      let lattice = resolve(node.lattice, ctx, "lattice") || "square",
+      let lattice =
+          resolve(node.lattice, ctx, "lattice") || DEFAULTS.repeat.lattice,
         symmetry = node.symmetry;
       if (node.group) {
         if (!WALLPAPER[node.group])
@@ -690,7 +700,7 @@ function draw(node, cell, ctx) {
       const reuse = ctx.reuse,
         inner = { ...ctx, reuse: null, inLattice: true };
       let s = "";
-      const reach = 1 + (node.bleed ?? 0);
+      const reach = 1 + (node.bleed ?? DEFAULTS.repeat.bleed);
       for (const { cell: c, idx } of latticeCells(node, lattice, cell, ctx)) {
         if (!near(c, ctx.view, reach)) continue; // a cell too far outside the region to show; nested lattices and recursion stop there
         const kc = child(inner, "g", idx);
@@ -759,7 +769,7 @@ function draw(node, cell, ctx) {
               Math.hypot(cell.w - cx, cell.h - cy),
             )
           : num("from") * short(cell);
-      const count = num("count", 200),
+      const count = num("count", DEFAULTS.concentric.count),
         floor = short(cell) * 0.02;
       if (node.ratio === undefined && node.step === undefined)
         throw new Error("concentric needs a step or a ratio");
@@ -788,12 +798,12 @@ function draw(node, cell, ctx) {
       return s;
     }
     case "rays": {
-      const at = node.at || [0.5, 0.5],
+      const at = node.at || DEFAULTS.rays.at,
         cx = atOf(node, at, 0, ctx) * cell.w,
         cy = atOf(node, at, 1, ctx) * cell.h;
       const n = v("count"),
         R = Math.hypot(cell.w, cell.h) * 2,
-        a0 = num("from", 0);
+        a0 = num("from", DEFAULTS.rays.from);
       if (!(n >= 1 && n <= MAX_RAYS))
         throw new Error(`rays needs a count from 1 to ${MAX_RAYS}`);
       if (node.child !== undefined) {
@@ -890,10 +900,12 @@ function draw(node, cell, ctx) {
       )
         throw new Error(`subdivide needs a depth from 1 to ${MAX_DEPTH}`);
       const lw = node.rule ? node.rule * short(cell) : 0,
-        ink = lw ? own(ctx.colours, node.ruleColour || "ink") : "";
+        ink = lw
+          ? own(ctx.colours, node.ruleColour || DEFAULTS.subdivide.ruleColour)
+          : "";
       if (lw && !ink)
         throw new Error(
-          `"${node.ruleColour || "ink"}" is not a colour slot here`,
+          `"${node.ruleColour || DEFAULTS.subdivide.ruleColour}" is not a colour slot here`,
         );
       const bar = (c, x, y, w, h) =>
         lw
@@ -913,13 +925,14 @@ function draw(node, cell, ctx) {
         if (
           d >= node.depth ||
           tiny ||
-          (d >= (node.min ?? 1) && resolve(node.stop, cc, "stop"))
+          (d >= (node.min ?? DEFAULTS.subdivide.min) &&
+            resolve(node.stop, cc, "stop"))
         )
           return draw(node.child, c, { ...cc, idx: { d, i: leaf++ } });
         const r = checkNumber(
           "subdivide",
           "ratio",
-          resolve(node.ratio ?? 0.5, cc, "ratio"),
+          resolve(node.ratio ?? DEFAULTS.subdivide.ratio, cc, "ratio"),
         );
         return c.w >= c.h
           ? go(sub(c, 0, 0, c.w * r, c.h), d + 1, `${path}a`) +
@@ -1049,7 +1062,12 @@ function recurses(patterns, name) {
 export function cellsOf(opts, w, h) {
   const ctx = { params: {}, seed: "", key: "", pkey: "", idx: {} };
   return [
-    ...latticeCells(opts, opts.lattice || "square", { w, h, m: IDENTITY }, ctx),
+    ...latticeCells(
+      opts,
+      opts.lattice || DEFAULTS.repeat.lattice,
+      { w, h, m: IDENTITY },
+      ctx,
+    ),
   ];
 }
 

@@ -27,6 +27,7 @@ import {
 import { contrast, rgb, textColourOf } from "./colour.js";
 import { attr, own } from "./util.js";
 import { britishValue, textOptionProblem } from "./validate.js";
+import { DEFAULTS } from "./defaults.js";
 
 /**
  * cut the region along x or y; parts are [size, child] or [size, child, { min }], size a fraction (or value) of the length,
@@ -179,7 +180,8 @@ export function slotsOf(
     for (const r of layout.slots) out.patterns.add(r);
   if (layout.type === "cutout") {
     if (layout.child) slotsOf(layout.child, out, library, seen);
-    if (!layout.shape) out.windows.add(layout.windowSlot || "window");
+    if (!layout.shape)
+      out.windows.add(layout.windowSlot || DEFAULTS.cutout.windowSlot);
   }
   if (
     library &&
@@ -409,8 +411,8 @@ export function renderLayout(layout, w, h, env) {
       number(resolve(list[i], ctx, name), `${node.type}'s ${option}[${i}]`);
     // the box a box node places its child in, and the size square of a cutout
     const inner = () => {
-      const at = node.at || [0, 0],
-        size = node.size || [1, 1];
+      const at = node.at || DEFAULTS.box.at,
+        size = node.size || DEFAULTS.box.size;
       return [
         x + frac("at", at, 0, "x") * w,
         y + frac("at", at, 1, "y") * h,
@@ -419,8 +421,8 @@ export function renderLayout(layout, w, h, env) {
       ];
     };
     const square = () => {
-      const at = node.at || [0.5, 0.5],
-        d = sizeOf("size", 0.6) * Math.min(w, h);
+      const at = node.at || DEFAULTS.cutout.at,
+        d = sizeOf("size", DEFAULTS.cutout.size) * Math.min(w, h);
       return {
         d,
         cx: x + frac("at", at, 0, "x") * w,
@@ -497,8 +499,14 @@ export function renderLayout(layout, w, h, env) {
           throw new Error("split parts add up to more than the whole");
         if (node.parts.some(([size]) => size === "auto"))
           giveWay(node, sizes, L, node.axis === "y" ? w : h, ctx, path, keys);
-        const ruleW = ruleWidth(v("rule", 0), "split's rule", 4),
-          ruleC = ruleW ? colour(v("ruleColour", "ink")) : "";
+        const ruleW = ruleWidth(
+            v("rule", DEFAULTS.split.rule),
+            "split's rule",
+            4,
+          ),
+          ruleC = ruleW
+            ? colour(v("ruleColour", DEFAULTS.split.ruleColour))
+            : "";
         let s = "",
           p = 0;
         const cuts = [];
@@ -538,11 +546,11 @@ export function renderLayout(layout, w, h, env) {
         return s;
       }
       case "edge": {
-        const side = v("side", "left"),
+        const side = v("side", DEFAULTS.edge.side),
           size =
-            sizeOf("thickness", 0.1) *
+            sizeOf("thickness", DEFAULTS.edge.thickness) *
             (side === "left" || side === "right" ? w : h),
-          c = colour(v("colour", "contrast"));
+          c = colour(v("colour", DEFAULTS.edge.colour));
         if (!["left", "right", "top", "bottom"].includes(side))
           throw new Error(`"${side}" is not a side`);
         // an edge with no thickness draws nothing, so it writes no rect
@@ -554,10 +562,14 @@ export function renderLayout(layout, w, h, env) {
       }
       case "cutout": {
         const kind =
-          node.shape || own(env.design.windows, node.windowSlot || "window");
+          node.shape ||
+          own(
+            env.design.windows,
+            node.windowSlot || DEFAULTS.cutout.windowSlot,
+          );
         if (!kind)
           throw new Error(
-            `the design has no window shape for "${node.windowSlot || "window"}"`,
+            `the design has no window shape for "${node.windowSlot || DEFAULTS.cutout.windowSlot}"`,
           );
         const { d, cx, cy } = square();
         const cmds = shapeCommands(kind, env.paintOpts.shapes);
@@ -694,14 +706,15 @@ export function renderLayout(layout, w, h, env) {
             : "";
         } else if (node.content !== undefined && env.placeholders)
           s = `<path d="${outline}" fill="none" stroke="${colour("ink")}" stroke-width="2"/>`;
-        else s = `<path d="${outline}" fill="${colour(v("colour", "base"))}"/>`;
-        const strokeW = sizeOf("strokeWidth", 0);
+        else
+          s = `<path d="${outline}" fill="${colour(v("colour", DEFAULTS.cutout.colour))}"/>`;
+        const strokeW = sizeOf("strokeWidth", DEFAULTS.cutout.strokeWidth);
         if (node.stroke && strokeW)
           s += `<path d="${outline}" fill="none" stroke="${colour(v("stroke"))}" stroke-width="${round(strokeW)}"/>`;
         return s;
       }
       case "panels": {
-        const breaks = Object.entries(node.count || { 0: 3 })
+        const breaks = Object.entries(node.count || DEFAULTS.panels.count)
           .map(([k, c]) => [Number(k), c])
           .sort((a, b) => a[0] - b[0]);
         const along = Math.max(w, h),
@@ -709,10 +722,19 @@ export function renderLayout(layout, w, h, env) {
           count = breaks.filter(([k]) => along >= k).pop()?.[1] ?? breaks[0][1];
         // each cut moves by up to ±jitter/2 of the length; jitter is capped at 1/count, half the space to each neighbouring cut,
         // so cuts never cross and every panel keeps a width above 0
-        const ruleW = ruleWidth(v("rule", 0), "panels' rule", 6),
-          ruleC = ruleW ? colour(v("ruleColour", "ink")) : "",
+        const ruleW = ruleWidth(
+            v("rule", DEFAULTS.panels.rule),
+            "panels' rule",
+            6,
+          ),
+          ruleC = ruleW
+            ? colour(v("ruleColour", DEFAULTS.panels.ruleColour))
+            : "",
           cuts = [0];
-        const jitter = Math.min(sizeOf("jitter", 0), 1 / count);
+        const jitter = Math.min(
+          sizeOf("jitter", DEFAULTS.panels.jitter),
+          1 / count,
+        );
         for (let i = 1; i < count; i++)
           cuts.push(
             i / count +
@@ -740,7 +762,7 @@ export function renderLayout(layout, w, h, env) {
         return s;
       }
       case "border": {
-        const t = sizeOf("thickness", 14),
+        const t = sizeOf("thickness", DEFAULTS.border.thickness),
           join = britishValue(
             "border",
             "join",
@@ -812,7 +834,7 @@ export function renderLayout(layout, w, h, env) {
           )
           .join("");
         if (join === "corner") {
-          const corner = node.corner ?? "ink";
+          const corner = node.corner ?? DEFAULTS.border.corner;
           for (const [cx, cy] of [
             [x, y],
             [x + w - t, y],
@@ -865,7 +887,7 @@ export function renderLayout(layout, w, h, env) {
         );
       case "box": {
         if (!node.child) return 0;
-        const size = node.size || [1, 1],
+        const size = node.size || DEFAULTS.box.size,
           frac = (i) =>
             number(resolve(size[i], ctx, i ? "h" : "w"), `box's size[${i}]`);
         const along = frac(axis === "x" ? 0 : 1),
@@ -1011,16 +1033,16 @@ export function renderLayout(layout, w, h, env) {
       return value;
     };
     const o = {
-      textCase: opt("case", "none"),
-      turn: opt("rotate", 0),
-      padFraction: opt("pad", 0),
-      lines: opt("lines", 3),
-      leading: opt("leading", 1.15),
-      tracking: opt("tracking", 0),
-      fit: opt("fit", "shrink"),
-      size: opt("size", 0.5),
-      valign: opt("valign", "top"),
-      align: opt("align", "left"),
+      textCase: opt("case", DEFAULTS.text.case),
+      turn: opt("rotate", DEFAULTS.text.rotate),
+      padFraction: opt("pad", DEFAULTS.text.pad),
+      lines: opt("lines", DEFAULTS.text.lines),
+      leading: opt("leading", DEFAULTS.text.leading),
+      tracking: opt("tracking", DEFAULTS.text.tracking),
+      fit: opt("fit", DEFAULTS.text.fit),
+      size: opt("size", DEFAULTS.text.size),
+      valign: opt("valign", DEFAULTS.text.valign),
+      align: opt("align", DEFAULTS.text.align),
     };
     let str = own(env.text, node.field),
       missing = false;
@@ -1211,11 +1233,13 @@ export function renderLayout(layout, w, h, env) {
   }
   // the text node's colour: the rule a generator's textColour uses
   const textColour = (v) => {
-    const dark = v("colour", "ink"),
+    const dark = v("colour", DEFAULTS.text.colour),
       on = v("on");
     return textColourOf(
       colour,
-      on ? { on, colour: dark, light: v("light", "base") } : { colour: dark },
+      on
+        ? { on, colour: dark, light: v("light", DEFAULTS.text.light) }
+        : { colour: dark },
     );
   };
 

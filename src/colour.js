@@ -4,6 +4,7 @@
 
 import { shuffle } from "./random.js";
 import { own } from "./util.js";
+import { DEFAULTS, RULES } from "./defaults.js";
 
 /* ── arithmetic on #rrggbb colours ── */
 /** a hex colour's red, green and blue, 0–255 */
@@ -26,7 +27,10 @@ export const contrast = (a, b) => {
  * The colour of text: `colour` (default ink), or, with `on`, whichever of `colour` and `light` (default base) contrasts more
  * with `on`. Each is a colour slot, and `hexOf` gives its hex value. A text node and a generator's textColour both use it.
  */
-export const textColourOf = (hexOf, { on, colour = "ink", light = "base" }) => {
+export const textColourOf = (
+  hexOf,
+  { on, colour = DEFAULTS.text.colour, light = DEFAULTS.text.light },
+) => {
   const dark = hexOf(colour);
   if (on == null) return dark;
   const lighter = hexOf(light),
@@ -43,12 +47,7 @@ export const dist = (a, b) => {
 
 /* ── the colour scheme ── */
 /** the default ColourRules */
-export const DEFAULT_RULES = Object.freeze({
-  rhythm: [0, 1, 0, 0, 1, 0, 1, 0], // 1 = a loud base; roughly 3 in 8 designs
-  maxLoudAccents: 2, // on a quiet base; a loud base takes at most one loud accent
-  minContrast: 1.5, // accents should stand off the base at least this much (WCAG ratio)
-  neighboursShare: false, // may a design reuse its predecessor's colours as accents?
-});
+export const DEFAULT_RULES = RULES;
 
 // accent slots are named by single letters, so a design has at most 26 accents
 const MAX_ACCENTS = 26;
@@ -57,7 +56,11 @@ export const accentSlots = (n) =>
   Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
 
 /** The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots. */
-export function colourScheme(palette, accents = 3, rules = {}) {
+export function colourScheme(
+  palette,
+  accents = DEFAULTS.look.accents,
+  rules = {},
+) {
   if (!rules || typeof rules !== "object" || Array.isArray(rules))
     throw new Error(
       "rules must be an object: { rhythm, maxLoudAccents, minContrast, neighboursShare }",
@@ -102,7 +105,7 @@ export function colourScheme(palette, accents = 3, rules = {}) {
     return v;
   };
   for (const n of palette.loud || []) hex(n);
-  const ink = palette.ink || "#000000";
+  const ink = palette.ink || DEFAULTS.palette.ink;
   if (!/^#[0-9a-f]{6}$/i.test(ink))
     throw new Error("palette.ink must be a hex colour");
   // fixed colours: slots of their own (vinyl black, paper white …), available to patterns and layouts but never given to a design

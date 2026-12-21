@@ -7,6 +7,7 @@
 import { isValue, isLookup, lookupEntry, resolve } from "./values.js";
 import { own } from "./util.js";
 import { isLayoutNode, refNames } from "./patterns.js";
+import { DEFAULTS } from "./defaults.js";
 
 export const KINDS = ["text", "content", "params"];
 
@@ -292,7 +293,7 @@ export function layoutReads(node, reads, env, path = "L") {
   if (node.type === "cutout")
     for (const n of node.shape !== undefined
       ? [node.shape]
-      : shapes.windows(node.windowSlot || "window"))
+      : shapes.windows(node.windowSlot || DEFAULTS.cutout.windowSlot))
       shapeReads(n, reads, params, shapes);
   // a slot's patterns; inside a pattern's region, each slot is read once
   const slot = (s) => {
