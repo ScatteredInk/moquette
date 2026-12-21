@@ -901,6 +901,8 @@ test("help is there for the CLI and each command", async () => {
     "draw",
     "render",
     "gallery",
+    "changes",
+    "refit",
   ])
     assert.match(
       (await cli([c, "--help"])).out,
@@ -1073,4 +1075,321 @@ test("an item is named in messages by its id, or by its place from 0, as the lib
     d.err,
     /item "a": its design doesn't fit this generator: "teel" is not a colour/,
   );
+});
+
+// changes and refit (#161) on the records series, in a scratch folder: records.json (its fonts found from there),
+// records.next.json without the petals pattern, and items.json
+const RECORDS_LOOK = (() => {
+  const look = JSON.parse(
+    readFileSync(new URL("../examples/records.json", import.meta.url), "utf8"),
+  );
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = fileURLToPath(new URL(`../examples/${f}`, import.meta.url));
+  return look;
+})();
+const RECORDS_TEXT = readFileSync(
+  new URL("../examples/records.collection.json", import.meta.url),
+  "utf8",
+);
+const withoutPetals = (look) => {
+  const next = structuredClone(look);
+  delete next.patterns.petals;
+  next.slots.primary = next.slots.primary.filter((p) => p !== "petals");
+  return next;
+};
+const PREVIOUS = fileURLToPath(
+  new URL("../node_modules/moquette-0.3", import.meta.url),
+);
+function recordsIn(look = RECORDS_LOOK, next = withoutPetals(look)) {
+  const cwd = mkdtempSync(join(tmpdir(), "cc-"));
+  writeFileSync(join(cwd, "records.json"), JSON.stringify(look));
+  writeFileSync(join(cwd, "records.next.json"), JSON.stringify(next));
+  writeFileSync(join(cwd, "items.json"), RECORDS_TEXT);
+  return cwd;
+}
+const recordsGen = (look) => {
+  const loaded = { ...look, fonts: {} };
+  for (const [k, f] of Object.entries(look.fonts))
+    loaded.fonts[k] = loadFont(readFileSync(f));
+  return createGenerator(loaded);
+};
+
+test("changes and refit refuse what they can't run, with their help", async () => {
+  const cwd = recordsIn();
+  const cases = [
+    [["changes"], /give a config file/],
+    [
+      ["changes", "records.json", "--items", "items.json"],
+      /give a new config or --since/,
+    ],
+    [
+      [
+        "changes",
+        "records.json",
+        "records.next.json",
+        "--since",
+        PREVIOUS,
+        "--items",
+        "items.json",
+      ],
+      /give a new config or --since, not both/,
+    ],
+    [
+      [
+        "changes",
+        "records.json",
+        "records.next.json",
+        "records.json",
+        "--items",
+        "items.json",
+      ],
+      /give a config and a new config, or a config and --since/,
+    ],
+    [
+      ["changes", "records.json", "records.next.json"],
+      /give the series with --items/,
+    ],
+    [
+      [
+        "changes",
+        "records.json",
+        "records.next.json",
+        "--items",
+        "items.json",
+        "--sizes",
+        "sleeve",
+      ],
+      /--sizes must look like sleeve=300x300, not "sleeve"/,
+    ],
+    [
+      [
+        "changes",
+        "records.json",
+        "records.next.json",
+        "--items",
+        "items.json",
+        "--sizes",
+        "cover=10x10",
+      ],
+      /"cover" is not one of this config's layouts/,
+    ],
+    [["refit", "records.next.json"], /give the series with --items/],
+    [
+      ["refit", "records.json", "records.next.json", "--items", "items.json"],
+      /give one config: the new one/,
+    ],
+    [["refit", "--items", "items.json"], /give a config file/],
+  ];
+  for (const [args, message] of cases) {
+    const r = await cli(args, { cwd });
+    assert.equal(r.code, 1, args.join(" "));
+    assert.match(r.err, message, args.join(" "));
+    assert.match(
+      r.err,
+      new RegExp(`Usage: moquette ${args[0]}`),
+      args.join(" "),
+    );
+  }
+  // nothing was written
+  assert.equal(readFileSync(join(cwd, "items.json"), "utf8"), RECORDS_TEXT);
+  assert.deepEqual(readdirSync(cwd).sort(), [
+    "items.json",
+    "records.json",
+    "records.next.json",
+  ]);
+  // an installed copy that isn't there
+  const missing = await cli(
+    [
+      "changes",
+      "records.json",
+      "--items",
+      "items.json",
+      "--since",
+      "moquette-0.0",
+    ],
+    { cwd },
+  );
+  assert.equal(missing.code, 1);
+  assert.match(
+    missing.err,
+    /--since moquette-0\.0: no installed package "moquette-0\.0" found from the working folder; the CLI installs nothing/,
+  );
+  const nowhere = await cli(
+    ["changes", "records.json", "--items", "items.json", "--since", "./old"],
+    { cwd },
+  );
+  assert.equal(nowhere.code, 1);
+  assert.match(nowhere.err, /--since \.\/old: no copy of moquette there/);
+});
+
+test("changes prints the library's list, or with --json the list as it is", async () => {
+  const cwd = recordsIn();
+  const expected = recordsGen(RECORDS_LOOK).changes(
+    parseCollection(RECORDS_TEXT),
+    recordsGen(withoutPetals(RECORDS_LOOK)),
+  );
+  const json = await cli(
+    [
+      "changes",
+      "records.json",
+      "records.next.json",
+      "--items",
+      "items.json",
+      "--json",
+    ],
+    { cwd },
+  );
+  assert.equal(json.code, 0, json.err);
+  assert.deepEqual(JSON.parse(json.out), expected);
+  assert.equal(expected.length, 1);
+  // from stdin, in lines; a problem on an indented line
+  const text = RECORDS_TEXT.replace(
+    '"artist":"Clarice Odom"',
+    '"artist":"Clarice Odom","label":"Stax"',
+  );
+  const lines = await cli(
+    ["changes", "records.json", "records.next.json", "--items", "-"],
+    { cwd, stdin: text },
+  );
+  assert.equal(lines.code, 0, lines.err);
+  assert.equal(
+    lines.out,
+    `second-shift\n  unread: text.label\nfor-auntie-lorna  error: the new look can't draw its design: "petals" is not a pattern here\n`,
+  );
+  // nothing listed: no page
+  const none = await cli(
+    [
+      "changes",
+      "records.json",
+      "records.json",
+      "--items",
+      "items.json",
+      "-o",
+      "page.html",
+    ],
+    { cwd },
+  );
+  assert.equal(none.code, 0, none.err);
+  assert.equal(none.out, "no item draws differently\n");
+  assert.equal(existsSync(join(cwd, "page.html")), false);
+});
+
+test("--sizes gives changes and changesSince sizes, and a missing size names it", async () => {
+  const { sizes, ...unsized } = RECORDS_LOOK;
+  const cwd = recordsIn(unsized, unsized);
+  const since = [
+    "changes",
+    "records.json",
+    "--items",
+    "items.json",
+    "--since",
+    PREVIOUS,
+  ];
+  const r = await cli(since, { cwd });
+  assert.equal(r.code, 1);
+  assert.equal(
+    r.err,
+    `moquette changes: item "second-shift" has no size for "sleeve": give one in the item's sizes, the config's sizes or --sizes sleeve=<W>x<H>\n`,
+  );
+  const sized = await cli(
+    [...since, "--sizes", "sleeve=600x600", "--sizes", "disc=300x300"],
+    { cwd },
+  );
+  assert.equal(sized.code, 0, sized.err);
+  assert.equal(sized.out, "no item draws differently\n");
+  // between two configs, a layout with no size isn't compared
+  const two = [
+    "changes",
+    "records.json",
+    "records.next.json",
+    "--items",
+    "items.json",
+  ];
+  const unlisted = await cli(two, { cwd });
+  assert.equal(unlisted.code, 0, unlisted.err);
+  assert.match(unlisted.out, /^second-shift {2}not compared: sleeve, disc$/m);
+  const listed = await cli(
+    [
+      ...two,
+      "--sizes",
+      "sleeve=600x600",
+      "--sizes",
+      "sleeve=300x300",
+      "--sizes",
+      "disc=600x600",
+    ],
+    { cwd },
+  );
+  assert.equal(listed.out, "no item draws differently\n");
+  // the previous version's own refusal is named as its
+  const inner = JSON.parse(
+    readFileSync(
+      new URL("./fixtures/records-inner.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const fixedIn = recordsIn({
+    ...RECORDS_LOOK,
+    layouts: { ...RECORDS_LOOK.layouts, ...inner.layouts },
+    sizes: { ...RECORDS_LOOK.sizes, ...inner.sizes },
+    fixed: inner.fixed,
+  });
+  const theirs = await cli(since, { cwd: fixedIn });
+  assert.equal(theirs.code, 1);
+  assert.match(
+    theirs.err,
+    /^moquette changes: the previous version: the look has "fixed"/,
+  );
+});
+
+test("refit writes the new look's designs into the file, or from stdin prints them", async () => {
+  const cwd = recordsIn();
+  const expected = recordsGen(withoutPetals(RECORDS_LOOK)).refit(
+    parseCollection(RECORDS_TEXT),
+  );
+  const piped = await cli(["refit", "records.next.json", "--items", "-"], {
+    cwd,
+    stdin: RECORDS_TEXT,
+  });
+  assert.equal(piped.code, 0, piped.err);
+  assert.equal(
+    piped.out,
+    formatCollection(expected.collection).replace(/\n?$/, "\n"),
+  );
+  assert.equal(piped.err, 'moquette refit: renewed "for-auntie-lorna"\n');
+  assert.equal(readFileSync(join(cwd, "items.json"), "utf8"), RECORDS_TEXT);
+  // a file whose designs all fit as stored isn't written
+  const same = await cli(["refit", "records.json", "--items", "items.json"], {
+    cwd,
+  });
+  assert.equal(same.code, 0, same.err);
+  assert.match(same.out, /nothing to write/);
+  assert.equal(readFileSync(join(cwd, "items.json"), "utf8"), RECORDS_TEXT);
+  // a new slot: only the filled-in choices are stored
+  const badge = structuredClone(RECORDS_LOOK);
+  badge.slots.badge = ["field"];
+  badge.layouts.badge = { type: "fill", slot: "badge" };
+  badge.sizes.badge = [100, 100];
+  writeFileSync(join(cwd, "badge.json"), JSON.stringify(badge));
+  const filled = await cli(["refit", "badge.json", "--items", "items.json"], {
+    cwd,
+  });
+  assert.equal(filled.code, 0, filled.err);
+  assert.equal(
+    filled.out,
+    "no design renewed; stored the filled-in choices in items.json\n",
+  );
+  const stored = parseCollection(readFileSync(join(cwd, "items.json"), "utf8"));
+  assert.ok(stored.every((item) => item.design.patterns.badge === "field"));
+});
+
+test("refit fails in a look without a palette, with the library's message", async () => {
+  const { palette, ...sketch } = RECORDS_LOOK;
+  const cwd = recordsIn(sketch, sketch);
+  const r = await cli(["refit", "records.next.json", "--items", "items.json"], {
+    cwd,
+  });
+  assert.equal(r.code, 1);
+  assert.equal(r.err, "moquette refit: the look has no palette\n");
+  assert.equal(readFileSync(join(cwd, "items.json"), "utf8"), RECORDS_TEXT);
 });
