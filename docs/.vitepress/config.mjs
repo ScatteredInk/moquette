@@ -1,5 +1,6 @@
 import { defineConfig } from "vitepress";
 import { readFileSync, existsSync } from "node:fs";
+import { writePlain } from "./plain.js";
 
 const apiSidebar = existsSync(
   new URL("../reference/api/typedoc-sidebar.json", import.meta.url),
@@ -21,6 +22,8 @@ export default defineConfig({
   cleanUrls: false,
   lastUpdated: false,
   appearance: false,
+  // every page as plain markdown beside its HTML, and llms.txt, the list of them, for agents to read
+  buildEnd: writePlain,
   head: [
     [
       "link",
