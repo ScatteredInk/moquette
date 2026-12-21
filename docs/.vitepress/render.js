@@ -108,9 +108,12 @@ export function art(svg, alt = "") {
       `href="data:image/jpeg;base64,${readFileSync(new URL(`small/${id}.jpg`, PHOTOS)).toString("base64")}"`,
   );
   const name = `${createHash("sha256").update(standalone).digest("hex").slice(0, 16)}.svg`;
-  mkdirSync(ART, { recursive: true });
-  const file = new URL(name, ART);
-  if (!existsSync(file)) writeFileSync(file, standalone);
+  // the plain-text test runs the loaders for their data only: DOCS_ART=none leaves the files unwritten
+  if (process.env.DOCS_ART !== "none") {
+    mkdirSync(ART, { recursive: true });
+    const file = new URL(name, ART);
+    if (!existsSync(file)) writeFileSync(file, standalone);
+  }
   return `<img src="${BASE}art/${name}" alt="${alt.replace(/"/g, "&quot;")}" loading="lazy" decoding="async">`;
 }
 /** every SVG string in a value (an object, an array, or a string) replaced by an <img> of it */
