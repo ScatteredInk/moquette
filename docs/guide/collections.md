@@ -16,7 +16,7 @@ A collection is a list of [items](/guide/concepts#items), stored as JSON. moquet
 
 | function | returns | throws |
 |---|---|---|
-| `checkCollection(collection)` | the collection | if it isn't a list; naming the item, by id or by its place from 0, if an item isn't an object, has an unknown key, has a missing, empty or repeated `id`, has a field of the wrong type (`text`, `content`, `params`, `sizes`, `design`), or names an image by a path with a `..` segment or a `\` ([Image paths](/guide/drawing#image-paths)) |
+| `checkCollection(collection)` | the collection | if it isn't a list; naming the item, by id or by its place from 0, if an item isn't an object, has an unknown key, has a missing, empty or repeated `id`, has a field of the wrong type (`text`, `content`, `params`, `sizes`, `design`), names an image by a path with a `..` segment or a `\` ([Image paths](/guide/drawing#image-paths)), or has an image `{ src, show }` with another key, a malformed `show`, or a `show` whose `src` is `""` or isn't a path or a `data:` URL ([The part of an image](/guide/drawing#the-part-of-an-image)) |
 | `parseCollection(text)` | the collection read from JSON text | if the text isn't JSON, or isn't a collection |
 | `formatCollection(collection)` | JSON text: one item per line, its keys in the order `id`, `text`, `content`, `params`, `sizes`, `data`, `design`, ending with a newline; a field given as `null` is left out | if it isn't a collection |
 
