@@ -1,5 +1,6 @@
 import { defineConfig } from "vitepress";
-import { readFileSync, existsSync } from "node:fs";
+import { copyFileSync, readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
 
 const apiSidebar = existsSync(
   new URL("../reference/api/typedoc-sidebar.json", import.meta.url),
@@ -21,6 +22,13 @@ export default defineConfig({
   cleanUrls: false,
   lastUpdated: false,
   appearance: false,
+  // the source of "What a look can contain", served beside its page as plain text, for agents to read
+  buildEnd(site) {
+    copyFileSync(
+      join(site.srcDir, "reference/look.md"),
+      join(site.outDir, "reference/look.md"),
+    );
+  },
   head: [
     [
       "link",
@@ -71,6 +79,7 @@ export default defineConfig({
           },
           { text: "Pattern library", link: "/reference/patterns" },
           { text: "Shape library", link: "/reference/shapes" },
+          { text: "What a look can contain", link: "/reference/look" },
         ],
       },
       {
