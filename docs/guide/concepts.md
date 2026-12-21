@@ -34,6 +34,8 @@ A generator is created by `createGenerator(look)`. The look is an object with th
 
 Two generators with the same palette but different selections produce different looks. Every field but `layouts` is optional. Optional fields: `slots`, `userShapes`, `accents`, `rules` and `spread`; any other key is refused (see [GeneratorConfig](/reference/api/interfaces/GeneratorConfig)). The [CLI](/guide/cli) reads the look from a config file.
 
+[What a look can contain](/reference/look) lists every key, node and value a look can hold, and what moquette can't do, on one page. Its source is published as plain text beside it, for agents to read: [reference/look.md](https://scatteredink.github.io/moquette/reference/look.md).
+
 `createGenerator` refuses a look whose `moquette` names another minor version (from 1.0, another major version), older or newer; `createGenerator(look, { upgrading: true })` makes the generator anyway. See [The look's version](/guide/designs#the-look-s-version).
 
 ## Items

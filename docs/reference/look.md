@@ -1,8 +1,8 @@
 # What a look can contain
 
-This page lists everything a look can contain, every kind of node and value, what an item carries, and what moquette can't do. Each entry links to the page that documents it. It is written to be read as plain text: its source is published beside this page as `reference/look.md`.
+This page lists everything a look can contain, every kind of node and value, what an item carries, and what moquette can't do. Each entry links to the page that documents it. It is written to be read as plain text: its source is published beside this page, at [https://scatteredink.github.io/moquette/reference/look.md](https://scatteredink.github.io/moquette/reference/look.md) for the latest release and [https://scatteredink.github.io/moquette/next/reference/look.md](https://scatteredink.github.io/moquette/next/reference/look.md) for unreleased changes.
 
-A look is plain data: the object given to `createGenerator`, and the config file the [CLI](../guide/cli.html) reads. The constructor functions (`shape()`, `split()`, `pick()` …) return the same objects written as JSON: `shape('circle', { colour: 'a' })` is `{ "type": "shape", "kind": "circle", "colour": "a" }`.
+A look is plain data: the object given to `createGenerator`, and the config file the [CLI](../guide/cli.html) reads. The constructor functions (`shape()`, `split()`, `pick()` …) return the same objects written as JSON. A node's arguments are stored under their names, beside its options: `shape('circle', { colour: 'a' }, child)` is `{ "type": "shape", "kind": "circle", "colour": "a", "child": … }`. Where the JSON differs from that, the entry gives it.
 
 ## The look
 
@@ -41,8 +41,8 @@ A pattern is a tree of pattern nodes, `{ "type": …, … }`. Every pattern node
 - `ground`: fills the cell with a colour slot. Made by `ground(colour)`. See [Paint nodes](../guide/patterns.html#paint-nodes).
 - `shape`: one shape by name (`kind`), filled, or outlined with `stroke` and `strokeWidth`; with a child, the shape is a region the child fills. Made by `shape(kind, options, child)`. See [Paint nodes](../guide/patterns.html#paint-nodes).
 - `line`: an open polyline through `points`, with `width`, `cap`, `dash` and `dashOffset`. Made by `line(points, options)`; `hankin(n, angle)` gives the points of Hankin's construction. See [Paint nodes](../guide/patterns.html#paint-nodes).
-- `layers`: its children in order, later ones on top. Made by `layers(...children)`. See [Paint nodes](../guide/patterns.html#paint-nodes).
-- `repeat`: cells on a `lattice` (`row`, `square`, `rect`, `brick`, `hex`, `tri`) with a `symmetry` (`none`, `cN`, `dN`) or a wallpaper `group`, the child drawn in each. Made by `repeat(options, child)`, and by `row(options, child)` for `lattice: 'row'`. See [Repetition](../guide/patterns.html#repetition-lattice-×-symmetry).
+- `layers`: its children in order, later ones on top. Made by `layers(...children)`; in JSON, `{ "type": "layers", "children": [ … ] }`. See [Paint nodes](../guide/patterns.html#paint-nodes).
+- `repeat`: cells on a `lattice` (`row`, `square`, `rect`, `brick`, `hex`, `tri`) with a `symmetry` (`none`, `cN`, `dN`) or a wallpaper `group` (`p4m`, `p4`, `p6m`, `p6`, `p3m1`, `p3`), the child drawn in each. Made by `repeat(options, child)`, and by `row(options, child)`, which is `{ "type": "repeat", "lattice": "row", …options, "child": … }`. See [Repetition](../guide/patterns.html#repetition-lattice-×-symmetry).
 - `concentric`: nested copies of the child, largest first. Made by `concentric(options, child)`. See [Other repetition and frames](../guide/patterns.html#other-repetition-and-frames).
 - `rays`: wedges from a point, each filled with a colour or holding the child. Made by `rays(options, child)`. See [Other repetition and frames](../guide/patterns.html#other-repetition-and-frames).
 - `turn`: rotates the frame by an angle. Made by `turn(angle, child)`. See [Other repetition and frames](../guide/patterns.html#other-repetition-and-frames).
@@ -57,12 +57,12 @@ A layout is a tree of layout nodes, `{ "type": …, … }`. Every layout node ta
 - `split`: cuts the region along `x` or `y` into parts, each a fraction, `'*'` (a share of the rest) or `'auto'` (the length its text needs); `rule` draws lines on the cuts. Made by `split(axis, parts, options)`. See [Nodes](../guide/layouts.html#nodes) and [A region sized by its text](../guide/layouts.html#a-region-sized-by-its-text).
 - `fill`: fills the region with the design's pattern for a pattern slot. Made by `fill(slot, options)`. See [Nodes](../guide/layouts.html#nodes).
 - `solid`: fills the region with a colour slot. Made by `solid(colour, options)`. See [Nodes](../guide/layouts.html#nodes).
-- `over`: draws its children over the same region, in order. Made by `over(...children)`. See [Nodes](../guide/layouts.html#nodes).
+- `over`: draws its children over the same region, in order. Made by `over(...children)`; in JSON, `{ "type": "over", "children": [ … ] }`. See [Nodes](../guide/layouts.html#nodes).
 - `edge`: a stripe along one side of the region. Made by `edge(options)`. See [Nodes](../guide/layouts.html#nodes).
 - `cutout`: a region outlined by a shape (`shape`, or the design's shape for `windowSlot`), showing the item's image named by `content`, else its child, else a colour; `duotone` recolours the image in two colour slots. Made by `cutout(options, child)`. See [Nodes](../guide/layouts.html#nodes) and [Cutout content](../guide/layouts.html#cutout-content).
 - `panels`: a row of panels along the longer side, filled with pattern slots in turn. Made by `panels(options)`. See [Nodes](../guide/layouts.html#nodes).
 - `border`: strips round the region filled with a pattern slot, joined at the corners by `join` or `corner`. Made by `border(options)`. See [Borders](../guide/layouts.html#borders).
-- `anchor`: an empty region whose box `draw` reports. Made by `anchor(name)`. See [Anchors](../guide/layouts.html#anchors).
+- `anchor`: an empty region whose box `draw` reports. Made by `anchor(name)`; in JSON, `{ "type": "anchor", "anchor": name }`. See [Anchors](../guide/layouts.html#anchors).
 - `text`: a field of the item's `text`, set in one of the look's fonts and drawn as outlines. Made by `text(options)`. See [Text](../guide/layouts.html#text).
 - `box`: a child region at a position and size within this one. Made by `box(options, child)`. See [Nodes](../guide/layouts.html#nodes).
 
@@ -73,20 +73,20 @@ A layout can also be a set of named alternatives, one of which each design recor
 A region is the part of a drawing a node gives its child. See [Regions](../guide/patterns.html#regions).
 
 - In a pattern, the child of `shape`, `repeat`, `concentric`, `rays`, `turn`, `skew` and `subdivide`, and each entry of `layers`, can be a pattern node, a layout node or a `lookup` whose entries are either. Layout nodes there draw the design's slots and see the pattern's counters; `text`, anchors, a cutout's `content` and `'auto'` split parts can't be drawn inside a pattern.
-- In a layout, a `box`'s child, a cutout's child, a `split` part's child and an entry of `over` can be a layout node or a `lookup` of layout nodes. See [Choosing by an item's params](../guide/layouts.html#choosing-by-an-item-s-params).
+- In a layout, a `box`'s child, a `cutout`'s child, a `split` part's child and an entry of `over` can be a layout node or a `lookup` of layout nodes. See [Choosing by an item's params](../guide/layouts.html#choosing-by-an-item-s-params).
 - A pattern and a layout can't themselves be a lookup.
 
 ## Values
 
 Most options take a constant or a value node, `{ "value": …, … }`. Value nodes nest. See [Values](../guide/patterns.html#values).
 
-- `cycle`: values in turn by a counter (`column`, `row`, `checker`, `copy`, `depth`, `orientation`). Made by `cycle(...values)`, or `cycleBy(by, ...values)`. See [Values](../guide/patterns.html#values).
-- `pick`: a seeded random choice per cell. Made by `pick(...values)`. See [Values](../guide/patterns.html#values).
+- `cycle`: values in turn by a counter (`column`, `row`, `checker`, `copy`, `depth`, `orientation`). Made by `cycle(...values)`, counting by `column`, or `cycleBy(by, ...values)`; in JSON, `{ "value": "cycle", "by": "column", "values": [ … ] }`. See [Values](../guide/patterns.html#values).
+- `pick`: a seeded random choice per cell. Made by `pick(...values)`; in JSON, `{ "value": "pick", "values": [ … ] }`. See [Values](../guide/patterns.html#values).
 - `range`: a seeded random number in `[min, max)` per cell. Made by `range(min, max)`. See [Values](../guide/patterns.html#values).
 - `chance`: `true` with a probability, per cell. Made by `chance(probability)`. See [Values](../guide/patterns.html#values).
-- `step`: `from + increment ×` a counter. Made by `step(from, increment, by)`. See [Values](../guide/patterns.html#values).
-- `once`: decided once for the whole pattern; with a `key`, shared across a design's layouts and patterns. Made by `once(value, key)`. See [Values](../guide/patterns.html#values).
-- `shared`: decided once per lattice cell, shared by the nodes with the same `key`. Made by `shared(value, key)`. See [Values](../guide/patterns.html#values).
+- `step`: `from + increment ×` a counter. Made by `step(from, increment, by)`, where `by` defaults to `column`; in JSON, `by` is required. See [Values](../guide/patterns.html#values).
+- `once`: decided once for the whole pattern; with a `key`, shared across a design's layouts and patterns. Made by `once(value, key)`; in JSON, `{ "value": "once", "of": value, "key": key }`. See [Values](../guide/patterns.html#values).
+- `shared`: decided once per lattice cell, shared by the nodes with the same `key`. Made by `shared(value, key)`; in JSON, `{ "value": "shared", "of": value, "key": key }`. See [Values](../guide/patterns.html#values).
 - `param`: a value from the item's `params`, or `otherwise`. Made by `param(name, otherwise)`. See [Values](../guide/patterns.html#values).
 - `lookup`: the entry of a table chosen by one of the item's params, or `otherwise`; as a value, or in place of a child node. Made by `lookup(name, values, otherwise)`. See [Choosing by an item's params](../guide/layouts.html#choosing-by-an-item-s-params).
 
@@ -137,10 +137,15 @@ A look can't ask for these; don't offer them.
 - Opacity or transparency: no node has an opacity, and palette colours are `#rrggbb` only, without alpha. Shapes cover what is beneath them.
 - Blend modes, shadows and blur. The only filter is a cutout's `duotone`, on images.
 - Colours outside the palette: nodes name colour slots, not hex values or CSS colour names, and an item can't give a colour of its own.
+- A look of an item's own: an item gives its text, images, params, sizes and design, never its own layout, pattern or palette. It varies the look only through the params the look reads with `param` and `lookup`.
 - Bézier or elliptical curves: shapes are made of straight lines and circular arcs (`M`, `L`, `A`, `Z`), and `line` draws straight segments.
 - Strokes that vary in width along their length, dashed outlines of shapes (only `line` takes `dash`), and joins other than mitred.
-- Images anywhere but in a cutout: an image can't be drawn by a pattern or by `fill`, and a cutout inside a pattern can't show one. An image beside the collection must be PNG, JPEG or GIF.
+- Images anywhere but in a cutout: an image can't be drawn by a pattern or by `fill`, and a cutout inside a pattern can't show one. An image beside the collection must be PNG, JPEG or GIF, so not SVG or WebP; an image with a `show` must not be a JPEG whose EXIF orientation is other than 1.
+- SVG of your own: a look is made of nodes, and can't hold SVG markup or path data.
 - Text at any angle but 0, 90 and 270 degrees, text along a path, text inside a pattern, or mixed fonts, sizes or colours within one text node. Complex scripts and right-to-left text aren't supported.
+- Fonts by name: text is set only in fonts loaded into the look's `fonts` and drawn as outlines; system fonts and web fonts aren't used. A text node has no weight, style or underline: bold or italic is another font file.
+- Outlined text: `text` has no stroke.
+- Line breaks of your own: newlines and other whitespace count as spaces, and lines break only where the text wraps. A text field holds at most 2000 characters.
 - Animation, interaction, or output other than SVG and PNG.
 
 ## For people building agent tools
