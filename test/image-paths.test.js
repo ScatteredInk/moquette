@@ -208,7 +208,7 @@ test("images is called for each path the drawing shows, options.content's too, o
   assert.equal(hrefs(svg).length, 1);
   assert.throws(
     () => gen.draw(item({ cover: "a.png" }), "card", { images: "a.png" }),
-    /^Error: draw's options\.images must be a function, \(path\) => Uint8Array \| string$/,
+    /^Error: draw's options\.images must be a function, \(path\) => Uint8Array \| string \| \{ href, size \}$/,
   );
 });
 
