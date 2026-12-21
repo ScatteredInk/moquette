@@ -107,6 +107,8 @@ The site documents the latest release; `main` is published beside it as a previe
 - `/moquette/`: the newest `v*` tag.
 - `/moquette/next/`: `main`, with a notice on every page that it describes unreleased changes.
 
+The build also publishes each page as markdown beside its HTML, at the same path ending in `.md`, and `llms.txt` at the root, which lists them (`docs/.vitepress/plain.js`).
+
 A documentation change merged into `main` appears under `next/` at once, and at the root with the next release. A fix to the released documentation that can't wait goes out in a patch release. After tagging a release, check the root.
 
 ## Licence
