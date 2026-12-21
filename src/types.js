@@ -171,13 +171,24 @@
  */
 
 /**
+ * An image in an item's `content`: a string, a path beside the collection or a URL, or `{ src, show }`, the image and
+ * the part of it every cutout shows as large as fits in its outline. `{ src }`, or `show: null`, is the string `src`.
+ * @typedef {object} ImagePart
+ * @property {string} src  the image: a path beside the collection or a URL, as a string in `content` is; with a `show`, a
+ *   path or a `data:` URL, whose size draw reads from its bytes
+ * @property {[number, number, number, number] | null} [show]  the part, `[x, y, width, height]`: fractions of the image's
+ *   width and height from its top-left; `x` and `y` at least 0, `width` and `height` above 0, `x + width` and
+ *   `y + height` at most 1. `[0, 0, 1, 1]` is the whole image
+ */
+
+/**
  * One item of a collection: its information and, once composed, its design. Every field but `id` is optional, and `null`
  * counts as absent; any other key is refused.
  * @typedef {object} Item
  * @property {string} id  the item's identity, unique in the collection, e.g. a post's slug; an item without a stored design
  *   is composed from it
  * @property {Record<string, string> | null} [text]  field → text, set by the layout's `text` nodes
- * @property {Record<string, string> | null} [content]  image name → a path beside the collection (`images/a.png`, read with draw's `images`) or a URL (with a scheme, or starting with `/`), shown in the cutouts whose `content` names it; a path with a `..` segment or a backslash is refused
+ * @property {Record<string, string | ImagePart> | null} [content]  image name → a path beside the collection (`images/a.png`, read with draw's `images`) or a URL (with a scheme, or starting with `/`), or `{ src, show }` naming the part to show; shown in the cutouts whose `content` names it; a path with a `..` segment or a backslash is refused
  * @property {Record<string, any> | null} [params]  values for param() in the layouts
  * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height] to draw this item at; in place of the look's `sizes`
  * @property {any} [data]  the application's own; kept and not read
@@ -281,10 +292,10 @@
  * @typedef {object} DrawOptions
  * @property {[number, number] | null} [size]  [width, height] of this drawing (default: the item's `sizes[layout]`, else the look's `sizes[layout]`)
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
- * @property {Record<string, string | null> | null} [content]  image name → a path beside the collection or a URL, shown in the cutouts whose `content` names it
+ * @property {Record<string, string | ImagePart | null> | null} [content]  image name → a path beside the collection, a URL or `{ src, show }`, shown in the cutouts whose `content` names it; a value replaces the item's whole, `show` included
  * @property {Record<string, any> | null} [params]  values for param() in the layout; a number must be a number, not text such as "0.5"
  * @property {Record<string, string | null> | null} [text]  field → text, set by the layout's `text` nodes
- * @property {(path: string) => Uint8Array | string} [images]  reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL, or a URL written as the href. Without it, a path throws
+ * @property {(path: string) => Uint8Array | string | { href: string, size: [number, number] }} [images]  reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL; a URL written as the href; or `{ href, size }`, the URL and the image's [width, height] in pixels. For an image with a `show`, its size is read from the bytes' header, or given as `size`; a plain URL throws. Without it, a path throws
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element
  * @property {number} [minCell]  subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
@@ -319,7 +330,7 @@
  * Options of a generator's geometry: as draw's, laid over the item's fields for this geometry only.
  * @typedef {object} GeometryOptions
  * @property {[number, number] | null} [size]  [width, height] (default: the item's `sizes[layout]`, else the look's `sizes[layout]`)
- * @property {Record<string, string | null> | null} [content]  image name → a path beside the collection or a URL
+ * @property {Record<string, string | ImagePart | null> | null} [content]  image name → a path beside the collection, a URL or `{ src, show }`; a `show` doesn't change what geometry places
  * @property {Record<string, any> | null} [params]  values for param() in the layout
  * @property {Record<string, string | null> | null} [text]  field → text, set by the layout's `text` nodes
  */
@@ -443,7 +454,7 @@
  * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => Array<FixedChange | LookChange>} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), with the layouts affected, and the items either can't draw; a layout both looks give a fixed design is compared once and listed first, in one `{ fixed: true, layouts }` entry, when the collection holds a stored design; changes nothing
  * @property {(collection: Collection, previous: Generator, options?: ChangesSinceOptions) => Array<FixedChange | VersionChange>} changesSince  the layouts with a fixed design that differ, in one entry first, and the stored items whose drawings differ between `previous`, a generator from the version of moquette their designs were drawn with (0.2 or later), and this generator, each drawn as stored in every layout at the size this generator resolves and at each size in `options.sizes` (their geometry, in a look without a palette), with the layouts that differ, and the items either can't draw; skips drafts and, in a look with a palette, designs of layout choices only; throws for a 0.1 generator, and for an item and layout with no size; changes nothing
  * @property {(collection: Collection) => RefitResult} refit  applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
- * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), and for a path in `options.content` with a `..` segment or a backslash; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
+ * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), for an image with a `show` whose size it can't read (a plain URL from `images`, a header it can't read, a JPEG whose EXIF orientation isn't 1, a `data:` URL that isn't PNG, JPEG or GIF), and for a value in `options.content` checkCollection would refuse; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
  * @property {(item: Item, layout: string, options?: GeometryOptions) => Geometry} geometry  what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing or a param matches no entry of a lookup on a layout node it reaches; throws, naming the key, if options has a key geometry doesn't have
  * @property {(design: Design) => Record<string, string>} colours  the colour slot → hex map draw paints a design with: base, the accent slots, contrast (the derived one, for a design without one), ink and every fixed colour; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
  * @property {(design: Design, options: TextColourOptions) => string} textColour  the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or both `colour` and `color` or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one

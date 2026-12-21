@@ -59,6 +59,38 @@ export function drawings({ createGenerator, loadFont }, configs, fonts) {
           gen.draw({ id: "item", design, text }, layout, { size: [w, h] }).svg,
       );
     }
+    if (name === "records")
+      out["records/disc-framed"] = framed(createGenerator, config, designs[0]);
   }
   return out;
+}
+
+// a 16 × 12 PNG, blue with an orange square right of centre, as a data: URL
+const IMAGE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAYAAABr5z2BAAAAKklEQVR4nGPUyp/+n4ECQB8DThmfApKowOysGZAcNQAEiDIAHxg1gIEBAMwWKUEM+241AAAAAElFTkSuQmCC";
+
+/**
+ * One framed drawing (#172 I16): the records disc with its paper label showing a part of an image, the square, for one
+ * design; placing the part reads the image's size from the data: URL's header.
+ */
+function framed(createGenerator, config, design) {
+  const children = config.layouts.disc.children.map((c) => {
+    if (c.colour !== "paper") return c;
+    const { colour, ...label } = c;
+    return { ...label, content: "label", child: { type: "solid", colour } };
+  });
+  const gen = createGenerator({
+    ...config,
+    layouts: {
+      ...config.layouts,
+      disc: { ...config.layouts.disc, children },
+    },
+  });
+  const item = {
+    id: "item",
+    design,
+    text: { title: TEXT.title, artist: TEXT.artist },
+    content: { label: { src: IMAGE, show: [0.5, 0.1, 0.4, 0.5] } },
+  };
+  return [gen.draw(item, "disc", { size: config.sizes.disc }).svg];
 }

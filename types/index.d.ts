@@ -11,6 +11,7 @@ export type PaletteOptions = import("./types.js").PaletteOptions;
 export type ColourRules = import("./types.js").ColourRules;
 export type Design = import("./types.js").Design;
 export type Item = import("./types.js").Item;
+export type ImagePart = import("./types.js").ImagePart;
 export type Collection = import("./types.js").Collection;
 export type ComposeOptions = import("./types.js").ComposeOptions;
 export type ComposeResult = import("./types.js").ComposeResult;

@@ -80,6 +80,175 @@ export const imageDataUrl = (bytes) => {
   return type ? `data:${type[0]};base64,${base64(bytes)}` : null;
 };
 
+/**
+ * Internal: an image's width and height in pixels, read from the header of a PNG, JPEG or GIF, as `{ size }`; or why it
+ * can't be used, as `{ why }`: bytes that aren't one of those types, a header whose size can't be read, or a JPEG whose
+ * EXIF orientation isn't 1 (a turned JPEG shows one part in a browser and another in toPng).
+ * @param {Uint8Array} bytes
+ * @returns {{ size: [number, number] } | { why: string }}
+ */
+export const imageSize = (bytes) => {
+  const type = IMAGE_TYPES.find(([, sig]) =>
+    sig.every((b, i) => bytes[i] === b),
+  )?.[0];
+  if (!type) return { why: "its bytes aren't a PNG, JPEG or GIF" };
+  const n = bytes.length,
+    u16 = (i, le) =>
+      le ? bytes[i] | (bytes[i + 1] << 8) : (bytes[i] << 8) | bytes[i + 1],
+    u32 = (i) => u16(i) * 0x10000 + u16(i + 2);
+  const unread = { why: "its width and height can't be read from its header" };
+  const sized = (w, h) => (w > 0 && h > 0 ? { size: [w, h] } : unread);
+  if (type === "image/png")
+    // the IHDR chunk comes first: its width and height, big-endian, at bytes 16 and 20
+    return n >= 24 && String.fromCharCode(...bytes.subarray(12, 16)) === "IHDR"
+      ? sized(u32(16), u32(20))
+      : unread;
+  if (type === "image/gif")
+    // the logical screen's width and height, little-endian, at bytes 6 and 8
+    return n >= 10 ? sized(u16(6, true), u16(8, true)) : unread;
+  // a JPEG: its segments, walked to the first start of frame (SOFn, but not DHT, JPG or DAC); an Exif APP1 segment before
+  // it gives the orientation
+  let orientation = 1,
+    i = 2;
+  while (i + 4 <= n) {
+    if (bytes[i] !== 0xff) return unread;
+    const m = bytes[i + 1];
+    // fill bytes, and markers without a length
+    if (m === 0xff) {
+      i += 1;
+      continue;
+    }
+    if (m === 0x01 || (m >= 0xd0 && m <= 0xd8)) {
+      i += 2;
+      continue;
+    }
+    // the end of the image, or the scan's data, before a frame
+    if (m === 0xd9 || m === 0xda) return unread;
+    const len = u16(i + 2),
+      at = i + 4,
+      end = i + 2 + len;
+    if (len < 2 || end > n) return unread;
+    if (
+      m === 0xe1 &&
+      end - at >= 14 &&
+      String.fromCharCode(...bytes.subarray(at, at + 6)) === "Exif\0\0"
+    )
+      orientation = exifOrientation(bytes.subarray(at + 6, end)) ?? orientation;
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+      if (end - at < 5) return unread;
+      if (orientation !== 1)
+        return {
+          why: `its EXIF orientation is ${orientation}, not 1: store the image upright, without the flag`,
+        };
+      return sized(u16(at + 3), u16(at + 1));
+    }
+    i = end;
+  }
+  return unread;
+};
+// the orientation (tag 0x0112) in an Exif block's first IFD, or null if it has none or can't be read
+const exifOrientation = (t) => {
+  const le =
+    t[0] === 0x49 && t[1] === 0x49
+      ? true
+      : t[0] === 0x4d && t[1] === 0x4d
+        ? false
+        : null;
+  if (le === null) return null;
+  const u16 = (i) => (le ? t[i] | (t[i + 1] << 8) : (t[i] << 8) | t[i + 1]);
+  const u32 = (i) =>
+    le ? u16(i) + u16(i + 2) * 0x10000 : u16(i) * 0x10000 + u16(i + 2);
+  const ifd = u32(4);
+  if (ifd + 2 > t.length) return null;
+  const count = u16(ifd);
+  for (let k = 0; k < count; k++) {
+    const e = ifd + 2 + k * 12;
+    if (e + 12 > t.length) return null;
+    if (u16(e) === 0x0112) return u16(e + 8);
+  }
+  return null;
+};
+
+/** Internal: an image's `content` value's src: a string is its own. */
+export const imageSrc = (value) =>
+  typeof value === "string" ? value : value.src;
+
+/**
+ * Internal: content with each image that names no part (`{ src }`, or `show: null`) reduced to its src string, as
+ * everything reads it, ids included; an image with a `show` is kept as `{ src, show }`.
+ */
+export const plainContent = (content) =>
+  content == null
+    ? content
+    : Object.fromEntries(
+        Object.entries(content).map(([k, v]) => [
+          k,
+          isObject(v)
+            ? v.show == null
+              ? v.src
+              : { src: v.src, show: v.show }
+            : v,
+        ]),
+      );
+
+/** Internal: content with every image as its src string, as changes and changesSince draw it. */
+export const srcContent = (content) =>
+  content == null
+    ? content
+    : Object.fromEntries(
+        Object.entries(content).map(([k, v]) => [k, isObject(v) ? v.src : v]),
+      );
+
+const SHOW_RULE =
+  "show is [x, y, width, height], fractions of the image's width and height from its top-left: x and y at least 0, width and height above 0, x + width and y + height at most 1";
+
+/**
+ * Internal: the refusal of an image's `content` value, or null: a value that is neither a string nor `{ src, show }`, a
+ * malformed `show`, a `show` whose src is `""` or isn't a path beside the collection or a `data:` URL, or (with
+ * `paths`) a path that leaves the collection's folder. `who` names the item and the image.
+ * @param {string} who
+ * @param {unknown} value
+ * @param {boolean} [paths]  also refuse a path with a `..` segment or a backslash
+ * @returns {Error | null}
+ */
+export const imageValueError = (who, value, paths = true) => {
+  if (typeof value === "string")
+    return paths ? imagePathError(who, value) : null;
+  if (!isObject(value))
+    return new Error(`${who} must be a string or { src, show }`);
+  for (const k of Object.keys(value))
+    if (k !== "src" && k !== "show")
+      return new Error(
+        `${who} has the key ${JSON.stringify(k)}; an image is a string or { src, show }`,
+      );
+  if (typeof value.src !== "string")
+    return new Error(`${who}: src must be a string`);
+  const { src, show } = value;
+  if (show != null) {
+    const ok =
+      Array.isArray(show) &&
+      show.length === 4 &&
+      show.every((x) => typeof x === "number" && Number.isFinite(x)) &&
+      show[0] >= 0 &&
+      show[1] >= 0 &&
+      show[2] > 0 &&
+      show[3] > 0 &&
+      show[0] + show[2] <= 1 &&
+      show[1] + show[3] <= 1;
+    if (!ok)
+      return new Error(
+        `${who} has show ${JSON.stringify(show) ?? String(show)}; ${SHOW_RULE}`,
+      );
+    if (src === "")
+      return new Error(`${who} has a show but no image: its src is ""`);
+    if (imagePath(src) === null && !/^data:/i.test(src))
+      return new Error(
+        `${who} has a show, so its src must be a path beside the collection or a data: URL, whose size draw can read; got ${JSON.stringify(src)}`,
+      );
+  }
+  return paths ? imagePathError(who, src) : null;
+};
+
 /** An item in messages: by its id, or by its place (from 0) when it has no usable id; without a place, "the item". */
 export const itemName = (item, n) =>
   isObject(item) && isId(item.id)
@@ -125,18 +294,21 @@ export function checkItem(item, n, values) {
   if (!values) return;
   for (const [k, what] of [
     ["text", "field: text"],
-    ["content", "image name: path or URL"],
+    ["content", "image name: path, URL or { src, show }"],
   ]) {
     if (item[k] == null) continue;
     if (!isObject(item[k]))
       throw new Error(`${name}: ${k} must be an object of ${what}`);
     for (const [field, v] of Object.entries(item[k])) {
-      if (typeof v !== "string")
+      if (k === "content") {
+        if (typeof v !== "string" && !isObject(v))
+          throw new Error(
+            `${name}: content.${field} must be a string or { src, show }`,
+          );
+        const e = imageValueError(`${name}: image ${JSON.stringify(field)}`, v);
+        if (e) throw e;
+      } else if (typeof v !== "string")
         throw new Error(`${name}: ${k}.${field} must be a string`);
-      const e =
-        k === "content" &&
-        imagePathError(`${name}: image ${JSON.stringify(field)}`, v);
-      if (e) throw e;
     }
   }
   if (item.params != null && !isObject(item.params))
@@ -192,7 +364,8 @@ export function checkItems(collection, values = false) {
  * @returns {import('./types.js').Collection} the collection
  * @throws {Error} naming the item (by id, or by its place from 0): an item that isn't an object, an unknown key (including
  *   `pinned` and `seed`), a missing, repeated or empty id, a field of the wrong type (`text`, `content`, `params`, `sizes`,
- *   `design`), or an image named by a path with a `..` segment or a backslash
+ *   `design`), an image named by a path with a `..` segment or a backslash, or an image `{ src, show }` with another key,
+ *   a malformed `show`, or a `show` whose `src` is `""` or isn't a path beside the collection or a `data:` URL
  */
 export function checkCollection(collection) {
   return checkItems(collection, true);
