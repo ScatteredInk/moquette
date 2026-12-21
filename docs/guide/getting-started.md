@@ -4,6 +4,8 @@ import { data } from './getting-started.data.js'
 
 # Getting started
 
+These pages are also published as markdown, for agents: each page's copy is at its path ending in `.md`, and [llms.txt](/llms.txt) lists them.
+
 ## Install
 
 ```sh
