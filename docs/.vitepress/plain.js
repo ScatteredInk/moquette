@@ -560,11 +560,14 @@ export async function plainPage(srcDir, page, { drawing, base = "/", notice }) {
       i = j;
       continue;
     }
+    // an empty anchor, such as the API reference's `<a id="property-x"></a>` in a table row, is only a link target
     out.push(
-      line.replace(
-        /(`+)[\s\S]*?\1|(\]\()([^)\s]+)(\))/g,
-        (m, code, a, href, b) => (code ? m : `${a}${link(href)}${b}`),
-      ),
+      line
+        .replace(/<a id="[^"]*"><\/a>\s?/g, "")
+        .replace(
+          /(`+)[\s\S]*?\1|(\]\()([^)\s]+)(\))/g,
+          (m, code, a, href, b) => (code ? m : `${a}${link(href)}${b}`),
+        ),
     );
   }
   const text = `${(notice ? [notice, "", ...out] : out)

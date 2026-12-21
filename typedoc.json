@@ -6,7 +6,8 @@
   "tsconfig": "tsconfig.json",
   "plugin": [
     "typedoc-plugin-markdown",
-    "typedoc-vitepress-theme"
+    "typedoc-vitepress-theme",
+    "./scripts/typedoc-defaults.mjs"
   ],
   "out": "docs/reference/api",
   "docsRoot": "docs",
@@ -19,5 +20,13 @@
     "kind",
     "alphabetical"
   ],
-  "disableSources": true
+  "disableSources": true,
+  "interfacePropertiesFormat": "table",
+  "typeAliasPropertiesFormat": "table",
+  "parametersFormat": "table",
+  "propertyMembersFormat": "table",
+  "typeDeclarationFormat": "table",
+  "tableColumnSettings": {
+    "leftAlignHeaders": true
+  }
 }

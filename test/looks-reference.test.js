@@ -281,6 +281,44 @@ test("the palette's typedefs have the keys the code reads", {
     assert.ok(p.doc, `palette's ${p.name} has no description`);
 });
 
+test("the API reference gives every default in the table, for the types it documents", {
+  skip: !node,
+}, () => {
+  const out = join(mkdtempSync(join(tmpdir(), "api-")), "api");
+  const r = spawnSync(
+    process.execPath,
+    [
+      join(root, "node_modules", "typedoc", "bin", "typedoc"),
+      "--out",
+      out,
+      "--logLevel",
+      "Error",
+    ],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const [kind, options] of Object.entries(DEFAULTS)) {
+    const file = join(out, "interfaces", `${homeOf(kind)[0]}.md`);
+    // ShapePart has no page: the package doesn't export it
+    if (homeOf(kind)[0] === "ShapePart") continue;
+    assert.ok(
+      existsSync(file),
+      `the API reference has no page for ${homeOf(kind)[0]}`,
+    );
+    const text = readFileSync(file, "utf8");
+    assert.match(text, /\| Default value \|/, `${file} has no Default column`);
+    for (const [name, value] of Object.entries(options)) {
+      const line = text
+        .split("\n")
+        .find((l) => l.includes(`<a id="property-${name.toLowerCase()}"></a>`));
+      assert.ok(
+        line?.includes(`| \`${written(value)}\` |`),
+        `the API page for ${homeOf(kind)[0]} doesn't give ${name}'s default, ${written(value)}`,
+      );
+    }
+  }
+});
+
 test("the shape library gives the same path commands as Looks", () => {
   const shapes = readFileSync(
     join(root, "docs", "reference", "shapes.md"),
