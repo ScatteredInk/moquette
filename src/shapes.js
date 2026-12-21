@@ -13,8 +13,9 @@ import {
   commandsOf,
   BOX,
 } from "./outline.js";
+import { DEFAULTS } from "./defaults.js";
 
-const PART_KEYS = [
+export const PART_KEYS = [
   "shape",
   "at",
   "size",
@@ -312,10 +313,14 @@ export function shapesFor(shapes, built, rigid, seed, params) {
           ),
         ];
       };
-      const wh = pair("size", 1, ["w", "h"]),
+      const wh = pair("size", DEFAULTS.part.size, ["w", "h"]),
         one = wh
           ? null
-          : numberOf(v("size", 1), `${path}.size`, "a part's size"),
+          : numberOf(
+              v("size", DEFAULTS.part.size),
+              `${path}.size`,
+              "a part's size",
+            ),
         [sw, sh] = wh ?? [one, one];
       if (!(sw > 0 && sh > 0)) return;
       const cmds = Object.hasOwn(built, kind)
@@ -326,11 +331,11 @@ export function shapesFor(shapes, built, rigid, seed, params) {
         throw new Error(
           `${path}.size: [w, h] can't size "${kind}", which keeps its proportions`,
         );
-      const point = pair("at", [0.5, 0.5], ["x", "y"]);
+      const point = pair("at", DEFAULTS.part.at, ["x", "y"]);
       if (!point) throw new Error(`${path}.at: must be a point: [x, y]`);
       const [ax, ay] = point;
       const turn = numberOf(
-        v("rotate", 0),
+        v("rotate", DEFAULTS.part.rotate),
         `${path}.rotate`,
         "a part's rotate",
       );
@@ -344,7 +349,7 @@ export function shapesFor(shapes, built, rigid, seed, params) {
         throw new Error(
           `${path}.mirror: a part's mirror must be "x" or "y", not ${JSON.stringify(mirror)}`,
         );
-      const cut = v("cut", false);
+      const cut = v("cut", DEFAULTS.part.cut);
       if (typeof cut !== "boolean")
         throw new Error(
           `${path}.cut: a part's cut must be true or false, not ${JSON.stringify(cut)}`,

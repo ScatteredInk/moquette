@@ -42,6 +42,7 @@ import {
   given as isGiven,
 } from "./reads.js";
 import { versionMismatch } from "./version.js";
+import { DEFAULTS } from "./defaults.js";
 
 // each generator's composeSeeds, for the module function of that name
 const SEEDS = new WeakMap();
@@ -548,7 +549,13 @@ export function createGenerator(look, opts = {}) {
     }
   }
   checkConfig(look.layouts, ownPatterns);
-  const { palette, layouts, accents = 3, rules, spread = true } = look;
+  const {
+    palette,
+    layouts,
+    accents = DEFAULTS.look.accents,
+    rules,
+    spread = DEFAULTS.look.spread,
+  } = look;
   const scheme = coloured ? colourScheme(palette, accents, rules) : null;
   const colourSlots = coloured ? scheme.slotNames : null;
 
@@ -1106,7 +1113,7 @@ export function createGenerator(look, opts = {}) {
         if (node.type === "cutout")
           for (const k of node.shape !== undefined
             ? leaves(node.shape)
-            : [own(d.windows, node.windowSlot || "window")])
+            : [own(d.windows, node.windowSlot || DEFAULTS.cutout.windowSlot)])
             found.push(() => shape(k));
       }
       for (const [k, x] of Object.entries(node)) {
