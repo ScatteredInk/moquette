@@ -164,7 +164,8 @@ const exifOrientation = (t) => {
   for (let k = 0; k < count; k++) {
     const e = ifd + 2 + k * 12;
     if (e + 12 > t.length) return null;
-    if (u16(e) === 0x0112) return u16(e + 8);
+    // a SHORT (3), as the standard writes it, or a LONG (4)
+    if (u16(e) === 0x0112) return u16(e + 2) === 4 ? u32(e + 8) : u16(e + 8);
   }
   return null;
 };
