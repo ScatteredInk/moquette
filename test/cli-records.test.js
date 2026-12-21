@@ -19,12 +19,15 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
 import {
+  createGenerator,
   formatCollection,
+  loadFont,
   parseCollection,
   toPng,
   version,
 } from "../src/index.js";
 import { pixel } from "./pixel.js";
+import { createGenerator as rainbowOf } from "./fixtures/moquette-0.3-rainbow/index.js";
 
 const BIN = fileURLToPath(new URL("../bin/moquette.js", import.meta.url));
 const CONFIG = fileURLToPath(
@@ -1165,6 +1168,112 @@ test("draw and render, run from another folder, show the part of an image an ite
     assert.match(refused.err, new RegExp(`item "${id}": ${message.source}`));
     t.diagnostic(`${JSON.stringify(value)}: ${refused.err.trim()}`);
   }
+});
+
+test("changes --since -o draws an item with a framed image with the previous version, as changesSince compares it (#161, #172 I16)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  // the records look as it is: moquette 0.3's cutouts show no content, and its draw refuses an image that isn't a string
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  const config = join(dir, "records.json"),
+    itemsFile = join(dir, "items.json"),
+    out = join(dir, "changes.html");
+  writeFileSync(config, JSON.stringify(look));
+  // telephone-exchange, the record the fixture's rainbow draws differently, with a framed label
+  const id = "telephone-exchange";
+  const part = { src: "images/low-tide.png", show: [0.65, 0.3, 0.2, 0.4] };
+  const items = parseCollection(original).map((item) =>
+    item.id === id ? { ...item, content: { label: part } } : item,
+  );
+  writeFileSync(itemsFile, formatCollection(items));
+  t.diagnostic(`${id}'s label is ${JSON.stringify(part)}`);
+
+  const fixture = "./test/fixtures/moquette-0.3-rainbow";
+  const r = moquette(
+    ROOT,
+    "changes",
+    config,
+    "--items",
+    itemsFile,
+    "--since",
+    fixture,
+    "-o",
+    out,
+  );
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, `${id}  sleeve, disc\n`);
+  t.diagnostic(`changes --since ${fixture}: ${r.out.trim()}`);
+
+  // each row shows the previous version beside this version
+  const page = readFileSync(out, "utf8");
+  const rows = [
+    ...page.matchAll(/<h2>([^<]*)<\/h2>((?:<figure.*?<\/figure>)*)/g),
+  ].map(([, label, figures]) => [
+    label,
+    [
+      ...figures.matchAll(
+        /<figure[^>]*>(<svg(?:(?!<figure).)*?<\/svg>)<figcaption>([^<]*)<\/figcaption>/g,
+      ),
+    ].map((m) => [m[2], m[1]]),
+  ]);
+  assert.deepEqual(
+    rows.map(([label, figures]) => [label, figures.map(([c]) => c)]),
+    [
+      [`${id}  sleeve`, ["the previous version", "this version"]],
+      [`${id}  disc`, ["the previous version", "this version"]],
+    ],
+  );
+  t.diagnostic(
+    `-o: ${rows.map(([label, figures]) => `${label.replace("  ", " in ")} (${figures.map(([c]) => c).join(", ")})`).join("; ")}`,
+  );
+
+  // the library agrees: changesSince lists the item alike, and the page's drawings are both versions' drawings of it
+  // with the image as its src string, as changesSince compares it
+  const loaded = structuredClone(look);
+  for (const [k, f] of Object.entries(loaded.fonts))
+    loaded.fonts[k] = loadFont(readFileSync(f));
+  const previous = rainbowOf(loaded),
+    gen = createGenerator(loaded);
+  assert.deepEqual(gen.changesSince(items, previous), [
+    { id, layouts: ["sleeve", "disc"] },
+  ]);
+  const compared = {
+    ...items.find((item) => item.id === id),
+    content: { label: part.src },
+  };
+  const asShown = (svg) =>
+    svg.replace(/ width="\d+(\.\d+)?" height="\d+(\.\d+)?"/, "");
+  rows.forEach(([label, figures], n) => {
+    const layout = label.split("  ")[1];
+    const drawn = [previous, gen].map((g, side) =>
+      asShown(
+        g.draw(compared, layout, {
+          size: look.sizes[layout],
+          id: `c${n}-${side}`,
+          [Symbol.for("moquette.draw.pathsAsWritten")]: true,
+        }).svg,
+      ),
+    );
+    assert.deepEqual(
+      figures.map(([, svg]) => svg),
+      drawn,
+    );
+  });
+  // given the framed image as it is stored, the previous version can't draw the item: what the page lost
+  assert.throws(
+    () =>
+      previous.draw(
+        items.find((item) => item.id === id),
+        "disc",
+      ),
+    /content\.label must be a string/,
+  );
+  t.diagnostic(
+    `the page's previous drawings are the previous version's of ${JSON.stringify(compared.content)}`,
+  );
 });
 
 test("the CLI writes no second file beside the collection or the config (#78 I9, #79 I12)", {

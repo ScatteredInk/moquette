@@ -22,7 +22,12 @@ import {
   parseCollection,
   formatCollection,
 } from "../src/index.js";
-import { imagePath, imagePathError, imageDataUrl } from "../src/collection.js";
+import {
+  imagePath,
+  imagePathError,
+  imageDataUrl,
+  srcContent,
+} from "../src/collection.js";
 import { versionMismatch } from "../src/version.js";
 import { compact } from "./json.js";
 import { galleryPage, changesPage } from "./gallery.js";
@@ -551,10 +556,18 @@ function changeLines(entry) {
   for (const p of entry.problems || []) lines.push(`  ${problemLine(p)}`);
   return lines;
 }
+/** an item with each image in its content as its src string, as changes and changesSince compare it */
+const asCompared = (item) =>
+  item.content !== null &&
+  typeof item.content === "object" &&
+  !Array.isArray(item.content)
+    ? { ...item, content: srcContent(item.content) }
+    : item;
 /**
  * The page's rows for changes' or changesSince's list: { label, svgs: [before, after], captions? } for each listed item
  * and layout, each fixed layout once, drawn as the list was compared: at the size each side's config resolves, else the
- * first of --sizes, with an image path written as the path, and with placeholders when comparing two configs. A side
+ * first of --sizes, with each image as its src string and a path written as the path, and with placeholders when
+ * comparing two configs. A side
  * that can't draw gives null. An item listed with an error is drawn in every layout the config gives it a size for, or
  * --sizes does; when the new look can't draw its design, its new side is the design refit gives it, captioned `renewed`
  * (none in a look without a palette, where refit throws). One listed only for problems or as not compared isn't drawn
@@ -598,7 +611,8 @@ function changeRows(list, items, before, after, sizes, placeholders, renewed) {
     ].map(([g, size, it], side) => {
       if (!it) return null;
       try {
-        return g.draw(it, layout, {
+        // each image as its src string, as both calls give it to both generators: a previous version has no show
+        return g.draw(asCompared(it), layout, {
           ...(size ? { size } : {}),
           id: `c${n}-${side}`,
           ...(placeholders ? { placeholders } : {}),
