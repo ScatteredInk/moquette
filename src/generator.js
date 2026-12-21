@@ -87,13 +87,14 @@ const tally = (counts, key, value) => {
   m.set(value, (m.get(value) || 0) + 1);
   return m;
 };
-// the bytes of a data: URL, base64 or percent-encoded; null if it can't be decoded
+// the bytes of a data: URL, base64 (percent-decoded first, as toPng reads it) or percent-encoded; null if it can't be
+// decoded
 const dataUrlBytes = (url) => {
   const m = /^data:([^,]*),(.*)$/is.exec(url);
   if (!m) return null;
   try {
     const raw = /;base64$/i.test(m[1])
-      ? atob(m[2].replace(/\s/g, ""))
+      ? atob(decodeURIComponent(m[2]).replace(/\s+/g, ""))
       : m[2].replace(/%([0-9a-f]{2})/gi, (_, h) =>
           String.fromCharCode(Number.parseInt(h, 16)),
         );
@@ -108,7 +109,8 @@ const dataUrlBytes = (url) => {
 // header (a path's or a data: URL's), or given by images. `who` names the item
 const imageOf = (who, opts) => {
   const asWritten = opts[PATHS_AS_WRITTEN] === true,
-    read = new Map();
+    read = new Map(),
+    dataSizes = new Map();
   // what images gives for a path: { href, bytes } or { href, size }, or { href } for a URL
   const got = (at, path) => {
     if (read.has(path)) return read.get(path);
@@ -159,11 +161,14 @@ const imageOf = (who, opts) => {
     const named = `${who}: image ${JSON.stringify(field)}`;
     if (path === null || asWritten) {
       if (!show || path !== null) return { href: src };
-      // a data: URL, the only value besides a path a show is allowed with
-      const bytes = dataUrlBytes(src);
+      // a data: URL, the only value besides a path a show is allowed with; its size read once a drawing, as a path's
       const at = `${named} is a data: URL`;
-      if (!bytes) throw new Error(`${at}; it can't be decoded`);
-      return { href: src, size: sizeOf(at, bytes) };
+      if (!dataSizes.has(src)) {
+        const bytes = dataUrlBytes(src);
+        if (!bytes) throw new Error(`${at}; it can't be decoded`);
+        dataSizes.set(src, sizeOf(at, bytes));
+      }
+      return { href: src, size: dataSizes.get(src) };
     }
     const at = `${named} is a path beside the collection, ${path}`;
     const r = got(at, path);
@@ -1751,7 +1756,7 @@ export function createGenerator(look, opts = {}) {
       throw new Error("draw's options.paintText must be true or false");
     if (opts.images != null && typeof opts.images !== "function")
       throw new Error(
-        "draw's options.images must be a function, (path) => Uint8Array | string",
+        "draw's options.images must be a function, (path) => Uint8Array | string | { href, size }",
       );
     // a layout with a fixed design is drawn with it, for any item, a draft included, and reads nothing of the item but its size
     const fixedDesign = own(fixed, name);
