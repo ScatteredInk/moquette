@@ -1461,8 +1461,11 @@ export type TextLine = {
  * One node a layout places. `path` is the list of keys that locate the node in the look, e.g.
  * `["layouts", "sleeve", "right", "parts", 0, 1]`; it is not a stable id. `box` is the region the node is drawn in; for a
  * `box` node, the box it places its child in; for a cutout, its size square, as its anchor. A cutout's child is a region of
- * its own (its path ends in `"child"`), clipped by the cutout's outline: a `fill` with the box its pattern or image is
- * painted in, any other node with the outline's bounding box. Nothing inside a pattern has a region.
+ * its own (its path ends in `"child"`), clipped by the cutout's outline. When the item gives the image the cutout's
+ * `content` names, the child isn't drawn: its box is the cutout's 1.2 × `size` box, whatever the child is, with no regions
+ * inside it; with a part (`show`), draw writes the image larger and the outline clips it, and the box is still the
+ * 1.2 × `size` box. Otherwise a `fill` child has the 1.2 × `size` box its pattern is painted in, and any other child the
+ * outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
  * `[…, "child", "values", "12"]`; the lookup has no region of its own.
  * Numbers are rounded to 2 decimal places.

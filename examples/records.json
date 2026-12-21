@@ -326,7 +326,52 @@
         },
         { "type": "cutout", "shape": "circle", "size": 0.022, "colour": "vinyl" }
       ]
+    },
+    "picture": {
+      "type": "over",
+      "children": [
+        { "type": "cutout", "shape": "circle", "size": 1, "colour": "vinyl" },
+        {
+          "type": "cutout",
+          "shape": "circle",
+          "size": 0.95,
+          "content": "photo",
+          "duotone": ["ink", ["base", "a", "b", "c"]],
+          "child": { "type": "fill", "slot": "primary" }
+        },
+        { "type": "cutout", "shape": "circle", "size": 0.27, "colour": "paper" },
+        {
+          "type": "box",
+          "at": [0.4, 0.405],
+          "size": [0.2, 0.08],
+          "child": {
+            "type": "text",
+            "field": "title",
+            "font": "anton",
+            "size": 0.4,
+            "lines": 2,
+            "align": "centre",
+            "valign": "bottom",
+            "case": "upper"
+          }
+        },
+        {
+          "type": "box",
+          "at": [0.41, 0.525],
+          "size": [0.18, 0.045],
+          "child": {
+            "type": "text",
+            "field": "artist",
+            "font": "anton",
+            "size": 0.45,
+            "lines": 2,
+            "align": "centre",
+            "case": "upper"
+          }
+        },
+        { "type": "cutout", "shape": "circle", "size": 0.022, "colour": "vinyl" }
+      ]
     }
   },
-  "sizes": { "sleeve": [600, 600], "disc": [600, 600] }
+  "sizes": { "sleeve": [600, 600], "disc": [600, 600], "picture": [600, 600] }
 }

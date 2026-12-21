@@ -68,22 +68,23 @@ Any other key in `options` is refused, naming it.
 A series kept as files is a folder: the collection, with its images beside it. A value in `content` is either a path to one of those files or a URL:
 
 - A value with a scheme (letters, digits, `+`, `-` or `.` before a `:` that comes before any `/`, as in `https:`, `data:`, `file:` or `C:\`), or starting with `/`, is a URL. It is written into the SVG as given.
-- Any other value is a path beside the collection: `images/low-tide.png` is the file `images/low-tide.png` in the collection's folder. A leading `./` is left off: `./images/a.png` is `images/a.png`. A path is used as written, not URL-decoded, and its case counts.
+- Any other value is a path beside the collection: `photos/botany-bay-1965.jpg` is the file `photos/botany-bay-1965.jpg` in the collection's folder. A leading `./` is left off: `./images/a.png` is `images/a.png`. A path is used as written, not URL-decoded, and its case counts.
 - `""` is no image.
 
 A path with a `..` segment or a `\` is refused, naming the item and the image: in an item, by `checkCollection`, `parseCollection`, `draw`, `geometry` and `problems`; in `options.content`, by `draw`. A path can't leave the collection's folder.
 
-`draw` reads a path with `options.images`, called once a drawing for each path the drawing shows:
+`draw` reads a path with `options.images`, called once a drawing for each path the drawing shows. In the records example, the `picture` layout shows an item's `photo` across the face of a picture disc, and Low Tide at Margate gives one beside the collection:
 
 ```js
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const item = { id: 'low-tide-at-margate', content: { label: 'images/low-tide.png' }, design };
-gen.draw(item, 'sleeve', { images: (path) => readFileSync(join(folder, path)) });
-// <image href="data:image/png;base64,iVBORw0KGgo…" …>
-gen.draw(item, 'sleeve');
-// Error: item "low-tide-at-margate": image "label" is a path beside the collection, images/low-tide.png; give draw's images to read it
+const folder = 'examples';
+const tide = collection.find((one) => one.id === 'low-tide-at-margate');
+// tide.content: { photo: 'photos/botany-bay-1965.jpg' }
+gen.draw(tide, 'picture', { images: (path) => readFileSync(join(folder, path)) });
+// <image href="data:image/jpeg;base64,/9j/4AAQSkZJRg…" x="-42" y="-42" width="684" height="684" preserveAspectRatio="xMidYMid slice" …/>
+gen.draw(tide, 'picture');
+// Error: item "low-tide-at-margate": image "photo" is a path beside the collection, photos/botany-bay-1965.jpg; give draw's images to read it
 ```
 
 - Bytes (a `Uint8Array`) are written as a `data:` URL, its type read from the first bytes. Only PNG, JPEG and GIF are taken, the types `toPng` reads; other bytes throw, naming the item, the image and the path. The drawing holds its images, so it shows them wherever it is opened, and `toPng` needs no `images` for it.
@@ -99,14 +100,13 @@ gen.draw(item, 'sleeve');
 An image in `content` may name the part of it to show, `{ src, show }`. Every cutout that shows the image shows that part as large as fits in its outline, and fills the rest with the image around it, so a circle, a square and a tall window all show the same part.
 
 ```js
-const item = {
-  id: 'low-tide-at-margate',
-  content: { label: { src: 'images/low-tide.png', show: [0.55, 0.2, 0.3, 0.4] } },
-  design,
+const arch = {
+  ...tide,
+  content: { photo: { src: 'photos/botany-bay-1965.jpg', show: [0.2, 0.25, 0.4, 0.45] } },
 };
-gen.draw(item, 'disc', { images: (path) => readFileSync(join(folder, path)) });
-// images/low-tide.png is 1600 × 1200; the part 55–85% across and 20–60% down fills the label
-// <image href="data:image/png;base64,…" x="-78" y="138" width="540" height="405" preserveAspectRatio="none"/>
+gen.draw(arch, 'picture', { images: (path) => readFileSync(join(folder, path)) });
+// photos/botany-bay-1965.jpg is 1000 × 909; the part 20–60% across and 25–70% down, the arch, fills the face
+// <image href="data:image/jpeg;base64,…" x="-257.39" y="-301.67" width="1393.47" height="1266.67" preserveAspectRatio="none" …/>
 ```
 
 - `src` is the image, as a string in `content` is. `{ src }`, or `show: null`, is the string `src`: it draws the same SVG, ids included.
@@ -116,9 +116,9 @@ gen.draw(item, 'disc', { images: (path) => readFileSync(join(folder, path)) });
 
 `checkCollection`, `parseCollection` and `draw` (for `options.content` too) refuse a malformed value, and a `show` whose `src` is `""` or isn't a path or a `data:` URL, naming the item and the image. `formatCollection` writes the value as given.
 
-The part is placed in the cutout's frame, the bounding box of its outline (`[219, 219, 162, 162]` for the records disc's label):
+The part is placed in the cutout's frame, the bounding box of its outline (`[15, 15, 570, 570]` for the picture disc's face):
 
-- The image is scaled to the largest size at which the part fits in the frame, but never below the size at which it covers the frame with a bleed of 1 on each side (`[218, 218, 164, 164]` for the label), so no edge of the image meets the outline.
+- The image is scaled to the largest size at which the part fits in the frame, but never below the size at which it covers the frame with a bleed of 1 on each side (`[14, 14, 572, 572]` for the face), so no edge of the image meets the outline.
 - The part's centre goes to the frame's centre, moved only as far as the image needs to keep covering the frame.
 - The outline clips the image. A part the size of the whole image gives the image covering the frame.
 
@@ -216,12 +216,20 @@ Each region has:
 | `missing` | `true` for a required text field or image the item doesn't give |
 | `when` | `false` for a node whose `when` is false |
 
-A cutout's child is a region of its own, its path ending in `'child'`, clipped by the outline. A `fill` child has the box its pattern or image is painted in; any other child has the outline's bounding box, and the regions inside it follow. A cutout whose `content` names an image the item gives shows the image in the `fill`'s box. Nothing inside a pattern has a region.
+A cutout's child is a region of its own, its path ending in `'child'`, clipped by the outline. Its box is:
+
+- when the item gives the image the cutout's `content` names: the cutout's box 1.2 × `size` about its centre, whatever the child is, with no regions inside it. The child isn't drawn; the image covers that box. With a part (`show`), `draw` writes the image larger than the box and the outline clips it; the region's box is still the 1.2 × `size` box.
+- when the image isn't given, or the cutout has no `content`: for a `fill` child, the 1.2 × `size` box its pattern is painted in; for any other child, the outline's bounding box, and the regions inside it follow.
+
+The 1.2 × `size` box is grown to cover a shape that reaches past it ([Layouts](/guide/layouts)). Nothing inside a pattern has a region.
 
 ```js
 gen.geometry(collection[0], 'disc').regions[6];
 // { path: ['layouts', 'disc', 'children', 3], type: 'cutout', shape: 'circle', box: [219, 219, 162, 162],
 //   outline: 'M219 300A81 81 0 0 1 381 300A81 81 0 0 1 219 300Z' }
+gen.geometry(tide, 'picture').regions[3];
+// the face's child, a fill the photo stands in for: the 1.2 × size box
+// { path: ['layouts', 'picture', 'children', 1, 'child'], type: 'fill', slot: 'primary', box: [-42, -42, 684, 684] }
 ```
 
 - Geometry comes from the same walk of the layout as `draw`, and equals `draw` with `placeholders: true` for the same item, layout, size and options: its anchors, text lines and outlines are those of the drawing.

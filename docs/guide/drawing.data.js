@@ -48,6 +48,23 @@ export const MEASURE = `const boxes = Object.fromEntries(
   collection.map((one) => [one.id, gen.geometry(one, 'banner').anchors.title]),
 );`;
 
+// the Image paths, The part of an image and Geometry samples, written in the page itself, run here so their comments are
+// checked
+const PHOTOS = `const tide = collection.find((one) => one.id === 'low-tide-at-margate');
+const images = (path) => readFileSync(\`examples/\${path}\`);
+const shown = gen.draw(tide, 'picture', { images }).svg;
+let unread; try { gen.draw(tide, 'picture'); } catch (e) { unread = e.message; }
+const arch = { ...tide, content: { photo: { src: 'photos/botany-bay-1965.jpg', show: [0.2, 0.25, 0.4, 0.45] } } };
+const framed = gen.draw(arch, 'picture', { images }).svg;
+const label = gen.geometry(collection[0], 'disc').regions[6];
+const face = gen.geometry(tide, 'picture').regions[3];`;
+/** an SVG's one <image>, its href cut to the first bytes of the data, and the attributes after it up to the filter */
+const imageOf = (svg) =>
+  /<image href="(data:image\/jpeg;base64,.{14})[^"]*"( [^/]*?) filter=/
+    .exec(svg)
+    .slice(1)
+    .join('…"');
+
 const sizeOf = (svg) =>
   / width="([\d.]+)" height="([\d.]+)"/.exec(svg).slice(1).map(Number);
 
@@ -100,6 +117,44 @@ export default {
         problem: "unread",
       },
     ]);
+    const photos = runSamples(
+      [SETUP, PHOTOS],
+      "{ tide, shown, unread, framed, label, face }",
+    );
+    expect(page, "the disc's label", photos.label, {
+      path: ["layouts", "disc", "children", 3],
+      type: "cutout",
+      shape: "circle",
+      box: [219, 219, 162, 162],
+      outline: "M219 300A81 81 0 0 1 381 300A81 81 0 0 1 219 300Z",
+    });
+    expect(page, "the picture disc's face", photos.face, {
+      path: ["layouts", "picture", "children", 1, "child"],
+      type: "fill",
+      slot: "primary",
+      box: [-42, -42, 684, 684],
+    });
+    expect(page, "the photo's path", photos.tide.content, {
+      photo: "photos/botany-bay-1965.jpg",
+    });
+    expect(
+      page,
+      "the photo, read with images",
+      imageOf(photos.shown),
+      'data:image/jpeg;base64,/9j/4AAQSkZJRg…" x="-42" y="-42" width="684" height="684" preserveAspectRatio="xMidYMid slice"',
+    );
+    expect(
+      page,
+      "the photo without images",
+      photos.unread,
+      'item "low-tide-at-margate": image "photo" is a path beside the collection, photos/botany-bay-1965.jpg; give draw\'s images to read it',
+    );
+    expect(
+      page,
+      "the part of the photo",
+      imageOf(photos.framed),
+      'data:image/jpeg;base64,/9j/4AAQSkZJRg…" x="-257.39" y="-301.67" width="1393.47" height="1266.67" preserveAspectRatio="none"',
+    );
     expect(page, "the look's size", sizeOf(out.fromLook.svg), [600, 600]);
     expect(page, "the item's size", sizeOf(out.fromItem.svg), [300, 300]);
     expect(page, "this drawing's size", sizeOf(out.fromCall.svg), [120, 120]);

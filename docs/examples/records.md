@@ -8,7 +8,7 @@ import { data } from './cases.data.js'
 
 # Records
 
-A label releasing a series of rare groove bootlegs needs a sleeve and a disc for each record: all different, and all recognisably from the same label.
+A label releasing a series of rare groove bootlegs needs a sleeve and a disc for each record, and a picture disc for a release with a photo: all different, and all recognisably from the same label.
 
 <div class="releases">
   <figure v-for="r in data.records" :key="r.title" class="release" tabindex="0" :aria-label="r.title">
@@ -24,7 +24,7 @@ A layout is a tree of nodes. It divides a surface into regions and fills them wi
 - **`fill`** fills its region with the design's pattern for a slot.
 - **`solid`** fills its region with one colour.
 - **`over`** stacks its children, last on top.
-- **`cutout`** draws a shape, sized as a fraction of its region, filled with a colour or with a `child` pattern.
+- **`cutout`** draws a shape, sized as a fraction of its region, filled with a colour, with a `child` pattern, or with an image from the item.
 - **`box`** places a child region inside its parent.
 - **`text`** sets a line or more of text in its region (see [Text](#text)).
 
@@ -43,6 +43,18 @@ The disc stacks circular cutouts with `over`: the black vinyl, the grooves, the 
 <details class="excerpt"><summary>the disc layout in records.json</summary><div v-html="data.recordsParts.disc"></div></details>
 
 Because the disc's centre label uses the same `primary` slot as the sleeve, each disc carries its sleeve's pattern.
+
+### Picture disc
+
+The picture disc shows the release's photo across its face, inside a rim of vinyl, with the paper label and its text over it as on the disc. The face is a `cutout` with `content: "photo"`: it shows the image the item names in `content: { photo: … }`. Low Tide at Margate names a file beside the collection, `photos/botany-bay-1965.jpg` ([Image paths](/guide/drawing#image-paths)).
+
+<div class="art-grid"><figure v-for="p in data.pictures" :key="p.title" v-html="p.picture"></figure></div>
+
+`duotone: ["ink", ["base", "a", "b", "c"]]` turns the photo into two colours: its darks become `ink` and its lights the first of the release's colours that stands out against ink. The face's child, `fill("primary")`, makes the photo optional: a release without one shows its `primary` pattern there, so every release can be drawn as a picture disc.
+
+<details class="excerpt"><summary>the picture layout in records.json</summary><div v-html="data.recordsParts.picture"></div></details>
+
+Photo: The arch at Botany Bay, Margate, 1965, by R.W. Gallois ([Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Botany_Bay_Arch_Gallois_1965.jpg), public domain: UK Crown copyright expired).
 
 ### Text
 
@@ -93,11 +105,11 @@ The rules can be changed in the look's `rules`; see [Colour](/guide/colour).
 
 The releases at the top were picked from a longer run. Each is an item of `examples/records.collection.json` with its stored design, so it draws the same whatever comes before it.
 
-The JavaScript that draws the releases: it loads the look and its font, reads the collection, composes a design for each release without one, and draws each item as a sleeve and a disc.
+The JavaScript that draws the releases: it loads the look and its font, reads the collection, composes a design for each release without one, and draws each item as a sleeve, a disc and a picture disc, reading the photos beside the collection.
 
 <div v-html="data.code.records"></div>
 
-From the command line, with font paths read relative to the config: one release's sleeve, and every release in every layout:
+From the command line, with font paths read relative to the config and photos relative to the collection: one release's sleeve, and every release in every layout:
 
 ```sh
 npx moquette draw examples/records.json --items examples/records.collection.json --item for-auntie-lorna --layout sleeve -o for-auntie-lorna.svg

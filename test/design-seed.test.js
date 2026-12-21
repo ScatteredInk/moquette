@@ -30,10 +30,18 @@ const CHANGED = {
   "indigo/banner": SHIPPO,
   "indigo/tile": SHIPPO,
 };
+// layouts added to the examples since 0.1.1, which it didn't draw
+const ADDED = ["records/picture"];
 // every drawing matches 0.1.1's, apart from those listed in CHANGED, which must differ
 const assertDrawn = (drawn) => {
-  assert.deepEqual(Object.keys(drawn).sort(), Object.keys(DRAWN).sort());
+  assert.deepEqual(
+    Object.keys(drawn)
+      .filter((key) => !ADDED.includes(key))
+      .sort(),
+    Object.keys(DRAWN).sort(),
+  );
   for (const [key, hash] of Object.entries(drawn)) {
+    if (ADDED.includes(key)) continue;
     if (key in CHANGED)
       assert.notEqual(
         hash,

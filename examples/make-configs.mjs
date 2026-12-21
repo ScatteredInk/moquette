@@ -230,8 +230,47 @@ out("records", {
       ),
       cutout({ shape: "circle", size: 0.022, colour: "vinyl" }),
     ),
+    // a picture disc: the item's photo across the face in duotone, ink to the lightest slot that reads against it, with
+    // the paper label over it. A release without a photo shows its primary pattern there
+    picture: over(
+      cutout({ shape: "circle", size: 1, colour: "vinyl" }),
+      cutout(
+        {
+          shape: "circle",
+          size: 0.95,
+          content: "photo",
+          duotone: ["ink", ["base", "a", "b", "c"]],
+        },
+        fill("primary"),
+      ),
+      cutout({ shape: "circle", size: 0.27, colour: "paper" }),
+      box(
+        { at: [0.4, 0.405], size: [0.2, 0.08] },
+        text({
+          field: "title",
+          font: "anton",
+          size: 0.4,
+          lines: 2,
+          align: "centre",
+          valign: "bottom",
+          case: "upper",
+        }),
+      ),
+      box(
+        { at: [0.41, 0.525], size: [0.18, 0.045] },
+        text({
+          field: "artist",
+          font: "anton",
+          size: 0.45,
+          lines: 2,
+          align: "centre",
+          case: "upper",
+        }),
+      ),
+      cutout({ shape: "circle", size: 0.022, colour: "vinyl" }),
+    ),
   },
-  sizes: { sleeve: [600, 600], disc: [600, 600] },
+  sizes: { sleeve: [600, 600], disc: [600, 600], picture: [600, 600] },
 });
 
 // the press's mark: an ant in side view, one silhouette in shape commands. Every sub-path winds the same way,

@@ -12,6 +12,7 @@ import {
   readdirSync,
   existsSync,
   copyFileSync,
+  cpSync,
   rmSync,
   mkdirSync,
 } from "node:fs";
@@ -73,12 +74,24 @@ function files(dir) {
   return all.sort();
 }
 
-/** a scratch folder holding a copy of the records collection as items.json, removed after the test */
+/** a scratch folder holding a copy of the records collection as items.json, with its photos beside it, removed after
+ * the test */
 function scratch(t) {
   const dir = mkdtempSync(join(tmpdir(), "moquette-records-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   copyFileSync(RECORDS, join(dir, "items.json"));
+  cpSync(join(EXAMPLES, "photos"), join(dir, "photos"), { recursive: true });
   return dir;
+}
+
+// the photo beside the collection that low-tide-at-margate names, which scratch copies
+const PHOTO = "photos/botany-bay-1965.jpg";
+/** the records look without its picture layout: moquette 0.3 reads no cutout `content`, and without it the drawings
+ * show no image but the one a test gives */
+function withoutPicture(look) {
+  const { picture, ...layouts } = look.layouts;
+  const { picture: size, ...sizes } = look.sizes;
+  return { ...look, layouts, sizes };
 }
 
 // the installed command, run through Node as npm's shim runs it (Node only, as cli.test.js's executable tests)
@@ -140,9 +153,10 @@ test("render draws an item at its own sizes, and the rest at the config's (#78 I
   assert.deepEqual(files(dir), [
     "items.json",
     ...files(join(dir, "out")).map((f) => `out/${f}`),
+    PHOTO,
   ]);
   t.diagnostic(
-    `the folder holds: items.json, out/ (${Object.keys(sizes).length} SVG files); no other file`,
+    `the folder holds: items.json, out/ (${Object.keys(sizes).length} SVG files) and the photo; no other file`,
   );
 });
 
@@ -198,7 +212,7 @@ test("compose --items adds only the missing design's line and changes no other b
   t.diagnostic(
     `a second compose writes nothing: ${again.out.trim() || again.err.trim()}`,
   );
-  assert.deepEqual(files(dir), ["items.json"]);
+  assert.deepEqual(files(dir), ["items.json", PHOTO]);
   t.diagnostic("the folder holds only items.json");
 });
 
@@ -229,7 +243,7 @@ test("render --strict on a file with a draft fails and writes nothing (#79 I12)"
   assert.match(r.err, new RegExp(id));
   assert.equal(existsSync(join(dir, "out")), false);
   assert.equal(readFileSync(join(dir, "items.json"), "utf8"), text);
-  assert.deepEqual(files(dir), ["items.json"]);
+  assert.deepEqual(files(dir), ["items.json", PHOTO]);
   t.diagnostic(
     "no out/ folder; the items file as it was; the folder holds only items.json",
   );
@@ -563,7 +577,7 @@ test("draw and render, run from another folder, write an item's image beside the
   t.after(() => rmSync(elsewhere, { recursive: true, force: true }));
   // the records look, its fonts found from the scratch folder, with content: "label" on the paper label cutout; the
   // label's paper becomes its child, so the image is optional and the items without one draw as before
-  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  const look = withoutPicture(JSON.parse(readFileSync(CONFIG, "utf8")));
   for (const [k, f] of Object.entries(look.fonts))
     look.fonts[k] = join(EXAMPLES, f);
   const children = look.layouts.disc.children;
@@ -799,7 +813,8 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
   skip,
 }, (t) => {
   const dir = scratch(t);
-  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  // without the picture layout, which moquette 0.3 can't read
+  const look = withoutPicture(JSON.parse(readFileSync(CONFIG, "utf8")));
   for (const [k, f] of Object.entries(look.fonts))
     look.fonts[k] = join(EXAMPLES, f);
   const [major, minor] = version.split(".").map(Number);
@@ -808,6 +823,13 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
   const config = join(dir, "records.json"),
     items = join(dir, "items.json");
   writeFileSync(config, JSON.stringify({ ...look, moquette: other }));
+  // and the series without its photo, which only the picture layout reads
+  writeFileSync(
+    items,
+    formatCollection(
+      parseCollection(original).map(({ content, ...item }) => item),
+    ),
+  );
 
   // a config naming another minor version is refused, naming changes --since
   const refused = moquette(
@@ -1009,6 +1031,7 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
   assert.deepEqual(files(dir), [
     "changes.html",
     "items.json",
+    PHOTO,
     "records.json",
     "records.next.json",
   ]);
@@ -1057,7 +1080,7 @@ test("draw and render, run from another folder, show the part of an image an ite
   const elsewhere = mkdtempSync(join(tmpdir(), "moquette-elsewhere-"));
   t.after(() => rmSync(elsewhere, { recursive: true, force: true }));
   // the records look as I15's check sets it: content: "label" on the paper label cutout, the paper its child
-  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  const look = withoutPicture(JSON.parse(readFileSync(CONFIG, "utf8")));
   for (const [k, f] of Object.entries(look.fonts))
     look.fonts[k] = join(EXAMPLES, f);
   const children = look.layouts.disc.children;
@@ -1174,8 +1197,9 @@ test("changes --since -o draws an item with a framed image with the previous ver
   skip,
 }, (t) => {
   const dir = scratch(t);
-  // the records look as it is: moquette 0.3's cutouts show no content, and its draw refuses an image that isn't a string
-  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  // the records look without the picture layout, which moquette 0.3 can't read: 0.3's cutouts show no content, and its
+  // draw refuses an image that isn't a string
+  const look = withoutPicture(JSON.parse(readFileSync(CONFIG, "utf8")));
   for (const [k, f] of Object.entries(look.fonts))
     look.fonts[k] = join(EXAMPLES, f);
   const config = join(dir, "records.json"),

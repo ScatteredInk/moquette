@@ -650,7 +650,7 @@ test("items carry the text they are drawn with, in render", async () => {
   );
 });
 
-// the records look: a sleeve and a disc, each reading the title and the artist
+// the records look: a sleeve, a disc and a picture disc, each reading the title and the artist
 const LABEL = fileURLToPath(
   new URL("../examples/records.json", import.meta.url),
 );
@@ -702,7 +702,7 @@ test("draw, render and gallery report every missing field, exit 1 and write noth
   assert.equal(render.code, 1);
   assert.match(
     render.err,
-    /4 drawings need fields their items don't have; nothing was written/,
+    /6 drawings need fields their items don't have; nothing was written/,
   );
   assert.match(
     render.err,
@@ -722,7 +722,7 @@ test("draw, render and gallery report every missing field, exit 1 and write noth
     { cwd },
   );
   assert.equal(gallery.code, 1);
-  assert.match(gallery.err, /4 drawings need fields/);
+  assert.match(gallery.err, /6 drawings need fields/);
   assert.equal(existsSync(join(cwd, "page.html")), false);
   assert.equal(
     readFileSync(join(cwd, "items.json"), "utf8"),
@@ -783,7 +783,7 @@ test("fields no layout reads are listed on stderr, and with --strict fail", asyn
       /--strict: fields no layout reads; nothing was written:\n {2}item "misspelt": text\.subtitel, params\.speed/,
     );
   }
-  assert.equal(readdirSync(join(cwd, "render-out")).length, 2);
+  assert.equal(readdirSync(join(cwd, "render-out")).length, 3);
 });
 
 test("items the CLI makes are drawn with placeholders: gallery samples, ids as arguments, and draw --design", async () => {
@@ -1078,18 +1078,25 @@ test("an item is named in messages by its id, or by its place from 0, as the lib
 });
 
 // changes and refit (#161) on the records series, in a scratch folder: records.json (its fonts found from there),
-// records.next.json without the petals pattern, and items.json
+// records.next.json without the petals pattern, and items.json. The look is without its picture layout, whose cutout
+// names its image with `content`, which moquette 0.3 can't read, and the items without the photo only it reads
 const RECORDS_LOOK = (() => {
   const look = JSON.parse(
     readFileSync(new URL("../examples/records.json", import.meta.url), "utf8"),
   );
+  delete look.layouts.picture;
+  delete look.sizes.picture;
   for (const [k, f] of Object.entries(look.fonts))
     look.fonts[k] = fileURLToPath(new URL(`../examples/${f}`, import.meta.url));
   return look;
 })();
-const RECORDS_TEXT = readFileSync(
-  new URL("../examples/records.collection.json", import.meta.url),
-  "utf8",
+const RECORDS_TEXT = formatCollection(
+  parseCollection(
+    readFileSync(
+      new URL("../examples/records.collection.json", import.meta.url),
+      "utf8",
+    ),
+  ).map(({ content, ...item }) => item),
 );
 const withoutPetals = (look) => {
   const next = structuredClone(look);
