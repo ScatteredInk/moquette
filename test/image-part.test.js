@@ -17,6 +17,7 @@ import {
 } from "../src/index.js";
 import { imageSize } from "../src/collection.js";
 import { framed } from "../src/layouts.js";
+import { pixel } from "./pixel.js";
 
 const look = {
   palette: {
@@ -535,4 +536,51 @@ test("changes and changesSince give both generators each image as its src string
   assert.throws(() => gen.draw(unmeasured[0], "card"));
   assert.deepEqual(gen.changesSince(unmeasured, gen), []);
   assert.deepEqual(gen.changes(unmeasured, createGenerator(look)), []);
+});
+
+test("a framed image with a duotone filter draws in toPng: the filter's region is the frame with its bleed (rule 3)", async () => {
+  const duo = createGenerator({
+    ...look,
+    palette: {
+      ...look.palette,
+      fixed: { white: "#ffffff", dark: "#000000" },
+    },
+    layouts: {
+      card: over(
+        solid("base"),
+        cutout({
+          shape: "circle",
+          content: "cover",
+          size: 0.8,
+          duotone: ["dark", "white"],
+        }),
+      ),
+    },
+    sizes: { card: [200, 200] },
+  });
+  const [stored] = duo.compose([{ id: "low-tide" }]).collection;
+  // a 400 × 200 image, black with a white square at 300–310 × 150–160: the part, scaled 16 times past the drawing
+  const image = await toPng(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="#000000"/><rect x="300" y="150" width="10" height="10" fill="#ffffff"/></svg>',
+  );
+  const src = `data:image/png;base64,${b64(image)}`;
+  const { svg } = duo.draw(
+    { ...stored, content: { cover: { src, show: [0.75, 0.75, 0.025, 0.05] } } },
+    "card",
+  );
+  // the frame is [20, 20, 160, 160]
+  assert.match(
+    svg,
+    /<filter id="[^"]*" filterUnits="userSpaceOnUse" x="19" y="19" width="162" height="162" color-interpolation-filters="sRGB">/,
+  );
+  const png = await toPng(svg);
+  for (const [x, y] of [
+    [100, 100],
+    [60, 60],
+    [140, 140],
+  ])
+    assert.deepEqual(pixel(png, x, y), [255, 255, 255, 255], `${x}, ${y}`);
+  // without a show, the filter has its default region, as before
+  const whole = duo.draw({ ...stored, content: { cover: src } }, "card").svg;
+  assert.match(whole, /<filter id="[^"]*" color-interpolation-filters="sRGB">/);
 });
