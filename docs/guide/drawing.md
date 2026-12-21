@@ -49,8 +49,8 @@ With none of them, `draw` throws, naming the item and the layout. A size is `[wi
 |---|---|---|
 | `size` | `[width, height]` | the drawing's size, in place of the item's and the look's `sizes[layout]`; numbers above 0 |
 | `text` | `{ field: string \| null }` | text for the layout's `text` nodes, laid over the item's `text` |
-| `content` | `{ name: path \| url \| null }` | images, each shown in the cutouts whose `content` names it; laid over the item's `content`. A path is a path beside the collection ([Image paths](#image-paths)) |
-| `images` | `(path) => Uint8Array \| string` | reads a path beside the collection: its bytes, PNG, JPEG or GIF, or a URL to write in its place; see [Image paths](#image-paths) |
+| `content` | `{ name: path \| url \| { src, show } \| null }` | images, each shown in the cutouts whose `content` names it; laid over the item's `content`, each value replacing the item's whole, `show` included. A path is a path beside the collection ([Image paths](#image-paths)); `{ src, show }` names the part to show ([The part of an image](#the-part-of-an-image)) |
+| `images` | `(path) => Uint8Array \| string \| { href, size }` | reads a path beside the collection: its bytes, PNG, JPEG or GIF, a URL to write in its place, or a URL with the image's size; see [Image paths](#image-paths) |
 | `params` | object | values for `param()` and `lookup()` in the layout and its patterns, laid over the item's `params`. A number must be a number, not text such as `"0.5"` |
 | `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, the size in whole pixels, and a hash of the layout's name, the design, `text`, `content`, `params`, `minCell` and the exact size; for a layout with a [fixed design](/guide/layouts#fixed-designs), of the layout's name, the fixed design, `minCell` and the exact size, so every item's drawing at one size has the same ids. The hash does not cover the generator: give an `id` to place two copies of the same drawing, or drawings from two generators, on one page. Two drawings of a fixed layout at one size are identical, so they may share their ids on one page; give an `id` to a page that hides or removes one of them |
 | `minCell` | number | default 1. `subdivide` and a `ref` to a pattern that refers to itself stop at a cell smaller than twice `minCell` px; larger values give smaller files |
@@ -88,10 +88,49 @@ gen.draw(item, 'sleeve');
 
 - Bytes (a `Uint8Array`) are written as a `data:` URL, its type read from the first bytes. Only PNG, JPEG and GIF are taken, the types `toPng` reads; other bytes throw, naming the item, the image and the path. The drawing holds its images, so it shows them wherever it is opened, and `toPng` needs no `images` for it.
 - A string is written as the `href`, such as an object URL for bytes a page holds: `blob:http://localhost:5317/9f1c…`.
+- `{ href, size }` is written as a string is, its `href`; `size` is the image's `[width, height]` in pixels, numbers above 0, used to place [a part](#the-part-of-an-image): `images: (path) => ({ href: urls.get(path), size: [1600, 1200] })`.
 - Without `images`, `draw` throws for a path, naming the item, the image and the path. A path is never written into SVG.
 - If `images` throws or returns nothing, `draw` throws, naming the item, the image and the path. `placeholders` doesn't change this.
 
 `images` is called synchronously, as `draw` is. `geometry`, `reads` and `problems` read no file. `changes` and `changesSince` write each path as itself and read no file: they compare looks, not images.
+
+## The part of an image
+
+An image in `content` may name the part of it to show, `{ src, show }`. Every cutout that shows the image shows that part as large as fits in its outline, and fills the rest with the image around it, so a circle, a square and a tall window all show the same part.
+
+```js
+const item = {
+  id: 'low-tide-at-margate',
+  content: { label: { src: 'images/low-tide.png', show: [0.55, 0.2, 0.3, 0.4] } },
+  design,
+};
+gen.draw(item, 'disc', { images: (path) => readFileSync(join(folder, path)) });
+// images/low-tide.png is 1600 × 1200; the part 55–85% across and 20–60% down fills the label
+// <image href="data:image/png;base64,…" x="-78" y="138" width="540" height="405" preserveAspectRatio="none"/>
+```
+
+- `src` is the image, as a string in `content` is. `{ src }`, or `show: null`, is the string `src`: it draws the same SVG, ids included.
+- `show` is `[x, y, width, height]`, fractions of the image's width and height from its top-left: `x` and `y` at least 0, `width` and `height` above 0, `x + width` and `y + height` at most 1. `[0, 0, 1, 1]` is the whole image.
+- With a `show`, `src` is a path beside the collection or a `data:` URL: `draw` reads the image's width and height from its bytes.
+- Any other key is refused.
+
+`checkCollection`, `parseCollection` and `draw` (for `options.content` too) refuse a malformed value, and a `show` whose `src` is `""` or isn't a path or a `data:` URL, naming the item and the image. `formatCollection` writes the value as given.
+
+The part is placed in the cutout's frame, the bounding box of its outline (`[219, 219, 162, 162]` for the records disc's label):
+
+- The image is scaled to the largest size at which the part fits in the frame, but never below the size at which it covers the frame with a bleed of 1 on each side (`[218, 218, 164, 164]` for the label), so no edge of the image meets the outline.
+- The part's centre goes to the frame's centre, moved only as far as the image needs to keep covering the frame.
+- The outline clips the image. A part the size of the whole image gives the image covering the frame.
+
+`draw` reads the width and height from the header of a PNG, JPEG or GIF: the bytes `images` returns, or a `data:` URL's. `images` may give the size instead, as `{ href, size }`. It throws, naming the item, the image and the path, with `placeholders` too:
+
+- for a string from `images`, which gives no size;
+- for a header whose size it can't read, or a `data:` URL that isn't PNG, JPEG or GIF;
+- for a JPEG whose EXIF orientation isn't 1. A browser turns such an image and `toPng` doesn't, so each would show a different part; store the image upright.
+
+An image without a `show` draws as before: it covers 1.2 × the cutout's size around its centre, with `preserveAspectRatio="xMidYMid slice"`, and its header isn't read. A `show` changes the default ids.
+
+`geometry` takes `{ src, show }` in `options.content`, and places what it places without one. `changes` and `changesSince` give both generators each image as its `src` string, so a generator from an earlier version can draw it; they don't compare how a part is placed.
 
 ## Missing fields
 

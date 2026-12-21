@@ -49,7 +49,7 @@ Lists the colours, patterns (with open patterns expanded per motif), motifs, win
 ]
 ```
 
-An image in an item's `content` that is a path, such as `images/low-tide.png`, is a file beside the items file, read from the items file's folder (the working folder with `--items -`). `draw`, `render` and `gallery` write its bytes into the SVG as a `data:` URL ([Image paths](/guide/drawing#image-paths)), so their SVG files and the gallery page hold their images, wherever they are written and opened. A path with a `..` segment or a `\` is refused.
+An image in an item's `content` that is a path, such as `images/low-tide.png`, is a file beside the items file, read from the items file's folder (the working folder with `--items -`). `draw`, `render` and `gallery` write its bytes into the SVG as a `data:` URL ([Image paths](/guide/drawing#image-paths)), so their SVG files and the gallery page hold their images, wherever they are written and opened. A path with a `..` segment or a `\` is refused. An image `{ "src": "images/low-tide.png", "show": [0.55, 0.2, 0.3, 0.4] }` shows that part in every cutout ([The part of an image](/guide/drawing#the-part-of-an-image)).
 
 An item without a design is a draft. Only `compose` and `refit` write the file: `compose` stores a design for each draft, and `refit` stores the designs of a new look. `draw`, `render`, `gallery` and `changes` read it and never write it.
 
@@ -104,7 +104,7 @@ Draws one item with its stored design, and prints one SVG or writes it with `-o`
 | `--item <id>` | the id of the item to draw |
 | `--design <file \| json \| ->` | a design instead of an item: a file, inline JSON, or `-` for stdin. It must be a single design, not an array |
 | `--size <W>x<H>` | size of this drawing |
-| `--content <name>=<url>` | an image, shown in the cutouts whose `content` names it: a URL, or a path read from the working folder (`--content label=shots/a.png` reads `./shots/a.png`); repeatable |
+| `--content <name>=<url>` | an image, shown in the cutouts whose `content` names it: a URL, or a path read from the working folder (`--content label=shots/a.png` reads `./shots/a.png`), showing the whole image; repeatable |
 | `--param <name>=<value>` | value for `param(name)` and `lookup(name, …)` in the layout; numbers and `true`/`false` are converted; repeatable |
 | `--text <field>=<text>` | text for the layout's text nodes, kept as text; repeatable |
 | `--id <prefix>` | SVG id prefix |

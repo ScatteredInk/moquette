@@ -132,7 +132,7 @@ For a cutout, the box is the outline's bounding square. [Drawing](/guide/drawing
 
 ## Cutout content
 
-A cutout shows an image from the item when it names one with `content`: the item's `content[name]`, a path beside the collection or a URL ([Image paths](/guide/drawing#image-paths)), cropped to fill the shape (`preserveAspectRatio="xMidYMid slice"`). Only cutouts show images; a cutout without `content` shows none.
+A cutout shows an image from the item when it names one with `content`: the item's `content[name]`, a path beside the collection or a URL ([Image paths](/guide/drawing#image-paths)), cropped to fill the shape (`preserveAspectRatio="xMidYMid slice"`). An image that names a part, `{ src, show }`, shows that part as large as fits in the shape ([The part of an image](/guide/drawing#the-part-of-an-image)). Only cutouts show images; a cutout without `content` shows none.
 
 ```js
 cutout({ windowSlot: 'window', content: 'photo' }, fill('photo'))   // the photo, or the photo slot's pattern without one
