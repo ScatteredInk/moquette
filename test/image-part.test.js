@@ -64,8 +64,20 @@ const gif = (w, h) =>
     0,
   ]);
 // a JPEG's header up to its frame: SOI, a JFIF APP0, optionally an Exif APP1 with an orientation (little- or big-endian),
-// then a start of frame (SOF0, or SOF2 with `progressive`)
-const jpeg = (w, h, { orientation, le = false, progressive = false } = {}) => {
+// then a start of frame (SOF0, or SOF2 with `progressive`). `long` writes the orientation as a LONG; `dht` puts a Huffman
+// table segment (FFC4, not a frame) before the frame, and `fill` an FF fill byte before its marker
+const jpeg = (
+  w,
+  h,
+  {
+    orientation,
+    le = false,
+    progressive = false,
+    long = false,
+    dht = false,
+    fill = false,
+  } = {},
+) => {
   const u16 = (n) => (le ? [n & 255, n >> 8] : [n >> 8, n & 255]);
   const exif =
     orientation === undefined
@@ -77,16 +89,22 @@ const jpeg = (w, h, { orientation, le = false, progressive = false } = {}) => {
           ...(le ? [8, 0, 0, 0] : [0, 0, 0, 8]),
           ...u16(1),
           ...u16(0x0112),
-          ...u16(3),
+          ...u16(long ? 4 : 3),
           ...(le ? [1, 0, 0, 0] : [0, 0, 0, 1]),
-          ...u16(orientation),
-          ...[0, 0, 0, 0, 0, 0],
+          ...(long
+            ? le
+              ? [orientation, 0, 0, 0]
+              : [0, 0, 0, orientation]
+            : [...u16(orientation), 0, 0]),
+          ...[0, 0, 0, 0],
         ];
   return Uint8Array.from([
     ...[0xff, 0xd8],
     ...[0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 1, 1, 0, 0, 1],
     ...[0, 1, 0, 0],
     ...exif,
+    ...(dht ? [0xff, 0xc4, 0x00, 0x06, 0x00, 1, 2, 3] : []),
+    ...(fill ? [0xff] : []),
     ...[0xff, progressive ? 0xc2 : 0xc0, 0x00, 0x0b, 0x08],
     ...[h >> 8, h & 255, w >> 8, w & 255, 0x01, 0x01, 0x11, 0x00],
     ...[0xff, 0xd9],
@@ -256,6 +274,32 @@ test("an image's width and height are read from a PNG, JPEG or GIF header; a tur
   assert.deepEqual(imageSize(jpeg(1600, 1200, { progressive: true })), {
     size: [1600, 1200],
   });
+  // a Huffman table before the frame, and a fill byte before its marker, are walked past
+  assert.deepEqual(imageSize(jpeg(1600, 1200, { dht: true, fill: true })), {
+    size: [1600, 1200],
+  });
+  assert.deepEqual(
+    imageSize(jpeg(1600, 1200, { orientation: 6, dht: true, fill: true })),
+    {
+      why: "its EXIF orientation is 6, not 1: store the image upright, without the flag",
+    },
+  );
+  // an orientation written as a LONG is read as one; any value but 1, 0 included, is refused
+  for (const le of [false, true]) {
+    assert.deepEqual(
+      imageSize(jpeg(1600, 1200, { orientation: 1, le, long: true })),
+      { size: [1600, 1200] },
+    );
+    assert.deepEqual(
+      imageSize(jpeg(1600, 1200, { orientation: 6, le, long: true })),
+      {
+        why: "its EXIF orientation is 6, not 1: store the image upright, without the flag",
+      },
+    );
+    assert.deepEqual(imageSize(jpeg(1600, 1200, { orientation: 0, le })), {
+      why: "its EXIF orientation is 0, not 1: store the image upright, without the flag",
+    });
+  }
   for (const le of [false, true]) {
     assert.deepEqual(imageSize(jpeg(1600, 1200, { orientation: 1, le })), {
       size: [1600, 1200],
@@ -359,6 +403,13 @@ test("draw places the note's example on the records disc's label: x -78, y 138, 
   assert.match(
     disc({ label: { src: url, show } }),
     / x="-78" y="138" width="540" height="405" preserveAspectRatio="none"/,
+  );
+  // a base64 body with percent-escapes is percent-decoded first, as toPng reads it
+  const escaped = url.replace(/=/g, "%3D").replace(/\+/g, "%2B");
+  assert.notEqual(escaped, url);
+  assert.match(
+    disc({ label: { src: escaped, show } }),
+    / x="-78" y="138" width="540" height="405"/,
   );
   const encoded = `data:image/gif,${[...gif(1600, 1200)].map((b) => `%${b.toString(16).padStart(2, "0")}`).join("")}`;
   assert.match(
@@ -477,4 +528,11 @@ test("changes and changesSince give both generators each image as its src string
   for (const content of seen)
     assert.deepEqual(content, { cover: "images/a.png" });
   assert.deepEqual(gen.changes(stored, createGenerator(look)), []);
+  // a show on a data: URL draw can't measure: both draw its src string, so neither lists it
+  const unmeasured = [
+    item({ cover: { src: "data:text/plain,x", show: [0, 0, 1, 1] } }),
+  ];
+  assert.throws(() => gen.draw(unmeasured[0], "card"));
+  assert.deepEqual(gen.changesSince(unmeasured, gen), []);
+  assert.deepEqual(gen.changes(unmeasured, createGenerator(look)), []);
 });
