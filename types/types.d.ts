@@ -486,6 +486,23 @@ export type Design = {
     contrast?: string | undefined;
 };
 /**
+ * An image in an item's `content`: a string, a path beside the collection or a URL, or `{ src, show }`, the image and
+ * the part of it every cutout shows as large as fits in its outline. `{ src }`, or `show: null`, is the string `src`.
+ */
+export type ImagePart = {
+    /**
+     * the image: a path beside the collection or a URL, as a string in `content` is; with a `show`, a
+     * path or a `data:` URL, whose size draw reads from its bytes
+     */
+    src: string;
+    /**
+     * the part, `[x, y, width, height]`: fractions of the image's
+     * width and height from its top-left; `x` and `y` at least 0, `width` and `height` above 0, `x + width` and
+     * `y + height` at most 1. `[0, 0, 1, 1]` is the whole image
+     */
+    show?: [number, number, number, number] | null | undefined;
+};
+/**
  * One item of a collection: its information and, once composed, its design. Every field but `id` is optional, and `null`
  * counts as absent; any other key is refused.
  */
@@ -500,9 +517,9 @@ export type Item = {
      */
     text?: Record<string, string> | null | undefined;
     /**
-     * image name → a path beside the collection (`images/a.png`, read with draw's `images`) or a URL (with a scheme, or starting with `/`), shown in the cutouts whose `content` names it; a path with a `..` segment or a backslash is refused
+     * image name → a path beside the collection (`images/a.png`, read with draw's `images`) or a URL (with a scheme, or starting with `/`), or `{ src, show }` naming the part to show; shown in the cutouts whose `content` names it; a path with a `..` segment or a backslash is refused
      */
-    content?: Record<string, string> | null | undefined;
+    content?: Record<string, string | ImagePart> | null | undefined;
     /**
      * values for param() in the layouts
      */
@@ -692,9 +709,9 @@ export type DrawOptions = {
      */
     id?: string | undefined;
     /**
-     * image name → a path beside the collection or a URL, shown in the cutouts whose `content` names it
+     * image name → a path beside the collection, a URL or `{ src, show }`, shown in the cutouts whose `content` names it; a value replaces the item's whole, `show` included
      */
-    content?: Record<string, string | null> | null | undefined;
+    content?: Record<string, string | ImagePart | null> | null | undefined;
     /**
      * values for param() in the layout; a number must be a number, not text such as "0.5"
      */
@@ -704,9 +721,12 @@ export type DrawOptions = {
      */
     text?: Record<string, string | null> | null | undefined;
     /**
-     * reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL, or a URL written as the href. Without it, a path throws
+     * reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL; a URL written as the href; or `{ href, size }`, the URL and the image's [width, height] in pixels. For an image with a `show`, its size is read from the bytes' header, or given as `size`; a plain URL throws. Without it, a path throws
      */
-    images?: ((path: string) => Uint8Array | string) | undefined;
+    images?: ((path: string) => Uint8Array | string | {
+        href: string;
+        size: [number, number];
+    }) | undefined;
     /**
      * return the drawing without its `<svg>` wrapper
      */
@@ -774,9 +794,9 @@ export type GeometryOptions = {
      */
     size?: [number, number] | null | undefined;
     /**
-     * image name → a path beside the collection or a URL
+     * image name → a path beside the collection, a URL or `{ src, show }`; a `show` doesn't change what geometry places
      */
-    content?: Record<string, string | null> | null | undefined;
+    content?: Record<string, string | ImagePart | null> | null | undefined;
     /**
      * values for param() in the layout
      */
@@ -1039,7 +1059,7 @@ export type Generator = {
      */
     refit: (collection: Collection) => RefitResult;
     /**
-     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), and for a path in `options.content` with a `..` segment or a backslash; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
+     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), for an image with a `show` whose size it can't read (a plain URL from `images`, a header it can't read, a JPEG whose EXIF orientation isn't 1, a `data:` URL that isn't PNG, JPEG or GIF), and for a value in `options.content` checkCollection would refuse; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
      */
     draw: (item: Item, layout: string, options?: DrawOptions) => DrawResult;
     /**

@@ -312,7 +312,7 @@ test("if images throws or gives nothing, draw throws naming the item, the image 
             images: () => got,
           }),
         {
-          message: `${at}; images gave nothing for it: give a Uint8Array or a URL`,
+          message: `${at}; images gave nothing for it: give a Uint8Array, a URL or { href, size }`,
         },
       );
     assert.throws(
@@ -322,7 +322,7 @@ test("if images throws or gives nothing, draw throws naming the item, the image 
           images: () => [1, 2],
         }),
       {
-        message: `${at}; images gave an object for it: give a Uint8Array or a URL`,
+        message: `${at}; images gave an object for it: give a Uint8Array, a URL or { href, size }`,
       },
     );
   }

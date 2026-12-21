@@ -24,8 +24,12 @@ import {
   checkItems,
   itemName,
   imagePath,
-  imagePathError,
   imageDataUrl,
+  imageSize,
+  imageSrc,
+  imageValueError,
+  plainContent,
+  srcContent,
 } from "./collection.js";
 import {
   KINDS,
@@ -83,38 +87,94 @@ const tally = (counts, key, value) => {
   m.set(value, (m.get(value) || 0) + 1);
   return m;
 };
-// draw's href for an image: a value with a scheme or starting with / as given; a path beside the collection read with
-// options.images, once per drawing, its bytes written as a data: URL or its string as given. `who` names the item
+// the bytes of a data: URL, base64 or percent-encoded; null if it can't be decoded
+const dataUrlBytes = (url) => {
+  const m = /^data:([^,]*),(.*)$/is.exec(url);
+  if (!m) return null;
+  try {
+    const raw = /;base64$/i.test(m[1])
+      ? atob(m[2].replace(/\s/g, ""))
+      : m[2].replace(/%([0-9a-f]{2})/gi, (_, h) =>
+          String.fromCharCode(Number.parseInt(h, 16)),
+        );
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0) & 0xff);
+  } catch {
+    return null;
+  }
+};
+// draw's image for a cutout, { href, size }: a value with a scheme or starting with / written as given; a path beside the
+// collection read with options.images, once per drawing, its bytes written as a data: URL, its string as given, or the
+// href of { href, size }. `size`, the image's [width, height], only for an image with a show: read from the bytes'
+// header (a path's or a data: URL's), or given by images. `who` names the item
 const imageOf = (who, opts) => {
   const asWritten = opts[PATHS_AS_WRITTEN] === true,
     read = new Map();
-  return (field, value) => {
-    const path = imagePath(value);
-    if (path === null || asWritten) return value;
+  // what images gives for a path: { href, bytes } or { href, size }, or { href } for a URL
+  const got = (at, path) => {
     if (read.has(path)) return read.get(path);
-    const at = `${who}: image ${JSON.stringify(field)} is a path beside the collection, ${path}`;
     if (opts.images == null)
       throw new Error(`${at}; give draw's images to read it`);
-    let got;
+    let given;
     try {
-      got = opts.images(path);
+      given = opts.images(path);
     } catch (e) {
       throw new Error(`${at}; images can't read it: ${e?.message ?? e}`);
     }
-    let href;
-    if (typeof got === "string" && got !== "") href = got;
-    else if (got instanceof Uint8Array) {
-      href = imageDataUrl(got);
+    let out;
+    if (typeof given === "string" && given !== "") out = { href: given };
+    else if (given instanceof Uint8Array) {
+      const href = imageDataUrl(given);
       if (!href)
         throw new Error(
           `${at}; its bytes aren't a PNG, JPEG or GIF, the types draw takes`,
         );
+      out = { href, bytes: given };
+    } else if (isObject(given) && "href" in given) {
+      if (typeof given.href !== "string" || given.href === "")
+        throw new Error(
+          `${at}; images gave { href, size } with href ${JSON.stringify(given.href) ?? String(given.href)}: give a URL`,
+        );
+      if (!isSize(given.size))
+        throw new Error(
+          `${at}; images gave { href, size } with size ${JSON.stringify(given.size) ?? String(given.size)}: give [width, height], numbers above 0`,
+        );
+      out = { href: given.href, size: given.size };
     } else
       throw new Error(
-        `${at}; images gave ${got == null || got === "" ? "nothing" : /^[aeiou]/.test(typeof got) ? `an ${typeof got}` : `a ${typeof got}`} for it: give a Uint8Array or a URL`,
+        `${at}; images gave ${given == null || given === "" ? "nothing" : /^[aeiou]/.test(typeof given) ? `an ${typeof given}` : `a ${typeof given}`} for it: give a Uint8Array, a URL or { href, size }`,
       );
-    read.set(path, href);
-    return href;
+    read.set(path, out);
+    return out;
+  };
+  // the image's size from its bytes, refused naming the image (`at`) if it can't be read or the JPEG is turned
+  const sizeOf = (at, bytes) => {
+    const r = imageSize(bytes);
+    if (r.why) throw new Error(`${at}; ${r.why}`);
+    return r.size;
+  };
+  return (field, value) => {
+    const src = imageSrc(value),
+      show = typeof value === "string" ? null : value.show;
+    const path = imagePath(src);
+    const named = `${who}: image ${JSON.stringify(field)}`;
+    if (path === null || asWritten) {
+      if (!show || path !== null) return { href: src };
+      // a data: URL, the only value besides a path a show is allowed with
+      const bytes = dataUrlBytes(src);
+      const at = `${named} is a data: URL`;
+      if (!bytes) throw new Error(`${at}; it can't be decoded`);
+      return { href: src, size: sizeOf(at, bytes) };
+    }
+    const at = `${named} is a path beside the collection, ${path}`;
+    const r = got(at, path);
+    if (!show) return { href: r.href };
+    if (r.size) return { href: r.href, size: r.size };
+    if (!r.bytes)
+      throw new Error(
+        `${at}; it has a show, so draw needs its size: images gave a URL; give its bytes, or { href, size }`,
+      );
+    if (!r.measured) r.measured = sizeOf(at, r.bytes);
+    return { href: r.href, size: r.measured };
   };
 };
 // SVG ids: an id given to draw must be a valid name. The default is built from the layout's name (with characters an id can't
@@ -296,6 +356,28 @@ const over = (mine, given, what, strings, call = "draw") => {
     ...Object.entries(given).filter(([, v]) => v !== null),
   ]);
 };
+// draw's (or geometry's) options.content: each value a string, { src, show } or null. draw refuses what checkCollection
+// refuses in an item; geometry, which reads no file, doesn't refuse a path that leaves the collection's folder, as before
+const checkContent = (given, who, call) => {
+  for (const [k, v] of Object.entries(given)) {
+    if (v === null) continue;
+    if (typeof v !== "string" && !isObject(v))
+      throw new Error(
+        `${call}'s options.content.${k} must be a string or { src, show }, or null to leave it out`,
+      );
+    const e = imageValueError(
+      `${who}: image ${JSON.stringify(k)} in ${call}'s options.content`,
+      v,
+      call === "draw",
+    );
+    if (e) throw e;
+  }
+};
+// an item with each image in its content as its src string, as changes and changesSince give it to both generators
+const srcItem = (item) =>
+  isObject(item.content)
+    ? { ...item, content: srcContent(item.content) }
+    : item;
 const isLayout = (x) => isObject(x) && typeof x.type === "string";
 const isNameList = (x) =>
   Array.isArray(x) && x.every((s) => typeof s === "string");
@@ -1624,7 +1706,9 @@ export function createGenerator(look, opts = {}) {
    * size; its default ids hash the layout's name, the fixed design, the size and `minCell`, so every item's drawing at one
    * size is the same SVG.
    * An image's path beside the collection is read with `options.images`: bytes are written as a `data:` URL, a string as
-   * the href.
+   * the href. An image `{ src, show }` shows the part `show` as large as fits in the cutout's frame (its outline's
+   * bounding box), never smaller than covering the frame with a bleed of 1, the part centred as far as that allows; its
+   * size is read from a PNG, JPEG or GIF header, or given by `images` as `{ href, size }`.
    * @param {import('./types.js').Item} item
    * @param {string} name
    * @param {import('./types.js').DrawOptions} [opts]
@@ -1634,7 +1718,9 @@ export function createGenerator(look, opts = {}) {
    *   too), the message naming the item, the layout and every field, and `error.problems` listing them; if the item's
    *   design holds only layout choices; naming the item, the image and the path, for a path beside the collection that
    *   `options.images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF, with
-   *   `placeholders` too), and for a path in `options.content` with a `..` segment or a backslash; in a look without a palette.
+   *   `placeholders` too), for an image with a `show` whose size it can't read (a plain URL from `images`, a header it
+   *   can't read, a JPEG whose EXIF orientation isn't 1, a `data:` URL that isn't PNG, JPEG or GIF, with `placeholders`
+   *   too), and for a value in `options.content` checkCollection would refuse; in a look without a palette.
    *   For a layout with a fixed design, the item's design isn't read, and no image path is read
    */
   function draw(item, name, opts = {}) {
@@ -1688,17 +1774,13 @@ export function createGenerator(look, opts = {}) {
     }
     // a slot the design lacks is filled from its seed; the drawing, and its ids, are those of the filled design
     const design = fixedDesign ?? filled(item.design);
+    if (isObject(opts.content)) checkContent(opts.content, who, "draw");
+    // an image that names no part is its src string, for the drawing and its ids
     let text = over(item.text, opts.text, "text", true),
-      content = over(item.content, opts.content, "content", true),
+      content = plainContent(
+        over(item.content, opts.content, "content", false),
+      ),
       params = over(item.params, opts.params, "params", false);
-    if (isObject(opts.content))
-      for (const [field, v] of Object.entries(opts.content)) {
-        const e = imagePathError(
-          `${who}: image ${JSON.stringify(field)} in draw's options.content`,
-          v,
-        );
-        if (e) throw e;
-      }
     // a layout with a fixed design reads nothing of the item but its size, so it reads no image path
     if (fixedDesign) [text, content, params] = [{}, {}, {}];
     const image = imageOf(who, opts);
@@ -1816,8 +1898,11 @@ export function createGenerator(look, opts = {}) {
     const design = fixedDesign
       ? { ...fixedDesign, base: undefined }
       : filled({ ...item.design, base: undefined });
+    if (isObject(opts.content)) checkContent(opts.content, who, "geometry");
     let text = over(item.text, opts.text, "text", true, "geometry"),
-      content = over(item.content, opts.content, "content", true, "geometry"),
+      content = plainContent(
+        over(item.content, opts.content, "content", false, "geometry"),
+      ),
       params = over(item.params, opts.params, "params", false, "geometry");
     if (fixedDesign) [text, content, params] = [{}, {}, {}];
     const l = own(layouts, name);
@@ -1904,7 +1989,7 @@ export function createGenerator(look, opts = {}) {
     }
     const fields = {
       text: item.text || {},
-      content: item.content || {},
+      content: plainContent(item.content) || {},
       params: item.params || {},
     };
     const out = [];
@@ -2056,7 +2141,9 @@ export function createGenerator(look, opts = {}) {
             : { fixed: true, layouts: affected },
         );
     }
-    for (const item of stored) {
+    for (const one of stored) {
+      // each image as its src string: a show is placed by this version's draw, and next is compared on looks, not framing
+      const item = srcItem(one);
       const { id } = item;
       let error = null;
       for (const [which, g] of looks) {
@@ -2257,7 +2344,9 @@ export function createGenerator(look, opts = {}) {
       }
       if (differ.length) out.push({ fixed: true, layouts: differ });
     }
-    for (const [item, sizes] of compared) {
+    for (const [one, sizes] of compared) {
+      // each image as its src string, so a previous version that has no show draws it
+      const item = srcItem(one);
       const { id } = item;
       let error = null;
       for (const [which, g] of versions) {

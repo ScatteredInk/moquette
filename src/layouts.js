@@ -238,9 +238,39 @@ const pathText = (keys) =>
 const roundBox = (b) => b.map(round);
 
 /**
+ * Where an image that names a part is drawn: `[x, y, width, height]`, for a cutout whose outline's bounding box is
+ * `frame`, an image `size` ([width, height] in pixels) and the part `show` ([x, y, width, height], fractions of the
+ * image). The image is scaled to the largest size at which the part fits in the frame, but not below the size at which
+ * it covers the frame with a bleed of 1 on each side; the part's centre goes to the frame's centre, moved only as far as
+ * the image needs to keep covering.
+ * @param {number[]} frame
+ * @param {number[]} size
+ * @param {number[]} show
+ * @returns {number[]}
+ */
+export const framed = ([fx, fy, fw, fh], [W, H], [px, py, pw, ph]) => {
+  const s = Math.max(
+    Math.min(fw / (pw * W), fh / (ph * H)),
+    (fw + 2) / W,
+    (fh + 2) / H,
+  );
+  const iw = s * W,
+    ih = s * H;
+  const x = fx + fw / 2 - (px + pw / 2) * iw,
+    y = fy + fh / 2 - (py + ph / 2) * ih;
+  return [
+    Math.min(fx - 1, Math.max(fx + fw + 1 - iw, x)),
+    Math.min(fy - 1, Math.max(fy + fh + 1 - ih, y)),
+    iw,
+    ih,
+  ];
+};
+
+/**
  * Draw a layout. env: `{ name (the layout's, for errors), path (the layout's keys in the look), design, seed (the design's),
  * colours, pattern(slot) → pattern node, paintOpts, params, content, text, placeholders, idPrefix, regions, image }`.
- * `image(name, value)` gives the href a cutout's image is drawn with (default: the value).
+ * `image(name, value)` gives `{ href, size }` for a cutout's image: the href it is drawn with (default: the value's src) and,
+ * for an image with a `show`, its [width, height], which places the part in the cutout's frame.
  * With `regions` (a list), nothing is painted and no colour is read: the walk adds each node's region to the list, for
  * geometry. Returns `{ body, anchors }`.
  */
@@ -627,7 +657,14 @@ export function renderLayout(layout, w, h, env) {
             filter = `<filter id="${fid}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" ${table(0)}/><feFuncG type="table" ${table(1)}/><feFuncB type="table" ${table(2)}/></feComponentTransfer></filter>`;
             use = ` filter="url(#${fid})"`;
           }
-          s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(env.image ? env.image(node.content, content) : content)}" x="${round(box[0])}" y="${round(box[1])}" width="${round(box[2])}" height="${round(box[3])}" preserveAspectRatio="xMidYMid slice"${use}/></g>`;
+          // an image covers the box; one that names a part, with its size known, shows the part in the frame
+          const show = typeof content === "string" ? null : content.show,
+            { href, size } = env.image
+              ? env.image(node.content, content)
+              : { href: typeof content === "string" ? content : content.src };
+          const [ix, iy, iw, ih] =
+            show && size ? framed(frame(), size, show) : box;
+          s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(href)}" x="${round(ix)}" y="${round(iy)}" width="${round(iw)}" height="${round(ih)}" preserveAspectRatio="${show && size ? "none" : "xMidYMid slice"}"${use}/></g>`;
         } else if (slot) {
           s = paint(
             fit(env.pattern(slot), box[2], box[3]),
