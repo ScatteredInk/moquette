@@ -1,7 +1,13 @@
 // The docs as plain text: each page's markdown, written beside its HTML, with its Vue parts replaced by what they show
 // (the code, JSON or design an example draws, and a link to the drawing), and llms.txt, the list of those pages.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -71,10 +77,21 @@ const evaluate = (expr, scope) => {
     throw new Error(`can't evaluate ${expr}: ${error.message}`);
   }
 };
+/** `{{ }}` filled in; a value that isn't a string, number or boolean can't be shown as text */
 const interpolate = (text, scope) =>
-  text.replace(/\{\{([\s\S]*?)\}\}/g, (_, e) =>
-    String(evaluate(e, scope) ?? ""),
-  );
+  text.replace(/\{\{([\s\S]*?)\}\}/g, (_, e) => {
+    const v = evaluate(e, scope);
+    if (
+      v === null ||
+      v === undefined ||
+      typeof v === "object" ||
+      typeof v === "function"
+    )
+      throw new Error(
+        `{{${e}}} is ${v === null || v === undefined ? v : "not text"}`,
+      );
+    return String(v);
+  });
 
 /** the scopes a v-for gives, each with the value it iterates */
 function iterate(spec, scope) {
@@ -99,9 +116,11 @@ function iterate(spec, scope) {
     `const ${pattern} = __v;${index ? ` const ${index} = __i;` : ""} return { ${[...names, ...(index ? [index] : [])].join(", ")} };`,
   );
   const list = evaluate(m[2], scope);
+  if (list === null || list === undefined)
+    throw new Error(`v-for="${spec}" iterates ${list}`);
   const entries = Array.isArray(list)
     ? list.map((v, i) => [v, i])
-    : Object.entries(list ?? {}).map(([k, v]) => [v, k]);
+    : Object.entries(list).map(([k, v]) => [v, k]);
   return entries.map(([v, i]) => ({
     scope: { ...scope, ...bind(v, i) },
     value: v,
@@ -148,6 +167,9 @@ const BLOCK = new Set([
   "summary",
   "blockquote",
 ]);
+const DIRECTIVES = new Set(["v-if", "v-else", "v-for", "v-html"]);
+// a page's decoration, not an example: the mock profile above the Socials page's posts
+const SKIP = new Set(["profile"]);
 const INLINE = new Set([
   "span",
   "code",
@@ -156,7 +178,6 @@ const INLINE = new Set([
   "em",
   "i",
   "a",
-  "button",
   "br",
   "small",
 ]);
@@ -180,6 +201,12 @@ function convert(nodes, scope, ctx) {
       continue;
     }
     const a = node.attrs;
+    const directive = Object.keys(a).find(
+      (k) => k.startsWith("v-") && !DIRECTIVES.has(k),
+    );
+    if (directive)
+      throw new Error(`can't convert ${directive} on <${node.tag}>`);
+    if (SKIP.has(a.class)) continue;
     if ("v-else" in a) {
       if (lastIf) continue;
     } else if ("v-if" in a) {
@@ -202,13 +229,22 @@ function convert(nodes, scope, ctx) {
   return blocks;
 }
 
-/** what an element's content is: its v-html parsed, or its children */
+/**
+ * what an element's content is: its v-html parsed, or its children. `part` names what a v-html shows, from its key
+ * (`r.sleeve` is the sleeve), unless the key says only that it is a drawing
+ */
 function content(node, scope) {
-  if ("v-html" in node.attrs) {
-    const html = evaluate(node.attrs["v-html"], scope);
+  const expr = node.attrs["v-html"];
+  if (expr !== undefined) {
+    const html = evaluate(expr, scope);
     if (typeof html !== "string")
-      throw new Error(`v-html="${node.attrs["v-html"]}" isn't a string`);
-    return { nodes: parseHtml(html).children, scope: {} };
+      throw new Error(`v-html="${expr}" isn't a string`);
+    const key = /\.(\w+)$/.exec(expr)?.[1];
+    return {
+      nodes: parseHtml(html).children,
+      scope: {},
+      part: key && key !== "svg" ? key : undefined,
+    };
   }
   return { nodes: node.children, scope };
 }
@@ -220,17 +256,23 @@ const attr = (node, name, scope) =>
       ? decode(node.attrs[name])
       : undefined;
 
-/** the name of a drawing: its figure's caption or label, or the name or title of the entry it shows */
-const labelOf = (ctx) =>
-  ctx.label ||
-  escapeText(String(ctx.item?.name ?? ctx.item?.title ?? "")) ||
-  "drawing";
+/**
+ * the name of a drawing: its figure's caption, or its figure's label or the name or title of the entry it shows, with
+ * the part of the entry it is (`Second Shift — sleeve`)
+ */
+const labelOf = (ctx) => {
+  if (ctx.caption) return ctx.caption;
+  const name =
+    ctx.label || escapeText(String(ctx.item?.name ?? ctx.item?.title ?? ""));
+  if (name && ctx.part) return `${name} — ${ctx.part}`;
+  return name || ctx.part || "drawing";
+};
 
 function element(node, scope, ctx) {
   const { tag } = node;
   const inner = () => {
     const c = content(node, scope);
-    return convert(c.nodes, c.scope, ctx);
+    return convert(c.nodes, c.scope, c.part ? { ...ctx, part: c.part } : ctx);
   };
   const inlineText = () => inner().join(" ");
   if (INLINE.has(tag)) {
@@ -256,12 +298,16 @@ function element(node, scope, ctx) {
     const src = attr(node, "src", scope);
     if (!src) throw new Error("an <img> without a src");
     const alt = attr(node, "alt", scope);
-    return { blocks: [`![${alt ? escapeText(alt) : labelOf(ctx)}](${src})`] };
+    return {
+      blocks: [`![${alt ? escapeText(alt) : labelOf(ctx)}](${ctx.asset(src)})`],
+    };
   }
   if (tag === "svg") {
     if ((attr(node, "aria-hidden", scope) ?? "") === "true")
       return { blocks: [] };
-    return { blocks: [`![${labelOf(ctx)}](${ctx.drawing(node.raw)})`] };
+    return {
+      blocks: [`![${labelOf(ctx)}](${ctx.asset(ctx.drawing(node.raw))})`],
+    };
   }
   // a code block highlighted for the site, or one written as <pre><code>
   if (tag === "div" && /\blanguage-([\w-]+)/.test(node.attrs.class ?? "")) {
@@ -276,22 +322,41 @@ function element(node, scope, ctx) {
       blocks: [fence(interpolate(textOf({ children: c.nodes }), c.scope))],
     };
   }
-  if (/^h[1-6]$/.test(tag))
-    return { blocks: [`${"#".repeat(Number(tag[1]))} ${inlineText()}`] };
+  if (/^h[1-6]$/.test(tag)) {
+    // the heading's own text; a note in a <span> after it goes on its own line
+    const c = content(node, scope);
+    const at = c.nodes.findIndex((n) => n.tag === "span");
+    const own = at < 0 ? c.nodes : c.nodes.slice(0, at);
+    const note = at < 0 ? [] : c.nodes.slice(at);
+    return {
+      blocks: [
+        [
+          `${"#".repeat(Number(tag[1]))} ${convert(own, c.scope, ctx).join(" ")}`,
+          ...convert(note, c.scope, ctx),
+        ].join("\n\n"),
+      ],
+    };
+  }
   if (tag === "figure") {
     // a figure's caption names its drawings; a figure of an item with a design shows the design
     const c = content(node, scope);
     const caption = c.nodes.find((n) => n.tag === "figcaption");
-    const label = caption
-      ? convert(caption.children, c.scope, ctx).join(" ")
-      : escapeText(attr(node, "aria-label", scope) ?? "") || ctx.label;
+    const captionText =
+      caption && convert(caption.children, c.scope, ctx).join(" ");
+    const label =
+      escapeText(attr(node, "aria-label", scope) ?? "") || ctx.label;
     const rest = c.nodes.filter((n) => n !== caption);
-    const blocks = convert(rest, c.scope, { ...ctx, label });
+    const blocks = convert(rest, c.scope, {
+      ...ctx,
+      label,
+      caption: captionText || undefined,
+      ...(c.part ? { part: c.part } : {}),
+    });
     const design =
       ctx.item && typeof ctx.item === "object" ? ctx.item.design : undefined;
     if (design)
       blocks.push(
-        `The design of ${label}:`,
+        `The design of ${captionText || label}:`,
         fence(JSON.stringify(design), "json"),
       );
     return { blocks };
@@ -373,10 +438,12 @@ function element(node, scope, ctx) {
 export function markupIn(md) {
   const prose = md
     .replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[ \t]*$/gm, "")
-    .replace(/(`+)[\s\S]*?\1/g, "");
+    .replace(/(?<!\\)(`+)[^\n]*?(?<!\\)\1/g, "");
   const found = [];
+  // tags, comments (and VitePress's includes), {{, Vue attributes, VitePress's snippets, containers and [[toc]], and a
+  // link from the site's root that wasn't made relative
   for (const m of prose.matchAll(
-    /(?<!\\)<\/?[a-zA-Z][\w-]*(?:\s[^>\n]*)?\/?>|\{\{|\bv-(?:html|for|if|show|else)\b|\s:\w+="/g,
+    /(?<!\\)<\/?[a-zA-Z][\w-]*(?:\s[^>\n]*)?\/?>|<!--|\{\{|\bv-[a-z]+(?:-[a-z]+)*=|\s:\w+="|^<<<|^:::|\[\[toc\]\]|\]\(\/|^\[[^\]\n]+\]:\s*\//gm,
   ))
     found.push(m[0]);
   return found;
@@ -403,10 +470,11 @@ async function loaderScope(script, file) {
 }
 
 /**
- * The plain-text copy of a page. `page` is its path in the docs (`guide/layouts.md`); `drawing(svg)` gives the URL of a
- * drawing given as SVG. Throws when a part of the page can't be converted.
+ * The plain-text copy of a page. `page` is its path in the docs (`guide/layouts.md`); `drawing(svg)` gives the path,
+ * from the site's root, of a drawing given as SVG; `base` is the site's base. `notice`, when given, is a line put first.
+ * Throws when a part of the page can't be converted.
  */
-export async function plainPage(srcDir, page, { drawing }) {
+export async function plainPage(srcDir, page, { drawing, base = "/", notice }) {
   const file = join(srcDir, page);
   let md = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
   // blank lines in place of the frontmatter and scripts, so errors give the source's line numbers
@@ -421,17 +489,27 @@ export async function plainPage(srcDir, page, { drawing }) {
   md = md.replace(/^<(script|style)\b[^>]*>[\s\S]*?^<\/\1>\n?/gm, blank);
 
   const here = posix.dirname(page);
-  // a link to another page of the docs, as the site writes it: relative, to its .html
+  // a link to another page of the docs: relative, to its copy
   const link = (href) => {
     if (/^[a-z]+:|^\/\/|^#/i.test(href)) return href;
     const [path, hash = ""] = href.split(/(?=#)/);
     let target = path.startsWith("/") ? path.slice(1) : posix.join(here, path);
     if (target === "" || target.endsWith("/")) target += "index";
-    target = target.replace(/\.md$/, "");
-    if (!/\.\w+$/.test(target)) target += ".html";
+    target = target.replace(/\.html$/, "");
+    if (!/\.\w+$/.test(target)) target += ".md";
     return posix.relative(here, target) + hash;
   };
-  const ctx = { drawing, link };
+  // a file of the site, such as a drawing, relative to the page
+  const asset = (src) =>
+    /^[a-z]+:|^\/\//i.test(src)
+      ? src
+      : posix.relative(
+          here,
+          src.startsWith(base)
+            ? src.slice(base.length)
+            : src.replace(/^\//, ""),
+        );
+  const ctx = { drawing, link, asset };
   const out = [];
   const lines = md.split("\n");
   for (let i = 0; i < lines.length; i++) {
@@ -489,7 +567,7 @@ export async function plainPage(srcDir, page, { drawing }) {
       ),
     );
   }
-  const text = `${out
+  const text = `${(notice ? [notice, "", ...out] : out)
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()}\n`;
@@ -514,7 +592,7 @@ const pageOf = (link) =>
 /**
  * llms.txt: what moquette is, how to read the copies, and the plain-text pages, the look's reference first, then the
  * guide, the pattern and shape libraries, the API and the examples, in the sidebar's order. `url(page)` is a page's
- * copy's URL; `released` the released docs' llms.txt, for a build of unreleased changes.
+ * copy's URL; `released` the released docs' URL, for a build of unreleased changes.
  */
 export function llmsTxt(sidebar, pages, { url, released }) {
   const groups = sidebar.map((g) => ({
@@ -537,12 +615,12 @@ export function llmsTxt(sidebar, pages, { url, released }) {
     "",
     `> ${SUMMARY}`,
     "",
-    "Each page below is markdown, published beside the page's HTML: where a page links to another's `.html`, the same path ending in `.md` is that page as markdown. In these copies, each live example is given as what it shows: its code, its JSON or the designs it draws, with a link to each drawing as SVG. The API pages list every exported call and type, generated from the JSDoc.",
+    "Each page below is markdown, published beside the page's HTML at the same path, ending in `.md`. In these copies, each live example is given as what it shows: its code, its JSON or the designs it draws, with a link to each drawing as SVG, and links to other pages go to their copies. The API pages list every exported call and type, generated from the JSDoc.",
   ];
   if (released)
     lines.push(
       "",
-      `These pages document \`main\`, which isn't released yet. The latest release's documentation: ${released}`,
+      `These pages document \`main\`, which isn't released yet. The documentation of the latest release: ${released}`,
     );
   for (const [name, items] of sections) {
     if (!items.length) continue;
@@ -557,6 +635,12 @@ export function llmsTxt(sidebar, pages, { url, released }) {
   }
   return `${lines.join("\n")}\n`;
 }
+
+/** whether a page's frontmatter makes it a home page */
+export const isHome = (source) =>
+  /^layout:\s*home\b/m.test(
+    /^---\r?\n([\s\S]*?)\r?\n---/.exec(source)?.[1] ?? "",
+  );
 
 /**
  * Writes each page's plain-text copy beside its HTML, the drawings the copies link to, and llms.txt, for VitePress's
@@ -574,24 +658,40 @@ export async function writePlain(site) {
     mkdirSync(join(site.outDir, "art"), { recursive: true });
     const file = join(site.outDir, "art", name);
     if (!existsSync(file)) writeFileSync(file, svg);
-    return `${base}art/${name}`;
+    return `art/${name}`;
   };
+  const released = process.env.VITE_DOCS_RELEASED;
   const written = [];
   for (const page of [...site.pages].sort()) {
     const source = readFileSync(join(site.srcDir, page), "utf8");
-    if (/^---\r?\n(?:[\s\S]*?\n)?layout:\s*home\b/.test(source)) continue;
-    const md = await plainPage(site.srcDir, page, { drawing });
+    if (isHome(source)) continue;
+    const md = await plainPage(site.srcDir, page, {
+      drawing,
+      base,
+      notice:
+        released &&
+        `> This page documents \`main\`, which isn't released yet. The documentation of the latest release: ${origin}${released}`,
+    });
     const out = join(site.outDir, page);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, md);
     written.push(page);
+    // a drawing the loaders wrote to public/art on this second run, after the site's files were copied, is copied too
+    for (const [, name] of md.matchAll(/\bart\/([0-9a-f]{16}\.svg)\)/g)) {
+      const to = join(site.outDir, "art", name);
+      if (existsSync(to)) continue;
+      const from = join(site.srcDir, "public/art", name);
+      if (!existsSync(from))
+        throw new Error(`${page}: the drawing art/${name} wasn't written`);
+      mkdirSync(dirname(to), { recursive: true });
+      copyFileSync(from, to);
+    }
   }
-  const released = process.env.VITE_DOCS_RELEASED;
   writeFileSync(
     join(site.outDir, "llms.txt"),
     llmsTxt(site.site.themeConfig.sidebar, written, {
       url: (page) => `${origin}${base}${page}`,
-      released: released && `${origin}${released}llms.txt`,
+      released: released && `${origin}${released}`,
     }),
   );
 }
