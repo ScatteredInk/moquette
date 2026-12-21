@@ -1,27 +1,32 @@
 /**
- * The colours a generator may use: `colours` (or `colors`), colour name → hex (#rrggbb), and the options of PaletteOptions.
- * Designs store names, not hex values.
+ * The colours designs are drawn in.
  */
-export type Palette = PaletteOptions & ({
-    colours: Record<string, string>;
-} | {
+export type Palette = PaletteOptions & (PaletteColours | {
     colors: Record<string, string>;
 });
+/**
+ * The colours of a Palette.
+ */
+export type PaletteColours = {
+    /**
+     * the colours: each key a colour's name, each value its hex, such as `{ "cream": "#f4f1ea" }`
+     */
+    colours: Record<string, string>;
+};
 /**
  * The parts of a Palette besides its colours.
  */
 export type PaletteOptions = {
     /**
-     * names of loud colours, limited by ColourRules.rhythm and ColourRules.maxLoudAccents
+     * the colours that are loud, by name
      */
     loud?: string[] | undefined;
     /**
-     * hex colour for rules and outlines (default #000000)
+     * hex colour for rules and outlines
      */
     ink?: string | undefined;
     /**
-     * name → hex: colours of the look itself (e.g. vinyl black, paper white), usable as
-     * colour slots in patterns and layouts but never chosen as a design's base or accents
+     * colours of the look itself, never chosen as a design's base or accents: each key a name, each value its hex
      */
     fixed?: Record<string, string> | undefined;
 };
@@ -30,45 +35,42 @@ export type PaletteOptions = {
  */
 export type ColourRules = {
     /**
-     * 1 = a loud base, 0 = a quiet one, cycled through the series in order (default [0,1,0,0,1,0,1,0])
+     * 1 = a loud base, 0 = a quiet one, cycled through the series in order
      */
     rhythm?: number[] | undefined;
     /**
-     * loud accents allowed on a quiet base (default 2; a loud base takes at most one)
+     * loud accents allowed on a quiet base
      */
     maxLoudAccents?: number | undefined;
     /**
-     * WCAG contrast an accent should have against the base (default 1.5)
+     * WCAG contrast an accent should have against the base
      */
     minContrast?: number | undefined;
     /**
-     * may a design reuse its predecessor's colours as accents? (default false)
+     * may a design reuse its predecessor's colours as accents?
      */
     neighboursShare?: boolean | undefined;
 };
 /**
- * A value: a constant, or a value node made by cycle(), cycleBy(), pick(), range(), step(), chance(), once(), shared(), param() or lookup().
+ * A value: a constant, or a value node.
  */
 export type Value<T> = T | ValueNode;
 /**
- * A value node, as plain data: `{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param' | 'lookup', … }`.
+ * A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`.
  */
 export type ValueNode = {
     value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "param" | "lookup";
     [key: string]: any;
 };
 /**
- * A pattern node, as plain data: `{ type: 'ground' | 'shape' | 'line' | 'layers' | 'repeat' | 'concentric' | 'rays' | 'turn' | 'skew' | 'subdivide' | 'ref', … }`, with `child` or `children`.
- * Build them with the constructors (ground(), shape(), repeat() …) or write them as JSON.
+ * A pattern node is an object whose `type` names its kind, such as `{ "type": "shape", … }`.
  */
 export type PatternNode = {
     type: string;
     [key: string]: any;
 };
 /**
- * A layout node, as plain data: `{ type: 'split' | 'fill' | 'solid' | 'over' | 'edge' | 'cutout' | 'panels' | 'border' | 'anchor' | 'text' | 'box', … }`, with `child`, `children` or `parts`.
- * Any layout node can carry `anchor: 'name'` to have its box reported by draw(). A box's child, a split part's child, a
- * cutout's child and an entry of over can be a lookup() whose entries and `otherwise` are layout nodes.
+ * A layout node is an object whose `type` names its kind, such as `{ "type": "split", … }`.
  */
 export type LayoutNode = {
     type: string;
@@ -77,8 +79,6 @@ export type LayoutNode = {
 };
 /**
  * What a pattern's region holds: a pattern node, a layout node, or a lookup() whose entries and `otherwise` are either.
- * Layout nodes in a region draw the design's slots and see the pattern's counters; text, anchors, a cutout's `content` and
- * `'auto'` split parts can't be drawn inside a pattern.
  */
 export type RegionChild = PatternNode | LayoutNode | ValueNode;
 /**
@@ -86,284 +86,899 @@ export type RegionChild = PatternNode | LayoutNode | ValueNode;
  */
 export type ColourSlot = string | null;
 /**
- * a point as fractions of the cell or region
+ * a point `[x, y]`, as fractions of the cell or region
  */
 export type Point = [Value<number>, Value<number>];
 /**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
+ * Options every pattern node takes.
  */
 export type NodeOptions = {
-    when?: Value<boolean>;
-    key?: string;
+    /**
+     * false leaves the node out
+     */
+    when?: Value<boolean> | undefined;
+    /**
+     * names the node for its random values
+     */
+    key?: string | undefined;
 };
-/**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
- */
 export type ColourOption = {
     colour?: Value<ColourSlot>;
     color?: Value<ColourSlot>;
 };
-/**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
- */
-export type ShapeOptions = NodeOptions & ColourOption & {
-    at?: Point;
-    size?: Value<number>;
-    stretch?: boolean;
-    rotate?: Value<number>;
-    mirror?: Value<"x" | "y">;
-    stroke?: Value<ColourSlot>;
-    strokeWidth?: Value<number>;
-};
-/**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
- */
-export type LineOptions = NodeOptions & ColourOption & {
-    width?: Value<number>;
-    cap?: "butt" | "round" | "square";
-    dash?: Value<number[] | 0 | false | null>;
-    dashOffset?: Value<number>;
-    at?: Point;
-    size?: Value<number>;
-    rotate?: Value<number>;
-    mirror?: Value<"x" | "y">;
-};
-/**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
- */
-export type RepeatOptions = NodeOptions & {
-    lattice?: Value<"row" | "square" | "rect" | "brick" | "hex" | "tri">;
-    across?: Value<number>;
-    cell?: Value<number>;
-    aspect?: Value<number>;
-    offset?: Value<number>;
-    bleed?: number;
-    symmetry?: Value<string>;
-    group?: "p4m" | "p4" | "p6m" | "p6" | "p3m1" | "p3";
-    clip?: boolean;
-};
-/**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
- */
-export type RowOptions = NodeOptions & {
-    size?: Value<number>;
-    of?: "along";
-    overlap?: boolean;
-    clip?: boolean;
-};
-/**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
- */
-export type ConcentricOptions = NodeOptions & {
-    at?: Point;
-    from: Value<number> | "cover";
-    step?: Value<number>;
-    ratio?: Value<number>;
-    count?: Value<number>;
-};
-/**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
- */
-export type RaysOptions = NodeOptions & ColourOption & {
-    at?: Point;
-    count: Value<number>;
-    from?: Value<number>;
-};
-/**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
- */
 export type RuleColourOption = {
     ruleColour?: ColourSlot;
     ruleColor?: ColourSlot;
 };
 /**
- * Options of the pattern constructors. Options typed `Value<…>` can be value nodes; the others take plain values only.
- * `when` draws the node only when it resolves true. American spellings are accepted: `color` for `colour`, `ruleColor` for `ruleColour`.
+ * A pattern node that fills the cell with a colour slot. Made by ground().
  */
-export type SubdivideOptions = NodeOptions & RuleColourOption & {
-    ratio?: Value<number>;
-    depth: number;
-    min?: number;
-    stop?: Value<boolean>;
-    rule?: number;
+export type GroundNode = {
+    type: "ground";
+    /**
+     * the colour slot
+     */
+    colour?: Value<ColourSlot> | undefined;
+    color?: Value<ColourSlot> | undefined;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
 };
 /**
- * `name`, given to ref(), is a pattern's name or a value that gives one (lookup, cycle, cycleBy, pick, once, shared).
+ * A pattern node that draws one shape, filled, outlined, or filled by its child. Made by shape().
  */
-export type RefOptions = NodeOptions & {
-    depth: number;
-    else?: PatternNode;
+export type ShapeNode = {
+    type: "shape";
+    /**
+     * the shape's name
+     */
+    kind: Value<string>;
+    /**
+     * the fill's colour slot
+     */
+    colour?: Value<ColourSlot> | undefined;
+    color?: Value<ColourSlot> | undefined;
+    /**
+     * the shape's centre, as fractions of the cell (default: the cell's centre)
+     */
+    at?: Point | undefined;
+    /**
+     * a fraction of the cell's shorter side
+     */
+    size?: Value<number> | undefined;
+    /**
+     * scales the shape to the cell's width and height, not its shorter side
+     */
+    stretch?: boolean | undefined;
+    /**
+     * degrees
+     */
+    rotate?: Value<number> | undefined;
+    /**
+     * flip across the x or y axis
+     */
+    mirror?: Value<"x" | "y"> | undefined;
+    /**
+     * the outline's colour slot (default: the shape's `colour`)
+     */
+    stroke?: Value<ColourSlot> | undefined;
+    /**
+     * draws the shape as an outline of this width, a fraction of the cell's shorter side
+     */
+    strokeWidth?: Value<number> | undefined;
+    /**
+     * fills the shape in place of `colour`
+     */
+    child?: RegionChild | undefined;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
 };
 /**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
- * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
- * required. A cutout without `content` shows no image.
+ * A pattern node that draws a band of fixed width along an open path. Made by line().
+ */
+export type LineNode = {
+    type: "line";
+    /**
+     * at least two points, relative to the cell's centre
+     */
+    points: Array<[number, number]>;
+    /**
+     * the colour slot
+     */
+    colour?: Value<ColourSlot> | undefined;
+    color?: Value<ColourSlot> | undefined;
+    /**
+     * a fraction of the cell's shorter side
+     */
+    width?: Value<number> | undefined;
+    /**
+     * the ends' shape
+     */
+    cap?: "butt" | "round" | "square" | undefined;
+    /**
+     * the dashes, `[on, off, …]`
+     */
+    dash?: Value<false | 0 | number[] | null> | undefined;
+    /**
+     * shifts the dashes along the line
+     */
+    dashOffset?: Value<number> | undefined;
+    /**
+     * where the points' origin is, as fractions of the cell (default: the cell's centre)
+     */
+    at?: Point | undefined;
+    /**
+     * scales the points
+     */
+    size?: Value<number> | undefined;
+    /**
+     * degrees
+     */
+    rotate?: Value<number> | undefined;
+    /**
+     * flip across the x or y axis
+     */
+    mirror?: Value<"x" | "y"> | undefined;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
+};
+/**
+ * A pattern node that draws its children in order, later ones on top. Made by layers().
+ */
+export type LayersNode = {
+    type: "layers";
+    /**
+     * the nodes, each drawn in the whole cell
+     */
+    children: RegionChild[];
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
+};
+/**
+ * A pattern node that repeats its child in the cells of a lattice. Made by repeat() and row().
+ */
+export type RepeatNode = {
+    type: "repeat";
+    /**
+     * the cells' arrangement
+     */
+    lattice?: Value<"square" | "row" | "rect" | "brick" | "hex" | "tri"> | undefined;
+    /**
+     * cells across the shorter side
+     */
+    across?: Value<number> | undefined;
+    /**
+     * a cell's width in page pixels, in place of `across`
+     */
+    cell?: Value<number> | undefined;
+    /**
+     * a rect cell's height as a multiple of its width
+     */
+    aspect?: Value<number> | undefined;
+    /**
+     * each row's shift, as a fraction of a cell
+     */
+    offset?: Value<number> | undefined;
+    /**
+     * rows drawn beyond the region above and below
+     */
+    bleed?: number | undefined;
+    /**
+     * the copies of the child in each cell: `'none'`, `'cN'` or `'dN'`
+     */
+    symmetry?: Value<string> | undefined;
+    /**
+     * a wallpaper group, in place of `lattice` and `symmetry`
+     */
+    group?: "p4m" | "p4" | "p6m" | "p6" | "p3m1" | "p3" | undefined;
+    /**
+     * clips each cell's drawing to the cell
+     */
+    clip?: boolean | undefined;
+    /**
+     * a row cell's length, a fraction of the shorter side
+     */
+    size?: Value<number> | undefined;
+    /**
+     * measures a row cell's `size` along the longer side
+     */
+    of?: "along" | undefined;
+    /**
+     * overlaps row cells, so no seam shows
+     */
+    overlap?: boolean | undefined;
+    /**
+     * drawn in each cell
+     */
+    child: RegionChild;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
+};
+/**
+ * A pattern node that draws nested copies of its child, largest first. Made by concentric().
+ */
+export type ConcentricNode = {
+    type: "concentric";
+    /**
+     * the copies' centre, as fractions of the cell (default: the cell's centre)
+     */
+    at?: Point | undefined;
+    /**
+     * the largest copy's radius, a fraction of the cell's shorter side, or `'cover'` to reach the farthest corner
+     */
+    from: Value<number> | "cover";
+    /**
+     * each copy's radius is the last's less this, a fraction of the shorter side
+     */
+    step?: Value<number> | undefined;
+    /**
+     * each copy's radius is the last's times this, in place of `step`
+     */
+    ratio?: Value<number> | undefined;
+    /**
+     * the most copies
+     */
+    count?: Value<number> | undefined;
+    /**
+     * drawn in each copy
+     */
+    child: RegionChild;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
+};
+/**
+ * A pattern node that draws wedges from a point, each filled with a colour or holding its child. Made by rays().
+ */
+export type RaysNode = {
+    type: "rays";
+    /**
+     * the point, as fractions of the cell
+     */
+    at?: Point | undefined;
+    /**
+     * the number of wedges
+     */
+    count: Value<number>;
+    /**
+     * the first wedge's starting angle, in degrees
+     */
+    from?: Value<number> | undefined;
+    /**
+     * each wedge's colour slot
+     */
+    colour?: Value<ColourSlot> | undefined;
+    color?: Value<ColourSlot> | undefined;
+    /**
+     * fills each wedge in place of `colour`
+     */
+    child?: RegionChild | undefined;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
+};
+/**
+ * A pattern node that rotates the frame, growing it to cover the cell. Made by turn().
+ */
+export type TurnNode = {
+    type: "turn";
+    /**
+     * degrees
+     */
+    angle: Value<number>;
+    /**
+     * drawn in the turned frame
+     */
+    child: RegionChild;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
+};
+/**
+ * A pattern node that shears the frame along the longer side, growing it to cover the cell. Made by skew().
+ */
+export type SkewNode = {
+    type: "skew";
+    /**
+     * degrees
+     */
+    angle: Value<number>;
+    /**
+     * drawn in the sheared frame
+     */
+    child: RegionChild;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
+};
+/**
+ * A pattern node that splits the cell in two, recursively, and draws its child in each block. Made by subdivide().
+ */
+export type SubdivideNode = {
+    type: "subdivide";
+    /**
+     * where a block is split, as a fraction of its longer side
+     */
+    ratio?: Value<number> | undefined;
+    /**
+     * the most levels of splitting
+     */
+    depth: number;
+    /**
+     * the levels split before `stop` is read
+     */
+    min?: number | undefined;
+    /**
+     * true stops splitting a block, from level `min`
+     */
+    stop?: Value<boolean> | undefined;
+    /**
+     * the width of a line on each cut, a fraction of the cell's shorter side
+     */
+    rule?: number | undefined;
+    /**
+     * the lines' colour slot
+     */
+    ruleColour?: ColourSlot | undefined;
+    ruleColor?: ColourSlot | undefined;
+    /**
+     * drawn in each block
+     */
+    child: RegionChild;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
+};
+/**
+ * A pattern node that draws another pattern of the look by name, or the same one recursively. Made by ref().
+ */
+export type RefNode = {
+    type: "ref";
+    /**
+     * a pattern's name, or a value that gives one
+     */
+    name: Value<string>;
+    /**
+     * how many times it may draw the same pattern inside itself
+     */
+    depth: number;
+    /**
+     * drawn in its place where it stops
+     */
+    else?: PatternNode | undefined;
+    when?: Value<boolean> | undefined;
+    key?: string | undefined;
+};
+/**
+ * The options of shape().
+ */
+export type ShapeOptions = Omit<ShapeNode, "type" | "kind" | "child">;
+/**
+ * The options of line().
+ */
+export type LineOptions = Omit<LineNode, "type" | "points">;
+/**
+ * The options of repeat().
+ */
+export type RepeatOptions = Omit<RepeatNode, "type" | "child" | "size" | "of" | "overlap">;
+/**
+ * The options of row().
+ */
+export type RowOptions = Pick<RepeatNode, "when" | "key" | "size" | "of" | "overlap" | "clip">;
+/**
+ * The options of concentric().
+ */
+export type ConcentricOptions = Omit<ConcentricNode, "type" | "child">;
+/**
+ * The options of rays().
+ */
+export type RaysOptions = Omit<RaysNode, "type" | "child">;
+/**
+ * The options of subdivide().
+ */
+export type SubdivideOptions = Omit<SubdivideNode, "type" | "child">;
+/**
+ * The options of ref().
+ */
+export type RefOptions = Omit<RefNode, "type" | "name">;
+/**
+ * Options every layout node takes.
  */
 export type LayoutOptions = {
-    anchor?: string;
-    when?: Value<boolean>;
+    /**
+     * reports the node's box from draw under this name
+     */
+    anchor?: string | undefined;
+    /**
+     * false leaves the node out
+     */
+    when?: Value<boolean> | undefined;
 };
 /**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
- * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
- * required. A cutout without `content` shows no image.
- */
-export type SplitOptions = LayoutOptions & RuleColourOption & {
-    rule?: Value<number | boolean>;
-};
-/**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
- * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
- * required. A cutout without `content` shows no image.
+ * one of a split's parts
  */
 export type SplitPart = [Value<number> | "*" | "auto", LayoutNode] | [Value<number> | "*" | "auto", LayoutNode, {
     min?: Value<number>;
 }];
 /**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
- * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
- * required. A cutout without `content` shows no image.
+ * A layout node that cuts the region along x or y into parts. Made by split().
  */
-export type FillOptions = LayoutOptions & {
-    strip?: boolean;
+export type SplitNode = {
+    type: "split";
+    /**
+     * the direction the parts run in
+     */
+    axis: "x" | "y";
+    /**
+     * the parts, in order, each child a layout node or lookup
+     */
+    parts: SplitPart[];
+    /**
+     * the width in px of a line on each cut
+     */
+    rule?: Value<number | boolean> | undefined;
+    /**
+     * the lines' colour slot
+     */
+    ruleColour?: ColourSlot | undefined;
+    ruleColor?: ColourSlot | undefined;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
 };
 /**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
- * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
- * required. A cutout without `content` shows no image.
+ * A layout node that fills the region with the design's pattern for a pattern slot. Made by fill().
  */
-export type EdgeOptions = LayoutOptions & ColourOption & {
-    side?: Value<"left" | "right" | "top" | "bottom">;
-    thickness?: Value<number>;
-};
-/**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
- * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
- * required. A cutout without `content` shows no image.
- */
-export type CutoutOptions = LayoutOptions & ColourOption & {
-    shape?: string;
-    windowSlot?: string;
-    content?: string;
-    at?: Point;
-    size?: Value<number>;
-    stroke?: Value<ColourSlot>;
-    strokeWidth?: Value<number>;
-    duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]];
-};
-/**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
- * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
- * required. A cutout without `content` shows no image.
- */
-export type PanelsOptions = LayoutOptions & RuleColourOption & {
-    slots: string[];
-    count?: Record<number, number>;
-    jitter?: Value<number>;
-    rule?: Value<number | boolean>;
-};
-/**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
- * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
- * required. A cutout without `content` shows no image.
- */
-export type BorderOptions = LayoutOptions & {
-    thickness?: Value<number>;
+export type FillNode = {
+    type: "fill";
+    /**
+     * the pattern slot
+     */
     slot: string;
-    join?: Value<"mitre" | "miter" | "butt" | "corner">;
-    corner?: ColourSlot | "pattern" | PatternNode;
+    /**
+     * applies the strip rules in a long thin region
+     */
+    strip?: boolean | undefined;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
 };
 /**
- * Options of the layout constructors. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * American spellings are accepted: `color`, `ruleColor`, and `'miter'` for border's join. A cutout's `content` names the
- * item's image it shows (`content[name]`); without the image it draws its child's pattern, and with no child the image is
- * required. A cutout without `content` shows no image.
+ * A layout node that fills the region with a colour slot. Made by solid().
  */
-export type BoxOptions = LayoutOptions & {
-    at: Point;
-    size: Point;
+export type SolidNode = {
+    type: "solid";
+    /**
+     * the colour slot
+     */
+    colour?: Value<ColourSlot> | undefined;
+    color?: Value<ColourSlot> | undefined;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
 };
 /**
- * Options of the `text` layout node. `anchor` reports the node's box from draw(); `when` draws it only when true.
- * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
- * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
- * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
- * `light` defaults to `'base'`; `color` is accepted for `colour`, and `'center'` for `'centre'`. The field is required unless
- * `optional` is true (default false); an optional field that is missing, or `""`, draws nothing.
+ * A layout node that draws its children over the same region, in order. Made by over().
  */
-export type TextOptions = LayoutOptions & ColourOption & {
+export type OverNode = {
+    type: "over";
+    /**
+     * drawn in order over the region
+     */
+    children: Array<LayoutNode | ValueNode>;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
+};
+/**
+ * A layout node that draws a stripe along one side of the region. Made by edge().
+ */
+export type EdgeNode = {
+    type: "edge";
+    /**
+     * the side
+     */
+    side?: Value<"left" | "right" | "top" | "bottom"> | undefined;
+    /**
+     * a fraction of the region's width, or of its height for top and bottom
+     */
+    thickness?: Value<number> | undefined;
+    /**
+     * the colour slot
+     */
+    colour?: Value<ColourSlot> | undefined;
+    color?: Value<ColourSlot> | undefined;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
+};
+/**
+ * A layout node: a region outlined by a shape. Made by cutout().
+ */
+export type CutoutNode = {
+    type: "cutout";
+    /**
+     * the outline's shape, by name
+     */
+    shape?: string | undefined;
+    /**
+     * the window slot whose shape the design gives, when there is no `shape`
+     */
+    windowSlot?: string | undefined;
+    /**
+     * the name of the item's image it shows; only a cutout shows images
+     */
+    content?: string | undefined;
+    /**
+     * the outline's centre, as fractions of the region
+     */
+    at?: Point | undefined;
+    /**
+     * the outline's diameter, a fraction of the region's shorter side
+     */
+    size?: Value<number> | undefined;
+    /**
+     * the edge's colour slot
+     */
+    stroke?: Value<ColourSlot> | undefined;
+    /**
+     * the edge's width, in px
+     */
+    strokeWidth?: Value<number> | undefined;
+    /**
+     * fills the outline when there is no image and no child
+     */
+    colour?: Value<ColourSlot> | undefined;
+    color?: Value<ColourSlot> | undefined;
+    /**
+     * `[dark, light]`: recolours the image between two colour slots
+     */
+    duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]] | undefined;
+    /**
+     * shown in the outline when there is no image
+     */
+    child?: ValueNode | LayoutNode | undefined;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
+};
+/**
+ * A layout node that draws a run of panels along the longer side, filled with pattern slots in turn. Made by panels().
+ */
+export type PanelsNode = {
+    type: "panels";
+    /**
+     * the pattern slots, in turn
+     */
+    slots: string[];
+    /**
+     * the number of panels by length: each key a length in px, each value the number of panels from that length, such as `{ "0": 2, "600": 3 }`
+     */
+    count?: Record<number, number> | undefined;
+    /**
+     * how far each cut may move, a fraction of the length
+     */
+    jitter?: Value<number> | undefined;
+    /**
+     * the width in px of a line between panels
+     */
+    rule?: Value<number | boolean> | undefined;
+    /**
+     * the lines' colour slot
+     */
+    ruleColour?: ColourSlot | undefined;
+    ruleColor?: ColourSlot | undefined;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
+};
+/**
+ * A layout node that draws strips round all four sides of the region, filled with a pattern slot. Made by border().
+ */
+export type BorderNode = {
+    type: "border";
+    /**
+     * in px
+     */
+    thickness?: Value<number> | undefined;
+    /**
+     * the pattern slot
+     */
+    slot: string;
+    /**
+     * how the strips meet (default: `'corner'` when the node has a `corner`, else `'mitre'`)
+     */
+    join?: Value<"butt" | "mitre" | "miter" | "corner"> | undefined;
+    /**
+     * the corner squares, with `join: 'corner'`
+     */
+    corner?: PatternNode | ColourSlot | undefined;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
+};
+/**
+ * A layout node: an empty region that only reports its box, under its `anchor`. Made by anchor().
+ */
+export type AnchorNode = {
+    type: "anchor";
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
+};
+/**
+ * A layout node that sets a field of the item's `text`. Made by text().
+ */
+export type TextNode = {
+    type: "text";
+    /**
+     * the key in the item's `text`, which holds at most 2000 characters
+     */
     field: string;
-    optional?: boolean;
-    font?: Value<string>;
-    size?: Value<number>;
-    on?: Value<ColourSlot>;
-    light?: Value<ColourSlot>;
-    align?: Value<"left" | "centre" | "center" | "right">;
-    valign?: Value<"top" | "middle" | "bottom">;
-    case?: Value<"none" | "upper">;
-    tracking?: Value<number>;
-    leading?: Value<number>;
-    lines?: Value<number>;
-    fit?: Value<"shrink" | "none">;
-    pad?: Value<number>;
-    rotate?: Value<0 | 90 | 270>;
+    /**
+     * a missing or empty field draws nothing
+     */
+    optional?: boolean | undefined;
+    /**
+     * a name in the look's `fonts` (default: the first)
+     */
+    font?: Value<string> | undefined;
+    /**
+     * the cap height, a fraction of the region's height less padding
+     */
+    size?: Value<number> | undefined;
+    /**
+     * the colour slot
+     */
+    colour?: Value<ColourSlot> | undefined;
+    color?: Value<ColourSlot> | undefined;
+    /**
+     * the colour slot the text sits on
+     */
+    on?: Value<ColourSlot> | undefined;
+    /**
+     * the alternative to `colour` on `on`
+     */
+    light?: Value<ColourSlot> | undefined;
+    /**
+     * how the lines are aligned across the region
+     */
+    align?: Value<"left" | "right" | "centre" | "center"> | undefined;
+    /**
+     * where the lines sit up and down the region
+     */
+    valign?: Value<"top" | "bottom" | "middle"> | undefined;
+    /**
+     * `'upper'` sets capitals
+     */
+    case?: Value<"none" | "upper"> | undefined;
+    /**
+     * extra space between letters, a fraction of the font size
+     */
+    tracking?: Value<number> | undefined;
+    /**
+     * line spacing, a multiple of the font size
+     */
+    leading?: Value<number> | undefined;
+    /**
+     * the most lines; text wraps at spaces, and newlines count as spaces
+     */
+    lines?: Value<number> | undefined;
+    /**
+     * what happens to text that doesn't fit
+     */
+    fit?: Value<"none" | "shrink"> | undefined;
+    /**
+     * inset, a fraction of the region's shorter side, below .5
+     */
+    pad?: Value<number> | undefined;
+    /**
+     * turns the text to run along a tall region
+     */
+    rotate?: Value<0 | 90 | 270> | undefined;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
 };
 /**
- * A shape as path commands in the unit box [-.5, .5]²: `['M', x, y]`, `['L', x, y]`, `['A', r, large, sweep, x, y]`, `['Z']`.
+ * A layout node that places its child at a position and size within the region. Made by box().
+ */
+export type BoxNode = {
+    type: "box";
+    /**
+     * the child's top-left corner, as fractions of the region
+     */
+    at?: Point | undefined;
+    /**
+     * the child's width and height, as fractions of the region
+     */
+    size?: Point | undefined;
+    /**
+     * drawn in the box at `at` and `size`
+     */
+    child: LayoutNode | ValueNode;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
+};
+/**
+ * The options of split().
+ */
+export type SplitOptions = Omit<SplitNode, "type" | "axis" | "parts">;
+/**
+ * The options of fill().
+ */
+export type FillOptions = Omit<FillNode, "type" | "slot">;
+/**
+ * The options of edge().
+ */
+export type EdgeOptions = Omit<EdgeNode, "type">;
+/**
+ * The options of cutout().
+ */
+export type CutoutOptions = Omit<CutoutNode, "type" | "child">;
+/**
+ * The options of panels().
+ */
+export type PanelsOptions = Omit<PanelsNode, "type">;
+/**
+ * The options of border().
+ */
+export type BorderOptions = Omit<BorderNode, "type">;
+/**
+ * The options of text().
+ */
+export type TextOptions = Omit<TextNode, "type">;
+/**
+ * The options of box().
+ */
+export type BoxOptions = Omit<BoxNode, "type" | "child" | "at" | "size"> & Required<Pick<BoxNode, "at" | "size">>;
+/**
+ * A value node that gives its values in turn by a count. Made by cycle() and cycleBy().
+ */
+export type CycleNode = {
+    value: "cycle";
+    /**
+     * the counter the values turn by
+     */
+    by: "column" | "row" | "checker" | "copy" | "depth" | "orientation";
+    /**
+     * the values, in turn
+     */
+    values: any[];
+};
+/**
+ * A value node that gives a seeded random choice per cell. Made by pick().
+ */
+export type PickNode = {
+    value: "pick";
+    /**
+     * the values chosen from
+     */
+    values: any[];
+};
+/**
+ * A value node that gives a seeded random number per cell. Made by range().
+ */
+export type RangeNode = {
+    value: "range";
+    /**
+     * the lower bound, included
+     */
+    min: number;
+    /**
+     * the upper bound, not included
+     */
+    max: number;
+};
+/**
+ * A value node that gives true with a probability, per cell. Made by chance().
+ */
+export type ChanceNode = {
+    value: "chance";
+    /**
+     * from 0 to 1
+     */
+    probability: number;
+};
+/**
+ * A value node that gives `from + increment ×` a count. Made by step().
+ */
+export type StepNode = {
+    value: "step";
+    /**
+     * the first value
+     */
+    from: number | ValueNode;
+    /**
+     * added for each count
+     */
+    increment: number;
+    /**
+     * the counter `increment` is multiplied by
+     */
+    by: "column" | "row" | "checker" | "copy" | "depth" | "orientation";
+};
+/**
+ * A value node decided once for the whole pattern, not per cell. Made by once().
+ */
+export type OnceNode = {
+    value: "once";
+    /**
+     * the value decided
+     */
+    of: any;
+    /**
+     * nodes with the same key share the decision
+     */
+    key?: string | undefined;
+};
+/**
+ * A value node decided once per lattice cell and key. Made by shared().
+ */
+export type SharedNode = {
+    value: "shared";
+    /**
+     * the value decided
+     */
+    of: any;
+    /**
+     * nodes in the same cell with the same key get the same value
+     */
+    key: string;
+};
+/**
+ * A value node that gives one of the item's params. Made by param().
+ */
+export type ParamNode = {
+    value: "param";
+    /**
+     * the param's name in the item's `params`
+     */
+    name: string;
+    /**
+     * the value when the item doesn't give the param
+     */
+    otherwise?: any;
+};
+/**
+ * A value node that gives the entry of a table chosen by one of the item's params. Made by lookup().
+ */
+export type LookupNode = {
+    value: "lookup";
+    /**
+     * the param's name in the item's `params`
+     */
+    name: string;
+    /**
+     * the entries: each key a value of the param, as text, each value its entry
+     */
+    values: Record<string, any>;
+    /**
+     * the entry when the param is missing or matches no key
+     */
+    otherwise?: any;
+};
+/**
+ * A shape as path commands in a box from -.5 to .5 on each axis, x to the right and y down; the first command is `M`.
  */
 export type ShapeCommands = Array<[string, ...number[]]>;
 /**
- * A shape built from other shapes, an entry of a look's `userShapes`: its parts, each placed in the unit box and joined
- * to the area built so far, or cut from it, in order. The result is clipped to the box. Random values in its parts are
- * drawn once per design, from the design's seed and the shape's name, so a design draws the same shape wherever it is used.
+ * A shape built from other shapes, `{ parts: [ … ] }`: each part is placed in the box, and joined to the shape so far or cut
+ * from it, in order.
  */
 export type BuiltShape = {
     parts: ShapePart[];
 };
 /**
- * One part of a built shape. Options other than `shape` and `key` can be `pick`, `range`, `chance`, `lookup`, `param` or
- * `once(value, key)`; `shape` can be a name, `pick` or `lookup`.
+ * One part of a built shape.
  */
 export type ShapePart = {
     /**
-     * a shape's name: built-in, parametric, or one of the look's own, built or not
+     * a shape's name
      */
     shape: Value<string>;
     /**
-     * the part's centre, as fractions of the box from its top-left corner (default [.5, .5]); each number a value, or the point one value
+     * the part's centre, as fractions of the box from its top-left corner
      */
     at?: [Value<number>, Value<number>] | Value<[number, number]> | undefined;
     /**
-     * a fraction of the box, or [w, h] (default 1); [w, h] only when no shape the part can name keeps its proportions
+     * a fraction of the box, or [w, h]
      */
     size?: [Value<number>, Value<number>] | Value<number | [number, number]> | undefined;
     /**
-     * degrees about the part's centre (default 0)
+     * degrees about the part's centre
      */
     rotate?: Value<number> | undefined;
     /**
-     * flip the part across its centre
+     * flips the part across its centre
      */
-    mirror?: Value<"x" | "y"> | undefined;
+    mirror?: Value<false | "x" | "y"> | undefined;
     /**
-     * true cuts the part from the area; false joins it (default false)
+     * true cuts the part from the area; false joins it
      */
     cut?: Value<boolean> | undefined;
     /**
@@ -371,26 +986,30 @@ export type ShapePart = {
      */
     when?: Value<boolean> | undefined;
     /**
-     * names the part for its random values in place of its place in `parts`, so a part inserted before it changes none of them
+     * names the part for its random values
      */
     key?: string | undefined;
 };
 /**
- * A look: the argument to createGenerator. Without a palette, a look gives geometry only: only layouts, fonts, shapes and
- * sizes are checked; colour slots, `patterns` and `slots` are kept but neither checked nor read; designs hold only layout
- * choices; and options, draw, refit, hex, colours and textColour throw "the look has no palette".
+ * A look's own shapes, an object: each key a shape's name, used wherever a shape is named (a `shape` node's `kind`, a cutout's
+ * `shape`, `motifs`, `windows`), each value the shape, such as `{ "kite": [['M', 0, -.5], ['L', .35, 0], ['L', 0, .5],
+ * ['L', -.35, 0], ['Z']] }`. A shape is either path commands or built from other shapes.
+ */
+export type UserShapes = Record<string, ShapeCommands | BuiltShape>;
+/**
+ * A look: the argument to `createGenerator`.
  */
 export type GeneratorConfig = {
     /**
-     * the colours designs are drawn in
+     * the colours designs are drawn in; without one, a look is laid out but not drawn
      */
     palette?: Palette | undefined;
     /**
-     * layout name → layout, or → { alternative: layout } for a choice the design records
+     * the layouts: each key a layout's name, each value a layout node, or an object of alternatives, such as `{ "left": …, "right": … }`, one of which each design records
      */
     layouts: Record<string, LayoutNode | Record<string, LayoutNode>>;
     /**
-     * the patterns designs may use: a list of built-in pattern names, or `{ name: true | pattern | { pattern, choice } }`, where `true` chooses the built-in pattern of that name and a pattern node adds one of your own; `{ pattern, choice: false }` adds one that is drawn only through `ref` and is never chosen for a slot (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use accent slots beyond `accents`). Open patterns such as "tiles" are filled from `motifs`. Every pattern given is a choice for every slot unless `slots` limits it. Names of your own patterns use letters, digits, `_`, `-` and `.`.
+     * the patterns designs may use: a list of built-in names, such as `["dots", "zigzag"]`, or an object, each key a pattern's name, each value `true` (the built-in pattern), a pattern node or `{ pattern, choice }` (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use accent slots beyond `accents`)
      */
     patterns?: string[] | Record<string, true | PatternNode | {
         pattern: PatternNode;
@@ -405,19 +1024,19 @@ export type GeneratorConfig = {
      */
     windows?: string[] | undefined;
     /**
-     * fonts for `text` layout nodes, by name, loaded with loadFont
+     * the fonts `text` nodes set text in: each key a font's name, each value a font from loadFont
      */
     fonts?: Record<string, Font> | undefined;
     /**
-     * limit a pattern slot to some of the patterns, e.g. `{ trim: ['dots', 'zigzag'] }`
+     * the patterns a slot may choose from: each key a pattern slot, each value a list of patterns, such as `{ "trim": ["dots", "zigzag"] }`
      */
     slots?: Record<string, string[]> | undefined;
     /**
-     * additional shapes, by name (letters, digits, `_`, `-` and `.`): path commands, or a shape built from other shapes
+     * the look's own shapes
      */
-    userShapes?: Record<string, ShapeCommands | BuiltShape> | undefined;
+    userShapes?: UserShapes | undefined;
     /**
-     * accent colours per design, 0 to 26, in slots a to z (default 3; the palette needs at least accents + 3 colours)
+     * accent colours per design, 0 to 26
      */
     accents?: number | undefined;
     /**
@@ -425,19 +1044,19 @@ export type GeneratorConfig = {
      */
     rules?: ColourRules | undefined;
     /**
-     * give each item the patterns, window shapes and layout alternatives used least by earlier items (default true); false picks at random, avoiding only the previous item's choice
+     * spreads choices evenly over the series
      */
     spread?: boolean | undefined;
     /**
-     * layout name → [width, height], the size draw uses for a layout when neither its options nor the item give one; the CLI reads it too
+     * the size each layout is drawn at, unless the item or the call gives one: each key a layout's name, each value its `[width, height]`
      */
     sizes?: Record<string, [number, number]> | undefined;
     /**
-     * layout name → the fixed design that layout is drawn with on every item, in place of the item's design. It is checked as a design and given in full: base, accents, contrast, a pattern for every pattern slot and a shape for every window slot the layout reaches with it, the layout's alternative if it has alternatives, and the seed; without a palette, only window slots, alternative and seed. The layout reads nothing of the item but its size: text, param, lookup, a cutout's content and 'auto' parts are refused in it, in the patterns its fixed design reaches and in the built shapes those name. Slots only such layouts reach, and such a layout's alternative, aren't chosen by items' designs
+     * the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives
      */
     fixed?: Record<string, Design> | undefined;
     /**
-     * the major.minor version of moquette the look's designs were approved under, such as "0.4"; written by the application or designer, never by moquette. createGenerator refuses the look when it names another minor version (from 1.0, another major), unless given `upgrading`
+     * the major.minor version of moquette the look's designs were approved under, such as "0.4"
      */
     moquette?: string | undefined;
 };
