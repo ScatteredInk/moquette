@@ -907,7 +907,7 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
     `for-auntie-lorna  error: the new look can't draw its design: "petals" is not a pattern here\n`,
   );
   t.diagnostic(`changes records.json records.next.json: ${listed.out.trim()}`);
-  // the page draws it where it can be drawn: with the current look, in each of its layouts
+  // the page draws it in each of its layouts: with the current look, and on the new side with the design refit gives it
   const page = readFileSync(join(dir, "changes.html"), "utf8");
   const shown = [
     ...page.matchAll(/<h2>([^<]*)<\/h2>((?:<figure.*?<\/figure>)*)/g),
@@ -918,11 +918,18 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
     ),
   ]);
   assert.deepEqual(shown, [
-    ["for-auntie-lorna  sleeve", ["the current look"]],
-    ["for-auntie-lorna  disc", ["the current look"]],
+    ["for-auntie-lorna  sleeve", ["current", "renewed"]],
+    ["for-auntie-lorna  disc", ["current", "renewed"]],
   ]);
+  // each row's renewed drawing, as the page holds it (its width and height dropped)
+  const renewedSvgs = [
+    ...page.matchAll(
+      /<figure[^>]*>(<svg(?:(?!<figure).)*?<\/svg>)<figcaption>renewed<\/figcaption>/g,
+    ),
+  ].map((m) => m[1]);
+  assert.equal(renewedSvgs.length, 2);
   t.diagnostic(
-    `-o changes.html: ${shown.map(([label, sides]) => `${label.replace("  ", " in ")} (${sides.join(", ")})`).join("; ")}; the new look can't draw it`,
+    `-o changes.html: ${shown.map(([label, sides]) => `${label.replace("  ", " in ")} (${sides.join(", ")})`).join("; ")}`,
   );
 
   // refit renews for-auntie-lorna's design and changes no other line
@@ -953,6 +960,33 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
     patterns: { ...old.patterns, primary: renewed.patterns.primary },
   });
   assert.notEqual(renewed.patterns.primary, "petals");
+  // the page's new side is the item refit stored, drawn with the new config at the same size and id prefix
+  ["sleeve", "disc"].forEach((layout, n) => {
+    const stored = moquette(
+      dir,
+      "draw",
+      "records.next.json",
+      "--layout",
+      layout,
+      "--items",
+      "items.json",
+      "--item",
+      "for-auntie-lorna",
+      "--id",
+      `c${n}-1`,
+    );
+    assert.equal(stored.code, 0, stored.err);
+    assert.equal(
+      stored.out
+        .trim()
+        .replace(/ width="\d+(\.\d+)?" height="\d+(\.\d+)?"/, ""),
+      renewedSvgs[n],
+      layout,
+    );
+  });
+  t.diagnostic(
+    "the page's renewed sleeve and disc are, byte for byte, what draw gives for for-auntie-lorna with records.next.json after refit",
+  );
   t.diagnostic(
     `refit: ${refit.out.trim()}; the one changed line is for-auntie-lorna's, primary "petals" → "${renewed.patterns.primary}", every other choice kept`,
   );
