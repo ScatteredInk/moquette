@@ -1031,6 +1031,142 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
   );
 });
 
+// a JPEG's header up to its frame, w × h, with an Exif block whose orientation is `orientation`: enough for draw to
+// read its size, or refuse it
+const jpegHeader = (orientation, w, h) =>
+  Uint8Array.from([
+    // SOI, then APP1: "Exif\0\0", a big-endian TIFF header and one IFD entry, orientation (0x0112), a SHORT
+    ...[0xff, 0xd8, 0xff, 0xe1, 0x00, 0x22],
+    ...[0x45, 0x78, 0x69, 0x66, 0x00, 0x00],
+    ...[0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08],
+    ...[0x00, 0x01, 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01],
+    ...[0x00, orientation, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    // SOF0: 8-bit samples, height, width, one component
+    ...[0xff, 0xc0, 0x00, 0x0b, 0x08, h >> 8, h & 255, w >> 8, w & 255],
+    ...[0x01, 0x01, 0x11, 0x00],
+    ...[0xff, 0xd9],
+  ]);
+
+test("draw and render, run from another folder, show the part of an image an item names (#172 I16)", {
+  skip,
+}, async (t) => {
+  const dir = scratch(t);
+  const elsewhere = mkdtempSync(join(tmpdir(), "moquette-elsewhere-"));
+  t.after(() => rmSync(elsewhere, { recursive: true, force: true }));
+  // the records look as I15's check sets it: content: "label" on the paper label cutout, the paper its child
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  const children = look.layouts.disc.children;
+  const at = children.findIndex((c) => c.colour === "paper");
+  const { colour, ...label } = children[at];
+  children[at] = {
+    ...label,
+    content: "label",
+    child: { type: "solid", colour },
+  };
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  // a 160 × 80 PNG, green with a red square at 104–136 × 24–56, clear of every edge
+  const image = await toPng(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"><rect width="160" height="80" fill="#00ff00"/><rect x="104" y="24" width="32" height="32" fill="#ff0000"/></svg>',
+  );
+  mkdirSync(join(dir, "images"));
+  writeFileSync(join(dir, "images", "low-tide.png"), image);
+  const items = parseCollection(original);
+  const id = items[0].id;
+  const part = { src: "images/low-tide.png", show: [0.65, 0.3, 0.2, 0.4] };
+  items[0] = { ...items[0], content: { label: part } };
+  // the same item without the show, as a second item drawn as today
+  items[1] = { ...items[1], content: { label: "images/low-tide.png" } };
+  writeFileSync(join(dir, "items.json"), formatCollection(items));
+  assert.deepEqual(
+    parseCollection(readFileSync(join(dir, "items.json"), "utf8"))[0].content,
+    { label: part },
+  );
+  const config = join(dir, "records.json"),
+    itemsFile = join(dir, "items.json");
+  t.diagnostic(
+    `${id}'s label is ${JSON.stringify(part)}, the red square; ${items[1].id}'s is the whole image`,
+  );
+  const draw = (item) =>
+    moquette(
+      elsewhere,
+      "draw",
+      config,
+      "--layout",
+      "disc",
+      "--items",
+      itemsFile,
+      "--item",
+      item,
+    );
+  const drawn = draw(id);
+  assert.equal(drawn.code, 0, drawn.err);
+  t.diagnostic(
+    `draw: ${drawn.out.match(/<image [^>]*?x="[^>]*>/)[0].replace(/href="[^"]*"/, 'href="…"')}`,
+  );
+  const r = moquette(
+    elsewhere,
+    "render",
+    config,
+    "--items",
+    itemsFile,
+    "-o",
+    "out",
+  );
+  assert.equal(r.code, 0, r.err);
+  const rendered = readFileSync(
+    join(elsewhere, "out", `${fileSafe(id)}-disc.svg`),
+    "utf8",
+  );
+  assert.equal(rendered, `${drawn.out.trimEnd()}\n`);
+  for (const [what, svg] of [
+    ["draw", drawn.out],
+    ["render", rendered],
+  ]) {
+    const png = await toPng(svg);
+    t.diagnostic(
+      `toPng of ${what}: the label at (232, 280) is ${pixel(png, 232, 280)}, at (368, 320) ${pixel(png, 368, 320)}`,
+    );
+    assert.deepEqual(pixel(png, 232, 280), [255, 0, 0, 255]);
+    assert.deepEqual(pixel(png, 368, 320), [255, 0, 0, 255]);
+  }
+  // without the show, the drawing is today's: the image's middle, green at (232, 280)
+  const whole = draw(items[1].id);
+  assert.equal(whole.code, 0, whole.err);
+  assert.match(whole.out, /preserveAspectRatio="xMidYMid slice"/);
+  const wholePng = await toPng(whole.out);
+  t.diagnostic(
+    `without the show: the label at (232, 280) is ${pixel(wholePng, 232, 280)}`,
+  );
+  assert.deepEqual(pixel(wholePng, 232, 280), [0, 255, 0, 255]);
+
+  // refused: a JPEG turned by its EXIF orientation, a part past the image's edge, a show on an https: URL
+  writeFileSync(join(dir, "images", "turned.jpg"), jpegHeader(6, 160, 80));
+  const refusals = [
+    [
+      { src: "images/turned.jpg", show: [0.65, 0.3, 0.2, 0.4] },
+      /image "label" is a path beside the collection, images\/turned\.jpg; its EXIF orientation is 6, not 1/,
+    ],
+    [
+      { src: "images/low-tide.png", show: [0.9, 0.3, 0.2, 0.4] },
+      /image "label" has show \[0\.9,0\.3,0\.2,0\.4\]; show is \[x, y, width, height\]/,
+    ],
+    [
+      { src: "https://example.com/low-tide.png", show: [0.65, 0.3, 0.2, 0.4] },
+      /image "label" has a show, so its src must be a path beside the collection or a data: URL/,
+    ],
+  ];
+  for (const [value, message] of refusals) {
+    items[0] = { ...items[0], content: { label: value } };
+    writeFileSync(itemsFile, JSON.stringify(items));
+    const refused = draw(id);
+    assert.equal(refused.code, 1);
+    assert.match(refused.err, new RegExp(`item "${id}": ${message.source}`));
+    t.diagnostic(`${JSON.stringify(value)}: ${refused.err.trim()}`);
+  }
+});
+
 test("the CLI writes no second file beside the collection or the config (#78 I9, #79 I12)", {
   skip,
 }, (t) => {
