@@ -1433,3 +1433,33 @@ test("changes --since lists an item this version can't draw for a missing field,
     ["second-shift  disc", ["the previous version"]],
   ]);
 });
+
+test("changes -o shows only the current look for a design a new look without a palette can't draw, as refit can't renew it", async () => {
+  const { palette, ...sketch } = RECORDS_LOOK;
+  const next = structuredClone(sketch);
+  delete next.layouts.sleeve.right;
+  const cwd = recordsIn(RECORDS_LOOK, next);
+  const r = await cli(
+    [
+      "changes",
+      "records.json",
+      "records.next.json",
+      "--items",
+      "items.json",
+      "-o",
+      "page.html",
+    ],
+    { cwd },
+  );
+  assert.equal(r.code, 0, r.err);
+  assert.match(
+    r.out,
+    /^second-shift {2}error: the new look can't draw its design: "right" is not an alternative of layout "sleeve"$/m,
+  );
+  const page = readFileSync(join(cwd, "page.html"), "utf8");
+  const captions = [...page.matchAll(/<figcaption>([^<]*)<\/figcaption>/g)].map(
+    (m) => m[1],
+  );
+  assert.ok(captions.length > 0);
+  assert.ok(captions.every((c) => c === "current"));
+});

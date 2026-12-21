@@ -49,14 +49,15 @@ export function galleryPage(rows, svgs, title = "Designs") {
 }
 
 /**
- * rows: { label, svgs: [before, after] }, a side that can't draw null; captions: the two sides' names
+ * rows: { label, svgs: [before, after], captions? }, a side that can't draw null, a row's own captions in place of the
+ * page's; captions: the two sides' names
  * @returns {string} a complete HTML page
  */
 export function changesPage(rows, captions, title = "Changes") {
   const sections = rows
     .map(
-      ({ label, svgs }) =>
-        `<section><h2>${html(label)}</h2>${svgs.map((svg, i) => (svg ? figure(svg, captions[i]) : "")).join("")}</section>`,
+      ({ label, svgs, captions: own = [] }) =>
+        `<section><h2>${html(label)}</h2>${svgs.map((svg, i) => (svg ? figure(svg, own[i] ?? captions[i]) : "")).join("")}</section>`,
     )
     .join("\n");
   return page(

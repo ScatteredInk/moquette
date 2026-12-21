@@ -552,13 +552,14 @@ function changeLines(entry) {
   return lines;
 }
 /**
- * The page's rows for changes' or changesSince's list: { label, svgs: [before, after] } for each listed item and layout,
- * each fixed layout once, drawn as the list was compared: at the size each side's config resolves, else the first of
- * --sizes, with an image path written as the path, and with placeholders when comparing two configs. A side that can't
- * draw gives null. An item listed with an error is drawn in every layout compared; one listed only for problems or as
- * not compared isn't drawn
+ * The page's rows for changes' or changesSince's list: { label, svgs: [before, after], captions? } for each listed item
+ * and layout, each fixed layout once, drawn as the list was compared: at the size each side's config resolves, else the
+ * first of --sizes, with an image path written as the path, and with placeholders when comparing two configs. A side
+ * that can't draw gives null. An item listed with an error is drawn in every layout the config gives it a size for, or
+ * --sizes does; when the new look can't draw its design, its new side is the design refit gives it, captioned `renewed`
+ * (none in a look without a palette, where refit throws). One listed only for problems or as not compared isn't drawn
  */
-function changeRows(list, items, before, after, sizes, placeholders) {
+function changeRows(list, items, before, after, sizes, placeholders, renewed) {
   const [, genA, confA] = before,
     [, genB, confB] = after;
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -569,8 +570,22 @@ function changeRows(list, items, before, after, sizes, placeholders) {
   const perItem = Object.keys(confA.layouts || {}).filter(
     (name) => !fixedBoth.includes(name),
   );
+  // refit's collection, made once, when an item's new side is its renewed design
+  let refitted;
+  const renewal = (id) => {
+    if (refitted === undefined) {
+      try {
+        refitted = new Map(
+          genB.refit(items).collection.map((item) => [item.id, item]),
+        );
+      } catch {
+        refitted = null;
+      }
+    }
+    return refitted?.get(id) ?? null;
+  };
   const rows = [];
-  const drawRow = (label, item, layout) => {
+  const drawRow = (label, item, layout, newItem = item) => {
     const resolve = (conf) =>
       own(item.sizes, layout) ?? own(conf.sizes, layout);
     let sizeA = resolve(confA),
@@ -578,11 +593,12 @@ function changeRows(list, items, before, after, sizes, placeholders) {
     if (!sizeA) sizeA = sizeB = own(sizes, layout)?.[0];
     const n = rows.length;
     const svgs = [
-      [genA, sizeA],
-      [genB, sizeB],
-    ].map(([g, size], side) => {
+      [genA, sizeA, item],
+      [genB, sizeB, newItem],
+    ].map(([g, size, it], side) => {
+      if (!it) return null;
       try {
-        return g.draw(item, layout, {
+        return g.draw(it, layout, {
           ...(size ? { size } : {}),
           id: `c${n}-${side}`,
           ...(placeholders ? { placeholders } : {}),
@@ -592,7 +608,12 @@ function changeRows(list, items, before, after, sizes, placeholders) {
         return null;
       }
     });
-    if (svgs.some(Boolean)) rows.push({ label, svgs });
+    if (svgs.some(Boolean))
+      rows.push(
+        newItem === item
+          ? { label, svgs }
+          : { label, svgs, captions: [undefined, renewed] },
+      );
   };
   for (const entry of list) {
     if (entry.fixed === true) {
@@ -601,8 +622,23 @@ function changeRows(list, items, before, after, sizes, placeholders) {
       continue;
     }
     const item = byId.get(entry.id);
-    for (const layout of entry.error !== undefined ? perItem : entry.layouts)
-      drawRow(`${entry.id}  ${layout}`, item, layout);
+    if (entry.error === undefined) {
+      for (const layout of entry.layouts)
+        drawRow(`${entry.id}  ${layout}`, item, layout);
+      continue;
+    }
+    // the new look can't draw the design: its new side is the renewed design
+    const newItem =
+      renewed && entry.error.startsWith("the new look can't draw its design")
+        ? renewal(entry.id)
+        : item;
+    for (const layout of perItem)
+      if (
+        own(item.sizes, layout) ??
+        own(confA.sizes, layout) ??
+        own(sizes, layout)
+      )
+        drawRow(`${entry.id}  ${layout}`, item, layout, newItem);
   }
   return rows;
 }
@@ -888,8 +924,8 @@ const COMMANDS = {
     const items = await loadItems(values, [], io);
     if (values.since === undefined) {
       const next = await loadConfig(nextFile, io);
-      before = ["the current look", generatorOf(config), config];
-      after = ["the new look", generatorOf(next), next];
+      before = ["current", generatorOf(config), config];
+      after = ["new", generatorOf(next), next];
       list = before[1].changes(items, after[1], { sizes });
     } else {
       const gen = createGenerator(config, { upgrading: true });
@@ -927,7 +963,15 @@ const COMMANDS = {
       io,
       values.out,
       changesPage(
-        changeRows(list, items, before, after, sizes, placeholders),
+        changeRows(
+          list,
+          items,
+          before,
+          after,
+          sizes,
+          placeholders,
+          placeholders ? "renewed" : null,
+        ),
         [before[0], after[0]],
         `changes: ${file}`,
       ),
