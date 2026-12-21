@@ -1,11 +1,13 @@
 // The command line. Each command reads a generator config (JSON, or a JS module whose default export is the config),
-// builds the generator, and composes or draws. The items file (--items) is the series, a collection: only compose writes
-// it, storing the designs of the items that had none. Errors are the library's own messages.
+// builds the generator, and composes, draws, or lists or applies a look change. The items file (--items) is the series, a
+// collection: only compose and refit write it, compose storing the designs of the items that had none, refit the designs
+// of a new look. Errors are the library's own messages.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve as resolvePath, extname, join, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { parseArgs, isDeepStrictEqual } from "node:util";
 import {
   createGenerator,
   loadFont,
@@ -21,8 +23,9 @@ import {
   formatCollection,
 } from "../src/index.js";
 import { imagePath, imagePathError, imageDataUrl } from "../src/collection.js";
+import { versionMismatch } from "../src/version.js";
 import { compact } from "./json.js";
-import { galleryPage } from "./gallery.js";
+import { galleryPage, changesPage } from "./gallery.js";
 
 const HELP = {
   main: `moquette: one look across many layouts, as SVG.
@@ -36,12 +39,14 @@ Commands:
   draw <config>               draw one item, or one design, into one layout as SVG
   render <config>             draw every item into every layout it has a size for, as files in a folder
   gallery <config>            write an HTML page of the items in every layout they have a size for
+  changes <config> <new>      list the items a new config, or a new moquette version (--since), draws differently
+  refit <new-config>          keep each stored design the new config can draw, renew the others, in the items file
 
 A config is a JSON file (or a JS module, .js, .mjs or .cjs, exporting one) with palette, patterns, motifs, windows, layouts,
 and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" } (or { path, variation: { wght: 700 } } for a variable font).
 
 An items file (--items) is the series: a JSON array of items { id, text, content, params, sizes, data, design }, in the
-series' order. compose stores each item's design in it; the other commands only read it. An image in an item's content
+series' order. compose and refit store designs in it; the other commands only read it. An image in an item's content
 that is a path, such as images/a.png, is a file beside the items file (in the working folder for --items -), and
 is written into the SVG.
 
@@ -100,6 +105,27 @@ given, are drawn with placeholders for the fields they lack.
   --count <n>        how many items when none are given (default 6)
   --strict           refuse items without a design, and items with fields no layout reads: list them and write nothing
   -o, --out <file>   write to a file instead of stdout`,
+  changes: `Usage: moquette changes <config> (<new-config> | --since <moquette>) --items <file|-> [options]
+
+Lists the stored items that draw differently, in the series' order, and changes nothing. With <new-config>, compares
+<config> with it, as the library's changes does: one line per item, with the layouts that differ, or an error, then
+each of its problems against <new-config>, indented. With --since, compares the moquette installed as <moquette> with
+this one, both drawing <config>, as changesSince does; <config> may name another version in its moquette field. A
+layout with a fixed design is listed once, as "fixed". Exits 0 whatever it lists.
+  --items <file|->         the series, as in compose
+  --since <moquette>       the previous version: an installed package's name, such as moquette-0.3, found from the
+                           working folder; or a path from the working folder, beginning . or /, to its folder or entry file
+  --sizes <layout=WxH>     also compare the layout at this size; repeatable
+  --json                   print the library's result as JSON
+  -o, --out <page.html>    write a page with each listed item and layout drawn before beside after`,
+  refit: `Usage: moquette refit <new-config> --items <file|->
+
+Applies a changed config to the series, as the library's refit does: each stored design <new-config> can draw is kept,
+with the choices drawing fills in for its new slots stored on it; each design it can't draw is renewed, keeping every
+choice it accepts. Drafts and every other field are unchanged. With --items <file>, writes the collection back to the
+file, one item per line, if its text changes, and prints the renewed ids. With --items -, prints the collection, and
+the renewed ids go to stderr. Run it before replacing the old config with <new-config>.
+  --items <file|->   the series, as in compose`,
 };
 
 class UsageError extends Error {}
@@ -204,6 +230,26 @@ async function loadConfig(file, io) {
     );
   }
   return config;
+}
+
+// the way through for a config from another version, named where the library names changesSince
+const SINCE = "moquette changes <config> --items <file> --since <moquette>";
+/**
+ * the library's createGenerator; a config whose moquette names another version is refused with the CLI's way through in
+ * place of the library's
+ */
+function generatorOf(config) {
+  if (config.moquette !== undefined) {
+    const mismatch = versionMismatch(config.moquette);
+    if (mismatch)
+      throw new Error(
+        mismatch.replace(
+          "changesSince, using createGenerator(look, { upgrading: true })",
+          SINCE,
+        ),
+      );
+  }
+  return createGenerator(config);
 }
 
 /** the series: from --items (a file, or - for stdin), else items named by the ids given as arguments */
@@ -420,6 +466,147 @@ function write(io, out, text) {
   else io.stdout.write(text.endsWith("\n") ? text : `${text}\n`);
 }
 
+// an internal option of the library's draw, as changes and changesSince draw: an image path is written as the path and
+// no file is read. A registered symbol, so another copy of moquette reads it too
+const PATHS_AS_WRITTEN = Symbol.for("moquette.draw.pathsAsWritten");
+const own = (o, k) =>
+  o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] : undefined;
+
+/** --sizes values, layout=WxH, as the library's sizes: { layout: [[width, height], …] } */
+function sizesOf(config, list = []) {
+  const out = {};
+  for (const kv of list) {
+    const i = kv.lastIndexOf("=");
+    const m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(kv.slice(i + 1));
+    if (i < 1 || !m)
+      throw new UsageError(
+        `--sizes must look like sleeve=300x300, not "${kv}"`,
+      );
+    const name = checkLayout(config, kv.slice(0, i));
+    out[name] = [...(out[name] || []), [Number(m[1]), Number(m[2])]];
+  }
+  return out;
+}
+/** changesSince's error for a layout with no size, with the CLI's ways to give one */
+function sizesHint(e) {
+  const m =
+    /^changesSince: (?:.* has no size for "(.*)"|"(.*)" has a fixed design and no size): /.exec(
+      e.message,
+    );
+  if (!m) return e;
+  return new Error(
+    e.message
+      .slice("changesSince: ".length)
+      .replace("the look's sizes", "the config's sizes")
+      .replace("the options' sizes", `--sizes ${m[1] ?? m[2]}=<W>x<H>`),
+  );
+}
+/**
+ * the previous version's generator for the look: --since names an installed copy, by a path from the working folder
+ * (beginning . or /) or by the package name a project in the working folder would import. Nothing is installed
+ */
+async function previousOf(since, look, io) {
+  const local = since.startsWith(".") || since.startsWith("/");
+  let entry;
+  try {
+    entry = createRequire(join(io.cwd, "noop.js")).resolve(
+      local ? resolvePath(io.cwd, since) : since,
+    );
+  } catch (e) {
+    if (e.code !== "MODULE_NOT_FOUND")
+      throw new Error(`--since ${since}: ${e.message}`);
+    throw new Error(
+      local
+        ? `--since ${since}: no copy of moquette there (a path from the working folder, to the copy's folder or its entry file)`
+        : `--since ${since}: no installed package "${since}" found from the working folder; the CLI installs nothing: install the previous version beside this one, such as npm install moquette-0.3@npm:moquette@0.3.0`,
+    );
+  }
+  const found = await import(pathToFileURL(entry).href);
+  if (typeof found.createGenerator !== "function")
+    throw new Error(
+      `--since ${since}: ${entry} doesn't export createGenerator`,
+    );
+  try {
+    return found.createGenerator(look);
+  } catch (e) {
+    throw new Error(`the previous version: ${e.message}`);
+  }
+}
+/** a problem of changes' list, on one line */
+const problemLine = (p) =>
+  `${p.problem}: ${p.kind}.${p.field}${p.value !== undefined ? ` ${JSON.stringify(p.value)}` : ""}${p.layout !== undefined ? ` in ${JSON.stringify(p.layout)}${p.alternative !== undefined ? ` (${p.alternative})` : ""}` : ""}`;
+/** the lines of one entry of changes' or changesSince's list */
+function changeLines(entry) {
+  const head = entry.fixed === true ? "fixed" : String(entry.id);
+  const lines = [];
+  if (entry.error !== undefined) lines.push(`${head}  error: ${entry.error}`);
+  else {
+    const unsized = entry.unsized || [];
+    if (entry.layouts.length)
+      lines.push(`${head}  ${entry.layouts.join(", ")}`);
+    if (unsized.length)
+      lines.push(`${head}  not compared: ${unsized.join(", ")}`);
+    if (!entry.layouts.length && !unsized.length) lines.push(head);
+  }
+  for (const p of entry.problems || []) lines.push(`  ${problemLine(p)}`);
+  return lines;
+}
+/**
+ * The page's rows for changes' or changesSince's list: { label, svgs: [before, after] } for each listed item and layout,
+ * each fixed layout once, drawn as the list was compared: at the size each side's config resolves, else the first of
+ * --sizes, with an image path written as the path, and with placeholders when comparing two configs. A side that can't
+ * draw gives null. An item listed with an error is drawn in every layout compared; one listed only for problems or as
+ * not compared isn't drawn
+ */
+function changeRows(list, items, before, after, sizes, placeholders) {
+  const [, genA, confA] = before,
+    [, genB, confB] = after;
+  const byId = new Map(items.map((item) => [item.id, item]));
+  // the layouts compared once, not per item: those both sides fix (the same config for --since)
+  const fixedBoth = Object.keys(confA.fixed || {}).filter(
+    (name) => own(confB.fixed, name) !== undefined,
+  );
+  const perItem = Object.keys(confA.layouts || {}).filter(
+    (name) => !fixedBoth.includes(name),
+  );
+  const rows = [];
+  const drawRow = (label, item, layout) => {
+    const resolve = (conf) =>
+      own(item.sizes, layout) ?? own(conf.sizes, layout);
+    let sizeA = resolve(confA),
+      sizeB = resolve(confB);
+    if (!sizeA) sizeA = sizeB = own(sizes, layout)?.[0];
+    const n = rows.length;
+    const svgs = [
+      [genA, sizeA],
+      [genB, sizeB],
+    ].map(([g, size], side) => {
+      try {
+        return g.draw(item, layout, {
+          ...(size ? { size } : {}),
+          id: `c${n}-${side}`,
+          ...(placeholders ? { placeholders } : {}),
+          [PATHS_AS_WRITTEN]: true,
+        }).svg;
+      } catch {
+        return null;
+      }
+    });
+    if (svgs.some(Boolean)) rows.push({ label, svgs });
+  };
+  for (const entry of list) {
+    if (entry.fixed === true) {
+      for (const layout of entry.layouts)
+        drawRow(`fixed  ${layout}`, { id: "fixed" }, layout);
+      continue;
+    }
+    const item = byId.get(entry.id);
+    for (const layout of entry.error !== undefined ? perItem : entry.layouts)
+      drawRow(`${entry.id}  ${layout}`, item, layout);
+  }
+  return rows;
+}
+
 const COMMANDS = {
   async init(args, io) {
     const { values, positionals } = parseArgs({
@@ -444,7 +631,7 @@ const COMMANDS = {
       allowPositionals: true,
       options: { json: { type: "boolean" } },
     });
-    const v = createGenerator(await loadConfig(positionals[0], io)).vocabulary;
+    const v = generatorOf(await loadConfig(positionals[0], io)).vocabulary;
     if (values.json) return write(io, null, compact(v));
     const line = (k, list) => `${k.padEnd(10)} ${list.join(", ")}`;
     write(
@@ -471,7 +658,7 @@ const COMMANDS = {
       options: { items: { type: "string" } },
     });
     const [file, ...ids] = positionals;
-    const gen = createGenerator(await loadConfig(file, io));
+    const gen = generatorOf(await loadConfig(file, io));
     const items = someItems(await loadItems(values, ids, io), values);
     if (!items.length) throw new UsageError("give some ids, or --items");
     const { collection, added } = gen.compose(items);
@@ -504,7 +691,7 @@ const COMMANDS = {
       },
     });
     const config = await loadConfig(positionals[0], io),
-      gen = createGenerator(config);
+      gen = generatorOf(config);
     if (!values.layout) throw new UsageError("give --layout");
     checkLayout(config, values.layout);
     if (values.design && (values.items || values.item))
@@ -581,7 +768,7 @@ const COMMANDS = {
     });
     const [file, ...ids] = positionals;
     const config = await loadConfig(file, io),
-      gen = createGenerator(config);
+      gen = generatorOf(config);
     if (!values.out) throw new UsageError("give a folder with -o");
     const items = someItems(await loadItems(values, ids, io), values);
     if (!items.length) throw new UsageError("give some ids, or --items");
@@ -633,7 +820,7 @@ const COMMANDS = {
     });
     const [file, ...ids] = positionals;
     const config = await loadConfig(file, io),
-      gen = createGenerator(config);
+      gen = generatorOf(config);
     let items = someItems(await loadItems(values, ids, io), values);
     // items named by ids as arguments, or made here, are the CLI's, drawn with placeholders
     const placeholders = !values.items;
@@ -669,6 +856,127 @@ const COMMANDS = {
       ),
     );
     write(io, values.out, galleryPage(rows, svgs, file));
+  },
+  async changes(args, io) {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        items: { type: "string" },
+        since: { type: "string" },
+        sizes: { type: "string", multiple: true },
+        json: { type: "boolean" },
+        out: { type: "string", short: "o" },
+      },
+    });
+    const [file, nextFile, ...rest] = positionals;
+    if (rest.length)
+      throw new UsageError(
+        "give a config and a new config, or a config and --since",
+      );
+    if (nextFile && values.since)
+      throw new UsageError("give a new config or --since, not both");
+    if (!nextFile && values.since === undefined)
+      throw new UsageError(
+        file ? "give a new config or --since" : "give a config file",
+      );
+    if (!values.items) throw new UsageError("give the series with --items");
+    const config = await loadConfig(file, io);
+    const sizes = sizesOf(config, values.sizes);
+    // the two sides: [label, generator, config]; the first is the one the library's call is made on
+    let before, after, list;
+    const items = await loadItems(values, [], io);
+    if (values.since === undefined) {
+      const next = await loadConfig(nextFile, io);
+      before = ["the current look", generatorOf(config), config];
+      after = ["the new look", generatorOf(next), next];
+      list = before[1].changes(items, after[1], { sizes });
+    } else {
+      const gen = createGenerator(config, { upgrading: true });
+      const { moquette: _, ...look } = config;
+      before = [
+        "the previous version",
+        await previousOf(values.since, look, io),
+        config,
+      ];
+      after = ["this version", gen, config];
+      try {
+        list = gen.changesSince(items, before[1], { sizes });
+      } catch (e) {
+        throw sizesHint(e);
+      }
+    }
+    if (values.json) write(io, null, compact(list));
+    else
+      write(
+        io,
+        null,
+        list.length
+          ? list.flatMap(changeLines).join("\n")
+          : "no item draws differently",
+      );
+    if (!values.out) return;
+    if (!list.length) {
+      io.stderr.write(
+        `moquette changes: nothing is listed; ${values.out} isn't written\n`,
+      );
+      return;
+    }
+    const placeholders = values.since === undefined;
+    writeTo(
+      io,
+      values.out,
+      changesPage(
+        changeRows(list, items, before, after, sizes, placeholders),
+        [before[0], after[0]],
+        `changes: ${file}`,
+      ),
+    );
+    io.stderr.write(`moquette changes: wrote ${values.out}\n`);
+  },
+  async refit(args, io) {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { items: { type: "string" } },
+    });
+    if (positionals.length > 1)
+      throw new UsageError("give one config: the new one");
+    const gen = generatorOf(await loadConfig(positionals[0], io));
+    if (!values.items) throw new UsageError("give the series with --items");
+    const text = await readText(values.items, io);
+    let items;
+    try {
+      items = parseCollection(text);
+    } catch (e) {
+      throw new Error(
+        `${values.items === "-" ? "stdin" : values.items}: ${e.message}`,
+      );
+    }
+    someItems(items, values);
+    const { collection, renewed } = gen.refit(items);
+    const out = formatCollection(collection);
+    if (values.items === "-") {
+      write(io, null, out);
+      io.stderr.write(
+        renewed.length
+          ? `moquette refit: renewed ${quoted(renewed)}\n`
+          : "moquette refit: no design renewed\n",
+      );
+      return;
+    }
+    if (out === text)
+      return io.stdout.write(
+        `every design in ${values.items} is drawn as it is stored; nothing to write\n`,
+      );
+    writeTo(io, values.items, out);
+    io.stdout.write(
+      renewed.length
+        ? `renewed ${quoted(renewed)} in ${values.items}\n`
+        : isDeepStrictEqual(collection, items)
+          ? `no design renewed; wrote ${values.items} one item per line\n`
+          : `no design renewed; stored the filled-in choices in ${values.items}\n`,
+    );
   },
 };
 

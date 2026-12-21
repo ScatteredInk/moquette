@@ -1,6 +1,7 @@
 // The CLI on the docs' records collection (examples/records.collection.json), run as the installed binary on a copy:
 // per-item sizes (#78 I9), and the series kept in that one file, written only with new designs, with a strict run that
-// writes nothing (#79 I12). Each step reports what it saw, so the run's output can be read as the check's record.
+// writes nothing (#79 I12), and look changes and version upgrades seen and applied (#161). Each step reports what it
+// saw, so the run's output can be read as the check's record.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -17,7 +18,12 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
-import { formatCollection, parseCollection, toPng } from "../src/index.js";
+import {
+  formatCollection,
+  parseCollection,
+  toPng,
+  version,
+} from "../src/index.js";
 import { pixel } from "./pixel.js";
 
 const BIN = fileURLToPath(new URL("../bin/moquette.js", import.meta.url));
@@ -30,6 +36,10 @@ const RECORDS = fileURLToPath(
 const EXAMPLES = fileURLToPath(new URL("../examples/", import.meta.url));
 const INNER = fileURLToPath(
   new URL("./fixtures/records-inner.json", import.meta.url),
+);
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const CLI_DOCS = fileURLToPath(
+  new URL("../docs/guide/cli.md", import.meta.url),
 );
 
 /** runs bin/moquette.js in `cwd`; returns { code, out, err } */
@@ -780,6 +790,211 @@ test("draw and render, run from another folder, write an item's image beside the
   assert.notEqual(typedOut.code, 0);
   assert.match(typedOut.err, /has a "\.\." segment/);
   t.diagnostic(`../a.png is refused: ${refused.err.trim()}`);
+});
+
+test("changes and refit: a version upgrade and a look edit, seen and applied from the CLI (#161)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  const [major, minor] = version.split(".").map(Number);
+  const mine = `${major}.${minor}`,
+    other = `${major}.${minor + 1}`;
+  const config = join(dir, "records.json"),
+    items = join(dir, "items.json");
+  writeFileSync(config, JSON.stringify({ ...look, moquette: other }));
+
+  // a config naming another minor version is refused, naming changes --since
+  const refused = moquette(
+    dir,
+    "draw",
+    "records.json",
+    "--layout",
+    "sleeve",
+    "--items",
+    "items.json",
+    "--item",
+    "second-shift",
+  );
+  assert.equal(refused.code, 1);
+  assert.equal(
+    refused.err,
+    `moquette draw: the look's designs were approved under moquette ${other}; this is ${mine}: list the items that draw differently with moquette changes <config> --items <file> --since <moquette>, then set the look's moquette to "${mine}"\n`,
+  );
+  t.diagnostic(`"moquette": "${other}": ${refused.err.trim()}`);
+
+  // run from the repository, the moquette-0.3 alias in its devDependencies is the previous version
+  const since = moquette(
+    ROOT,
+    "changes",
+    config,
+    "--items",
+    items,
+    "--since",
+    "moquette-0.3",
+  );
+  assert.equal(since.code, 0, since.err);
+  assert.equal(since.out, "no item draws differently\n");
+  t.diagnostic(`changes --since moquette-0.3: ${since.out.trim()}`);
+
+  // a fixture package by its path: 0.3 with the rainbow pattern's step changed
+  const fixture = "./test/fixtures/moquette-0.3-rainbow";
+  const rainbow = moquette(
+    ROOT,
+    "changes",
+    config,
+    "--items",
+    items,
+    "--since",
+    fixture,
+  );
+  assert.equal(rainbow.code, 0, rainbow.err);
+  assert.equal(rainbow.out, "telephone-exchange  sleeve, disc\n");
+  const json = moquette(
+    ROOT,
+    "changes",
+    config,
+    "--items",
+    items,
+    "--since",
+    fixture,
+    "--json",
+  );
+  assert.deepEqual(JSON.parse(json.out), [
+    { id: "telephone-exchange", layouts: ["sleeve", "disc"] },
+  ]);
+  t.diagnostic(`changes --since ${fixture}: ${rainbow.out.trim()}`);
+
+  // the designer sets the field to this version: draw passes
+  writeFileSync(config, JSON.stringify({ ...look, moquette: mine }));
+  const drawn = moquette(
+    dir,
+    "draw",
+    "records.json",
+    "--layout",
+    "sleeve",
+    "--items",
+    "items.json",
+    "--item",
+    "second-shift",
+  );
+  assert.equal(drawn.code, 0, drawn.err);
+  assert.match(drawn.out, /^<svg /);
+  t.diagnostic(
+    `"moquette": "${mine}": draw passes (${drawn.out.length} bytes of SVG)`,
+  );
+
+  // a look edit: the next config drops the petals pattern
+  const next = structuredClone({ ...look, moquette: mine });
+  delete next.patterns.petals;
+  next.slots.primary = next.slots.primary.filter((p) => p !== "petals");
+  writeFileSync(join(dir, "records.next.json"), JSON.stringify(next));
+  const listed = moquette(
+    dir,
+    "changes",
+    "records.json",
+    "records.next.json",
+    "--items",
+    "items.json",
+    "-o",
+    "changes.html",
+  );
+  assert.equal(listed.code, 0, listed.err);
+  assert.equal(
+    listed.out,
+    `for-auntie-lorna  error: the new look can't draw its design: "petals" is not a pattern here\n`,
+  );
+  t.diagnostic(`changes records.json records.next.json: ${listed.out.trim()}`);
+  // the page draws it where it can be drawn: with the current look, in each of its layouts
+  const page = readFileSync(join(dir, "changes.html"), "utf8");
+  const shown = [
+    ...page.matchAll(/<h2>([^<]*)<\/h2>((?:<figure.*?<\/figure>)*)/g),
+  ].map(([, label, figures]) => [
+    label,
+    [...figures.matchAll(/<figcaption>([^<]*)<\/figcaption>/g)].map(
+      (m) => m[1],
+    ),
+  ]);
+  assert.deepEqual(shown, [
+    ["for-auntie-lorna  sleeve", ["the current look"]],
+    ["for-auntie-lorna  disc", ["the current look"]],
+  ]);
+  t.diagnostic(
+    `-o changes.html: ${shown.map(([label, sides]) => `${label.replace("  ", " in ")} (${sides.join(", ")})`).join("; ")}; the new look can't draw it`,
+  );
+
+  // refit renews for-auntie-lorna's design and changes no other line
+  const before = readFileSync(items, "utf8");
+  const refit = moquette(
+    dir,
+    "refit",
+    "records.next.json",
+    "--items",
+    "items.json",
+  );
+  assert.equal(refit.code, 0, refit.err);
+  assert.equal(refit.out, `renewed "for-auntie-lorna" in items.json\n`);
+  const after = readFileSync(items, "utf8");
+  const changed = after
+    .split("\n")
+    .filter((line, i) => line !== before.split("\n")[i]);
+  assert.equal(after.split("\n").length, before.split("\n").length);
+  assert.equal(changed.length, 1);
+  const renewed = parseCollection(after).find(
+    (item) => item.id === "for-auntie-lorna",
+  ).design;
+  const old = parseCollection(before).find(
+    (item) => item.id === "for-auntie-lorna",
+  ).design;
+  assert.deepEqual(renewed, {
+    ...old,
+    patterns: { ...old.patterns, primary: renewed.patterns.primary },
+  });
+  assert.notEqual(renewed.patterns.primary, "petals");
+  t.diagnostic(
+    `refit: ${refit.out.trim()}; the one changed line is for-auntie-lorna's, primary "petals" → "${renewed.patterns.primary}", every other choice kept`,
+  );
+
+  // the new config against itself lists nothing
+  const again = moquette(
+    dir,
+    "changes",
+    "records.next.json",
+    "records.next.json",
+    "--items",
+    "items.json",
+  );
+  assert.equal(again.code, 0, again.err);
+  assert.equal(again.out, "no item draws differently\n");
+  t.diagnostic(`changes records.next.json against itself: ${again.out.trim()}`);
+  assert.deepEqual(files(dir), [
+    "changes.html",
+    "items.json",
+    "records.json",
+    "records.next.json",
+  ]);
+  t.diagnostic(
+    "no config was written; the folder holds the two configs, items.json and changes.html",
+  );
+
+  // the CLI guide describes them
+  const docs = readFileSync(CLI_DOCS, "utf8");
+  for (const said of [
+    "moquette changes <config> <new-config>",
+    "--since <moquette>",
+    "--sizes <layout>=<W>x<H>",
+    "--json",
+    "-o, --out <page.html>",
+    "moquette refit <new-config>",
+    "moquette changes <config> --items <file> --since <moquette>",
+  ])
+    assert.ok(docs.includes(said), said);
+  assert.ok(!docs.includes("no `upgrading` option"));
+  t.diagnostic(
+    "docs/guide/cli.md describes changes, --since, --sizes, --json, -o, refit and the refusal",
+  );
 });
 
 test("the CLI writes no second file beside the collection or the config (#78 I9, #79 I12)", {

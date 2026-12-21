@@ -1,6 +1,6 @@
 # CLI
 
-The CLI reads the look from a config file and the items from a collection file. It writes a design into the file for each new item, and draws the items.
+The CLI reads the look from a config file and the items from a collection file. It writes a design into the file for each new item, draws the items, and lists and applies the changes a new look or a new moquette version makes to them.
 
 ```sh
 npx moquette <command> [options]
@@ -8,7 +8,15 @@ npx moquette <command> [options]
 
 The CLI requires Node 20+. Every command except `init` reads a **config file**:
 - a JSON file, or a JS module (`.js`, `.mjs` or `.cjs`) whose default export is the config;
-- it holds the look: the object passed to `createGenerator`. A config whose `moquette` names another version is refused, as `createGenerator` refuses it ([The look's version](/guide/designs#the-look-s-version)); the CLI has no `upgrading` option.
+- it holds the look: the object passed to `createGenerator`.
+
+A config whose `moquette` names another version is refused, as `createGenerator` refuses it ([The look's version](/guide/designs#the-look-s-version)), by every command but `changes --since`. The message names the CLI's way through, `moquette changes <config> --items <file> --since <moquette>`, in place of `changesSince`:
+
+```
+moquette draw: the look's designs were approved under moquette 0.3; this is 0.4: list the items that draw differently with moquette changes <config> --items <file> --since <moquette>, then set the look's moquette to "0.4"
+```
+
+See [Upgrading](#upgrading). The CLI never writes a config.
 
 [`examples/indigo.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/indigo.json) and [`examples/geometric.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/geometric.json) are complete configs.
 
@@ -32,7 +40,7 @@ Lists the colours, patterns (with open patterns expanded per motif), motifs, win
 
 ## The items file
 
-`compose`, `draw`, `render` and `gallery` read a series from `--items <file>`, or from stdin with `--items -`. The file is a collection, as `parseCollection` reads it: a JSON array of items in the series' order, each `{ id, text, content, params, sizes, data, design }`.
+`compose`, `draw`, `render`, `gallery`, `changes` and `refit` read a series from `--items <file>`, or from stdin with `--items -`. The file is a collection, as `parseCollection` reads it: a JSON array of items in the series' order, each `{ id, text, content, params, sizes, data, design }`.
 
 ```json
 [
@@ -43,7 +51,7 @@ Lists the colours, patterns (with open patterns expanded per motif), motifs, win
 
 An image in an item's `content` that is a path, such as `images/low-tide.png`, is a file beside the items file, read from the items file's folder (the working folder with `--items -`). `draw`, `render` and `gallery` write its bytes into the SVG as a `data:` URL ([Image paths](/guide/drawing#image-paths)), so their SVG files and the gallery page hold their images, wherever they are written and opened. A path with a `..` segment or a `\` is refused.
 
-An item without a design is a draft. Only `compose` writes the file: it stores a design for each draft. `draw`, `render` and `gallery` read it and never write it.
+An item without a design is a draft. Only `compose` and `refit` write the file: `compose` stores a design for each draft, and `refit` stores the designs of a new look. `draw`, `render`, `gallery` and `changes` read it and never write it.
 
 A file that isn't a collection is refused with `checkCollection`'s message, prefixed with the file name (or `stdin`). `compose`, `render` and `gallery` refuse a file that holds no items, with `<file> holds no items` (or `stdin holds no items`). In 0.2, `parseCollection` refuses an item with 0.1's `seed` or `pinned`: an item is named by `id`, and holds a whole design as `design`.
 
@@ -63,7 +71,7 @@ moquette compose moquette.json --items posts.json
 moquette render moquette.json --items posts.json -o covers/ --strict
 ```
 
-Removing or reordering lines, or changing an item's text, leaves every stored design as it is. See [Collections and changes](/guide/collections).
+Removing or reordering lines, or changing an item's text, leaves every stored design as it is. See [Collections and changes](/guide/collections). A change to the config is checked with `changes` and applied with `refit` ([Changing the look](#changing-the-look)).
 
 ## compose
 
@@ -135,3 +143,83 @@ moquette gallery <config> [--items <file | -> | id …] [--count <n>] [--strict]
 ```
 
 Writes an HTML page showing each item in every layout it has a size for, one row per item. Drafts, missing and unread fields, `--strict` and ids as arguments are handled as in `render`. Without items, it draws `--count` drafts (default 6) with the ids `item-1`, `item-2` and so on, with placeholders.
+
+## changes
+
+```sh
+moquette changes <config> <new-config> --items <file | -> [--sizes <layout>=<W>x<H>] [--json] [-o page.html]
+moquette changes <config> --items <file | -> --since <moquette> [--sizes <layout>=<W>x<H>] [--json] [-o page.html]
+```
+
+Lists the stored items that draw differently, in the series' order. It changes nothing, and exits with status 0 whatever it lists.
+
+- With `<new-config>`, it lists what `gen.changes(collection, next, { sizes })` lists, `gen` made from `<config>` and `next` from `<new-config>` ([Changing the look](/guide/collections#changing-the-look)). Both configs are refused if their `moquette` names another version.
+- With `--since <moquette>`, it lists what `gen.changesSince(collection, previous, { sizes })` lists ([Upgrading](/guide/designs#upgrading)). `gen` is made from `<config>` with `upgrading: true`, so a config with `moquette` naming any version, or without it, is accepted. `previous` is made by the installed copy's `createGenerator`, from `<config>` without `moquette` and with the fonts the CLI loaded. An error that copy throws is printed beginning `the previous version: `.
+- A run takes `<new-config>` or `--since`, not both and not neither.
+
+| option | meaning |
+|---|---|
+| `--items <file \| ->` | the series (required) |
+| `--since <moquette>` | the previous version: an installed copy of moquette. A value beginning `.` or `/` is a path from the working folder, to the copy's folder or its entry file; any other value is a package name, found from the working folder as a project there finds it |
+| `--sizes <layout>=<W>x<H>` | a size each item is also compared at in that layout, given to the library as `sizes`; repeatable |
+| `--json` | print the library's result as JSON |
+| `-o, --out <page.html>` | also write a page showing each listed item and layout drawn before beside after |
+
+The CLI installs nothing: the previous version is installed beside this one first, under another package name (`npm install moquette-0.3@npm:moquette@0.3.0`, then `--since moquette-0.3`), or in another folder (`npm install --prefix old moquette@0.3.0`, then `--since ./old/node_modules/moquette`). `npx` runs one version only.
+
+One line per entry of the list:
+
+| entry | line |
+|---|---|
+| layouts with a [fixed design](/guide/layouts#fixed-designs) that differ | `fixed  <layouts>` |
+| an item whose drawings differ | `<id>  <layouts>` |
+| an item one side can't draw | `<id>  error: <error>` |
+| layouts not compared, for lack of a size | `<id>  not compared: <layouts>` |
+| nothing listed | `no item draws differently` |
+
+Layouts are separated by `, `. With `<new-config>`, each of an item's problems against `<new-config>` follows on its own line, indented by two spaces, as `<problem>: <kind>.<field>`, with the value of an unmatched param and `in "<layout>"` where the problem has them. An item listed only for its problems has a line of its id alone.
+
+```sh
+moquette changes records.json records.next.json --items items.json
+# for-auntie-lorna  error: the new look can't draw its design: "petals" is not a pattern here
+moquette changes records.json --items items.json --since moquette-0.3
+# no item draws differently
+```
+
+With `--since`, an item and layout with no size, from the item's `sizes`, the config's `sizes` or `--sizes`, is an error that names `--sizes`, so `no item draws differently` means every layout was drawn. With `<new-config>`, such a layout is listed as not compared.
+
+`-o` writes an HTML page with a row for each listed item and layout, labelled with the id and the layout, showing the drawing before (the current look, or the previous version) beside the drawing after (the new look, or this version). A fixed layout is shown once. An item listed with an error is shown in every layout compared, by the side that can draw it; a side that can't draw it is left out. Entries listed only for problems or as not compared aren't drawn. The drawings are made as the list was compared: at the size each config resolves for the item, else the first `--sizes` given for the layout; with placeholders for missing fields with `<new-config>`, and with only the size and an SVG id prefix with `--since`; and with an image path written as the path, reading no file. With nothing listed, no page is written. The page's name, or that none was written, goes to stderr.
+
+## refit
+
+```sh
+moquette refit <new-config> --items <file | ->
+```
+
+Applies a changed config to the series with `next.refit(collection)` ([Changing the look](/guide/collections#changing-the-look)), `next` made from `<new-config>`. Each stored design `<new-config>` can draw is kept, with the choices `draw` fills in for slots it lacks stored on it. Each design it can't draw, an item `changes` lists with an error, is renewed: given a new design that keeps every choice `<new-config>` accepts. Drafts, and every field but `design`, are unchanged.
+
+- With `--items <file>`, it writes the collection back to the file with `formatCollection`, as `compose` writes it: one item per line, so only the changed items' lines differ. If the text is unchanged, the file isn't written. It prints the renewed ids, or that no design was renewed and only filled-in choices were stored.
+- With `--items -`, it prints the collection to stdout, and the renewed ids go to stderr.
+- In a look without a palette, it fails with the library's message, `the look has no palette`.
+
+```sh
+moquette refit records.next.json --items items.json
+# renewed "for-auntie-lorna" in items.json
+```
+
+## Changing the look
+
+1. Write the edited look as a new config, such as `records.next.json`, or keep the old one, such as `git show HEAD:records.json > old.json`.
+2. `moquette changes records.json records.next.json --items items.json -o changes.html` lists the items the edit draws differently, and shows them before beside after.
+3. `moquette refit records.next.json --items items.json` stores the new look's designs in the items file.
+4. Replace the old config with the new one: `mv records.next.json records.json`. Until then, the old config may not draw a renewed item.
+
+## Upgrading
+
+A config whose `moquette` names the version its designs were approved under is refused by a newer or older moquette ([The look's version](/guide/designs#the-look-s-version)). To move it to the installed version:
+
+1. Install the previous version beside this one: `npm install moquette-0.3@npm:moquette@0.3.0`.
+2. `moquette changes records.json --items items.json --since moquette-0.3 -o changes.html` lists the items that draw differently, and shows them drawn by both versions.
+3. Set the config's `moquette` to the installed version, such as `"0.4"`, before running any other command. Or keep the previous minor version pinned, with `moquette` unchanged.
+
+The look is upgraded unchanged. The new version's look features are adopted afterwards, as a look change checked with `changes` and applied with `refit`.
