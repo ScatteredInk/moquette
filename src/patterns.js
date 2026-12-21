@@ -232,7 +232,7 @@ function* latticeCells(node, kind, cell, ctx) {
     const alongX = cell.w >= cell.h,
       along = alongX ? cell.w : cell.h,
       cross = alongX ? cell.h : cell.w;
-    const ov = node.overlap ? 0.5 : 0;
+    const ov = (node.overlap ?? DEFAULTS.repeat.overlap) ? 0.5 : 0;
     let pos = 0;
     for (let i = 0; pos < along - EPS * along; i++) {
       // a cell that would start within rounding error of the end is not drawn
@@ -563,7 +563,7 @@ function draw(node, cell, ctx) {
         rot = rotate(num("rotate", DEFAULTS[node.type].rotate));
       let sx = size * short(cell),
         sy = sx;
-      if (node.stretch) {
+      if (node.stretch ?? DEFAULTS.shape.stretch) {
         sx = size * cell.w;
         sy = size * cell.h;
       }
@@ -577,7 +577,7 @@ function draw(node, cell, ctx) {
         );
         // never thinner than a pixel, so a fine line pattern in a small region still shows
         // dash: [on, off, …] in the same units as width; dashOffset shifts the pattern along the line
-        const dash = v("dash");
+        const dash = v("dash", DEFAULTS.line.dash);
         if (
           dash != null &&
           dash !== false &&
@@ -588,7 +588,7 @@ function draw(node, cell, ctx) {
             `line's dash must be a list of numbers of 0 or more, or null, false or 0 for none, not ${JSON.stringify(dash)}`,
           );
         const dashes = dash?.length
-          ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(" ")}"${node.dashOffset ? ` stroke-dashoffset="${round(num("dashOffset") * scaleOf(m))}"` : ""}`
+          ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(" ")}"${(node.dashOffset ?? DEFAULTS.line.dashOffset) ? ` stroke-dashoffset="${round(num("dashOffset") * scaleOf(m))}"` : ""}`
           : "";
         return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num("width", DEFAULTS.line.width) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : DEFAULTS.line.cap}" stroke-linejoin="miter"${dashes}/>`;
       }
@@ -662,7 +662,7 @@ function draw(node, cell, ctx) {
     case "repeat": {
       let lattice =
           resolve(node.lattice, ctx, "lattice") || DEFAULTS.repeat.lattice,
-        symmetry = node.symmetry;
+        symmetry = node.symmetry ?? DEFAULTS.repeat.symmetry;
       if (node.group) {
         if (!WALLPAPER[node.group])
           throw new Error(
@@ -697,6 +697,7 @@ function draw(node, cell, ctx) {
       };
       // The outermost repeat writes each distinct cell once: a cell is drawn at the origin, the first copy of a drawing gets an id,
       // and later identical cells become a <use> offset from it. Inner repeats draw in place.
+      const clip = node.clip ?? DEFAULTS.repeat.clip;
       const reuse = ctx.reuse,
         inner = { ...ctx, reuse: null, inLattice: true };
       let s = "";
@@ -712,7 +713,7 @@ function draw(node, cell, ctx) {
         // clip: true keeps each cell's drawing inside its own box (used when a strip tiles a pattern that doesn't repeat)
         // the clip box is a quarter pixel larger all round, so neighbouring cells overlap and leave no antialiased seam
         const clipped = (out, box, cid) =>
-          node.clip
+          clip
             ? `<clipPath id="${cid}"><path d="${boxPath(grow(box, 0.25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>`
             : out;
         const fresh = () => freshId(ctx);
@@ -722,7 +723,7 @@ function draw(node, cell, ctx) {
             uncount();
             continue;
           } // drawn, but wholly outside the region
-          s += clipped(out, c, node.clip && fresh());
+          s += clipped(out, c, clip && fresh());
           continue;
         }
         const [e, f] = [round(c.m[4]), round(c.m[5])],
@@ -738,7 +739,7 @@ function draw(node, cell, ctx) {
         } // drawn, but wholly outside the region
         if (body.length < 64) {
           uncount();
-          s += clipped(drawCell(c, kc, idx), c, node.clip && fresh());
+          s += clipped(drawCell(c, kc, idx), c, clip && fresh());
           continue;
         } // shorter than a <use> would save
         const seen = reuse.seen.get(body);
@@ -899,7 +900,8 @@ function draw(node, cell, ctx) {
         )
       )
         throw new Error(`subdivide needs a depth from 1 to ${MAX_DEPTH}`);
-      const lw = node.rule ? node.rule * short(cell) : 0,
+      const rule = node.rule || DEFAULTS.subdivide.rule,
+        lw = rule ? rule * short(cell) : 0,
         ink = lw
           ? own(ctx.colours, node.ruleColour || DEFAULTS.subdivide.ruleColour)
           : "";
@@ -926,7 +928,7 @@ function draw(node, cell, ctx) {
           d >= node.depth ||
           tiny ||
           (d >= (node.min ?? DEFAULTS.subdivide.min) &&
-            resolve(node.stop, cc, "stop"))
+            resolve(node.stop ?? DEFAULTS.subdivide.stop, cc, "stop"))
         )
           return draw(node.child, c, { ...cc, idx: { d, i: leaf++ } });
         const r = checkNumber(

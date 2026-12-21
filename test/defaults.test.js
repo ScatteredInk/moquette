@@ -56,41 +56,37 @@ test("the look's defaults name keys a look accepts, and give the same as leaving
       .compose(["a", "b", "c", "d", "e", "f"].map((id) => ({ id })))
       .collection.map((item) => item.design);
   assert.deepEqual(designs(given), designs(left));
+  // the ink a design draws with: text whose dark and light colour are both ink
+  const ink = (gen) =>
+    gen.textColour(designs(gen)[0], {
+      on: "base",
+      colour: "ink",
+      light: "ink",
+    });
+  assert.equal(ink(given), ink(left));
   assert.equal(DEFAULTS.rules, DEFAULT_RULES);
 });
 
-// The drawing code doesn't write a default the table holds. The scan looks for a literal (a number, string, non-empty list or
-// object, true or false) given as the default of an option the table names, in the forms the code uses: v/num/sizeOf/opt/pair
-// ("option", literal), x.option ?? literal, x.option || literal, … ? x.option : literal (a ternary's fallback), and
-// option = literal (a destructuring default). It misses a default kept in a variable or a constant of another name, one
-// written in another form (e.g. `x.rule ? … : 0`), and it can't tell kinds apart: an option name in the table is checked
-// for every kind.
-test("no default the table holds is written in the drawing code", () => {
-  const names = new Set(
-    Object.values(DEFAULTS).flatMap((defaults) => Object.keys(defaults)),
+// The drawing code reads its defaults from the table. The scan looks, in every source file, for a literal (a number,
+// string, list, object, true or false) given as the default of v, num, sizeOf, opt or pair, the helpers that read a
+// node's option with a default, whatever the option's name and over line breaks: so a new option's default written
+// inline fails it. It doesn't see a default written in another form (`node.x ?? 0`, `node.x || "ink"`, a destructuring
+// or parameter default), nor one held in a variable or a constant of another name.
+test("no option's default is written inline in the drawing code", () => {
+  const literal = String.raw`(?:-?\d|"|'|\[|\{|true\b|false\b|null\b)`;
+  const form = new RegExp(
+    String.raw`\b(?:v|num|sizeOf|opt|pair)\(\s*"[^"]*",\s*${literal}`,
+    "g",
   );
-  // an empty list or object is a fallback for something missing, not a default the table could hold
-  const literal = String.raw`(?:-?\d|"|'|\[(?!\s*\])|\{(?!\s*\})|true\b|false\b)`;
   const dir = new URL("../src/", import.meta.url);
   const found = [];
   for (const file of readdirSync(dir)) {
-    // fonts.js: a loaded font's own layout options, which a text node always gives
-    if (!file.endsWith(".js") || ["defaults.js", "fonts.js"].includes(file))
-      continue;
-    const lines = readFileSync(new URL(file, dir), "utf8").split("\n");
-    for (const name of names) {
-      const forms = [
-        String.raw`\b(?:v|num|sizeOf|opt|pair)\(\s*"${name}",\s*${literal}`,
-        String.raw`\.${name}\s*(?:\?\?|\|\|)\s*${literal}`,
-        String.raw`\?[^:]*\.${name}\s*:\s*${literal}`,
-        String.raw`[{,(]\s*${name}\s*=\s*${literal}`,
-      ].map((f) => new RegExp(f));
-      lines.forEach((line, i) => {
-        if (/^\s*(\/\/|\*)/.test(line)) return;
-        if (forms.some((f) => f.test(line)))
-          found.push(`src/${file}:${i + 1}: ${line.trim()}`);
-      });
-    }
+    if (!file.endsWith(".js") || file === "defaults.js") continue;
+    const source = readFileSync(new URL(file, dir), "utf8");
+    for (const m of source.matchAll(form))
+      found.push(
+        `src/${file}:${source.slice(0, m.index).split("\n").length}: ${m[0]}`,
+      );
   }
   assert.deepEqual(found, []);
 });

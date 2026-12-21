@@ -1,6 +1,6 @@
-// The default of every option that has a constant one, written once: the drawing code reads its defaults from here, and
-// the reference prints them. A default that depends on something else (border's join, text's font, a shape's centre, the
-// look's windows) stays in the code that works it out.
+// The default of every option whose absence means one constant value, written once (off counts: false, 0 or "none"): the
+// drawing code reads its defaults from here, and the reference prints them. A default that depends on something else
+// (border's join, text's font, a shape's centre, the look's windows) stays in the code that works it out.
 
 /** the colour rules' defaults (the same object as moquette/unstable's DEFAULT_RULES) */
 export const RULES = Object.freeze({
@@ -10,6 +10,8 @@ export const RULES = Object.freeze({
   neighboursShare: false, // may a design reuse its predecessor's colours as accents?
 });
 
+// freezes the table and the lists and objects in it, but not RULES' insides: RULES is frozen at its top level only, as
+// DEFAULT_RULES was before the table, so its rhythm list stays writable and a write to it doesn't start to throw
 const freeze = (o) => {
   for (const v of Object.values(o))
     if (v && typeof v === "object" && !Object.isFrozen(v)) freeze(v);
@@ -18,12 +20,19 @@ const freeze = (o) => {
 
 /**
  * The constant defaults: node kind → option → value for pattern and layout nodes; `part` for a built shape's parts;
- * `look` for the look's own keys, `palette` for the palette's and `rules` for the colour rules'. The table is frozen.
+ * `look` for the look's own keys, `palette` for the palette's and `rules` for the colour rules'. Frozen, except `rules.rhythm` (see RULES).
  */
 export const DEFAULTS = freeze({
   // pattern nodes
-  shape: { size: 1, rotate: 0 },
-  line: { size: 1, rotate: 0, width: 0.06, cap: "butt" },
+  shape: { size: 1, rotate: 0, stretch: false },
+  line: {
+    size: 1,
+    rotate: 0,
+    width: 0.06,
+    cap: "butt",
+    dash: false,
+    dashOffset: 0,
+  },
   repeat: {
     lattice: "square",
     across: 2,
@@ -31,11 +40,15 @@ export const DEFAULTS = freeze({
     offset: 0,
     bleed: 0,
     size: 1,
+    overlap: false,
+    clip: false,
+    symmetry: "none",
   },
   concentric: { count: 200 },
   rays: { at: [0.5, 0.5], from: 0 },
-  subdivide: { ratio: 0.5, min: 1, ruleColour: "ink" },
+  subdivide: { ratio: 0.5, min: 1, rule: 0, ruleColour: "ink", stop: false },
   // layout nodes
+  fill: { strip: true },
   split: { rule: 0, ruleColour: "ink" },
   edge: { side: "left", thickness: 0.1, colour: "contrast" },
   cutout: {
@@ -61,9 +74,10 @@ export const DEFAULTS = freeze({
     align: "left",
     colour: "ink",
     light: "base",
+    optional: false,
   },
   // a built shape's parts
-  part: { size: 1, at: [0.5, 0.5], rotate: 0, cut: false },
+  part: { size: 1, at: [0.5, 0.5], rotate: 0, mirror: false, cut: false },
   // the look
   look: { accents: 3, spread: true },
   palette: { ink: "#000000" },

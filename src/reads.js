@@ -285,7 +285,12 @@ export function layoutReads(node, reads, env, path = "L") {
     if (!env.reached(node, path)) return reads;
   }
   if (node.type === "text")
-    add(reads, "text", node.field, node.optional !== true);
+    add(
+      reads,
+      "text",
+      node.field,
+      (node.optional ?? DEFAULTS.text.optional) !== true,
+    );
   if (node.type === "cutout" && node.content !== undefined)
     add(reads, "content", node.content, !node.child);
   const shapes = env.shapes ?? NO_SHAPES;
