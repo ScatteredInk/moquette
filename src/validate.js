@@ -948,7 +948,9 @@ function repeatCounters(node) {
     lattices = possible(node.lattice, LATTICES).map(
       (l) => l || DEFAULTS.repeat.lattice,
     );
-    copies = possible(node.symmetry, ["none"]).every((s) => {
+    copies = possible(node.symmetry ?? DEFAULTS.repeat.symmetry, [
+      "none",
+    ]).every((s) => {
       const m = /^([cd])(\d+)$/.exec(s);
       return m && (m[1] === "d" || +m[2] > 1);
     });

@@ -353,7 +353,7 @@ export function renderLayout(layout, w, h, env) {
     regions
       ? ""
       : paint(
-          node.strip === false
+          (node.strip ?? DEFAULTS.fill.strip) === false
             ? env.pattern(slot)
             : fit(env.pattern(slot), w, h),
           { w, h, m: place(translate(x, y), F) },
@@ -1047,7 +1047,11 @@ export function renderLayout(layout, w, h, env) {
     let str = own(env.text, node.field),
       missing = false;
     // with placeholders, a required field that is missing is drawn as its name
-    if ((str == null || str === "") && env.placeholders && !node.optional) {
+    if (
+      (str == null || str === "") &&
+      env.placeholders &&
+      !(node.optional ?? DEFAULTS.text.optional)
+    ) {
       str = node.field;
       missing = true;
     }

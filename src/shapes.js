@@ -339,7 +339,7 @@ export function shapesFor(shapes, built, rigid, seed, params) {
         `${path}.rotate`,
         "a part's rotate",
       );
-      const mirror = v("mirror");
+      const mirror = v("mirror", DEFAULTS.part.mirror);
       if (
         mirror != null &&
         mirror !== false &&
