@@ -116,15 +116,19 @@ To move a series to a new version, install it with the previous version beside i
 | Deno | `import { createGenerator } from 'npm:moquette@0.3.0'` |
 | a browser bundle | the alias installed with npm; the bundler resolves `moquette-0.3` as any other package |
 
-`gen.changesSince(collection, previous, { sizes })` lists the stored items whose drawings differ between `previous`, a generator from the previous version, and `gen`. Both are made from the same look. With the [records example](/examples/records):
+`gen.changesSince(collection, previous, { sizes })` lists the stored items whose drawings differ between `previous`, a generator from the previous version, and `gen`:
+
+- `previous` is made from the look as the previous version drew it. A version refuses a look with options added after it, so keep that look, for example from version control.
+- `gen` is made from the same look with the edits this version needs to draw it as before. [From 0.3 to 0.4](#from-0-3-to-0-4) lists them. A look that needs none is given to both.
+
+With the [records example](/examples/records)'s look and collection as they were in 0.3, which need no edits:
 
 ```js
 import { createGenerator as previousVersion } from 'moquette-0.3';
 import { createGenerator } from 'moquette';
 
-const records = createGenerator(look, { upgrading: true });   // look.moquette is '0.3'
-const { moquette, ...unversioned } = look;                    // 0.3 refuses the moquette key
-const previous = previousVersion(unversioned);
+const previous = previousVersion(look);
+const records = createGenerator(look);   // for a look whose moquette names the previous version: { upgrading: true }
 records.changesSince(collection, previous);
 // []
 // with previous made from a look whose rainbow pattern steps from .12 in place of .1:
@@ -132,7 +136,7 @@ records.changesSince(collection, previous);
 ```
 
 - `previous` is a generator from moquette 0.2 or later, from another installed copy or from this one. A generator from moquette 0.1, whose `draw` takes a design, is refused.
-- Each stored design is drawn by both generators in every layout of `gen`, with only the `size` and `id` options: items are drawn as stored. A value an application gives only at draw time, such as an image or a param, is compared only if the items passed hold it. An image named by a path beside the collection is written as its path; no file is read.
+- Each stored design is drawn by both generators in every layout of `gen`, with only the `size` and `id` options: items are drawn as stored. A value an application gives only in `draw`'s options, such as an image, text or a param, is compared only if the items passed hold it: pass copies of the items with those values laid on. An image named by a path beside the collection is written as its path; no file is read.
 - Each layout is drawn at the size `gen` resolves for the item (the item's `sizes[layout]`, else the look's `sizes[layout]`) and at every size the option `sizes` (layout → list of `[width, height]`) adds. The list is exact only at the sizes drawn; for a layout whose drawing changes with its size, such as `panels` with a count by width, give a size for each case.
 - An item and layout with no size resolved and none in `sizes` throws, naming both, so an empty list means every layout was drawn.
 - An item whose drawings differ is listed as `{ id, layouts }`, with the layouts whose drawings differ.
@@ -148,4 +152,87 @@ Each item listed is shown drawn with `previous.draw` beside `gen.draw`. Then eit
 - set the look's `moquette` to the new version, after redesigning any listed item with `options` and `choose` ([Choosing a design](/guide/collections#choosing-a-design)); or
 - keep the previous minor version pinned, with the look's `moquette` unchanged.
 
-The look is upgraded unchanged. The new version's look features are adopted afterwards, as a look change checked with `changes` ([Changing the look](/guide/collections#changing-the-look)).
+The only edits made to a look during an upgrade are those that keep its drawings as they were. The new version's look features are adopted afterwards, as a look change checked with `changes` ([Changing the look](/guide/collections#changing-the-look)).
+
+#### What the check doesn't see
+
+`changesSince` returning `[]` means that every stored design draws the same, in every layout, at the sizes drawn. It doesn't compare:
+
+- text, images and params given only in `draw`'s options, unless they are laid on the items passed;
+- the effect of `draw`'s other options, such as `minCell`;
+- sizes that aren't the item's, the look's or in `sizes`;
+- drafts;
+- image files: each path is written as itself, so a file that `images` can't read isn't found.
+
+### From 0.3 to 0.4
+
+0.4 makes a generator from any look 0.3 accepts, and draws every stored design 0.3 draws, but for the differences below. They are shown with the [socials example](/examples/socials) as it was in 0.3. `lookBefore` is that look, with its fonts loaded, and `look` is a copy to edit.
+
+**1. Keep the 0.3 look.** Install 0.3 beside this version, as above, and keep the look as it is, as `lookBefore`.
+
+**2. Correct image paths.** If an item names an image by a path with a `..` segment or a `\`, move the file into the collection's folder and correct the path. `parseCollection` and `draw` refuse such a path.
+
+**3. Complete the items.** Lay on the items what the application gives in `draw`'s options:
+
+```js
+// where draw was given { content: { photo: photos[item.id] } }, for the items with a photo
+const items = collection.map((item) =>
+  photos[item.id] ? { ...item, content: { ...item.content, photo: photos[item.id] } } : item);
+```
+
+If each item already holds all its text, images and params, `items` is `collection`. If the values differ from one drawing of an item to another, such as a title shortened for one layout, make a list of items for each and check them all.
+
+**4. List the problems.** `problems` gives an item's problems against the look ([Missing fields](/guide/drawing#missing-fields)):
+
+```js
+const gen = createGenerator(look);
+items.filter((item) => item.design).flatMap((item) => gen.problems(item));
+// [
+//   { item: 'a-night-shift-with-the-route-setters', layout: 'mark', kind: 'text', field: 'initial', problem: 'missing' },
+//   { item: 'a-night-shift-with-the-route-setters', kind: 'content', field: 'photo', problem: 'unread' },
+//   …
+// ]
+```
+
+**5. Edit the look.** Each kind of problem has its edit:
+
+| problem | 0.3 | 0.4 | edit |
+|---|---|---|---|
+| `missing`, `kind: 'text'` | a text node whose field was missing or `""` drew nothing | the field is required | `optional: true` on the text nodes with that `field` |
+| `unread`, `kind: 'content'` | a cutout showed the image named after its child's slot | a cutout shows only the image its `content` names, and otherwise draws its child, without an error | `content` on every cutout whose child fills that slot, naming the slot |
+| `missing`, `kind: 'params'` | a param without `otherwise` was needed only when the drawing used its value | it is needed whenever a node the design reaches could use it | an `otherwise` for the `param`, or the param on the item |
+
+Any other `unread` field changes no drawing.
+
+```js
+// the mark's text node, whose field the posts don't give
+{ type: 'text', field: 'initial', optional: true, font: 'barlow', … }
+// each photo's cutout, whose child fills the slot photo
+{ type: 'cutout', shape: 'tile', content: 'photo', …, child: { type: 'fill', slot: 'photo' } }
+```
+
+**6. Compare.** `lookBefore` is given to 0.3, and `look` to this version:
+
+```js
+const previous = previousVersion(lookBefore);   // 0.3 refuses look: a cutout there has no option "content"
+createGenerator(look).changesSince(items, previous);
+// []
+// without the content edit:
+// [{ id: 'a-night-shift-with-the-route-setters', layouts: ['card', 'square', 'story', 'banner'] }, …]
+```
+
+An item is listed with its first error only, so run it again after each edit, until the list is empty or holds only differences to accept. An item still listed with `layouts` has one of these:
+
+- A cutout that shows an image and still lacks `content`. An image isn't `unread` once one cutout names it.
+- A `ref` inside a pattern that is itself drawn by a `ref`. In 0.3, `depth` counted every enclosing `ref`; now it counts those that drew the same pattern, so a `ref` 0.3 stopped may be drawn, and patterns that refer to each other nest deeper. Replace a `ref` that 0.3 always stopped with its `else`, or remove it if it has none; lower the `depth` of the others. A pattern reached at several nestings may need a copy for each.
+
+**7. Change the application's calls.** These calls behave differently:
+
+- `draw` throws for an image that is a path beside the collection, such as `photos/wall.jpg`, unless it is given `images` ([Image paths](/guide/drawing#image-paths)). `images: (path) => path` writes the path into the SVG, as 0.3 did, without a leading `./`. An `images` that returns the file's bytes puts the image in the SVG; it takes PNG, JPEG and GIF, so for another type return a URL. URLs, and paths starting with `/`, are written as before.
+- `draw` throws for an item that lacks a field that isn't `optional`. 0.3 drew it without the field.
+- Each entry `changes` lists has `problems`, and an item with problems is listed even when its drawings are equal, with `layouts: []`.
+- `createGenerator` takes options as its second argument, so `looks.map(createGenerator)` is refused: write `looks.map((look) => createGenerator(look))`.
+
+**8. Set the version.** When the listed differences are accepted, set the look's `moquette` to `"0.4"`. 0.3 refuses a look with `moquette`, so `lookBefore` has none.
+
+For a series kept in files, see [Upgrading in the CLI guide](/guide/cli#from-0-3-to-0-4).

@@ -2247,6 +2247,10 @@ export function createGenerator(look, opts = {}) {
    * Drafts are skipped, and in a look with a palette, so are designs of layout choices only. Items aren't listed for their
    * problems. Changes nothing.
    *
+   * `previous` is made from the look as the previous version drew it, and this generator from the same look with the edits
+   * this version needs to draw it as before, if any: a version refuses a look with options added after it. A value given
+   * only in draw's options is compared only if the items passed hold it.
+   *
    * Each layout is drawn at the size this generator resolves for the item (the item's `sizes[layout]`, else the look's)
    * and at every size `options.sizes` gives for it. The list is exact only at the sizes drawn. Both drawings use one fixed
    * SVG id prefix. The cost is two drawings per item, layout and size.
@@ -2254,7 +2258,8 @@ export function createGenerator(look, opts = {}) {
    * A layout this generator gives a fixed design is compared once, not per item, as `changes` compares it, when the
    * collection holds a stored design.
    * @param {import('./types.js').Collection} collection  items in the series' order
-   * @param {import('./types.js').Generator} previous  a generator from the previous version, made with the same look
+   * @param {import('./types.js').Generator} previous  a generator from the previous version, made from
+   *   the look as that version drew it
    * @param {import('./types.js').ChangesSinceOptions} [opts]
    * @returns {Array<import('./types.js').FixedChange | import('./types.js').VersionChange>} first, `{ fixed: true, layouts }`
    *   for the fixed layouts that differ; then in the series' order: `{ id, layouts }` for an item whose drawings

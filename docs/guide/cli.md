@@ -154,7 +154,7 @@ moquette changes <config> --items <file | -> --since <moquette> [--sizes <layout
 Lists the stored items that draw differently, in the series' order. It changes nothing, and exits with status 0 whatever it lists.
 
 - With `<new-config>`, it lists what `gen.changes(collection, next, { sizes })` lists, `gen` made from `<config>` and `next` from `<new-config>` ([Changing the look](/guide/collections#changing-the-look)). Both configs are refused if their `moquette` names another version.
-- With `--since <moquette>`, it lists what `gen.changesSince(collection, previous, { sizes })` lists ([Upgrading](/guide/designs#upgrading)). `gen` is made from `<config>` with `upgrading: true`, so a config with `moquette` naming any version, or without it, is accepted. `previous` is made by the installed copy's `createGenerator`, from `<config>` without `moquette` and with the fonts the CLI loaded. An error that copy throws is printed beginning `the previous version: `.
+- With `--since <moquette>`, it lists what `gen.changesSince(collection, previous, { sizes })` lists ([Upgrading](/guide/designs#upgrading)). `gen` is made from `<config>` with `upgrading: true`, so a config with `moquette` naming any version, or without it, is accepted. `previous` is made by the installed copy's `createGenerator`, from the same `<config>`, without `moquette` and with the fonts the CLI loaded. A `<config>` with options added after that version is refused by it; see [Upgrading](#upgrading). An error that copy throws is printed beginning `the previous version: `.
 - A run takes `<new-config>` or `--since`, not both and not neither.
 
 | option | meaning |
@@ -219,7 +219,54 @@ moquette refit records.next.json --items items.json
 A config whose `moquette` names the version its designs were approved under is refused by a newer or older moquette ([The look's version](/guide/designs#the-look-s-version)). To move it to the installed version:
 
 1. Install the previous version beside this one: `npm install moquette-0.3@npm:moquette@0.3.0`.
-2. `moquette changes records.json --items items.json --since moquette-0.3 -o changes.html` lists the items that draw differently, and shows them drawn by both versions.
-3. Set the config's `moquette` to the installed version, such as `"0.4"`, before running any other command. Or keep the previous minor version pinned, with `moquette` unchanged.
+2. Make the edits the installed version needs to draw the config as before, if any: for a config from 0.3, those in [From 0.3 to 0.4](#from-0-3-to-0-4).
+3. `moquette changes records.json --items items.json --since moquette-0.3 -o changes.html` lists the items that draw differently, and shows them drawn by both versions. If the config was edited, `--since` names a module that gives the previous version the config from before the edits, as below.
+4. Set the config's `moquette` to the installed version, such as `"0.4"`, before running any other command. Or keep the previous minor version pinned, with `moquette` unchanged.
 
-The look is upgraded unchanged. The new version's look features are adopted afterwards, as a look change checked with `changes` and applied with `refit`.
+The only edits made to a config during an upgrade are those that keep its drawings as they were. The new version's look features are adopted afterwards, as a look change checked with `changes` and applied with `refit`.
+
+### From 0.3 to 0.4
+
+The edits, and what the check doesn't see, are in [From 0.3 to 0.4](/guide/designs#from-0-3-to-0-4) in Designs and determinism. With files, using the [socials example](/examples/socials) as it was in 0.3:
+
+**1. Keep the 0.3 config.** Copy the config, as 0.3 draws it: `cp socials.json socials-0.3.json`.
+
+**2. Complete the items.** Lay on the items, in a copy of the items file if they aren't to be stored, what was given with `--text`, `--content` and `--param`.
+
+**3. List the problems.** Comparing the config with itself lists each item's problems. Edit `socials.json` for them:
+
+```sh
+moquette changes socials.json socials.json --items items.json
+# a-night-shift-with-the-route-setters
+#   missing: text.initial in "mark"
+#   unread: content.photo
+# …
+```
+
+`missing: text.initial` needs `"optional": true` on the text nodes with the field `initial`; `unread: content.photo` needs `"content": "photo"` on the cutouts whose child fills the slot `photo`.
+
+**4. Give 0.3 its own config.** 0.3 refuses the edited config, so write a module, `previous.mjs`, that gives it the copy, with the fonts the CLI loaded:
+
+```js
+import { readFileSync } from 'node:fs';
+import { createGenerator as previousVersion } from 'moquette-0.3';
+
+const look = JSON.parse(readFileSync(new URL('socials-0.3.json', import.meta.url), 'utf8'));
+export const createGenerator = ({ fonts }) => previousVersion({ ...look, fonts });
+```
+
+**5. Compare.** Run it, and edit again until no item is listed or every difference listed is accepted:
+
+```sh
+moquette changes socials.json --items items.json --since ./previous.mjs -o changes.html
+# no item draws differently
+```
+
+**6. Set the version.** Set `"moquette": "0.4"` in `socials.json`.
+
+The commands also differ from 0.3's:
+
+- An image in an item's `content` that is a path is read from beside the items file and written into the SVG; 0.3 wrote the path. It must be a PNG, JPEG or GIF: for another type, give a URL.
+- `--content <name>=<url>` names an image as a cutout's `content` does, and a path is read from the working folder.
+- `render` and `gallery` refuse items that lack a field a drawing needs, and `--strict` also refuses fields no layout reads. Remove such fields from the items, or move them to `data`.
+- Ids given as arguments, `gallery` without items and `draw --design` draw placeholders for the text and images that aren't `optional`.
