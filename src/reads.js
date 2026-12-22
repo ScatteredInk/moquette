@@ -3,6 +3,7 @@
 // reach). Each read is required unless the look
 // gives a fallback: an optional text node, a cutout with a child to draw without its image, a param or lookup with
 // `otherwise`. A lookup's entry is chosen from params alone: when the params are known, only the chosen entry is read.
+// When the images given are known, a cutout showing its image reads nothing of its child.
 
 import { isValue, isLookup, lookupEntry, resolve } from "./values.js";
 import { own } from "./util.js";
@@ -272,8 +273,8 @@ function cutoutChildReads(x, reads, env, path, slot) {
 
 /**
  * Records what a layout node reads, in look order. `env`: `{ reached(node, path) → whether a node with `when` is drawn,
- * patterns(slot) → the pattern nodes a slot may draw, library, params, shapes }`; `shapes`: `{ built (name → built
- * shape), motifs (the shapes `$motif` can be), windows(slot) → the shapes a cutout's window can be }`, `params` null to read every entry of every
+ * patterns(slot) → the pattern nodes a slot may draw, library, params, content, shapes }`; `content`: the images given,
+ * by name (none to read every cutout's child); `shapes`: `{ built (name → built shape), motifs (the shapes `$motif` can be), windows(slot) → the shapes a cutout's window can be }`, `params` null to read every entry of every
  * lookup. Paths are renderLayout's, so `when` resolves as it is drawn.
  */
 export function layoutReads(node, reads, env, path = "L") {
@@ -293,6 +294,11 @@ export function layoutReads(node, reads, env, path = "L") {
     );
   if (node.type === "cutout" && node.content !== undefined)
     add(reads, "content", node.content, !node.child);
+  // a cutout showing its image doesn't draw its child, so nothing inside the child is read
+  const imageShown =
+    node.type === "cutout" &&
+    node.content !== undefined &&
+    given("content", own(env.content, node.content));
   const shapes = env.shapes ?? NO_SHAPES;
   // a cutout's shape: its own, or the window the design takes (for a draft, every window)
   if (node.type === "cutout")
@@ -321,8 +327,9 @@ export function layoutReads(node, reads, env, path = "L") {
       continue;
     if (k === "child") {
       // a cutout draws a fill node's slot itself, never its when; a lookup may choose that fill, or any other child
-      if (node.type === "cutout") cutoutChildReads(x, reads, env, path, slot);
-      else childReads(x, reads, env, `${path}/b`);
+      if (node.type === "cutout") {
+        if (!imageShown) cutoutChildReads(x, reads, env, path, slot);
+      } else childReads(x, reads, env, `${path}/b`);
     } else if (k === "children")
       x.forEach((c, i) => {
         childReads(c, reads, env, `${path}+${i}`);
@@ -364,16 +371,17 @@ export const allReads = (
 
 /**
  * The reads of a layout node drawn with one design: the nodes whose `when` is true for its seed and the params given, the
- * entries its lookups choose by those params, the pattern the design chose for each slot and the window it chose for
- * each cutout (`shapes.windows`). A `when` that can't be resolved (it reads a param that isn't given) draws nothing
- * inside it.
+ * entries its lookups choose by those params, the pattern the design chose for each slot, the window it chose for each
+ * cutout (`shapes.windows`) and the child of each cutout whose image isn't in `content`. A `when` that can't be resolved
+ * (it reads a param that isn't given) draws nothing inside it.
  */
 export const designReads = (
   node,
-  { seed, params, pattern, library, shapes = NO_SHAPES },
+  { seed, params, content, pattern, library, shapes = NO_SHAPES },
 ) =>
   layoutReads(node, newReads(), {
     params,
+    content,
     shapes,
     reached: (n, path) => {
       try {
@@ -392,15 +400,16 @@ export const designReads = (
 
 /**
  * The reads of a layout node for a draft, an item without a design: the entries its lookups choose by the params given,
- * every pattern its slots allow, and every window and motif. A `when` without a value drawn at random is resolved by
- * the params, as a design's is; one with such a value may be true, so what is inside it is read.
+ * every pattern its slots allow, every window and motif, and the child of each cutout whose image isn't in
+ * `content`. A `when` without a value drawn at random is resolved by the params, as a design's is; one with such a value may be true, so what is inside it is read.
  */
 export const draftReads = (
   node,
-  { params, patterns, library, shapes = NO_SHAPES },
+  { params, content, patterns, library, shapes = NO_SHAPES },
 ) =>
   layoutReads(node, newReads(), {
     params,
+    content,
     shapes,
     reached: (n, path) => {
       if (random(n.when)) return true;

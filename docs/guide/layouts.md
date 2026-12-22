@@ -140,7 +140,7 @@ cutout({ windowSlot: 'window', content: 'headshot' })                // the head
 gen.draw({ id: 'quartet', content: { photo: '/quartet.jpg' }, design }, 'poster')
 ```
 
-With a child, the image is optional: an item without it shows the child. Without a child, the image is required: `draw` refuses an item without it.
+With a child, the image is optional: an item without it shows the child, and what the child reads is required only then. Without a child, the image is required: `draw` refuses an item without it.
 
 `duotone: [dark, light]` on the cutout recolours the image in two of the design's colour slots: it is made greyscale, then its tones are mapped from the `dark` colour (shadows) to the `light` colour (highlights).
 
@@ -184,6 +184,8 @@ A layout reads three kinds of field from an item: text (from its `text` nodes), 
 | image | every cutout naming it has a child |
 | param | every `param()` and `lookup()` reading it has an `otherwise` |
 
+A field read only inside a cutout's child is required only of an item that doesn't give the cutout's image.
+
 `gen.reads[layout]` states what a layout reads, as plain data, in the look's order:
 
 ```js
@@ -196,7 +198,7 @@ gen.reads.card
 ```
 
 - `size` is the look's `sizes[layout]`, or `null`.
-- `text`, `content` and `params` list every field the layout can reach, in any alternative, in any pattern its slots can choose and in any entry of a lookup, each as `{ required }`. A param that isn't required also has `default` when every read gives the same constant `otherwise`; a lookup's `otherwise` is its result, not the param's default, so a param a lookup with `otherwise` reads has no `default`.
+- `text`, `content` and `params` list every field the layout can reach, in any alternative, in any cutout's child, in any pattern its slots can choose and in any entry of a lookup, each as `{ required }`. A param that isn't required also has `default` when every read gives the same constant `otherwise`; a lookup's `otherwise` is its result, not the param's default, so a param a lookup with `otherwise` reads has no `default`.
 - A param a lookup reads also has `values`: the keys of every lookup reading it, each once. Whole numbers from 0 written plainly (`"1"`, `"12"`) come first, ascending, then the rest in the order given, as JSON orders keys (`"-1"`, `"1.5"` and `"07"` keep their place). A param no lookup reads has no `values`.
 - A param every read of which is a lookup without `otherwise` also has `closed: true`: its `values` are all the look accepts. A param's type isn't declared: `12` and `"12"` match the same key.
 
@@ -207,7 +209,7 @@ deck.reads.face.params.rank   // { required: true, values: ['1', …, '13', 'jok
 
 - `alternatives` gives each alternative's `{ text, content, params }`, or `{}` for a layout without alternatives. A field is required at the top level if any alternative requires it.
 
-An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the entries its lookups choose by its params, and the patterns it chose for the slots those nodes fill. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved; a lookup standing for a child in a pattern is resolved by the params, like one in a layout. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
+An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the children of cutouts whose image isn't given, the entries its lookups choose by its params, and the patterns it chose for the slots those nodes fill. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params and images reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved; a lookup standing for a child in a pattern is resolved by the params, like one in a layout. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
 
 A [built shape](/reference/shapes#built-shapes) is read wherever it is reached: through a cutout's `shape`, also in a pattern's region, through the design's window (for a draft, every window), through a pattern `shape` node's kind, with or without a child, and through the motif of an open pattern (for a draft, every motif). Its parts' options count as the layout's reads, so a param read only by parts is read. A kind given by `param` reaches the shape the item's value names, and one given by `lookup` only the chosen entry; a kind given by `pick` reaches every shape it can name. `gen.reads[layout]`, which has no item, counts the parts of every built shape a kind given by `param` could name. Parts never vary from cell to cell: a part's `when` without a value drawn at random is resolved by the params, for designs and drafts, so only the parts it keeps are read.
 

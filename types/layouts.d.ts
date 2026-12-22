@@ -39,7 +39,7 @@ export function edge(opts: import("./types.js").EdgeOptions): import("./types.js
  * a region outlined by a shape: `{ shape | windowSlot, content, at, size, stroke, strokeWidth, duotone }`, showing the image
  * the item's `content[content]` names, else its child, else `colour`; the child, any layout node or a lookup of them, is
  * clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size about the centre;
- * an image is required when the cutout has no child;
+ * an image is required when the cutout has no child; what the child reads is required only when it is drawn;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
  * `duotone: [dark, light]` (two colour slots) recolours the image from the dark colour to the light one;
  * one end may be a list of slots, of which the first standing off the other end is used

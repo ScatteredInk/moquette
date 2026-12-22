@@ -1608,15 +1608,16 @@ export function createGenerator(look, opts = {}) {
   };
   // A draft's reads of a layout, in the alternative `alt`, or in every alternative as one when alt is null: the entries
   // its lookups choose by the params given, the nodes whose `when` those params decide (all inside a `when` with a value
-  // drawn at random), and every pattern its slots allow
-  const draftFound = (name, alt, params) => {
+  // drawn at random), the children of cutouts whose image isn't given, and every pattern its slots allow
+  const draftFound = (name, alt, { params, content }) => {
     const l = layouts[name];
     const roots =
       alt !== null ? [l[alt]] : isLayout(l) ? [l] : Object.values(l);
     return unionReads(
       roots.map((root) =>
         draftReads(root, {
-          params,
+          params: params || {},
+          content: content || {},
           patterns: slotPatterns,
           library,
           shapes: shapeReach,
@@ -1626,8 +1627,8 @@ export function createGenerator(look, opts = {}) {
   };
   // The required fields a layout reads that `fields` ({ text, content, params }) don't give, and the params a lookup it
   // reaches finds no entry for, as problems. With a design (filled), what it reaches: its alternative, the nodes whose
-  // `when` is true, the entries its lookups choose, the patterns it chose (none with `noPatterns`, for geometry, and none
-  // in a look without a palette); without, a draft, what draftFound reads in every alternative. A design of layout
+  // `when` is true, the entries its lookups choose, the children of cutouts whose image isn't given, the
+  // patterns it chose (none with `noPatterns`, for geometry, and none in a look without a palette); without, a draft, what draftFound reads in every alternative. A design of layout
   // choices only in a look with a palette is a draft with its alternative pinned
   const missingIn = (id, name, design, fields, noPatterns = false) => {
     // a layout with a fixed design reads nothing of the item
@@ -1642,12 +1643,13 @@ export function createGenerator(look, opts = {}) {
         own(altReads[name], chosen)
       )
         alt = chosen;
-      found = draftFound(name, alt, fields.params || {});
+      found = draftFound(name, alt, fields);
     } else if (design) {
       alt = alternativeOf(name, design);
       found = designReads(alt === null ? layouts[name] : layouts[name][alt], {
         seed: seedOf(design),
         params: fields.params || {},
+        content: fields.content || {},
         pattern: (slot) =>
           coloured && !noPatterns
             ? patternNamed(own(design.patterns, slot), library, motifs)
@@ -1661,7 +1663,7 @@ export function createGenerator(look, opts = {}) {
           },
         },
       });
-    } else found = draftFound(name, null, fields.params || {});
+    } else found = draftFound(name, null, fields);
     const out = [];
     for (const kind of KINDS)
       for (const [field, r] of found[kind])
@@ -1980,7 +1982,8 @@ export function createGenerator(look, opts = {}) {
    * draws; a draft, what its params reach in every alternative of each layout and in every pattern its slots allow (its
    * lookups, and each `when` without a value drawn at random, resolved by its params). A design of layout choices only, in
    * a look with a palette, is a draft with those choices pinned: it reaches what its params reach in the alternative it
-   * names. Sees the item alone: a field always given through draw's options is reported missing. `data` is never read.
+   * names. A cutout's child is reached only when the item doesn't give the image the cutout names.
+   * Sees the item alone: a field always given through draw's options is reported missing. `data` is never read.
    * @param {import('./types.js').Item} item
    * @returns {import('./types.js').Problem[]} missing and unmatched fields layout by layout, in the look's order, then
    *   unread fields
