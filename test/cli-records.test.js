@@ -27,6 +27,7 @@ import {
   toPng,
   version,
 } from "../src/index.js";
+import { contrast } from "../src/colour.js";
 import { pixel } from "./pixel.js";
 import { createGenerator as rainbowOf } from "./fixtures/moquette-0.3-rainbow/index.js";
 import { listed as result } from "./listed.js";
@@ -1441,4 +1442,62 @@ test("the CLI writes no second file beside the collection or the config (#78 I9,
   t.diagnostic(
     "examples/ holds the same files as before the runs, records.collection.json unchanged, and no designs.json",
   );
+});
+
+test("draw writes the tables of a disc's picture in three tones, the darker accent first (#198 L8)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  const photo = look.layouts.picture.children.find(
+    (c) => c.content === "photo",
+  );
+  photo.duotone = ["ink", { darkFirst: ["a", "b"] }, "base"];
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  const item = parseCollection(original).find((i) => i.content?.photo);
+  const drawn = moquette(
+    dir,
+    "draw",
+    "records.json",
+    "--layout",
+    "picture",
+    "--items",
+    "items.json",
+    "--item",
+    item.id,
+  );
+  assert.equal(drawn.code, 0, drawn.err);
+  const tables = (svg) =>
+    [...svg.matchAll(/tableValues="([^"]*)"/g)].map((m) => m[1]);
+  const fonts = Object.fromEntries(
+    Object.entries(look.fonts).map(([k, f]) => [k, loadFont(readFileSync(f))]),
+  );
+  const g = createGenerator({ ...look, fonts });
+  const images = (path) => readFileSync(join(dir, path));
+  const library = tables(g.draw(item, "picture", { images }).svg);
+  assert.equal(library.length, 3);
+  assert.deepEqual(tables(drawn.out), library);
+  // the tables, from the design's own colours
+  const { ink, a, b, base } = g.colours(item.design);
+  const byContrast = [a, b].sort(
+    (x, y) => contrast(y, "#ffffff") - contrast(x, "#ffffff"),
+  );
+  const channel = (hex, i) =>
+    Math.round((parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255) * 1000) /
+    1000;
+  assert.deepEqual(
+    library,
+    [0, 1, 2].map((i) =>
+      [ink, ...byContrast, base].map((c) => channel(c, i)).join(" "),
+    ),
+  );
+  t.diagnostic(`${item.id}, picture: tables ${library.join(" | ")}`);
+  // a run of one slot is refused, naming the cutout
+  photo.duotone = ["ink"];
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  const refused = moquette(dir, "draw", "records.json", "--layout", "picture");
+  assert.equal(refused.code, 1);
+  assert.match(refused.err, /layouts\.picture\.children\[\d\]\.duotone: /);
 });

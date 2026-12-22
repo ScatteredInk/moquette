@@ -294,7 +294,7 @@ A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions
 | `stroke` | colour slot, or a value |  | the edge's colour slot |
 | `strokeWidth` | number, or a value | `0` | the edge's width, in px |
 | `colour` | colour slot, or a value | `'base'` | fills the outline when there is no image and no child |
-| `duotone` | `[ColourSlot \| ColourSlot[], ColourSlot \| ColourSlot[]]` |  | `[dark, light]`: recolours the image between two colour slots |
+| `duotone` | list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value |  | recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours |
 | `child` | layout node or lookup |  | shown in the outline when there is no image |
 
 ### `panels`

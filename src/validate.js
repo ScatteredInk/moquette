@@ -293,6 +293,66 @@ export function textOptionProblem(k, x) {
     : null;
 }
 
+/**
+ * Why a cutout's duotone can't be drawn, as [where in the run (`[1].darkFirst`), message], or null if it can: a run is a
+ * list of two or more tones, or one `darkFirst`. Whether the look has its slots is checked apart (see toneSlots)
+ */
+export function duotoneProblem(run) {
+  const slots = (x, least) =>
+    Array.isArray(x) &&
+    x.length >= least &&
+    x.every((s) => typeof s === "string");
+  const isDarkFirst = (t) => isObject(t) && Object.hasOwn(t, "darkFirst");
+  if (
+    !Array.isArray(run) ||
+    !(run.length >= 2 || (run.length === 1 && isDarkFirst(run[0])))
+  )
+    return [
+      "",
+      `cutout's duotone must be a list of two or more colour slots, from shadows to highlights, or false or null for none, not ${JSON.stringify(run)}`,
+    ];
+  const last = run.length - 1;
+  for (const [i, tone] of run.entries()) {
+    const at = `[${i}]`;
+    if (Array.isArray(tone)) {
+      if (i !== 0 && i !== last)
+        return [
+          at,
+          "a list of slots to choose from can only be the first or the last tone",
+        ];
+      if (i === last && Array.isArray(run[0]))
+        return [
+          at,
+          "only one end of duotone can be a list of slots to choose from",
+        ];
+      if (!slots(tone, 1))
+        return [
+          at,
+          `a list to choose from must hold one or more colour slots, not ${JSON.stringify(tone)}`,
+        ];
+    } else if (isDarkFirst(tone)) {
+      const other = Object.keys(tone).find((k) => k !== "darkFirst");
+      if (other !== undefined)
+        return [at, `darkFirst takes no other key beside it, not "${other}"`];
+      if (!slots(tone.darkFirst, 2))
+        return [
+          `${at}.darkFirst`,
+          `must be a list of two or more colour slots, not ${JSON.stringify(tone.darkFirst)}`,
+        ];
+    } else if (typeof tone !== "string")
+      return [
+        at,
+        `a tone must be a colour slot, { darkFirst: [slots] } or, at one end only, a list of slots to choose from, not ${JSON.stringify(tone)}`,
+      ];
+  }
+  return null;
+}
+/** the colour slots a well-formed duotone names, each as [slot, where in the run] */
+export const toneSlots = (run) =>
+  run.flatMap((tone, i) =>
+    [tone.darkFirst ?? tone].flat().map((slot) => [slot, `[${i}]`]),
+  );
+
 const fail = (path, msg) => {
   throw new Error(`${path}: ${msg}`);
 };
@@ -438,6 +498,36 @@ function givenLeaves(v) {
       return givenLeaves(v.from);
   }
   return [];
+}
+
+/**
+ * the runs written in a cutout's duotone, each with its config path: the run itself, or every one inside a value and the
+ * values in it, without those that give none (false or null). A param's own run isn't known until it is drawn; a value
+ * that can't give a run (a range, a chance, a step) counts as one, to be refused
+ */
+function duotoneRuns(v, path) {
+  if (v === undefined || v === null || v === false) return [];
+  if (isValue(v))
+    switch (v.value) {
+      case "cycle":
+      case "pick":
+        return v.values.flatMap((x, i) =>
+          duotoneRuns(x, `${path}.values[${i}]`),
+        );
+      case "once":
+      case "shared":
+        return duotoneRuns(v.of, `${path}.of`);
+      case "param":
+        return duotoneRuns(v.otherwise, `${path}.otherwise`);
+      case "lookup":
+        return [
+          ...Object.entries(v.values).flatMap(([k, x]) =>
+            duotoneRuns(x, entryPath(path, k)),
+          ),
+          ...duotoneRuns(v.otherwise, `${path}.otherwise`),
+        ];
+    }
+  return [[v, path]];
 }
 
 function checkChoice(kind, k, x, path) {
@@ -808,7 +898,13 @@ export function checkLayout(node, path, inPattern = false) {
         fail(`${path}.optional`, "must be true or false");
     } else if (k === "corner" && isObject(x) && typeof x.type === "string")
       checkPattern(x, `${path}.corner`);
-    else if (node.type === "text") {
+    else if (node.type === "cutout" && k === "duotone") {
+      checkValue(x, `${path}.duotone`);
+      for (const [run, at] of duotoneRuns(x, `${path}.duotone`)) {
+        const problem = duotoneProblem(run);
+        if (problem) fail(`${at}${problem[0]}`, problem[1]);
+      }
+    } else if (node.type === "text") {
       checkValue(x, `${path}.${k}`);
       const problem = isValue(x) ? null : textOptionProblem(k, x);
       if (problem) fail(`${path}.${k}`, problem);
@@ -884,12 +980,10 @@ export function namesIn(
       out.shapes.push([kind, `${path}.kind`]);
   if (node.type === "cutout" && node.shape !== undefined)
     out.shapes.push([node.shape, `${path}.shape`]);
-  if (node.type === "cutout" && Array.isArray(node.duotone)) {
-    node.duotone.forEach((end, i) => {
-      for (const c of [end].flat())
-        out.colours.push([c, `${path}.duotone[${i}]`]);
-    });
-  }
+  if (node.type === "cutout")
+    for (const [run, at] of duotoneRuns(node.duotone, `${path}.duotone`))
+      for (const [slot, where] of toneSlots(run))
+        out.colours.push([slot, `${at}${where}`]);
   if (node.type === "ref")
     for (const r of refNames(node.name)) out.refs.push([r, `${path}.name`]);
   if (node.type === "text" && node.font !== undefined)

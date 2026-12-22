@@ -24,9 +24,14 @@ import {
   outlineBox,
   polygonPath,
 } from "./geometry.js";
-import { contrast, rgb, textColourOf } from "./colour.js";
+import { rgb, textColourOf, tonesOf } from "./colour.js";
 import { attr, own } from "./util.js";
-import { britishValue, textOptionProblem } from "./validate.js";
+import {
+  britishValue,
+  duotoneProblem,
+  textOptionProblem,
+  toneSlots,
+} from "./validate.js";
 import { DEFAULTS } from "./defaults.js";
 
 /**
@@ -82,8 +87,9 @@ export function edge(opts) {
  * clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size about the centre;
  * an image is required when the cutout has no child; what the child reads is required only when it is drawn;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
- * `duotone: [dark, light]` (two colour slots) recolours the image from the dark colour to the light one;
- * one end may be a list of slots, of which the first standing off the other end is used
+ * `duotone` (two or more colour slots, from shadows to highlights) recolours the image through their colours;
+ * `{ darkFirst: [slots] }` in it gives its slots darkest first, and one end may be a list of slots, of which the first
+ * standing off the other end is used
  * @param {import('./types.js').CutoutOptions} opts
  * @param {import('./types.js').LayoutNode} [child]
  * @returns {import('./types.js').LayoutNode}
@@ -864,35 +870,39 @@ export function renderLayout(layout, w, h, env) {
     return { href, at: part ? framed(part, size, show) : box, part };
   }
   /**
-   * An image's duotone, `[dark slot, light slot]`: the `filter` element and the attribute that uses it (`use`), both empty
-   * without one. The image is made grey, then its tones run from the dark colour to the light one. `part`: the frame of
-   * an image that shows a part
+   * The colours of an image's duotone, from shadows to highlights, each as its red, green and blue from 0 to 1. A run from
+   * a param is checked here, as one written in the look is when the generator is made
    */
-  function duotone(duo, part) {
-    if (!duo) return { filter: "", use: "" };
-    if (!Array.isArray(duo) || duo.length !== 2)
-      throw new Error("duotone takes two colour slots: [dark, light]");
-    // an end may be a list of slots: the first that stands off the other end (contrast of at least 3) is used,
-    // else the one that stands off it most
-    const pickEnd = (end, other) =>
-      !Array.isArray(end)
-        ? end
-        : (end.find((r) => contrast(colour(r), other) >= 3) ??
-          end.reduce((best, r) =>
-            contrast(colour(r), other) > contrast(colour(best), other)
-              ? r
-              : best,
-          ));
-    if (Array.isArray(duo[0]) && Array.isArray(duo[1]))
-      throw new Error("only one end of duotone can be a list of slots");
-    const ends = Array.isArray(duo[0])
-      ? [pickEnd(duo[0], colour(duo[1])), duo[1]]
-      : [duo[0], pickEnd(duo[1], colour(duo[0]))];
-    const [lo, hi] = ends.map((r) =>
-      rgb(colour(r)).map((c) => Math.round((c / 255) * 1000) / 1000),
+  function toneStops(run) {
+    const unknown = () => {
+      const lacks = toneSlots(run).find(([slot]) => !own(env.colours, slot));
+      return (
+        lacks && [
+          lacks[1],
+          `${JSON.stringify(lacks[0])} is not a colour slot here`,
+        ]
+      );
+    };
+    const problem = duotoneProblem(run) ?? unknown();
+    if (problem)
+      throw new Error(
+        `layout "${env.name}": duotone${problem[0]}: ${problem[1]}`,
+      );
+    return tonesOf(colour, run).map((hex) =>
+      rgb(hex).map((c) => Math.round((c / 255) * 1000) / 1000),
     );
-    const fid = id(),
-      table = (i) => `tableValues="${lo[i]} ${hi[i]}"`;
+  }
+  /**
+   * An image's duotone, a run of tones from shadows to highlights: the `filter` element and the attribute that uses it
+   * (`use`), both empty without one. The image is made grey, then its greys run through the tones' colours. `part`: the
+   * frame of an image that shows a part
+   */
+  function duotone(run, part) {
+    if (run === undefined || run === null || run === false)
+      return { filter: "", use: "" };
+    const stops = toneStops(run),
+      fid = id(),
+      table = (i) => `tableValues="${stops.map((c) => c[i]).join(" ")}"`;
     // a framed image reaches far past its frame, and resvg leaves out a filtered image whose region (by default
     // 120% of the image) is that large: the region is the frame with its bleed, all the outline lets show
     const region = part
