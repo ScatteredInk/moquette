@@ -19,12 +19,14 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
-| `cutout({ shape \| windowSlot, content, fit, at, size, rotate, mirror, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it), or `[w, h]`, fractions of the region's width and height; `at` is its centre, default `[.5, .5]`; `rotate` and `mirror` turn it with everything in it (see [Placing a cutout](#placing-a-cutout)). The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, or behind one with `fit: 'contain'`, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` (each side of `[w, h]`) about the centre, grown to cover a shape that reaches past it, and its `when` is ignored, as before; any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
+| `cutout({ shape \| windowSlot, content, fit, at, size, rotate, mirror, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it), or `[w, h]`, fractions of the region's width and height; `at` is its centre, default `[.5, .5]`; `rotate` and `mirror` turn it with everything in it (see [Placing a cutout](#placing-a-cutout)). The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, or behind one with `fit: 'contain'`, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` (each side of `[w, h]`) about the centre, grown to cover a shape that reaches past it, and its `when` is ignored, as before (its [`opacity`](#opacity) isn't); any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
 | `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn: each entry is a pattern slot, or `{ pattern, key }` for a [pattern placed directly](#a-pattern-placed-directly). `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
 | `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`, or with a [pattern placed directly](#a-pattern-placed-directly) (`pattern` and `key` in place of `slot`). See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, optional, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
+
+Any node but `anchor` also takes [`opacity`](#opacity).
 
 Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a cutout's child, a `split` part's child and an entry of `over` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
 
@@ -205,6 +207,25 @@ cutout({ shape: 'circle', content: 'sleeve', fit: 'contain' }, fill('primary'))
 - `draw` needs the image's width and height. It reads them from the image's bytes, or takes them from `images`, and throws without them ([The size of an image](/guide/drawing#the-size-of-an-image)).
 - What the child reads is required whether or not the item gives the image. The image is optional with a child and required without one.
 - `fit` without `content` is refused for `'contain'` when the generator is made, and a pattern's cutout takes neither.
+
+## Opacity
+
+Every node that draws takes `opacity`, in a layout and in a pattern; `anchor` doesn't. It is a number from 0 to 1, default `1`, or a value: `opacity: .7` lets 30% of what is under the node show through.
+
+<div class="example">
+<div v-html="ex.opacity.code"></div>
+<div v-html="ex.opacity.svg"></div>
+</div>
+
+- The node is drawn whole, with its image, child and edge, then faded as one piece, so its own overlapping parts don't show through each other. It is written as the `opacity` attribute on a group.
+- `over` in a layout, and `ground`, `layers`, `turn` and `skew` in a pattern, take it in JSON, `{ "type": "over", "children": […], "opacity": 0.7 }`, or spread in code, `{ ...over(…), opacity: .7 }`.
+- In a pattern, a value can differ from cell to cell: `shape('circle', { colour: 'a', opacity: range(.3, .9) })`.
+- A constant outside 0 to 1 is refused when the generator is made, also one written inside a value (`pick(.5, 2)`). A value that gives one outside, from a param, a `range` or a `step`, counts as 0 or 1.
+- It is written to three decimal places; one that rounds to 0 or 1 is drawn as 0 or 1.
+- At 0 nothing is painted, but anchors, required fields and errors are as at 1. At 1 the SVG is as without it.
+- Neighbouring pieces overlap by up to half a pixel, so that no gap shows between them. Faded one by one, they show the overlap: fade the node that holds them instead. So a mitred `border` whose pattern's outermost node is faded shows its strips' overlap along each corner's diagonal; `opacity` on the `border` doesn't.
+- A pattern that doesn't repeat, tiled along a long region, is faded once, not tile by tile.
+- The [colour rules](/guide/colour) take each colour as solid, so what a faded colour looks like over another isn't checked. [`geometry`](/guide/drawing#geometry) doesn't report opacity.
 
 ## Choosing by an item's params
 

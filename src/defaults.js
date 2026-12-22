@@ -19,10 +19,14 @@ const freeze = (o) => {
 };
 
 /**
- * The constant defaults: node kind → option → value for pattern and layout nodes; `part` for a built shape's parts;
+ * The constant defaults: node kind → option → value for pattern and layout nodes; `node` and `layout` for the options every
+ * pattern node or layout node takes; `part` for a built shape's parts;
  * `look` for the look's own keys, `palette` for the palette's and `rules` for the colour rules'. Frozen, except `rules.rhythm` (see RULES).
  */
 export const DEFAULTS = freeze({
+  // every pattern node, and every layout node but an anchor
+  node: { opacity: 1 },
+  layout: { opacity: 1 },
   // pattern nodes
   shape: { size: 1, rotate: 0, stretch: false },
   line: {

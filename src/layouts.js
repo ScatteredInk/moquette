@@ -13,6 +13,8 @@ import {
   placedIn,
   refNames,
   usesGrid,
+  drawnOpacity,
+  fade,
 } from "./patterns.js";
 import {
   IDENTITY,
@@ -367,8 +369,8 @@ export function renderLayout(layout, w, h, env) {
   };
   let n = 0;
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
-  const anchors = {},
-    glyphs = new Map();
+  const anchors = {};
+  let glyphs = new Map();
   // the context a layout node's values resolve in: in a pattern's region (F), the pattern's, with its counters, the
   // randomness keyed by the region's place
   const ctxFor = (path, F) =>
@@ -634,6 +636,35 @@ export function renderLayout(layout, w, h, env) {
         w: round(w),
         h: round(h),
       });
+    return faded(node, ctx, () =>
+      drawNode(node, x, y, w, h, path, keys, F, {
+        ctx,
+        v,
+        sizeOf,
+        inner,
+        placing,
+        region,
+      }),
+    );
+  }
+  /**
+   * What `draw` draws, faded as one piece by the node's opacity, resolved in `ctx`. At 0 it is drawn and left out, so
+   * anchors, regions and errors are as at 1; the glyphs only it uses are left out too
+   */
+  function faded(node, ctx, draw) {
+    if (node.opacity === undefined) return draw();
+    const opacity = drawnOpacity(
+      number(resolve(node.opacity, ctx, "opacity"), `${node.type}'s opacity`),
+    );
+    const before = glyphs;
+    if (opacity === 0) glyphs = new Map(before);
+    const body = fade(draw(), opacity);
+    glyphs = before;
+    return body;
+  }
+  /** a layout node's drawing, whole; `at`: what go worked out for the node */
+  function drawNode(node, x, y, w, h, path, keys, F, at) {
+    const { ctx, v, sizeOf, inner, placing, region } = at;
     switch (node.type) {
       case "anchor":
         return "";
@@ -1044,16 +1075,23 @@ export function renderLayout(layout, w, h, env) {
    */
   function paintChild(node, shape, { content, kid, kidKeys }, v, path, F) {
     const { outline, box, frame } = shape;
-    // a fill fills the box
+    // a fill fills the box; its opacity counts, though not its when
     if (kid?.type === "fill") {
-      const ctx = ctxFor(`${path}/c`, F),
-        { pattern, seed } = filling(kid, ctx),
-        grid = gridOf(kid, ctx, kidKeys);
-      return paint(
-        fitted({ pattern, grid }, box[2], box[3]),
-        { w: box[2], h: box[3], m: place(translate(box[0], box[1]), F), grid },
-        { ...paintWith(F), seed, id: id(), clip: outline },
-      );
+      const ctx = ctxFor(`${path}/c`, F);
+      return faded(kid, ctx, () => {
+        const { pattern, seed } = filling(kid, ctx),
+          grid = gridOf(kid, ctx, kidKeys);
+        return paint(
+          fitted({ pattern, grid }, box[2], box[3]),
+          {
+            w: box[2],
+            h: box[3],
+            m: place(translate(box[0], box[1]), F),
+            grid,
+          },
+          { ...paintWith(F), seed, id: id(), clip: outline },
+        );
+      });
     }
     if (kid) {
       // any other child is drawn in the outline's bounding box, clipped to the outline

@@ -66,6 +66,7 @@
  * Options every pattern node takes.
  * @typedef {object} NodeOptions
  * @property {Value<boolean>} [when]  false leaves the node out
+ * @property {Value<number>} [opacity]  from 0 to 1: fades the node, drawn whole, as one piece
  * @property {string} [key]  names the node for its random values
  */
 /** @typedef {{ colour?: Value<ColourSlot>, color?: Value<ColourSlot> }} ColourOption */
@@ -78,6 +79,7 @@
  * @property {Value<ColourSlot>} [colour]  the colour slot
  * @property {Value<ColourSlot>} [color]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -97,6 +99,7 @@
  * @property {Value<number>} [strokeWidth]  draws the shape as an outline of this width, a fraction of the cell's shorter side
  * @property {RegionChild} [child]  fills the shape in place of `colour`
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -116,6 +119,7 @@
  * @property {Value<number>} [rotate]  degrees
  * @property {Value<'x' | 'y'>} [mirror]  flip across the x or y axis
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -125,6 +129,7 @@
  * @property {'layers'} type
  * @property {RegionChild[]} children  the nodes, each drawn in the whole cell
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -146,6 +151,7 @@
  * @property {boolean} [overlap]  overlaps row cells, so no seam shows
  * @property {RegionChild} child  drawn in each cell
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -160,6 +166,7 @@
  * @property {Value<number>} [count]  the most copies
  * @property {RegionChild} child  drawn in each copy
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -174,6 +181,7 @@
  * @property {Value<ColourSlot>} [color]
  * @property {RegionChild} [child]  fills each wedge in place of `colour`
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -184,6 +192,7 @@
  * @property {Value<number>} angle  degrees
  * @property {RegionChild} child  drawn in the turned frame
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -194,6 +203,7 @@
  * @property {Value<number>} angle  degrees
  * @property {RegionChild} child  drawn in the sheared frame
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -210,6 +220,7 @@
  * @property {ColourSlot} [ruleColor]
  * @property {RegionChild} child  drawn in each block
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
@@ -221,13 +232,14 @@
  * @property {number} depth  how many times it may draw the same pattern inside itself
  * @property {PatternNode} [else]  drawn in its place where it stops
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  * @property {string} [key]
  */
 
 /** The options of shape(). @typedef {Omit<ShapeNode, 'type' | 'kind' | 'child'>} ShapeOptions */
 /** The options of line(). @typedef {Omit<LineNode, 'type' | 'points'>} LineOptions */
 /** The options of repeat(). @typedef {Omit<RepeatNode, 'type' | 'child' | 'size' | 'of' | 'overlap'>} RepeatOptions */
-/** The options of row(). @typedef {Pick<RepeatNode, 'when' | 'key' | 'size' | 'of' | 'overlap' | 'clip'>} RowOptions */
+/** The options of row(). @typedef {Pick<RepeatNode, 'when' | 'opacity' | 'key' | 'size' | 'of' | 'overlap' | 'clip'>} RowOptions */
 /** The options of concentric(). @typedef {Omit<ConcentricNode, 'type' | 'child'>} ConcentricOptions */
 /** The options of rays(). @typedef {Omit<RaysNode, 'type' | 'child'>} RaysOptions */
 /** The options of subdivide(). @typedef {Omit<SubdivideNode, 'type' | 'child'>} SubdivideOptions */
@@ -238,6 +250,7 @@
  * @typedef {object} LayoutOptions
  * @property {string} [anchor]  reports the node's box from draw under this name
  * @property {Value<boolean>} [when]  false leaves the node out
+ * @property {Value<number>} [opacity]  from 0 to 1: fades the node, drawn whole, as one piece; `anchor` takes none
  */
 
 /**
@@ -255,6 +268,7 @@
  * @property {ColourSlot} [ruleColor]
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /**
@@ -268,6 +282,7 @@
  * @property {boolean} [strip]  applies the strip rules in a long thin region
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /**
@@ -278,6 +293,7 @@
  * @property {Value<ColourSlot>} [color]
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /**
@@ -287,6 +303,7 @@
  * @property {Array<LayoutNode | ValueNode>} children  drawn in order over the region
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /**
@@ -299,6 +316,7 @@
  * @property {Value<ColourSlot>} [color]
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /**
@@ -321,6 +339,7 @@
  * @property {LayoutNode | ValueNode} [child]  shown in the outline when no image covers it
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /**
@@ -342,6 +361,7 @@
  * @property {ColourSlot} [ruleColor]
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /**
@@ -356,6 +376,7 @@
  * @property {ColourSlot | 'pattern' | PatternNode} [corner]  the corner squares, with `join: 'corner'`
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /**
@@ -389,6 +410,7 @@
  * @property {Value<0 | 90 | 270>} [rotate]  turns the text to run along a tall region
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /**
@@ -400,6 +422,7 @@
  * @property {LayoutNode | ValueNode} child  drawn in the box at `at` and `size`
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
  */
 
 /** The options of split(). @typedef {Omit<SplitNode, 'type' | 'axis' | 'parts'>} SplitOptions */
@@ -818,7 +841,7 @@
  * @property {Array<string | number>} path
  * @property {string} type  the node's type: split, fill, solid, over, edge, cutout, panels, border, anchor, text or box
  * @property {string} [slot]  as the node names it
- * @property {string} [pattern]  the pattern a `fill` or `border` places directly, its name resolved. A name given by a value is left out when the node's `when` is false, and for a fill behind a cutout's image when the item's params don't give it
+ * @property {string} [pattern]  the pattern a `fill` or `border` places directly, its name resolved. A name given by a value is left out when the node's `when` is false, and for a fill behind an image that covers its cutout when the item's params don't give it
  * @property {[number, number]} [grid]  a `fill`'s grid, `[columns, rows]`, resolved: its lines divide `box` evenly. One given by a value is left out as `pattern` is
  * @property {Array<string | { pattern?: string }>} [slots]  as a `panels` node names them, a pattern placed directly as `{ pattern }`, as above
  * @property {string} [field]  as the node names it

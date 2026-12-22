@@ -20,7 +20,8 @@ import {
 } from "./patterns.js";
 import { DEFAULTS } from "./defaults.js";
 
-// Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node.
+// Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node, and
+// `opacity` (fade it as one piece) to every node that draws: all but a layout's anchor.
 export const PATTERN_OPTIONS = {
   ground: ["colour"],
   shape: [
@@ -408,6 +409,7 @@ const keysOf = (kind, table, extra) => [
   ...table[kind],
   "type",
   "when",
+  ...(kind === "anchor" ? [] : ["opacity"]),
   ...extra,
 ];
 
@@ -627,6 +629,17 @@ function checkPairNumbers(pair, path, notNegative = false) {
   });
 }
 
+/** a node's opacity: every constant it can give is a number from 0 to 1; a range or a step may give one outside, when drawn */
+function checkOpacity(kind, x, path) {
+  const refuse = (leaf) =>
+    fail(
+      `${path}.opacity`,
+      `${kind}'s opacity must be a number from 0 to 1, not ${JSON.stringify(leaf)}`,
+    );
+  for (const leaf of leaves(x)) if (!isNumber(leaf)) refuse(leaf);
+  for (const leaf of givenLeaves(x)) if (leaf < 0 || leaf > 1) refuse(leaf);
+}
+
 /** an option's value: a fixed choice, a plain value where a value node can't be used, a number where one is needed */
 function checkOption(kind, k, x, path) {
   const key = `${kind}.${k}`;
@@ -671,6 +684,7 @@ function checkOption(kind, k, x, path) {
             );
     }
   }
+  if (k === "opacity") checkOpacity(kind, x, path);
   checkChoice(kind, k, x, path);
   checkValue(x, `${path}.${k}`);
 }
@@ -1083,7 +1097,7 @@ export function checkLayout(node, path, inPattern = false) {
         const problem = gridProblem(grid, given);
         if (problem) fail(`${path}.grid${problem[0]}`, problem[1]);
       }
-    } else if (node.type === "text") {
+    } else if (node.type === "text" && k !== "opacity") {
       checkValue(x, `${path}.${k}`);
       const problem = isValue(x) ? null : textOptionProblem(k, x);
       if (problem) fail(`${path}.${k}`, problem);

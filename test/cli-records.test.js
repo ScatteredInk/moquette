@@ -1786,3 +1786,45 @@ test("draw writes the tables of a disc's picture in three tones, the darker acce
   assert.equal(refused.code, 1);
   assert.match(refused.err, /layouts\.picture\.children\[\d\]\.duotone: /);
 });
+
+test("draw writes the library's SVG of a sleeve whose label is faded (#203 L13)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  // the label is the only `over` in each of the sleeve's alternatives
+  let labels = 0;
+  look.layouts.sleeve = JSON.parse(
+    JSON.stringify(look.layouts.sleeve),
+    (_, n) => {
+      if (n?.type !== "over") return n;
+      labels++;
+      return { ...n, opacity: 0.7 };
+    },
+  );
+  assert.equal(labels, 2);
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  const fonts = Object.fromEntries(
+    Object.entries(look.fonts).map(([k, f]) => [k, loadFont(readFileSync(f))]),
+  );
+  const g = createGenerator({ ...look, fonts });
+  const item = parseCollection(original).find((i) => i.design);
+  const drawn = moquette(
+    dir,
+    "draw",
+    "records.json",
+    "--layout",
+    "sleeve",
+    "--items",
+    "items.json",
+    "--item",
+    item.id,
+  );
+  assert.equal(drawn.code, 0, drawn.err);
+  const { svg } = g.draw(item, "sleeve");
+  assert.equal(drawn.out.trim(), svg);
+  assert.equal(svg.split('<g opacity="0.7">').length - 1, 1);
+  t.diagnostic(`${item.id}, sleeve: the label is one group at 0.7`);
+});

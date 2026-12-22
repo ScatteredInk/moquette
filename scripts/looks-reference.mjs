@@ -111,10 +111,10 @@ const GUIDE = {
   builtInPatterns: ["Pattern library", "patterns.html"],
 };
 
-// options every node of a kind takes, and the American spellings of options, described once, not per node
+// options every node of a kind takes (an anchor, which draws nothing, takes no opacity), and the American spellings of options, described once, not per node
 export const COMMON = {
-  pattern: ["when", "key"],
-  layout: ["anchor", "when"],
+  pattern: ["when", "opacity", "key"],
+  layout: ["anchor", "when", "opacity"],
 };
 export const ALIASES = ["color", "ruleColor"];
 
@@ -455,7 +455,7 @@ export async function page() {
     "",
     `${full(defs.PatternNode.doc)} ${explained("patternNodes")} Every pattern node also takes:`,
     "",
-    table(defs.NodeOptions),
+    table(defs.NodeOptions, { dflt: DEFAULTS.node }),
     "",
     ...Object.keys(PATTERN_OPTIONS).flatMap((k) => [
       node(k, COMMON.pattern),
@@ -465,7 +465,7 @@ export async function page() {
     "",
     `${full(defs.LayoutNode.doc)} ${explained("layoutNodes")} Every layout node also takes:`,
     "",
-    table(defs.LayoutOptions),
+    table(defs.LayoutOptions, { dflt: DEFAULTS.layout }),
     "",
     ...Object.keys(LAYOUT_OPTIONS).flatMap((k) => [node(k, COMMON.layout), ""]),
     "## Values",

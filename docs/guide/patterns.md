@@ -35,11 +35,11 @@ In a cell 300 wide and 100 tall, the shorter side is the height: `size: .5` is 5
 <div v-html="ex.shape.svg"></div>
 </div>
 
-Stretching keeps curved shapes, stars, polygons and hexagons in proportion; other shapes stretch to the cell. Any node accepts `when: value`; the node is drawn only when the value is true.
+Stretching keeps curved shapes, stars, polygons and hexagons in proportion; other shapes stretch to the cell. Any node accepts `when: value`; the node is drawn only when the value is true. Any node also accepts `opacity`, a number from 0 to 1 or a value, which fades the node as one piece ([Opacity](/guide/layouts#opacity)).
 
 ## Values
 
-Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `depth`; and the `at` arrays, whose elements can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. A shape without a child whose `strokeWidth` is 0 or less is not drawn; a shape with a child draws the child without an edge.
+Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `depth`; and the `at` arrays, whose elements can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. `opacity` is kept from 0 to 1 in the same way. A shape without a child whose `strokeWidth` is 0 or less is not drawn; a shape with a child draws the child without an edge.
 
 | value | result |
 |---|---|

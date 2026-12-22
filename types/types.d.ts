@@ -102,6 +102,10 @@ export type NodeOptions = {
      */
     when?: Value<boolean> | undefined;
     /**
+     * from 0 to 1: fades the node, drawn whole, as one piece
+     */
+    opacity?: Value<number> | undefined;
+    /**
      * names the node for its random values
      */
     key?: string | undefined;
@@ -125,6 +129,7 @@ export type GroundNode = {
     colour?: Value<ColourSlot> | undefined;
     color?: Value<ColourSlot> | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -174,6 +179,7 @@ export type ShapeNode = {
      */
     child?: RegionChild | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -223,6 +229,7 @@ export type LineNode = {
      */
     mirror?: Value<"x" | "y"> | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -235,6 +242,7 @@ export type LayersNode = {
      */
     children: RegionChild[];
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -295,6 +303,7 @@ export type RepeatNode = {
      */
     child: RegionChild;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -327,6 +336,7 @@ export type ConcentricNode = {
      */
     child: RegionChild;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -356,6 +366,7 @@ export type RaysNode = {
      */
     child?: RegionChild | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -372,6 +383,7 @@ export type TurnNode = {
      */
     child: RegionChild;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -388,6 +400,7 @@ export type SkewNode = {
      */
     child: RegionChild;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -425,6 +438,7 @@ export type SubdivideNode = {
      */
     child: RegionChild;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -445,6 +459,7 @@ export type RefNode = {
      */
     else?: PatternNode | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
     key?: string | undefined;
 };
 /**
@@ -462,7 +477,7 @@ export type RepeatOptions = Omit<RepeatNode, "type" | "child" | "size" | "of" | 
 /**
  * The options of row().
  */
-export type RowOptions = Pick<RepeatNode, "when" | "key" | "size" | "of" | "overlap" | "clip">;
+export type RowOptions = Pick<RepeatNode, "when" | "opacity" | "key" | "size" | "of" | "overlap" | "clip">;
 /**
  * The options of concentric().
  */
@@ -491,6 +506,10 @@ export type LayoutOptions = {
      * false leaves the node out
      */
     when?: Value<boolean> | undefined;
+    /**
+     * from 0 to 1: fades the node, drawn whole, as one piece; `anchor` takes none
+     */
+    opacity?: Value<number> | undefined;
 };
 /**
  * one of a split's parts
@@ -522,6 +541,7 @@ export type SplitNode = {
     ruleColor?: ColourSlot | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * A layout node that fills the region with the design's pattern for a pattern slot, or with a pattern named in its place. Made by fill().
@@ -550,6 +570,7 @@ export type FillNode = {
     strip?: boolean | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * A layout node that fills the region with a colour slot. Made by solid().
@@ -563,6 +584,7 @@ export type SolidNode = {
     color?: Value<ColourSlot> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * A layout node that draws its children over the same region, in order. Made by over().
@@ -575,6 +597,7 @@ export type OverNode = {
     children: Array<LayoutNode | ValueNode>;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * A layout node that draws a stripe along one side of the region. Made by edge().
@@ -596,6 +619,7 @@ export type EdgeNode = {
     color?: Value<ColourSlot> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * A layout node: a region outlined by a shape. Made by cutout().
@@ -659,6 +683,7 @@ export type CutoutNode = {
     child?: ValueNode | LayoutNode | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * A pattern a layout places directly, in place of a slot: no design records it.
@@ -701,6 +726,7 @@ export type PanelsNode = {
     ruleColor?: ColourSlot | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * A layout node that draws strips round all four sides of the region, filled with a pattern slot, or a pattern named in its place. Made by border().
@@ -733,6 +759,7 @@ export type BorderNode = {
     corner?: PatternNode | ColourSlot | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * A layout node: an empty region that only reports its box, under its `anchor`. Made by anchor().
@@ -814,6 +841,7 @@ export type TextNode = {
     rotate?: Value<0 | 90 | 270> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * A layout node that places its child at a position and size within the region. Made by box().
@@ -834,6 +862,7 @@ export type BoxNode = {
     child: LayoutNode | ValueNode;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
 };
 /**
  * The options of split().
@@ -1679,7 +1708,7 @@ export type Region = {
      */
     slot?: string | undefined;
     /**
-     * the pattern a `fill` or `border` places directly, its name resolved. A name given by a value is left out when the node's `when` is false, and for a fill behind a cutout's image when the item's params don't give it
+     * the pattern a `fill` or `border` places directly, its name resolved. A name given by a value is left out when the node's `when` is false, and for a fill behind an image that covers its cutout when the item's params don't give it
      */
     pattern?: string | undefined;
     /**

@@ -237,6 +237,16 @@ const checkNumber = (kind, name, x, min) => {
     );
   return x;
 };
+/** a node's opacity as drawn, from its resolved value: outside 0 to 1 it counts as 0 or 1; to three decimal places */
+export const drawnOpacity = (x) =>
+  Math.round(Math.min(1, Math.max(0, x)) * 1000) / 1000;
+/** a drawing faded as one piece: nothing at 0, and as it is at 1 */
+export const fade = (body, opacity) =>
+  !body || opacity === 0
+    ? ""
+    : opacity === 1
+      ? body
+      : `<g opacity="${opacity}">${body}</g>`;
 /** one coordinate of a node's `at` point, resolved and checked */
 const atOf = (node, at, i, ctx) =>
   checkNumber(node.type, `at[${i}]`, resolve(at[i], ctx, i ? "y" : "x"));
@@ -558,6 +568,17 @@ function draw(node, cell, ctx) {
   }
   countNode(ctx.budget);
   if (node.when !== undefined && !resolve(node.when, ctx, "when")) return "";
+  if (node.opacity === undefined) return drawNode(node, cell, ctx);
+  const opacity = drawnOpacity(
+    checkNumber(node.type, "opacity", resolve(node.opacity, ctx, "opacity")),
+  );
+  // at 0 the node is still drawn, so it is refused where it would be at 1, but no later cell is a <use> of one inside it
+  const reuse =
+    ctx.reuse && opacity === 0 ? { n: 0, seen: new Map() } : ctx.reuse;
+  return fade(drawNode(node, cell, { ...ctx, reuse }), opacity);
+}
+/** a pattern node, drawn whole */
+function drawNode(node, cell, ctx) {
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
   // a number option, checked once resolved: a value from a param can be anything
   const num = (name, dflt, min) =>
@@ -1179,8 +1200,12 @@ export function flows(node) {
  */
 export const fit = (pattern, w, h, gridded = false) => {
   const aspect = Math.max(w, h) / Math.min(w, h);
-  if (!gridded && !flows(pattern))
-    return aspect > 3 ? row({ size: 1, clip: true }, pattern) : pattern; // each tile clipped to its square
+  if (!gridded && !flows(pattern)) {
+    if (!(aspect > 3)) return pattern;
+    const { opacity, ...tile } = pattern;
+    const tiled = row({ size: 1, clip: true }, tile); // each tile clipped to its square
+    return opacity === undefined ? tiled : { ...tiled, opacity }; // the tiles overlap, so they are faded as one
+  }
   return aspect > 5 ? { type: "strip", child: pattern } : pattern;
 };
 
