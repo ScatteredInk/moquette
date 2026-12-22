@@ -101,18 +101,27 @@ The second post's design, and the three options, with its colours kept:
 
 A new look can change how stored designs draw, and it can leave some designs it can't draw at all, such as one that uses a pattern the look dropped. See which items it affects with `changes`, then apply it with `refit`.
 
-`gen.changes(collection, next, { sizes })` lists the stored items whose drawings `next`, a generator with the changed look, would change.
+`gen.changes(collection, next, { sizes })` returns `{ fixed, items }`: it lists the stored items whose drawings `next`, a generator with the changed look, would change.
 
 <div v-html="data.changes"></div>
 
 <div v-html="data.listed"></div>
 
-- A layout both looks give a [fixed design](/guide/layouts#fixed-designs) is compared once, not per item: at the look's size (each generator its own), at each size a stored item gives for it and at each size the option `sizes` adds. The layouts that differ are listed in one entry, first: `{ fixed: true, layouts }`, with `unsized` for a layout with no size to draw. It has no `id`, `problems` or `error`. Such layouts are left out of the items' entries, so a change to them alone lists no item. They are compared only when the collection holds a stored design.
+- `items` has an entry `{ id, layouts, errors, unsized, problems }` for each item with something to list, in the series' order. Each is always a list:
+
+| list | holds |
+|---|---|
+| `layouts` | the layouts whose drawings differ. A layout `next` doesn't have, or has no size for, counts as a change; one only `next` has isn't listed |
+| `errors` | `{ layout, error }` for each layout a generator can't draw, the error beginning "the current look" or "the new look". A layout has at most one from each generator, for the first size it fails at |
+| `unsized` | the layouts not compared, because the item, the current look and the option `sizes` give them no size |
+| `problems` | the item's problems against `next`, as `next.problems(item)` gives them ([Missing fields](/guide/drawing#missing-fields)): missing, unmatched and unread. When `next` can't check the item's design, they are found against `next`'s layouts as a whole, as for a draft |
+
+- An error stops nothing else: every other layout and size is still compared, so a layout that differs at one size and fails at another is in both `layouts` and `errors`.
+- A generator that can't draw an item's design at all gives one error without `layout`, which stands for every layout. The item's `layouts` and `unsized` are then empty.
+- An item with problems is listed even when its drawings are equal.
+- A layout both looks give a [fixed design](/guide/layouts#fixed-designs) is compared once, not per item: at the look's size (each generator its own), at each size a stored item gives for it and at each size the option `sizes` adds. `fixed` lists these layouts, as `{ layouts, errors, unsized }`, and is always there. They are left out of the items' entries, so a change to them alone lists no item. They are compared only when the collection holds a stored design.
 - A layout only one of the two looks gives a fixed design is compared per item, as any other.
-- An item whose drawings differ is listed as `{ id, layouts, problems }`, with the layouts whose drawings differ. A layout `next` doesn't have, or has no size for, counts as a change.
-- An item either generator can't draw is listed as `{ id, error, problems }`, the error beginning "the current look" or "the new look".
-- Every item listed carries `problems`: its problems against `next`, as `next.problems(item)` gives them ([Missing fields](/guide/drawing#missing-fields)): missing, unmatched and unread. When `next` can't check the item's design, they are found against `next`'s layouts as a whole, as for a draft. An item with problems is listed even when its drawings are equal, with `layouts: []`.
-- Each item is drawn with both generators in every layout of the current generator, with `placeholders`, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds. A layout with no size and none added isn't compared, and is listed in the item's `unsized`.
+- Each item is drawn with both generators in every layout of the current generator, with `placeholders`, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds.
 - When either look has no palette ([A look without a palette](/guide/concepts#a-look-without-a-palette)), the two looks' [geometry](/guide/drawing#geometry) is compared in place of their drawings.
 - Drafts are skipped, and, in a look with a palette, so are designs that hold only layout choices.
 - An image named by a path beside the collection is written as its path; no file is read ([Image paths](/guide/drawing#image-paths)).
@@ -120,7 +129,7 @@ A new look can change how stored designs draw, and it can leave some designs it 
 `next.refit(collection)` applies the change and returns `{ collection, renewed }`:
 
 - A stored design `next` can draw is kept. If it lacks a pattern slot or window slot, `refit` stores the choice `draw` fills in, and if it lacks `contrast` or has `null`, the contrast `next` derives, so the item draws as before (see [Adding a layout](#adding-a-layout)).
-- A stored design `next` can't draw (an item `changes` lists with an error) is replaced by a new design composed in its place. The new design keeps every choice of the old one that `next` accepts: seed, layout alternatives, window shapes, patterns, base, contrast, and each accent in its place. Only the others are chosen again: removing a colour from the palette renews the base, accent or contrast that was that colour. `renewed` lists these items.
+- A stored design `next` can't draw (an item `changes` lists with an error without `layout`, for the new look) is replaced by a new design composed in its place. The new design keeps every choice of the old one that `next` accepts: seed, layout alternatives, window shapes, patterns, base, contrast, and each accent in its place. Only the others are chosen again: removing a colour from the palette renews the base, accent or contrast that was that colour. `renewed` lists these items.
 - Drafts, designs that hold only layout choices, and every field but `design`, are unchanged. The collection given isn't changed.
 - In a look without a palette, `refit` throws "the look has no palette".
 

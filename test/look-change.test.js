@@ -9,6 +9,7 @@ import {
   cutout,
 } from "../src/index.js";
 import { composeSeeds } from "../src/generator.js";
+import { listed as result } from "./listed.js";
 
 // changes(collection, next) lists the items a look change would alter; next.refit(collection) applies it
 const colours = {
@@ -86,15 +87,15 @@ const drawings = (g, collection) =>
 
 test("adding a colour, a pattern or a layout lists nothing", () => {
   const c = series();
-  assert.deepEqual(gen.changes(c, more), []);
+  assert.deepEqual(gen.changes(c, more), result());
   const pats = createGenerator(
     config({ patterns: [...config().patterns, "zigzag"] }),
   );
-  assert.deepEqual(gen.changes(c, pats), []);
+  assert.deepEqual(gen.changes(c, pats), result());
   const lay = createGenerator(
     config({ layouts: { ...layouts, extra: solid("a") } }),
   );
-  assert.deepEqual(gen.changes(c, lay), []);
+  assert.deepEqual(gen.changes(c, lay), result());
 });
 
 test("removing a colour lists exactly the items that use it, by id, with the reason", () => {
@@ -103,14 +104,16 @@ test("removing a colour lists exactly the items that use it, by id, with the rea
   assert.ok(users.length > 0 && users.length < c.length);
   const found = gen.changes(c, fewer);
   assert.deepEqual(
-    found.map((f) => f.id),
+    found.items.map((f) => f.id),
     users,
   );
-  for (const f of found) {
-    assert.deepEqual(Object.keys(f), ["id", "error", "problems"]);
-    assert.deepEqual(f.problems, []);
+  for (const { id, errors, ...rest } of found.items) {
+    assert.deepEqual(rest, { layouts: [], unsized: [], problems: [] });
+    // one error, for the whole design
+    assert.equal(errors.length, 1);
+    assert.deepEqual(Object.keys(errors[0]), ["error"]);
     assert.match(
-      f.error,
+      errors[0].error,
       /^the new look can't draw its design: "red" is not a colour in this palette/,
     );
   }
@@ -132,7 +135,7 @@ test("a changed layout lists the items whose drawings differ, for that layout on
   const found = gen.changes([...c, { id: "draft" }], next);
   assert.deepEqual(
     found,
-    c.map((x) => ({ id: x.id, layouts: ["spine"], problems: [] })),
+    result(c.map((x) => ({ id: x.id, layouts: ["spine"], problems: [] }))),
   );
 });
 
@@ -142,7 +145,7 @@ test("a layout the new look doesn't have counts as a change", () => {
   const next = createGenerator(config({ layouts: rest }));
   assert.deepEqual(
     gen.changes(c, next),
-    c.map((x) => ({ id: x.id, layouts: ["rule"], problems: [] })),
+    result(c.map((x) => ({ id: x.id, layouts: ["rule"], problems: [] }))),
   );
 });
 
@@ -153,17 +156,23 @@ test("an item the current look can't draw is listed with an error saying so", ()
   );
   const found = gen.changes(bad, more);
   assert.deepEqual(
-    found.map((f) => f.id),
+    found.items.map((f) => f.id),
     ["post-2"],
   );
   assert.match(
-    found[0].error,
+    found.items[0].errors[0].error,
     /^the current look can't draw its design: "nope" is not a colour/,
   );
-  // when neither look can draw it, the current look's reason is given
-  assert.match(
-    gen.changes(bad, fewer).find((f) => f.id === "post-2").error,
-    /^the current look can't draw/,
+  // when neither look can draw it, each gives its error
+  const both = gen
+    .changes(bad, fewer)
+    .items.find((f) => f.id === "post-2").errors;
+  assert.deepEqual(
+    both.map((e) => [e.layout, e.error.slice(0, 16)]),
+    [
+      [undefined, "the current look"],
+      [undefined, "the new look can"],
+    ],
   );
 });
 
@@ -181,18 +190,25 @@ test("sizes: the item's, else the look's, plus those the options add; a layout w
     { id: "two", sizes: { face: [90, 90] } },
   ]).collection;
   // "one" has no size for face: not compared, and listed; "two" is compared at its own size
-  assert.deepEqual(a.changes(c, changed), [
-    { id: "one", layouts: [], unsized: ["face"], problems: [] },
-    { id: "two", layouts: ["face"], problems: [] },
-  ]);
-  assert.deepEqual(a.changes(c, a), [
-    { id: "one", layouts: [], unsized: ["face"], problems: [] },
-  ]);
+  assert.deepEqual(
+    a.changes(c, changed),
+    result([
+      { id: "one", unsized: ["face"], problems: [] },
+      { id: "two", layouts: ["face"], problems: [] },
+    ]),
+  );
+  assert.deepEqual(
+    a.changes(c, a),
+    result([{ id: "one", unsized: ["face"], problems: [] }]),
+  );
   // sizes given in the options are compared for every item
-  assert.deepEqual(a.changes(c, changed, { sizes: { face: [[60, 60]] } }), [
-    { id: "one", layouts: ["face"], problems: [] },
-    { id: "two", layouts: ["face"], problems: [] },
-  ]);
+  assert.deepEqual(
+    a.changes(c, changed, { sizes: { face: [[60, 60]] } }),
+    result([
+      { id: "one", layouts: ["face"], problems: [] },
+      { id: "two", layouts: ["face"], problems: [] },
+    ]),
+  );
   assert.deepEqual(
     a.changes(c, a, {
       sizes: {
@@ -202,7 +218,7 @@ test("sizes: the item's, else the look's, plus those the options add; a layout w
         ],
       },
     }),
-    [],
+    result(),
   );
   for (const [opts, message] of [
     [
@@ -230,7 +246,7 @@ test("changes changes nothing", () => {
 test("a design lacking a slot the look has gained passes check, and draw fills it from the design's seed", () => {
   const c = series(10);
   for (const x of c) assert.equal(gain.check(x.design), x.design);
-  assert.deepEqual(gen.changes(c, gain), []);
+  assert.deepEqual(gen.changes(c, gain), result());
   // layouts that don't use the new slots draw as before
   for (const x of c)
     for (const name of gen.vocabulary.layouts)
@@ -274,7 +290,7 @@ test("compose uses the filled choice of a stored design as context", () => {
 test("refit keeps every design the look can draw and renews the rest in place, keeping the parts it accepts", () => {
   const c = [...series(), { id: "draft", data: { n: "d" } }];
   const copy = structuredClone(c);
-  const listed = gen.changes(c, fewer).map((f) => f.id);
+  const listed = gen.changes(c, fewer).items.map((f) => f.id);
   const { collection, renewed } = fewer.refit(c);
   assert.deepEqual(c, copy);
   assert.deepEqual(renewed, listed);
@@ -319,7 +335,7 @@ test("refit keeps every design the look can draw and renews the rest in place, k
   });
   // the same inputs give the same result, and the result lists nothing more
   assert.deepEqual(fewer.refit(c), { collection, renewed });
-  assert.deepEqual(fewer.changes(collection, fewer), []);
+  assert.deepEqual(fewer.changes(collection, fewer), result());
   assert.deepEqual(fewer.refit(collection), {
     collection,
     renewed: [],
@@ -382,15 +398,19 @@ test("a change to the new look's sizes is a change, for the layouts whose drawin
     config({ sizes: { ...sizes, face: [200, 200], spine: [50, 200] } }),
   );
   // "b" has its own sizes, so only "a" is drawn differently
-  assert.deepEqual(gen.changes(c, resized), [
-    { id: "a", layouts: ["spine", "face"], problems: [] },
-  ]);
+  assert.deepEqual(
+    gen.changes(c, resized),
+    result([{ id: "a", layouts: ["spine", "face"], problems: [] }]),
+  );
   // a layout the new look has no size for can't be drawn as it was
   const { rule, ...noRule } = sizes;
-  assert.deepEqual(gen.changes(c, createGenerator(config({ sizes: noRule }))), [
-    { id: "a", layouts: ["rule"], problems: [] },
-    { id: "b", layouts: ["rule"], problems: [] },
-  ]);
+  assert.deepEqual(
+    gen.changes(c, createGenerator(config({ sizes: noRule }))),
+    result([
+      { id: "a", layouts: ["rule"], problems: [] },
+      { id: "b", layouts: ["rule"], problems: [] },
+    ]),
+  );
 });
 
 test("refit with nothing listed renews nothing: the collection is equal, apart from filled-in choices", () => {
@@ -422,11 +442,11 @@ test("refit with nothing listed renews nothing: the collection is equal, apart f
 
 test("measure: 30 items; a colour added changes nothing; a slot gained, applied, then a pattern added changes no drawing", () => {
   const c = series(30);
-  assert.deepEqual(gen.changes(c, more), []);
+  assert.deepEqual(gen.changes(c, more), result());
   assert.deepEqual(more.refit(c).collection, c);
   assert.deepEqual(drawings(more, c), drawings(gen, c));
 
-  assert.deepEqual(gen.changes(c, gain), []);
+  assert.deepEqual(gen.changes(c, gain), result());
   const before = drawings(gain, c);
   const { collection: applied, renewed } = gain.refit(c);
   assert.deepEqual(renewed, []);
@@ -434,12 +454,12 @@ test("measure: 30 items; a colour added changes nothing; a slot gained, applied,
     ...gained,
     patterns: [...gained.patterns, "zigzag"],
   });
-  assert.deepEqual(gain.changes(applied, plus), []);
+  assert.deepEqual(gain.changes(applied, plus), result());
   assert.deepEqual(drawings(gain, applied), before);
   assert.deepEqual(drawings(plus, applied), before);
   assert.deepEqual(plus.refit(applied), { collection: applied, renewed: [] });
   // without the stored choices, the added pattern would change the filled-in ones
-  assert.ok(gain.changes(c, plus).length > 0);
+  assert.ok(gain.changes(c, plus).items.length > 0);
 });
 
 test("a stored design without contrast keeps its drawing, ids included, until refit stores the contrast", () => {
@@ -460,7 +480,7 @@ test("a stored design without contrast keeps its drawing, ids included, until re
     }
   // compose and changes leave it without one
   assert.equal(gen.compose(old).collection[3], old[3]);
-  assert.deepEqual(gen.changes(old, gen), []);
+  assert.deepEqual(gen.changes(old, gen), result());
   // refit stores the contrast it derives, with its own palette
   const { collection, renewed } = gen.refit(old);
   assert.deepEqual(renewed, []);

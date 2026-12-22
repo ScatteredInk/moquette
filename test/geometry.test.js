@@ -13,6 +13,7 @@ import {
   edge,
   param,
 } from "../src/index.js";
+import { listed as result } from "./listed.js";
 
 // a layout's geometry: equal to draw with placeholders, from the same walk; looks without a palette; designs of layout
 // choices only
@@ -534,20 +535,20 @@ test("without a palette: the calls that work and those that throw", () => {
     assert.throws(call, { message: "the look has no palette" });
   // changes compares geometry when either look has no palette
   const coloured = full.compose([shift]).collection;
-  assert.deepEqual(sketch.changes(collection, full), []);
-  assert.deepEqual(full.changes(coloured, sketch), []);
+  assert.deepEqual(sketch.changes(collection, full), result());
+  assert.deepEqual(full.changes(coloured, sketch), result());
   const resized = createGenerator({
     ...sketchLook,
     sizes: { ...sketchLook.sizes, disc: [500, 500] },
   });
   assert.deepEqual(
-    sketch.changes(collection, resized).map((c) => c.layouts),
+    sketch.changes(collection, resized).items.map((c) => c.layouts),
     [["disc"]],
   );
   const moved = cloneLook();
   moved.layouts.sleeve.right.parts[0][0] = 0.5;
   assert.deepEqual(
-    full.changes(coloured, createGenerator(moved)).map((c) => c.layouts),
+    full.changes(coloured, createGenerator(moved)).items.map((c) => c.layouts),
     [["sleeve"]],
   );
 });
@@ -651,7 +652,7 @@ test("with a palette, a design without base holds layout choices", () => {
         sizes: { sleeve: [1, 1], disc: [1, 1], picture: [1, 1] },
       }),
     ),
-    [],
+    result(),
   );
   assert.deepEqual(full.refit([item]), { collection: [item], renewed: [] });
   // a design that has base is checked whole

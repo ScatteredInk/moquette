@@ -608,24 +608,37 @@
  */
 
 /**
- * One item listed by a generator's changes, named by its id. An item whose drawings differ, or that has problems, has
- * `layouts`; an item one of the two generators can't draw has `error` in their place. Every item listed has `problems`.
+ * A layout one of the two generators changes or changesSince compares can't draw, or an item's whole design.
+ * @typedef {object} ChangeError
+ * @property {string} [layout]  the layout; left out when the generator can't draw the item's design at all, which stands for every layout
+ * @property {string} error  why, beginning with the generator that fails: "the current look" or "the new look" (changes), "the previous version" or "this version" (changesSince); for a layout, at the first size it fails at
+ */
+
+/**
+ * What changes and changesSince list for the layouts compared once, not per item: those with a fixed design in both looks
+ * (changes) or in this generator's look (changesSince).
+ * @typedef {object} FixedChange
+ * @property {string[]} layouts  the layouts whose drawings differ, including, for changes, those the new generator has no size for
+ * @property {ChangeError[]} errors  the layouts a generator can't draw, at most one error for each layout and generator
+ * @property {string[]} unsized  the layouts not compared because the current generator's look, the stored items and the options' `sizes` give them no size
+ */
+
+/**
+ * One item listed by a generator's changes, named by its id: at least one of its lists has an entry.
  * @typedef {object} LookChange
  * @property {string} id  the item's id
- * @property {string[]} [layouts]  the layouts whose drawings differ, including those the new generator doesn't have or has no size for
- * @property {string[]} [unsized]  layouts not compared because the current generator has no size for them (not the item's `sizes` or its look's) and the options' `sizes` add none
- * @property {string} [error]  why the item can't be drawn, beginning "the current look" or "the new look"
+ * @property {string[]} layouts  the layouts whose drawings differ, including those the new generator doesn't have or has no size for
+ * @property {ChangeError[]} errors  the layouts a generator can't draw, at most one error for each layout and generator; or one error without `layout` for each generator that can't draw the item's design at all, and then `layouts` and `unsized` are empty
+ * @property {string[]} unsized  the layouts not compared because the item, the current generator's look and the options' `sizes` give them no size
  * @property {Problem[]} problems  the item's problems against the new look, as its `problems` gives them; when the new look
  *   can't check the item's design, against its layouts as a whole, as for a draft
  */
 
 /**
- * The entry changes and changesSince list first, once, for the layouts with a fixed design in both looks (for changesSince,
- * in this generator's look) whose drawings differ. Such layouts are left out of the items' entries.
- * @typedef {object} FixedChange
- * @property {true} fixed
- * @property {string[]} layouts  the layouts with a fixed design whose drawings differ, including those the new generator has no size for
- * @property {string[]} [unsized]  (changes) layouts not compared because the current generator has no size for them, no stored item gives one and the options' `sizes` add none
+ * The result of a generator's changes.
+ * @typedef {object} LookChanges
+ * @property {FixedChange} fixed  the layouts both looks give a fixed design; its lists are empty when no item has a stored design
+ * @property {LookChange[]} items  the items listed, in the series' order
  */
 
 /**
@@ -635,12 +648,19 @@
  */
 
 /**
- * One item listed by a generator's changesSince, named by its id: `layouts` for an item whose drawings differ between the
- * two versions, `error` for an item either can't draw.
+ * One item listed by a generator's changesSince, named by its id: at least one of its lists has an entry.
  * @typedef {object} VersionChange
  * @property {string} id  the item's id
- * @property {string[]} [layouts]  the layouts whose drawings differ, in the order of this generator's layouts
- * @property {string} [error]  why the item can't be drawn, beginning "the previous version" or "this version"
+ * @property {string[]} layouts  the layouts whose drawings differ, in the order of this generator's layouts
+ * @property {ChangeError[]} errors  the layouts a generator can't draw, at most one error for each layout and generator; or one error without `layout` for each generator that can't draw the item's design at all, and then `layouts` and `unsized` are empty
+ * @property {string[]} unsized  the layouts not compared because the item, this generator's look and the options' `sizes` give them no size
+ */
+
+/**
+ * The result of a generator's changesSince.
+ * @typedef {object} VersionChanges
+ * @property {FixedChange} fixed  the layouts this generator's look gives a fixed design; its lists are empty when no item has a stored design
+ * @property {VersionChange[]} items  the items listed, in the series' order
  */
 
 /**
@@ -820,8 +840,8 @@
  * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
  * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one
  * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
- * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => Array<FixedChange | LookChange>} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), with the layouts affected, and the items either can't draw; a layout both looks give a fixed design is compared once and listed first, in one `{ fixed: true, layouts }` entry, when the collection holds a stored design; changes nothing
- * @property {(collection: Collection, previous: Generator, options?: ChangesSinceOptions) => Array<FixedChange | VersionChange>} changesSince  the layouts with a fixed design that differ, in one entry first, and the stored items whose drawings differ between `previous`, a generator from the version of moquette their designs were drawn with (0.2 or later), made from the look as that version drew it, and this generator, made from the same look with the edits this version needs, if any, each drawn as stored in every layout at the size this generator resolves and at each size in `options.sizes` (their geometry, in a look without a palette), with the layouts that differ, and the items either can't draw; skips drafts and, in a look with a palette, designs of layout choices only; throws for a 0.1 generator, and for an item and layout with no size; changes nothing
+ * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChanges} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), as `{ fixed, items }`: for each listed item, the layouts that differ, those either can't draw and those with no size, and its problems; `fixed` lists the same for the layouts both looks give a fixed design, compared once when the collection holds a stored design; changes nothing
+ * @property {(collection: Collection, previous: Generator, options?: ChangesSinceOptions) => VersionChanges} changesSince  the stored items whose drawings differ between `previous`, a generator from the version of moquette their designs were drawn with (0.2 or later), made from the look as that version drew it, and this generator, made from the same look with the edits this version needs, if any, each drawn as stored in every layout at the size this generator resolves and at each size in `options.sizes` (their geometry, in a look without a palette), as `{ fixed, items }`: for each listed item, the layouts that differ, those either can't draw and those with no size; `fixed` lists the same for the layouts this look gives a fixed design, compared once when the collection holds a stored design; skips drafts and, in a look with a palette, designs of layout choices only; throws for a 0.1 generator; changes nothing
  * @property {(collection: Collection) => RefitResult} refit  applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
  * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), for an image with a `show` whose size it can't read (a plain URL from `images`, a header it can't read, a JPEG whose EXIF orientation isn't 1, a `data:` URL that isn't PNG, JPEG or GIF), and for a value in `options.content` checkCollection would refuse; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
  * @property {(item: Item, layout: string, options?: GeometryOptions) => Geometry} geometry  what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing or a param matches no entry of a lookup on a layout node it reaches; throws, naming the key, if options has a key geometry doesn't have

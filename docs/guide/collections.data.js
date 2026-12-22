@@ -39,7 +39,7 @@ const next = createGenerator({ ...look, patterns: ['seigaiha', 'dots', 'tiles'] 
 const listed = gen.changes(collection, next);`;
 
 export const REFIT = `const refitted = next.refit(collection);
-// refitted.renewed: the ids of the items listed with an error`;
+// refitted.renewed: the ids of the items whose design the next look can't draw`;
 
 export const GROW = `// the next look adds a badge, with a pattern slot and a window slot of its own
 const grown = createGenerator({
@@ -47,12 +47,15 @@ const grown = createGenerator({
   layouts: { ...look.layouts, badge: cutout({ windowSlot: 'badge' }, fill('mark')) },
   sizes: { ...look.sizes, badge: [120, 120] },
 });
-const grownChanges = gen.changes(collection, grown);   // []
-const kept = grown.refit(collection);                  // kept.renewed: []`;
+const grownChanges = gen.changes(collection, grown).items;   // []
+const kept = grown.refit(collection);                        // kept.renewed: []`;
 
 const json = (x) => JSON.stringify(x);
 /** a list as JSON, one element per line */
 const lines = (list) => `[\n${list.map((x) => `  ${json(x)}`).join(",\n")}\n]`;
+/** changes' result as JSON, one item per line */
+const changesText = ({ fixed, items }) =>
+  `{\n  "fixed": ${json(fixed)},\n  "items": [\n${items.map((x) => `    ${json(x)}`).join(",\n")}\n  ]\n}`;
 
 export default {
   async load() {
@@ -83,7 +86,9 @@ export default {
       page,
       "refitted.renewed",
       out.refitted.renewed,
-      out.listed.filter((c) => c.error).map((c) => c.id),
+      out.listed.items
+        .filter((c) => c.errors.some((e) => e.layout === undefined))
+        .map((c) => c.id),
     );
     expect(page, "grownChanges", out.grownChanges, []);
     expect(page, "kept.renewed", out.kept.renewed, []);
@@ -107,7 +112,7 @@ export default {
       choices: await highlight(lines(out.choices), "json"),
       chosen: await highlight(json(out.chosen[1]), "json"),
       changes: await highlight(CHANGES),
-      listed: await highlight(lines(out.listed), "json"),
+      listed: await highlight(changesText(out.listed), "json"),
       refit: await highlight(REFIT),
       refitted: await highlight(
         lines(

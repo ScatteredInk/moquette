@@ -116,7 +116,7 @@ To move a series to a new version, install it with the previous version beside i
 | Deno | `import { createGenerator } from 'npm:moquette@0.3.0'` |
 | a browser bundle | the alias installed with npm; the bundler resolves `moquette-0.3` as any other package |
 
-`gen.changesSince(collection, previous, { sizes })` lists the stored items whose drawings differ between `previous`, a generator from the previous version, and `gen`:
+`gen.changesSince(collection, previous, { sizes })` returns `{ fixed, items }`: it lists the stored items whose drawings differ between `previous`, a generator from the previous version, and `gen`:
 
 - `previous` is made from the look as the previous version drew it. A version refuses a look with options added after it, so keep that look, for example from version control.
 - `gen` is made from the same look with the edits this version needs to draw it as before. [From 0.3 to 0.4](#from-0-3-to-0-4) lists them. A look that needs none is given to both.
@@ -130,22 +130,30 @@ import { createGenerator } from 'moquette';
 const previous = previousVersion(look);
 const records = createGenerator(look);   // for a look whose moquette names the previous version: { upgrading: true }
 records.changesSince(collection, previous);
-// []
+// { fixed: { layouts: [], errors: [], unsized: [] }, items: [] }
 // with previous made from a look whose rainbow pattern steps from .12 in place of .1:
-// [{ id: 'telephone-exchange', layouts: ['sleeve', 'disc'] }]
+// { fixed: { layouts: [], errors: [], unsized: [] },
+//   items: [{ id: 'telephone-exchange', layouts: ['sleeve', 'disc'], errors: [], unsized: [] }] }
 ```
 
 - `previous` is a generator from moquette 0.2 or later, from another installed copy or from this one. A generator from moquette 0.1, whose `draw` takes a design, is refused.
 - Each stored design is drawn by both generators in every layout of `gen`, with only the `size` and `id` options: items are drawn as stored. A value an application gives only in `draw`'s options, such as an image, text or a param, is compared only if the items passed hold it: pass copies of the items with those values laid on. An image named by a path beside the collection is written as its path; no file is read.
 - Each layout is drawn at the size `gen` resolves for the item (the item's `sizes[layout]`, else the look's `sizes[layout]`) and at every size the option `sizes` (layout → list of `[width, height]`) adds. The list is exact only at the sizes drawn; for a layout whose drawing changes with its size, such as `panels` with a count by width, give a size for each case.
-- An item and layout with no size resolved and none in `sizes` throws, naming both, so an empty list means every layout was drawn.
-- An item whose drawings differ is listed as `{ id, layouts }`, with the layouts whose drawings differ.
-- An item either generator can't draw is listed as `{ id, error }`, the error beginning "the previous version" or "this version".
-- A layout `gen` gives a [fixed design](/guide/layouts#fixed-designs) is compared once, not per item, at the look's size, at each size a stored item gives for it and at each size in `sizes`, when the collection holds a stored design. The fixed layouts that differ are listed in one entry, first: `{ fixed: true, layouts }`. A fixed layout with no size throws, naming it. A version that doesn't know `fixed` refuses it: upgrade the look without `fixed`, then add it and check the change with `changes`.
+- `items` has an entry `{ id, layouts, errors, unsized }` for each item with something to list, in the series' order. Each of the three is always a list:
+
+| list | holds |
+|---|---|
+| `layouts` | the layouts whose drawings differ |
+| `errors` | `{ layout, error }` for each layout a generator can't draw, the error beginning "the previous version" or "this version". A layout has at most one from each generator, for the first size it fails at |
+| `unsized` | the layouts not compared, because the item, `gen`'s look and `sizes` give them no size |
+
+- An error stops nothing else: every other layout and size is still compared, so a layout that differs at one size and fails at another is in both `layouts` and `errors`. A layout `previous` doesn't have is an error on each item.
+- A generator that can't draw an item's design at all gives one error without `layout`, which stands for every layout. The item's `layouts` and `unsized` are then empty.
+- A layout `gen` gives a [fixed design](/guide/layouts#fixed-designs) is compared once, not per item, at the look's size, at each size a stored item gives for it and at each size in `sizes`, when the collection holds a stored design. `fixed` lists these layouts, with the same three lists, and is always there. One `previous` can't draw is an error saying that the previous version has no fixed design for it: compare the look without `fixed`, then add it and check the change with `changes`.
 - Items are not listed for their problems ([Missing fields](/guide/drawing#missing-fields)).
 - Drafts are skipped, and, in a look with a palette, so are designs that hold only layout choices.
 - In a look without a palette, both generators' [geometry](/guide/drawing#geometry) is compared in place of their drawings. Versions before 0.4 refuse such a look.
-- The items are listed in the series' order. Nothing is changed.
+- Nothing is changed.
 
 Each item listed is shown drawn with `previous.draw` beside `gen.draw`. Then either:
 
@@ -156,7 +164,7 @@ The only edits made to a look during an upgrade are those that keep its drawings
 
 #### What the check doesn't see
 
-`changesSince` returning `[]` means that every stored design draws the same, in every layout, at the sizes drawn. It doesn't compare:
+`changesSince` listing nothing, with no `items` and every list in `fixed` empty, means that every stored design draws the same, in every layout, at the sizes drawn. It doesn't compare:
 
 - text, images and params given only in `draw`'s options, unless they are laid on the items passed;
 - the effect of `draw`'s other options, such as `minCell`;
@@ -215,13 +223,13 @@ Any other `unread` field changes no drawing.
 
 ```js
 const previous = previousVersion(lookBefore);   // 0.3 refuses look: a cutout there has no option "content"
-createGenerator(look).changesSince(items, previous);
+createGenerator(look).changesSince(items, previous).items;
 // []
 // without the content edit:
-// [{ id: 'a-night-shift-with-the-route-setters', layouts: ['card', 'square', 'story', 'banner'] }, …]
+// [{ id: 'a-night-shift-with-the-route-setters', layouts: ['card', 'square', 'story', 'banner'], errors: [], unsized: [] }, …]
 ```
 
-An item is listed with its first error only, so run it again after each edit, until the list is empty or holds only differences to accept. An item still listed with `layouts` has one of these:
+Run it again after each edit, until `items` is empty or holds only differences to accept. An item with a layout still in `layouts` has one of these:
 
 - A cutout that shows an image and still lacks `content`. An image isn't `unread` once one cutout names it.
 - A `ref` inside a pattern that is itself drawn by a `ref`. In 0.3, `depth` counted every enclosing `ref`; now it counts those that drew the same pattern, so a `ref` 0.3 stopped may be drawn, and patterns that refer to each other nest deeper. Replace a `ref` that 0.3 always stopped with its `else`, or remove it if it has none; lower the `depth` of the others. A pattern reached at several nestings may need a copy for each.
@@ -230,7 +238,7 @@ An item is listed with its first error only, so run it again after each edit, un
 
 - `draw` throws for an image that is a path beside the collection, such as `photos/wall.jpg`, unless it is given `images` ([Image paths](/guide/drawing#image-paths)). `images: (path) => path` writes the path into the SVG, as 0.3 did, without a leading `./`. An `images` that returns the file's bytes puts the image in the SVG; it takes PNG, JPEG and GIF, so for another type return a URL. URLs, and paths starting with `/`, are written as before.
 - `draw` throws for an item that lacks a field that isn't `optional`. 0.3 drew it without the field.
-- Each entry `changes` lists has `problems`, and an item with problems is listed even when its drawings are equal, with `layouts: []`.
+- `changes` returns `{ fixed, items }` in place of a list of items. Each entry of `items` has the lists `layouts`, `errors`, `unsized` and `problems`, and an item with problems is listed even when its drawings are equal ([Changing the look](/guide/collections#changing-the-look)).
 - `createGenerator` takes options as its second argument, so `looks.map(createGenerator)` is refused: write `looks.map((look) => createGenerator(look))`.
 
 **8. Set the version.** When the listed differences are accepted, set the look's `moquette` to `"0.4"`. 0.3 refuses a look with `moquette`, so `lookBefore` has none.

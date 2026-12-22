@@ -15,6 +15,7 @@ import {
   edge,
 } from "../src/index.js";
 import { hash, rng } from "../src/random.js";
+import { listed as result } from "./listed.js";
 
 export const ITEMS = 80;
 
@@ -190,7 +191,7 @@ export function paletteChange(name, config, { drawsContrast = false } = {}) {
       const sample = [...movers, ...collection]
         .filter((x, i, all) => all.indexOf(x) === i)
         .slice(0, 3);
-      assert.deepEqual(g.changes(sample, next), [], what);
+      assert.deepEqual(g.changes(sample, next), result(), what);
       // and with the default SVG ids, which the stored contrast keeps
       assert.deepEqual(drawn(next, sample[0]), drawn(g, sample[0]), what);
     }
@@ -223,7 +224,7 @@ export function paletteChange(name, config, { drawsContrast = false } = {}) {
       // changes lists the users in a sample, with an error, and none of the others
       const sample = [...users.slice(0, 2), ...others.slice(0, 2)];
       assert.deepEqual(
-        g.changes(sample, next).map((f) => f.id),
+        g.changes(sample, next).items.map((f) => f.id),
         users.slice(0, 2).map((x) => x.id),
         what,
       );

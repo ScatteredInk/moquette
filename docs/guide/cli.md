@@ -163,21 +163,19 @@ Lists the stored items that draw differently, in the series' order. It changes n
 | `--since <moquette>` | the previous version: an installed copy of moquette. A value beginning `.` or `/` is a path from the working folder, to the copy's folder or its entry file; any other value is a package name, found from the working folder as a project there finds it |
 | `--sizes <layout>=<W>x<H>` | a size each item is also compared at in that layout, given to the library as `sizes`; repeatable |
 | `--json` | print the library's result as JSON |
-| `-o, --out <page.html>` | also write a page showing each listed item and layout drawn before beside after |
+| `-o, --out <page.html>` | also write a page showing each layout that differs or has an error, drawn before beside after |
 
 The CLI installs nothing: the previous version is installed beside this one first, under another package name (`npm install moquette-0.3@npm:moquette@0.3.0`, then `--since moquette-0.3`), or in another folder (`npm install --prefix old moquette@0.3.0`, then `--since ./old/node_modules/moquette`). `npx` runs one version only.
 
-One line per entry of the list:
+For each item listed, it prints these lines, each only if there is something to say:
 
-| entry | line |
+| what is listed | line |
 |---|---|
-| layouts with a [fixed design](/guide/layouts#fixed-designs) that differ | `fixed  <layouts>` |
-| an item whose drawings differ | `<id>  <layouts>` |
-| an item one side can't draw | `<id>  error: <error>` |
-| layouts not compared, for lack of a size | `<id>  not compared: <layouts>` |
-| nothing listed | `no item draws differently` |
+| the layouts that differ | `<id>  <layouts>` |
+| each layout a side can't draw, or a design it can't draw at all | `<id>  error: <error>`, one line per error |
+| the layouts not compared, for lack of a size | `<id>  not compared: <layouts>` |
 
-Layouts are separated by `, `. With `<new-config>`, each of an item's problems against `<new-config>` follows on its own line, indented by two spaces, as `<problem>: <kind>.<field>`, with the value of an unmatched param and `in "<layout>"` where the problem has them. An item listed only for its problems has a line of its id alone.
+Layouts with a [fixed design](/guide/layouts#fixed-designs), compared once, come first, in the same lines with `fixed` in place of the id. With nothing listed, it prints `no item draws differently`. Layouts are separated by `, `. With `<new-config>`, each of an item's problems against `<new-config>` follows on its own line, indented by two spaces, as `<problem>: <kind>.<field>`, with the value of an unmatched param and `in "<layout>"` where the problem has them. An item listed only for its problems has a line of its id alone.
 
 ```sh
 moquette changes records.json records.next.json --items items.json
@@ -186,9 +184,9 @@ moquette changes records.json --items items.json --since moquette-0.3
 # no item draws differently
 ```
 
-With `--since`, an item and layout with no size, from the item's `sizes`, the config's `sizes` or `--sizes`, is an error that names `--sizes`, so `no item draws differently` means every layout was drawn. With `<new-config>`, such a layout is listed as not compared.
+A layout with no size, from the item's `sizes`, `<config>`'s `sizes` or `--sizes`, is listed as not compared, so `no item draws differently` means every layout compared was drawn. Give it a size with `--sizes`.
 
-`-o` writes an HTML page with a row for each listed item and layout, labelled with the id and the layout, showing the drawing before (the current look, or the previous version) beside the drawing after (the new look, or this version). A fixed layout is shown once. An item listed with an error is shown in every layout the config gives it a size for; a layout with no resolved size is drawn at its first `--sizes` size. An item whose design `<new-config>` can't draw is shown on the new side with the design `refit` would give it, captioned `renewed`; in a look without a palette, where `refit` fails, the new side is left out. For any other item that one side can't draw, that side is left out. Entries listed only for problems or as not compared aren't drawn. The drawings are made as the list was compared: at the size each config resolves for the item, else the first `--sizes` given for the layout; with placeholders for missing fields with `<new-config>`, and with only the size and an SVG id prefix with `--since`; and with an image path written as the path, reading no file. With nothing listed, no page is written. The page's name, or that none was written, goes to stderr.
+`-o` writes an HTML page with a row for each layout that differs or has an error, of each listed item, labelled with the id and the layout, showing the drawing before (the current look, or the previous version) beside the drawing after (the new look, or this version). A fixed layout is shown once. An item whose design a side can't draw at all is shown in every layout the config or `--sizes` gives it a size for. If `<new-config>` is the side that can't, the new side shows the design `refit` would give the item, captioned `renewed`; in a look without a palette, where `refit` fails, the new side is left out. Any other side that can't draw a layout is left out. Items listed only for problems or as not compared aren't drawn. The drawings are made as the list was compared: at the size each config resolves for the item, else the first `--sizes` given for the layout (for a fixed layout the config gives no size, the first a stored item gives it); with placeholders for missing fields with `<new-config>`, and with only the size and an SVG id prefix with `--since`; and with an image path written as the path, reading no file. With nothing listed, no page is written. The page's name, or that none was written, goes to stderr.
 
 ## refit
 
@@ -196,7 +194,7 @@ With `--since`, an item and layout with no size, from the item's `sizes`, the co
 moquette refit <new-config> --items <file | ->
 ```
 
-Applies a changed config to the series with `next.refit(collection)` ([Changing the look](/guide/collections#changing-the-look)), `next` made from `<new-config>`. Each stored design `<new-config>` can draw is kept, with the choices `draw` fills in for slots it lacks stored on it. Each design it can't draw, an item `changes` lists with an error, is renewed: given a new design that keeps every choice `<new-config>` accepts. Drafts, and every field but `design`, are unchanged.
+Applies a changed config to the series with `next.refit(collection)` ([Changing the look](/guide/collections#changing-the-look)), `next` made from `<new-config>`. Each stored design `<new-config>` can draw is kept, with the choices `draw` fills in for slots it lacks stored on it. Each design it can't draw at all is renewed: given a new design that keeps every choice `<new-config>` accepts. Drafts, and every field but `design`, are unchanged.
 
 - With `--items <file>`, it writes the collection back to the file with `formatCollection`, as `compose` writes it: one item per line, so only the changed items' lines differ. If the text is unchanged, the file isn't written. It prints the renewed ids, or that no design was renewed and only filled-in choices were stored.
 - With `--items -`, it prints the collection to stdout, and the renewed ids go to stderr.

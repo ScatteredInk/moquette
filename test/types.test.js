@@ -107,7 +107,7 @@ test("the declarations type-check a TypeScript consumer", {
   writeFileSync(
     join(dir, "use.ts"),
     `
-import { createGenerator, fill, border, shape, text, split, solid, edge, SHAPES, PATTERNS, star, polygon, hankin, checkCollection, parseCollection, formatCollection, type Design, type GeneratorConfig, type ShapeCommands, type PatternNode, type Font, type Item, type Collection, type ComposeResult, type DesignPart, type LookChange, type FixedChange, type RefitResult } from '${root.replace(/\\/g, "/")}types/index.js';
+import { createGenerator, fill, border, shape, text, split, solid, edge, SHAPES, PATTERNS, star, polygon, hankin, checkCollection, parseCollection, formatCollection, type Design, type GeneratorConfig, type ShapeCommands, type PatternNode, type Font, type Item, type Collection, type ComposeResult, type DesignPart, type LookChange, type LookChanges, type VersionChanges, type FixedChange, type ChangeError, type RefitResult } from '${root.replace(/\\/g, "/")}types/index.js';
 const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ thickness: 10, slot: 'trim' }), divider: fill('trim') } };
 const gen = createGenerator(config);
 const item: Item = { id: 'x', text: { title: 'X' }, sizes: { divider: [100, 10] }, data: { slug: 'x' } };
@@ -121,7 +121,14 @@ const read: Collection = parseCollection(written);
 const keep: DesignPart[] = ['colours', 'seed'];
 const choices: Design[] = gen.options(result.collection, 'x', { count: 3, roll: 1, keep, current: designs[0] });
 const chosen: Collection = gen.choose(result.collection, 'y', choices[0], { at: 0 });
-const listed: Array<FixedChange | LookChange> = gen.changes(chosen, gen, { sizes: { divider: [[100, 10]] } });
+const listed: LookChanges = gen.changes(chosen, gen, { sizes: { divider: [[100, 10]] } });
+const fixedLayouts: FixedChange = listed.fixed;
+const changed: LookChange[] = listed.items;
+const failed: ChangeError[] = changed.flatMap((entry) => entry.errors);
+const upgraded: VersionChanges = gen.changesSince(chosen, gen);
+const notCompared: string[] = upgraded.items.flatMap((entry) => entry.unsized);
+// @ts-expect-error: changesSince's entries have no problems
+upgraded.items[0].problems;
 const applied: RefitResult = gen.refit(chosen);
 const renewed: string[] = applied.renewed;
 const colours: Record<string, string> = gen.colours(designs[0]);

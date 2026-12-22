@@ -112,19 +112,20 @@ given, are drawn with placeholders for the fields they lack.
   -o, --out <file>   write to a file instead of stdout`,
   changes: `Usage: moquette changes <config> (<new-config> | --since <moquette>) --items <file|-> [options]
 
-Lists the stored items that draw differently, in the series' order, and changes nothing. With <new-config>, compares
-<config> with it, as the library's changes does: one line per item, with the layouts that differ, or an error, then
-each of its problems against <new-config>, indented. With --since, compares the moquette installed as <moquette> with
-this one, as changesSince does; <config> may name another version in its moquette field. Both are given <config>. If
+Lists the stored items that draw differently, in the series' order, and changes nothing. For each item, prints a line
+with the layouts that differ, one for each error, and one with the layouts not compared, which have no size: give one
+with --sizes. With <new-config>, compares <config> with it, as the library's changes does, and prints each of the
+item's problems against <new-config>, indented. With --since, compares the moquette installed as <moquette> with this
+one, as changesSince does; <config> may name another version in its moquette field. Both are given <config>. If
 <moquette> refuses it, for options added since, --since takes a module that exports a createGenerator, which gives the
-previous version the config from before they were added. A layout with a fixed design is listed once, as "fixed". Exits
-0 whatever it lists.
+previous version the config from before they were added. Layouts with a fixed design are listed once, first, as "fixed".
+Exits 0 whatever it lists.
   --items <file|->         the series, as in compose
   --since <moquette>       the previous version: an installed package's name, such as moquette-0.3, found from the
                            working folder; or a path from the working folder, beginning . or /, to its folder or entry file
   --sizes <layout=WxH>     also compare the layout at this size; repeatable
   --json                   print the library's result as JSON
-  -o, --out <page.html>    write a page with each listed item and layout drawn before beside after`,
+  -o, --out <page.html>    write a page with each layout that differs or has an error drawn before beside after`,
   refit: `Usage: moquette refit <new-config> --items <file|->
 
 Applies a changed config to the series, as the library's refit does: each stored design <new-config> can draw is kept,
@@ -494,20 +495,6 @@ function sizesOf(config, list = []) {
   }
   return out;
 }
-/** changesSince's error for a layout with no size, with the CLI's ways to give one */
-function sizesHint(e) {
-  const m =
-    /^changesSince: (?:.* has no size for "(.*)"|"(.*)" has a fixed design and no size): /.exec(
-      e.message,
-    );
-  if (!m) return e;
-  return new Error(
-    e.message
-      .slice("changesSince: ".length)
-      .replace("the look's sizes", "the config's sizes")
-      .replace("the options' sizes", `--sizes ${m[1] ?? m[2]}=<W>x<H>`),
-  );
-}
 /**
  * the previous version's generator for the look: --since names an installed copy, by a path from the working folder
  * (beginning . or /) or by the package name a project in the working folder would import. Nothing is installed
@@ -539,23 +526,19 @@ async function previousOf(since, look, io) {
     throw new Error(`the previous version: ${e.message}`);
   }
 }
-/** a problem of changes' list, on one line */
+/** a problem of an item changes lists, on one line */
 const problemLine = (p) =>
   `${p.problem}: ${p.kind}.${p.field}${p.value !== undefined ? ` ${JSON.stringify(p.value)}` : ""}${p.layout !== undefined ? ` in ${JSON.stringify(p.layout)}${p.alternative !== undefined ? ` (${p.alternative})` : ""}` : ""}`;
-/** the lines of one entry of changes' or changesSince's list */
-function changeLines(entry) {
-  const head = entry.fixed === true ? "fixed" : String(entry.id);
+/** the lines of `fixed` or of one item's entry in changes' or changesSince's result, headed by `head` */
+function changeLines(head, { layouts, errors, unsized, problems = [] }) {
   const lines = [];
-  if (entry.error !== undefined) lines.push(`${head}  error: ${entry.error}`);
-  else {
-    const unsized = entry.unsized || [];
-    if (entry.layouts.length)
-      lines.push(`${head}  ${entry.layouts.join(", ")}`);
-    if (unsized.length)
-      lines.push(`${head}  not compared: ${unsized.join(", ")}`);
-    if (!entry.layouts.length && !unsized.length) lines.push(head);
-  }
-  for (const p of entry.problems || []) lines.push(`  ${problemLine(p)}`);
+  if (layouts.length) lines.push(`${head}  ${layouts.join(", ")}`);
+  for (const { error } of errors) lines.push(`${head}  error: ${error}`);
+  if (unsized.length)
+    lines.push(`${head}  not compared: ${unsized.join(", ")}`);
+  // listed only for its problems
+  if (!lines.length && problems.length) lines.push(head);
+  for (const p of problems) lines.push(`  ${problemLine(p)}`);
   return lines;
 }
 /** an item with each image in its content as its src string, as changes and changesSince compare it */
@@ -566,39 +549,51 @@ const asCompared = (item) =>
     ? { ...item, content: srcContent(item.content) }
     : item;
 /**
- * The page's rows for changes' or changesSince's list: { label, svgs: [before, after], captions? } for each listed item
- * and layout, each fixed layout once, drawn as the list was compared: at the size each side's config resolves, else the
- * first of --sizes, with each image as its src string and a path written as the path, and with placeholders when
- * comparing two configs. A side
- * that can't draw gives null. An item listed with an error is drawn in every layout the config gives it a size for, or
- * --sizes does; when the new look can't draw its design, its new side is the design refit gives it, captioned `renewed`
- * (none in a look without a palette, where refit throws). One listed only for problems or as not compared isn't drawn
+ * The page's rows for changes' or changesSince's result: { label, svgs: [before, after], captions? } for each layout that
+ * differs or has an error, of each listed item and once for each fixed layout, drawn as they were compared: at the size
+ * each side's config resolves, else the first of --sizes, with each image as its src string and a path written as the
+ * path, and with placeholders when comparing two configs. A side that can't draw gives null. An error without `layout`
+ * shows the item in every layout the config or --sizes gives it a size for; when refit renews the item's design for the
+ * new look, its new side is the renewed design, captioned `renewed` (none in a look without a palette, where refit
+ * throws). An item listed only for problems or as not compared isn't drawn
  */
-function changeRows(list, items, before, after, sizes, placeholders, renewed) {
+function changeRows(
+  { fixed, items: listed },
+  items,
+  before,
+  after,
+  sizes,
+  placeholders,
+  renewed,
+) {
   const [, genA, confA] = before,
     [, genB, confB] = after;
   const byId = new Map(items.map((item) => [item.id, item]));
-  // the layouts compared once, not per item: those both sides fix (the same config for --since)
-  const fixedBoth = Object.keys(confA.fixed || {}).filter(
-    (name) => own(confB.fixed, name) !== undefined,
+  const names = Object.keys(confA.layouts || {});
+  // the layouts compared per item: all but those both sides fix (the same config for --since)
+  const perItem = names.filter(
+    (name) =>
+      own(confA.fixed, name) === undefined ||
+      own(confB.fixed, name) === undefined,
   );
-  const perItem = Object.keys(confA.layouts || {}).filter(
-    (name) => !fixedBoth.includes(name),
-  );
-  // refit's collection, made once, when an item's new side is its renewed design
-  let refitted;
-  const renewal = (id) => {
-    if (refitted === undefined) {
-      try {
-        refitted = new Map(
-          genB.refit(items).collection.map((item) => [item.id, item]),
-        );
-      } catch {
-        refitted = null;
-      }
+  const shown = ({ layouts, errors }) =>
+    names.filter(
+      (name) => layouts.includes(name) || errors.some((e) => e.layout === name),
+    );
+  // the items refit gives a new design, by id, for the new sides of the designs the new look can't draw
+  const renewals = new Map();
+  if (
+    renewed &&
+    listed.some((entry) => entry.errors.some((e) => e.layout === undefined))
+  ) {
+    try {
+      const refitted = genB.refit(items);
+      for (const item of refitted.collection)
+        if (refitted.renewed.includes(item.id)) renewals.set(item.id, item);
+    } catch {
+      // a look without a palette renews nothing
     }
-    return refitted?.get(id) ?? null;
-  };
+  }
   const rows = [];
   const drawRow = (label, item, layout, newItem = item) => {
     const resolve = (conf) =>
@@ -611,7 +606,6 @@ function changeRows(list, items, before, after, sizes, placeholders, renewed) {
       [genA, sizeA, item],
       [genB, sizeB, newItem],
     ].map(([g, size, it], side) => {
-      if (!it) return null;
       try {
         // each image as its src string, as both calls give it to both generators: a previous version has no show
         return g.draw(asCompared(it), layout, {
@@ -631,30 +625,39 @@ function changeRows(list, items, before, after, sizes, placeholders, renewed) {
           : { label, svgs, captions: [undefined, renewed] },
       );
   };
-  for (const entry of list) {
-    if (entry.fixed === true) {
-      for (const layout of entry.layouts)
-        drawRow(`fixed  ${layout}`, { id: "fixed" }, layout);
-      continue;
-    }
+  // a fixed layout the config gives no size is compared at the sizes the stored items give it: drawn at the first
+  for (const layout of shown(fixed)) {
+    const size =
+      own(confA.sizes, layout) === undefined
+        ? items
+            .filter((item) => item.design != null)
+            .map((item) => own(item.sizes, layout))
+            .find(Boolean)
+        : undefined;
+    drawRow(
+      `fixed  ${layout}`,
+      { id: "fixed", ...(size ? { sizes: { [layout]: size } } : {}) },
+      layout,
+    );
+  }
+  for (const entry of listed) {
     const item = byId.get(entry.id);
-    if (entry.error === undefined) {
-      for (const layout of entry.layouts)
-        drawRow(`${entry.id}  ${layout}`, item, layout);
-      continue;
-    }
-    // the new look can't draw the design: its new side is the renewed design
-    const newItem =
-      renewed && entry.error.startsWith("the new look can't draw its design")
-        ? renewal(entry.id)
-        : item;
-    for (const layout of perItem)
-      if (
-        own(item.sizes, layout) ??
-        own(confA.sizes, layout) ??
-        own(sizes, layout)
-      )
-        drawRow(`${entry.id}  ${layout}`, item, layout, newItem);
+    const whole = entry.errors.some((e) => e.layout === undefined);
+    const drawn = whole
+      ? perItem.filter(
+          (layout) =>
+            own(item.sizes, layout) ??
+            own(confA.sizes, layout) ??
+            own(sizes, layout),
+        )
+      : shown(entry);
+    for (const layout of drawn)
+      drawRow(
+        `${entry.id}  ${layout}`,
+        item,
+        layout,
+        whole ? renewals.get(entry.id) : undefined,
+      );
   }
   return rows;
 }
@@ -936,13 +939,13 @@ const COMMANDS = {
     const config = await loadConfig(file, io);
     const sizes = sizesOf(config, values.sizes);
     // the two sides: [label, generator, config]; the first is the one the library's call is made on
-    let before, after, list;
+    let before, after, result;
     const items = await loadItems(values, [], io);
     if (values.since === undefined) {
       const next = await loadConfig(nextFile, io);
       before = ["current", generatorOf(config), config];
       after = ["new", generatorOf(next), next];
-      list = before[1].changes(items, after[1], { sizes });
+      result = before[1].changes(items, after[1], { sizes });
     } else {
       const gen = createGenerator(config, { upgrading: true });
       const { moquette: _, ...look } = config;
@@ -952,23 +955,21 @@ const COMMANDS = {
         config,
       ];
       after = ["this version", gen, config];
-      try {
-        list = gen.changesSince(items, before[1], { sizes });
-      } catch (e) {
-        throw sizesHint(e);
-      }
+      result = gen.changesSince(items, before[1], { sizes });
     }
-    if (values.json) write(io, null, compact(list));
+    const lines = [
+      ...changeLines("fixed", result.fixed),
+      ...result.items.flatMap((entry) => changeLines(String(entry.id), entry)),
+    ];
+    if (values.json) write(io, null, compact(result));
     else
       write(
         io,
         null,
-        list.length
-          ? list.flatMap(changeLines).join("\n")
-          : "no item draws differently",
+        lines.length ? lines.join("\n") : "no item draws differently",
       );
     if (!values.out) return;
-    if (!list.length) {
+    if (!lines.length) {
       io.stderr.write(
         `moquette changes: nothing is listed; ${values.out} isn't written\n`,
       );
@@ -980,7 +981,7 @@ const COMMANDS = {
       values.out,
       changesPage(
         changeRows(
-          list,
+          result,
           items,
           before,
           after,

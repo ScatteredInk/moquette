@@ -1209,7 +1209,7 @@ test("changes lists the items an edit to a built shape redraws", () => {
     { id: "hearts", params: { heart: true } },
   ]);
   assert.deepEqual(
-    before.changes(collection, after).map((c) => c.id),
+    before.changes(collection, after).items.map((c) => c.id),
     ["spades"],
   );
 });
@@ -1377,8 +1377,8 @@ test("geometry gives no regions inside an empty built shape, as draw paints noth
   );
   const items = [seeded(1), { ...seeded(2), params: { on: true } }];
   assert.deepEqual(
-    gen.changes(items, always).map((c) => [c.id, c.error]),
-    [["card-1", undefined]],
+    gen.changes(items, always).items.map((c) => [c.id, c.errors]),
+    [["card-1", []]],
   );
 });
 

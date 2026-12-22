@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { createGenerator as previousVersion } from "moquette-0.3";
 import { createGenerator, loadFont, version } from "../src/index.js";
 import { versionMismatch } from "../src/version.js";
+import { listed as result } from "./listed.js";
 
 const examples = (p) => new URL(`../examples/${p}`, import.meta.url);
 // the records look without its picture layout, whose cutout names its image with `content`, which moquette 0.3 can't read
@@ -116,7 +117,7 @@ test("createGenerator refuses a look from another version unless upgrading", () 
 test("changesSince against moquette 0.3.0 lists nothing for the records", () => {
   const current = createGenerator(records);
   const previous = previousVersion(records);
-  assert.deepEqual(current.changesSince(collection, previous), []);
+  assert.deepEqual(current.changesSince(collection, previous), result());
   assert.deepEqual(
     current.changesSince(collection, previous, {
       sizes: {
@@ -127,7 +128,7 @@ test("changesSince against moquette 0.3.0 lists nothing for the records", () => 
         disc: [[120, 120]],
       },
     }),
-    [],
+    result(),
   );
   // a look that declares another version, made with upgrading
   const declared = `${major}.${minor + 1}`;
@@ -136,13 +137,15 @@ test("changesSince against moquette 0.3.0 lists nothing for the records", () => 
       { ...records, moquette: declared },
       { upgrading: true },
     ).changesSince(collection, previous),
-    [],
+    result(),
   );
 });
 
 test("changesSince lists the items whose drawings differ, with the layouts", () => {
   const current = createGenerator(records);
-  const expected = [{ id: "telephone-exchange", layouts: ["sleeve", "disc"] }];
+  const expected = result([
+    { id: "telephone-exchange", layouts: ["sleeve", "disc"] },
+  ]);
   // 0.3.0 with the changed look, and this copy with it
   assert.deepEqual(
     current.changesSince(collection, previousVersion(changedRainbow())),
@@ -168,16 +171,20 @@ test("changesSince lists an item either version can't draw, saying which", () =>
   const [first, ...rest] = collection;
   const red = { ...first, design: { ...first.design, base: "red" } };
   const items = [red, ...rest];
-  const [theirs] = createGenerator(records).changesSince(items, withRed);
+  const [theirs] = createGenerator(records).changesSince(items, withRed).items;
   assert.match(
-    theirs.error,
+    theirs.errors[0].error,
     /^this version can't draw its design: "red" is not a colour in this palette/,
   );
-  assert.deepEqual(Object.keys(theirs), ["id", "error"]);
-  assert.equal(theirs.id, "second-shift");
-  const [mine] = withRed.changesSince(items, previousVersion(records));
+  assert.deepEqual(theirs, {
+    id: "second-shift",
+    layouts: [],
+    errors: [{ error: theirs.errors[0].error }],
+    unsized: [],
+  });
+  const [mine] = withRed.changesSince(items, previousVersion(records)).items;
   assert.match(
-    mine.error,
+    mine.errors[0].error,
     /^the previous version can't draw its design: "red" is not a colour in this palette/,
   );
   // an item the previous version refuses to draw
@@ -185,9 +192,10 @@ test("changesSince lists an item either version can't draw, saying which", () =>
   const [drawn] = createGenerator(records).changesSince(
     [big],
     previousVersion(records),
-  );
+  ).items;
+  assert.equal(drawn.errors[0].layout, "sleeve");
   assert.match(
-    drawn.error,
+    drawn.errors[0].error,
     /^the previous version can't draw it in "sleeve" at 600 x 600: /,
   );
 });
@@ -205,37 +213,47 @@ test("changesSince skips drafts and designs of layout choices only, and doesn't 
       design: collection[1].design,
     },
   ];
-  assert.deepEqual(current.changesSince(items, previousVersion(records)), []);
+  assert.deepEqual(
+    current.changesSince(items, previousVersion(records)),
+    result(),
+  );
   assert.deepEqual(
     current.changesSince(items, previousVersion(changedRainbow())),
-    [{ id: "telephone-exchange", layouts: ["sleeve", "disc"] }],
+    result([{ id: "telephone-exchange", layouts: ["sleeve", "disc"] }]),
   );
 });
 
-test("changesSince throws for an item and layout with no size", () => {
+test("changesSince lists a layout with no size as unsized", () => {
   const { sizes, ...unsized } = records;
   const current = createGenerator(unsized);
   const previous = previousVersion(unsized);
-  assert.throws(() => current.changesSince(collection, previous), {
-    message: `changesSince: item "second-shift" has no size for "sleeve": give one in the item's sizes, the look's sizes or the options' sizes`,
-  });
-  assert.throws(
-    () =>
-      current.changesSince(collection, previous, {
-        sizes: { sleeve: [[600, 600]] },
-      }),
-    { message: /item "second-shift" has no size for "disc"/ },
+  assert.deepEqual(
+    current.changesSince(collection, previous),
+    result(collection.map(({ id }) => ({ id, unsized: ["sleeve", "disc"] }))),
+  );
+  // the other layouts are still compared
+  assert.deepEqual(
+    current.changesSince(collection, previousVersion(changedRainbow()), {
+      sizes: { sleeve: [[600, 600]] },
+    }),
+    result(
+      collection.map(({ id }) => ({
+        id,
+        layouts: id === "telephone-exchange" ? ["sleeve"] : [],
+        unsized: ["disc"],
+      })),
+    ),
   );
   // a draft needs none
-  assert.deepEqual(current.changesSince([{ id: "draft" }], previous), []);
+  assert.deepEqual(current.changesSince([{ id: "draft" }], previous), result());
   // the item's own sizes, or the options'
   const sized = collection.map((item) => ({ ...item, sizes: sizes }));
-  assert.deepEqual(current.changesSince(sized, previous), []);
+  assert.deepEqual(current.changesSince(sized, previous), result());
   assert.deepEqual(
     current.changesSince(collection, previousVersion(changedRainbow()), {
       sizes: { sleeve: [[600, 600]], disc: [[600, 600]] },
     }),
-    [{ id: "telephone-exchange", layouts: ["sleeve", "disc"] }],
+    result([{ id: "telephone-exchange", layouts: ["sleeve", "disc"] }]),
   );
 });
 
@@ -291,10 +309,16 @@ test("changesSince compares geometry in a look without a palette", () => {
   const items = current.compose(
     collection.map(({ design, ...item }) => item),
   ).collection;
-  assert.deepEqual(current.changesSince(items, createGenerator(sketch)), []);
+  assert.deepEqual(
+    current.changesSince(items, createGenerator(sketch)),
+    result(),
+  );
   // a changed pattern changes no geometry
   const { palette: _, ...changed } = changedRainbow();
-  assert.deepEqual(current.changesSince(items, createGenerator(changed)), []);
+  assert.deepEqual(
+    current.changesSince(items, createGenerator(changed)),
+    result(),
+  );
   // a moved split does
   const moved = { ...sketch, layouts: structuredClone(sketch.layouts) };
   moved.layouts.sleeve.right.parts[0][0] = 0.5;
@@ -302,6 +326,6 @@ test("changesSince compares geometry in a look without a palette", () => {
   assert.ok(right.length > 0 && right.length < items.length);
   assert.deepEqual(
     current.changesSince(items, createGenerator(moved)),
-    right.map(({ id }) => ({ id, layouts: ["sleeve"] })),
+    result(right.map(({ id }) => ({ id, layouts: ["sleeve"] }))),
   );
 });
