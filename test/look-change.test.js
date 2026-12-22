@@ -7,6 +7,10 @@ import {
   solid,
   over,
   cutout,
+  ground,
+  layers,
+  repeat,
+  shape,
 } from "../src/index.js";
 import { composeSeeds } from "../src/generator.js";
 import { listed as result } from "./listed.js";
@@ -269,6 +273,52 @@ test("a design lacking a slot the look has gained passes check, and draw fills i
   delete noWindows.windows;
   assert.equal(gain.check(noWindows), noWindows);
   assert.ok(gain.draw({ id: "x", design: noWindows }, "badge").svg);
+});
+
+test("a pattern stored for a slot the look no longer has isn't read, once the pattern is removed or can't be chosen", () => {
+  const checks = layers(
+    ground("base"),
+    repeat({ across: 4 }, shape("circle", { colour: "a", size: 0.5 })),
+  );
+  const both = { face: fill("band"), back: fill("rest") };
+  const withStrip = (patterns, layouts, slots) => ({
+    palette: { colours },
+    patterns,
+    layouts,
+    slots,
+    sizes: { face: [150, 150], back: [40, 170] },
+  });
+  const old = createGenerator(
+    withStrip({ dots: true, bands: true, checks }, both, { rest: ["checks"] }),
+  );
+  const { collection } = old.compose(ids(4).map((id) => ({ id })));
+  for (const patterns of [
+    { dots: true, bands: true },
+    { dots: true, bands: true, checks: { pattern: checks, choice: false } },
+  ]) {
+    const next = createGenerator(
+      withStrip(patterns, { face: both.face }, { band: ["dots", "bands"] }),
+    );
+    for (const item of collection.filter(
+      (x) => x.design.patterns.band !== "checks",
+    )) {
+      assert.equal(item.design.patterns.rest, "checks");
+      assert.equal(next.check(item.design), item.design);
+      // it draws as it did, its ids included: they are made from the design as it is stored
+      assert.equal(next.draw(item, "face").svg, old.draw(item, "face").svg);
+      assert.deepEqual(next.compose([item]).collection, [item]);
+      assert.equal(next.refit([item]).collection[0], item);
+      assert.deepEqual(next.choose([], item.id, item.design), [
+        { id: item.id, design: item.design },
+      ]);
+    }
+    // a slot items' designs choose is read as before
+    assert.throws(
+      () =>
+        next.check({ ...collection[0].design, patterns: { band: "checks" } }),
+      /"checks" is not (a pattern here|one of this generator's patterns)/,
+    );
+  }
 });
 
 test("compose uses the filled choice of a stored design as context", () => {
