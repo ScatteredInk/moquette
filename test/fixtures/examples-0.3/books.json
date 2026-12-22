@@ -1,0 +1,404 @@
+{
+  "accents": 1,
+  "palette": {
+    "colours": {
+      "blue": "#0a6fbd",
+      "federal": "#3d5588",
+      "red": "#ef4f5c",
+      "teal": "#00838a",
+      "green": "#00a05a",
+      "orange": "#ff6c2f",
+      "purple": "#765ba7",
+      "burgundy": "#914e72",
+      "black": "#222222"
+    },
+    "loud": ["red", "orange", "green"],
+    "ink": "#222222",
+    "fixed": { "paper": "#f5f2ea", "canvas": "#e4d9c4" }
+  },
+  "rules": { "minContrast": 1.3 },
+  "fonts": { "gloock": "fonts/Gloock-Regular.ttf" },
+  "userShapes": {
+    "ant": [
+      ["M", -0.43, 0.02],
+      ["A", 0.18, 0, 1, -0.07, 0.02],
+      ["A", 0.18, 0, 1, -0.43, 0.02],
+      ["Z"],
+      ["M", -0.095, 0.05],
+      ["A", 0.055, 0, 1, 0.015, 0.05],
+      ["A", 0.055, 0, 1, -0.095, 0.05],
+      ["Z"],
+      ["M", -0.01, 0.02],
+      ["A", 0.1, 0, 1, 0.19, 0.02],
+      ["A", 0.1, 0, 1, -0.01, 0.02],
+      ["Z"],
+      ["M", 0.185, -0.05],
+      ["A", 0.095, 0, 1, 0.375, -0.05],
+      ["A", 0.095, 0, 1, 0.185, -0.05],
+      ["Z"],
+      ["M", 0.068, 0.084],
+      ["L", -0.022, 0.204],
+      ["L", -0.058, 0.177],
+      ["L", 0.032, 0.057],
+      ["Z"],
+      ["M", -0.025, 0.207],
+      ["L", -0.145, 0.317],
+      ["L", -0.175, 0.283],
+      ["L", -0.055, 0.173],
+      ["Z"],
+      ["M", 0.112, 0.082],
+      ["L", 0.102, 0.202],
+      ["L", 0.058, 0.198],
+      ["L", 0.068, 0.078],
+      ["Z"],
+      ["M", 0.101, 0.208],
+      ["L", 0.061, 0.318],
+      ["L", 0.019, 0.302],
+      ["L", 0.059, 0.192],
+      ["Z"],
+      ["M", 0.149, 0.058],
+      ["L", 0.229, 0.178],
+      ["L", 0.191, 0.202],
+      ["L", 0.111, 0.082],
+      ["Z"],
+      ["M", 0.227, 0.176],
+      ["L", 0.317, 0.286],
+      ["L", 0.283, 0.314],
+      ["L", 0.193, 0.204],
+      ["Z"],
+      ["M", 0.293, -0.125],
+      ["L", 0.333, -0.275],
+      ["L", 0.367, -0.265],
+      ["L", 0.327, -0.115],
+      ["Z"],
+      ["M", 0.344, -0.287],
+      ["L", 0.454, -0.327],
+      ["L", 0.466, -0.293],
+      ["L", 0.356, -0.253],
+      ["Z"],
+      ["M", 0.242, -0.131],
+      ["L", 0.252, -0.281],
+      ["L", 0.288, -0.279],
+      ["L", 0.278, -0.129],
+      ["Z"],
+      ["M", 0.258, -0.293],
+      ["L", 0.348, -0.373],
+      ["L", 0.372, -0.347],
+      ["L", 0.282, -0.267],
+      ["Z"]
+    ],
+    "tote-body": [["M", -0.28, -0.12], ["L", 0.28, -0.12], ["L", 0.28, 0.5], ["L", -0.28, 0.5], ["Z"]],
+    "tote-handles": [
+      ["M", -0.185, -0.12],
+      ["L", -0.185, -0.24],
+      ["A", 0.15, 0, 1, 0.11499999999999999, -0.24],
+      ["L", 0.11499999999999999, -0.12],
+      ["L", 0.093, -0.12],
+      ["L", 0.093, -0.24],
+      ["A", 0.128, 0, 0, -0.163, -0.24],
+      ["L", -0.163, -0.12],
+      ["Z"],
+      ["M", -0.11499999999999999, -0.12],
+      ["L", -0.11499999999999999, -0.27],
+      ["A", 0.15, 0, 1, 0.185, -0.27],
+      ["L", 0.185, -0.12],
+      ["L", 0.163, -0.12],
+      ["L", 0.163, -0.27],
+      ["A", 0.128, 0, 0, -0.093, -0.27],
+      ["L", -0.093, -0.12],
+      ["Z"]
+    ]
+  },
+  "slots": { "primary": ["moire", "lines", "rays", "squares", "ring-lines", "targets"], "print": ["ants"] },
+  "patterns": {
+    "moire": {
+      "type": "layers",
+      "children": [
+        {
+          "type": "concentric",
+          "at": [0.5, 0.4],
+          "from": "cover",
+          "step": 0.026,
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.00988, "colour": "base" }
+        },
+        {
+          "type": "concentric",
+          "at": [
+            { "value": "pick", "values": [0.1, 0.9] },
+            { "value": "range", "min": 0.75, "max": 1 }
+          ],
+          "from": "cover",
+          "step": 0.03,
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.0114, "colour": "a" }
+        }
+      ]
+    },
+    "lines": {
+      "type": "layers",
+      "children": [
+        {
+          "type": "turn",
+          "angle": { "value": "once", "of": { "value": "range", "min": -30, "max": 30 }, "key": "la" },
+          "child": {
+            "type": "repeat",
+            "lattice": "row",
+            "size": 0.016,
+            "child": {
+              "type": "ground",
+              "colour": { "value": "cycle", "by": "column", "values": [null, "base"] }
+            }
+          }
+        },
+        {
+          "type": "turn",
+          "angle": { "value": "once", "of": { "value": "range", "min": -30, "max": 30 }, "key": "la" },
+          "child": {
+            "type": "turn",
+            "angle": { "value": "pick", "values": [-8, -6, -4, 4, 6, 8] },
+            "child": {
+              "type": "repeat",
+              "lattice": "row",
+              "size": 0.016,
+              "child": {
+                "type": "ground",
+                "colour": { "value": "cycle", "by": "column", "values": [null, "a"] }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rays": {
+      "type": "layers",
+      "children": [
+        {
+          "type": "rays",
+          "at": [{ "value": "range", "min": 0.2, "max": 0.8 }, -0.1],
+          "count": 140,
+          "colour": { "value": "cycle", "by": "column", "values": ["base", null] }
+        },
+        {
+          "type": "rays",
+          "at": [
+            { "value": "pick", "values": [-0.1, 1.1] },
+            { "value": "range", "min": 0.6, "max": 1.1 }
+          ],
+          "count": 120,
+          "colour": { "value": "cycle", "by": "column", "values": ["a", null] }
+        }
+      ]
+    },
+    "squares": {
+      "type": "layers",
+      "children": [
+        {
+          "type": "concentric",
+          "at": [0.5, 0.4],
+          "from": "cover",
+          "step": 0.03,
+          "child": { "type": "shape", "kind": "square", "strokeWidth": 0.012, "colour": "base" }
+        },
+        {
+          "type": "concentric",
+          "at": [
+            { "value": "once", "of": { "value": "range", "min": 0.3, "max": 0.7 } },
+            { "value": "once", "of": { "value": "range", "min": 0.5, "max": 0.8 } }
+          ],
+          "from": "cover",
+          "step": 0.034,
+          "child": {
+            "type": "shape",
+            "kind": "square",
+            "strokeWidth": 0.013,
+            "rotate": {
+              "value": "once",
+              "of": { "value": "pick", "values": [8, 12, 45] }
+            },
+            "colour": "a"
+          }
+        }
+      ]
+    },
+    "ring-lines": {
+      "type": "layers",
+      "children": [
+        {
+          "type": "turn",
+          "angle": { "value": "pick", "values": [0, 90, 45] },
+          "child": {
+            "type": "repeat",
+            "lattice": "row",
+            "size": 0.016,
+            "child": {
+              "type": "ground",
+              "colour": { "value": "cycle", "by": "column", "values": [null, "a"] }
+            }
+          }
+        },
+        {
+          "type": "concentric",
+          "at": [{ "value": "range", "min": 0.25, "max": 0.75 }, { "value": "range", "min": 0.3, "max": 0.7 }],
+          "from": "cover",
+          "step": 0.03,
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.0114, "colour": "base" }
+        }
+      ]
+    },
+    "targets": {
+      "type": "layers",
+      "children": [
+        { "type": "ref", "name": "target-cell", "depth": 4 },
+        {
+          "type": "concentric",
+          "at": [0.5, 0.4],
+          "from": "cover",
+          "step": 0.028,
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.01064, "colour": "a" }
+        }
+      ]
+    },
+    "target-cell": {
+      "choice": false,
+      "pattern": {
+        "type": "repeat",
+        "lattice": "square",
+        "across": 2,
+        "child": {
+          "type": "layers",
+          "children": [
+            { "type": "ground", "colour": "paper" },
+            {
+              "type": "concentric",
+              "from": 0.48,
+              "step": 0.1,
+              "count": 5,
+              "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.04, "colour": "base" }
+            },
+            {
+              "type": "ref",
+              "name": "target-cell",
+              "depth": 4,
+              "when": { "value": "chance", "probability": 0.45 }
+            }
+          ]
+        }
+      }
+    },
+    "ants": {
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "canvas" },
+        {
+          "type": "repeat",
+          "lattice": "brick",
+          "across": 5,
+          "aspect": 0.6,
+          "child": {
+            "type": "shape",
+            "kind": "ant",
+            "size": 0.8,
+            "mirror": { "value": "cycle", "by": "row", "values": [null, "x"] },
+            "colour": { "value": "cycle", "by": "column", "values": ["base", "a"] }
+          }
+        }
+      ]
+    }
+  },
+  "layouts": {
+    "cover": {
+      "type": "over",
+      "children": [
+        { "type": "solid", "colour": "paper" },
+        { "type": "fill", "slot": "primary" },
+        { "type": "cutout", "shape": "circle", "at": [0.5, 0.4], "size": 0.72, "colour": "paper" },
+        {
+          "type": "box",
+          "at": [0.19, 0.2833333333333333],
+          "size": [0.62, 0.2],
+          "child": {
+            "type": "text",
+            "field": "title",
+            "font": "gloock",
+            "size": 0.225,
+            "lines": 2,
+            "align": "centre",
+            "valign": "middle",
+            "leading": 1.08,
+            "colour": "base"
+          }
+        },
+        {
+          "type": "box",
+          "at": [0.24, 0.5233333333333333],
+          "size": [0.52, 0.04666666666666667],
+          "child": {
+            "type": "text",
+            "field": "author",
+            "font": "gloock",
+            "size": 0.62,
+            "lines": 1,
+            "align": "centre",
+            "valign": "top",
+            "colour": "a"
+          }
+        }
+      ]
+    },
+    "spine": {
+      "type": "over",
+      "children": [
+        { "type": "solid", "colour": "paper" },
+        {
+          "type": "split",
+          "axis": "y",
+          "parts": [
+            [
+              "*",
+              {
+                "type": "text",
+                "field": "title",
+                "font": "gloock",
+                "size": 0.36,
+                "lines": 1,
+                "rotate": 90,
+                "valign": "middle",
+                "pad": 0.18,
+                "colour": "base"
+              }
+            ],
+            [
+              0.26,
+              {
+                "type": "text",
+                "field": "author",
+                "font": "gloock",
+                "size": 0.3,
+                "lines": 1,
+                "rotate": 90,
+                "valign": "middle",
+                "align": "right",
+                "pad": 0.18,
+                "colour": "a"
+              }
+            ],
+            [0.13, { "type": "cutout", "shape": "ant", "size": 0.62, "colour": "base" }]
+          ]
+        }
+      ]
+    },
+    "tote": {
+      "type": "over",
+      "children": [
+        { "type": "cutout", "shape": "tote-handles", "at": [0.5, 0.5], "size": 0.98, "colour": "base" },
+        {
+          "type": "cutout",
+          "shape": "tote-body",
+          "at": [0.5, 0.5],
+          "size": 0.98,
+          "child": { "type": "fill", "slot": "print" }
+        }
+      ]
+    }
+  },
+  "sizes": { "cover": [400, 600], "spine": [70, 600], "tote": [400, 400] }
+}

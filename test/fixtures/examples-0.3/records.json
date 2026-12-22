@@ -1,0 +1,332 @@
+{
+  "palette": {
+    "colours": {
+      "burnt": "#c8501e",
+      "mustard": "#e3a21a",
+      "chocolate": "#4a2c1d",
+      "cream": "#f2e6cf",
+      "avocado": "#7b8a2a",
+      "teal": "#1f6f6b",
+      "plum": "#6b2d4a",
+      "tan": "#c99a6b",
+      "denim": "#2f5d8a",
+      "sky": "#9cc3cf",
+      "pink": "#e59a8c",
+      "brick": "#a8322a",
+      "forest": "#2e4a2c"
+    },
+    "loud": ["burnt", "mustard", "teal", "denim", "brick"],
+    "ink": "#2a1a12",
+    "fixed": { "vinyl": "#161412", "groove": "#2c2926", "paper": "#f4ecd8" }
+  },
+  "fonts": { "anton": "fonts/Anton-Regular.ttf" },
+  "slots": {
+    "primary": ["rainbow", "fan", "arches", "wave", "petals", "field"],
+    "secondary": ["grille"],
+    "grooves": ["grooves"]
+  },
+  "patterns": {
+    "rainbow": {
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
+        {
+          "type": "concentric",
+          "at": [
+            { "value": "pick", "values": [0, 0.5, 1] },
+            1
+          ],
+          "from": "cover",
+          "step": { "value": "once", "of": { "value": "range", "min": 0.1, "max": 0.18 } },
+          "child": {
+            "type": "shape",
+            "kind": "circle",
+            "colour": { "value": "cycle", "by": "column", "values": ["a", "b", "c", "base"] }
+          }
+        }
+      ]
+    },
+    "fan": {
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
+        {
+          "type": "rays",
+          "at": [
+            { "value": "pick", "values": [0, 1] },
+            1
+          ],
+          "count": { "value": "pick", "values": [28, 36, 44] },
+          "from": { "value": "range", "min": 0, "max": 10 },
+          "colour": { "value": "cycle", "by": "column", "values": ["a", "b", "c"] }
+        }
+      ]
+    },
+    "arches": {
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
+        {
+          "type": "repeat",
+          "lattice": { "value": "pick", "values": ["rect", "brick"] },
+          "across": { "value": "pick", "values": [2, 3] },
+          "aspect": 1.1,
+          "child": {
+            "type": "shape",
+            "kind": "arch",
+            "colour": { "value": "cycle", "by": "row", "values": ["a", "b", "c"] }
+          }
+        }
+      ]
+    },
+    "wave": {
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "a" },
+        {
+          "type": "repeat",
+          "lattice": "rect",
+          "across": { "value": "pick", "values": [2, 3] },
+          "aspect": 0.5,
+          "child": {
+            "type": "shape",
+            "kind": "semi",
+            "stretch": true,
+            "rotate": { "value": "cycle", "by": "checker", "values": [0, 180] },
+            "colour": { "value": "cycle", "by": "row", "values": ["b", "c"] }
+          }
+        }
+      ]
+    },
+    "petals": {
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "base" },
+        {
+          "type": "repeat",
+          "lattice": "square",
+          "across": { "value": "pick", "values": [2, 3] },
+          "child": {
+            "type": "shape",
+            "kind": "quarter",
+            "rotate": { "value": "cycle", "by": "checker", "values": [0, 90, 180, 270] },
+            "colour": { "value": "cycle", "by": "column", "values": ["a", "b", "c"] }
+          }
+        }
+      ]
+    },
+    "field": {
+      "type": "subdivide",
+      "depth": 2,
+      "min": 1,
+      "ratio": { "value": "once", "of": { "value": "range", "min": 0.3, "max": 0.7 } },
+      "stop": { "value": "chance", "probability": 0.25 },
+      "child": {
+        "type": "ground",
+        "colour": { "value": "cycle", "by": "column", "values": ["a", "b", "c", "base"] }
+      }
+    },
+    "grille": {
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "b" },
+        {
+          "type": "repeat",
+          "lattice": "row",
+          "size": {
+            "value": "once",
+            "of": { "value": "pick", "values": [0.1, 0.14] }
+          },
+          "child": {
+            "type": "ground",
+            "colour": { "value": "cycle", "by": "column", "values": [null, "a"] }
+          }
+        }
+      ]
+    },
+    "grooves": {
+      "type": "layers",
+      "children": [
+        { "type": "ground", "colour": "vinyl" },
+        {
+          "type": "concentric",
+          "from": "cover",
+          "step": 0.018,
+          "child": { "type": "shape", "kind": "circle", "strokeWidth": 0.004, "colour": "groove" }
+        }
+      ]
+    }
+  },
+  "layouts": {
+    "sleeve": {
+      "right": {
+        "type": "split",
+        "axis": "x",
+        "parts": [
+          [0.6, { "type": "fill", "slot": "primary" }],
+          [
+            "*",
+            {
+              "type": "split",
+              "axis": "y",
+              "parts": [
+                [0.4, { "type": "fill", "slot": "secondary" }],
+                [
+                  "*",
+                  {
+                    "type": "over",
+                    "children": [
+                      { "type": "solid", "colour": "paper" },
+                      {
+                        "type": "box",
+                        "at": [0.1, 0.08],
+                        "size": [0.8, 0.84],
+                        "child": {
+                          "type": "split",
+                          "axis": "y",
+                          "parts": [
+                            [
+                              "*",
+                              {
+                                "type": "text",
+                                "field": "title",
+                                "font": "anton",
+                                "size": 0.2,
+                                "lines": 4,
+                                "valign": "bottom",
+                                "case": "upper"
+                              }
+                            ],
+                            [
+                              0.3,
+                              {
+                                "type": "text",
+                                "field": "artist",
+                                "font": "anton",
+                                "size": 0.3,
+                                "lines": 2,
+                                "leading": 1.05,
+                                "valign": "bottom",
+                                "case": "upper"
+                              }
+                            ]
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              ],
+              "rule": 6
+            }
+          ]
+        ],
+        "rule": 6
+      },
+      "left": {
+        "type": "split",
+        "axis": "x",
+        "parts": [
+          [
+            0.4,
+            {
+              "type": "split",
+              "axis": "y",
+              "parts": [
+                [0.4, { "type": "fill", "slot": "secondary" }],
+                [
+                  "*",
+                  {
+                    "type": "over",
+                    "children": [
+                      { "type": "solid", "colour": "paper" },
+                      {
+                        "type": "box",
+                        "at": [0.1, 0.08],
+                        "size": [0.8, 0.84],
+                        "child": {
+                          "type": "split",
+                          "axis": "y",
+                          "parts": [
+                            [
+                              "*",
+                              {
+                                "type": "text",
+                                "field": "title",
+                                "font": "anton",
+                                "size": 0.2,
+                                "lines": 4,
+                                "valign": "bottom",
+                                "case": "upper"
+                              }
+                            ],
+                            [
+                              0.3,
+                              {
+                                "type": "text",
+                                "field": "artist",
+                                "font": "anton",
+                                "size": 0.3,
+                                "lines": 2,
+                                "leading": 1.05,
+                                "valign": "bottom",
+                                "case": "upper"
+                              }
+                            ]
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              ],
+              "rule": 6
+            }
+          ],
+          ["*", { "type": "fill", "slot": "primary" }]
+        ],
+        "rule": 6
+      }
+    },
+    "disc": {
+      "type": "over",
+      "children": [
+        { "type": "cutout", "shape": "circle", "size": 1, "colour": "vinyl" },
+        { "type": "cutout", "shape": "circle", "size": 0.97, "child": { "type": "fill", "slot": "grooves" } },
+        { "type": "cutout", "shape": "circle", "size": 0.38, "child": { "type": "fill", "slot": "primary" } },
+        { "type": "cutout", "shape": "circle", "size": 0.27, "colour": "paper" },
+        {
+          "type": "box",
+          "at": [0.4, 0.405],
+          "size": [0.2, 0.08],
+          "child": {
+            "type": "text",
+            "field": "title",
+            "font": "anton",
+            "size": 0.4,
+            "lines": 2,
+            "align": "centre",
+            "valign": "bottom",
+            "case": "upper"
+          }
+        },
+        {
+          "type": "box",
+          "at": [0.41, 0.525],
+          "size": [0.18, 0.045],
+          "child": {
+            "type": "text",
+            "field": "artist",
+            "font": "anton",
+            "size": 0.45,
+            "lines": 2,
+            "align": "centre",
+            "case": "upper"
+          }
+        },
+        { "type": "cutout", "shape": "circle", "size": 0.022, "colour": "vinyl" }
+      ]
+    }
+  },
+  "sizes": { "sleeve": [600, 600], "disc": [600, 600] }
+}
