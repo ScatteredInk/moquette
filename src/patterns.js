@@ -502,7 +502,23 @@ export function countNode(budget) {
 export function countParts(cmds, budget) {
   for (let i = 0; i < (cmds.parts ?? 0); i++) countNode(budget);
 }
-const freshId = (ctx) => `${ctx.ids.prefix}-k${(ctx.ids.n++).toString(36)}`;
+// The ids inside one painted pattern: `<paint id>-<name>`, where a name is a reused cell's number, that number and `c` for
+// its clip, or `k` and a number for any other clip, all in base 36. The same name can come from two of these (cell 20's
+// clip and clip 12 are both `kc`), so every id is made here: a name already in the drawing gets a `_`, which no name holds,
+// so it never takes a later one's place. The numbers don't depend on it, so a drawing whose names all differ holds them as
+// they are
+const makeId = (ids, name) => {
+  let id = `${ids.prefix}-${name}`;
+  while (ids.made.has(id)) id += "_";
+  ids.made.add(id);
+  ids.order.push(id);
+  return id;
+};
+/** forget the ids made since there were `count`: the drawing that holds them is left out */
+const dropIds = (ids, count) => {
+  while (ids.order.length > count) ids.made.delete(ids.order.pop());
+};
+const freshId = ({ ids }) => makeId(ids, `k${(ids.n++).toString(36)}`);
 /** a drawing clipped to SVG path data; nothing when there is nothing to clip */
 const clipTo = (d, body, ctx) => {
   if (!body) return "";
@@ -705,10 +721,13 @@ function draw(node, cell, ctx) {
       for (const { cell: c, idx } of latticeCells(node, lattice, cell, ctx)) {
         if (!near(c, ctx.view, reach)) continue; // a cell too far outside the region to show; nested lattices and recursion stop there
         const kc = child(inner, "g", idx);
-        // the nodes of a drawing that is left out, or written as a <use>, are not counted against MAX_NODES
+        // the nodes of a drawing that is left out, or written as a <use>, are not counted against MAX_NODES, and its ids
+        // are free
         const before = ctx.budget.n,
+          made = ctx.ids.order.length,
           uncount = () => {
             ctx.budget.n = before;
+            dropIds(ctx.ids, made);
           };
         // clip: true keeps each cell's drawing inside its own box (used when a strip tiles a pattern that doesn't repeat)
         // the clip box is a quarter pixel larger all round, so neighbouring cells overlap and leave no antialiased seam
@@ -748,9 +767,10 @@ function draw(node, cell, ctx) {
           s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`;
           continue;
         }
-        const id = `${reuse.prefix}-${(reuse.n++).toString(36)}`;
+        const name = (reuse.n++).toString(36),
+          id = makeId(ctx.ids, name);
         reuse.seen.set(body, { id, e, f });
-        s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(body, local, `${id}c`)}</g>`;
+        s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(body, local, clip && makeId(ctx.ids, `${name}c`))}</g>`;
       }
       return s;
     }
@@ -1123,8 +1143,8 @@ export function paint(pattern, cell, opts) {
     idx: {},
     depth: 0,
     budget: opts.budget || { n: 0 },
-    reuse: opts.reuse === false ? null : { prefix: id, n: 0, seen: new Map() },
-    ids: { prefix: id, n: 0 },
+    reuse: opts.reuse === false ? null : { n: 0, seen: new Map() },
+    ids: { prefix: id, n: 0, made: new Set(), order: [] },
     // the layout node drawn in a region, given by a generator's draw; and the nesting a slot's pattern starts at
     layout: opts.layout,
   };
