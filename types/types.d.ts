@@ -1464,8 +1464,8 @@ export type TextLine = {
  * its own (its path ends in `"child"`), clipped by the cutout's outline. When the item gives the image the cutout's
  * `content` names, the child isn't drawn: its box is the cutout's 1.2 × `size` box, whatever the child is, with no regions
  * inside it; with a part (`show`), draw writes the image larger and the outline clips it, and the box is still the
- * 1.2 × `size` box. Otherwise a `fill` child has the 1.2 × `size` box its pattern is painted in, and any other child the
- * outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
+ * 1.2 × `size` box. A lookup that chooses no child for the item's params then gives no child region. Otherwise a
+ * `fill` child has the 1.2 × `size` box its pattern is painted in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
  * `[…, "child", "values", "12"]`; the lookup has no region of its own.
  * Numbers are rounded to 2 decimal places.
@@ -1584,7 +1584,8 @@ export type Problem = {
 };
 /**
  * One field a layout reads. A text field is required unless every text node reading it is optional; an image, when a
- * cutout naming it has no child; a param, unless every read (param() or lookup()) has `otherwise`.
+ * cutout naming it has no child; a param, unless every read (param() or lookup()) has `otherwise`. What a cutout's child
+ * reads is listed as any other read; an item that gives the cutout's image doesn't need it for that child.
  */
 export type FieldRead = {
     required: boolean;
@@ -1697,7 +1698,7 @@ export type Generator = {
      */
     textColour: (design: Design, options: TextColourOptions) => string;
     /**
-     * the item's missing fields and unmatched params, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against what its params reach in every alternative of each layout and every pattern its slots allow, and a design of layout choices only, in a look with a palette, against what its params reach in the alternative it names; throws if the item's design doesn't fit
+     * the item's missing fields and unmatched params, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against what its params reach in every alternative of each layout and every pattern its slots allow, and a design of layout choices only, in a look with a palette, against what its params reach in the alternative it names; a cutout's child is reached only when the item doesn't give the cutout's image; throws if the item's design doesn't fit
      */
     problems: (item: Item) => Problem[];
     /**

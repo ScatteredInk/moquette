@@ -21,7 +21,7 @@ The examples on this page use the [records example](/examples/records)'s look an
 
 The item holds facts about the item. A value that belongs to one drawing, such as a smaller size for a list or a title shortened to fit, is given in `options`. It applies to that drawing only and isn't stored; the item is unchanged after the call.
 
-`text`, `content` and `params` in `options` are laid over the item's, field by field: a field given in `options` replaces the item's, a field given as `null` is left out of that drawing, and the item's other fields are kept. A param left out takes its `otherwise`; a required field left out is missing.
+`text`, `content` and `params` in `options` are laid over the item's, field by field: a field given in `options` replaces the item's, a field given as `null` is left out of that drawing, and the item's other fields are kept. A param left out takes its `otherwise`; a required field left out is missing. A cutout whose image is left out shows its child, and needs what the child reads.
 
 <div v-html="data.values"></div>
 
@@ -145,7 +145,7 @@ Each layout states what it reads from an item, and which fields are required ([W
 
 `gen.problems(item)` lists an item's problems against the whole look, without drawing:
 
-- `missing`: the required fields each layout needs that the item doesn't give, layout by layout. An item with a design needs what its design reaches; a draft, what its params reach in each layout's alternatives and in every pattern its slots allow ([What a layout reads](/guide/layouts#what-a-layout-reads)).
+- `missing`: the required fields each layout needs that the item doesn't give, layout by layout. An item with a design needs what its design reaches; a draft, what its params and images reach in each layout's alternatives and in every pattern its slots allow ([What a layout reads](/guide/layouts#what-a-layout-reads)).
 - `unmatched`: each param whose value matches no key of a lookup without `otherwise` that a layout reaches, once per field and layout, as `{ item, layout, alternative, kind: 'params', field, value, problem: 'unmatched' }`. `alternative` is given for a design in a layout with alternatives; a draft is checked in every alternative at once.
 - `unread`: each field of the item's `text`, `content` or `params` that no layout reads, as `{ item, kind, field, problem: 'unread' }`. Such a field isn't an error: a later layout may read it. It is listed so a misspelt field is found. `data` is never read.
 
@@ -218,7 +218,7 @@ Each region has:
 
 A cutout's child is a region of its own, its path ending in `'child'`, clipped by the outline. Its box is:
 
-- when the item gives the image the cutout's `content` names: the cutout's box 1.2 × `size` about its centre, whatever the child is, with no regions inside it. The child isn't drawn; the image covers that box. With a part (`show`), `draw` writes the image larger than the box and the outline clips it; the region's box is still the 1.2 × `size` box.
+- when the item gives the image the cutout's `content` names: the cutout's box 1.2 × `size` about its centre, whatever the child is, with no regions inside it. The child isn't drawn; the image covers that box. With a part (`show`), `draw` writes the image larger than the box and the outline clips it; the region's box is still the 1.2 × `size` box. A lookup in the child's place that chooses nothing for the item's params gives no child region.
 - when the image isn't given, or the cutout has no `content`: for a `fill` child, the 1.2 × `size` box its pattern is painted in; for any other child, the outline's bounding box, and the regions inside it follow.
 
 The 1.2 × `size` box is grown to cover a shape that reaches past it ([Layouts](/guide/layouts)). Nothing inside a pattern has a region.

@@ -80,7 +80,7 @@ export function edge(opts) {
  * a region outlined by a shape: `{ shape | windowSlot, content, at, size, stroke, strokeWidth, duotone }`, showing the image
  * the item's `content[content]` names, else its child, else `colour`; the child, any layout node or a lookup of them, is
  * clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size about the centre;
- * an image is required when the cutout has no child;
+ * an image is required when the cutout has no child; what the child reads is required only when it is drawn;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
  * `duotone: [dark, light]` (two colour slots) recolours the image from the dark colour to the light one;
  * one end may be a list of slots, of which the first standing off the other end is used
@@ -587,12 +587,21 @@ export function renderLayout(layout, w, h, env) {
           (Math.max(0.6, bx1 + 0.1) - Math.min(-0.6, bx0 - 0.1)) * d,
           (Math.max(0.6, by1 + 0.1) - Math.min(-0.6, by0 - 0.1)) * d,
         ];
+        // the image the cutout names with `content`, shown in place of the child
+        const content =
+          node.content !== undefined ? own(env.content, node.content) : null;
         // the child, or the node a lookup chooses for it. A fill fills the box above; any other node is framed by the
-        // outline's bounding box
-        const [kid, kidKeys] =
-          node.child === undefined
-            ? [undefined, null]
-            : chosen(node.child, [...keys, "child"]);
+        // outline's bounding box. Behind an image the child isn't drawn, so a lookup that chooses none isn't refused
+        const childOf = () => {
+          if (node.child === undefined) return [undefined, null];
+          try {
+            return chosen(node.child, [...keys, "child"]);
+          } catch (e) {
+            if (content) return [undefined, null];
+            throw e;
+          }
+        };
+        const [kid, kidKeys] = childOf();
         const kidFill = kid?.type === "fill";
         const frame = () => {
           const [x0, y0, x1, y1] = outlineBox(cmds);
@@ -616,12 +625,10 @@ export function renderLayout(layout, w, h, env) {
             !own(env.content, node.content)
           )
             region.missing = true;
-          // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
-          const shown =
-            node.content !== undefined && !!own(env.content, node.content);
           // an empty built shape draws nothing, so it gives no regions inside it, as a node whose when is false
           if (!cmds.length) return "";
-          if (kidFill || (kid && shown)) addRegion(kid, kidKeys, box);
+          // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
+          if (kidFill || (kid && content)) addRegion(kid, kidKeys, box);
           else if (kid) {
             const [fx, fy, fw, fh] = frame();
             go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys);
@@ -630,11 +637,9 @@ export function renderLayout(layout, w, h, env) {
         }
         // a built shape whose area is empty draws nothing: no child, image, placeholder or stroke
         if (!cmds.length) return "";
-        // the image the cutout names with `content`, else its child's pattern, else a coloured shape; with placeholders, an
+        // the cutout's image, else its child's pattern, else a coloured shape; with placeholders, an
         // image that is required (the cutout has no child) and missing is drawn as the cutout's outline
-        const slot = kidFill ? kid.slot : undefined,
-          content =
-            node.content !== undefined ? own(env.content, node.content) : null;
+        const slot = kidFill ? kid.slot : undefined;
         let s;
         if (content) {
           const cid = id();
