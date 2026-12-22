@@ -96,6 +96,7 @@ over(solid('base'), byVariant({ art: artCover, research: fill('field') }, toolsC
 solid(byVariant({ art: 'c' }, 'b'))
 border({ slot: 'trim', thickness: 8, when: byVariant({ research: false }, true) })
 fill({ pattern: byVariant({ art: 'stripes' }, 'waves') })
+cutout({ shape: byVariant({ art: 'square' }, 'circle'), size: byVariant({ art: [1, .5] }, .8) })
 ```
 
 - It can be used wherever [`lookup`](/guide/layouts#choosing-by-an-item-s-params) can, in layouts, patterns and [built shapes](/reference/shapes#built-shapes), with the entries a lookup can have: a value, a value node or another table, or in place of a child, a node.

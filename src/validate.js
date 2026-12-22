@@ -94,6 +94,8 @@ export const LAYOUT_OPTIONS = {
     "windowSlot",
     "at",
     "size",
+    "rotate",
+    "mirror",
     "stroke",
     "strokeWidth",
     "colour",
@@ -143,10 +145,13 @@ export const CHOICES = {
   "text.rotate": [0, 90, 270],
   "shape.mirror": ["x", "y"],
   "line.mirror": ["x", "y"],
+  "cutout.mirror": ["x", "y"],
   "line.cap": ["butt", "round", "square"],
   "repeat.lattice": LATTICES,
   "repeat.group": Object.keys(WALLPAPER),
 };
+// choices that false or null turns off, checked in value nodes too
+const CHOICE_OR_NONE = ["cutout.mirror"];
 
 // options read as they are, never resolved: a value node there is refused
 export const PLAIN = {
@@ -158,7 +163,7 @@ export const PLAIN = {
   subdivide: ["depth", "min", "rule", "ruleColour"],
   ref: ["depth"],
   fill: ["strip"],
-  cutout: ["shape", "windowSlot", "at"],
+  cutout: ["windowSlot"],
   panels: ["count"],
   box: ["at", "size"],
 };
@@ -175,7 +180,7 @@ const NUMBERS = {
   ref: ["depth"],
   split: ["rule"],
   edge: ["thickness"],
-  cutout: ["size", "strokeWidth"],
+  cutout: ["size", "rotate", "strokeWidth"],
   panels: ["jitter", "rule"],
   border: ["thickness"],
 };
@@ -184,6 +189,8 @@ const NUMBER_OR = {
   "split.rule": [true, false],
   "panels.rule": [true, false],
 };
+// options that take a number or a pair, [w, h]
+const NUMBER_OR_PAIR = ["cutout.size"];
 // options at least 0
 const NOT_NEGATIVE = [
   "panels.jitter",
@@ -198,7 +205,8 @@ const NOT_NEGATIVE = [
 ];
 // the most panels a panels node may draw
 export const MAX_PANELS = 100;
-// options that are points, [x, y] as fractions of the cell or region
+// options that are points, [x, y] as fractions of the cell or region, or, where a value node is allowed, one value that
+// gives a point
 const POINTS = {
   shape: ["at"],
   line: ["at"],
@@ -559,11 +567,32 @@ function duotoneRuns(v, path) {
 
 function checkChoice(kind, k, x, path) {
   const choices = CHOICES[`${kind}.${k}`];
+  if (CHOICE_OR_NONE.includes(`${kind}.${k}`)) {
+    for (const leaf of leaves(x))
+      if (leaf !== false && leaf !== null && !choices.includes(leaf))
+        fail(
+          `${path}.${k}`,
+          `${JSON.stringify(leaf)} is not a choice for ${kind}'s ${k}; use one of ${choices.join(", ")}, or false or null for none`,
+        );
+    return;
+  }
   if (choices && !isObject(x) && !choices.includes(x))
     fail(
       `${path}.${k}`,
       `"${x}" is not a choice for ${kind}'s ${k}; use one of ${choices.join(", ")}`,
     );
+}
+
+/** the two numbers of a pair, each a constant or a value whose constants are numbers, at least 0 with `notNegative` */
+function checkPairNumbers(pair, path, notNegative = false) {
+  pair.forEach((n, i) => {
+    for (const leaf of leaves(n))
+      if (!isNumber(leaf))
+        fail(`${path}[${i}]`, `must be a number, not ${JSON.stringify(leaf)}`);
+    if (notNegative)
+      for (const leaf of givenLeaves(n))
+        if (leaf < 0) fail(`${path}[${i}]`, `must be 0 or more, not ${leaf}`);
+  });
 }
 
 /** an option's value: a fixed choice, a plain value where a value node can't be used, a number where one is needed */
@@ -575,27 +604,30 @@ function checkOption(kind, k, x, path) {
       `${kind}'s ${k} can't be a value node; give it as a plain value`,
     );
   if (POINTS[kind]?.includes(k)) {
-    if (!Array.isArray(x) || x.length !== 2)
-      fail(`${path}.${k}`, `must be a point: [x, y]`);
-    x.forEach((n, i) => {
-      for (const leaf of leaves(n))
-        if (!isNumber(leaf))
-          fail(
-            `${path}.${k}[${i}]`,
-            `must be a number, not ${JSON.stringify(leaf)}`,
-          );
-    });
+    for (const point of leaves(x)) {
+      if (!Array.isArray(point) || point.length !== 2)
+        fail(`${path}.${k}`, `must be a point: [x, y]`);
+      checkPairNumbers(point, `${path}.${k}`);
+    }
   } else if (NUMBERS[kind]?.includes(k)) {
-    const or = NUMBER_OR[key] || [];
+    const or = NUMBER_OR[key] || [],
+      pairs = NUMBER_OR_PAIR.includes(key);
     if (!(or.includes(x) && !isValue(x))) {
       for (const leaf of leaves(x)) {
-        if (
+        if (pairs && Array.isArray(leaf)) {
+          if (leaf.length !== 2)
+            fail(
+              `${path}.${k}`,
+              `${kind}'s ${k} must be a number or [w, h], not ${JSON.stringify(leaf)}`,
+            );
+          checkPairNumbers(leaf, `${path}.${k}`, NOT_NEGATIVE.includes(key));
+        } else if (
           !isNumber(leaf) &&
           !(or.includes(leaf) && typeof leaf === "boolean")
         )
           fail(
             `${path}.${k}`,
-            `${kind}'s ${k} must be a number${or.length ? ` or ${or.map((o) => JSON.stringify(o)).join(" or ")}` : ""}, not ${JSON.stringify(leaf)}`,
+            `${kind}'s ${k} must be a number${pairs ? " or [w, h]" : ""}${or.length ? ` or ${or.map((o) => JSON.stringify(o)).join(" or ")}` : ""}, not ${JSON.stringify(leaf)}`,
           );
       }
       if (NOT_NEGATIVE.includes(key))
@@ -612,16 +644,16 @@ function checkOption(kind, k, x, path) {
 }
 
 /**
- * the name of a pattern, as a ref's `name` or a layout node's `pattern` (`what`) gives it: a pattern's name, or a value
- * whose results are written in the look and are names
+ * an option that names something the look holds (`what` names a `kind`: "ref's name", "pattern"): a name, or a value whose
+ * results are written in the look and are names; refNames holds the values that can give one
  */
-function checkPatternName(v, path, what) {
+function checkName(v, path, what, kind) {
   checkValue(v, path);
   refNames(v, {
     bad: (x) =>
       fail(
         path,
-        `${what} must be a pattern's name, or a value whose names are written in the look (lookup, byVariant, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
+        `${what} must be a ${kind}'s name, or a value whose names are written in the look (lookup, byVariant, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
       ),
   });
 }
@@ -687,7 +719,7 @@ export function checkPattern(node, path) {
         checkRegionChild(c, `${path}.children[${i}]`);
       });
     } else if (node.type === "ref" && k === "name")
-      checkPatternName(x, `${path}.name`, "ref's name");
+      checkName(x, `${path}.name`, "ref's name", "pattern");
     else if (
       (node.type === "subdivide" || node.type === "ref") &&
       k === "depth"
@@ -830,7 +862,7 @@ function checkPanel(x, path) {
         path,
         `a pattern in slots has no option "${k}"; its options are pattern, key`,
       );
-  checkPatternName(x.pattern, `${path}.pattern`, "a panel's pattern");
+  checkName(x.pattern, `${path}.pattern`, "a panel's pattern", "pattern");
   checkKey(x, path);
 }
 
@@ -948,7 +980,7 @@ export function checkLayout(node, path, inPattern = false) {
         checkPanel(s, `${path}.slots[${i}]`);
       });
     } else if (k === "pattern") {
-      checkPatternName(x, `${path}.pattern`, `${node.type}'s pattern`);
+      checkName(x, `${path}.pattern`, `${node.type}'s pattern`, "pattern");
     } else if (node.type === "panels" && k === "count") {
       const ok =
         isObject(x) &&
@@ -976,7 +1008,9 @@ export function checkLayout(node, path, inPattern = false) {
     } else if (node.type === "text" && k === "optional") {
       if (typeof x !== "boolean")
         fail(`${path}.optional`, "must be true or false");
-    } else if (k === "corner" && isObject(x) && typeof x.type === "string")
+    } else if (node.type === "cutout" && k === "shape" && isValue(x))
+      checkName(x, `${path}.shape`, "cutout's shape", "shape");
+    else if (k === "corner" && isObject(x) && typeof x.type === "string")
       checkPattern(x, `${path}.corner`);
     else if (node.type === "cutout" && k === "duotone") {
       checkValue(x, `${path}.duotone`);
@@ -1037,13 +1071,20 @@ const COLOUR_OPTIONS = {
 };
 /**
  * The names a pattern or layout uses, each with its config path: colour slots, shape kinds, patterns it draws with `ref`,
- * patterns its layout nodes place directly, and fonts. Constants inside value nodes count; a param's value can't be known until it
- * is drawn.
+ * patterns its layout nodes place directly, and fonts; and `pairs`, the shapes each cutout sized [w, h] can name, null for
+ * a window. Constants inside value nodes count; a param's value can't be known until it is drawn.
  */
 export function namesIn(
   node,
   path,
-  out = { colours: [], shapes: [], refs: [], placed: [], fonts: [] },
+  out = {
+    colours: [],
+    shapes: [],
+    refs: [],
+    placed: [],
+    fonts: [],
+    pairs: [],
+  },
 ) {
   if (!isObject(node)) return out;
   path = nodePath(node, path);
@@ -1063,12 +1104,17 @@ export function namesIn(
   if (node.type === "shape")
     for (const kind of leaves(node.kind))
       out.shapes.push([kind, `${path}.kind`]);
-  if (node.type === "cutout" && node.shape !== undefined)
-    out.shapes.push([node.shape, `${path}.shape`]);
-  if (node.type === "cutout")
+  if (node.type === "cutout") {
+    const shapes = node.shape ? leaves(node.shape) : null;
+    if (node.shape !== undefined)
+      for (const kind of shapes ?? [node.shape])
+        out.shapes.push([kind, `${path}.shape`]);
+    if (leaves(node.size).some(Array.isArray))
+      out.pairs.push([shapes, `${path}.size`]);
     for (const [run, at] of duotoneRuns(node.duotone, `${path}.duotone`))
       for (const [slot, where] of toneSlots(run))
         out.colours.push([slot, `${at}${where}`]);
+  }
   if (node.type === "ref")
     for (const r of refNames(node.name)) out.refs.push([r, `${path}.name`]);
   for (const [v, at] of placedIn(node))

@@ -78,7 +78,10 @@ const GUIDE = {
   solid: ["Nodes", "../guide/layouts.html#nodes"],
   over: ["Nodes", "../guide/layouts.html#nodes"],
   edge: ["Nodes", "../guide/layouts.html#nodes"],
-  cutout: ["Cutout content", "../guide/layouts.html#cutout-content"],
+  cutout: [
+    ["Placing a cutout", "../guide/layouts.html#placing-a-cutout"],
+    ["Cutout content", "../guide/layouts.html#cutout-content"],
+  ],
   panels: ["Nodes", "../guide/layouts.html#nodes"],
   border: ["Borders", "../guide/layouts.html#borders"],
   anchor: ["Anchors", "../guide/layouts.html#anchors"],

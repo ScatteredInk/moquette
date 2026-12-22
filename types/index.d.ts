@@ -52,6 +52,7 @@ export type ShapeCommands = import("./types.js").ShapeCommands;
 export type UserShapes = import("./types.js").UserShapes;
 export type Font = import("./types.js").Font;
 export type ColourSlot = import("./types.js").ColourSlot;
+export type Matrix = import("./types.js").Matrix;
 export type Point = import("./types.js").Point;
 export type NodeOptions = import("./types.js").NodeOptions;
 export type ColourOption = import("./types.js").ColourOption;

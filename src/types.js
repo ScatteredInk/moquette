@@ -56,6 +56,10 @@
  */
 
 /** a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null to draw nothing @typedef {string | null} ColourSlot */
+/**
+ * A matrix `[a, b, c, d, e, f]`, as SVG's `matrix(a b c d e f)`, about the drawing's top-left corner
+ * @typedef {[number, number, number, number, number, number]} Matrix
+ */
 /** a point `[x, y]`, as fractions of the cell or region @typedef {[Value<number>, Value<number>]} Point */
 
 /**
@@ -300,11 +304,13 @@
  * A layout node: a region outlined by a shape. Made by cutout().
  * @typedef {object} CutoutNode
  * @property {'cutout'} type
- * @property {string} [shape]  the outline's shape, by name
+ * @property {Value<string>} [shape]  the outline's shape, by name; a value's names must be written in the look, so `param` can't give it
  * @property {string} [windowSlot]  the window slot whose shape the design gives, when there is no `shape`
  * @property {string} [content]  the name of the item's image it shows; only a cutout shows images
- * @property {Point} [at]  the outline's centre, as fractions of the region
- * @property {Value<number>} [size]  the outline's diameter, a fraction of the region's shorter side
+ * @property {[Value<number>, Value<number>] | Value<[number, number]>} [at]  the outline's centre, as fractions of the region
+ * @property {Value<number | [number, number]> | [Value<number>, Value<number>]} [size]  the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions
+ * @property {Value<number>} [rotate]  degrees clockwise about the outline's centre; turns everything in the cutout
+ * @property {Value<'x' | 'y' | false | null>} [mirror]  `'x'` swaps left and right, `'y'` top and bottom, before the turn; mirrors everything in the cutout
  * @property {Value<ColourSlot>} [stroke]  the edge's colour slot
  * @property {Value<number>} [strokeWidth]  the edge's width, in px
  * @property {Value<ColourSlot>} [colour]  fills the outline when there is no image and no child
@@ -750,6 +756,7 @@
  * @property {number} y
  * @property {number} w
  * @property {number} h
+ * @property {Matrix} [transform]  in a cutout with `rotate` or `mirror`, the matrix that puts the box on the page
  */
 
 /**
@@ -789,7 +796,8 @@
 /**
  * One node a layout places. `path` is the list of keys that locate the node in the look, e.g.
  * `["layouts", "sleeve", "right", "parts", 0, 1]`; it is not a stable id. `box` is the region the node is drawn in; for a
- * `box` node, the box it places its child in; for a cutout, its size square, as its anchor. A cutout's child is a region of
+ * `box` node, the box it places its child in; for a cutout, its size box, as its anchor: a square, or the rectangle a
+ * `size` of `[w, h]` gives. A cutout's child is a region of
  * its own (its path ends in `"child"`), clipped by the cutout's outline. When the item gives the image the cutout's
  * `content` names, the child isn't drawn: its box is the cutout's 1.2 × `size` box, whatever the child is, with no regions
  * inside it; with a part (`show`), draw writes the image larger and the outline clips it, and the box is still the
@@ -797,7 +805,9 @@
  * `fill` child has the 1.2 × `size` box its pattern is painted in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
  * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant chooses has such a path too.
- * Numbers are rounded to 2 decimal places.
+ * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
+ * and `transform` puts them on the page.
+ * Numbers are rounded to 2 decimal places, a `transform`'s to 6.
  * @typedef {object} Region
  * @property {Array<string | number>} path
  * @property {string} type  the node's type: split, fill, solid, over, edge, cutout, panels, border, anchor, text or box
@@ -806,13 +816,14 @@
  * @property {Array<string | { pattern?: string }>} [slots]  as a `panels` node names them, a pattern placed directly as `{ pattern }`, as above
  * @property {string} [field]  as the node names it
  * @property {string} [content]  as the node names it
- * @property {string} [shape]  as the node names it
+ * @property {string} [shape]  the shape drawn, by name; left out for a window, and where a value gives it and `when` is false
  * @property {[number, number, number, number]} box  [x, y, width, height]
  * @property {TextLine[]} [lines]  a text node's lines; `[]` when it sets nothing
  * @property {string} [font]  a text node's font, as its name in the look's `fonts`; given when the node sets text
  * @property {number} [fontSize]  a text node's fitted font size, in px; given when the node sets text
  * @property {0 | 90 | 270} [rotate]  a text node's rotation: which edge of each line's box is its baseline
  * @property {string} [outline]  a cutout's outline, as SVG path data
+ * @property {Matrix} [transform]  in a cutout with `rotate` or `mirror`, the matrix that puts the region on the page
  * @property {true} [missing]  a required text field or image the item doesn't give: the lines are the field's name, as
  *   draw's placeholders set it
  * @property {false} [when]  the node's `when` is false: the box is the one it would have had, and no regions inside it follow

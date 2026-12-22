@@ -55,6 +55,8 @@ export const DEFAULTS = freeze({
     windowSlot: "window",
     at: [0.5, 0.5],
     size: 0.6,
+    rotate: 0,
+    mirror: false,
     colour: "base",
     strokeWidth: 0,
   },

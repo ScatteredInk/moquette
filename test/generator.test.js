@@ -1447,9 +1447,9 @@ test("options read as they are refuse value nodes, and number options refuse oth
     () =>
       createGenerator({
         ...config,
-        layouts: { l: cutout({ shape: pick("circle", "square") }) },
+        layouts: { l: cutout({ windowSlot: pick("window", "door") }) },
       }),
-    /layouts\.l\.shape: cutout's shape can't be a value node/,
+    /layouts\.l\.windowSlot: cutout's windowSlot can't be a value node/,
   );
   // concentric's count is a value
   const g = createGenerator({

@@ -2,7 +2,7 @@
 // The library defines no surfaces of its own: spines, banners, cards and borders are all layouts a user writes.
 // Any node can carry `anchor: 'name'`, and draw() reports that region's box, e.g. where text can go.
 
-import { resolve, isLookup, lookupChosen } from "./values.js";
+import { resolve, isLookup, isValue, lookupChosen } from "./values.js";
 import {
   paint,
   fit,
@@ -14,10 +14,12 @@ import {
   refNames,
 } from "./patterns.js";
 import {
+  IDENTITY,
   mul,
   translate,
   scale,
   rotate,
+  isRigid,
   round,
   pathData,
   shapeCommands,
@@ -26,6 +28,7 @@ import {
   outlineBox,
   polygonPath,
 } from "./geometry.js";
+import { round6 } from "./outline.js";
 import { rgb, textColourOf, tonesOf } from "./colour.js";
 import { attr, own } from "./util.js";
 import {
@@ -88,9 +91,11 @@ export function edge(opts) {
   return { type: "edge", ...opts };
 }
 /**
- * a region outlined by a shape: `{ shape | windowSlot, content, at, size, stroke, strokeWidth, duotone }`, showing the image
- * the item's `content[content]` names, else its child, else `colour`; the child, any layout node or a lookup of them, is
- * clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size about the centre;
+ * a region outlined by a shape: `{ shape | windowSlot, content, at, size, rotate, mirror, stroke, strokeWidth, duotone }`,
+ * showing the image the item's `content[content]` names, else its child, else `colour`; the child, any layout node or a
+ * lookup of them, is clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size
+ * about the centre; `size` is a fraction of the region's shorter side, or `[w, h]`, fractions of its width and height;
+ * `mirror` and then `rotate` (degrees clockwise, about the centre) turn the outline and everything in it;
  * an image is required when the cutout has no child; what the child reads is required only when it is drawn;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
  * `duotone` (two or more colour slots, from shadows to highlights) recolours the image through their colours;
@@ -260,6 +265,8 @@ const pathText = (keys) =>
   keys
     .map((k, i) => (typeof k === "number" ? `[${k}]` : i ? `.${k}` : k))
     .join("");
+// a matrix rounded to 6 decimal places, as geometry gives it and a drawing writes it
+const roundMatrix = (m) => m.map(round6);
 // a box [x, y, w, h], rounded as anchors are
 const roundBox = (b) => b.map(round);
 // the most a text or an 'auto' part can need: far beyond any drawing, and small enough that sums and products stay finite
@@ -307,9 +314,17 @@ export function renderLayout(layout, w, h, env) {
   const regions = Array.isArray(env.regions) ? env.regions : null;
   // a node's config path in the look as written, in a look made for one variant
   const written = env.writtenKeys ?? ((keys) => keys);
+  // the turned cutouts around the node being walked, as one matrix onto the page; null outside them. Boxes are worked out
+  // before the turn, and a drawing turns what a cutout holds with a group
+  let turned = null;
+  const turnedBy = (turn) => (turn ? mul(turned ?? IDENTITY, turn) : turned);
+  // what a region or an anchor reports: with a matrix, how its box lies on the page
+  const withTurn = (x, m = turned) =>
+    m ? Object.assign(x, { transform: roundMatrix(m) }) : x;
   // a node's region: its path in the look, its type, the names it gives (slot, pattern, slots, field, content, shape) and
   // its box. A pattern's name given by a value is resolved in `ctx`: none for a node whose when is false, which leaves it
-  // out, as does a name the item's params don't give, which only a fill behind a cutout's image can have
+  // out, as does a name the item's params don't give, which only a fill behind a cutout's image can have. A shape's name
+  // given by a value is added once it is resolved
   const addRegion = (node, keys, box, ctx) => {
     const r = { path: written(keys), type: node.type };
     const pattern = (x, option) => {
@@ -321,7 +336,8 @@ export function renderLayout(layout, w, h, env) {
       return typeof name === "string" ? { pattern: name } : {};
     };
     for (const k of ["slot", "field", "content", "shape"])
-      if (node[k] !== undefined) r[k] = node[k];
+      if (node[k] !== undefined && !(k === "shape" && isValue(node[k])))
+        r[k] = node[k];
     if (node.type === "fill" || node.type === "border")
       Object.assign(r, pattern(node, "pattern"));
     if (node.type === "panels")
@@ -329,6 +345,7 @@ export function renderLayout(layout, w, h, env) {
         typeof s === "string" ? s : pattern(s, `slots[${i}]`),
       );
     r.box = roundBox(box);
+    withTurn(r);
     regions.push(r);
     return r;
   };
@@ -460,7 +477,7 @@ export function renderLayout(layout, w, h, env) {
       Math.max(0, number(v(name, dflt), `${node.type}'s ${name}`));
     const frac = (option, list, i, name) =>
       number(resolve(list[i], ctx, name), `${node.type}'s ${option}[${i}]`);
-    // the box a box node places its child in, and the size square of a cutout
+    // the box a box node places its child in
     const inner = () => {
       const at = node.at || DEFAULTS.box.at,
         size = node.size || DEFAULTS.box.size;
@@ -471,13 +488,65 @@ export function renderLayout(layout, w, h, env) {
         frac("size", size, 1, "h") * h,
       ];
     };
-    const square = () => {
-      const at = node.at || DEFAULTS.cutout.at,
-        d = sizeOf("size", DEFAULTS.cutout.size) * Math.min(w, h);
+    // a pair of a cutout's options, written as one or given by one value
+    const pairOf = (option, list, names) => {
+      if (list.length !== 2)
+        throw new Error(
+          `layout "${env.name}": cutout's ${option} must be two numbers, not ${JSON.stringify(list)}`,
+        );
+      return names.map((name, i) => frac(option, list, i, name));
+    };
+    // where a cutout is placed: its centre, the width and height of its size box, whether `size` gives them as a pair, the
+    // size box, and `turn`, the matrix that mirrors and then turns everything in it about its centre, null without a turn
+    const placing = () => {
+      const at = v("at", DEFAULTS.cutout.at),
+        size = v("size", DEFAULTS.cutout.size),
+        pair = Array.isArray(size);
+      if (!Array.isArray(at))
+        throw new Error(
+          `layout "${env.name}": cutout's at must be a point: [x, y], not ${JSON.stringify(at)}`,
+        );
+      const d = pair
+        ? 0
+        : Math.max(0, number(size, "cutout's size")) * Math.min(w, h);
+      const [sw, sh] = pair
+        ? pairOf("size", size, ["w", "h"]).map(
+            (n, i) => Math.max(0, n) * (i ? h : w),
+          )
+        : [d, d];
+      const [ax, ay] = pairOf("at", at, ["x", "y"]),
+        cx = x + ax * w,
+        cy = y + ay * h;
+      const angle = number(
+          v("rotate", DEFAULTS.cutout.rotate),
+          "cutout's rotate",
+        ),
+        mirror = v("mirror", DEFAULTS.cutout.mirror);
+      if (!["x", "y", false, null].includes(mirror))
+        throw new Error(
+          `layout "${env.name}": cutout's mirror must be "x" or "y", or false or null for none, not ${JSON.stringify(mirror)}`,
+        );
+      const turn =
+        angle % 360 === 0 && !mirror
+          ? null
+          : mul(
+              translate(cx, cy),
+              mul(
+                rotate(angle),
+                mul(
+                  scale(mirror === "x" ? -1 : 1, mirror === "y" ? -1 : 1),
+                  translate(-cx, -cy),
+                ),
+              ),
+            );
       return {
-        d,
-        cx: x + frac("at", at, 0, "x") * w,
-        cy: y + frac("at", at, 1, "y") * h,
+        cx,
+        cy,
+        sw,
+        sh,
+        pair,
+        sizeBox: [cx - sw / 2, cy - sh / 2, sw, sh],
+        turn,
       };
     };
     const off = node.when !== undefined && !v("when");
@@ -490,8 +559,9 @@ export function renderLayout(layout, w, h, env) {
       if (region) {
         if (node.type === "box") region.box = roundBox(inner());
         else if (node.type === "cutout") {
-          const { d, cx, cy } = square();
-          region.box = roundBox([cx - d / 2, cy - d / 2, d, d]);
+          const { sizeBox, turn } = placing();
+          region.box = roundBox(sizeBox);
+          withTurn(region, turnedBy(turn));
         }
         region.when = false;
       }
@@ -502,12 +572,12 @@ export function renderLayout(layout, w, h, env) {
         `${node.type === "text" ? "text" : "an anchor"} can't be drawn inside a pattern`,
       );
     if (node.anchor)
-      anchors[node.anchor] = {
+      anchors[node.anchor] = withTurn({
         x: round(x),
         y: round(y),
         w: round(w),
         h: round(h),
-      };
+      });
     switch (node.type) {
       case "anchor":
         return "";
@@ -515,12 +585,12 @@ export function renderLayout(layout, w, h, env) {
         const [bx, by, bw, bh] = inner();
         if (region) region.box = roundBox([bx, by, bw, bh]);
         if (node.anchor)
-          anchors[node.anchor] = {
+          anchors[node.anchor] = withTurn({
             x: round(bx),
             y: round(by),
             w: round(bw),
             h: round(bh),
-          };
+          });
         return node.child
           ? go(node.child, bx, by, bw, bh, `${path}/b`, [...keys, "child"], F)
           : "";
@@ -625,15 +695,25 @@ export function renderLayout(layout, w, h, env) {
         return rect(x, y + h - size, w, size, c, F);
       }
       case "cutout": {
-        const shape = cutoutShape(node, square, F),
-          inside = cutoutInside(node, keys);
+        const { turn, ...placed } = placing();
+        // in a pattern's region the turn goes into the frame, which every path is written through; elsewhere, a group turns
+        // what the cutout draws
+        const G = F && turn ? { ...F, m: mul(F.m, turn) } : F;
+        const shape = cutoutShape(node, placed, v, G),
+          inside = cutoutInside(node, keys),
+          outer = turned;
+        turned = turnedBy(turn);
         reportCutout(node, shape, inside, path, region);
         // a built shape whose area is empty draws nothing: no child, image, placeholder or stroke
-        if (region || !shape.cmds.length) return "";
-        return (
-          paintCutout(node, shape, inside, v, path, F) +
-          strokeCutout(node, shape.outline, v, sizeOf)
-        );
+        const drawn =
+          region || !shape.cmds.length
+            ? ""
+            : paintCutout(node, shape, inside, v, path, G) +
+              strokeCutout(node, shape.outline, v, sizeOf);
+        turned = outer;
+        return drawn && turn && !F
+          ? `<g transform="matrix(${roundMatrix(turn).join(" ")})">${drawn}</g>`
+          : drawn;
       }
       case "panels": {
         const breaks = Object.entries(node.count || DEFAULTS.panels.count)
@@ -790,36 +870,42 @@ export function renderLayout(layout, w, h, env) {
     }
   }
   /**
-   * A cutout's shape, placed: its size square (`d` wide around `cx`, `cy`, from `square`), its path commands `cmds` (none
-   * for a built shape whose area is empty), its `outline` as path data on the page, the `box` a pattern or image fills and
+   * A cutout's shape, placed before any turn: its name `kind`, its `sizeBox` (from `placing`), its path commands `cmds`
+   * (none for a built shape whose area is empty), its `outline` as path data, the `box` a pattern or image fills and
    * `frame()`, the outline's bounding box, which frames any other child and an image's part
    */
-  function cutoutShape(node, square, F) {
-    const kind =
-      node.shape ||
-      own(env.design.windows, node.windowSlot || DEFAULTS.cutout.windowSlot);
+  function cutoutShape(node, { cx, cy, sw, sh, pair, sizeBox }, v, F) {
+    const kind = node.shape
+      ? v("shape")
+      : own(env.design.windows, node.windowSlot || DEFAULTS.cutout.windowSlot);
     if (!kind)
       throw new Error(
         `the design has no window shape for "${node.windowSlot || DEFAULTS.cutout.windowSlot}"`,
       );
-    const { d, cx, cy } = square();
     const cmds = shapeCommands(kind, env.paintOpts.shapes);
+    if (pair && isRigid(kind, cmds))
+      throw new Error(
+        `layout "${env.name}": cutout's size can't be [w, h] for "${kind}", which keeps its proportions; give one number`,
+      );
     // a drawing counts the built shape's parts against its limits; geometry, which draws nothing, has no budget
     if (env.paintOpts.budget) countParts(cmds, env.paintOpts.budget);
-    const outline = pathData(cmds, place(mul(translate(cx, cy), scale(d)), F));
-    // the box a pattern or image fills: 1.2 × size around the centre, grown to cover a shape that reaches beyond it
+    const outline = pathData(
+      cmds,
+      place(mul(translate(cx, cy), scale(sw, sh)), F),
+    );
+    // the box a pattern or image fills: 1.2 × each side around the centre, grown to cover a shape that reaches beyond it
     const [bx0, by0, bx1, by1] = extent(cmds);
     const box = [
-      cx + Math.min(-0.6, bx0 - 0.1) * d,
-      cy + Math.min(-0.6, by0 - 0.1) * d,
-      (Math.max(0.6, bx1 + 0.1) - Math.min(-0.6, bx0 - 0.1)) * d,
-      (Math.max(0.6, by1 + 0.1) - Math.min(-0.6, by0 - 0.1)) * d,
+      cx + Math.min(-0.6, bx0 - 0.1) * sw,
+      cy + Math.min(-0.6, by0 - 0.1) * sh,
+      (Math.max(0.6, bx1 + 0.1) - Math.min(-0.6, bx0 - 0.1)) * sw,
+      (Math.max(0.6, by1 + 0.1) - Math.min(-0.6, by0 - 0.1)) * sh,
     ];
     const frame = () => {
       const [x0, y0, x1, y1] = outlineBox(cmds);
-      return [cx + x0 * d, cy + y0 * d, (x1 - x0) * d, (y1 - y0) * d];
+      return [cx + x0 * sw, cy + y0 * sh, (x1 - x0) * sw, (y1 - y0) * sh];
     };
-    return { d, cx, cy, cmds, outline, box, frame };
+    return { kind, sizeBox, cmds, outline, box, frame };
   }
   /**
    * What a cutout holds: `content`, the image it names with `content`, shown in place of the child, and `kid`, the child
@@ -839,21 +925,18 @@ export function renderLayout(layout, w, h, env) {
     }
   }
   /**
-   * Set a cutout's anchor, its size square, and, for geometry, fill in its region: the square, its outline, and its
+   * Set a cutout's anchor, its size box, and, for geometry, fill in its region: the size box, its outline, and its
    * child's region: the box the child's pattern (or the image) is painted in, clipped by the outline. A required image
    * that is missing is marked
    */
   function reportCutout(node, shape, { content, kid, kidKeys }, path, region) {
-    const { d, cx, cy } = shape;
+    const [bx, by, bw, bh] = roundBox(shape.sizeBox);
     if (node.anchor)
-      anchors[node.anchor] = {
-        x: round(cx - d / 2),
-        y: round(cy - d / 2),
-        w: round(d),
-        h: round(d),
-      };
+      anchors[node.anchor] = withTurn({ x: bx, y: by, w: bw, h: bh });
     if (!region) return;
-    region.box = roundBox([cx - d / 2, cy - d / 2, d, d]);
+    if (isValue(node.shape)) region.shape = shape.kind;
+    region.box = [bx, by, bw, bh];
+    withTurn(region);
     region.outline = shape.outline;
     if (node.content !== undefined && !node.child && !content)
       region.missing = true;

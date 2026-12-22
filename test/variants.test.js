@@ -581,8 +581,8 @@ test("byVariant is refused where its table doesn't fit the look's variants", () 
     [{ cover: node }, /a layout can't be a byVariant/],
     [{ cover: { x: node } }, /an alternative can't be a byVariant/],
     [
-      { cover: cutout({ shape: byVariant({}, "circle") }) },
-      /shape can't be a value node/,
+      { cover: cutout({ windowSlot: byVariant({}, "window") }) },
+      /windowSlot can't be a value node/,
     ],
   ])
     assert.throws(() => make({ layouts }), message);

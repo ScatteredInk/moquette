@@ -804,10 +804,11 @@ test("createGenerator refuses a lookup where it can't stand, and a table key tha
       ),
     /patterns\.mine: a lookup can't stand for a pattern/,
   );
-  // a cutout's shape stays a fixed name
+  // a lookup in a cutout's shape chooses between names, never nodes
   assert.throws(
-    () => make({ tile: cutout({ shape: lookup("suit", { spade: "spade" }) }) }),
-    /cutout's shape can't be a value node/,
+    () =>
+      make({ tile: cutout({ shape: lookup("suit", { spade: ground("a") }) }) }),
+    /layouts\.tile\.shape: cutout's shape must be a shape's name/,
   );
   // in an 'auto' part, each entry and otherwise must reach a text node
   assert.throws(

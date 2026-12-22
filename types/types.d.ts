@@ -86,6 +86,10 @@ export type RegionChild = PatternNode | LayoutNode | ValueNode;
  */
 export type ColourSlot = string | null;
 /**
+ * A matrix `[a, b, c, d, e, f]`, as SVG's `matrix(a b c d e f)`, about the drawing's top-left corner
+ */
+export type Matrix = [number, number, number, number, number, number];
+/**
  * a point `[x, y]`, as fractions of the cell or region
  */
 export type Point = [Value<number>, Value<number>];
@@ -595,9 +599,9 @@ export type EdgeNode = {
 export type CutoutNode = {
     type: "cutout";
     /**
-     * the outline's shape, by name
+     * the outline's shape, by name; a value's names must be written in the look, so `param` can't give it
      */
-    shape?: string | undefined;
+    shape?: Value<string> | undefined;
     /**
      * the window slot whose shape the design gives, when there is no `shape`
      */
@@ -609,11 +613,19 @@ export type CutoutNode = {
     /**
      * the outline's centre, as fractions of the region
      */
-    at?: Point | undefined;
+    at?: [Value<number>, Value<number>] | Value<[number, number]> | undefined;
     /**
-     * the outline's diameter, a fraction of the region's shorter side
+     * the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions
      */
-    size?: Value<number> | undefined;
+    size?: [Value<number>, Value<number>] | Value<number | [number, number]> | undefined;
+    /**
+     * degrees clockwise about the outline's centre; turns everything in the cutout
+     */
+    rotate?: Value<number> | undefined;
+    /**
+     * `'x'` swaps left and right, `'y'` top and bottom, before the turn; mirrors everything in the cutout
+     */
+    mirror?: Value<false | "x" | "y" | null> | undefined;
     /**
      * the edge's colour slot
      */
@@ -1546,6 +1558,10 @@ export type Box = {
     y: number;
     w: number;
     h: number;
+    /**
+     * in a cutout with `rotate` or `mirror`, the matrix that puts the box on the page
+     */
+    transform?: Matrix | undefined;
 };
 export type DrawResult = {
     /**
@@ -1621,7 +1637,8 @@ export type TextLine = {
 /**
  * One node a layout places. `path` is the list of keys that locate the node in the look, e.g.
  * `["layouts", "sleeve", "right", "parts", 0, 1]`; it is not a stable id. `box` is the region the node is drawn in; for a
- * `box` node, the box it places its child in; for a cutout, its size square, as its anchor. A cutout's child is a region of
+ * `box` node, the box it places its child in; for a cutout, its size box, as its anchor: a square, or the rectangle a
+ * `size` of `[w, h]` gives. A cutout's child is a region of
  * its own (its path ends in `"child"`), clipped by the cutout's outline. When the item gives the image the cutout's
  * `content` names, the child isn't drawn: its box is the cutout's 1.2 × `size` box, whatever the child is, with no regions
  * inside it; with a part (`show`), draw writes the image larger and the outline clips it, and the box is still the
@@ -1629,7 +1646,9 @@ export type TextLine = {
  * `fill` child has the 1.2 × `size` box its pattern is painted in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
  * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant chooses has such a path too.
- * Numbers are rounded to 2 decimal places.
+ * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
+ * and `transform` puts them on the page.
+ * Numbers are rounded to 2 decimal places, a `transform`'s to 6.
  */
 export type Region = {
     path: Array<string | number>;
@@ -1660,7 +1679,7 @@ export type Region = {
      */
     content?: string | undefined;
     /**
-     * as the node names it
+     * the shape drawn, by name; left out for a window, and where a value gives it and `when` is false
      */
     shape?: string | undefined;
     /**
@@ -1687,6 +1706,10 @@ export type Region = {
      * a cutout's outline, as SVG path data
      */
     outline?: string | undefined;
+    /**
+     * in a cutout with `rotate` or `mirror`, the matrix that puts the region on the page
+     */
+    transform?: Matrix | undefined;
     /**
      * a required text field or image the item doesn't give: the lines are the field's name, as
      * draw's placeholders set it

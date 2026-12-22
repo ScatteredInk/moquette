@@ -14,7 +14,7 @@ import {
   counterProblem,
   leaves,
 } from "./validate.js";
-import { SHAPES, checkShape, shapeCommands } from "./geometry.js";
+import { SHAPES, checkShape, isRigid, shapeCommands } from "./geometry.js";
 import { isBuilt, checkBuilt, checkBuiltShapes, shapesFor } from "./shapes.js";
 import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
 import { isValue, isLookup } from "./values.js";
@@ -689,6 +689,11 @@ function generatorOf(look, inVariant = null) {
       return [path, e.message];
     }
   };
+  // whether a shape keeps its proportions, so that [w, h] can't size it
+  const keepsProportions = (kind) =>
+    Object.hasOwn(built, kind)
+      ? rigidBuilt[kind]
+      : isRigid(kind, shapeCommands(kind, plainShapes));
   const problemOf = (names, seen) => {
     if (coloured)
       for (const [c, path] of names.colours) {
@@ -698,6 +703,18 @@ function generatorOf(look, inVariant = null) {
     for (const [kind, path] of names.shapes) {
       const p = shapeProblem(kind, path);
       if (p) return p;
+    }
+    for (const [kinds, path] of names.pairs) {
+      const rigid = new Set(
+        (kinds ?? windows)
+          .flatMap((kind) => (kind === "$motif" ? motifs : [kind]))
+          .filter(keepsProportions),
+      );
+      if (rigid.size)
+        return [
+          path,
+          `[w, h] can't size a cutout whose shape keeps its proportions (${[...rigid].join(", ")}); give one number`,
+        ];
     }
     for (const [f, path] of names.fonts)
       if (!own(fonts, f))
