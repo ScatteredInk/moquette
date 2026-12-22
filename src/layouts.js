@@ -238,6 +238,8 @@ const pathText = (keys) =>
     .join("");
 // a box [x, y, w, h], rounded as anchors are
 const roundBox = (b) => b.map(round);
+// the most a text or an 'auto' part can need: far beyond any drawing, and small enough that sums and products stay finite
+const MOST_NEED = 1e150;
 
 /**
  * Where an image that names a part is drawn: `[x, y, width, height]`, for a cutout whose outline's bounding box is
@@ -497,8 +499,15 @@ export function renderLayout(layout, w, h, env) {
           rest = (L - sizes.reduce((a, s) => a + (s || 0), 0)) / (stars || 1);
         if (rest < -1e-6)
           throw new Error("split parts add up to more than the whole");
-        if (node.parts.some(([size]) => size === "auto"))
-          giveWay(node, sizes, L, node.axis === "y" ? w : h, ctx, path, keys);
+        if (node.parts.some(([size]) => size === "auto")) {
+          // a split around this one can leave it a length a hair below 0: `rest` isn't clamped, which would move the parts
+          // after it, so it is taken as 0 here
+          const room = Math.max(0, L),
+            across = node.axis === "y" ? w : h;
+          for (const i of sizes.keys())
+            if (sizes[i] !== null) sizes[i] = Math.max(0, sizes[i]);
+          giveWay(node, sizes, room, across, ctx, path, keys);
+        }
         const ruleW = ruleWidth(
             v("rule", DEFAULTS.split.rule),
             "split's rule",
@@ -919,7 +928,8 @@ export function renderLayout(layout, w, h, env) {
           left = (1 - shares.reduce((a, s) => a + (s || 0), 0)) / (open || 1);
         let most = 0;
         node.parts.forEach(([, child], i) => {
-          const share = shares[i] ?? left;
+          // numbered parts that fill the split can leave a hair by rounding: it is no share, not a tiny one to divide by
+          const share = shares[i] ?? (left < 1e-9 ? 0 : left);
           if (share <= 0) return;
           const at = `${path}/${i}`,
             childKeys = [...keys, "parts", i, 1];
@@ -958,12 +968,13 @@ export function renderLayout(layout, w, h, env) {
     parts.forEach(([size, child], i) => {
       if (size === "auto") {
         autos.push(i);
-        needs[i] = needOf(child, node.axis, across, `${path}/${i}`, [
+        const need = needOf(child, node.axis, across, `${path}/${i}`, [
           ...keys,
           "parts",
           i,
           1,
         ]);
+        needs[i] = Math.min(Math.max(0, need), MOST_NEED);
       } else if (size === "*") stars.push(i);
     });
     const N = autos.reduce((a, i) => a + needs[i], 0),
@@ -987,7 +998,7 @@ export function renderLayout(layout, w, h, env) {
     let room = free;
     if (stars.length) {
       // '*' parts at an equal level e, from their share of the room down to their min
-      const share = free / stars.length;
+      const share = Math.max(0, free) / stars.length;
       for (const i of stars) sizes[i] = share;
       shrink(
         stars,
@@ -1018,10 +1029,13 @@ export function renderLayout(layout, w, h, env) {
         nominal.reduce((a, s) => a + s, 0) - (N - room),
       );
     }
+    // rounding can leave `room` a hair below 0, even when no 'auto' part needs any
     for (const i of autos)
       sizes[i] =
         room < N
-          ? (room * needs[i]) / N
+          ? N > 0
+            ? (Math.max(0, room) * needs[i]) / N
+            : 0
           : needs[i] + (stars.length ? 0 : (room - N) / autos.length);
   }
   /**
@@ -1099,7 +1113,8 @@ export function renderLayout(layout, w, h, env) {
       tracking: t.tracking,
     }).advance;
     const p = t.padFraction,
-      A = t.size * perCap;
+      // letters tracked closer than their widths can run backwards: the line then has no length
+      A = Math.min(Math.max(0, t.size * perCap), MOST_NEED);
     // a length of `across` or more: the pad is p × across
     const full = A * across * (1 - 2 * p) + 2 * p * across;
     // a shorter one: L = A (across − 2pL) + 2pL
