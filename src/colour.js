@@ -9,6 +9,7 @@ import { DEFAULTS, RULES } from "./defaults.js";
 /* ── arithmetic on #rrggbb colours ── */
 /** a hex colour's red, green and blue, 0–255 */
 export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+/** WCAG relative luminance of a hex colour, 0 (black) to 1 (white) */
 const lum = (hex) => {
   const v = rgb(hex)
     .map((c) => c / 255)
@@ -36,6 +37,31 @@ export const textColourOf = (
   const lighter = hexOf(light),
     under = hexOf(on);
   return contrast(lighter, under) > contrast(dark, under) ? lighter : dark;
+};
+
+/**
+ * The hex colours of a cutout's duotone, from shadows to highlights: `run` holds colour slots, `{ darkFirst: [slots] }`,
+ * replaced by its slots from the lowest luminance to the highest (equal ones in the order written), and at most one list,
+ * first or last, replaced by the first of its slots with a contrast of at least 3 with the run's other end, else the one
+ * with the most. `hexOf` gives a slot's hex value.
+ */
+export const tonesOf = (hexOf, run) => {
+  const tones = run.map((tone) =>
+    tone.darkFirst
+      ? tone.darkFirst.map((s) => hexOf(s)).sort((x, y) => lum(x) - lum(y))
+      : [tone].flat().map((s) => hexOf(s)),
+  );
+  const at = run.findIndex(Array.isArray);
+  if (at >= 0) {
+    const other = at === 0 ? tones.at(-1).at(-1) : tones[0][0];
+    tones[at] = [
+      tones[at].find((c) => contrast(c, other) >= 3) ??
+        tones[at].reduce((best, c) =>
+          contrast(c, other) > contrast(best, other) ? c : best,
+        ),
+    ];
+  }
+  return tones.flat();
 };
 
 /** squared straight-line distance between two hex colours in RGB: an exact integer, so orderings are the same in every engine */

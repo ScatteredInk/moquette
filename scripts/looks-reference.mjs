@@ -216,6 +216,8 @@ const WORDS = {
     "point `[x, y]`, or a value",
   "Value<number | [number, number]> | [Value<number>, Value<number>]":
     "number or `[w, h]`, or a value",
+  "Value<Array<string | string[] | { darkFirst: string[] }> | false | null>":
+    "list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value",
 };
 
 // the path commands of a shape; docs/reference/shapes.md gives the same table (test/looks-reference.test.js checks it)

@@ -620,9 +620,11 @@ export type CutoutNode = {
     colour?: Value<ColourSlot> | undefined;
     color?: Value<ColourSlot> | undefined;
     /**
-     * `[dark, light]`: recolours the image between two colour slots
+     * recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours
      */
-    duotone?: [ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]] | undefined;
+    duotone?: Value<false | (string | string[] | {
+        darkFirst: string[];
+    })[] | null> | undefined;
     /**
      * shown in the outline when there is no image
      */

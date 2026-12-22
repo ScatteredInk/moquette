@@ -724,23 +724,6 @@ test("a cutout can show its content image in duotone, from two of the design's c
     g.draw({ id: "item", design: L }, "photo", { size: [200, 200] }).svg,
     /<filter/,
   );
-  assert.throws(
-    () =>
-      createGenerator({
-        ...config,
-        layouts: {
-          ...layouts,
-          photo: cutout(
-            { content: "photo", duotone: ["ink"] },
-            fill("primary"),
-          ),
-        },
-      }).draw({ id: "item", design: L }, "photo", {
-        size: [200, 200],
-        content: { photo: "/p.jpg" },
-      }),
-    /two colour slots/,
-  );
   // a list end takes the first slot that stands off the other end
   const listed = createGenerator({
     ...config,

@@ -307,7 +307,7 @@
  * @property {Value<number>} [strokeWidth]  the edge's width, in px
  * @property {Value<ColourSlot>} [colour]  fills the outline when there is no image and no child
  * @property {Value<ColourSlot>} [color]
- * @property {[ColourSlot | ColourSlot[], ColourSlot | ColourSlot[]]} [duotone]  `[dark, light]`: recolours the image between two colour slots
+ * @property {Value<Array<string | string[] | { darkFirst: string[] }> | false | null>} [duotone]  recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours
  * @property {LayoutNode | ValueNode} [child]  shown in the outline when there is no image
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
