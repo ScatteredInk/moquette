@@ -29,6 +29,7 @@ import {
 } from "../src/index.js";
 import { pixel } from "./pixel.js";
 import { createGenerator as rainbowOf } from "./fixtures/moquette-0.3-rainbow/index.js";
+import { listed as result } from "./listed.js";
 
 const BIN = fileURLToPath(new URL("../bin/moquette.js", import.meta.url));
 const CONFIG = fileURLToPath(
@@ -887,9 +888,10 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
     fixture,
     "--json",
   );
-  assert.deepEqual(JSON.parse(json.out), [
-    { id: "telephone-exchange", layouts: ["sleeve", "disc"] },
-  ]);
+  assert.deepEqual(
+    JSON.parse(json.out),
+    result([{ id: "telephone-exchange", layouts: ["sleeve", "disc"] }]),
+  );
   t.diagnostic(`changes --since ${fixture}: ${rainbow.out.trim()}`);
 
   // the designer sets the field to this version: draw passes
@@ -1055,6 +1057,134 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
   t.diagnostic(
     "docs/guide/cli.md describes changes, --since, --sizes, --json, -o, refit and the refusal",
   );
+});
+
+test("changes --since: an error hides no layout that differs, and a layout with no size is not compared (#183)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  // records.json moved from 0.3 has gained the layouts picture and inner, and inner's fixed design
+  const records = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(records.fonts))
+    records.fonts[k] = join(EXAMPLES, f);
+  const inner = JSON.parse(readFileSync(INNER, "utf8"));
+  const look = {
+    ...records,
+    layouts: { ...records.layouts, ...inner.layouts },
+    sizes: { ...records.sizes, ...inner.sizes },
+    fixed: inner.fixed,
+  };
+  const config = join(dir, "records.json");
+  writeFileSync(config, JSON.stringify(look));
+  // the previous version, 0.3 with the rainbow pattern's step changed, is given the config from before they were added
+  const { fonts, ...before } = withoutPicture(structuredClone(records));
+  writeFileSync(join(dir, "before.json"), JSON.stringify(before));
+  const rainbow = new URL(
+    "./fixtures/moquette-0.3-rainbow/index.js",
+    import.meta.url,
+  );
+  writeFileSync(
+    join(dir, "previous.mjs"),
+    `import { readFileSync } from "node:fs";
+import { createGenerator as previous } from ${JSON.stringify(rainbow.href)};
+const look = JSON.parse(readFileSync(new URL("before.json", import.meta.url), "utf8"));
+export const createGenerator = ({ fonts }) => previous({ ...look, fonts });
+`,
+  );
+  const id = "telephone-exchange";
+  const changes = (...args) => {
+    const r = moquette(
+      dir,
+      "changes",
+      "records.json",
+      "--items",
+      "items.json",
+      "--since",
+      "./previous.mjs",
+      ...args,
+    );
+    assert.equal(r.code, 0, r.err);
+    return r.out;
+  };
+  const listed = changes("-o", "changes.html");
+  const lines = listed.trimEnd().split("\n");
+  assert.equal(
+    lines[0],
+    'fixed  error: the previous version has no fixed design for it: compare the look without `fixed` first, then add it and check "inner" with `changes`',
+  );
+  const mine = lines.filter((line) => line.startsWith(`${id}  `));
+  assert.equal(mine.length, 2);
+  assert.equal(mine[0], `${id}  sleeve, disc`);
+  assert.ok(
+    mine[1].startsWith(
+      `${id}  error: the previous version can't draw it in "picture" at 600 x 600: `,
+    ),
+  );
+  // every other record has the picture error alone
+  const ids = parseCollection(original).map((item) => item.id);
+  assert.equal(lines.length, 1 + ids.length + 1);
+  t.diagnostic(`changes --since: ${lines[0]}; ${mine.join("; ")}`);
+
+  // --json is the object
+  const json = JSON.parse(changes("--json"));
+  assert.deepEqual(Object.keys(json), ["fixed", "items"]);
+  assert.deepEqual(json.fixed.layouts, []);
+  assert.deepEqual(
+    json.fixed.errors.map((e) => e.layout),
+    ["inner"],
+  );
+  assert.deepEqual(
+    json.items.map((entry) => [
+      entry.id,
+      entry.layouts,
+      entry.errors.map((e) => e.layout),
+      entry.unsized,
+    ]),
+    ids.map((one) => [
+      one,
+      one === id ? ["sleeve", "disc"] : [],
+      ["picture"],
+      [],
+    ]),
+  );
+
+  // the page draws each layout that differs or has an error, and no other
+  const both = ["the previous version", "this version"];
+  const rows = [
+    ...readFileSync(join(dir, "changes.html"), "utf8").matchAll(
+      /<h2>([^<]*)<\/h2>((?:<figure.*?<\/figure>)*)/g,
+    ),
+  ].map(([, label, figures]) => [
+    label,
+    [...figures.matchAll(/<figcaption>([^<]*)<\/figcaption>/g)].map(
+      (m) => m[1],
+    ),
+  ]);
+  assert.deepEqual(rows, [
+    ["fixed  inner", ["this version"]],
+    ...ids.flatMap((one) => [
+      ...(one === id
+        ? [
+            [`${one}  sleeve`, both],
+            [`${one}  disc`, both],
+          ]
+        : []),
+      [`${one}  picture`, ["this version"]],
+    ]),
+  ]);
+  t.diagnostic(`-o changes.html: ${rows.map(([label]) => label).join("; ")}`);
+
+  // with no size for disc, it is not compared, and the sleeve still is
+  const { disc, ...sizes } = look.sizes;
+  writeFileSync(config, JSON.stringify({ ...look, sizes }));
+  const without = changes()
+    .split("\n")
+    .filter((line) => line.startsWith(`${id}  `));
+  assert.equal(without.length, 3);
+  assert.equal(without[0], `${id}  sleeve`);
+  assert.equal(without[1], mine[1]);
+  assert.equal(without[2], `${id}  not compared: disc`);
+  t.diagnostic(`without disc's size: ${without[0]}; ${without[2]}`);
 });
 
 // a JPEG's header up to its frame, w × h, with an Exif block whose orientation is `orientation`: enough for draw to
@@ -1261,9 +1391,10 @@ test("changes --since -o draws an item with a framed image with the previous ver
     loaded.fonts[k] = loadFont(readFileSync(f));
   const previous = rainbowOf(loaded),
     gen = createGenerator(loaded);
-  assert.deepEqual(gen.changesSince(items, previous), [
-    { id, layouts: ["sleeve", "disc"] },
-  ]);
+  assert.deepEqual(
+    gen.changesSince(items, previous),
+    result([{ id, layouts: ["sleeve", "disc"] }]),
+  );
   const compared = {
     ...items.find((item) => item.id === id),
     content: { label: part.src },

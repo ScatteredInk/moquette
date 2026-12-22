@@ -27,6 +27,7 @@ import {
   parseCollection,
   ref,
 } from "../src/index.js";
+import { listed as result } from "./listed.js";
 
 // the CLI runs in Node
 const skip = !!(globalThis.Bun || globalThis.Deno);
@@ -103,7 +104,7 @@ test("0.3.0's records, books, indigo and geometric looks need no edit", () => {
       : previous.compose(["a", "b", "c", "d"].map((id) => ({ id }))).collection;
     const gen = createGenerator(look);
     assert.deepEqual(problemsOf(lookJson(name), items), [], name);
-    assert.deepEqual(gen.changesSince(items, previous), [], name);
+    assert.deepEqual(gen.changesSince(items, previous), result(), name);
   }
 });
 
@@ -128,9 +129,12 @@ for (const [name, found] of Object.entries(EDITED))
     assert.deepEqual(
       unedited
         .changesSince(items, previous)
-        .map(({ id, error }) => [
+        .items.map(({ id, errors }) => [
           id,
-          /^this version can't draw it in .* needs text /.test(error),
+          errors.length > 0 &&
+            errors.every(({ error }) =>
+              /^this version can't draw it in .* needs text /.test(error),
+            ),
         ]),
       items.map((item) => [item.id, true]),
     );
@@ -141,15 +145,15 @@ for (const [name, found] of Object.entries(EDITED))
     );
     const lost = noImages.changesSince(items, previous);
     assert.deepEqual(
-      lost.map((c) => c.id),
+      lost.items.map((c) => c.id),
       items.filter((item) => item.content?.photo).map((item) => item.id),
     );
-    assert.ok(lost.every((c) => c.layouts?.length && !c.error));
+    assert.ok(lost.items.every((c) => c.layouts.length && !c.errors.length));
 
     // both edits: every drawing is the same, default ids included
     const look = withFonts(edited(json, problems)),
       gen = createGenerator(look);
-    assert.deepEqual(gen.changesSince(items, previous), []);
+    assert.deepEqual(gen.changesSince(items, previous), result());
     for (const item of items)
       for (const layout of Object.keys(look.layouts))
         assert.equal(
@@ -173,15 +177,15 @@ for (const [name, found] of Object.entries(EDITED))
         ? { ...item, content: { ...item.content, photo: photos[item.id] } }
         : item,
     );
-    assert.deepEqual(noImages.changesSince(bare, previous), []);
+    assert.deepEqual(noImages.changesSince(bare, previous), result());
     assert.deepEqual(noImages.changesSince(laid, previous), lost);
-    assert.deepEqual(gen.changesSince(laid, previous), []);
+    assert.deepEqual(gen.changesSince(laid, previous), result());
 
     // a path beside the collection: refused without images, and written as 0.3 wrote it by images that returns it
     const [first] = items,
       beside = { ...first, content: { photo: "photos/wall.jpg" } },
-      layout = lost[0].layouts[0];
-    assert.deepEqual(gen.changesSince([beside], previous), []);
+      layout = lost.items[0].layouts[0];
+    assert.deepEqual(gen.changesSince([beside], previous), result());
     assert.throws(() => gen.draw(beside, layout), /give draw's images/);
     assert.equal(
       gen.draw(beside, layout, { images: (p) => p }).svg,
@@ -228,9 +232,11 @@ test("a param 0.3 didn't use is missing until it has an otherwise", () => {
   const before = { layouts: layouts(param("shade")) };
   const { list, problems } = since(before);
   assert.ok(
-    list.every((c) => /^this version .* needs params "shade"/.test(c.error)),
+    list.items.every((c) =>
+      /^this version .* needs params "shade"/.test(c.errors[0].error),
+    ),
   );
-  assert.equal(list.length, 2);
+  assert.equal(list.items.length, 2);
   assert.deepEqual(
     problems.map((p) => [p.kind, p.field, p.problem]),
     [
@@ -239,7 +245,7 @@ test("a param 0.3 didn't use is missing until it has an otherwise", () => {
     ],
   );
   assert.deepEqual(since(before, { layouts: layouts(param("shade", "a")) }), {
-    list: [],
+    list: result(),
     problems: [],
   });
 });
@@ -254,11 +260,14 @@ test("a ref 0.3 stopped for the refs around it draws the same as its else", () =
     layouts: { tile: fill("primary") },
   });
   const before = look(ref("inner", { depth: 1, else: ground("a") }));
-  assert.deepEqual(since(before).list, [
-    { id: "a", layouts: ["tile"] },
-    { id: "b", layouts: ["tile"] },
-  ]);
-  assert.deepEqual(since(before, look(ground("a"))).list, []);
+  assert.deepEqual(
+    since(before).list,
+    result([
+      { id: "a", layouts: ["tile"] },
+      { id: "b", layouts: ["tile"] },
+    ]),
+  );
+  assert.deepEqual(since(before, look(ground("a"))).list, result());
 });
 
 test("an image one cutout names is not unread, and the cutout that doesn't is listed", () => {
@@ -274,9 +283,10 @@ test("an image one cutout names is not unread, and the cutout that doesn't is li
     small({ sizes, layouts: layouts({ content: "primary" }) }),
   );
   assert.deepEqual(gen.problems(items[0]), []);
-  assert.deepEqual(gen.changesSince(items, previous), [
-    { id: "a", layouts: ["tile"] },
-  ]);
+  assert.deepEqual(
+    gen.changesSince(items, previous),
+    result([{ id: "a", layouts: ["tile"] }]),
+  );
 });
 
 test("the CLI guide's upgrade from 0.3, on 0.3.0's socials", { skip }, (t) => {
@@ -372,6 +382,6 @@ test("the Designs guide shows what the procedure gives for 0.3.0's socials", () 
     assert.ok(DESIGNS.includes(inline(p)), inline(p));
   const [lost] = createGenerator(
     withFonts(edited(json, problems, { images: false })),
-  ).changesSince(items, previousVersion(withFonts(json)));
+  ).changesSince(items, previousVersion(withFonts(json))).items;
   assert.ok(DESIGNS.includes(inline(lost)), inline(lost));
 });

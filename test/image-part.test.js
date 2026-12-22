@@ -18,6 +18,7 @@ import {
 import { imageSize } from "../src/collection.js";
 import { framed } from "../src/layouts.js";
 import { pixel } from "./pixel.js";
+import { listed as result } from "./listed.js";
 
 const look = {
   palette: {
@@ -524,18 +525,18 @@ test("changes and changesSince give both generators each image as its src string
       return gen.draw(it, ...rest);
     },
   };
-  assert.deepEqual(gen.changesSince(stored, previous), []);
+  assert.deepEqual(gen.changesSince(stored, previous), result());
   assert.ok(seen.length);
   for (const content of seen)
     assert.deepEqual(content, { cover: "images/a.png" });
-  assert.deepEqual(gen.changes(stored, createGenerator(look)), []);
+  assert.deepEqual(gen.changes(stored, createGenerator(look)), result());
   // a show on a data: URL draw can't measure: both draw its src string, so neither lists it
   const unmeasured = [
     item({ cover: { src: "data:text/plain,x", show: [0, 0, 1, 1] } }),
   ];
   assert.throws(() => gen.draw(unmeasured[0], "card"));
-  assert.deepEqual(gen.changesSince(unmeasured, gen), []);
-  assert.deepEqual(gen.changes(unmeasured, createGenerator(look)), []);
+  assert.deepEqual(gen.changesSince(unmeasured, gen), result());
+  assert.deepEqual(gen.changes(unmeasured, createGenerator(look)), result());
 });
 
 test("a framed image with a duotone filter draws in toPng: the filter's region is the frame with its bleed (rule 3)", async () => {

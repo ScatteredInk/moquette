@@ -18,6 +18,7 @@ import {
   shape,
 } from "../src/index.js";
 import { rng } from "../src/random.js";
+import { listed as result } from "./listed.js";
 
 // A cutout with `content` and a child shows the image, or the child when the item has none: what the child reads is
 // required only when it is drawn
@@ -250,9 +251,9 @@ test("changes lists no problem for a field only an undrawn child reads", () => {
   const item = { id: "x", design };
   assert.deepEqual(
     before.changes([{ ...item, content: { cover: PNG } }], after),
-    [],
+    result(),
   );
-  const [change] = before.changes([item], after);
+  const [change] = before.changes([item], after).items;
   assert.deepEqual(needs(change.problems), [["text", "title"]]);
 });
 

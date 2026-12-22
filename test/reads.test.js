@@ -18,6 +18,7 @@ import {
   shape,
   ref,
 } from "../src/index.js";
+import { listed as result } from "./listed.js";
 
 // what layouts read from an item: gen.reads, draw's missing fields and placeholders, gen.problems, and changes
 const font = loadFont(
@@ -429,23 +430,23 @@ test("changes lists an item with problems against the new look, even when its dr
     design: short,
   };
   const unsized = ["profile", "programme", "band"];
-  assert.deepEqual(gen.changes([item], gen), [
-    { id: "post", layouts: [], unsized, problems: [] },
-  ]);
+  assert.deepEqual(
+    gen.changes([item], gen),
+    result([{ id: "post", unsized, problems: [] }]),
+  );
   // a misspelt field: the drawings are equal, and the item is listed for its problem
   const misspelt = { ...item, text: { ...item.text, titel: "T" } };
   assert.deepEqual(
     gen.changes([misspelt], gen, { sizes: { profile: [[50, 50]] } }),
-    [
+    result([
       {
         id: "post",
-        layouts: [],
         unsized: ["programme", "band"],
         problems: [
           { item: "post", kind: "text", field: "titel", problem: "unread" },
         ],
       },
-    ],
+    ]),
   );
   // the new look no longer reads the subtitle: the card is drawn without it, and the stale field is reported
   const dropped = createGenerator(
@@ -461,16 +462,19 @@ test("changes lists an item with problems against the new look, even when its dr
       ),
     }),
   );
-  assert.deepEqual(gen.changes([item], dropped), [
-    {
-      id: "post",
-      layouts: ["card"],
-      unsized,
-      problems: [
-        { item: "post", kind: "text", field: "subtitle", problem: "unread" },
-      ],
-    },
-  ]);
+  assert.deepEqual(
+    gen.changes([item], dropped),
+    result([
+      {
+        id: "post",
+        layouts: ["card"],
+        unsized,
+        problems: [
+          { item: "post", kind: "text", field: "subtitle", problem: "unread" },
+        ],
+      },
+    ]),
+  );
   // a new look whose card needs a field the item lacks: drawn with placeholders, and the field reported
   const needs = createGenerator(
     look({
@@ -482,7 +486,7 @@ test("changes lists an item with problems against the new look, even when its dr
       ),
     }),
   );
-  const [found] = gen.changes([item], needs);
+  const [found] = gen.changes([item], needs).items;
   assert.deepEqual(found.layouts, ["card"]);
   assert.deepEqual(found.problems, [
     {

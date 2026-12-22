@@ -91,7 +91,10 @@ for (const type of [chromium, firefox, webkit]) {
   await browser.close();
   compare(type.name(), "patterns", patterns, catalogueSnapshot);
   compare(type.name(), "layouts", drawn, drawSnapshot);
-  if (JSON.stringify(listed) !== "[]") {
+  if (
+    listed.items.length ||
+    Object.values(listed.fixed).some((list) => list.length)
+  ) {
     failed++;
     console.error(
       `${type.name()}: changesSince against moquette 0.3.0 listed ${JSON.stringify(listed)}`,

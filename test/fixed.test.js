@@ -27,6 +27,7 @@ import {
   repeat,
   ref,
 } from "../src/index.js";
+import { listed as result } from "./listed.js";
 
 const font = loadFont(
   readFileSync(new URL("../examples/fonts/Anton-Regular.ttf", import.meta.url)),
@@ -527,7 +528,7 @@ test("without a palette, a fixed design holds layout choices only, and its geome
   );
 });
 
-test("changes lists a layout both looks fix once, first, and leaves it out of the items' entries", () => {
+test("changes lists a layout both looks fix once, in fixed, and leaves it out of the items' entries", () => {
   const collection = stored();
   const next = (design, extra = {}) =>
     createGenerator(look({ fixed: { back: design }, ...extra }));
@@ -536,32 +537,35 @@ test("changes lists a layout both looks fix once, first, and leaves it out of th
     ...back,
     patterns: { ...back.patterns, backfield: "stripes" },
   });
-  assert.deepEqual(gen.changes(collection, otherBack), [
-    { fixed: true, layouts: ["back"] },
-  ]);
+  assert.deepEqual(
+    gen.changes(collection, otherBack),
+    result([], { layouts: ["back"] }),
+  );
   // refit leaves every stored design as it is
   assert.deepEqual(otherBack.refit(collection), {
     collection,
     renewed: [],
   });
   // the same fixed design: nothing
-  assert.deepEqual(gen.changes(collection, next(back)), []);
+  assert.deepEqual(gen.changes(collection, next(back)), result());
   // a change to the cards' face lists the cards, not the back
   const otherFace = next(back, {
     layouts: { ...layouts, face: over(solid("base"), layouts.face) },
   });
   const listed = gen.changes(collection, otherFace);
-  assert.equal(listed.length, collection.length);
-  for (const entry of listed) assert.deepEqual(entry.layouts, ["face"]);
+  assert.deepEqual(listed.fixed, result().fixed);
+  assert.equal(listed.items.length, collection.length);
+  for (const entry of listed.items) assert.deepEqual(entry.layouts, ["face"]);
   // the look's size, sizes given by items and by the options
   const bigger = next(back, { sizes: { face: [150, 210], back: [300, 420] } });
-  assert.deepEqual(gen.changes(collection, bigger), [
-    { fixed: true, layouts: ["back"] },
-  ]);
+  assert.deepEqual(
+    gen.changes(collection, bigger),
+    result([], { layouts: ["back"] }),
+  );
   const unsizedGen = createGenerator(look({ sizes: { face: [150, 210] } }));
   assert.deepEqual(
     unsizedGen.changes(collection, next(back, { sizes: { face: [150, 210] } })),
-    [{ fixed: true, layouts: [], unsized: ["back"] }],
+    result([], { unsized: ["back"] }),
   );
   assert.deepEqual(
     unsizedGen.changes(
@@ -569,7 +573,7 @@ test("changes lists a layout both looks fix once, first, and leaves it out of th
       next({ ...back, seed: 8 }, { sizes: { face: [150, 210] } }),
       { sizes: { back: [[75, 105]] } },
     ),
-    [{ fixed: true, layouts: ["back"] }],
+    result([], { layouts: ["back"] }),
   );
   const sized = collection.map((item, i) =>
     i === 2 ? { ...item, sizes: { back: [60, 84] } } : item,
@@ -579,7 +583,7 @@ test("changes lists a layout both looks fix once, first, and leaves it out of th
       sized,
       next({ ...back, seed: 8 }, { sizes: { face: [150, 210] } }),
     ),
-    [{ fixed: true, layouts: ["back"] }],
+    result([], { layouts: ["back"] }),
   );
 });
 
@@ -588,15 +592,16 @@ test("changes compares per item a layout only one look fixes, and lists nothing 
   const plain = createGenerator(look({ fixed: undefined }));
   // the new look fixes the back: each card's back changes from its own design to the fixed one
   const toFixed = plain.changes(collection, gen);
-  assert.equal(toFixed.length, collection.length);
-  for (const entry of toFixed) {
+  assert.deepEqual(toFixed.fixed, result().fixed);
+  assert.equal(toFixed.items.length, collection.length);
+  for (const entry of toFixed.items) {
     assert.ok(entry.id);
     assert.deepEqual(entry.layouts, ["back"]);
   }
   // and back again
   const fromFixed = gen.changes(collection, plain);
   assert.deepEqual(
-    fromFixed.map((e) => e.layouts),
+    fromFixed.items.map((e) => e.layouts),
     collection.map(() => ["back"]),
   );
   // while no item is stored, nothing is fixed: the back follows the look, unlisted
@@ -604,8 +609,8 @@ test("changes compares per item a layout only one look fixes, and lists nothing 
   const otherBack = createGenerator(
     look({ fixed: { back: { ...back, seed: 99 } } }),
   );
-  assert.deepEqual(gen.changes(drafts, otherBack), []);
-  assert.deepEqual(gen.changes([], otherBack), []);
+  assert.deepEqual(gen.changes(drafts, otherBack), result());
+  assert.deepEqual(gen.changes([], otherBack), result());
 });
 
 test("changes compares a fixed layout's geometry without a palette", () => {
@@ -619,38 +624,37 @@ test("changes compares a fixed layout's geometry without a palette", () => {
   const collection = geometric(7).compose(
     ids(3).map((id) => ({ id })),
   ).collection;
-  assert.deepEqual(geometric(7).changes(collection, geometric(7)), []);
-  assert.deepEqual(geometric(7).changes(collection, geometric(8)), [
-    { fixed: true, layouts: ["back"] },
-  ]);
+  assert.deepEqual(geometric(7).changes(collection, geometric(7)), result());
+  assert.deepEqual(
+    geometric(7).changes(collection, geometric(8)),
+    result([], { layouts: ["back"] }),
+  );
 });
 
 test("changesSince compares a fixed layout once; moquette 0.3 doesn't know fixed", () => {
   const collection = stored();
-  assert.deepEqual(gen.changesSince(collection, gen), []);
+  assert.deepEqual(gen.changesSince(collection, gen), result());
   const previous = createGenerator(
     look({ fixed: { back: { ...back, seed: 8 } } }),
   );
-  assert.deepEqual(gen.changesSince(collection, previous), [
-    { fixed: true, layouts: ["back"] },
-  ]);
+  assert.deepEqual(
+    gen.changesSince(collection, previous),
+    result([], { layouts: ["back"] }),
+  );
   assert.deepEqual(
     gen.changesSince(
       ids(2).map((id) => ({ id })),
       previous,
     ),
-    [],
+    result(),
   );
-  // with no size for it, changesSince throws, naming it
-  assert.throws(
-    () =>
-      createGenerator(look({ sizes: { face: [150, 210] } })).changesSince(
-        collection,
-        previous,
-      ),
-    {
-      message: `changesSince: "back" has a fixed design and no size: give one in the look's sizes, an item's sizes or the options' sizes`,
-    },
+  // with no size for it, it is listed as not compared
+  assert.deepEqual(
+    createGenerator(look({ sizes: { face: [150, 210] } })).changesSince(
+      collection,
+      previous,
+    ),
+    result([], { unsized: ["back"] }),
   );
   // a previous version is never given `fixed`: its look is upgraded without it
   assert.throws(() => previousVersion(look()), /the look has "fixed"/);

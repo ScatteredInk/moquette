@@ -683,23 +683,35 @@ test("changes and changesSince list an item an unmatched value stops from drawin
   const ace = card("spades-a", { suit: "spade", rank: 14 });
   const queen = card("spades-q", { suit: "spade", rank: 12 });
   const next = createGenerator(deckLook());
-  const listed = deck.changes([queen, ace], next);
+  const listed = deck.changes([queen, ace], next).items;
   assert.equal(listed.length, 1);
   assert.equal(listed[0].id, "spades-a");
-  assert.match(listed[0].error, /has no entry for params "rank" \(14\)/);
+  assert.equal(listed[0].errors[0].layout, "face");
+  assert.match(
+    listed[0].errors[0].error,
+    /has no entry for params "rank" \(14\)/,
+  );
   assert.deepEqual(
     listed[0].problems.map((p) => p.problem),
     ["unmatched"],
   );
-  const since = next.changesSince([queen, ace], deck);
+  const since = next.changesSince([queen, ace], deck).items;
   assert.equal(since.length, 1);
-  assert.deepEqual(Object.keys(since[0]), ["id", "error"]);
-  assert.match(since[0].error, /has no entry for params "rank" \(14\)/);
+  assert.deepEqual(Object.keys(since[0]), [
+    "id",
+    "layouts",
+    "errors",
+    "unsized",
+  ]);
+  assert.match(
+    since[0].errors[0].error,
+    /has no entry for params "rank" \(14\)/,
+  );
   // a changed table changes the drawings of the cards it reaches
   const look = deckLook();
   look.layouts.face.panel.children[1].child.values[12] = faces[13];
   assert.deepEqual(
-    deck.changes([queen], createGenerator(look)).map((c) => c.layouts),
+    deck.changes([queen], createGenerator(look)).items.map((c) => c.layouts),
     [["face"]],
   );
 });

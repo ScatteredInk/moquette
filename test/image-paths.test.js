@@ -15,6 +15,7 @@ import {
   fill,
 } from "../src/index.js";
 import { pixel } from "./pixel.js";
+import { listed as result } from "./listed.js";
 
 const look = {
   palette: {
@@ -334,8 +335,11 @@ test("changes and changesSince write each path as itself and read no file (rule 
     { id: "b", content: { cover: "/c.jpg" } },
   ]).collection;
   // the same look: nothing listed, and no error for want of images
-  assert.deepEqual(gen.changes(collection, createGenerator(look)), []);
-  assert.deepEqual(gen.changesSince(collection, createGenerator(look)), []);
+  assert.deepEqual(gen.changes(collection, createGenerator(look)), result());
+  assert.deepEqual(
+    gen.changesSince(collection, createGenerator(look)),
+    result(),
+  );
   // another look is still compared by drawing: every colour's last digit changed
   const other = {
     ...look,
@@ -354,7 +358,7 @@ test("changes and changesSince write each path as itself and read no file (rule 
     gen.changesSince(collection, createGenerator(other)),
   ])
     assert.deepEqual(
-      listed.map(({ id, layouts }) => ({ id, layouts })),
+      listed.items.map(({ id, layouts }) => ({ id, layouts })),
       [
         { id: "a", layouts: ["card", "plain"] },
         { id: "b", layouts: ["card", "plain"] },

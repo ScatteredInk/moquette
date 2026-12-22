@@ -1229,7 +1229,7 @@ test("changes and refit refuse what they can't run, with their help", async () =
   assert.match(nowhere.err, /--since \.\/old: no copy of moquette there/);
 });
 
-test("changes prints the library's list, or with --json the list as it is", async () => {
+test("changes prints the library's result in lines, or with --json as it is", async () => {
   const cwd = recordsIn();
   const expected = recordsGen(RECORDS_LOOK).changes(
     parseCollection(RECORDS_TEXT),
@@ -1248,7 +1248,7 @@ test("changes prints the library's list, or with --json the list as it is", asyn
   );
   assert.equal(json.code, 0, json.err);
   assert.deepEqual(JSON.parse(json.out), expected);
-  assert.equal(expected.length, 1);
+  assert.equal(expected.items.length, 1);
   // from stdin, in lines; a problem on an indented line
   const text = RECORDS_TEXT.replace(
     '"artist":"Clarice Odom"',
@@ -1281,7 +1281,7 @@ test("changes prints the library's list, or with --json the list as it is", asyn
   assert.equal(existsSync(join(cwd, "page.html")), false);
 });
 
-test("--sizes gives changes and changesSince sizes, and a missing size names it", async () => {
+test("--sizes gives changes and changesSince sizes, and a layout with none is listed as not compared", async () => {
   const { sizes, ...unsized } = RECORDS_LOOK;
   const cwd = recordsIn(unsized, unsized);
   const since = [
@@ -1293,11 +1293,8 @@ test("--sizes gives changes and changesSince sizes, and a missing size names it"
     PREVIOUS,
   ];
   const r = await cli(since, { cwd });
-  assert.equal(r.code, 1);
-  assert.equal(
-    r.err,
-    `moquette changes: item "second-shift" has no size for "sleeve": give one in the item's sizes, the config's sizes or --sizes sleeve=<W>x<H>\n`,
-  );
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /^second-shift {2}not compared: sleeve, disc$/m);
   const sized = await cli(
     [...since, "--sizes", "sleeve=600x600", "--sizes", "disc=300x300"],
     { cwd },
@@ -1423,7 +1420,7 @@ test("changes --since lists an item this version can't draw for a missing field,
   assert.equal(r.code, 0, r.err);
   assert.equal(
     r.out,
-    `second-shift  error: this version can't draw it in "sleeve" at 600 x 600: item "second-shift": layout "sleeve" (alternative "right") needs text "title"\n`,
+    `second-shift  error: this version can't draw it in "sleeve" at 600 x 600: item "second-shift": layout "sleeve" (alternative "right") needs text "title"\nsecond-shift  error: this version can't draw it in "disc" at 600 x 600: item "second-shift": layout "disc" needs text "title"\n`,
   );
   const shown = [
     ...readFileSync(page, "utf8").matchAll(
@@ -1469,4 +1466,68 @@ test("changes -o shows only the current look for a design a new look without a p
   );
   assert.ok(captions.length > 0);
   assert.ok(captions.every((c) => c === "current"));
+});
+
+test("changes -o draws a fixed layout only an item sizes, and the renewed design where neither look can draw the stored one", async () => {
+  const inner = JSON.parse(
+    readFileSync(
+      new URL("./fixtures/records-inner.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const look = {
+    ...RECORDS_LOOK,
+    layouts: { ...RECORDS_LOOK.layouts, ...inner.layouts },
+    fixed: inner.fixed,
+  };
+  const next = structuredClone(look);
+  next.fixed.inner.seed = 2;
+  next.fixed.inner.patterns.sleevelabel = "grille";
+  const cwd = recordsIn(look, next);
+  const items = parseCollection(RECORDS_TEXT);
+  const [first, second] = items;
+  writeFileSync(
+    join(cwd, "two.json"),
+    formatCollection([
+      { ...first, sizes: { inner: [300, 300] } },
+      { ...second, design: { ...second.design, base: "lilac" } },
+    ]),
+  );
+  const r = await cli(
+    [
+      "changes",
+      "records.json",
+      "records.next.json",
+      "--items",
+      "two.json",
+      "-o",
+      "page.html",
+    ],
+    { cwd },
+  );
+  assert.equal(r.code, 0, r.err);
+  const because = `error: the %s look can't draw its design: "lilac" is not a colour in this palette`;
+  const lines = r.out.trimEnd().split("\n");
+  assert.equal(lines[0], "fixed  inner");
+  assert.equal(lines.length, 3);
+  ["current", "new"].forEach((side, i) => {
+    assert.ok(
+      lines[i + 1].startsWith(`${second.id}  ${because.replace("%s", side)}`),
+    );
+  });
+  const rows = [
+    ...readFileSync(join(cwd, "page.html"), "utf8").matchAll(
+      /<h2>([^<]*)<\/h2>((?:<figure.*?<\/figure>)*)/g,
+    ),
+  ].map(([, label, figures]) => [
+    label,
+    [...figures.matchAll(/<figcaption>([^<]*)<\/figcaption>/g)].map(
+      (m) => m[1],
+    ),
+  ]);
+  assert.deepEqual(rows, [
+    ["fixed  inner", ["current", "new"]],
+    [`${second.id}  sleeve`, ["renewed"]],
+    [`${second.id}  disc`, ["renewed"]],
+  ]);
 });
