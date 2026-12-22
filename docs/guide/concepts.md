@@ -75,6 +75,8 @@ Composing spreads choices across the series: patterns, window shapes and layout 
 
 A design without `base`, and any design in a look without a palette, holds only layout choices: `check` checks its `windows`, `layouts` and `seed`, and reads no other field.
 
+A choice nothing uses is ignored: a pattern for a slot items' designs don't choose, and an alternative for a layout the look doesn't have or that has no alternatives. A design that names a pattern for a slot no layout fills still fits after that pattern is removed from the look or given `choice: false`. `refit` leaves such an entry on a design it keeps.
+
 A design may lack a pattern slot or window slot the generator has; `draw` fills it from the design's seed. `compose`, `draw`, `options`, `choose` and `refit` check designs with `check` and add no rules of their own. `gen.vocabulary` lists the names a generator accepts.
 
 ## Palette and colour slots

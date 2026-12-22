@@ -1525,7 +1525,8 @@ export function createGenerator(look, opts = {}) {
 
   /**
    * Refuse a design that names anything outside this generator. An alternative recorded for a layout the generator no longer
-   * has, or that no longer has alternatives, is ignored. A design may lack a pattern slot or window slot the generator has
+   * has, or that no longer has alternatives, is ignored, and so is a pattern for a slot items' designs don't choose, such
+   * as one no layout uses. A design may lack a pattern slot or window slot the generator has
    * (one the look gained after the design was made): draw fills it from the design's seed. Only the layout choices
    * (windows, layouts and seed) are checked in a design without `base`, and in any design in a look without a palette.
    * @param {import('./types.js').Design} design
@@ -1565,8 +1566,10 @@ export function createGenerator(look, opts = {}) {
       throw new Error(
         "a design needs patterns: { pattern slot: pattern name }",
       );
-    // a pattern slot or window slot the design lacks is filled when it is drawn (filled, above)
+    // a pattern slot or window slot the design lacks is filled when it is drawn (filled, above); a pattern for a slot
+    // items' designs don't choose isn't read
     for (const [slot, name] of Object.entries(design.patterns)) {
+      if (!slots.patterns.has(slot)) continue;
       checkPattern(name);
       if (own(slotChoices, slot) && !own(slotChoices, slot).includes(name))
         throw new Error(

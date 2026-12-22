@@ -129,6 +129,22 @@ test("items' designs don't choose a slot only a layout with a fixed design reach
   assert.deepEqual(gen.compose([withChoice]).collection, [withChoice]);
 });
 
+test("every pattern a fixed design gives is checked, for a slot its layout doesn't reach too; a stored design's isn't", () => {
+  const extra = { ...back.patterns, gone: "nonesuch" };
+  assert.match(
+    refusal({ ...back, patterns: extra }),
+    /^fixed\.back\.patterns\.gone: "nonesuch" is not a pattern here$/,
+  );
+  const [item] = stored();
+  for (const slot of ["backfield", "gone"])
+    assert.doesNotThrow(() =>
+      gen.check({
+        ...item.design,
+        patterns: { ...item.design.patterns, [slot]: "nonesuch" },
+      }),
+    );
+});
+
 test("items' designs don't choose the alternative of a layout with a fixed design", () => {
   const alts = createGenerator(
     look({
