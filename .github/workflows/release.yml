@@ -17,9 +17,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # the full test matrix, macOS included, must pass before anything is published
+  # the test matrix must pass before anything is published. macOS is left out: GitHub often has no macOS runner free and
+  # cancels the jobs before they start, so a release could never publish. Pushes to main still run macOS, and the
+  # maintainer runs the macOS tests before tagging when those jobs didn't start (CONTRIBUTING.md, "Releases")
   test:
     uses: ./.github/workflows/test.yml
+    with:
+      skip-macos: true
     permissions:
       contents: read
 
