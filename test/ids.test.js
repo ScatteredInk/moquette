@@ -125,7 +125,7 @@ test("the ids of the example drawings are unique, and every reference leads to o
     for (const svg of svgs) checkIds(svg, name);
 });
 
-// patterns with many clips of every kind, alone and inside each other
+// patterns with many clips of every kind, alone and inside each other. Each kind has its own test, so that none takes long
 const dot = shape("circle", { size: range(0.4, 0.9), colour: "b" });
 const mixed = {
   spot,
@@ -139,28 +139,31 @@ const mixed = {
     repeat({ across: 4, clip: true }, repeat({ across: 2, clip: true }, dot)),
   ),
   "rays in shapes in cells": repeat(
-    { across: 5, symmetry: "d2" },
+    { across: 5, symmetry: "d2", clip: true },
     shape(
       pick("circle", "square"),
       { size: 0.9 },
-      rays({ count: 5 }, layers(ground("a"), dot)),
+      rays({ count: 3 }, layers(ground("a"), dot)),
     ),
   ),
   "layouts in cells": repeat(
-    { across: 4 },
+    { across: 5, clip: true },
     shape(
       "circle",
       { size: range(0.6, 0.9) },
       over(
         fill("q"),
         cutout({ shape: "square", size: 0.5 }, fill("q")),
-        border({ slot: "q", thickness: 1, corner: dot }),
+        border({ slot: "q", thickness: 3, corner: dot }),
       ),
     ),
   ),
-  "shapes in a subdivision": subdivide(
-    { depth: 5, ratio: range(0.3, 0.7) },
-    layers(ground(pick("a", "c")), shape("circle", { size: 0.8 }, spot)),
+  "shapes in subdivisions in cells": repeat(
+    { across: 5, clip: true },
+    subdivide(
+      { depth: 2, ratio: range(0.3, 0.7) },
+      layers(ground(pick("a", "c")), shape("circle", { size: 0.8 }, spot)),
+    ),
   ),
 };
 const layouts = {
@@ -190,13 +193,14 @@ const layouts = {
   ],
 };
 
-test("ids are unique whatever clips a drawing has, and a prefix that looks like an id", () => {
-  for (const [p, pattern] of Object.entries(mixed))
+// a prefix that looks like an id
+const id = "t-0-k0";
+for (const [p, pattern] of Object.entries(mixed))
+  test(`ids are unique in every kind of region: ${p}`, () => {
     for (const [l, [layout, size]] of Object.entries(layouts)) {
-      const id = "t-0-k0";
       const gen = createGenerator({
         palette,
-        patterns: { face: pattern, small: repeat({ across: 3 }, dot) },
+        patterns: { face: pattern, small: dot },
         slots: { p: ["face"], q: ["small"] },
         layouts: { tile: layout },
         sizes: { tile: size },
@@ -205,46 +209,50 @@ test("ids are unique whatever clips a drawing has, and a prefix that looks like 
       const ids = checkIds(gen.draw(item, "tile", { id }).svg, `${p}, ${l}`);
       for (const x of ids) assert.ok(x.startsWith(`${id}-`), x);
     }
-});
+  });
 
-test("a drawing keeps the ids moquette 0.3 gave it, unless two were the same", () => {
-  const lattice = repeat({ across: 5, clip: true }, dot);
-  const patterns = {
-    dots: repeat({ across: 40 }, dot),
-    clipped: repeat({ across: 6, clip: true }, dot),
-    "clipped, many": repeat({ across: 12, clip: true }, dot),
-    nested: repeat({ across: 4, bleed: 3 }, lattice),
-    // some cells are drawn and left out, as they miss the region; the ids in them stay free for the cells drawn later
-    "cells left out": repeat(
+const lattice = repeat({ across: 5, clip: true }, dot);
+const sizes = { square: [600, 600], strip: [1500, 30], panel: [100, 380] };
+// patterns moquette 0.3 can draw, each with the sizes at which 0.3 used an id twice
+const before = {
+  dots: [repeat({ across: 40 }, dot), []],
+  clipped: [
+    repeat({ across: 6, clip: true }, dot),
+    ["square", "strip", "panel"],
+  ],
+  "clipped, many": [
+    repeat({ across: 12, clip: true }, dot),
+    ["square", "strip", "panel"],
+  ],
+  nested: [repeat({ across: 4, bleed: 3 }, lattice), []],
+  // some cells are drawn and left out, as they miss the region; the ids in them stay free for the cells drawn later
+  "cells left out": [
+    repeat(
       { across: 27, bleed: 1 },
       repeat(
         { across: 4, lattice: "row", clip: true, bleed: 1 },
         shape("square", { size: range(0.3, 0.9), colour: "c" }),
       ),
     ),
-    layered: layers(repeat({ across: 28 }, dot), lattice),
-  };
-  let same = 0,
-    clashed = 0;
-  for (const [p, pattern] of Object.entries(patterns))
-    for (const [l, size] of Object.entries({
-      square: [600, 600],
-      strip: [1500, 30],
-      panel: [100, 380],
-    }))
+    ["square"],
+  ],
+  layered: [layers(repeat({ across: 28 }, dot), lattice), []],
+};
+for (const [p, [pattern, clashes]] of Object.entries(before))
+  test(`a drawing keeps the ids moquette 0.3 gave it, unless two were the same: ${p}`, () => {
+    for (const [l, size] of Object.entries(sizes))
       for (const seed of ["one", "two"]) {
         const was = drawn(pattern, fill("p"), size, { make: previous, seed });
         const now = drawn(pattern, fill("p"), size, { seed });
         checkIds(now, `${p}, ${l}`);
-        if (repeated(was).length) {
-          clashed++;
-          assert.notEqual(now, was, `${p}, ${l}`);
-          // only the ids differ
-          assert.equal(now.replace(/_+(?=["\\)])/g, ""), was, `${p}, ${l}`);
-        } else {
-          same++;
-          assert.equal(now, was, `${p}, ${l}`);
-        }
+        const clashed = clashes.includes(l);
+        assert.equal(repeated(was).length > 0, clashed, `${p}, ${l}, in 0.3`);
+        if (clashed) assert.notEqual(now, was, `${p}, ${l}`);
+        // where 0.3 used an id twice, only the ids differ
+        assert.equal(
+          clashed ? now.replace(/_+(?=["\\)])/g, "") : now,
+          was,
+          `${p}, ${l}`,
+        );
       }
-  assert.ok(same && clashed, `${same} the same, ${clashed} with repeated ids`);
-});
+  });
