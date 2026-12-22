@@ -109,3 +109,32 @@ A part's options other than `shape` and `key` can be `pick`, `range`, `chance`, 
 - A value's key is the design's seed, the built shape's name, the part's `key` or place, and the option (and for `at` and `[w, h]`, which number); a `key` of "1" is not the place 1. Adding a part after the others leaves the numbers of the others unchanged; to insert one before them, give the parts `key`s. Renaming a built shape redraws it.
 - `once(value, key)` gives every part of the shape that uses the same key one value per design, so a random shape can be symmetrical, as the club's three leaves are. Its key is the design's seed, the shape's name and the `once` key, and it holds within that shape only, not across the design's layouts and patterns.
 - A built shape named as a part is keyed by its own name, so two parts that name the same built shape draw the same shape.
+
+#### An outline that varies
+
+The numbers in a shape's path are the same in every design, but a built shape can repeat one path in parts that vary. Here one petal, drawn from the box's centre to its top edge, is turned about the centre. Each petal has its own length and a small turn of its own, and the design picks the number of petals.
+
+```js
+const outline = [
+  [.05, 0], [.068, -.08], [.108, -.16], [.141, -.23], [.155, -.3], [.145, -.37],
+  [.124, -.42], [.093, -.46], [.059, -.485], [.027, -.497], [0, -.5], [-.027, -.497],
+  [-.059, -.485], [-.093, -.46], [-.124, -.42], [-.145, -.37], [-.155, -.3], [-.141, -.23],
+  [-.108, -.16], [-.068, -.08], [-.05, 0],
+]
+const bloom = (n) => ({ parts: Array.from({ length: n }, (_, i) => ({
+  shape: 'petal', size: [5 / n, range(.75, 1)], rotate: range((i - .1) * 360 / n, (i + .1) * 360 / n),
+})) })
+
+userShapes: {
+  petal: [['M', ...outline[0]], ...outline.slice(1).map((p) => ['L', ...p]), ['Z']],
+  'bloom-4': bloom(4), 'bloom-5': bloom(5), 'bloom-6': bloom(6),
+  bloom: { parts: [{ shape: pick('bloom-4', 'bloom-5', 'bloom-6') }] },
+}
+```
+
+<div class="art-grid">
+  <figure v-for="s in data.blooms" :key="s.name"><div v-html="s.svg"></div><figcaption>{{ s.name }}</figcaption></figure>
+</div>
+
+- The petal is made of straight lines because `size: [w, h]` can't size a shape with arcs.
+- Parts are placed, sized, turned, mirrored and cut whole. A path's own numbers can't be values: `createGenerator` refuses them, so one point of an outline can't move on its own.

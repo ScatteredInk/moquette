@@ -34,8 +34,8 @@ function inBox(cmds) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" role="img">${g}<path d="${pathData(cmds, m)}" fill="${INK}"/></svg>`;
 }
 
-// the built shapes on the page, drawn by geometry: a cutout of each, and the club for three designs
-const { range, once, cutout, createGenerator } = lib;
+// the built shapes on the page, drawn by geometry: a cutout of each, and those that vary for several designs
+const { range, once, pick, cutout, createGenerator } = lib;
 const HEART = [
   ["M", 0, 0.425],
   ["L", -0.4, -0.005],
@@ -44,6 +44,37 @@ const HEART = [
   ["Z"],
 ];
 const leaf = () => once(range(0.38, 0.44), "leaf");
+// a petal from the box's centre to its top edge, and blooms of 4 to 6 of them
+const OUTLINE = [
+  [0.05, 0],
+  [0.068, -0.08],
+  [0.108, -0.16],
+  [0.141, -0.23],
+  [0.155, -0.3],
+  [0.145, -0.37],
+  [0.124, -0.42],
+  [0.093, -0.46],
+  [0.059, -0.485],
+  [0.027, -0.497],
+  [0, -0.5],
+  [-0.027, -0.497],
+  [-0.059, -0.485],
+  [-0.093, -0.46],
+  [-0.124, -0.42],
+  [-0.145, -0.37],
+  [-0.155, -0.3],
+  [-0.141, -0.23],
+  [-0.108, -0.16],
+  [-0.068, -0.08],
+  [-0.05, 0],
+];
+const bloom = (n) => ({
+  parts: Array.from({ length: n }, (_, i) => ({
+    shape: "petal",
+    size: [5 / n, range(0.75, 1)],
+    rotate: range(((i - 0.1) * 360) / n, ((i + 0.1) * 360) / n),
+  })),
+});
 const BUILT = {
   heart: HEART,
   spade: {
@@ -67,10 +98,19 @@ const BUILT = {
       { shape: "circle", at: [0.5, 0.45], size: 0.2, cut: true },
     ],
   },
+  petal: [
+    ["M", ...OUTLINE[0]],
+    ...OUTLINE.slice(1).map((p) => ["L", ...p]),
+    ["Z"],
+  ],
+  "bloom-4": bloom(4),
+  "bloom-5": bloom(5),
+  "bloom-6": bloom(6),
+  bloom: { parts: [{ shape: pick("bloom-4", "bloom-5", "bloom-6") }] },
 };
 function built() {
   const S = 120,
-    names = ["spade", "open-heart", "club"];
+    names = ["spade", "open-heart", "club", "bloom"];
   const gen = createGenerator({
     userShapes: BUILT,
     layouts: Object.fromEntries(
@@ -78,17 +118,24 @@ function built() {
     ),
     sizes: Object.fromEntries(names.map((n) => [n, [S, S]])),
   });
-  const items = gen.compose(["a", "b", "c"].map((id) => ({ id }))).collection;
+  const items = gen.compose(
+    ["a", "b", "c", "d", "e"].map((id) => ({ id })),
+  ).collection;
   const svg = (item, name) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" role="img"><path d="${gen.geometry(item, name).regions[0].outline}" fill="#3c3a36"/></svg>`;
-  return [
-    { name: "spade", svg: svg(items[0], "spade") },
-    { name: "open-heart", svg: svg(items[0], "open-heart") },
-    ...items.map((item, i) => ({
-      name: `club, design ${i + 1}`,
-      svg: svg(item, "club"),
-    })),
-  ];
+  const designs = (name, n) =>
+    items.slice(0, n).map((item, i) => ({
+      name: `${name}, design ${i + 1}`,
+      svg: svg(item, name),
+    }));
+  return {
+    built: [
+      { name: "spade", svg: svg(items[0], "spade") },
+      { name: "open-heart", svg: svg(items[0], "open-heart") },
+      ...designs("club", 3),
+    ],
+    blooms: designs("bloom", 5),
+  };
 }
 
 export default {
@@ -106,7 +153,7 @@ export default {
         ),
       })),
       kite: inBox(KITE),
-      built: built(),
+      ...built(),
     };
   },
 };

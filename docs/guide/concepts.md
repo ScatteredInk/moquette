@@ -102,7 +102,7 @@ sketch.draw(item, 'sleeve');                          // Error: the look has no 
 
 ## Shapes
 
-A shape is a closed path in the unit box `[-.5, .5]²` made of straight lines and circular arcs. Because arcs stay circular under rotation, mirroring and uniform scaling, every shape transforms exactly. See the [Shape library](/reference/shapes) for the built-in set; `star(n,k)` and `polygon(n)` are parametric, and `look.userShapes` adds more, as path commands or [built from other shapes](/reference/shapes#built-shapes).
+A shape is a closed path in the unit box `[-.5, .5]²` made of straight lines and circular arcs. Because arcs stay circular under rotation, mirroring and uniform scaling, every shape transforms exactly. See the [Shape library](/reference/shapes) for the built-in set; `star(n,k)` and `polygon(n)` are parametric, and `look.userShapes` adds more, as path commands or [built from other shapes](/reference/shapes#built-shapes). A built shape's [outline can vary](/reference/shapes#an-outline-that-varies) from design to design.
 
 ## Patterns
 
