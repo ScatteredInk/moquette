@@ -14,6 +14,7 @@ import {
   pick,
   param,
 } from "../src/index.js";
+import * as previous from "moquette-0.3";
 
 // a split part sized by its text: 'auto' parts, the order other parts give way in, nested needs, the refusals; draw's
 // paintText; geometry's font, fontSize and rotate
@@ -364,6 +365,227 @@ test("looks without 'auto' parts are unchanged: a min only counts when an 'auto'
     withMin.draw(item, "spine", { size: [60, 300] }).svg,
     plain.draw(item, "spine", { size: [60, 300] }).svg,
   );
+});
+
+// every split part is an over of an anchor and its content, so the anchors give the parts' boxes
+const sizesOf = (axis, parts, size, texts = {}, params = {}) => {
+  const gen = make({
+    spine: split(
+      axis,
+      parts.map(([s, child, ...rest], i) => [
+        s,
+        over(anchor(`p${i}`), child),
+        ...rest,
+      ]),
+    ),
+  });
+  const item = gen.compose([{ id: "x", text: texts, params }]).collection[0];
+  const { anchors, regions } = gen.geometry(item, "spine", { size });
+  for (const { path, box: b } of regions)
+    assert.ok(
+      b.every(Number.isFinite) && b[2] >= 0 && b[3] >= 0,
+      `${path.join(".")} at ${size}: [${b}]`,
+    );
+  assert.doesNotMatch(gen.draw(item, "spine", { size }).svg, /NaN|Infinity/);
+  return parts.map((_, i) => anchors[`p${i}`][axis === "x" ? "w" : "h"]);
+};
+const tag = (opts = {}) => text({ field: "tag", optional: true, ...opts });
+
+test("an 'auto' part that needs nothing has the size 0 beside numbered parts that sum to 1", () => {
+  const S = solid("base");
+  const parts = (child, opts = []) => [
+    [0.6, S, ...opts],
+    [0.3, S],
+    [0.1, S],
+    ["auto", child],
+  ];
+  const expected = [67.2, 33.6, 11.2, 0];
+  assert.deepEqual(sizesOf("x", parts(tag()), [112, 200]), expected);
+  assert.deepEqual(
+    sizesOf("x", parts(tag({ when: false })), [112, 200], { tag: "Ab" }),
+    expected,
+  );
+  assert.deepEqual(
+    sizesOf("x", parts(tag(), [{ min: 0.6 }]), [112, 200]),
+    expected,
+  );
+  // text that needs a length, with no room for it
+  assert.deepEqual(
+    sizesOf("x", parts(tag()), [112, 200], { tag: "Ab" }),
+    expected,
+  );
+});
+
+test("every part's size is a finite number of 0 or more, whatever the widths and the splits", () => {
+  const S = solid("base");
+  const numbers = [
+    [0.6, 0.3, 0.1],
+    [0.1, 0.2, 0.7],
+    [0.7, 0.2, 0.1],
+    [0.15, 0.35, 0.5],
+    [1 / 3, 1 / 3, 1 / 3],
+    [0.4, 0.3, 0.2, 0.1],
+    [1 / 7, 2 / 7, 4 / 7],
+    [1, 0],
+  ];
+  const nested = split("x", [
+    [0.5, S],
+    [0.5, S],
+    ["auto", tag()],
+  ]);
+  const others = [
+    [["auto", tag()]],
+    [
+      ["auto", tag()],
+      ["auto", text({ field: "b", optional: true })],
+    ],
+    [
+      ["auto", tag()],
+      ["*", nested],
+    ],
+    [
+      ["*", nested, { min: 0.8 }],
+      ["auto", nested],
+    ],
+    [["*", nested]],
+  ];
+  for (const list of numbers)
+    for (const min of [undefined, 0.4])
+      for (const other of others)
+        for (const texts of [{}, { tag: "Ab" }])
+          for (let w = 7; w < 400; w += 119) {
+            const parts = [
+              ...list.map((n) =>
+                min === undefined ? [n, S] : [n, S, { min }],
+              ),
+              ...other,
+            ];
+            const sizes = sizesOf("x", parts, [w, 60], texts),
+              sum = sizes.reduce((a, n) => a + n, 0);
+            assert.ok(Math.abs(sum - w) < 0.05, `${sizes} at ${w}`);
+          }
+});
+
+test("an 'auto' split in a '*' part left a hair below 0 has parts of size 0", () => {
+  const S = solid("base");
+  const outer = [0.6, 0.3, 0.1].map((n) => [n, S]);
+  for (const numbers of [[0.4], [0.5, 0.5], [0.7, 0.2, 0.1]]) {
+    const inner = split("x", [...numbers.map((n) => [n, S]), ["auto", tag()]]);
+    for (const width of [37, 112, 251.5])
+      assert.equal(sizesOf("x", [...outer, ["*", inner]], [width, 60])[3], 0);
+  }
+});
+
+test("random nested splits without 'auto' parts draw as moquette 0.3 draws them", () => {
+  // a small seeded generator (mulberry32), so every run draws the same splits
+  let seed = 1;
+  const random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const int = (n) => Math.floor(random() * n);
+  const shares = [
+    [0.6, 0.3, 0.1],
+    [0.7, 0.2, 0.1],
+    [0.15, 0.55, 0.3],
+    [0.5, 0.5],
+    [0.4, 0.25],
+  ];
+  const slots = ["base", "a", "b"];
+  const child = (depth) =>
+    depth && int(2) ? node(depth - 1) : solid(slots[int(slots.length)]);
+  const node = (depth) => {
+    const parts = shares[int(shares.length)].map((n) => [n, child(depth)]);
+    for (let stars = 1 + int(2); stars; stars--)
+      parts.splice(int(parts.length + 1), 0, ["*", child(depth)]);
+    return split(int(2) ? "x" : "y", parts, int(3) ? {} : { rule: 1 + int(4) });
+  };
+  const layouts = Object.fromEntries(
+    Array.from({ length: 600 }, (_, i) => [`l${i}`, node(2)]),
+  );
+  const config = { palette, layouts };
+  const now = createGenerator(config),
+    then = previous.createGenerator(config);
+  const [{ design }] = then.compose([{ id: "x" }]).collection;
+  const item = { id: "x", design };
+  const sizes = [
+    [112, 200],
+    [251.5, 60],
+    [333, 377],
+  ];
+  const differ = Object.keys(layouts).filter((name) =>
+    sizes.some(
+      (size) =>
+        now.draw(item, name, { size }).svg !==
+        then.draw(item, name, { size }).svg,
+    ),
+  );
+  assert.deepEqual(differ, []);
+});
+
+test("a part sized by a value node that leaves no room gives an 'auto' part the size 0", () => {
+  const S = solid("base");
+  const parts = [
+    [param("a"), S],
+    [param("b"), S],
+    [param("c"), S],
+    ["auto", tag()],
+  ];
+  assert.deepEqual(
+    sizesOf("x", parts, [112, 200], {}, { a: 0.6, b: 0.3, c: 0.1 }),
+    [67.2, 33.6, 11.2, 0],
+  );
+});
+
+test("a nested split's '*' part left nothing but a rounding error has no need", () => {
+  const S = solid("base");
+  const inner = (...sizes) =>
+    split("x", [...sizes.map((n) => [n, S]), ["*", tag()]]);
+  // 1 − (.6 + .3 + .1) is a hair above 0, 1 − (.5 + .5) is 0
+  for (const child of [inner(0.6, 0.3, 0.1), inner(0.5, 0.5)])
+    assert.deepEqual(
+      sizesOf(
+        "x",
+        [
+          ["auto", child],
+          ["*", S],
+        ],
+        [112, 200],
+        { tag: "Ab" },
+      ),
+      [0, 112],
+    );
+});
+
+test("a need too large to divide by, or below 0, still gives a finite size of 0 or more", () => {
+  const S = solid("base");
+  const at = (child, texts = { tag: "Ab" }) =>
+    sizesOf(
+      "x",
+      [
+        ["auto", child],
+        ["*", S],
+      ],
+      [112, 200],
+      texts,
+    );
+  // a need divided by a tiny share is beyond the largest number
+  assert.deepEqual(at(box({ size: [1e-320, 1] }, tag())), [112, 0]);
+  // letters tracked closer than their widths: the line has no length
+  assert.deepEqual(at(tag({ tracking: -3 })), [0, 112]);
+  assert.deepEqual(at(tag({ tracking: -3, pad: 0.2 })), [0, 112]);
+  // a box whose size across the axis is below 0 keeps it, and the 'auto' part around it has the size 0
+  const gen = make({
+    spine: split("x", [
+      ["auto", over(anchor("part"), box({ size: [1, -0.5] }, tag()))],
+      ["*", S],
+    ]),
+  });
+  const [item] = gen.compose([{ id: "x", text: { tag: "Ab" } }]).collection;
+  const { anchors } = gen.geometry(item, "spine", { size: [112, 200] });
+  assert.equal(anchors.part.w, 0);
 });
 
 test("geometry equals draw for 'auto' parts", () => {
