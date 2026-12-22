@@ -115,8 +115,10 @@ given, are drawn with placeholders for the fields they lack.
 Lists the stored items that draw differently, in the series' order, and changes nothing. With <new-config>, compares
 <config> with it, as the library's changes does: one line per item, with the layouts that differ, or an error, then
 each of its problems against <new-config>, indented. With --since, compares the moquette installed as <moquette> with
-this one, both drawing <config>, as changesSince does; <config> may name another version in its moquette field. A
-layout with a fixed design is listed once, as "fixed". Exits 0 whatever it lists.
+this one, as changesSince does; <config> may name another version in its moquette field. Both are given <config>. If
+<moquette> refuses it, for options added since, --since takes a module that exports a createGenerator, which gives the
+previous version the config from before they were added. A layout with a fixed design is listed once, as "fixed". Exits
+0 whatever it lists.
   --items <file|->         the series, as in compose
   --since <moquette>       the previous version: an installed package's name, such as moquette-0.3, found from the
                            working folder; or a path from the working folder, beginning . or /, to its folder or entry file
