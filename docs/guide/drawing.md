@@ -207,6 +207,7 @@ Each region has:
 | `path` | the keys that locate the node in the look, e.g. `['layouts', 'disc', 'children', 3]`. It is not a stable id: editing the layout changes it |
 | `type` | the node's type |
 | `slot`, `slots`, `field`, `content`, `shape` | as the node names them |
+| `pattern` | the pattern a `fill` or `border` [places directly](/guide/layouts#a-pattern-placed-directly), its name resolved; in a `panels` node's `slots`, `{ pattern }`. A name given by a value is left out when the node's `when` is false, and for a `fill` behind a cutout's image when the item's params don't give it |
 | `box` | `[x, y, width, height]`: the region the node is drawn in. For a `box` node, the box it places its child in; for a cutout, its size square, as its anchor |
 | `lines` | a text node's lines, each `{ text, box }`: the text after `case`, and its box from cap height to baseline, turned with the node's `rotate`. `[]` when the node sets nothing |
 | `font` | a text node's font, as its name in `look.fonts`. Given when the node sets text |

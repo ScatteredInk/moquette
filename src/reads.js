@@ -1,7 +1,7 @@
 // What a layout reads from an item: text fields (from its text nodes), images (named by its cutouts' `content`) and params
-// (from param() and lookup() anywhere in it, in the patterns its slots can draw, or in the parts of the built shapes it can
-// reach). Each read is required unless the look
-// gives a fallback: an optional text node, a cutout with a child to draw without its image, a param or lookup with
+// (from param() and lookup() anywhere in it, in the patterns its slots can draw or it places directly, or in the parts of
+// the built shapes it can reach). Each read is required unless the look gives a fallback: an optional text node, a cutout
+// with a child to draw without its image, a param or lookup with
 // `otherwise`. A lookup's entry is chosen from params alone: when the params are known, only the chosen entry is read.
 // When the images given are known, a cutout showing its image reads nothing of its child.
 
@@ -255,11 +255,24 @@ function childReads(node, reads, env, path) {
   return reads;
 }
 
-/** what a cutout's child reads: a fill's options and slot, any other node as a child, or a lookup choosing either */
-function cutoutChildReads(x, reads, env, path, slot) {
+/**
+ * What fills a fill, border or panels node: the names of its slots, and `{ pattern: name }` for each pattern it places
+ * directly; one named by a value gives every name `refNames` finds with the params
+ */
+const fillings = (node, params) =>
+  (node.type === "panels" ? node.slots : [node]).flatMap((x) =>
+    typeof x === "string"
+      ? [x]
+      : x.pattern === undefined
+        ? [x.slot]
+        : refNames(x.pattern, { params }).map((pattern) => ({ pattern })),
+  );
+
+/** what a cutout's child reads: a fill's options and pattern, any other node as a child, or a lookup choosing either */
+function cutoutChildReads(x, reads, env, path, filled) {
   if (isLookup(x)) {
     for (const e of lookupReads(x, reads, env.params ?? null, false))
-      cutoutChildReads(e, reads, env, path, slot);
+      cutoutChildReads(e, reads, env, path, filled);
     return;
   }
   if (!isObject(x)) return;
@@ -267,14 +280,16 @@ function cutoutChildReads(x, reads, env, path, slot) {
     for (const [ck, cx] of Object.entries(x))
       if (!["type", "when", "slot"].includes(ck))
         valueReads(cx, reads, env.params ?? null);
-    slot(x.slot);
+    filled(x);
   } else childReads(x, reads, env, `${path}/c`);
 }
 
 /**
  * Records what a layout node reads, in look order. `env`: `{ reached(node, path) → whether a node with `when` is drawn,
- * patterns(slot) → the pattern nodes a slot may draw, library, params, content, shapes }`; `content`: the images given,
- * by name (none to read every cutout's child); `shapes`: `{ built (name → built shape), motifs (the shapes `$motif` can be), windows(slot) → the shapes a cutout's window can be }`, `params` null to read every entry of every
+ * patterns(filling) → the pattern nodes a slot, by its name, may draw, or the one `{ pattern: name }` names, library,
+ * params, content, shapes }`; `content`: the images given, by name (none to read every cutout's child); `shapes`:
+ * `{ built (name → built shape), motifs (the shapes `$motif` can be), windows(slot) → the shapes a cutout's window can
+ * be }`, `params` null to read every entry of every
  * lookup. Paths are renderLayout's, so `when` resolves as it is drawn.
  */
 export function layoutReads(node, reads, env, path = "L") {
@@ -306,11 +321,15 @@ export function layoutReads(node, reads, env, path = "L") {
       ? [node.shape]
       : shapes.windows(node.windowSlot || DEFAULTS.cutout.windowSlot))
       shapeReads(n, reads, params, shapes);
-  // a slot's patterns; inside a pattern's region, each slot is read once
-  const slot = (s) => {
+  // the patterns that fill a node; inside a pattern's region, each slot and each pattern placed directly is read once
+  const filled = (x) => {
+    for (const s of fillings(x, params)) filling(s);
+  };
+  const filling = (s) => {
+    const key = typeof s === "string" ? `slot ${s}` : `pattern ${s.pattern}`;
     if (env.slotsRead) {
-      if (env.slotsRead.has(s)) return;
-      env.slotsRead.add(s);
+      if (env.slotsRead.has(key)) return;
+      env.slotsRead.add(key);
     }
     for (const p of env.patterns(s)) {
       const refsSeen = new Set();
@@ -328,7 +347,7 @@ export function layoutReads(node, reads, env, path = "L") {
     if (k === "child") {
       // a cutout draws a fill node's slot itself, never its when; a lookup may choose that fill, or any other child
       if (node.type === "cutout") {
-        if (!imageShown) cutoutChildReads(x, reads, env, path, slot);
+        if (!imageShown) cutoutChildReads(x, reads, env, path, filled);
       } else childReads(x, reads, env, `${path}/b`);
     } else if (k === "children")
       x.forEach((c, i) => {
@@ -345,8 +364,7 @@ export function layoutReads(node, reads, env, path = "L") {
       patternReads(x, reads, env, env.refsSeen ?? new Set());
     else valueReads(x, reads, params);
   }
-  if (node.type === "fill" || node.type === "border") slot(node.slot);
-  if (node.type === "panels") for (const s of node.slots) slot(s);
+  if (["fill", "border", "panels"].includes(node.type)) filled(node);
   return reads;
 }
 
@@ -371,7 +389,8 @@ export const allReads = (
 
 /**
  * The reads of a layout node drawn with one design: the nodes whose `when` is true for its seed and the params given, the
- * entries its lookups choose by those params, the pattern the design chose for each slot, the window it chose for each
+ * entries its lookups choose by those params, the pattern the design chose for each slot and those placed directly
+ * (`pattern`, given a slot's name or `{ pattern: name }`), the window it chose for each
  * cutout (`shapes.windows`) and the child of each cutout whose image isn't in `content`. A `when` that can't be resolved
  * (it reads a param that isn't given) draws nothing inside it.
  */
@@ -394,7 +413,7 @@ export const designReads = (
         return false;
       }
     },
-    patterns: (slot) => [pattern(slot)],
+    patterns: (s) => [pattern(s)],
     library,
   });
 

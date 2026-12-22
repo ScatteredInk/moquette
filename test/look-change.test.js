@@ -299,9 +299,17 @@ test("a pattern stored for a slot the look no longer has isn't read, once the pa
     const next = createGenerator(
       withStrip(patterns, { face: both.face }, { band: ["dots", "bands"] }),
     );
-    for (const item of collection.filter(
-      (x) => x.design.patterns.band !== "checks",
-    )) {
+    const fits = collection.filter((x) => x.design.patterns.band !== "checks");
+    assert.ok(fits.length);
+    // only the layout the new look leaves out is a change
+    assert.deepEqual(
+      old.changes(fits, next),
+      result(fits.map(({ id }) => ({ id, layouts: ["back"], problems: [] }))),
+    );
+    for (const item of fits) {
+      const { band } = item.design.patterns;
+      for (const d of next.options([item], item.id, { keep: ["patterns"] }))
+        assert.deepEqual(d.patterns, { band });
       assert.equal(item.design.patterns.rest, "checks");
       assert.equal(next.check(item.design), item.design);
       // it draws as it did, its ids included: they are made from the design as it is stored

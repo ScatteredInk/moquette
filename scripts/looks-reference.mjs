@@ -200,6 +200,7 @@ const NAMED = {
   LayoutNode: "layout node",
   PatternNode: "pattern node",
   ValueNode: "value node",
+  PlacedPattern: "`{ pattern, key }`",
   SplitPart: "`[size, child]` or `[size, child, { min }]`",
   Palette: "[palette](#palette)",
   ColourRules: "[rules](#rules)",

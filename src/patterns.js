@@ -1038,6 +1038,20 @@ export function refNames(v, opts = {}, cell = false) {
   opts.bad?.(v);
   return [];
 }
+/**
+ * The patterns a layout node places directly, in place of slots: each as [the name, or the value that gives it, its place
+ * in the node]
+ */
+export function placedIn(node) {
+  const named = (x, at) =>
+    x?.pattern === undefined ? [] : [[x.pattern, `${at}pattern`]];
+  if (node.type === "fill" || node.type === "border") return named(node, "");
+  if (node.type === "panels" && Array.isArray(node.slots))
+    return node.slots.flatMap((s, i) => named(s, `slots[${i}].`));
+  return [];
+}
+/** the pattern a design's name for it names: "tiles(triangle)" is the open pattern "tiles" with a motif */
+export const baseName = (name) => name.split("(")[0];
 // the names of the patterns a node refers to
 function refsIn(node, out = new Set()) {
   if (Array.isArray(node))

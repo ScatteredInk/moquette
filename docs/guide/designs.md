@@ -41,7 +41,7 @@ It doesn't depend on the item's `data`.
 
 The output doesn't depend on the time or on what else has been drawn. It is designed not to depend on the JavaScript engine either:
 
-- **Seeded randomness:** a 32-bit seed (FNV-1a) feeds a mulberry32 generator. The seed for each random value is built from the design's `seed`, the slot, the node's path in the pattern, the cell's index and the option name. Changing one part of a pattern therefore doesn't change random values elsewhere.
+- **Seeded randomness:** a 32-bit seed (FNV-1a) feeds a mulberry32 generator. The seed for each random value is built from the design's `seed`, the slot (or the `key`, else the name, of a pattern [placed directly](/guide/layouts#a-pattern-placed-directly)), the node's path in the pattern, the cell's index and the option name. Changing one part of a pattern therefore doesn't change random values elsewhere.
 - **Rounding:** coordinates are rounded to two decimal places, so tiny floating-point differences between engines almost never change the output.
 - **Exact rotations:** right-angle rotations use exact values, not `Math.cos`.
 - **Ordering:** no sorting depends on engine behaviour. Colour distances are exact integers, and shuffles use Fisher-Yates with the seeded generator.

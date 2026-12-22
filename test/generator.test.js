@@ -1061,11 +1061,11 @@ test("configs are validated when the generator is made, with the path of the pro
   );
   assert.throws(
     make({ layouts: { ...layouts, x: panels({ slots: [] }) } }),
-    /layouts\.x\.slots: must be a list of pattern slot names/,
+    /layouts\.x\.slots: must be a list of pattern slot names or \{ pattern, key \}/,
   );
   assert.throws(
     make({ layouts: { ...layouts, x: fill() } }),
-    /layouts\.x: layout node "fill" needs "slot"/,
+    /layouts\.x: layout node "fill" needs "slot" or "pattern"/,
   );
   assert.throws(
     make({ layouts: { ...layouts, x: cutout({}, { type: "blob" }) } }),
