@@ -354,7 +354,7 @@ export function shapesFor(shapes, built, rigid, seed, params) {
         throw new Error(
           `${path}.cut: a part's cut must be true or false, not ${JSON.stringify(cut)}`,
         );
-      const { placed, centres } = place(cmds, {
+      const { placed, centres } = placeShape(cmds, {
         sx: mirror === "x" ? -sw : sw,
         sy: mirror === "y" ? -sh : sh,
         turn,
@@ -381,10 +381,14 @@ export function shapesFor(shapes, built, rigid, seed, params) {
 /**
  * Shape commands sized (sx, sy, negative to mirror), then turned (degrees), then placed with their centre at (ax, ay), a
  * fraction of the box from its top-left corner; each point rounded to 6 decimal places. Each arc's centre is placed with
- * it, found from the commands as written (or as a built outline carries them), not from the placed, rounded ends.
+ * it, found from the commands as written (or as a built outline carries them), not from the placed, rounded ends. By
+ * default the shape stays where it is, its points rounded.
  * @returns {{ placed: Array<Array<string|number>>, centres: Array<[number, number] | null> }}
  */
-function place(cmds, { sx, sy, turn, ax, ay }) {
+export function placeShape(
+  cmds,
+  { sx = 1, sy = 1, turn = 0, ax = 0.5, ay = 0.5 } = {},
+) {
   const r = rotate(turn),
     flip = sx * sy < 0,
     s = Math.abs(sx);
