@@ -11,6 +11,45 @@ moquette follows semantic versioning, with one addition for rendered output, whi
 
 The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output; a release that changes them says so here.
 
+## 0.4.0 - 2026-12-22
+
+No change to composed designs. Rendered SVG is the same as 0.3.0's, ids included, except for images, for what the CLI draws in place of missing fields, for a `ref` drawn inside a `ref` to another pattern, and for drawings in which 0.3.0 repeated an id: see the image, placeholder, `ref` and id lines. `test/draw.snapshot.json` adds `records/picture` and `records/disc-framed`, and changes every other entry but `indigo/favicon` and `geometric/favicon`, because the tests now draw items with other text and params, which the default ids hash; 0.3.0 draws the same SVG for those items. `test/catalogue.snapshot.json` is unchanged. To upgrade a look, see [From 0.3 to 0.4](https://scatteredink.github.io/moquette/guide/designs#from-0-3-to-0-4).
+
+### Changed
+
+- **Breaking:** Refuse in `draw` an item without the text or a param its layout needs; 0.3 left missing text out, and needed a param only when the drawing used its value. `optional: true` on a text node draws nothing for missing text. `moquette render` and `gallery` list every such item and write nothing ([#154](https://github.com/ScatteredInk/moquette/pull/154))
+- **Breaking:** Show an image only in the cutouts whose `content` names it; 0.3 showed it in every cutout whose child fills the slot of that name. `moquette draw --content <name>=<url>` takes the same name ([#154](https://github.com/ScatteredInk/moquette/pull/154))
+- **Breaking:** Read an image path beside the collection through `draw`'s new option `images`, and refuse a path with a `..` segment or a `\`; `draw` throws for a path without `images`, where 0.3 wrote the path into the SVG. The CLI reads the file, a PNG, JPEG or GIF, and writes it into the SVG ([#174](https://github.com/ScatteredInk/moquette/pull/174))
+- **Breaking:** Return `{ fixed, items }` from `changes` in place of a list. Each entry of `items` has the lists `layouts`, `errors`, `unsized` and `problems`, and an item with problems is listed even when its drawings are equal ([#154](https://github.com/ScatteredInk/moquette/pull/154), [#173](https://github.com/ScatteredInk/moquette/pull/173), [#193](https://github.com/ScatteredInk/moquette/pull/193))
+- **Breaking:** Refuse a second argument to `createGenerator` that isn't its options, as `looks.map(createGenerator)` gives ([#159](https://github.com/ScatteredInk/moquette/pull/159))
+- **Breaking:** Refuse items with fields no layout reads in `moquette render --strict` and `gallery --strict`; without `--strict`, list the fields on stderr ([#154](https://github.com/ScatteredInk/moquette/pull/154))
+- **Breaking:** Make `base`, `accents` and `patterns` optional in the type `Design`, and `palette` in `GeneratorConfig`; type an image in an item's `content` as `string | ImagePart` ([#155](https://github.com/ScatteredInk/moquette/pull/155), [#175](https://github.com/ScatteredInk/moquette/pull/175))
+- Draw placeholders for missing text and images in `moquette draw --design`, in `render` and `gallery` with ids as arguments, and in `gallery` without items; 0.3 left them out ([#154](https://github.com/ScatteredInk/moquette/pull/154))
+
+### Added
+
+- Add `gen.reads`, the fields each layout reads from an item, and `gen.problems(item)`, the item's missing, unmatched and unread fields ([#154](https://github.com/ScatteredInk/moquette/pull/154), [#162](https://github.com/ScatteredInk/moquette/pull/162))
+- Add `placeholders` to `draw`, to draw an item without its required text or images and return them as `problems` ([#154](https://github.com/ScatteredInk/moquette/pull/154))
+- Add `gen.geometry(item, layout, options)`, the boxes, text lines and outlines a layout places, without drawing ([#155](https://github.com/ScatteredInk/moquette/pull/155))
+- Accept a look without a `palette`, for `compose` and `geometry`, and a design that holds only layout choices, which `compose` keeps ([#155](https://github.com/ScatteredInk/moquette/pull/155))
+- Add `gen.colours(design)`, the hex value of each colour slot, and `gen.textColour(design, options)`, the colour a text node draws in ([#156](https://github.com/ScatteredInk/moquette/pull/156))
+- Add the size `'auto'` to `split`, the length a part's text needs, and `min`, the least another part gives way to ([#157](https://github.com/ScatteredInk/moquette/pull/157))
+- Add `paintText` to `draw`, to leave the text out of the SVG ([#157](https://github.com/ScatteredInk/moquette/pull/157))
+- Add `changesSince`, to list the stored items a previous version of moquette draws differently; `moquette` in a look, the version its designs were approved under, which `createGenerator` checks unless given `upgrading: true`; and `version`, the installed version ([#159](https://github.com/ScatteredInk/moquette/pull/159), [#193](https://github.com/ScatteredInk/moquette/pull/193))
+- Add `lookup(name, values, otherwise)`, to choose a value or a node by one of the item's params ([#162](https://github.com/ScatteredInk/moquette/pull/162))
+- Accept pattern and layout nodes in every region of a pattern, including a child in `shape` and `rays`; any layout node as a cutout's child; and a value as `ref`'s name ([#164](https://github.com/ScatteredInk/moquette/pull/164))
+- Accept a shape built from other shapes, `{ parts }`, in `userShapes` ([#165](https://github.com/ScatteredInk/moquette/pull/165))
+- Add `fixed` to a look, the design a layout is drawn with on every item ([#173](https://github.com/ScatteredInk/moquette/pull/173))
+- Accept an image `{ src, show }` in `content`, to show one part of it ([#175](https://github.com/ScatteredInk/moquette/pull/175))
+- Add `moquette changes`, to list the items a new config or, with `--since`, a new version draws differently, and `moquette refit`, to apply a new config ([#176](https://github.com/ScatteredInk/moquette/pull/176), [#193](https://github.com/ScatteredInk/moquette/pull/193))
+- Add `--strict` to `moquette draw`, to refuse an item with fields no layout reads ([#154](https://github.com/ScatteredInk/moquette/pull/154))
+- Add a type for each kind of node in its JSON form, such as `ShapeNode` and `TextNode`, and the types `PaletteColours` and `UserShapes`; the constructors' optional options accept `undefined` ([#180](https://github.com/ScatteredInk/moquette/pull/180))
+
+### Fixed
+
+- Keep the ids in a drawing unique: in long strips and in patterns with `clip: true`, two could be equal, and a clip or a reused cell drew the wrong element ([#192](https://github.com/ScatteredInk/moquette/pull/192))
+- Count a `ref`'s `depth` by the refs that drew the same pattern, not every enclosing `ref`: a `ref` inside a `ref` to another pattern could draw nothing. Patterns that refer to each other nest deeper ([#170](https://github.com/ScatteredInk/moquette/pull/170))
+
 ## 0.3.0 - 2026-12-05
 
 No change to rendered SVG or composed designs.
