@@ -315,10 +315,10 @@ export function layoutReads(node, reads, env, path = "L") {
     node.content !== undefined &&
     given("content", own(env.content, node.content));
   const shapes = env.shapes ?? NO_SHAPES;
-  // a cutout's shape: its own, or the window the design takes (for a draft, every window)
+  // a cutout's shape: those its own can name, or the window the design takes (for a draft, every window)
   if (node.type === "cutout")
     for (const n of node.shape !== undefined
-      ? [node.shape]
+      ? shapeNames(node.shape, params, false, shapes)
       : shapes.windows(node.windowSlot || DEFAULTS.cutout.windowSlot))
       shapeReads(n, reads, params, shapes);
   // the patterns that fill a node; inside a pattern's region, each slot and each pattern placed directly is read once

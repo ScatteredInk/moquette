@@ -10,7 +10,7 @@ A shape is a closed outline drawn in a unit box, from -0.5 to 0.5 each way, made
 
 - **In a pattern,** a `shape` node draws one by name: `shape('circle', { size: .8, colour: 'a' })`, or in JSON `{ "type": "shape", "kind": "circle", "size": 0.8, "colour": "a" }`. `size` is a fraction of the cell's shorter side; `rotate`, `mirror` and `stretch` turn, flip and stretch it. See [Patterns](/guide/patterns#paint-nodes).
 - **As a motif,** a look's `motifs` list the shapes that fill its open patterns: with `motifs: ['quarter']`, a design can use `tiles(quarter)`.
-- **As a window,** a layout's `cutout` takes a shape, `cutout({ shape: 'hexagon' }, …)`, or the design's window shape, chosen from the look's `windows`. See [Layouts](/guide/layouts).
+- **As a window,** a layout's `cutout` takes a shape, `cutout({ shape: 'hexagon' }, …)`, or a value that chooses one, or the design's window shape, chosen from the look's `windows`. See [Layouts](/guide/layouts).
 
 ## Built-in shapes
 
@@ -98,7 +98,7 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, key }`; any other key i
 - `createGenerator` checks every shape a part can name, including each entry of a `pick`, `lookup` or `byVariant`, and refuses a built shape that reaches itself, naming the chain.
 - A built shape is used by name wherever a shape is: a pattern's `shape`, a cutout's `shape`, `motifs`, `windows` and open patterns, such as `tiles(club)`. It has no inline form.
 - Every time a built shape is drawn, each of its parts counts against the drawing's [limits](/guide/patterns#output) as a pattern node does, and a part that names a built shape counts that shape's parts as well. A part that is left out counts as one node.
-- A built shape holds a child as any shape does, in a cutout or a pattern's `shape`, and the child is clipped to its outline, holes included. A cutout's `fill` is painted in the same box for every design: 1.2 × the cutout's size about its centre. Any other child, such as a `split`, is framed by the outline's bounding box at its drawn size, so a layout inside a built shape whose parts vary follows the outline from design to design.
+- A built shape holds a child as any shape does, in a cutout or a pattern's `shape`, and the child is clipped to its outline, holes included. A cutout's `fill` is painted in the same box for every design: 1.2 × the cutout's size about its centre (for `[w, h]`, each side). Any other child, such as a `split`, is framed by the outline's bounding box at its drawn size, so a layout inside a built shape whose parts vary follows the outline from design to design.
 - The outline is the same in every JavaScript engine. Placing a part turns it with sine and cosine when `rotate` isn't a right angle, as `star(n,k)` and `polygon(n)` place their points; each point is then rounded to 6 decimal places, and the rest is worked out with arithmetic and square roots only. Points that round to the same place are one point, and an edge that passes that close to a point passes through it.
 
 #### Values in parts

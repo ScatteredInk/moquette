@@ -307,15 +307,17 @@ A layout node that draws a stripe along one side of the region. In code: [`edge(
 
 ### `cutout`
 
-A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions/cutout.html). Explained in [Cutout content](../guide/layouts.html#cutout-content).
+A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions/cutout.html). Explained in [Placing a cutout](../guide/layouts.html#placing-a-cutout) and [Cutout content](../guide/layouts.html#cutout-content).
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `shape` | string |  | the outline's shape, by name |
+| `shape` | string, or a value |  | the outline's shape, by name; a value's names must be written in the look, so `param` can't give it |
 | `windowSlot` | string | `'window'` | the window slot whose shape the design gives, when there is no `shape` |
 | `content` | string |  | the name of the item's image it shows; only a cutout shows images |
-| `at` | point `[x, y]` | `[.5, .5]` | the outline's centre, as fractions of the region |
-| `size` | number, or a value | `.6` | the outline's diameter, a fraction of the region's shorter side |
+| `at` | point `[x, y]`, or a value | `[.5, .5]` | the outline's centre, as fractions of the region |
+| `size` | number or `[w, h]`, or a value | `.6` | the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions |
+| `rotate` | number, or a value | `0` | degrees clockwise about the outline's centre; turns everything in the cutout |
+| `mirror` | `'x'`, `'y'`, `false` or `null`, or a value | `false` | `'x'` swaps left and right, `'y'` top and bottom, before the turn; mirrors everything in the cutout |
 | `stroke` | colour slot, or a value |  | the edge's colour slot |
 | `strokeWidth` | number, or a value | `0` | the edge's width, in px |
 | `colour` | colour slot, or a value | `'base'` | fills the outline when there is no image and no child |
@@ -496,6 +498,6 @@ Explained in [Shape library](shapes.html).
 - Blend modes, shadows or blur.
 - Bézier or elliptical curves: shapes use straight lines and circular arcs.
 - Dashed shape outlines, strokes of varying width, or joins other than mitred.
-- Text at angles other than 0, 90 and 270, along a path, outlined, or in right-to-left or complex scripts.
+- Text at angles other than 0, 90 and 270, except in a turned cutout; text along a path, outlined, or in right-to-left or complex scripts.
 - System or web fonts, or bold and italic other than by another font file.
 - Animation, or output other than SVG and PNG.

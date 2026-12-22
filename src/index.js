@@ -100,6 +100,7 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').UserShapes} UserShapes */
 /** @typedef {import('./types.js').Font} Font */
 /** @typedef {import('./types.js').ColourSlot} ColourSlot */
+/** @typedef {import('./types.js').Matrix} Matrix */
 /** @typedef {import('./types.js').Point} Point */
 /** @typedef {import('./types.js').NodeOptions} NodeOptions */
 /** @typedef {import('./types.js').ColourOption} ColourOption */

@@ -19,7 +19,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
-| `cutout({ shape \| windowSlot, content, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre, default `[.5, .5]`. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` about the centre, grown to cover a shape that reaches past it, and its `when` is ignored, as before; any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
+| `cutout({ shape \| windowSlot, content, at, size, rotate, mirror, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it), or `[w, h]`, fractions of the region's width and height; `at` is its centre, default `[.5, .5]`; `rotate` and `mirror` turn it with everything in it (see [Placing a cutout](#placing-a-cutout)). The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` (each side of `[w, h]`) about the centre, grown to cover a shape that reaches past it, and its `when` is ignored, as before; any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
 | `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn: each entry is a pattern slot, or `{ pattern, key }` for a [pattern placed directly](#a-pattern-placed-directly). `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
 | `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`, or with a [pattern placed directly](#a-pattern-placed-directly) (`pattern` and `key` in place of `slot`). See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
@@ -128,7 +128,26 @@ A layout node with `anchor: 'name'` reports its region's box from `draw`, in `an
 {{ ex.cutout.anchors }}
 ```
 
-For a cutout, the box is the outline's bounding square. [Drawing](/guide/drawing#anchors) shows how to place HTML over a drawing with these boxes, and how to read a box that depends on the design.
+For a cutout, the box is its size box: a square, or the rectangle a `size` of `[w, h]` gives. In a cutout with `rotate` or `mirror`, the box is given before the turn, with a `transform` that puts it on the page ([Turned cutouts](/guide/drawing#turned-cutouts)). [Drawing](/guide/drawing#anchors) shows how to place HTML over a drawing with these boxes, and how to read a box that depends on the design.
+
+## Placing a cutout
+
+A `size` of one number is a fraction of the region's shorter side, so the outline keeps its proportions in any region. `[w, h]` are fractions of the region's width and height: the square then draws a rectangle, and `[1, 1]` is the region, edge to edge.
+
+```js
+cutout({ shape: 'square', size: [1, 1], content: 'photo' })             // the photo over the whole region
+cutout({ shape: 'square', size: [.75, .5] }, fill('primary'))           // three quarters of the width, half the height
+cutout({ shape: 'triangle', size: .5, rotate: range(-10, 10) })         // tilted, by its own angle in each design
+cutout({ shape: once(pick('arch', 'semi'), 'form'), mirror: 'x' })      // a shape drawn from the seed, mirrored
+```
+
+- `[w, h]` sizes only a shape that doesn't keep its proportions, such as a square, a triangle or a polygon written as path commands. `createGenerator` refuses it, naming the shape, when any shape the cutout can name is curved, a star, a `polygon(n)`, a hexagon or a [built shape](/reference/shapes#built-shapes) that holds one; for a `windowSlot`, any of the look's `windows`.
+- `at` and `size` are pairs or numbers whose numbers can be values, or one value that gives the whole: `size: lookup('grid', { blocks: [.75, .75] }, .5)`. Lists of one length under `once` with one key are drawn together: `at: once(pick([.3, .3], [.7, .7]), 'place')` and `size: once(pick(.6, .4), 'place')` give the first of both or the second of both.
+- `shape` is a shape's name, or a value whose names are written in the look: `lookup`, [`byVariant`](/guide/variants#drawing-by-variant), `pick`, `once`, `cycle`, `cycleBy` or `shared`. A `param` is refused, as every shape a cutout can name is checked when the generator is made. `windowSlot` and `content` are plain names.
+- `rotate` is in degrees clockwise about the cutout's centre, default `0`. `mirror` is `'x'` (left and right swap), `'y'` (top and bottom swap), or `false` or `null` for none, the default. Both take any value. The outline is sized and mirrored, then turned.
+- What the cutout holds turns and mirrors with it: its child, its image and its stroke, whose width stays in px. Mirrored text and pictures read backwards. For an upright picture in a turned outline, turn a part of a [built shape](/reference/shapes#built-shapes).
+- A cutout isn't clipped to its region: a turned one can reach outside it.
+- The design records none of this: a value's choice comes from the design's seed and the item's params.
 
 ## Cutout content
 
@@ -187,7 +206,7 @@ box({ at: [.03, .03], size: [.12, .08], when: lookup('rank', { joker: false }, t
 - `otherwise` is given when the param is missing or matches no key. Without `otherwise`, the param is required.
 - An entry, or `otherwise`, can be a value node, resolved in its place, as in `pick`, or another lookup, reached only for that entry: `lookup('suit', { spade: false, heart: lookup('rank', { 12: true }, false) })` is true only for the queen of hearts.
 - A lookup works wherever a value does: in layouts and patterns, in any option and in `when`.
-- In place of a child, a lookup's entries and `otherwise` are layout nodes, and exactly one is drawn: a `box`'s child, a cutout's child, a `split` part's child or an entry of `over`. In a pattern, a lookup can stand for any child and for an entry of `layers` ([Regions](/guide/patterns#regions)). A layout and an alternative can't be a lookup; a cutout's `shape` is a fixed name, so a lookup chooses between cutouts. A `fill` a lookup chooses for a cutout fills the same box as the cutout's own `fill`. In an `'auto'` split part, each entry and `otherwise` must reach a `text` node, and the part's need is the chosen entry's.
+- In place of a child, a lookup's entries and `otherwise` are layout nodes, and exactly one is drawn: a `box`'s child, a cutout's child, a `split` part's child or an entry of `over`. In a pattern, a lookup can stand for any child and for an entry of `layers` ([Regions](/guide/patterns#regions)). A layout and an alternative can't be a lookup; a lookup in a cutout's `shape` chooses between shapes' names ([Placing a cutout](#placing-a-cutout)). A `fill` a lookup chooses for a cutout fills the same box as the cutout's own `fill`. In an `'auto'` split part, each entry and `otherwise` must reach a `text` node, and the part's need is the chosen entry's.
 - A table can't have the key `type` or `value`: `createGenerator` refuses it, naming the key, so a table is never taken for a node.
 - The entry is chosen from params alone. The design records nothing for a lookup: changing a param changes the drawing, never the stored design. Alternatives are still chosen by `compose`. A table read by the item's variant is [`byVariant`](/guide/variants#drawing-by-variant).
 - A value no key of a lookup matches, when the lookup has no `otherwise`, is a problem, `unmatched` ([Missing fields](/guide/drawing#missing-fields)).
@@ -268,7 +287,7 @@ layouts: {
 
 ## Slots
 
-The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts, and in the layout nodes inside any pattern a filled slot can choose or a layout [places directly](#a-pattern-placed-directly), including through `ref`. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`, in the same places. `compose` fills each slot for every design, but for a slot only layouts with a [fixed design](#fixed-designs) reach; `gen.vocabulary.slots` lists the slots it fills. A design made before the look gained a slot still fits it: `draw` fills the slot from the design's seed. Without a palette, patterns aren't read, so the slots inside them aren't found.
+The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts, and in the layout nodes inside any pattern a filled slot can choose or a layout [places directly](#a-pattern-placed-directly), including through `ref`. Its window slots are every `windowSlot` used by a cutout without a `shape`, in the same places. `compose` fills each slot for every design, but for a slot only layouts with a [fixed design](#fixed-designs) reach; `gen.vocabulary.slots` lists the slots it fills. A design made before the look gained a slot still fits it: `draw` fills the slot from the design's seed. Without a palette, patterns aren't read, so the slots inside them aren't found.
 
 A pattern that can draw a slot again, through `fill`, `ref`, a pattern placed directly or other slots' patterns, is not a choice for that slot, as if `look.slots` left it out. A slot left with no choices is refused when the generator is made, naming it. A design chooses one pattern per slot, however many regions draw it.
 

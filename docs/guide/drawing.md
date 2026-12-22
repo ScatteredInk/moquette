@@ -206,14 +206,16 @@ Each region has:
 |---|---|
 | `path` | the keys that locate the node in the look, e.g. `['layouts', 'disc', 'children', 3]`. It is not a stable id: editing the layout changes it |
 | `type` | the node's type |
-| `slot`, `slots`, `field`, `content`, `shape` | as the node names them |
+| `slot`, `slots`, `field`, `content` | as the node names them |
+| `shape` | the name of the shape a cutout draws: its `shape`, or the name a value gives there. Not given for a window, or when a value gives the shape and the node's `when` is false |
 | `pattern` | the pattern a `fill` or `border` [places directly](/guide/layouts#a-pattern-placed-directly), its name resolved; in a `panels` node's `slots`, `{ pattern }`. A name given by a value is left out when the node's `when` is false, and for a `fill` behind a cutout's image when the item's params don't give it |
-| `box` | `[x, y, width, height]`: the region the node is drawn in. For a `box` node, the box it places its child in; for a cutout, its size square, as its anchor |
+| `box` | `[x, y, width, height]`: the region the node is drawn in. For a `box` node, the box it places its child in; for a cutout, its size box, as its anchor: a square, or the rectangle a `size` of `[w, h]` gives |
 | `lines` | a text node's lines, each `{ text, box }`: the text after `case`, and its box from cap height to baseline, turned with the node's `rotate`. `[]` when the node sets nothing |
 | `font` | a text node's font, as its name in `look.fonts`. Given when the node sets text |
 | `fontSize` | a text node's font size in px, after fitting. Given when the node sets text |
 | `rotate` | a text node's `rotate`: `0`, `90` or `270`. It says which edge of each line's box is the baseline: the bottom edge for `0`, the left edge for `90`, the right edge for `270` |
-| `outline` | a cutout's outline, as SVG path data. For a [built shape](/reference/shapes#built-shapes), the outline built for the design, its `shape` the shape's name; its parts are not regions. `""` for a shape whose area is empty, whose box is still its size square; as `draw` paints nothing inside it, it gives no regions inside it |
+| `outline` | a cutout's outline, as SVG path data. For a [built shape](/reference/shapes#built-shapes), the outline built for the design, its `shape` the shape's name; its parts are not regions. `""` for a shape whose area is empty, whose box is still its size box; as `draw` paints nothing inside it, it gives no regions inside it |
+| `transform` | in a cutout with a turn, the matrix that puts the region on the page ([Turned cutouts](#turned-cutouts)) |
 | `missing` | `true` for a required text field or image the item doesn't give |
 | `when` | `false` for a node whose `when` is false |
 
@@ -237,10 +239,20 @@ gen.geometry(tide, 'picture').regions[3];
 - A missing required text field gives the lines of its field name, as `placeholders` sets them, and `missing: true`. A missing required image gives `missing: true`. Both are listed in `problems`. A missing required param throws, naming the item, the layout and every missing field, with `error.problems`.
 - A node whose `when` is false gives its region with the box it would have had and `when: false`, and no regions inside it.
 - A lookup in place of a child gives the regions of the node it chooses only, with a path through the lookup's `values` and key, or through `otherwise`: `['layouts', 'face', 'panel', 'children', 1, 'child', 'values', '12']`. The lookup has no region of its own.
-- Numbers are rounded to 2 decimal places, as anchors are.
+- Numbers are rounded to 2 decimal places, as anchors are; a `transform`'s to 6.
 - Geometry doesn't compose: an item without a design is refused, naming the item. It reads only the design's `windows`, `layouts` and `seed`; a window slot the design lacks is filled as `draw` fills it. A design that holds only layout choices is accepted.
 - Its missing fields are those the design reaches, as for `draw`, without patterns: a param that only a pattern reads isn't needed. A param that matches no entry of a lookup on a layout node it reaches (standing for a child, in `when` or in an option), or in the parts of a reached cutout's shape, throws, as a missing param does; a lookup in a pattern isn't read.
 - `options` takes `size`, `text`, `content` and `params`, as `draw` does. Any other key is refused, naming it. Text nodes need the look's fonts.
+
+### Turned cutouts
+
+In a [cutout](/guide/layouts#placing-a-cutout) with `rotate` or `mirror`, the cutout's own region, every region inside it and every anchor on them give their boxes, text lines and outlines as they lie before the turn, and `transform`, the matrix `[a, b, c, d, e, f]` that puts them on the page. It is SVG's `matrix(a b c d e f)`, about the drawing's top-left corner; in CSS, `matrix(a, b, c, d, e, f)` with `transform-origin` there. Turned cutouts inside one another give one matrix. Without a turn there is no `transform`.
+
+```js
+// cutout({ shape: 'leaf', at: [.3, .22], size: .62, rotate: 180, anchor: 'leaf' }) in a layout of 740 × 1050
+gen.draw(item, 'cover').anchors.leaf;
+// { x: -7.4, y: 1.6, w: 458.8, h: 458.8, transform: [-1, 0, 0, -1, 444, 462] }
+```
 
 ## PNG
 
