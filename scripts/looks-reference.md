@@ -7,7 +7,7 @@ A look is what every item in a series shares: the object given to `createGenerat
 ## Limitations
 
 - Gradients.
-- Transparency or opacity, including alpha in colours.
+- Alpha in colours; a node takes `opacity`.
 - Blend modes, shadows or blur.
 - Bézier or elliptical curves: shapes use straight lines and circular arcs.
 - Dashed shape outlines, strokes of varying width, or joins other than mitred.

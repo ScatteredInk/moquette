@@ -12,7 +12,7 @@ import { DEFAULT_RULES } from "../src/unstable.js";
 import { createGenerator } from "../src/index.js";
 
 // the table's keys that aren't node kinds
-const NOT_NODES = ["part", "look", "palette", "rules"];
+const NOT_NODES = ["node", "layout", "part", "look", "palette", "rules"];
 
 test("every node default names a node kind and an option the validator accepts", () => {
   const options = { ...PATTERN_OPTIONS, ...LAYOUT_OPTIONS, ...VALUE_OPTIONS };

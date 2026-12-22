@@ -55,6 +55,14 @@ const EXAMPLES = {
     200,
     260,
   ],
+  opacity: [
+    `over(
+  fill('secondary'),
+  cutout({ shape: 'square', at: [.5, .7], size: .7, colour: 'base', opacity: .7 }),
+)`,
+    200,
+    260,
+  ],
   mitre: [`border({ thickness: 18, slot: 'trim' })`, 260, 200],
   butt: [`border({ thickness: 18, slot: 'trim', join: 'butt' })`, 260, 200],
   corner: [`border({ thickness: 18, slot: 'trim', corner: 'b' })`, 260, 200],

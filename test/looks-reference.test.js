@@ -119,7 +119,15 @@ test("every kind of layout node has a typedef with its options", {
   skip: !node,
 }, () => {
   for (const kind of Object.keys(LAYOUT_OPTIONS))
-    checkNode(kind, LAYOUT_OPTIONS, LAYOUT_REQUIRED, "type", COMMON.layout);
+    checkNode(
+      kind,
+      LAYOUT_OPTIONS,
+      LAYOUT_REQUIRED,
+      "type",
+      kind === "anchor"
+        ? COMMON.layout.filter((k) => k !== "opacity")
+        : COMMON.layout,
+    );
 });
 
 test("every kind of value has a typedef with its options", {
@@ -226,6 +234,8 @@ test("the page has every key of a look, every kind of node and value, and every 
 
 // the table's groups that aren't kinds of node: their typedef and their section of the page
 const GROUPS = {
+  node: ["NodeOptions", "## Pattern nodes"],
+  layout: ["LayoutOptions", "## Layout nodes"],
   part: ["ShapePart", "### `userShapes`"],
   look: ["GeneratorConfig", "## The look"],
   palette: ["PaletteOptions", "### `palette`"],
@@ -429,26 +439,15 @@ test("a look can't ask for what the page lists under Limitations", () => {
   // the page lists them
   const cant = page.split("## Limitations\n")[1]?.split("\n## ")[0];
   assert.ok(cant, 'the page has no section "Limitations"');
-  for (const entry of ["- Gradients.", "- Transparency or opacity"])
+  for (const entry of ["- Gradients.", "- Alpha in colours"])
     assert.ok(cant.includes(entry), `"Limitations" lacks ${entry}`);
-  // opacity, gradients, blend modes, shadows and blur: no node has such an option or kind
+  // gradients, blend modes, shadows and blur: no node has such an option or kind
   for (const table of [PATTERN_OPTIONS, LAYOUT_OPTIONS])
     for (const [kind, options] of Object.entries(table))
-      for (const word of [
-        "opacity",
-        "gradient",
-        "blend",
-        "shadow",
-        "blur",
-        "filter",
-      ]) {
+      for (const word of ["gradient", "blend", "shadow", "blur", "filter"]) {
         assert.ok(!options.includes(word), `${kind} has ${word}`);
         assert.ok(!Object.hasOwn(table, word), `a node is a ${word}`);
       }
-  assert.throws(
-    look({ layouts: { l: { type: "solid", colour: "a", opacity: 0.5 } } }),
-    /no option "opacity"/,
-  );
   // colours are #rrggbb, without alpha
   assert.throws(
     look({ palette: { colours: { ...palette.colours, a: "#11111180" } } }),

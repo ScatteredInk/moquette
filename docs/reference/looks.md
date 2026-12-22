@@ -109,6 +109,7 @@ A pattern node is an object whose `type` names its kind, such as `{ "type": "sha
 | option | type | default | what it does |
 |---|---|---|---|
 | `when` | `true` or `false`, or a value |  | false leaves the node out |
+| `opacity` | number, or a value | `1` | from 0 to 1: fades the node, drawn whole, as one piece |
 | `key` | string |  | names the node for its random values |
 
 ### `ground`
@@ -256,6 +257,7 @@ A layout node is an object whose `type` names its kind, such as `{ "type": "spli
 |---|---|---|---|
 | `anchor` | string |  | reports the node's box from draw under this name |
 | `when` | `true` or `false`, or a value |  | false leaves the node out |
+| `opacity` | number, or a value | `1` | from 0 to 1: fades the node, drawn whole, as one piece; `anchor` takes none |
 
 ### `split`
 
@@ -496,7 +498,7 @@ Explained in [Shape library](shapes.html).
 ## Limitations
 
 - Gradients.
-- Transparency or opacity, including alpha in colours.
+- Alpha in colours; a node takes `opacity`.
 - Blend modes, shadows or blur.
 - Bézier or elliptical curves: shapes use straight lines and circular arcs.
 - Dashed shape outlines, strokes of varying width, or joins other than mitred.

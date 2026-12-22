@@ -6,6 +6,8 @@ import { written } from "./looks-reference.mjs";
 
 // the table's groups that aren't kinds of node, by the type that holds their keys
 const GROUPS = {
+  NodeOptions: "node",
+  LayoutOptions: "layout",
   ShapePart: "part",
   GeneratorConfig: "look",
   PaletteOptions: "palette",
