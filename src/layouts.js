@@ -9,6 +9,8 @@ import {
   countNode,
   countParts,
   isLayoutNode,
+  baseName,
+  placedIn,
   refNames,
 } from "./patterns.js";
 import {
@@ -48,13 +50,17 @@ export function split(axis, parts, opts = {}) {
   return { type: "split", axis, parts, ...opts };
 }
 /**
- * fill the region with the design's pattern for a pattern slot; `{ strip: false }` turns off the strip rules for long thin regions
- * @param {string} slot
+ * fill the region with the design's pattern for a pattern slot, or with one of the look's patterns, named in place of a slot:
+ * `fill({ pattern, key })`. No design records such a pattern; its random values are drawn under `key`, by default its name.
+ * `{ strip: false }` turns off the strip rules for long thin regions
+ * @param {string | (import('./types.js').PlacedPattern & import('./types.js').FillOptions)} slot  the slot, or `{ pattern, key }`
  * @param {import('./types.js').FillOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
 export function fill(slot, opts = {}) {
-  return { type: "fill", slot, ...opts };
+  return typeof slot === "object" && slot?.pattern !== undefined
+    ? { type: "fill", ...slot, ...opts }
+    : { type: "fill", slot, ...opts };
 }
 /**
  * fill the region with a colour slot
@@ -98,7 +104,7 @@ export function cutout(opts, child) {
   return { type: "cutout", ...opts, child };
 }
 /**
- * a run of panels along the longer side: `{ slots, count: { minWidth: n, … }, jitter, rule, ruleColour }`; `rule` in px (`true` = 6)
+ * a run of panels along the longer side: `{ slots, count: { minWidth: n, … }, jitter, rule, ruleColour }`; an entry of `slots` is a slot or `{ pattern, key }`; `rule` in px (`true` = 6)
  * @param {import('./types.js').PanelsOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
@@ -106,7 +112,7 @@ export function panels(opts) {
   return { type: "panels", ...opts };
 }
 /**
- * strips round all four sides: `{ thickness, slot, join: 'mitre'|'butt'|'corner', corner }`, `thickness` in px — a larger border shows more of the same pattern
+ * strips round all four sides: `{ thickness, slot, join: 'mitre'|'butt'|'corner', corner }`, with `pattern` and `key` in place of `slot` for one of the look's patterns, `thickness` in px — a larger border shows more of the same pattern
  * @param {import('./types.js').BorderOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
@@ -162,8 +168,8 @@ const LAYOUT_NODES = [
 
 /**
  * every pattern slot a layout fills, and every window slot its cutouts take from the design. With `library` (the
- * patterns by name), also those filled by layout nodes inside a border's corner pattern, and in the patterns it draws
- * with ref
+ * patterns by name), also those filled by layout nodes inside a border's corner pattern, in the patterns it draws
+ * with ref and in the patterns the layout places directly
  */
 export function slotsOf(
   layout,
@@ -180,10 +186,17 @@ export function slotsOf(
       slotsOf(layout.otherwise, out, library, seen);
     return out;
   }
-  if (layout.type === "fill" || layout.type === "border")
+  if (
+    (layout.type === "fill" || layout.type === "border") &&
+    layout.slot !== undefined
+  )
     out.patterns.add(layout.slot);
   if (layout.type === "panels")
-    for (const r of layout.slots) out.patterns.add(r);
+    for (const r of layout.slots)
+      if (typeof r === "string") out.patterns.add(r);
+  if (library)
+    for (const [v] of placedIn(layout))
+      namedSlots(refNames(v).map(baseName), library, out, seen);
   if (layout.type === "cutout") {
     if (layout.child) slotsOf(layout.child, out, library, seen);
     if (!layout.shape)
@@ -203,9 +216,19 @@ export function slotsOf(
   return out;
 }
 
+// the slots taken in the regions of each of the patterns named, once each
+function namedSlots(names, library, out, seen) {
+  for (const name of names)
+    if (!seen.has(name) && Object.hasOwn(library, name)) {
+      seen.add(name);
+      regionSlots(library[name], library, out, seen);
+    }
+}
+
 /**
  * every pattern slot and window slot the layout nodes in a pattern's regions take from the design, in the pattern and in
- * every pattern it can draw with ref (`library`: the patterns by name), but not inside the slots' own patterns
+ * every pattern it can draw with ref or place directly (`library`: the patterns by name), but not inside the slots' own
+ * patterns
  */
 export function regionSlots(
   node,
@@ -226,12 +249,7 @@ export function regionSlots(
     return out;
   }
   if (isLayoutNode(node)) return slotsOf(node, out, library, seen);
-  if (node.type === "ref")
-    for (const name of refNames(node.name))
-      if (!seen.has(name) && Object.hasOwn(library, name)) {
-        seen.add(name);
-        regionSlots(library[name], library, out, seen);
-      }
+  if (node.type === "ref") namedSlots(refNames(node.name), library, out, seen);
   for (const k of ["child", "children", "else"])
     if (node[k] !== undefined) regionSlots(node[k], library, out, seen);
   return out;
@@ -278,7 +296,8 @@ export const framed = ([fx, fy, fw, fh], [W, H], [px, py, pw, ph]) => {
 
 /**
  * Draw a layout. env: `{ name (the layout's, for errors), path (the layout's keys in the look), design, seed (the design's),
- * colours, pattern(slot) → pattern node, paintOpts, params, content, text, placeholders, idPrefix, regions, image }`.
+ * colours, pattern(slot, or { pattern: name }) → pattern node, paintOpts, params, content, text, placeholders, idPrefix,
+ * regions, image }`.
  * `image(name, value)` gives `{ href, size }` for a cutout's image: the href it is drawn with (default: the value's src) and,
  * for an image with a `show`, its [width, height], which places the part in the cutout's frame.
  * With `regions` (a list), nothing is painted and no colour is read: the walk adds each node's region to the list, for
@@ -286,12 +305,27 @@ export const framed = ([fx, fy, fw, fh], [W, H], [px, py, pw, ph]) => {
  */
 export function renderLayout(layout, w, h, env) {
   const regions = Array.isArray(env.regions) ? env.regions : null;
-  // a node's region: its path in the look, its type, the names it gives (slot, slots, field, content, shape) and its box
-  const addRegion = (node, keys, box) => {
+  // a node's region: its path in the look, its type, the names it gives (slot, pattern, slots, field, content, shape) and
+  // its box. A pattern's name given by a value is resolved in `ctx`: none for a node whose when is false, which leaves it
+  // out, as does a name the item's params don't give, which only a fill behind a cutout's image can have
+  const addRegion = (node, keys, box, ctx) => {
     const r = { path: keys, type: node.type };
-    for (const k of ["slot", "slots", "field", "content", "shape"])
-      if (node[k] !== undefined)
-        r[k] = Array.isArray(node[k]) ? [...node[k]] : node[k];
+    const pattern = (x, option) => {
+      let name = x.pattern;
+      if (ctx)
+        try {
+          name = resolve(name, ctx, option);
+        } catch {}
+      return typeof name === "string" ? { pattern: name } : {};
+    };
+    for (const k of ["slot", "field", "content", "shape"])
+      if (node[k] !== undefined) r[k] = node[k];
+    if (node.type === "fill" || node.type === "border")
+      Object.assign(r, pattern(node, "pattern"));
+    if (node.type === "panels")
+      r.slots = node.slots.map((s, i) =>
+        typeof s === "string" ? s : pattern(s, `slots[${i}]`),
+      );
     r.box = roundBox(box);
     regions.push(r);
     return r;
@@ -355,22 +389,29 @@ export function renderLayout(layout, w, h, env) {
     ...(F ? { reuse: false } : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
   });
+  // The pattern that fills a region, and its seed: the design's for a slot, seeded by the design and the slot, or one the
+  // layout places directly, seeded by the design and its key, else its name; so either draws the same in every region it
+  // fills. `x` is a slot's name, or what holds `slot` or `pattern`: a node or an entry of panels' slots. A name given by a
+  // value is resolved in `ctx`, its randomness keyed by `option`
+  const filling = (x, ctx, option = "pattern") => {
+    const slot = typeof x === "string" ? x : x.slot;
+    if (slot !== undefined)
+      return { pattern: env.pattern(slot), seed: `${env.seed}/${slot}` };
+    const pattern = resolve(x.pattern, ctx, option);
+    return {
+      pattern: env.pattern({ pattern }),
+      seed: `${env.seed}/${x.key ?? pattern}`,
+    };
+  };
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
-  // a slot's pattern is seeded by the design and the slot, so it draws the same in every region it fills
-  const paintSlot = (slot, x, y, w, h, node = {}, F = null) =>
-    regions
-      ? ""
-      : paint(
-          (node.strip ?? DEFAULTS.fill.strip) === false
-            ? env.pattern(slot)
-            : fit(env.pattern(slot), w, h),
-          { w, h, m: place(translate(x, y), F) },
-          {
-            ...paintWith(F),
-            seed: `${env.seed}/${slot}`,
-            id: id(),
-          },
-        );
+  const paintFill = ({ pattern, seed }, x, y, w, h, node = {}, F = null) =>
+    paint(
+      (node.strip ?? DEFAULTS.fill.strip) === false
+        ? pattern
+        : fit(pattern, w, h),
+      { w, h, m: place(translate(x, y), F) },
+      { ...paintWith(F), seed, id: id() },
+    );
 
   // a lookup standing for a child: the node it chooses by the item's params, and that node's config path, through
   // `values` and its key or through `otherwise`; a lookup it chooses chooses in turn. Throws when it chooses none
@@ -437,8 +478,12 @@ export function renderLayout(layout, w, h, env) {
         cy: y + frac("at", at, 1, "y") * h,
       };
     };
-    const region = regions && !F ? addRegion(node, keys, [x, y, w, h]) : null;
-    if (node.when !== undefined && !v("when")) {
+    const off = node.when !== undefined && !v("when");
+    const region =
+      regions && !F
+        ? addRegion(node, keys, [x, y, w, h], off ? null : ctx)
+        : null;
+    if (off) {
       // a node that isn't drawn gives its region with the box it would have had, and nothing inside it
       if (region) {
         if (node.type === "box") region.box = roundBox(inner());
@@ -483,7 +528,9 @@ export function renderLayout(layout, w, h, env) {
       case "solid":
         return rect(x, y, w, h, colour(v("colour")), F);
       case "fill":
-        return paintSlot(node.slot, x, y, w, h, node, F);
+        return regions
+          ? ""
+          : paintFill(filling(node, ctx), x, y, w, h, node, F);
       case "over":
         return node.children
           .map((k, i) =>
@@ -623,10 +670,13 @@ export function renderLayout(layout, w, h, env) {
         for (let i = 0; i < count; i++) {
           const a = cuts[i] * along,
             b = cuts[i + 1] * along,
-            slot = node.slots[i % node.slots.length];
-          s += alongX
-            ? paintSlot(slot, x + a, y, b - a, h, {}, F)
-            : paintSlot(slot, x, y + a, w, b - a, {}, F);
+            k = i % node.slots.length;
+          if (!regions) {
+            const filled = filling(node.slots[k], ctx, `slots[${k}]`);
+            s += alongX
+              ? paintFill(filled, x + a, y, b - a, h, {}, F)
+              : paintFill(filled, x, y + a, w, b - a, {}, F);
+          }
           if (i && ruleW)
             s += alongX
               ? rect(x + a - ruleW / 2, y, ruleW, h, ruleC, F)
@@ -648,7 +698,8 @@ export function renderLayout(layout, w, h, env) {
             );
           return "";
         }
-        const pattern = fit(env.pattern(node.slot), 1000, t);
+        const filled = filling(node, ctx),
+          pattern = fit(filled.pattern, 1000, t);
         // Each strip is drawn in its own coordinates: x along the strip from the corner it leaves (clockwise from the top-right),
         // y = 0 at the outer edge, so a larger border shows more of the same pattern. How the strips meet:
         //   mitre  — full-length strips cut at 45° where they meet, like a picture frame (the default)
@@ -699,7 +750,7 @@ export function renderLayout(layout, w, h, env) {
               { w: L, h: t, m: place(m, F) },
               {
                 ...paintWith(F),
-                seed: `${env.seed}/${node.slot}`,
+                seed: filled.seed,
                 id: id(),
                 clip: pathData(outline(L), place(m, F)),
               },
@@ -718,7 +769,7 @@ export function renderLayout(layout, w, h, env) {
               s += rect(cx, cy, t, t, colour(corner), F);
             else
               s += paint(
-                corner === "pattern" ? env.pattern(node.slot) : corner,
+                corner === "pattern" ? filled.pattern : corner,
                 { w: t, h: t, m: place(translate(cx, cy), F) },
                 {
                   ...paintWith(F),
@@ -726,7 +777,7 @@ export function renderLayout(layout, w, h, env) {
                   ...(F && corner !== "pattern" && F.pctx.depth
                     ? { depth: F.pctx.depth, refs: F.pctx.refs }
                     : {}),
-                  seed: `${env.seed}/${node.slot}`,
+                  seed: filled.seed,
                   id: id(),
                 },
               );
@@ -807,7 +858,8 @@ export function renderLayout(layout, w, h, env) {
     // an empty built shape draws nothing, so it gives no regions inside it, as a node whose when is false
     if (!shape.cmds.length || !kid) return;
     // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
-    if (kid.type === "fill" || content) addRegion(kid, kidKeys, shape.box);
+    if (kid.type === "fill" || content)
+      addRegion(kid, kidKeys, shape.box, ctxFor(`${path}/c`));
     else {
       const [fx, fy, fw, fh] = shape.frame();
       go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys);
@@ -820,19 +872,15 @@ export function renderLayout(layout, w, h, env) {
   function paintCutout(node, shape, { content, kid, kidKeys }, v, path, F) {
     const { outline, box, frame } = shape;
     if (content) return paintImage(node, shape, content, v);
-    const slot = kid?.type === "fill" ? kid.slot : undefined;
     // a fill fills the box
-    if (slot)
+    if (kid?.type === "fill") {
+      const { pattern, seed } = filling(kid, ctxFor(`${path}/c`, F));
       return paint(
-        fit(env.pattern(slot), box[2], box[3]),
+        fit(pattern, box[2], box[3]),
         { w: box[2], h: box[3], m: place(translate(box[0], box[1]), F) },
-        {
-          ...paintWith(F),
-          seed: `${env.seed}/${slot}`,
-          id: id(),
-          clip: outline,
-        },
+        { ...paintWith(F), seed, id: id(), clip: outline },
       );
+    }
     if (kid) {
       // any other child is drawn in the outline's bounding box, clipped to the outline
       const cid = id(),

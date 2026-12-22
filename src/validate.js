@@ -3,7 +3,14 @@
 // normalisation of American spellings in a config to British ones.
 
 import { VALUE_KINDS, isValue, COUNTS } from "./values.js";
-import { LATTICES, WALLPAPER, MAX_DEPTH, refNames } from "./patterns.js";
+import {
+  LATTICES,
+  WALLPAPER,
+  MAX_DEPTH,
+  baseName,
+  placedIn,
+  refNames,
+} from "./patterns.js";
 import { DEFAULTS } from "./defaults.js";
 
 // Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node.
@@ -71,7 +78,7 @@ export const PATTERN_REQUIRED = {
 
 export const LAYOUT_OPTIONS = {
   split: ["axis", "parts", "rule", "ruleColour"],
-  fill: ["slot", "strip"],
+  fill: ["slot", "pattern", "key", "strip"],
   solid: ["colour"],
   over: ["children"],
   edge: ["side", "thickness", "colour"],
@@ -88,7 +95,7 @@ export const LAYOUT_OPTIONS = {
     "child",
   ],
   panels: ["slots", "count", "jitter", "rule", "ruleColour"],
-  border: ["thickness", "slot", "join", "corner"],
+  border: ["thickness", "slot", "pattern", "key", "join", "corner"],
   anchor: [],
   text: [
     "field",
@@ -112,10 +119,8 @@ export const LAYOUT_OPTIONS = {
 };
 export const LAYOUT_REQUIRED = {
   split: ["axis", "parts"],
-  fill: ["slot"],
   over: ["children"],
   panels: ["slots"],
-  border: ["slot"],
   text: ["field"],
   box: ["child"],
 };
@@ -584,14 +589,17 @@ function checkOption(kind, k, x, path) {
   checkValue(x, `${path}.${k}`);
 }
 
-/** a ref's name: a pattern's name, or a value whose results are written in the look and are names */
-function checkRefName(v, path) {
-  checkValue(v, `${path}.name`);
+/**
+ * the name of a pattern, as a ref's `name` or a layout node's `pattern` (`what`) gives it: a pattern's name, or a value
+ * whose results are written in the look and are names
+ */
+function checkPatternName(v, path, what) {
+  checkValue(v, path);
   refNames(v, {
     bad: (x) =>
       fail(
-        `${path}.name`,
-        `ref's name must be a pattern's name, or a value whose names are written in the look (lookup, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
+        path,
+        `${what} must be a pattern's name, or a value whose names are written in the look (lookup, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
       ),
   });
 }
@@ -654,7 +662,8 @@ export function checkPattern(node, path) {
       x.forEach((c, i) => {
         checkRegionChild(c, `${path}.children[${i}]`);
       });
-    } else if (node.type === "ref" && k === "name") checkRefName(x, path);
+    } else if (node.type === "ref" && k === "name")
+      checkPatternName(x, `${path}.name`, "ref's name");
     else if (
       (node.type === "subdivide" || node.type === "ref") &&
       k === "depth"
@@ -773,6 +782,33 @@ function checkChild(node, path, inPattern) {
     checkChild(node.otherwise, `${path}.otherwise`, inPattern);
 }
 
+/** the key of a pattern placed directly: a plain name, given only with `pattern` */
+function checkKey(x, path) {
+  if (x.key === undefined) return;
+  if (x.pattern === undefined)
+    fail(
+      `${path}.key`,
+      "key names the random values of a pattern given by \"pattern\"; a slot's pattern uses the slot's name",
+    );
+  if (typeof x.key !== "string" || !x.key)
+    fail(`${path}.key`, "must be a name");
+}
+
+/** an entry of panels' slots: a pattern slot's name, or `{ pattern, key }` */
+function checkPanel(x, path) {
+  if (typeof x === "string") return;
+  if (!isObject(x) || x.pattern === undefined)
+    fail(path, "must be a pattern slot's name, or { pattern, key }");
+  for (const k of Object.keys(x))
+    if (k !== "pattern" && k !== "key")
+      fail(
+        path,
+        `a pattern in slots has no option "${k}"; its options are pattern, key`,
+      );
+  checkPatternName(x.pattern, `${path}.pattern`, "a panel's pattern");
+  checkKey(x, path);
+}
+
 // what can't be drawn inside a pattern: geometry, which equals draw, doesn't read patterns, so it couldn't report them
 const NOT_IN_PATTERN =
   "can't be drawn inside a pattern, where geometry can't report it; text inside a shape goes in a cutout";
@@ -796,6 +832,17 @@ export function checkLayout(node, path, inPattern = false) {
     path,
     "layout node",
   );
+  if (node.type === "fill" || node.type === "border") {
+    const given = ["slot", "pattern"].filter((k) => node[k] !== undefined);
+    if (given.length !== 1)
+      fail(
+        path,
+        given.length
+          ? `layout node "${node.type}" has both "slot" and "pattern"; give one`
+          : `layout node "${node.type}" needs "slot" or "pattern"`,
+      );
+    checkKey(node, path);
+  }
   if (inPattern) {
     if (node.type === "text" || node.type === "anchor")
       fail(path, `${node.type} ${NOT_IN_PATTERN}`);
@@ -863,12 +910,16 @@ export function checkLayout(node, path, inPattern = false) {
         if (p[0] === "auto") autoPart(node.axis, p[1], `${path}.parts[${i}]`);
       });
     } else if (k === "slots") {
-      if (
-        !Array.isArray(x) ||
-        !x.length ||
-        x.some((r) => typeof r !== "string")
-      )
-        fail(`${path}.slots`, "must be a list of pattern slot names");
+      if (!Array.isArray(x) || !x.length)
+        fail(
+          `${path}.slots`,
+          "must be a list of pattern slot names or { pattern, key }",
+        );
+      x.forEach((s, i) => {
+        checkPanel(s, `${path}.slots[${i}]`);
+      });
+    } else if (k === "pattern") {
+      checkPatternName(x, `${path}.pattern`, `${node.type}'s pattern`);
     } else if (node.type === "panels" && k === "count") {
       const ok =
         isObject(x) &&
@@ -953,13 +1004,14 @@ const COLOUR_OPTIONS = {
   text: ["colour", "on", "light"],
 };
 /**
- * The names a pattern or layout uses, each with its config path: colour slots, shape kinds, patterns it draws with `ref`, and
- * fonts. Constants inside value nodes count; a param's value can't be known until it is drawn.
+ * The names a pattern or layout uses, each with its config path: colour slots, shape kinds, patterns it draws with `ref`,
+ * patterns its layout nodes place directly, and fonts. Constants inside value nodes count; a param's value can't be known until it
+ * is drawn.
  */
 export function namesIn(
   node,
   path,
-  out = { colours: [], shapes: [], refs: [], fonts: [] },
+  out = { colours: [], shapes: [], refs: [], placed: [], fonts: [] },
 ) {
   if (!isObject(node)) return out;
   // a lookup standing for a layout node: the names of each of its entries and its otherwise
@@ -986,6 +1038,8 @@ export function namesIn(
         out.colours.push([slot, `${at}${where}`]);
   if (node.type === "ref")
     for (const r of refNames(node.name)) out.refs.push([r, `${path}.name`]);
+  for (const [v, at] of placedIn(node))
+    for (const p of refNames(v)) out.placed.push([p, `${path}.${at}`]);
   if (node.type === "text" && node.font !== undefined)
     for (const f of leaves(node.font)) out.fonts.push([f, `${path}.font`]);
   if (node.type === "border" && node.corner !== undefined) {
@@ -1094,7 +1148,8 @@ function countProblem(v, path, have) {
 /**
  * The first value in a look that counts by a counter its context doesn't provide, wherever it is drawn, as [config path,
  * message]; or null. `roots` are the layouts and the patterns drawn directly in slots, as [node, path, 'layout'|'pattern'];
- * a pattern drawn with ref is checked with the counters of each place that draws it.
+ * a pattern drawn with ref is checked with the counters of each place that draws it, and one a layout node places directly
+ * with none, as it starts its own.
  */
 export function counterProblem(roots, library) {
   const done = new Set();
@@ -1187,6 +1242,17 @@ export function counterProblem(roots, library) {
     }
     const p = options(node, path, have, place);
     if (p) return p;
+    for (const [v, at] of placedIn(node)) {
+      const c = countProblem(v, `${path}.${at}`, have);
+      if (c) return report(c, have, place);
+      for (const name of refNames(v).map(baseName)) {
+        const key = `${name}|`;
+        if (!Object.hasOwn(library, name) || done.has(key)) continue;
+        done.add(key);
+        const q = pattern(library[name], `patterns.${name}`, [], null);
+        if (q) return q;
+      }
+    }
     if (isObject(node.corner) && typeof node.corner.type === "string") {
       const q = pattern(node.corner, `${path}.corner`, [], null);
       if (q) return q;

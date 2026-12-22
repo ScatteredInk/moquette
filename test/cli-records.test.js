@@ -571,6 +571,80 @@ test("a fixed design: every record's inner sleeve is the same SVG, drafts includ
   t.diagnostic(`a fixed design with base "lilac": ${refused.err.trim()}`);
 });
 
+test("patterns placed directly: a slot with one pattern replaced by the pattern changes no record, and compose writes no choice for it (#206 L16)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const config = JSON.parse(readFileSync(CONFIG, "utf8"));
+  config.fonts = { anton: join(EXAMPLES, "fonts", "Anton-Regular.ttf") };
+  // grille, in the slot secondary, and grooves, in the slot of its name, are placed by name, and no slot can choose them;
+  // the slot's name is the key grille's random values are drawn under
+  const placed = {
+    secondary: { pattern: "grille", key: "secondary" },
+    grooves: { pattern: "grooves" },
+  };
+  const place = (x) => {
+    if (Array.isArray(x)) return x.map(place);
+    if (!x || typeof x !== "object") return x;
+    const { slot, ...node } = x;
+    const out = Object.fromEntries(
+      Object.entries(node).map(([k, v]) => [k, place(v)]),
+    );
+    if (slot === undefined) return out;
+    return { ...out, ...(placed[slot] ?? { slot }) };
+  };
+  const { secondary, grooves, ...slots } = config.slots;
+  assert.deepEqual([secondary, grooves], [["grille"], ["grooves"]]);
+  const patterns = { ...config.patterns };
+  for (const name of ["grille", "grooves"])
+    patterns[name] = { pattern: patterns[name], choice: false };
+  const layouts = place(config.layouts);
+  const direct = { ...config, layouts, patterns, slots };
+  assert.ok(!/"slot":"(secondary|grooves)"/.test(JSON.stringify(direct)));
+  writeFileSync(join(dir, "records.json"), JSON.stringify(config));
+  writeFileSync(join(dir, "direct.json"), JSON.stringify(direct));
+
+  const listed = moquette(
+    dir,
+    "changes",
+    "records.json",
+    "direct.json",
+    "--items",
+    "items.json",
+  );
+  assert.equal(listed.code, 0, listed.err);
+  assert.equal(listed.out, "no item draws differently\n");
+  t.diagnostic(`changes records.json direct.json: ${listed.out.trim()}`);
+
+  // the stored designs' SVG files, their default ids included
+  const render = (file, out) => {
+    const r = moquette(dir, "render", file, "--items", "items.json", "-o", out);
+    assert.equal(r.code, 0, r.err);
+    return files(join(dir, out)).map((f) => [
+      f,
+      readFileSync(join(dir, out, f), "utf8"),
+    ]);
+  };
+  const before = render("records.json", "before");
+  assert.deepEqual(render("direct.json", "after"), before);
+  t.diagnostic(`render: ${before.length} SVG files, byte for byte the same`);
+
+  // compose gives a draft no choice for either
+  const items = parseCollection(original);
+  const { id } = items[1];
+  delete items[1].design;
+  writeFileSync(join(dir, "items.json"), formatCollection(items));
+  const r = moquette(dir, "compose", "direct.json", "--items", "items.json");
+  assert.equal(r.code, 0, r.err);
+  const { design } = parseCollection(
+    readFileSync(join(dir, "items.json"), "utf8"),
+  ).find((item) => item.id === id);
+  assert.deepEqual(Object.keys(design.patterns), ["primary"]);
+  t.diagnostic(
+    `compose: ${id} has patterns ${JSON.stringify(design.patterns)}`,
+  );
+});
+
 test("draw and render, run from another folder, write an item's image beside the collection as a data: URL (#171 I15)", {
   skip,
 }, async (t) => {

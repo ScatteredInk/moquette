@@ -520,14 +520,22 @@ export type SplitNode = {
     when?: Value<boolean> | undefined;
 };
 /**
- * A layout node that fills the region with the design's pattern for a pattern slot. Made by fill().
+ * A layout node that fills the region with the design's pattern for a pattern slot, or with a pattern named in its place. Made by fill().
  */
 export type FillNode = {
     type: "fill";
     /**
-     * the pattern slot
+     * the pattern slot; a fill has a `slot` or a `pattern`
      */
-    slot: string;
+    slot?: string | undefined;
+    /**
+     * in place of `slot`: the name of a pattern, which no design records: one of the look's or a built-in one, an open one with its motif, such as `"tiles(triangle)"`; or a value whose names are written in the look, but not a param
+     */
+    pattern?: Value<string> | undefined;
+    /**
+     * with `pattern`: the name its random values are drawn under (default: the pattern's name)
+     */
+    key?: string | undefined;
     /**
      * applies the strip rules in a long thin region
      */
@@ -633,14 +641,27 @@ export type CutoutNode = {
     when?: Value<boolean> | undefined;
 };
 /**
- * A layout node that draws a run of panels along the longer side, filled with pattern slots in turn. Made by panels().
+ * A pattern a layout places directly, in place of a slot: no design records it.
+ */
+export type PlacedPattern = {
+    /**
+     * the pattern's name: one of the look's or a built-in one, an open one with its motif, such as `"tiles(triangle)"`; or a value whose names are written in the look, but not a param
+     */
+    pattern: Value<string>;
+    /**
+     * the name its random values are drawn under (default: the pattern's name)
+     */
+    key?: string | undefined;
+};
+/**
+ * A layout node that draws a run of panels along the longer side, filled in turn with pattern slots, or patterns named in their place. Made by panels().
  */
 export type PanelsNode = {
     type: "panels";
     /**
-     * the pattern slots, in turn
+     * what fills the panels, in turn: a pattern slot, or `{ pattern, key }` to name a pattern in place of one, as `fill` does
      */
-    slots: string[];
+    slots: Array<string | PlacedPattern>;
     /**
      * the number of panels by length: each key a length in px, each value the number of panels from that length, such as `{ "0": 2, "600": 3 }`
      */
@@ -662,7 +683,7 @@ export type PanelsNode = {
     when?: Value<boolean> | undefined;
 };
 /**
- * A layout node that draws strips round all four sides of the region, filled with a pattern slot. Made by border().
+ * A layout node that draws strips round all four sides of the region, filled with a pattern slot, or a pattern named in its place. Made by border().
  */
 export type BorderNode = {
     type: "border";
@@ -671,9 +692,17 @@ export type BorderNode = {
      */
     thickness?: Value<number> | undefined;
     /**
-     * the pattern slot
+     * the pattern slot; a border has a `slot` or a `pattern`
      */
-    slot: string;
+    slot?: string | undefined;
+    /**
+     * in place of `slot`: the name of a pattern, which no design records, as in `fill`
+     */
+    pattern?: Value<string> | undefined;
+    /**
+     * with `pattern`: the name its random values are drawn under, the corner's too (default: the pattern's name)
+     */
+    key?: string | undefined;
     /**
      * how the strips meet (default: `'corner'` when the node has a `corner`, else `'mitre'`)
      */
@@ -793,7 +822,7 @@ export type SplitOptions = Omit<SplitNode, "type" | "axis" | "parts">;
 /**
  * The options of fill().
  */
-export type FillOptions = Omit<FillNode, "type" | "slot">;
+export type FillOptions = Omit<FillNode, "type" | "slot" | "pattern" | "key">;
 /**
  * The options of edge().
  */
@@ -1527,9 +1556,15 @@ export type Region = {
      */
     slot?: string | undefined;
     /**
-     * as the node names them
+     * the pattern a `fill` or `border` places directly, its name resolved. A name given by a value is left out when the node's `when` is false, and for a fill behind a cutout's image when the item's params don't give it
      */
-    slots?: string[] | undefined;
+    pattern?: string | undefined;
+    /**
+     * as a `panels` node names them, a pattern placed directly as `{ pattern }`, as above
+     */
+    slots?: (string | {
+        pattern?: string;
+    })[] | undefined;
     /**
      * as the node names it
      */
@@ -1669,10 +1704,10 @@ export type AlternativeReads = {
     params: Record<string, FieldRead>;
 };
 /**
- * What a layout reads from an item: every field it can reach, in any alternative and in any pattern its slots can choose,
- * by kind, in the look's order. A field is required if any alternative requires it. `size` is the look's `sizes[layout]`,
- * or null; `alternatives` gives each alternative's reads, `{}` for a layout without them. A layout with a fixed design reads
- * nothing.
+ * What a layout reads from an item: every field it can reach, in any alternative and in any pattern its slots can choose
+ * or it places directly, by kind, in the look's order. A field is required if any alternative requires it. `size` is the
+ * look's `sizes[layout]`, or null; `alternatives` gives each alternative's reads, `{}` for a layout without them. A layout
+ * with a fixed design reads nothing.
  */
 export type LayoutReads = AlternativeReads & {
     size: [number, number] | null;

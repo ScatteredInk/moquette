@@ -112,9 +112,9 @@ Patterns are chosen by name. moquette has a library of built-in patterns ([Patte
 
 ## Layouts and slots
 
-A layout is a tree of plain objects that divides a surface into regions. Each region is filled with a colour slot (`solid('base')`) or a **pattern slot** (`fill('primary')`). The library defines no surfaces of its own; spines, posters, cards, borders and favicons are all layouts written by the user. See [Layouts](/guide/layouts).
+A layout is a tree of plain objects that divides a surface into regions. Each region is filled with a colour slot (`solid('base')`) or a **pattern slot** (`fill('primary')`), or with a pattern [placed directly](/guide/layouts#a-pattern-placed-directly) (`fill({ pattern: 'stripes' })`), which no design records. The library defines no surfaces of its own; spines, posters, cards, borders and favicons are all layouts written by the user. See [Layouts](/guide/layouts).
 
-The generator's pattern slots are every slot its layouts fill, and every slot filled inside the patterns those slots can choose. A design maps each slot to a pattern name, so every layout drawn from the same design shows the same patterns.
+The generator's pattern slots are every slot its layouts fill, and every slot filled inside the patterns those slots can choose or the layouts place directly. A design maps each slot to a pattern name, so every layout drawn from the same design shows the same patterns.
 
 ## Designs
 

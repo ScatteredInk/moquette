@@ -10,12 +10,14 @@
  */
 export function split(axis: "x" | "y", parts: Array<import("./types.js").SplitPart>, opts?: import("./types.js").SplitOptions): import("./types.js").LayoutNode;
 /**
- * fill the region with the design's pattern for a pattern slot; `{ strip: false }` turns off the strip rules for long thin regions
- * @param {string} slot
+ * fill the region with the design's pattern for a pattern slot, or with one of the look's patterns, named in place of a slot:
+ * `fill({ pattern, key })`. No design records such a pattern; its random values are drawn under `key`, by default its name.
+ * `{ strip: false }` turns off the strip rules for long thin regions
+ * @param {string | (import('./types.js').PlacedPattern & import('./types.js').FillOptions)} slot  the slot, or `{ pattern, key }`
  * @param {import('./types.js').FillOptions} [opts]
  * @returns {import('./types.js').LayoutNode}
  */
-export function fill(slot: string, opts?: import("./types.js").FillOptions): import("./types.js").LayoutNode;
+export function fill(slot: string | (import("./types.js").PlacedPattern & import("./types.js").FillOptions), opts?: import("./types.js").FillOptions): import("./types.js").LayoutNode;
 /**
  * fill the region with a colour slot
  * @param {import('./types.js').Value<import('./types.js').ColourSlot>} colour
@@ -50,13 +52,13 @@ export function edge(opts: import("./types.js").EdgeOptions): import("./types.js
  */
 export function cutout(opts: import("./types.js").CutoutOptions, child?: import("./types.js").LayoutNode): import("./types.js").LayoutNode;
 /**
- * a run of panels along the longer side: `{ slots, count: { minWidth: n, … }, jitter, rule, ruleColour }`; `rule` in px (`true` = 6)
+ * a run of panels along the longer side: `{ slots, count: { minWidth: n, … }, jitter, rule, ruleColour }`; an entry of `slots` is a slot or `{ pattern, key }`; `rule` in px (`true` = 6)
  * @param {import('./types.js').PanelsOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
 export function panels(opts: import("./types.js").PanelsOptions): import("./types.js").LayoutNode;
 /**
- * strips round all four sides: `{ thickness, slot, join: 'mitre'|'butt'|'corner', corner }`, `thickness` in px — a larger border shows more of the same pattern
+ * strips round all four sides: `{ thickness, slot, join: 'mitre'|'butt'|'corner', corner }`, with `pattern` and `key` in place of `slot` for one of the look's patterns, `thickness` in px — a larger border shows more of the same pattern
  * @param {import('./types.js').BorderOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */

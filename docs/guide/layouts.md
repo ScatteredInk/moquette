@@ -15,13 +15,13 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | node | effect |
 |---|---|
 | `split(axis, parts, { rule, ruleColour })` | cuts the region along `'x'` or `'y'`. Each part is `[size, child]` or `[size, child, { min }]`; `size` is a fraction of the length, 0 or more (or a value); a part with no length draws nothing; `'*'` parts share whatever is left; and an `'auto'` part takes the length its text needs (see [A region sized by its text](#a-region-sized-by-its-text)). `min`, a fraction of the length (or a value), is the least a part gives way to an `'auto'` part. `rule` draws a line of that width in px on each cut (`true` = 4), in `ruleColour` (default `'ink'`) |
-| `fill(slot, { strip })` | fills the region with the design's pattern for `slot`. In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
+| `fill(slot, { strip })`, `fill({ pattern, key, strip })` | fills the region with the design's pattern for `slot`, or with a pattern named in place of a slot (see [A pattern placed directly](#a-pattern-placed-directly)). In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
 | `cutout({ shape \| windowSlot, content, at, size, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it); `at` is its centre, default `[.5, .5]`. The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` about the centre, grown to cover a shape that reaches past it, and its `when` is ignored, as before; any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
-| `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn. `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
-| `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`. See [Borders](#borders) |
+| `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn: each entry is a pattern slot, or `{ pattern, key }` for a [pattern placed directly](#a-pattern-placed-directly). `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
+| `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`, or with a [pattern placed directly](#a-pattern-placed-directly) (`pattern` and `key` in place of `slot`). See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, optional, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
@@ -194,7 +194,7 @@ box({ at: [.03, .03], size: [.12, .08], when: lookup('rank', { joker: false }, t
 
 ## What a layout reads
 
-A layout reads three kinds of field from an item: text (from its `text` nodes), images (named by its cutouts' `content`) and params (from `param()` and `lookup()` anywhere in it, or in a pattern one of its slots can choose). Each is required unless the look gives a fallback:
+A layout reads three kinds of field from an item: text (from its `text` nodes), images (named by its cutouts' `content`) and params (from `param()` and `lookup()` anywhere in it, or in a pattern one of its slots can choose or it [places directly](#a-pattern-placed-directly)). Each is required unless the look gives a fallback:
 
 | field | required unless |
 |---|---|
@@ -216,7 +216,7 @@ gen.reads.card
 ```
 
 - `size` is the look's `sizes[layout]`, or `null`.
-- `text`, `content` and `params` list every field the layout can reach, in any alternative, in any cutout's child, in any pattern its slots can choose and in any entry of a lookup, each as `{ required }`. A param that isn't required also has `default` when every read gives the same constant `otherwise`; a lookup's `otherwise` is its result, not the param's default, so a param a lookup with `otherwise` reads has no `default`.
+- `text`, `content` and `params` list every field the layout can reach, in any alternative, in any cutout's child, in any pattern its slots can choose or it places directly and in any entry of a lookup, each as `{ required }`. A param that isn't required also has `default` when every read gives the same constant `otherwise`; a lookup's `otherwise` is its result, not the param's default, so a param a lookup with `otherwise` reads has no `default`.
 - A param a lookup reads also has `values`: the keys of every lookup reading it, each once. Whole numbers from 0 written plainly (`"1"`, `"12"`) come first, ascending, then the rest in the order given, as JSON orders keys (`"-1"`, `"1.5"` and `"07"` keep their place). A param no lookup reads has no `values`.
 - A param every read of which is a lookup without `otherwise` also has `closed: true`: its `values` are all the look accepts. A param's type isn't declared: `12` and `"12"` match the same key.
 
@@ -227,13 +227,13 @@ deck.reads.face.params.rank   // { required: true, values: ['1', …, '13', 'jok
 
 - `alternatives` gives each alternative's `{ text, content, params }`, or `{}` for a layout without alternatives. A field is required at the top level if any alternative requires it.
 
-An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the children of cutouts whose image isn't given, the entries its lookups choose by its params, and the patterns it chose for the slots those nodes fill. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params and images reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved; a lookup standing for a child in a pattern is resolved by the params, like one in a layout. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
+An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the children of cutouts whose image isn't given, the entries its lookups choose by its params, the patterns it chose for the slots those nodes fill, and the patterns those nodes place directly. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params and images reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved; a lookup standing for a child in a pattern is resolved by the params, like one in a layout. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
 
 A [built shape](/reference/shapes#built-shapes) is read wherever it is reached: through a cutout's `shape`, also in a pattern's region, through the design's window (for a draft, every window), through a pattern `shape` node's kind, with or without a child, and through the motif of an open pattern (for a draft, every motif). Its parts' options count as the layout's reads, so a param read only by parts is read. A kind given by `param` reaches the shape the item's value names, and one given by `lookup` only the chosen entry; a kind given by `pick` reaches every shape it can name. `gen.reads[layout]`, which has no item, counts the parts of every built shape a kind given by `param` could name. Parts never vary from cell to cell: a part's `when` without a value drawn at random is resolved by the params, for designs and drafts, so only the parts it keeps are read.
 
 ## Borders
 
-`border({ thickness, slot, join, corner })` draws a frame round its region: a strip along each side, `thickness` pixels deep (default 14), filled with the pattern for `slot`. Each strip's pattern starts from a corner and repeats along the side. `join` sets how the strips meet at the corners:
+`border({ thickness, slot, join, corner })` draws a frame round its region: a strip along each side, `thickness` pixels deep (default 14), filled with the pattern for `slot`, or the one `pattern` names. Each strip's pattern starts from a corner and repeats along the side. `join` sets how the strips meet at the corners:
 
 | `join` | corners |
 |---|---|
@@ -266,15 +266,52 @@ layouts: {
 
 ## Slots
 
-The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts, and in the layout nodes inside any pattern a filled slot can choose, including through `ref`. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`, in the same places. `compose` fills each slot for every design, but for a slot only layouts with a [fixed design](#fixed-designs) reach; `gen.vocabulary.slots` lists the slots it fills. A design made before the look gained a slot still fits it: `draw` fills the slot from the design's seed. Without a palette, patterns aren't read, so the slots inside them aren't found.
+The generator's pattern slots are every `slot` used by `fill`, `panels` and `border` across its layouts, and in the layout nodes inside any pattern a filled slot can choose or a layout [places directly](#a-pattern-placed-directly), including through `ref`. Its window slots are every `windowSlot` used by a cutout without a fixed `shape`, in the same places. `compose` fills each slot for every design, but for a slot only layouts with a [fixed design](#fixed-designs) reach; `gen.vocabulary.slots` lists the slots it fills. A design made before the look gained a slot still fits it: `draw` fills the slot from the design's seed. Without a palette, patterns aren't read, so the slots inside them aren't found.
 
-A pattern that can draw a slot again, through `fill`, `ref` or other slots' patterns, is not a choice for that slot, as if `look.slots` left it out. A slot left with no choices is refused when the generator is made, naming it. A design chooses one pattern per slot, however many regions draw it.
+A pattern that can draw a slot again, through `fill`, `ref`, a pattern placed directly or other slots' patterns, is not a choice for that slot, as if `look.slots` left it out. A slot left with no choices is refused when the generator is made, naming it. A design chooses one pattern per slot, however many regions draw it.
 
 `look.slots` limits a pattern slot to some of the patterns:
 
 ```js
 slots: { trim: ['dots', 'zigzag'] }
 ```
+
+## A pattern placed directly
+
+A slot is a choice: the look says what it may hold, and each design records what it holds. A pattern that never varies isn't a choice, so the layout names it in place of a slot, and no design mentions it. `fill` and `border` take `pattern` in place of `slot`, and an entry of `panels`' `slots` can be `{ pattern }` or `{ pattern, key }`:
+
+```js
+layouts: {
+  masthead: over(fill({ pattern: 'waves', key: 'strip' }), text({ field: 'title', font: 'display' })),
+  cover: over(fill('cover'), border({ pattern: 'zigzag', thickness: 14 })),
+  spine: panels({ slots: ['cover', { pattern: 'waves' }] }),
+},
+patterns: { waves: { pattern: layers(…), choice: false }, dots: true, checker: true, zigzag: true },
+slots: { cover: ['dots', 'checker'] },
+// a composed design: patterns: { cover: 'dots' }
+// in JSON: { "type": "fill", "pattern": "waves", "key": "strip" }
+```
+
+- Any place a slot can fill takes one, in a layout and in a [pattern's regions](/guide/patterns#regions). A `fill` or `border` with both `slot` and `pattern`, or with neither, is refused when the generator is made.
+- `pattern` is the name of one of the look's patterns, with `choice: false` or without, or of a built-in pattern. It isn't a pattern written in place: a pattern used once is named in `patterns`. Placing a pattern doesn't take it out of the slots' choices; `choice: false` does.
+- An open pattern is named with its motif, one of the look's `motifs`: `'tiles(triangle)'`.
+- The name can be a value whose results are all written in the look: `lookup`, `cycle`, `cycleBy`, `pick`, `once` or `shared`, but not a `param`. `cycle` and `cycleBy` count as in any setting, so `cycle` works in a pattern's region that counts columns. A pattern picked at random this way isn't recorded in the design or balanced along the series; one that varies along the series belongs in a slot.
+- The pattern is drawn in the colour slots of the design the layout is drawn with, and the [strip rules](/guide/patterns#strips) and `strip: false` apply. It starts its own counters and `depth`.
+- Its random values come from the design's `seed` and its `key`; without a `key`, from the pattern's name, motif included. A pattern placed twice draws the same twice, in any layout, and two keys give two versions of it. A `border`'s `corner` pattern takes its random values from the same key as the strips. `key` is a plain name, and is refused without `pattern`.
+- An unknown pattern, an open pattern without a motif or with one the look lacks, and a pattern using a colour slot or shape the look lacks are refused when the generator is made, naming the node. Without a palette, the name isn't checked.
+- A pattern that can draw itself again through a pattern placed directly is refused. A pattern draws itself again only through [`ref`](/guide/patterns#recursion).
+- `compose`, `options` and `choose` give no choice for it, and `gen.vocabulary.slots` doesn't list it. The slots filled inside it are the look's slots, and each design chooses them.
+
+A slot that allows a single pattern can be replaced by the pattern. Give the slot's name as `key`, unless the pattern has that name, and every drawing stays the same:
+
+```js
+// a slot with one pattern
+slots: { strip: ['waves'] }, layouts: { masthead: fill('strip') }
+// the pattern placed directly, with the same drawings
+layouts: { masthead: fill({ pattern: 'waves', key: 'strip' }) }
+```
+
+Without the `key`, the random values differ, and [`changes`](/guide/collections#changing-the-look) lists the items that draw differently. A stored design that holds the slot's entry keeps its default SVG ids. One that lacks it (a design made before the look had the slot) draws the same picture with other default ids; give `draw` an `id` where ids must not move. `changes` doesn't compare ids.
 
 ## Fixed designs
 
@@ -290,10 +327,10 @@ fixed: {
 },
 ```
 
-- A fixed design has the [design format](/guide/designs#format) and is checked by [`check`](/guide/concepts#checking-a-design)'s rules when the generator is made. A colour, pattern, window or alternative the look doesn't have is refused, naming the layout and the field: `fixed.back.base: …`. So is a fixed design for a layout the look doesn't have. Removing a colour from the palette that a fixed design names is refused in the same way.
-- It is given in full: `base`, `accents`, `contrast`, `seed`, a pattern for every pattern slot and a shape for every window slot the layout reaches with it, including the slots filled inside the patterns it names, and the layout's alternative if it has [alternatives](#alternatives). A missing one is refused, naming it: `fixed.back.contrast is missing: …`.
+- A fixed design has the [design format](/guide/designs#format) and is checked by [`check`](/guide/concepts#checking-a-design)'s rules when the generator is made. A colour, pattern, window or alternative the look doesn't have is refused, naming the layout and the field: `fixed.back.base: …`. So is a fixed design for a layout the look doesn't have. Removing a colour from the palette that a fixed design names is refused in the same way. Every entry a fixed design gives is checked, for a slot its layout doesn't reach too; in a stored design, a pattern for a slot items' designs don't choose isn't read.
+- It is given in full: `base`, `accents`, `contrast`, `seed`, a pattern for every pattern slot and a shape for every window slot the layout reaches with it, including the slots filled inside the patterns it names and those the layout [places directly](#a-pattern-placed-directly), and the layout's alternative if it has [alternatives](#alternatives). A missing one is refused, naming it: `fixed.back.contrast is missing: …`. It gives no entry for a pattern the layout places directly: `patterns: {}` if the layout reaches no slot. Taking an entry out of a fixed design changes the layout's default SVG ids, as any change to it does.
 - Inside the layout, colour slots, pattern slots, window slots, the alternative and every random value come from the fixed design and its seed, as they would from an item's design.
-- The layout reads nothing of the item but its size. A `text` node, `param()`, `lookup()`, a cutout's `content` and an `'auto'` part are refused when the generator is made, naming the node: in the layout, in each of its alternatives, in every pattern its fixed design names and every pattern those draw with `ref` or through the slots filled inside them, and in every [built shape](/reference/shapes#built-shapes) those name. Counters and `anchor` are allowed.
+- The layout reads nothing of the item but its size. A `text` node, `param()`, `lookup()`, a cutout's `content` and an `'auto'` part are refused when the generator is made, naming the node: in the layout, in each of its alternatives, in every pattern its fixed design names or the layout places directly and every pattern those draw with `ref` or through the slots filled inside them, and in every [built shape](/reference/shapes#built-shapes) those name. Counters and `anchor` are allowed.
 - Its size is resolved as for any layout ([Size](/guide/drawing#size)), so it may come from the item. At equal sizes, every item's drawing is the same SVG, byte for byte, ids included.
 - `draw` and `geometry` draw it for any item, a draft included.
 - Items' designs don't choose a slot only layouts with fixed designs reach, or the alternative of a layout with a fixed design: `compose` and `options` give them no choice for it, and `gen.vocabulary.slots` doesn't list such a slot. A slot other layouts also reach is chosen by each item. A stored design that names such a slot or alternative still fits; its choice isn't drawn.

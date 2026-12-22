@@ -18,7 +18,7 @@ import { SHAPES, checkShape, shapeCommands } from "./geometry.js";
 import { isBuilt, checkBuiltShapes, shapesFor } from "./shapes.js";
 import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
 import { isValue, isLookup } from "./values.js";
-import { refNames } from "./patterns.js";
+import { baseName, placedIn, refNames } from "./patterns.js";
 import {
   checkItem,
   checkItems,
@@ -519,7 +519,8 @@ export function createGenerator(look, opts = {}) {
     checkName(name, "userShapes");
   }
   // patterns: a list of built-in names, or { name: true (the built-in one) | a pattern of your own | { pattern, choice: false } }.
-  // A pattern with `choice: false` is drawn only through ref, never chosen for a slot
+  // A pattern with `choice: false` is drawn only where the look names it, through ref or placed directly by a layout node,
+  // never chosen for a slot
   const given = look.patterns;
   if (given !== undefined && !Array.isArray(given) && !isObject(given))
     throw new Error(
@@ -643,9 +644,27 @@ export function createGenerator(look, opts = {}) {
         const p = patternProblem(r, seen);
         if (p) return p;
       }
+    // the patterns layout nodes place directly, open ones with one of the motifs; a built-in one this generator can't draw
+    // is reported at the node, as the look doesn't hold it
+    if (coloured)
+      for (const [name, path] of names.placed) {
+        try {
+          patternNamed(name, library, motifs);
+        } catch (e) {
+          return [path, e.message];
+        }
+        const p = patternProblem(baseName(name), seen);
+        if (p)
+          return Object.hasOwn(ownPatterns, baseName(name))
+            ? p
+            : [
+                path,
+                `the built-in pattern "${name}" can't be drawn by this generator (${p[0]}: ${p[1]})`,
+              ];
+      }
     return null;
   };
-  // the first problem in a pattern, or in a pattern it draws with ref
+  // the first problem in a pattern, or in a pattern it draws with ref or places directly
   const patternProblem = (name, seen = new Set()) => {
     if (seen.has(name)) return null;
     seen.add(name);
@@ -682,6 +701,32 @@ export function createGenerator(look, opts = {}) {
     throw new Error(
       `patterns: the built-in pattern "${p}" can't be drawn by this generator (${problem[0]}: ${problem[1]}); leave it out${/colour slot/.test(problem[1]) ? ", or give the generator more accents" : ""}`,
     );
+  }
+  // A pattern that can draw itself again through one placed directly is refused, as nothing would stop it: a pattern placed
+  // directly starts its own depth, so only a chain of refs alone can come back to a pattern
+  if (coloured) {
+    const drawn = new Map(
+      Object.keys(ownPatterns).map((p) => {
+        const { refs, placed } = namesIn(ownPatterns[p], `patterns.${p}`);
+        return [
+          p,
+          {
+            placed,
+            all: [...refs, ...placed].map(([name]) => baseName(name)),
+          },
+        ];
+      }),
+    );
+    for (const [p, { placed }] of drawn)
+      for (const [name, path] of placed) {
+        const reached = new Set([baseName(name)]);
+        for (const q of reached)
+          for (const r of drawn.get(q)?.all ?? []) reached.add(r);
+        if (reached.has(p))
+          throw new Error(
+            `${path}: "${name}" can draw "${p}" again, and nothing would stop it; a pattern draws itself again only through ref`,
+          );
+      }
   }
   // every pattern a design can choose: fixed ones by name, open ones once per shape
   const expand = (list) =>
@@ -721,7 +766,8 @@ export function createGenerator(look, opts = {}) {
       ? [[`layouts.${name}`, l]]
       : Object.entries(l).map(([alt, a]) => [`layouts.${name}.${alt}`, a])) {
       slotsOf(one, slots);
-      // with the slots filled inside its borders' corner patterns, which are added after the layouts' own are checked
+      // with the slots filled inside its borders' corner patterns and the patterns it places directly, which are added after
+      // the layouts' own are checked
       if (coloured) slotsOf(one, inCorners, library);
       if (!isFixed(name)) slotsOf(one, designSlots, coloured ? library : null);
       const problem = problemOf(namesIn(one, path), new Set());
@@ -763,10 +809,10 @@ export function createGenerator(look, opts = {}) {
       throw new Error(`slots.${slot} leaves no pattern to choose`);
 
   // The look's slots also include those the layout nodes in a pattern's regions fill, in any pattern a filled slot can
-  // choose, through refs. A pattern that can draw a slot again, through fills, refs or other slots' patterns, is not a
+  // choose or a layout places directly, through refs and patterns placed directly. A pattern that can draw a slot again,
+  // through any of these or other slots' patterns, is not a
   // choice for that slot, as if look.slots left it out; whether it can is judged with every pattern each slot could take
   if (coloured) {
-    const baseOf = (p) => p.split("(")[0];
     const candidates = (slot) => own(slotChoices, slot) || choices;
     const inside = new Map();
     const slotsIn = (name) => {
@@ -788,7 +834,7 @@ export function createGenerator(look, opts = {}) {
       while (todo.length) {
         const slot = todo.pop();
         for (const p of choicesOf(slot)) {
-          const inner = slotsIn(baseOf(p));
+          const inner = slotsIn(baseName(p));
           for (const w of inner.windows) found.windows.add(w);
           for (const t of inner.patterns)
             if (!found.patterns.has(t)) {
@@ -808,7 +854,7 @@ export function createGenerator(look, opts = {}) {
         todo = [...seen];
       while (todo.length)
         for (const q of candidates(todo.pop()))
-          for (const t of slotsIn(baseOf(q)).patterns)
+          for (const t of slotsIn(baseName(q)).patterns)
             if (!seen.has(t)) {
               seen.add(t);
               todo.push(t);
@@ -819,7 +865,7 @@ export function createGenerator(look, opts = {}) {
     const left = {};
     for (const slot of [...first.patterns].sort()) {
       const list = candidates(slot),
-        kept = list.filter((p) => !reachOf(baseOf(p)).has(slot));
+        kept = list.filter((p) => !reachOf(baseName(p)).has(slot));
       if (kept.length < list.length) left[slot] = kept;
     }
     Object.assign(slotChoices, left);
@@ -851,16 +897,24 @@ export function createGenerator(look, opts = {}) {
     slots.windows = designSlots.windows;
   }
 
-  // What each layout reads from an item, in any alternative and any pattern its slots can choose: `reads[layout]` as data,
-  // and the reads of each layout as a whole, for drafts and for fields no layout reads
-  const slotPatterns = (slot) =>
+  // What each layout reads from an item, in any alternative and any pattern its slots can choose or it places directly:
+  // `reads[layout]` as data, and the reads of each layout as a whole, for drafts and for fields no layout reads
+  const slotPatterns = (s) =>
     !coloured
       ? []
-      : [
-          ...new Set(
-            (own(slotChoices, slot) || choices).map((p) => p.split("(")[0]),
-          ),
-        ].map((p) => library[p]);
+      : typeof s !== "string"
+        ? [patternNamed(s.pattern, library, motifs)]
+        : [...new Set((own(slotChoices, s) || choices).map(baseName))].map(
+            (p) => library[p],
+          );
+  // The pattern that fills a region, drawn with a design: the one it chose for a slot, given the slot's name, or the one a
+  // layout places directly, given { pattern: name }
+  const patternFor = (design, s) =>
+    patternNamed(
+      typeof s === "string" ? own(design.patterns, s) : s.pattern,
+      library,
+      motifs,
+    );
   // the shapes a layout can reach: built shapes, read wherever reached; every motif an open pattern can draw; every window
   // a cutout can take (a design's reads take its own window)
   const shapeReach = { built, motifs, windows: () => windows };
@@ -1015,7 +1069,7 @@ export function createGenerator(look, opts = {}) {
         const slot = todo.pop();
         const p = own(d.patterns, slot);
         if (p === undefined) throw isMissing(`${at}.patterns.${slot}`);
-        const inner = regionSlots(library[p.split("(")[0]], library);
+        const inner = regionSlots(library[baseName(p)], library);
         for (const w of inner.windows) reach.windows.add(w);
         for (const t of [...inner.patterns].sort().reverse())
           if (!reach.patterns.has(t)) {
@@ -1035,7 +1089,8 @@ export function createGenerator(look, opts = {}) {
   };
   // The first node that would read the item in a layout with the fixed design `d`, as [config path, what it reads]: text,
   // a param, a lookup, a cutout's content or an 'auto' part, in any of the layout's alternatives, in every pattern the
-  // design names for the slots it reaches and every pattern those draw with ref, and in every built shape those name
+  // design names for the slots it reaches, every pattern placed directly and every pattern those draw with ref, and in
+  // every built shape those name
   const itemRead = (name, d) => {
     const seen = new Set(),
       seenShapes = new Set();
@@ -1053,7 +1108,7 @@ export function createGenerator(look, opts = {}) {
       } catch {
         return null;
       }
-      return pattern(p, node, `patterns.${p.split("(")[0]}`);
+      return pattern(p, node, `patterns.${baseName(p)}`);
     };
     const shape = (n) => {
       if (typeof n !== "string" || !own(built, n) || seenShapes.has(n))
@@ -1103,11 +1158,17 @@ export function createGenerator(look, opts = {}) {
           for (const r of refNames(node.name))
             if (typeof r === "string" && Object.hasOwn(library, r))
               found.push(() => pattern(r, library[r], `patterns.${r}`));
-        if (node.type === "fill" || node.type === "border")
+        for (const [v] of placedIn(node))
+          for (const p of refNames(v)) found.push(() => chosen(p));
+        if (
+          (node.type === "fill" || node.type === "border") &&
+          node.slot !== undefined
+        )
           found.push(() => chosen(own(d.patterns, node.slot)));
         if (node.type === "panels" && Array.isArray(node.slots))
           for (const slot of node.slots)
-            found.push(() => chosen(own(d.patterns, slot)));
+            if (typeof slot === "string")
+              found.push(() => chosen(own(d.patterns, slot)));
         if (node.type === "shape")
           for (const k of leaves(node.kind)) found.push(() => shape(k));
         if (node.type === "cutout")
@@ -1653,10 +1714,8 @@ export function createGenerator(look, opts = {}) {
         seed: seedOf(design),
         params: fields.params || {},
         content: fields.content || {},
-        pattern: (slot) =>
-          coloured && !noPatterns
-            ? patternNamed(own(design.patterns, slot), library, motifs)
-            : null,
+        pattern: (s) =>
+          coloured && !noPatterns ? patternFor(design, s) : null,
         library,
         shapes: {
           ...shapeReach,
@@ -1844,8 +1903,7 @@ export function createGenerator(look, opts = {}) {
         params,
         minCell: opts.minCell,
       }),
-      pattern: (slot) =>
-        patternNamed(own(design.patterns, slot), library, motifs),
+      pattern: (s) => patternFor(design, s),
       paintOpts: {
         patterns: library,
         shapes: shapesOf(design, params || {}),

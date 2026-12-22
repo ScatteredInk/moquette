@@ -254,10 +254,12 @@
  */
 
 /**
- * A layout node that fills the region with the design's pattern for a pattern slot. Made by fill().
+ * A layout node that fills the region with the design's pattern for a pattern slot, or with a pattern named in its place. Made by fill().
  * @typedef {object} FillNode
  * @property {'fill'} type
- * @property {string} slot  the pattern slot
+ * @property {string} [slot]  the pattern slot; a fill has a `slot` or a `pattern`
+ * @property {Value<string>} [pattern]  in place of `slot`: the name of a pattern, which no design records: one of the look's or a built-in one, an open one with its motif, such as `"tiles(triangle)"`; or a value whose names are written in the look, but not a param
+ * @property {string} [key]  with `pattern`: the name its random values are drawn under (default: the pattern's name)
  * @property {boolean} [strip]  applies the strip rules in a long thin region
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
@@ -314,10 +316,17 @@
  */
 
 /**
- * A layout node that draws a run of panels along the longer side, filled with pattern slots in turn. Made by panels().
+ * A pattern a layout places directly, in place of a slot: no design records it.
+ * @typedef {object} PlacedPattern
+ * @property {Value<string>} pattern  the pattern's name: one of the look's or a built-in one, an open one with its motif, such as `"tiles(triangle)"`; or a value whose names are written in the look, but not a param
+ * @property {string} [key]  the name its random values are drawn under (default: the pattern's name)
+ */
+
+/**
+ * A layout node that draws a run of panels along the longer side, filled in turn with pattern slots, or patterns named in their place. Made by panels().
  * @typedef {object} PanelsNode
  * @property {'panels'} type
- * @property {string[]} slots  the pattern slots, in turn
+ * @property {Array<string | PlacedPattern>} slots  what fills the panels, in turn: a pattern slot, or `{ pattern, key }` to name a pattern in place of one, as `fill` does
  * @property {Record<number, number>} [count]  the number of panels by length: each key a length in px, each value the number of panels from that length, such as `{ "0": 2, "600": 3 }`
  * @property {Value<number>} [jitter]  how far each cut may move, a fraction of the length
  * @property {Value<number | boolean>} [rule]  the width in px of a line between panels
@@ -328,11 +337,13 @@
  */
 
 /**
- * A layout node that draws strips round all four sides of the region, filled with a pattern slot. Made by border().
+ * A layout node that draws strips round all four sides of the region, filled with a pattern slot, or a pattern named in its place. Made by border().
  * @typedef {object} BorderNode
  * @property {'border'} type
  * @property {Value<number>} [thickness]  in px
- * @property {string} slot  the pattern slot
+ * @property {string} [slot]  the pattern slot; a border has a `slot` or a `pattern`
+ * @property {Value<string>} [pattern]  in place of `slot`: the name of a pattern, which no design records, as in `fill`
+ * @property {string} [key]  with `pattern`: the name its random values are drawn under, the corner's too (default: the pattern's name)
  * @property {Value<'mitre' | 'miter' | 'butt' | 'corner'>} [join]  how the strips meet (default: `'corner'` when the node has a `corner`, else `'mitre'`)
  * @property {ColourSlot | 'pattern' | PatternNode} [corner]  the corner squares, with `join: 'corner'`
  * @property {string} [anchor]
@@ -384,7 +395,7 @@
  */
 
 /** The options of split(). @typedef {Omit<SplitNode, 'type' | 'axis' | 'parts'>} SplitOptions */
-/** The options of fill(). @typedef {Omit<FillNode, 'type' | 'slot'>} FillOptions */
+/** The options of fill(). @typedef {Omit<FillNode, 'type' | 'slot' | 'pattern' | 'key'>} FillOptions */
 /** The options of edge(). @typedef {Omit<EdgeNode, 'type'>} EdgeOptions */
 /** The options of cutout(). @typedef {Omit<CutoutNode, 'type' | 'child'>} CutoutOptions */
 /** The options of panels(). @typedef {Omit<PanelsNode, 'type'>} PanelsOptions */
@@ -753,7 +764,8 @@
  * @property {Array<string | number>} path
  * @property {string} type  the node's type: split, fill, solid, over, edge, cutout, panels, border, anchor, text or box
  * @property {string} [slot]  as the node names it
- * @property {string[]} [slots]  as the node names them
+ * @property {string} [pattern]  the pattern a `fill` or `border` places directly, its name resolved. A name given by a value is left out when the node's `when` is false, and for a fill behind a cutout's image when the item's params don't give it
+ * @property {Array<string | { pattern?: string }>} [slots]  as a `panels` node names them, a pattern placed directly as `{ pattern }`, as above
  * @property {string} [field]  as the node names it
  * @property {string} [content]  as the node names it
  * @property {string} [shape]  as the node names it
@@ -816,10 +828,10 @@
  */
 
 /**
- * What a layout reads from an item: every field it can reach, in any alternative and in any pattern its slots can choose,
- * by kind, in the look's order. A field is required if any alternative requires it. `size` is the look's `sizes[layout]`,
- * or null; `alternatives` gives each alternative's reads, `{}` for a layout without them. A layout with a fixed design reads
- * nothing.
+ * What a layout reads from an item: every field it can reach, in any alternative and in any pattern its slots can choose
+ * or it places directly, by kind, in the look's order. A field is required if any alternative requires it. `size` is the
+ * look's `sizes[layout]`, or null; `alternatives` gives each alternative's reads, `{}` for a layout without them. A layout
+ * with a fixed design reads nothing.
  * @typedef {AlternativeReads & { size: [number, number] | null, alternatives: Record<string, AlternativeReads> }} LayoutReads
  */
 

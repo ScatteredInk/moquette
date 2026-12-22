@@ -247,11 +247,13 @@ A layout node that cuts the region along x or y into parts. In code: [`split()`]
 
 ### `fill`
 
-A layout node that fills the region with the design's pattern for a pattern slot. In code: [`fill()`](api/functions/fill.html). Explained in [Strips](../guide/patterns.html#strips).
+A layout node that fills the region with the design's pattern for a pattern slot, or with a pattern named in its place. In code: [`fill()`](api/functions/fill.html). Explained in [Strips](../guide/patterns.html#strips).
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `slot` | string | required | the pattern slot |
+| `slot` | string |  | the pattern slot; a fill has a `slot` or a `pattern` |
+| `pattern` | string, or a value |  | in place of `slot`: the name of a pattern, which no design records: one of the look's or a built-in one, an open one with its motif, such as `"tiles(triangle)"`; or a value whose names are written in the look, but not a param |
+| `key` | string |  | with `pattern`: the name its random values are drawn under (default: the pattern's name) |
 | `strip` | `true` or `false` | `true` | applies the strip rules in a long thin region |
 
 ### `solid`
@@ -299,11 +301,11 @@ A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions
 
 ### `panels`
 
-A layout node that draws a run of panels along the longer side, filled with pattern slots in turn. In code: [`panels()`](api/functions/panels.html). Explained in [Nodes](../guide/layouts.html#nodes).
+A layout node that draws a run of panels along the longer side, filled in turn with pattern slots, or patterns named in their place. In code: [`panels()`](api/functions/panels.html). Explained in [Nodes](../guide/layouts.html#nodes).
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `slots` | list of string | required | the pattern slots, in turn |
+| `slots` | list of string or `{ pattern, key }` | required | what fills the panels, in turn: a pattern slot, or `{ pattern, key }` to name a pattern in place of one, as `fill` does |
 | `count` | object | `{ 0: 3 }` | the number of panels by length: each key a length in px, each value the number of panels from that length, such as `{ "0": 2, "600": 3 }` |
 | `jitter` | number, or a value | `0` | how far each cut may move, a fraction of the length |
 | `rule` | `number \| boolean`, or a value | `0` | the width in px of a line between panels |
@@ -311,12 +313,14 @@ A layout node that draws a run of panels along the longer side, filled with patt
 
 ### `border`
 
-A layout node that draws strips round all four sides of the region, filled with a pattern slot. In code: [`border()`](api/functions/border.html). Explained in [Borders](../guide/layouts.html#borders).
+A layout node that draws strips round all four sides of the region, filled with a pattern slot, or a pattern named in its place. In code: [`border()`](api/functions/border.html). Explained in [Borders](../guide/layouts.html#borders).
 
 | option | type | default | what it does |
 |---|---|---|---|
 | `thickness` | number, or a value | `14` | in px |
-| `slot` | string | required | the pattern slot |
+| `slot` | string |  | the pattern slot; a border has a `slot` or a `pattern` |
+| `pattern` | string, or a value |  | in place of `slot`: the name of a pattern, which no design records, as in `fill` |
+| `key` | string |  | with `pattern`: the name its random values are drawn under, the corner's too (default: the pattern's name) |
 | `join` | `'mitre'`, `'miter'`, `'butt'` or `'corner'`, or a value |  | how the strips meet (default: `'corner'` when the node has a `corner`, else `'mitre'`) |
 | `corner` | colour slot, `'pattern'` or pattern node | `'ink'` | the corner squares, with `join: 'corner'` |
 

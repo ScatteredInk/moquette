@@ -219,7 +219,7 @@ patterns: {
 
 **Layout nodes in a region** draw the design's choices: `fill('inside')` draws the design's pattern for the slot `inside`, `solid` a colour slot, and a cutout without a fixed `shape` its window slot. They keep their units: fractions are of the frame, pixels are page pixels, and `fill` applies the [strip rules](#strips) to its frame. Their values see the pattern's counters, and random values are keyed by place, as in patterns. Text, anchors (as a node or an option), a cutout's `content` and `'auto'` split parts can't be drawn inside a pattern, and are refused when the generator is made; text inside a shape goes in a cutout ([Layouts](/guide/layouts#nodes)).
 
-**A slot's pattern draws the same in every region** it fills: it is seeded by the design and the slot, and starts its own counters and `depth`. What varies by region is written in the region: `ref` by a value, counters, and random values.
+**A slot's pattern draws the same in every region** it fills: it is seeded by the design and the slot, and starts its own counters and `depth`. So does a pattern [placed directly](/guide/layouts#a-pattern-placed-directly), as in `fill({ pattern: 'stripes' })`, seeded by the design and its `key`, else its name. `ref` instead continues the pattern around it, with its counters and random values. What varies by region is written in the region: `ref` by a value, counters, and random values.
 
 **Lookups.** A `lookup` can stand for any child, and for an entry of `layers`. It is chosen by the item's params alone, so only its chosen entry's reads count. A pattern itself can't be a lookup.
 
@@ -265,7 +265,7 @@ layers(ground('base'), lookup('suit', { spade: shape('spade', { colour: 'ink' })
 
 ## Adding your own
 
-Give `look.patterns` as an object to add patterns of your own. Each key is a name; the value is a pattern node, `true` to choose the built-in pattern of that name, or `{ pattern, choice: false }` for a pattern drawn only through `ref` and never chosen for a slot. Names use letters, digits, `_`, `-` and `.`.
+Give `look.patterns` as an object to add patterns of your own. Each key is a name; the value is a pattern node, `true` to choose the built-in pattern of that name, or `{ pattern, choice: false }` for a pattern no slot can choose, drawn only where the look names it: through `ref`, or [placed directly](/guide/layouts#a-pattern-placed-directly) by a layout. Names use letters, digits, `_`, `-` and `.`.
 
 ```js
 createGenerator({
@@ -278,9 +278,9 @@ createGenerator({
 });
 ```
 
-- Every pattern given is a choice for every pattern slot; `look.slots` limits a slot to some of them. A pattern that can draw a slot again, through `fill`, `ref` or other slots' patterns, is not a choice for that slot; a slot left with no choices is refused when the generator is made.
+- Every pattern given is a choice for every pattern slot; `look.slots` limits a slot to some of them. A pattern that can draw a slot again, through `fill`, `ref`, a pattern placed directly or other slots' patterns, is not a choice for that slot; a slot left with no choices is refused when the generator is made.
 - Using `'$motif'` makes the pattern open; designs record it as `kites(diamond)` and so on.
-- Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast`, `ink`, and the palette's `fixed` colours. An unknown colour slot, shape or `ref` target is refused when the generator is made.
+- Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast`, `ink`, and the palette's `fixed` colours. An unknown colour slot, shape, `ref` target or pattern placed directly is refused when the generator is made.
 - The [Pattern library](/reference/patterns) shows the source of every built-in pattern.
 
 ## Output
