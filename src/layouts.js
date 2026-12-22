@@ -570,162 +570,15 @@ export function renderLayout(layout, w, h, env) {
         return rect(x, y + h - size, w, size, c, F);
       }
       case "cutout": {
-        const kind =
-          node.shape ||
-          own(
-            env.design.windows,
-            node.windowSlot || DEFAULTS.cutout.windowSlot,
-          );
-        if (!kind)
-          throw new Error(
-            `the design has no window shape for "${node.windowSlot || DEFAULTS.cutout.windowSlot}"`,
-          );
-        const { d, cx, cy } = square();
-        const cmds = shapeCommands(kind, env.paintOpts.shapes);
-        // a drawing counts the built shape's parts against its limits; geometry, which draws nothing, has no budget
-        if (env.paintOpts.budget) countParts(cmds, env.paintOpts.budget);
-        const outline = pathData(
-          cmds,
-          place(mul(translate(cx, cy), scale(d)), F),
-        );
-        // the box a pattern or image fills: 1.2 × size around the centre, grown to cover a shape that reaches beyond it
-        const [bx0, by0, bx1, by1] = extent(cmds);
-        const box = [
-          cx + Math.min(-0.6, bx0 - 0.1) * d,
-          cy + Math.min(-0.6, by0 - 0.1) * d,
-          (Math.max(0.6, bx1 + 0.1) - Math.min(-0.6, bx0 - 0.1)) * d,
-          (Math.max(0.6, by1 + 0.1) - Math.min(-0.6, by0 - 0.1)) * d,
-        ];
-        // the image the cutout names with `content`, shown in place of the child
-        const content =
-          node.content !== undefined ? own(env.content, node.content) : null;
-        // the child, or the node a lookup chooses for it. A fill fills the box above; any other node is framed by the
-        // outline's bounding box. Behind an image the child isn't drawn, so a lookup that chooses none isn't refused
-        const childOf = () => {
-          if (node.child === undefined) return [undefined, null];
-          try {
-            return chosen(node.child, [...keys, "child"]);
-          } catch (e) {
-            if (content) return [undefined, null];
-            throw e;
-          }
-        };
-        const [kid, kidKeys] = childOf();
-        const kidFill = kid?.type === "fill";
-        const frame = () => {
-          const [x0, y0, x1, y1] = outlineBox(cmds);
-          return [cx + x0 * d, cy + y0 * d, (x1 - x0) * d, (y1 - y0) * d];
-        };
-        if (node.anchor)
-          anchors[node.anchor] = {
-            x: round(cx - d / 2),
-            y: round(cy - d / 2),
-            w: round(d),
-            h: round(d),
-          };
-        if (region) {
-          // its size square, its outline, and its child's region: the box the child's pattern (or the image) is painted
-          // in, clipped by the outline. A required image that is missing is marked
-          region.box = roundBox([cx - d / 2, cy - d / 2, d, d]);
-          region.outline = outline;
-          if (
-            node.content !== undefined &&
-            !node.child &&
-            !own(env.content, node.content)
-          )
-            region.missing = true;
-          // an empty built shape draws nothing, so it gives no regions inside it, as a node whose when is false
-          if (!cmds.length) return "";
-          // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
-          if (kidFill || (kid && content)) addRegion(kid, kidKeys, box);
-          else if (kid) {
-            const [fx, fy, fw, fh] = frame();
-            go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys);
-          }
-          return "";
-        }
+        const shape = cutoutShape(node, square, F),
+          inside = cutoutInside(node, keys);
+        reportCutout(node, shape, inside, path, region);
         // a built shape whose area is empty draws nothing: no child, image, placeholder or stroke
-        if (!cmds.length) return "";
-        // the cutout's image, else its child's pattern, else a coloured shape; with placeholders, an
-        // image that is required (the cutout has no child) and missing is drawn as the cutout's outline
-        const slot = kidFill ? kid.slot : undefined;
-        let s;
-        if (content) {
-          const cid = id();
-          // an image covers the box; one that names a part, with its size known, shows the part in the frame
-          const show = typeof content === "string" ? null : content.show,
-            { href, size } = env.image
-              ? env.image(node.content, content)
-              : { href: typeof content === "string" ? content : content.src };
-          const part = show && size ? frame() : null;
-          const [ix, iy, iw, ih] = part ? framed(part, size, show) : box;
-          // duotone: [dark slot, light slot]. The image is made grey, then its tones run from the dark colour to the light one
-          const duo = v("duotone");
-          let filter = "",
-            use = "";
-          if (duo) {
-            if (!Array.isArray(duo) || duo.length !== 2)
-              throw new Error("duotone takes two colour slots: [dark, light]");
-            // an end may be a list of slots: the first that stands off the other end (contrast of at least 3) is used,
-            // else the one that stands off it most
-            const pickEnd = (end, other) =>
-              !Array.isArray(end)
-                ? end
-                : (end.find((r) => contrast(colour(r), other) >= 3) ??
-                  end.reduce((best, r) =>
-                    contrast(colour(r), other) > contrast(colour(best), other)
-                      ? r
-                      : best,
-                  ));
-            if (Array.isArray(duo[0]) && Array.isArray(duo[1]))
-              throw new Error("only one end of duotone can be a list of slots");
-            const ends = Array.isArray(duo[0])
-              ? [pickEnd(duo[0], colour(duo[1])), duo[1]]
-              : [duo[0], pickEnd(duo[1], colour(duo[0]))];
-            const [lo, hi] = ends.map((r) =>
-              rgb(colour(r)).map((c) => Math.round((c / 255) * 1000) / 1000),
-            );
-            const fid = id(),
-              table = (i) => `tableValues="${lo[i]} ${hi[i]}"`;
-            // a framed image reaches far past its frame, and resvg leaves out a filtered image whose region (by default
-            // 120% of the image) is that large: the region is the frame with its bleed, all the outline lets show
-            const region = part
-              ? ` filterUnits="userSpaceOnUse" x="${round(part[0] - 1)}" y="${round(part[1] - 1)}" width="${round(part[2] + 2)}" height="${round(part[3] + 2)}"`
-              : "";
-            filter = `<filter id="${fid}"${region} color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" ${table(0)}/><feFuncG type="table" ${table(1)}/><feFuncB type="table" ${table(2)}/></feComponentTransfer></filter>`;
-            use = ` filter="url(#${fid})"`;
-          }
-          s = `${filter}<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(href)}" x="${round(ix)}" y="${round(iy)}" width="${round(iw)}" height="${round(ih)}" preserveAspectRatio="${part ? "none" : "xMidYMid slice"}"${use}/></g>`;
-        } else if (slot) {
-          s = paint(
-            fit(env.pattern(slot), box[2], box[3]),
-            { w: box[2], h: box[3], m: place(translate(box[0], box[1]), F) },
-            {
-              ...paintWith(F),
-              seed: `${env.seed}/${slot}`,
-              id: id(),
-              clip: outline,
-            },
-          );
-        } else if (kid) {
-          // any other child is drawn in the outline's bounding box, clipped to the outline
-          const cid = id(),
-            [fx, fy, fw, fh] = frame();
-          const body =
-            fw > 0 && fh > 0
-              ? go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys, F)
-              : "";
-          s = body
-            ? `<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})">${body}</g>`
-            : "";
-        } else if (node.content !== undefined && env.placeholders)
-          s = `<path d="${outline}" fill="none" stroke="${colour("ink")}" stroke-width="2"/>`;
-        else
-          s = `<path d="${outline}" fill="${colour(v("colour", DEFAULTS.cutout.colour))}"/>`;
-        const strokeW = sizeOf("strokeWidth", DEFAULTS.cutout.strokeWidth);
-        if (node.stroke && strokeW)
-          s += `<path d="${outline}" fill="none" stroke="${colour(v("stroke"))}" stroke-width="${round(strokeW)}"/>`;
-        return s;
+        if (region || !shape.cmds.length) return "";
+        return (
+          paintCutout(node, shape, inside, v, path, F) +
+          strokeCutout(node, shape.outline, v, sizeOf)
+        );
       }
       case "panels": {
         const breaks = Object.entries(node.count || DEFAULTS.panels.count)
@@ -876,6 +729,186 @@ export function renderLayout(layout, w, h, env) {
         return s;
       }
     }
+  }
+  /**
+   * A cutout's shape, placed: its size square (`d` wide around `cx`, `cy`, from `square`), its path commands `cmds` (none
+   * for a built shape whose area is empty), its `outline` as path data on the page, the `box` a pattern or image fills and
+   * `frame()`, the outline's bounding box, which frames any other child and an image's part
+   */
+  function cutoutShape(node, square, F) {
+    const kind =
+      node.shape ||
+      own(env.design.windows, node.windowSlot || DEFAULTS.cutout.windowSlot);
+    if (!kind)
+      throw new Error(
+        `the design has no window shape for "${node.windowSlot || DEFAULTS.cutout.windowSlot}"`,
+      );
+    const { d, cx, cy } = square();
+    const cmds = shapeCommands(kind, env.paintOpts.shapes);
+    // a drawing counts the built shape's parts against its limits; geometry, which draws nothing, has no budget
+    if (env.paintOpts.budget) countParts(cmds, env.paintOpts.budget);
+    const outline = pathData(cmds, place(mul(translate(cx, cy), scale(d)), F));
+    // the box a pattern or image fills: 1.2 × size around the centre, grown to cover a shape that reaches beyond it
+    const [bx0, by0, bx1, by1] = extent(cmds);
+    const box = [
+      cx + Math.min(-0.6, bx0 - 0.1) * d,
+      cy + Math.min(-0.6, by0 - 0.1) * d,
+      (Math.max(0.6, bx1 + 0.1) - Math.min(-0.6, bx0 - 0.1)) * d,
+      (Math.max(0.6, by1 + 0.1) - Math.min(-0.6, by0 - 0.1)) * d,
+    ];
+    const frame = () => {
+      const [x0, y0, x1, y1] = outlineBox(cmds);
+      return [cx + x0 * d, cy + y0 * d, (x1 - x0) * d, (y1 - y0) * d];
+    };
+    return { d, cx, cy, cmds, outline, box, frame };
+  }
+  /**
+   * What a cutout holds: `content`, the image it names with `content`, shown in place of the child, and `kid`, the child
+   * or the node a lookup chooses for it, with its config path `kidKeys`. Behind an image the child isn't drawn, so a
+   * lookup that chooses none isn't refused
+   */
+  function cutoutInside(node, keys) {
+    const content =
+      node.content !== undefined ? own(env.content, node.content) : null;
+    if (node.child === undefined) return { content };
+    try {
+      const [kid, kidKeys] = chosen(node.child, [...keys, "child"]);
+      return { content, kid, kidKeys };
+    } catch (e) {
+      if (content) return { content };
+      throw e;
+    }
+  }
+  /**
+   * Set a cutout's anchor, its size square, and, for geometry, fill in its region: the square, its outline, and its
+   * child's region: the box the child's pattern (or the image) is painted in, clipped by the outline. A required image
+   * that is missing is marked
+   */
+  function reportCutout(node, shape, { content, kid, kidKeys }, path, region) {
+    const { d, cx, cy } = shape;
+    if (node.anchor)
+      anchors[node.anchor] = {
+        x: round(cx - d / 2),
+        y: round(cy - d / 2),
+        w: round(d),
+        h: round(d),
+      };
+    if (!region) return;
+    region.box = roundBox([cx - d / 2, cy - d / 2, d, d]);
+    region.outline = shape.outline;
+    if (node.content !== undefined && !node.child && !content)
+      region.missing = true;
+    // an empty built shape draws nothing, so it gives no regions inside it, as a node whose when is false
+    if (!shape.cmds.length || !kid) return;
+    // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
+    if (kid.type === "fill" || content) addRegion(kid, kidKeys, shape.box);
+    else {
+      const [fx, fy, fw, fh] = shape.frame();
+      go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys);
+    }
+  }
+  /**
+   * A cutout's painted inside, clipped to its outline: its image, else its child, else a coloured shape; with
+   * placeholders, an image that is required (the cutout has no child) and missing is drawn as the cutout's outline
+   */
+  function paintCutout(node, shape, { content, kid, kidKeys }, v, path, F) {
+    const { outline, box, frame } = shape;
+    if (content) return paintImage(node, shape, content, v);
+    const slot = kid?.type === "fill" ? kid.slot : undefined;
+    // a fill fills the box
+    if (slot)
+      return paint(
+        fit(env.pattern(slot), box[2], box[3]),
+        { w: box[2], h: box[3], m: place(translate(box[0], box[1]), F) },
+        {
+          ...paintWith(F),
+          seed: `${env.seed}/${slot}`,
+          id: id(),
+          clip: outline,
+        },
+      );
+    if (kid) {
+      // any other child is drawn in the outline's bounding box, clipped to the outline
+      const cid = id(),
+        [fx, fy, fw, fh] = frame();
+      const body =
+        fw > 0 && fh > 0
+          ? go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys, F)
+          : "";
+      return body
+        ? `<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})">${body}</g>`
+        : "";
+    }
+    if (node.content !== undefined && env.placeholders)
+      return `<path d="${outline}" fill="none" stroke="${colour("ink")}" stroke-width="2"/>`;
+    return `<path d="${outline}" fill="${colour(v("colour", DEFAULTS.cutout.colour))}"/>`;
+  }
+  /** A cutout's image `content`, in its duotone if it has one, clipped to the cutout's outline */
+  function paintImage(node, shape, content, v) {
+    const cid = id(),
+      { href, at, part } = placeImage(node, shape, content),
+      [ix, iy, iw, ih] = at,
+      { filter, use } = duotone(v("duotone"), part);
+    return `${filter}<clipPath id="${cid}"><path d="${shape.outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(href)}" x="${round(ix)}" y="${round(iy)}" width="${round(iw)}" height="${round(ih)}" preserveAspectRatio="${part ? "none" : "xMidYMid slice"}"${use}/></g>`;
+  }
+  /**
+   * Where a cutout's image is drawn: its `href`, `at` ([x, y, width, height]) and `part`, the frame when a part is shown in
+   * it, else null. An image covers the box; one that names a part, with its size known, shows the part in the frame
+   */
+  function placeImage(node, { box, frame }, content) {
+    const show = typeof content === "string" ? null : content.show,
+      { href, size } = env.image
+        ? env.image(node.content, content)
+        : { href: typeof content === "string" ? content : content.src };
+    const part = show && size ? frame() : null;
+    return { href, at: part ? framed(part, size, show) : box, part };
+  }
+  /**
+   * An image's duotone, `[dark slot, light slot]`: the `filter` element and the attribute that uses it (`use`), both empty
+   * without one. The image is made grey, then its tones run from the dark colour to the light one. `part`: the frame of
+   * an image that shows a part
+   */
+  function duotone(duo, part) {
+    if (!duo) return { filter: "", use: "" };
+    if (!Array.isArray(duo) || duo.length !== 2)
+      throw new Error("duotone takes two colour slots: [dark, light]");
+    // an end may be a list of slots: the first that stands off the other end (contrast of at least 3) is used,
+    // else the one that stands off it most
+    const pickEnd = (end, other) =>
+      !Array.isArray(end)
+        ? end
+        : (end.find((r) => contrast(colour(r), other) >= 3) ??
+          end.reduce((best, r) =>
+            contrast(colour(r), other) > contrast(colour(best), other)
+              ? r
+              : best,
+          ));
+    if (Array.isArray(duo[0]) && Array.isArray(duo[1]))
+      throw new Error("only one end of duotone can be a list of slots");
+    const ends = Array.isArray(duo[0])
+      ? [pickEnd(duo[0], colour(duo[1])), duo[1]]
+      : [duo[0], pickEnd(duo[1], colour(duo[0]))];
+    const [lo, hi] = ends.map((r) =>
+      rgb(colour(r)).map((c) => Math.round((c / 255) * 1000) / 1000),
+    );
+    const fid = id(),
+      table = (i) => `tableValues="${lo[i]} ${hi[i]}"`;
+    // a framed image reaches far past its frame, and resvg leaves out a filtered image whose region (by default
+    // 120% of the image) is that large: the region is the frame with its bleed, all the outline lets show
+    const region = part
+      ? ` filterUnits="userSpaceOnUse" x="${round(part[0] - 1)}" y="${round(part[1] - 1)}" width="${round(part[2] + 2)}" height="${round(part[3] + 2)}"`
+      : "";
+    return {
+      filter: `<filter id="${fid}"${region} color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" ${table(0)}/><feFuncG type="table" ${table(1)}/><feFuncB type="table" ${table(2)}/></feComponentTransfer></filter>`,
+      use: ` filter="url(#${fid})"`,
+    };
+  }
+  /** A cutout's stroke along its outline, over what it holds */
+  function strokeCutout(node, outline, v, sizeOf) {
+    const width = sizeOf("strokeWidth", DEFAULTS.cutout.strokeWidth);
+    return node.stroke && width
+      ? `<path d="${outline}" fill="none" stroke="${colour(v("stroke"))}" stroke-width="${round(width)}"/>`
+      : "";
   }
   /**
    * A node's need along `axis`, in px, in a region `across` px across it: the length its text needs, combined through over
