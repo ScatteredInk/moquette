@@ -55,7 +55,7 @@
  * @typedef {PatternNode | LayoutNode | ValueNode} RegionChild
  */
 
-/** a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null to draw nothing @typedef {string | null} ColourSlot */
+/** a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null: in a pattern's paint (ground, shape, line, rays), to draw nothing; for a rule's colour, ink; for a layout node's other colours, the option's default @typedef {string | null} ColourSlot */
 /**
  * A matrix `[a, b, c, d, e, f]`, as SVG's `matrix(a b c d e f)`, about the drawing's top-left corner
  * @typedef {[number, number, number, number, number, number]} Matrix
@@ -333,7 +333,7 @@
  * @property {Value<'x' | 'y' | false | null>} [mirror]  `'x'` swaps left and right, `'y'` top and bottom, before the turn; mirrors everything in the cutout
  * @property {Value<ColourSlot>} [stroke]  the edge's colour slot
  * @property {Value<number>} [strokeWidth]  the edge's width, in px
- * @property {Value<ColourSlot>} [colour]  fills the outline when there is no child and no image that covers it
+ * @property {Value<ColourSlot>} [colour]  fills the outline when there is no child, and no image or a contained one; `null` is the default
  * @property {Value<ColourSlot>} [color]
  * @property {Value<Array<string | string[] | { darkFirst: string[] }> | false | null>} [duotone]  recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours
  * @property {LayoutNode | ValueNode} [child]  shown in the outline when no image covers it

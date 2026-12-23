@@ -1259,11 +1259,25 @@ const COLOUR_OPTIONS = {
   panels: ["ruleColour"],
   text: ["colour", "on", "light"],
 };
+// what null means for those of each type, as a message says it; solid and a duotone refuse it
+const NULLS = {
+  ground: "none",
+  shape: "none",
+  line: "none",
+  rays: "none",
+  subdivide: "the default",
+  split: "the default",
+  edge: "the default",
+  cutout: "the default",
+  panels: "the default",
+  border: "the default",
+  text: "the default",
+};
 /**
  * The names a pattern or layout uses, each with its config path: colour slots, shape kinds, patterns it draws with `ref`,
  * patterns its layout nodes place directly, and fonts; `pairs`, the shapes each cutout sized [w, h] can name, null for a
- * window; and `grids`, the fills with a grid. Constants inside value nodes count; a param's value can't be known until it
- * is drawn.
+ * window; and `grids`, the fills with a grid. A colour slot also has what null means there, unless null is refused (NULLS).
+ * Constants inside value nodes count; a param's value can't be known until it is drawn.
  */
 export function namesIn(
   node,
@@ -1292,7 +1306,8 @@ export function namesIn(
   }
   for (const k of COLOUR_OPTIONS[node.type] || [])
     if (node[k] !== undefined)
-      for (const c of leaves(node[k])) out.colours.push([c, `${path}.${k}`]);
+      for (const c of leaves(node[k]))
+        out.colours.push([c, `${path}.${k}`, NULLS[node.type]]);
   if (node.type === "shape")
     for (const kind of leaves(node.kind))
       out.shapes.push([kind, `${path}.kind`]);
@@ -1319,7 +1334,7 @@ export function namesIn(
     for (const corner of writtenIn(node.corner))
       if (isObject(corner)) namesIn(corner, `${path}.corner`, out);
       else if (corner !== "pattern")
-        out.colours.push([corner, `${path}.corner`]);
+        out.colours.push([corner, `${path}.corner`, NULLS.border]);
   for (const k of ["child", "else"])
     if (isObject(node[k])) namesIn(node[k], `${path}.${k}`, out);
   if (Array.isArray(node.children))

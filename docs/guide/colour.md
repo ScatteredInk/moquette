@@ -30,7 +30,7 @@ The palette must contain at least `accents + 3` colours: the base, the accents, 
 | `contrast` | `design.contrast`, the design's stored contrast colour. `compose` and `options` store it on every design they make: the palette colour, other than the base and accents, with the greatest minimum RGB distance to them, or, with `options`' `keep: ['colours']`, the kept design's contrast. A design without one (saved before 0.2) is drawn with that derived colour, and `refit` stores it |
 | `ink` | `palette.ink` (default `#000000`) |
 | fixed colours | each colour named in `palette.fixed`, under its own name: the same on every design, and never chosen as a base or accent |
-| `null` | draw nothing |
+| `null` | in a pattern's paint (`ground`, `shape`, `line`, `rays`), draw nothing. For a rule's colour, in a pattern or a layout, `'ink'`. For a layout node's other colours, the option's default, as if it were left out: `'base'` for a cutout's `colour`, `'contrast'` for an `edge`'s, `'ink'` for a text's, and no line for a cutout's `stroke`. A value that gives `null` for a layout node's colour is refused when drawn, except for a text's `on`, where it is as if `on` were left out; so is `solid(null)` |
 
 A pattern or layout that names a colour slot the generator doesn't define is refused by `createGenerator`. A slot that arrives through `param()` is checked when it is drawn.
 
@@ -79,7 +79,7 @@ A page can use a design's colours around its drawing. With the generator and col
 
 `gen.colours(design)` returns the map from colour slot to hex value that `draw` paints the design with: `base`, the accent slots, `contrast`, `ink` and every fixed colour. A design without a contrast, or with `contrast: null`, is given the derived one, as `draw` gives it.
 
-`gen.textColour(design, { on, colour, light })` returns the hex value a `text` node with the same `on`, `colour` and `light` draws in ([Text](/guide/layouts#text)): `colour` (default `'ink'`), or `light` (default `'base'`) if that contrasts more with `on`. `on` is required. Each value is a colour slot. HTML text over a drawing given the same options takes the same colour as the drawing's text.
+`gen.textColour(design, { on, colour, light })` returns the hex value a `text` node with the same `on`, `colour` and `light` draws in ([Text](/guide/layouts#text)): `colour` (default `'ink'`), or `light` (default `'base'`) if that contrasts more with `on`. `on` is required. Each value is a colour slot. A page's own text over a drawing, given the same options, takes the same colour as the drawing's text.
 
 | option | default | value |
 |---|---|---|

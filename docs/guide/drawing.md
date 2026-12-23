@@ -57,7 +57,7 @@ With none of them, `draw` throws, naming the item and the layout. A size is `[wi
 | `inner` | boolean | default `false`. Return the drawing without its `<svg>` wrapper |
 | `preserveAspectRatio` | string | set on the `<svg>` element; must be a valid SVG value such as `xMidYMid slice` or `none` |
 | `placeholders` | boolean | default `false`. Draw an item that misses required fields instead of refusing it; see [Missing fields](#missing-fields) |
-| `paintText` | boolean | default `true`. `false` leaves the text nodes' glyphs and their `<defs>` out of the drawing, so a page can set the text itself on the lines [geometry](#geometry) gives. Each glyph still takes its id, so the rest of the SVG, ids included, is the same. Sizes, anchors and `problems` don't change |
+| `paintText` | boolean | default `true`. `false` leaves the text nodes' glyphs and their `<defs>` out of the drawing, so a page can set the text itself on the lines [geometry](#geometry) gives ([Setting the text in the page](#setting-the-text-in-the-page)). Each glyph still takes its id, so the rest of the SVG, ids included, is the same. Sizes, anchors and `problems` don't change |
 
 Any other key in `options` is refused, naming it.
 
@@ -262,7 +262,39 @@ gen.draw(item, 'cover').anchors.leaf;
 // { x: -7.4, y: 1.6, w: 458.8, h: 458.8, transform: [-1, 0, 0, -1, 444, 462] }
 ```
 
-A page can set the title of a [cutout sized by its text](/guide/layouts#a-cutout-sized-by-its-text) as HTML: `draw` with `paintText: false` draws the sheet at the same size, and `geometry` gives its box, its `transform` and the text's lines, `font` and `fontSize`. An element the size of the sheet's box, holding the lines, is turned with the sheet by `matrix(a, b, c, d, 0, 0)`, the `transform`'s first four numbers, with `transform-origin: center`, at any scale.
+### Setting the text in the page
+
+A page can set a drawing's text itself, so that it can be selected, searched and read aloud. `draw` with `paintText: false` leaves the letters out and changes nothing else, and `geometry` gives each text's lines. Set them as SVG text, in an `<svg>` with the drawing's `viewBox` laid over the drawing, from the font file moquette was given:
+
+```js
+const { svg } = gen.draw(item, 'cover', { paintText: false });
+const { size: [w, h], regions } = gen.geometry(item, 'cover');
+const title = regions.find((r) => r.type === 'text' && r.field === 'title');
+
+const escaped = (s) => s.replace(/[&<]/g, (c) => `&#${c.charCodeAt(0)};`);
+const lines = title.lines.map(({ text, box: [x, y, , height] }) =>
+  `<text x="${x}" y="${y + height}">${escaped(text)}</text>`);
+const turn = title.transform ? ` transform="matrix(${title.transform.join(' ')})"` : '';
+const fill = gen.textColour(item.design, { on: 'base' });       // the text node's own on, colour and light
+
+const html = `<style>
+  @font-face { font-family: Display; src: url(display.ttf) }
+  .cover { position: relative; width: ${w}px }
+  .cover svg { display: block; width: 100%; height: auto }
+  .cover .text { position: absolute; inset: 0 }
+</style>
+<div class="cover">
+  ${svg}
+  <svg class="text" viewBox="0 0 ${w} ${h}">
+    <g${turn} font-family="Display" font-size="${title.fontSize}" fill="${fill}">${lines.join('')}</g>
+  </svg>
+</div>`;
+```
+
+- The lines lie on the drawing's own to about a tenth of a pixel, turned with the sheet they sit on, and scale with the drawing.
+- `x` and the box's bottom edge are where a line's baseline starts, for a text whose `rotate` is `0`. For `90`, it starts at the box's top-left corner, `transform="translate(x y) rotate(90)"` on the `<text>`; for `270`, at its bottom-right corner, `translate(x + width, y + height) rotate(270)`.
+- `geometry` doesn't give a text's `tracking`: write it as `letter-spacing`, in `em`.
+- HTML lines placed in the same boxes are less exact. Chrome moves each line of HTML text to a whole pixel, by a different amount for each line, so a line can lie about a pixel from where the drawing has it. In a drawing with no other text that may not matter. For HTML in a turned cutout, turn an element the size of the cutout's box by `matrix(a, b, c, d, 0, 0)`, the `transform`'s first four numbers, about its centre.
 
 ## PNG
 
