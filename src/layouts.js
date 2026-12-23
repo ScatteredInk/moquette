@@ -313,6 +313,10 @@ export const framed = ([fx, fy, fw, fh], [W, H], [px, py, pw, ph]) => {
   ];
 };
 
+// the only style attributes a drawing has: SVG has no attribute for either
+const MULTIPLY = 'style="mix-blend-mode:multiply"',
+  ISOLATE = 'style="isolation:isolate"';
+
 /**
  * Draw a layout. env: `{ name (the layout's, for errors), path (the layout's keys in the look), design, seed (the design's),
  * colours, pattern(slot, or { pattern: name }) → pattern node, paintOpts, params, content, text, placeholders, idPrefix,
@@ -382,7 +386,9 @@ export function renderLayout(layout, w, h, env) {
     colours = env.colours,
     // the overprinting node being drawn, `{ node, box }`: an `overprint` inside it isn't read. `box` is what its plates
     // cover on the page, [left, top, right, bottom]
-    plating = null;
+    plating = null,
+    // whether a node multiplies with everything under it
+    multiplied = false;
   // the context a layout node's values resolve in: in a pattern's region (F), the pattern's, with its counters, the
   // randomness keyed by the region's place
   const ctxFor = (path, F) =>
@@ -672,25 +678,36 @@ export function renderLayout(layout, w, h, env) {
    * errors are as at 1; the glyphs only it uses are left out too
    */
   function laid(node, ctx, box, F, draw) {
-    const inks = overprinting(node, ctx),
-      whole = () => (inks ? plates(node, box, F, draw) : draw());
-    if (node.opacity === undefined) return whole();
-    const opacity = drawnOpacity(
-      number(resolve(node.opacity, ctx, "opacity"), `${node.type}'s opacity`),
-    );
+    const over = overprinting(node, ctx),
+      opacity =
+        node.opacity === undefined
+          ? 1
+          : drawnOpacity(
+              number(
+                resolve(node.opacity, ctx, "opacity"),
+                `${node.type}'s opacity`,
+              ),
+            );
     const before = glyphs;
     if (opacity === 0) glyphs = new Map(before);
-    const body = fade(whole(), opacity);
+    const image = over && showsImage(node),
+      body = over && !image ? plates(node, box, F, draw, over) : draw();
     glyphs = before;
-    return body;
+    if (over !== "all" || !body || opacity === 0) return fade(body, opacity);
+    // with everything under the node, a cutout showing its image multiplies as one piece, and plates each by themselves,
+    // unless they are faded: what fades them would keep them from what is under it, so it multiplies in their place
+    multiplied = true;
+    return image || opacity < 1
+      ? `<g${opacity < 1 ? ` opacity="${opacity}"` : ""} ${MULTIPLY}>${body}</g>`
+      : body;
   }
-  /** whether a node's inks print over each other: false in a node that already overprints, and for a cutout's image */
+  /** what a node prints over, `'inks'` or `'all'`, or null for nothing, as in a node that already overprints */
   function overprinting(node, ctx) {
-    if (node.overprint === undefined || plating) return false;
+    if (node.overprint === undefined || plating) return null;
     const overprint = resolve(node.overprint, ctx, "overprint"),
       problem = overprintProblem(node.type, overprint);
     if (problem) throw new Error(`layout "${env.name}": ${problem}`);
-    return !!overprint && !regions && !showsImage(node);
+    return (!regions && overprint) || null;
   }
   /** whether a node is a cutout showing its image */
   const showsImage = (node) =>
@@ -701,9 +718,9 @@ export function renderLayout(layout, w, h, env) {
    * An overprinting node, drawn by `draw` once for the base and once for each other colour slot it uses, its ink. The
    * base's pieces are painted; over them each ink is a plate, a rectangle in its colour behind a mask: the node with that
    * ink's pieces white and the base's, which cover it, black. The plates multiply with each other, and a group keeps them
-   * from multiplying with what is under the node
+   * from multiplying with what is under the node. With `over` 'all' there is no such group, and the base isn't painted
    */
-  function plates(node, [x, y, w, h], F, draw) {
+  function plates(node, [x, y, w, h], F, draw, over) {
     const real = colours,
       used = new Set();
     // the node with the slots in `painted` drawn in the colours it gives, and every other left out
@@ -725,7 +742,15 @@ export function renderLayout(layout, w, h, env) {
     plating = { node, box: [Infinity, Infinity, -Infinity, -Infinity] };
     // a cutout's plates cover its outline, reached when it is drawn
     if (node.type !== "cutout") reach(node, [x, y, w, h], F);
-    const base = drawIn({ base: real.base });
+    const all = over === "all",
+      budget = env.paintOpts.budget,
+      before = budget.n;
+    let base = drawIn({ base: real.base });
+    if (all) {
+      // drawn only to find the inks
+      base = "";
+      budget.n = before;
+    }
     const inks = [];
     for (const slot of Object.keys(real)) {
       if (slot === "base" || !used.has(slot)) continue;
@@ -756,12 +781,12 @@ export function renderLayout(layout, w, h, env) {
     }
     const printed = inks.map(([ink, film], i) => {
       const mask = id();
-      return `<mask id="${mask}" maskUnits="userSpaceOnUse" ${at}>${film}</mask><rect ${at} fill="${ink}" mask="url(#${mask})"${i ? ' style="mix-blend-mode:multiply"' : ""}/>`;
+      return `<mask id="${mask}" maskUnits="userSpaceOnUse" ${at}>${film}</mask><rect ${at} fill="${ink}" mask="url(#${mask})"${i || all ? ` ${MULTIPLY}` : ""}/>`;
     });
     return (
       stock +
-      (printed.length > 1
-        ? `<g style="isolation:isolate">${printed.join("")}</g>`
+      (printed.length > 1 && !all
+        ? `<g ${ISOLATE}>${printed.join("")}</g>`
         : printed.join("")) +
       solid
     );
@@ -1299,7 +1324,7 @@ export function renderLayout(layout, w, h, env) {
     // a fill fills the box; its opacity counts, though not its when
     if (kid?.type === "fill") {
       const ctx = ctxFor(`${path}/c`, F);
-      return laid(kid, ctx, box, F, () => {
+      const body = laid(kid, ctx, box, F, () => {
         const { pattern, seed } = filling(kid, ctx),
           grid = gridOf(kid, ctx, kidKeys);
         return paint(
@@ -1313,6 +1338,10 @@ export function renderLayout(layout, w, h, env) {
           { ...paintWith(F), seed, id: id(), clip: outline },
         );
       });
+      // what multiplies with everything under it reaches as far out as the outline, not what is under the cutout
+      return body && overprinting(kid, ctx) === "all"
+        ? `<g ${ISOLATE}>${body}</g>`
+        : body;
     }
     if (kid) {
       // any other child is drawn in the outline's bounding box, clipped to the outline
@@ -1853,7 +1882,9 @@ export function renderLayout(layout, w, h, env) {
     );
   };
 
-  const body = go(layout, 0, 0, w, h, "L", env.path || ["layouts", env.name]);
+  const drawn = go(layout, 0, 0, w, h, "L", env.path || ["layouts", env.name]);
+  // a browser would multiply with the page behind the drawing too
+  const body = multiplied ? `<g ${ISOLATE}>${drawn}</g>` : drawn;
   // without paintText, the glyphs' outlines are left out with the text
   const defs = [...glyphs.values()]
     .filter((g) => g && env.paintText !== false)
