@@ -11,6 +11,7 @@ interface Design {
   patterns: Record<string, string>;  // pattern slot → pattern ("dots", "tiles(triangle)")
   windows?: Record<string, string>;  // window slot → shape, for cutouts shaped by the design
   layouts?: Record<string, string>;  // layout → alternative, for layouts with alternatives
+  choices?: Record<string, string>;  // named choice → value, for a look with choices
   seed: number;                      // integer seed for every other number
   contrast?: string;                 // contrast colour; compose stores the one it derives
 }
@@ -27,6 +28,8 @@ In 0.2, `compose` writes `seed`; moquette 0.1 wrote the same number as `variant`
 ## Slots a design lacks
 
 When a design lacks a slot that `draw` fills from its seed, `compose` and `options` use the filled choice for the items after it. See [Adding a layout](/guide/collections#adding-a-layout).
+
+A [named choice](/guide/choices) a design lacks is drawn as the choice's first value.
 
 ## What determines the output
 

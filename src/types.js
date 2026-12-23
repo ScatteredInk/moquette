@@ -37,7 +37,7 @@
 
 /**
  * A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`.
- * @typedef {{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param' | 'lookup' | 'byVariant', [key: string]: any }} ValueNode
+ * @typedef {{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param' | 'lookup' | 'byVariant' | 'byChoice', [key: string]: any }} ValueNode
  */
 
 /**
@@ -51,7 +51,7 @@
  */
 
 /**
- * What a pattern's region holds: a pattern node, a layout node, or a lookup() or byVariant() whose entries and `otherwise` are either.
+ * What a pattern's region holds: a pattern node, a layout node, or a lookup(), byVariant() or byChoice() whose entries and `otherwise` are either.
  * @typedef {PatternNode | LayoutNode | ValueNode} RegionChild
  */
 
@@ -262,7 +262,7 @@
  * @typedef {object} SplitNode
  * @property {'split'} type
  * @property {'x' | 'y'} axis  the direction the parts run in
- * @property {SplitPart[]} parts  the parts, in order, each child a layout node, lookup or byVariant
+ * @property {SplitPart[]} parts  the parts, in order, each child a layout node, lookup, byVariant or byChoice
  * @property {Value<number | boolean>} [rule]  the width in px of a line on each cut
  * @property {ColourSlot} [ruleColour]  the lines' colour slot
  * @property {ColourSlot} [ruleColor]
@@ -515,6 +515,16 @@
  */
 
 /**
+ * A value node that gives the entry of a table for the value the design holds for one of the look's `choices`; without
+ * `values`, the value itself, as a name. Made by byChoice().
+ * @typedef {object} ByChoiceNode
+ * @property {'byChoice'} value
+ * @property {string} name  the choice's name in the look's `choices`
+ * @property {Record<string, any>} [values]  the entries: each key one of the choice's values, each value its entry (default: each value itself)
+ * @property {any} [otherwise]  the entry of the values `values` leaves out; without it, `values` has an entry for every value
+ */
+
+/**
  * A shape as path commands in a box from -.5 to .5 on each axis, x to the right and y down; the first command is `M`.
  * @typedef {Array<[string, ...number[]]>} ShapeCommands
  */
@@ -588,6 +598,7 @@
  * @property {boolean} [spread]  spreads choices evenly over the series
  * @property {Record<string, [number, number]>} [sizes]  the size each layout is drawn at, unless the item or the call gives one: each key a layout's name, each value its `[width, height]`
  * @property {Record<string, Design | FixedInVariant>} [fixed]  the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives. In a look with variants, a value is `{ variant, design }`, or a design for `defaultVariant`
+ * @property {Record<string, string[]>} [choices]  choices with names, one value of each for every design: each key a choice's name, each value the list of its values, such as `{ "treatment": ["black", "duo"] }`, read with byChoice
  * @property {Record<string, Variant>} [variants]  kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`.
  * @property {string} [defaultVariant]  the variant of an item that names none; without it, such an item is refused
  * @property {string} [moquette]  the major.minor version of moquette the look's designs were approved under, such as "0.4"
@@ -601,7 +612,7 @@
 
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output. A design without
- * `base` holds only layout choices (`windows`, `layouts` and `seed`): in a look with a palette, its item is a draft with
+ * `base` holds only layout choices (`windows`, `layouts`, `seed` and `choices`): in a look with a palette, its item is a draft with
  * those choices pinned; in a look without a palette, every design is one, and is whole.
  * @typedef {object} Design
  * @property {string} [base]  the base colour's name
@@ -609,6 +620,7 @@
  * @property {Record<string, string>} [patterns]  pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
  * @property {Record<string, string>} [windows]  window slot (e.g. "window") → shape name, for cutouts shaped by the design
  * @property {Record<string, string>} [layouts]  layout name → chosen alternative, for layouts that have alternatives
+ * @property {Record<string, string> | null} [choices]  the look's named choices → the value of each; a choice left out is drawn as its first value
  * @property {number} seed  integer seed for all other numbers (layout proportions, pattern details)
  * @property {string} [contrast]  the contrast colour's name. compose and options store it on every design they make: the palette colour, other than the base and accents, furthest from them, or, with options' keep: ['colours'], the kept design's contrast. A design without it (saved before 0.2), or with null, is drawn with that derived colour
  */
@@ -842,7 +854,7 @@
  * region behind an image that covers the cutout. Otherwise a `fill` child has the 1.2 × `size` box its pattern is painted
  * in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
- * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant chooses has such a path too.
+ * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant or a byChoice chooses has such a path too.
  * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
  * and `transform` puts them on the page.
  * Numbers are rounded to 2 decimal places, a `transform`'s to 6.
@@ -936,11 +948,13 @@
  * @property {string[]} layouts
  * @property {string[]} fonts
  * @property {{ patterns: string[], windows: string[] }} slots  the pattern slots and window slots items' designs choose: those the layouts use, but for those only layouts with a fixed design reach
+ * @property {Record<string, string[]>} choices  the look's named choices, each with its values; `{}` in a look without them
  * @property {string[]} variants  the look's variants, `[]` in a look without them; in a look with them, the other lists cover every variant
  */
 
 /**
- * What createGenerator returns.
+ * What createGenerator returns. In a look with `choices`, compose, options, choose, changes, changesSince and refit
+ * throw.
  * @typedef {object} Generator
  * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and its `variant` in a look with variants, and doesn't change the collection given
  * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one

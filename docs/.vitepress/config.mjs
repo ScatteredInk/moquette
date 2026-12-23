@@ -60,6 +60,7 @@ export default defineConfig({
           { text: "Layouts", link: "/guide/layouts" },
           { text: "Colour", link: "/guide/colour" },
           { text: "Variants", link: "/guide/variants" },
+          { text: "Named choices", link: "/guide/choices" },
           { text: "Designs and determinism", link: "/guide/designs" },
           { text: "CLI", link: "/guide/cli" },
         ],

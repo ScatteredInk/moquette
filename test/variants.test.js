@@ -1022,6 +1022,7 @@ test("reads covers every variant, and gives each; vocabulary lists them", () => 
     layouts: ["cover", "mark", "tile"],
     fonts: ["display"],
     slots: { patterns: ["cut", "ground", "research"], windows: [] },
+    choices: {},
     variants: NAMES,
   });
   assert.deepEqual(alone.tools.vocabulary.variants, []);

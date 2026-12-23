@@ -18,6 +18,7 @@ export {
   param,
   lookup,
   byVariant,
+  byChoice,
 } from "./values.js";
 export {
   ground,
@@ -154,4 +155,5 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').ParamNode} ParamNode */
 /** @typedef {import('./types.js').LookupNode} LookupNode */
 /** @typedef {import('./types.js').ByVariantNode} ByVariantNode */
+/** @typedef {import('./types.js').ByChoiceNode} ByChoiceNode */
 /** @template T @typedef {import('./types.js').Value<T>} Value */

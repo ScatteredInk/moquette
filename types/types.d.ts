@@ -59,7 +59,7 @@ export type Value<T> = T | ValueNode;
  * A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`.
  */
 export type ValueNode = {
-    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "param" | "lookup" | "byVariant";
+    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "param" | "lookup" | "byVariant" | "byChoice";
     [key: string]: any;
 };
 /**
@@ -78,7 +78,7 @@ export type LayoutNode = {
     [key: string]: any;
 };
 /**
- * What a pattern's region holds: a pattern node, a layout node, or a lookup() or byVariant() whose entries and `otherwise` are either.
+ * What a pattern's region holds: a pattern node, a layout node, or a lookup(), byVariant() or byChoice() whose entries and `otherwise` are either.
  */
 export type RegionChild = PatternNode | LayoutNode | ValueNode;
 /**
@@ -527,7 +527,7 @@ export type SplitNode = {
      */
     axis: "x" | "y";
     /**
-     * the parts, in order, each child a layout node, lookup or byVariant
+     * the parts, in order, each child a layout node, lookup, byVariant or byChoice
      */
     parts: SplitPart[];
     /**
@@ -1037,6 +1037,25 @@ export type ByVariantNode = {
     otherwise?: any;
 };
 /**
+ * A value node that gives the entry of a table for the value the design holds for one of the look's `choices`; without
+ * `values`, the value itself, as a name. Made by byChoice().
+ */
+export type ByChoiceNode = {
+    value: "byChoice";
+    /**
+     * the choice's name in the look's `choices`
+     */
+    name: string;
+    /**
+     * the entries: each key one of the choice's values, each value its entry (default: each value itself)
+     */
+    values?: Record<string, any> | undefined;
+    /**
+     * the entry of the values `values` leaves out; without it, `values` has an entry for every value
+     */
+    otherwise?: any;
+};
+/**
  * A shape as path commands in a box from -.5 to .5 on each axis, x to the right and y down; the first command is `M`.
  */
 export type ShapeCommands = Array<[string, ...number[]]>;
@@ -1206,6 +1225,10 @@ export type GeneratorConfig = {
      */
     fixed?: Record<string, Design | FixedInVariant> | undefined;
     /**
+     * choices with names, one value of each for every design: each key a choice's name, each value the list of its values, such as `{ "treatment": ["black", "duo"] }`, read with byChoice
+     */
+    choices?: Record<string, string[]> | undefined;
+    /**
      * kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`.
      */
     variants?: Record<string, Variant> | undefined;
@@ -1229,7 +1252,7 @@ export type CreateGeneratorOptions = {
 };
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output. A design without
- * `base` holds only layout choices (`windows`, `layouts` and `seed`): in a look with a palette, its item is a draft with
+ * `base` holds only layout choices (`windows`, `layouts`, `seed` and `choices`): in a look with a palette, its item is a draft with
  * those choices pinned; in a look without a palette, every design is one, and is whole.
  */
 export type Design = {
@@ -1253,6 +1276,10 @@ export type Design = {
      * layout name → chosen alternative, for layouts that have alternatives
      */
     layouts?: Record<string, string> | undefined;
+    /**
+     * the look's named choices → the value of each; a choice left out is drawn as its first value
+     */
+    choices?: Record<string, string> | null | undefined;
     /**
      * integer seed for all other numbers (layout proportions, pattern details)
      */
@@ -1704,7 +1731,7 @@ export type TextLine = {
  * region behind an image that covers the cutout. Otherwise a `fill` child has the 1.2 × `size` box its pattern is painted
  * in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
- * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant chooses has such a path too.
+ * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant or a byChoice chooses has such a path too.
  * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
  * and `transform` puts them on the page.
  * Numbers are rounded to 2 decimal places, a `transform`'s to 6.
@@ -1913,12 +1940,17 @@ export type Vocabulary = {
         windows: string[];
     };
     /**
+     * the look's named choices, each with its values; `{}` in a look without them
+     */
+    choices: Record<string, string[]>;
+    /**
      * the look's variants, `[]` in a look without them; in a look with them, the other lists cover every variant
      */
     variants: string[];
 };
 /**
- * What createGenerator returns.
+ * What createGenerator returns. In a look with `choices`, compose, options, choose, changes, changesSince and refit
+ * throw.
  */
 export type Generator = {
     /**

@@ -83,7 +83,7 @@ export function skew(angle: import("./types.js").Value<number>, child: import(".
 export function subdivide(opts: import("./types.js").SubdivideOptions, child: import("./types.js").RegionChild): import("./types.js").PatternNode;
 /**
  * draw a named pattern here (recursion when it names itself): `{ depth, else }`; the name can be a value whose results are
- * written in the look (lookup, byVariant, cycle, cycleBy, pick, once, shared), resolved in each region
+ * written in the look (lookup, byVariant, byChoice, cycle, cycleBy, pick, once, shared), resolved in each region
  * @param {import('./types.js').Value<string>} name
  * @param {import('./types.js').RefOptions} opts
  * @returns {import('./types.js').PatternNode}

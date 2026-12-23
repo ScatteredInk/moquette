@@ -300,7 +300,7 @@ test("createGenerator refuses what a part can't hold, naming the path", () => {
   refused({ shape: param("kind") }, /can't be a param/);
   refused(
     { shape: range(0, 1) },
-    /a shape's name, or a pick, lookup or byVariant of names/,
+    /a shape's name, or a pick, lookup, byVariant, byChoice or once\(…, key\) of names/,
   );
   refused({ shape: pick("circle", "blob") }, /"blob" is not a shape/);
   refused(

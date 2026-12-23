@@ -21,6 +21,7 @@ A look: the argument to `createGenerator`.
 | `spread` | `true` or `false` | `true` | spreads choices evenly over the series. Explained in [Spread](../guide/designs.html#spread). |
 | `sizes` | object |  | the size each layout is drawn at, unless the item or the call gives one: each key a layout's name, each value its `[width, height]`. Explained in [Size](../guide/drawing.html#size). |
 | `fixed` | object |  | the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives. In a look with variants, a value is `{ variant, design }`, or a design for `defaultVariant`. Explained in [Fixed designs](../guide/layouts.html#fixed-designs). |
+| `choices` | object |  | choices with names, one value of each for every design: each key a choice's name, each value the list of its values, such as `{ "treatment": ["black", "duo"] }`, read with byChoice. Explained in [Named choices](../guide/choices.html). |
 | `variants` | object |  | kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`. Explained in [Variants](../guide/variants.html). |
 | `defaultVariant` | string |  | the variant of an item that names none; without it, such an item is refused. Explained in [Variants](../guide/variants.html#the-item-s-variant). |
 | `moquette` | string |  | the major.minor version of moquette the look's designs were approved under, such as "0.4". Explained in [The look's version](../guide/designs.html#the-look-s-version). |
@@ -135,7 +136,7 @@ A pattern node that draws one shape, filled, outlined, or filled by its child. I
 | `mirror` | `'x'` or `'y'`, or a value |  | flip across the x or y axis |
 | `stroke` | colour slot, or a value |  | the outline's colour slot (default: the shape's `colour`) |
 | `strokeWidth` | number, or a value |  | draws the shape as an outline of this width, a fraction of the cell's shorter side |
-| `child` | pattern node, layout node, lookup or byVariant |  | fills the shape in place of `colour` |
+| `child` | pattern node, layout node, lookup, byVariant or byChoice |  | fills the shape in place of `colour` |
 
 ### `line`
 
@@ -160,7 +161,7 @@ A pattern node that draws its children in order, later ones on top. In code: [`l
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `children` | list of pattern node, layout node, lookup or byVariant | required | the nodes, each drawn in the whole cell |
+| `children` | list of pattern node, layout node, lookup, byVariant or byChoice | required | the nodes, each drawn in the whole cell |
 
 ### `repeat`
 
@@ -180,7 +181,7 @@ A pattern node that repeats its child in the cells of a lattice. In code: [`repe
 | `size` | number, or a value | `1` | a row cell's length, a fraction of the shorter side |
 | `of` | `'along'` |  | measures a row cell's `size` along the longer side |
 | `overlap` | `true` or `false` | `false` | overlaps row cells, so no seam shows |
-| `child` | pattern node, layout node, lookup or byVariant | required | drawn in each cell |
+| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in each cell |
 
 ### `concentric`
 
@@ -193,7 +194,7 @@ A pattern node that draws nested copies of its child, largest first. In code: [`
 | `step` | number, or a value |  | each copy's radius is the last's less this, a fraction of the shorter side |
 | `ratio` | number, or a value |  | each copy's radius is the last's times this, in place of `step` |
 | `count` | number, or a value | `200` | the most copies |
-| `child` | pattern node, layout node, lookup or byVariant | required | drawn in each copy |
+| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in each copy |
 
 ### `rays`
 
@@ -205,7 +206,7 @@ A pattern node that draws wedges from a point, each filled with a colour or hold
 | `count` | number, or a value | required | the number of wedges |
 | `from` | number, or a value | `0` | the first wedge's starting angle, in degrees |
 | `colour` | colour slot, or a value |  | each wedge's colour slot |
-| `child` | pattern node, layout node, lookup or byVariant |  | fills each wedge in place of `colour` |
+| `child` | pattern node, layout node, lookup, byVariant or byChoice |  | fills each wedge in place of `colour` |
 
 ### `turn`
 
@@ -214,7 +215,7 @@ A pattern node that rotates the frame, growing it to cover the cell. In code: [`
 | option | type | default | what it does |
 |---|---|---|---|
 | `angle` | number, or a value | required | degrees |
-| `child` | pattern node, layout node, lookup or byVariant | required | drawn in the turned frame |
+| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in the turned frame |
 
 ### `skew`
 
@@ -223,7 +224,7 @@ A pattern node that shears the frame along the longer side, growing it to cover 
 | option | type | default | what it does |
 |---|---|---|---|
 | `angle` | number, or a value | required | degrees |
-| `child` | pattern node, layout node, lookup or byVariant | required | drawn in the sheared frame |
+| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in the sheared frame |
 
 ### `subdivide`
 
@@ -237,7 +238,7 @@ A pattern node that splits the cell in two, recursively, and draws its child in 
 | `stop` | `true` or `false`, or a value | `false` | true stops splitting a block, from level `min` |
 | `rule` | number | `0` | the width of a line on each cut, a fraction of the cell's shorter side |
 | `ruleColour` | colour slot | `'ink'` | the lines' colour slot |
-| `child` | pattern node, layout node, lookup or byVariant | required | drawn in each block |
+| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in each block |
 
 ### `ref`
 
@@ -266,7 +267,7 @@ A layout node that cuts the region along x or y into parts. In code: [`split()`]
 | option | type | default | what it does |
 |---|---|---|---|
 | `axis` | `'x'` or `'y'` | required | the direction the parts run in |
-| `parts` | list of `[size, child]` or `[size, child, { min }]` | required | the parts, in order, each child a layout node, lookup or byVariant |
+| `parts` | list of `[size, child]` or `[size, child, { min }]` | required | the parts, in order, each child a layout node, lookup, byVariant or byChoice |
 | `rule` | `number \| boolean`, or a value | `0` | the width in px of a line on each cut |
 | `ruleColour` | colour slot | `'ink'` | the lines' colour slot |
 
@@ -296,7 +297,7 @@ A layout node that draws its children over the same region, in order. In code: [
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `children` | list of layout node, lookup or byVariant | required | drawn in order over the region |
+| `children` | list of layout node, lookup, byVariant or byChoice | required | drawn in order over the region |
 
 ### `edge`
 
@@ -326,7 +327,7 @@ A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions
 | `strokeWidth` | number, or a value | `0` | the edge's width, in px |
 | `colour` | colour slot, or a value | `'base'` | fills the outline when there is no child and no image that covers it |
 | `duotone` | list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value |  | recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours |
-| `child` | layout node, lookup or byVariant |  | shown in the outline when no image covers it |
+| `child` | layout node, lookup, byVariant or byChoice |  | shown in the outline when no image covers it |
 
 ### `panels`
 
@@ -388,7 +389,7 @@ A layout node that places its child at a position and size within the region. In
 |---|---|---|---|
 | `at` | point `[x, y]` | `[0, 0]` | the child's top-left corner, as fractions of the region |
 | `size` | point `[x, y]` | `[1, 1]` | the child's width and height, as fractions of the region |
-| `child` | layout node, lookup or byVariant | required | drawn in the box at `at` and `size` |
+| `child` | layout node, lookup, byVariant or byChoice | required | drawn in the box at `at` and `size` |
 
 ## Values
 
@@ -483,6 +484,16 @@ A value node that gives the entry of a table for the item's variant. In code: [`
 |---|---|---|---|
 | `values` | object | required | the entries: each key one of the look's variants, each value its entry |
 | `otherwise` | any value |  | the entry of the variants `values` leaves out; without it, `values` has an entry for every variant |
+
+### `byChoice`
+
+A value node that gives the entry of a table for the value the design holds for one of the look's `choices`; without `values`, the value itself, as a name. In code: [`byChoice()`](api/functions/byChoice.html). Explained in [Drawing by choice](../guide/choices.html#drawing-by-choice).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `name` | string | required | the choice's name in the look's `choices` |
+| `values` | object |  | the entries: each key one of the choice's values, each value its entry (default: each value itself) |
+| `otherwise` | any value |  | the entry of the values `values` leaves out; without it, `values` has an entry for every value |
 
 ## Shapes
 

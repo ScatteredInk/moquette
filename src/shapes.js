@@ -37,6 +37,13 @@ const fail = (path, msg) => {
 /** whether a userShapes entry is a built shape */
 export const isBuilt = (x) => isObject(x) && Object.hasOwn(x, "parts");
 
+function checkOnceKey(v, path) {
+  if (v.key === undefined)
+    fail(
+      path,
+      "a shape's part can use once only with a key, once(value, key): a shape belongs to the item, not to a cell",
+    );
+}
 // a value inside a part: no counted or per-cell value, and a once only with a key
 function checkPartValue(v, path) {
   if (Array.isArray(v)) {
@@ -52,17 +59,13 @@ function checkPartValue(v, path) {
         path,
         `a shape's part can't use ${v.value}: a shape belongs to the item, not to a cell`,
       );
-    if (v.value === "once" && v.key === undefined)
-      fail(
-        path,
-        "a shape's part can use once only with a key, once(value, key): a shape belongs to the item, not to a cell",
-      );
+    if (v.value === "once") checkOnceKey(v, path);
   }
   for (const [k, x] of Object.entries(v))
     if (k !== "value") checkPartValue(x, `${path}.${k}`);
 }
 
-// a part's shape: a name, or a pick, lookup or byVariant of names
+// a part's shape: a name, or a pick, table or keyed once of names
 function checkShapeValue(v, path) {
   if (typeof v === "string") return;
   if (isValue(v) && v.value === "pick") {
@@ -71,6 +74,10 @@ function checkShapeValue(v, path) {
         checkShapeValue(x, `${path}.values[${i}]`);
       });
     return;
+  }
+  if (isValue(v) && v.value === "once") {
+    checkOnceKey(v, path);
+    return checkShapeValue(v.of, `${path}.of`);
   }
   if (isTable(v)) {
     for (const [k, x] of Object.entries(isObject(v.values) ? v.values : {}))
@@ -83,7 +90,7 @@ function checkShapeValue(v, path) {
     path,
     isValue(v) && v.value === "param"
       ? "a part's shape can't be a param: every shape a part can name must be known when the generator is made; use lookup"
-      : `a part's shape must be a shape's name, or a pick, lookup or byVariant of names, not ${JSON.stringify(v)}`,
+      : `a part's shape must be a shape's name, or a pick, lookup, byVariant, byChoice or once(…, key) of names, not ${JSON.stringify(v)}`,
   );
 }
 

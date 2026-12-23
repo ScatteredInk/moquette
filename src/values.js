@@ -127,6 +127,24 @@ export function byVariant(values, otherwise) {
     : { value: "byVariant", values, otherwise };
 }
 
+/**
+ * The entry of a table for the value the design holds for one of the look's named choices, else `otherwise`; or, without a
+ * table, the value itself, which can name a shape, a pattern or a colour slot. It is resolved from the design alone, so only
+ * that entry is reached. `values` needs an entry for every value of the choice unless `otherwise` is given, and has no other
+ * key. It can be used wherever `lookup` can, its entries and `otherwise` being what a lookup's can be. In JSON,
+ * `{ value: 'byChoice', name, values, otherwise }`.
+ * @param {string} name  one of the look's `choices`
+ * @param {Record<string, any>} [values]  the choice's value → entry
+ * @param {any} [otherwise]
+ * @returns {import('./types.js').ValueNode}
+ */
+export function byChoice(name, values, otherwise) {
+  const node = { value: "byChoice", name };
+  if (values !== undefined) node.values = values;
+  if (otherwise !== undefined) node.otherwise = otherwise;
+  return node;
+}
+
 /** whether a param's value can be looked up: a string, a number or a boolean */
 const scalar = (x) =>
   typeof x === "string" || typeof x === "boolean" || typeof x === "number";
@@ -175,14 +193,24 @@ export const isByVariant = (v) =>
   typeof v === "object" &&
   !Array.isArray(v) &&
   v.value === "byVariant";
-/** whether a value is a table: a lookup or a byVariant, which can stand for a node */
-export const isTable = (v) => isLookup(v) || isByVariant(v);
+export const isByChoice = (v) =>
+  v !== null &&
+  typeof v === "object" &&
+  !Array.isArray(v) &&
+  v.value === "byChoice";
+/** whether a value is a table: a lookup, a byVariant or a byChoice, which can stand for a node */
+export const isTable = (v) => isLookup(v) || isByVariant(v) || isByChoice(v);
+/** every entry of a table, `otherwise` included */
+export const tableEntries = (v) => [
+  ...(v.values && typeof v.values === "object" ? Object.values(v.values) : []),
+  ...(v.otherwise === undefined ? [] : [v.otherwise]),
+];
 
-// the nodes a byVariant chose, in a look made for one variant (forVariant): node → the keys from the byVariant to it, such as
-// ["values", "art"], so errors and geometry name its place in the look as written
+// the nodes a byVariant or byChoice chose, in a look made for one variant (forVariant) or one design's choices (forChoices):
+// node → the keys from the table to it, such as ["values", "art"], so errors and geometry name its place in the look as written
 const CHOSEN = new WeakMap();
 export const markChosen = (node, keys) => CHOSEN.set(node, keys);
-/** the keys from a byVariant to the node it chose, or none for any other node */
+/** the keys from a byVariant or byChoice to the node it chose, or none for any other node */
 export const chosenKeys = (node) => CHOSEN.get(node) ?? [];
 
 // what cycle and step count by: the names in a config, and the counters the patterns keep (i along the repetition,
@@ -222,6 +250,7 @@ export const VALUE_KINDS = [
   "param",
   "lookup",
   "byVariant",
+  "byChoice",
 ];
 export const isValue = (v) =>
   v !== null &&

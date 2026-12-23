@@ -2,7 +2,14 @@
 // The library defines no surfaces of its own: spines, banners, cards and borders are all layouts a user writes.
 // Any node can carry `anchor: 'name'`, and draw() reports that region's box, e.g. where text can go.
 
-import { resolve, isLookup, isValue, lookupChosen } from "./values.js";
+import {
+  resolve,
+  isLookup,
+  isTable,
+  isValue,
+  lookupChosen,
+  tableEntries,
+} from "./values.js";
 import {
   paint,
   fit,
@@ -191,12 +198,9 @@ export function slotsOf(
   seen = new Set(),
 ) {
   if (!layout || typeof layout !== "object") return out;
-  // a lookup standing for a child: any of its entries may be drawn
-  if (isLookup(layout)) {
-    for (const e of Object.values(layout.values || {}))
-      slotsOf(e, out, library, seen);
-    if (layout.otherwise !== undefined)
-      slotsOf(layout.otherwise, out, library, seen);
+  // a table standing for a child: any of its entries may be drawn
+  if (isTable(layout)) {
+    for (const e of tableEntries(layout)) slotsOf(e, out, library, seen);
     return out;
   }
   if (
@@ -254,11 +258,8 @@ export function regionSlots(
     return out;
   }
   if (!node || typeof node !== "object") return out;
-  if (isLookup(node)) {
-    for (const e of Object.values(node.values || {}))
-      regionSlots(e, library, out, seen);
-    if (node.otherwise !== undefined)
-      regionSlots(node.otherwise, library, out, seen);
+  if (isTable(node)) {
+    for (const e of tableEntries(node)) regionSlots(e, library, out, seen);
     return out;
   }
   if (isLayoutNode(node)) return slotsOf(node, out, library, seen);
@@ -320,7 +321,7 @@ export const framed = ([fx, fy, fw, fh], [W, H], [px, py, pw, ph]) => {
  */
 export function renderLayout(layout, w, h, env) {
   const regions = Array.isArray(env.regions) ? env.regions : null;
-  // a node's config path in the look as written, in a look made for one variant
+  // a node's config path in the look as written, in a look made for one variant or one design's choices
   const written = env.writtenKeys ?? ((keys) => keys);
   // the turned cutouts around the node being walked, as one matrix onto the page; null outside them. Boxes are worked out
   // before the turn, and a drawing turns what a cutout holds with a group

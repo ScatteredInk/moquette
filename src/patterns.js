@@ -2,7 +2,14 @@
 // A cell is a local box [0,w]×[0,h] with a matrix m to page space, and optionally a symmetry centre c.
 // Every pattern is plain data (JSON-safe), so patterns can be written by hand, stored, and passed to a CLI.
 
-import { resolve, isLookup, lookupChosen, lookupEntry } from "./values.js";
+import {
+  resolve,
+  isLookup,
+  isTable,
+  lookupChosen,
+  lookupEntry,
+  tableEntries,
+} from "./values.js";
 import { own } from "./util.js";
 import {
   IDENTITY,
@@ -134,7 +141,7 @@ export function subdivide(opts, child) {
 }
 /**
  * draw a named pattern here (recursion when it names itself): `{ depth, else }`; the name can be a value whose results are
- * written in the look (lookup, byVariant, cycle, cycleBy, pick, once, shared), resolved in each region
+ * written in the look (lookup, byVariant, byChoice, cycle, cycleBy, pick, once, shared), resolved in each region
  * @param {import('./types.js').Value<string>} name
  * @param {import('./types.js').RefOptions} opts
  * @returns {import('./types.js').PatternNode}
@@ -1059,7 +1066,7 @@ function drawNode(node, cell, ctx) {
 
 /**
  * The names a ref's name can give: a name, or the names of a value whose results are written in the look (lookup,
- * byVariant, cycle, cycleBy, pick, once, shared). With `params`, a lookup outside per-cell values gives only the entry it chooses. `bad` is
+ * byVariant, byChoice, cycle, cycleBy, pick, once, shared). With `params`, a lookup outside per-cell values gives only the entry it chooses. `bad` is
  * called with anything else found in their place
  */
 export function refNames(v, opts = {}, cell = false) {
@@ -1068,19 +1075,14 @@ export function refNames(v, opts = {}, cell = false) {
   if (v && typeof v === "object" && !Array.isArray(v))
     switch (v.value) {
       case "byVariant":
+      case "byChoice":
+        return each(tableEntries(v), cell);
       case "lookup": {
         if (opts.params != null && !cell) {
           const e = lookupEntry(v, opts.params);
           return e.node === undefined ? [] : refNames(e.node, opts, cell);
         }
-        const table =
-          v.values && typeof v.values === "object"
-            ? Object.values(v.values)
-            : [];
-        return each(
-          v.otherwise === undefined ? table : [...table, v.otherwise],
-          cell,
-        );
+        return each(tableEntries(v), cell);
       }
       case "cycle":
       case "pick":
@@ -1107,14 +1109,14 @@ export function placedIn(node) {
 }
 /**
  * Whether a pattern can cut along a fill's grid: a subdivide that divides the whole region, as the pattern itself, in its
- * layers, through a ref (`library`: the patterns by name) or chosen by a lookup among them: any entry, or with `params`
- * the one they choose
+ * layers, through a ref (`library`: the patterns by name) or chosen by a table among them: any entry, or with `params`
+ * the one they choose from a lookup
  */
 export function usesGrid(node, library, params = null, seen = new Set()) {
   const uses = (x) => usesGrid(x, library, params, seen);
-  if (isLookup(node))
-    return params === null
-      ? [...Object.values(node.values), node.otherwise].some(uses)
+  if (isTable(node))
+    return params === null || !isLookup(node)
+      ? tableEntries(node).some(uses)
       : uses(lookupEntry(node, params).node);
   if (node?.type === "subdivide") return true;
   if (node?.type === "layers") return node.children.some(uses);
