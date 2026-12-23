@@ -1,6 +1,7 @@
 // toPng: SVG to PNG with resvg (WebAssembly), loaded on the first call. No system fonts, transparent background; every
 // image is read before drawing.
 
+import { drawnBox, layersOf } from "./layers.js";
 import { optionsOf } from "./util.js";
 
 const KEYS = ["width", "wasm", "images"];
@@ -123,6 +124,120 @@ const named = (href) =>
       : href,
   );
 
+const NO_FONTS = { font: { loadSystemFonts: false } };
+
+// the most pixels all that is drawn may cover on a larger canvas: 2 ** 26, 256 MB for a layer of that size
+const MOST_DRAWN = 2 ** 26;
+
+/**
+ * An SVG on a canvas larger than its picture, in the SVG's units `box`, at `right` × `bottom` pixels: { svg, crop, drawn },
+ * `crop` giving the picture back and `drawn` the pixels of the box; null if the picture's own canvas is large enough.
+ * `root` is the SVG's root tag and its viewBox
+ */
+const roomier = (svg, { tag, x, y, w, h }, box, right, bottom) => {
+  const across = Math.max(box[2], x + w) - Math.min(box[0], x),
+    down = Math.max(box[3], y + h) - Math.min(box[1], y),
+    [drawnW, drawnH] = [(across * right) / w, (down * bottom) / h];
+  // 32 px more, as each layer is a few pixels larger than what it holds
+  const W = Math.max(right, Math.ceil(drawnW / 2) + 32),
+    H = Math.max(bottom, Math.ceil(drawnH / 2) + 32);
+  if (W === right && H === bottom) return null;
+  const set = {
+    viewBox: `${x} ${y} ${(W * w) / right} ${(H * h) / bottom}`,
+    width: W,
+    height: H,
+    preserveAspectRatio: "none",
+  };
+  const root = tag
+    .replace(/\s(?:viewBox|width|height|preserveAspectRatio)="[^"]*"/g, "")
+    .replace(
+      /^<svg/,
+      `<svg${Object.entries(set)
+        .map(([k, v]) => ` ${k}="${v}"`)
+        .join("")}`,
+    );
+  return {
+    svg: svg.replace(tag, () => root),
+    crop: { left: 0, top: 0, right, bottom },
+    drawn: drawnW * drawnH,
+  };
+};
+
+/** the root tag of an SVG whose width and height are its viewBox's, as `draw` writes it, and its viewBox; or null */
+const rootOf = (svg) => {
+  const tag = svg.match(/<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/)?.[0] ?? "";
+  const [, x, y, w, h] =
+    tag
+      .match(/\sviewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/)
+      ?.map(Number) ?? [];
+  return tag.includes(` width="${w}"`) && tag.includes(` height="${h}"`)
+    ? { tag, x, y, w, h }
+    : null;
+};
+
+/**
+ * Whether resvg stops at an SVG drawn on its picture's own canvas, told from a very small drawing: resvg never gives back
+ * the memory of a drawing it stopped at. Images, not read yet, are drawn as rectangles
+ */
+const stops = (Resvg, svg, right, bottom) => {
+  const small = Math.sqrt(2 ** 16 / (right * bottom)),
+    width = Math.max(1, Math.floor(right * Math.min(1, small)));
+  const resvg = new Resvg(svg.replace(/<image\b/g, "<rect"), {
+    ...NO_FONTS,
+    fitTo: { mode: "width", value: width },
+  });
+  try {
+    resvg.render().free();
+  } catch {
+    return true; // and can't be freed
+  }
+  resvg.free();
+  return false;
+};
+
+/**
+ * The SVG on a larger canvas, and its `crop`, or null when it needs none.
+ * resvg draws a group that is clipped, masked, faded or blended in a layer of its own, and cuts the layer to within twice
+ * the canvas's size of the layer round it. So a layer that begins more than the picture's size above or left of it cuts
+ * off part of the picture from the layers in it, and a layer wholly outside the limit stops resvg with an error. No layer
+ * meets the limit on a canvas at least half as large as everything drawn. An SVG that can't be measured is drawn as it is
+ */
+const withRoom = (Resvg, resvg, svg, width) => {
+  const root = rootOf(svg),
+    layers = root && layersOf(svg);
+  if (!layers) return null;
+  const box = drawnBox(
+    resvg,
+    (s) => new Resvg(s, NO_FONTS),
+    svg,
+    layers.growth,
+  );
+  if (!box) return null;
+  const { x, y, w, h } = root;
+  // resvg's own rounding of the picture's size
+  const right = width ?? Math.round(w),
+    bottom = Math.round(h * (width === undefined ? 1 : width / w));
+  // on each axis, where all that is drawn begins and ends, in sizes of the picture; 4 px more, as a layer is a few pixels
+  // larger than what it holds
+  const reach = [
+    [box[0] - x, box[2] - x, w, right],
+    [box[1] - y, box[3] - y, h, bottom],
+  ].map(([from, to, size, px]) => [from / size - 4 / px, to / size + 4 / px]);
+  const cuts = layers.nested && reach.some(([from]) => from < -1);
+  const mayStop = reach.some(
+    ([from, to]) =>
+      from < -2 || to > 2 + (layers.nested ? Math.min(from, 0) : 0),
+  );
+  if (!cuts && !(mayStop && stops(Resvg, svg, right, bottom))) return null;
+  const larger = roomier(svg, root, box, right, bottom);
+  if (!larger) return null;
+  if (larger.drawn <= MOST_DRAWN) return larger;
+  resvg.free();
+  throw new Error(
+    `toPng can't draw this SVG whole at ${right} × ${bottom} pixels: its shapes reach so far outside the picture that they cover ${Math.ceil(larger.drawn / 1e6)} million pixels, and the most is ${Math.floor(MOST_DRAWN / 1e6)} million; give toPng a smaller width, such as ${Math.floor(0.97 * right * Math.sqrt(MOST_DRAWN / larger.drawn))}, or keep the pattern's shapes nearer the picture`,
+  );
+};
+
 const isWidth = (w) => Number.isInteger(w) && w > 0;
 
 /**
@@ -133,7 +248,8 @@ const isWidth = (w) => Number.isInteger(w) && w > 0;
  * @param {string} svg  any SVG, such as `draw`'s `svg`
  * @param {import('./types.js').PngOptions} [opts]
  * @returns {Promise<Uint8Array>}  the PNG file's bytes
- * @throws {Error} (as a rejection) if `svg` isn't an SVG resvg can read; if `options` has an unknown key or a `width`
+ * @throws {Error} (as a rejection) if `svg` isn't an SVG resvg can read, or its shapes reach too far outside the picture
+ *   to be drawn whole at the width; if `options` has an unknown key or a `width`
  *   that isn't a whole number above 0; if the WebAssembly file can't be loaded, or isn't given as `wasm` in a browser;
  *   if an image can't be read or decoded (the message names its href)
  */
@@ -156,7 +272,7 @@ export async function toPng(svg, opts = {}) {
   let resvg;
   try {
     resvg = new Resvg(placed.svg, {
-      font: { loadSystemFonts: false },
+      ...NO_FONTS,
       fitTo:
         width === undefined
           ? { mode: "original" }
@@ -164,6 +280,11 @@ export async function toPng(svg, opts = {}) {
     });
   } catch (e) {
     throw new Error(`toPng can't read the SVG: ${e?.message ?? e}`);
+  }
+  const larger = withRoom(Resvg, resvg, placed.svg, width);
+  if (larger) {
+    resvg.free();
+    resvg = new Resvg(larger.svg, { ...NO_FONTS, crop: larger.crop });
   }
   try {
     const wanted = resvg
