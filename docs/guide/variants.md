@@ -32,7 +32,7 @@ const magazine = createGenerator({
 magazine.draw({ id: 'aerial-history', variant: 'research', design }, 'cover', { size: [600, 800] });
 ```
 
-`compose`, `options`, `choose`, `problems`, `changes`, `changesSince` and `refit` don't take a look with variants, and a look with variants can't have [fixed designs](/guide/layouts#fixed-designs): each is refused with an error.
+`problems`, `changes`, `changesSince` and `refit` don't take a look with variants, and a look with variants can't have [fixed designs](/guide/layouts#fixed-designs): each is refused with an error.
 
 ## Settings
 
@@ -60,13 +60,13 @@ When the generator is made, each variant is checked as a look of its own, and an
 - its layouts, and the patterns its slots can choose or its layouts place directly, use only the colour slots it has: `c` can stand in the cover of a variant with three accents when the others have two;
 - each slot its layouts reach has a pattern to choose.
 
-A pattern no variant can draw is checked with the highest number of accents. The look's own `accents`, `rules` and `palette` are checked only as part of each variant.
+A pattern no variant can draw is checked in the variant with the highest number of accents. The look's own `accents`, `rules` and `palette` are checked only as part of each variant.
 
 In [a look without a palette](/guide/concepts#a-look-without-a-palette), a variant's settings are neither checked nor read. Its name still counts, for `byVariant`.
 
 ## The item's variant
 
-An item names its variant in `variant`; `null` counts as none. `defaultVariant` is the variant of an item that names none, and isn't written to the item. Without it, `draw` and `geometry` refuse such an item. They also refuse an item that names a variant the look doesn't have:
+An item names its variant in `variant`; `null` counts as none. `defaultVariant` is the variant of an item that names none, and isn't written to the item. Without it, `compose`, `options`, `choose`, `draw` and `geometry` refuse such an item. They also refuse an item that names a variant the look doesn't have:
 
 ```js
 magazine.draw({ id: 'new-post', design }, 'cover');
@@ -86,6 +86,34 @@ magazine.textColour(design, { on: 'base', variant: 'research' });
 A design fits a variant when its base, accents and contrast are the variant's colours, it has the variant's number of accents, and its patterns are allowed for the slots the variant reaches. A pattern it holds for any other slot isn't read.
 
 A look without variants doesn't read an item's `variant`, or the `variant` option. In any look, the three calls refuse an option they don't have; `check` and `colours` ignore a second argument that isn't an object, so `designs.map(gen.check)` runs.
+
+## Composing
+
+`compose` gives each item a design from its variant's colours, accents, rules, patterns and slots, with a pattern and a window only for the slots the variant's layouts reach:
+
+```js
+const { collection } = magazine.compose([
+  { id: 'block-prints', variant: 'art' },
+  { id: 'plain-text', variant: 'tools' },
+  { id: 'aerial-history', variant: 'research' },
+]);
+```
+
+- The [rhythm](/guide/colour#assignment) of loud and quiet bases, the bases already used and the [spread](/guide/designs#spread) of patterns, windows and alternatives are counted within the variant.
+- A pattern, window or alternative differs from that of the item before it in the series, and from that of the item before it in its variant. When it can't differ from both, it differs from the first.
+- Accents leave out the colours of both, unless the variant's `neighboursShare` is true. When too few colours are left, those of the item before it in its variant are used again first.
+- The base is chosen far from that of the item before it in the series. When that item is of another variant, neither its base nor that of the item before in the variant is used while another is free.
+- A series of one variant is composed as a look with that variant's settings composes it.
+
+`options` and `choose` use the item's variant. For a new item they take it as an option, and `choose` stores it. For an item in the collection the option is refused:
+
+```js
+const [design] = magazine.options(collection, 'new-post', { variant: 'research' });
+magazine.choose(collection, 'new-post', design, { variant: 'research' });
+// adds { id: 'new-post', variant: 'research', design }
+```
+
+A stored design that doesn't fit its item's variant is refused, naming the item.
 
 ## Drawing by variant
 

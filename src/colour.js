@@ -158,7 +158,8 @@ export function colourScheme(
   const far = (n, from) => Math.min(...from.map((k) => dist(hex(n), hex(k))));
 
   // `keep`: colours never given as accents (a pinned contrast)
-  function accentsFor(R, base, avoid, keep = []) {
+  // `last`: those to avoid that are given last, when too few others are left
+  function accentsFor(R, base, avoid, last, keep = []) {
     const pool = shuffle(
         names.filter(
           (c) => c !== base && !avoid.includes(c) && !keep.includes(c),
@@ -181,11 +182,15 @@ export function colourScheme(
       if (acc.length === accents) break;
       if (!acc.includes(c)) acc.push(c);
     }
-    // a small palette can run out once the neighbour's colours are excluded; then reuse them rather than fail
-    for (const c of shuffle(
+    // a small palette can run out once the neighbours' colours are excluded; then reuse them rather than fail
+    const again = shuffle(
       names.filter((x) => x !== base && !keep.includes(x)),
       R,
-    )) {
+    );
+    for (const c of [
+      ...again.filter((x) => !last.includes(x)),
+      ...again.filter((x) => last.includes(x)),
+    ]) {
       if (acc.length === accents) break;
       if (!acc.includes(c)) acc.push(c);
     }
@@ -214,9 +219,13 @@ export function colourScheme(
       "ink",
       ...Object.keys(fixed),
     ],
-    /** choose base and accents for the n-th design, given what has been used and the design before */
+    /**
+     * choose base and accents for the n-th design composed with these colours, given what has been used and its neighbours:
+     * `before`, the design before it in the series, `prev`, the one before it with these colours (the same one, in a look
+     * without variants), and `near`, the hex value of the base of `before`, which may not be one of these colours
+     */
     // Rb draws the base and Ra the accents: separate streams, so a pinned base doesn't shift the accents' draws
-    choose(Rb, Ra, n, used, prev, pinned = {}) {
+    choose(Rb, Ra, n, used, { before, prev, near }, pinned = {}) {
       if (pinned.accents) {
         if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents)
           throw new Error(`a design needs exactly ${accents} accents`);
@@ -246,11 +255,15 @@ export function colourScheme(
           used.clear();
           pool = want.slice();
         }
-        if (prev)
+        // after an item of another variant, neither neighbour's base while another is free
+        if (prev !== before)
+          for (const d of [before, prev])
+            if (d && pool.some((c) => c !== d.base))
+              pool = pool.filter((c) => c !== d.base);
+        if (before)
           pool.sort(
             (a, b) =>
-              dist(hex(b), hex(prev.base)) - dist(hex(a), hex(prev.base)) ||
-              (a < b ? -1 : 1),
+              dist(hex(b), near) - dist(hex(a), near) || (a < b ? -1 : 1),
           );
         else pool = shuffle(pool, Rb);
         base = pool[Math.floor(Rb() * Math.min(3, pool.length))];
@@ -260,13 +273,16 @@ export function colourScheme(
         // a pinned design moves the cycle as the same design does when it is composed
         if (used.has(base)) used.clear();
       }
+      const coloursOf = (d) =>
+        d && !r.neighboursShare ? [d.base, ...d.accents] : [];
       let acc;
       if (pinned.accents) acc = pinned.accents.slice();
       else
         acc = accentsFor(
           Ra,
           base,
-          prev && !r.neighboursShare ? [prev.base, ...prev.accents] : [],
+          [...coloursOf(before), ...coloursOf(prev)],
+          coloursOf(before),
           keep,
         );
       return { base, accents: acc };

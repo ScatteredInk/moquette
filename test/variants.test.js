@@ -511,7 +511,7 @@ test("a pattern no variant's slots reach is checked with the most accents", () =
   assert.ok(unreached("c"));
   assert.throws(
     () => unreached("d"),
-    /^Error: patterns\.spare\.colour: "d" is not a colour slot here; the colour slots are base, a, b, c,/,
+    /^Error: variant "art": patterns\.spare\.colour: "d" is not a colour slot here; the colour slots are base, a, b, c,/,
   );
 });
 
@@ -1121,13 +1121,391 @@ test("an item's variant is a string or null, kept after its id", () => {
   );
 });
 
+// a look with two variants of the same colours, and one of others, for what each choice avoids
+const flat = (name) => ground(name);
+const series = (variants, more = {}) =>
+  createGenerator({
+    palette: { colours, loud: ["pink", "red", "blue"] },
+    accents: 1,
+    rules: { rhythm: [0] },
+    patterns: { p: flat("base"), q: flat("a"), r: flat("ink") },
+    layouts: { cover: fill("main") },
+    motifs: ["circle", "square", "triangle"],
+    variants,
+    ...more,
+  });
+const items = (order) =>
+  [...order].map((variant, i) => ({ id: `n${i}`, variant }));
+const composed = (g, list) => g.compose(list).collection;
+const coloursOf = ({ design }) => [design.base, ...design.accents];
+
+test("a series of one variant is composed as its own look composes it", () => {
+  for (const name of NAMES) {
+    const drafts = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: `i${n}` }));
+    const own_ = drafts.map((item) => ({ ...item, variant: name }));
+    const { collection, added } = gen.compose(own_);
+    const plain = alone[name].compose(drafts).collection;
+    assert.deepEqual(
+      collection,
+      plain.map((item, i) => ({ ...own_[i], design: item.design })),
+    );
+    assert.equal(added.length, 7);
+    assert.deepEqual(
+      gen.options(collection, "i4", { count: 4, keep: ["patterns"] }),
+      alone[name].options(plain, "i4", { count: 4, keep: ["patterns"] }),
+    );
+  }
+});
+
+test("a mixed series is composed from each item's variant", () => {
+  const order = Array.from(
+    { length: 60 },
+    (_, i) => NAMES[((i * i + i) % 7) % 3],
+  );
+  const list = composed(gen, items(order));
+  const { variants } = look();
+  for (const item of list) {
+    const { design, variant } = item;
+    for (const c of [...coloursOf(item), design.contrast])
+      assert.ok(variants[variant].palette.colours.includes(c), c);
+    assert.equal(design.accents.length, variant === "art" ? 3 : 2);
+    // the slots its variant reaches, and no other
+    assert.deepEqual(
+      Object.keys(design.patterns),
+      {
+        art: ["cut", "ground"],
+        tools: ["ground"],
+        research: ["ground", "research"],
+      }[variant],
+    );
+    assert.equal(gen.check(design, { variant }), design);
+    assert.ok(gen.draw({ ...item, text: { title: "T" } }, "cover").svg);
+  }
+  // an item added after them changes none, and composing again gives the same
+  assert.deepEqual(
+    composed(gen, [...items(order), { id: "new", variant: "art" }]).slice(
+      0,
+      60,
+    ),
+    list,
+  );
+  assert.deepEqual(composed(gen, list), list);
+  // a stored design counts for the items after it as the composed one does
+  assert.deepEqual(
+    composed(
+      gen,
+      list.map((x, i) => (i % 2 ? { id: x.id, variant: x.variant } : x)),
+    ),
+    list,
+  );
+});
+
+test("the rhythm, the bases used and the spread are counted within the variant", () => {
+  const g = series(
+    { one: { rules: { rhythm: [1, 0] } }, two: { rules: { rhythm: [0] } } },
+    {
+      layouts: {
+        cover: { a: fill("main"), b: over(solid("a"), cutout({})) },
+      },
+      windows: ["circle", "square", "triangle"],
+    },
+  );
+  // two's items come between one's in no regular way
+  const list = composed(
+    g,
+    items(
+      [..."1211222121121221221112"].map((n) => (n === "1" ? "one" : "two")),
+    ),
+  );
+  const of = (name) => list.filter((x) => x.variant === name);
+  const loud = ({ design }) => ["pink", "red", "blue"].includes(design.base);
+  of("one").forEach((x, i) => {
+    assert.equal(loud(x), i % 2 === 0, x.id);
+  });
+  assert.ok(!of("two").some(loud));
+  // seven quiet colours: none again before all are used
+  assert.equal(
+    new Set(
+      of("two")
+        .slice(0, 7)
+        .map((x) => x.design.base),
+    ).size,
+    7,
+  );
+  for (const name of ["one", "two"])
+    for (const choice of [
+      (d) => d.patterns.main,
+      (d) => d.windows.shape,
+      (d) => d.layouts.cover,
+    ]) {
+      const n = {};
+      for (const { design } of of(name))
+        n[choice(design)] = (n[choice(design)] ?? 0) + 1;
+      const counts = Object.values(n);
+      assert.ok(
+        Math.max(...counts) - Math.min(...counts) <= 2,
+        `${name} ${JSON.stringify(n)}`,
+      );
+    }
+});
+
+test("a choice avoids the item before in the series and the one before in its variant", () => {
+  const g = series({ one: {}, two: {} });
+  // one, two, one, two…: the item before is always of the other variant
+  const list = composed(
+    g,
+    items(Array.from({ length: 40 }, (_, i) => (i % 2 ? "two" : "one"))),
+  );
+  list.forEach((x, i) => {
+    for (const y of [list[i - 1], list[i - 2]].filter(Boolean)) {
+      assert.notEqual(x.design.patterns.main, y.design.patterns.main, x.id);
+      const shared = coloursOf(y).filter((c) => x.design.accents.includes(c));
+      assert.deepEqual(shared, [], x.id);
+      // of each variant's seven quiet colours, the last one left in a cycle can be the neighbour's
+      if (Math.floor(i / 2) % 7 < 6)
+        assert.notEqual(x.design.base, y.design.base, x.id);
+    }
+  });
+});
+
+test("when both can't be avoided, a pattern avoids the item before in the series", () => {
+  const g = series(
+    { one: {}, two: {} },
+    { patterns: { p: flat("base"), q: flat("a") } },
+  );
+  const stored = (id, variant, main) => ({
+    id,
+    variant,
+    design: { base: "mint", accents: ["navy"], patterns: { main }, seed: 1 },
+  });
+  for (const [first, second] of ["pq", "qp"])
+    for (let n = 0; n < 8; n++) {
+      const list = [
+        stored("a", "one", first),
+        stored("b", "two", second),
+        { id: `c${n}`, variant: "one" },
+      ];
+      assert.equal(composed(g, list)[2].design.patterns.main, first);
+    }
+});
+
+test("accents take back the variant's last colours before the series' last", () => {
+  // six colours: a base, one accent of two free of neighbours…
+  const six = ["natural", "newsprint", "blush", "mint", "navy", "green"];
+  const g = series(
+    { one: {}, two: {} },
+    {
+      palette: { colours: Object.fromEntries(six.map((c) => [c, colours[c]])) },
+      accents: 2,
+    },
+  );
+  const stored = (id, variant, base, ...accents) => ({
+    id,
+    variant,
+    design: { base, accents, patterns: { main: "p" }, seed: 1 },
+  });
+  for (let n = 0; n < 12; n++) {
+    const [, , { design }] = composed(g, [
+      stored("a", "one", "natural", "newsprint", "blush"),
+      stored("b", "two", "mint", "navy", "green"),
+      { id: `c${n}`, variant: "one" },
+    ]);
+    // every colour is a neighbour's: the accents are those of the item before in its variant, but for the base
+    for (const c of design.accents)
+      assert.ok(["natural", "newsprint", "blush"].includes(c), c);
+  }
+  // with neighboursShare, neither is avoided
+  const sharing = series({
+    one: { rules: { neighboursShare: true } },
+    two: {},
+  });
+  const list = composed(
+    sharing,
+    items(Array.from({ length: 60 }, (_, i) => (i % 2 ? "two" : "one"))),
+  );
+  const shares = (variant) =>
+    list.some(
+      (x, i) =>
+        i > 0 &&
+        x.variant === variant &&
+        coloursOf(list[i - 1]).some((c) => x.design.accents.includes(c)),
+    );
+  assert.ok(shares("one"));
+  assert.ok(!shares("two"));
+});
+
+test("a base is far from the one before in the series, whatever its variant", () => {
+  // the variants share no colour: two's bases are light and dark, and each follows one of one's
+  const g = series({
+    one: { palette: { colours: ["yellow", "navy", "green", "mint"] } },
+    two: {
+      palette: {
+        colours: ["natural", "newsprint", "blush", "pink", "red", "blue"],
+        loud: [],
+      },
+    },
+  });
+  const after = (base) =>
+    Array.from(
+      { length: 30 },
+      (_, n) =>
+        composed(g, [
+          {
+            id: "a",
+            variant: "one",
+            design: {
+              base,
+              accents: ["green"],
+              patterns: { main: "p" },
+              seed: 1,
+            },
+          },
+          { id: `b${n}`, variant: "two" },
+        ])[1].design.base,
+    );
+  // one of the three furthest
+  assert.deepEqual([...new Set(after("navy"))].sort(), [
+    "blush",
+    "natural",
+    "newsprint",
+  ]);
+  assert.ok(after("yellow").includes("blue"));
+  assert.ok(!after("yellow").includes("natural"));
+});
+
+test("a base isn't that of the item before in its variant while another is free", () => {
+  // two loud colours, every base loud: the cycle starts again at the third
+  const g = series(
+    { one: { rules: { rhythm: [1] } }, two: {} },
+    { palette: { colours, loud: ["pink", "red"] } },
+  );
+  const list = composed(
+    g,
+    items(Array.from({ length: 60 }, (_, i) => (i % 2 ? "two" : "one"))),
+  );
+  const ones = list.filter((x) => x.variant === "one");
+  ones.slice(1).forEach((x, i) => {
+    assert.notEqual(x.design.base, ones[i].design.base);
+  });
+});
+
+test("compose, options and choose need a variant the look has", () => {
+  const draft = { id: "new-post" };
+  const none = `item "new-post" names no variant, and the look has no defaultVariant; ${LIST}`;
+  assert.throws(() => gen.compose([toolsIssue, draft]), { message: none });
+  assert.throws(() => gen.options([toolsIssue], "new-post"), { message: none });
+  assert.throws(() => gen.choose([], "new-post", toolsIssue.design), {
+    message: none,
+  });
+  assert.throws(() => gen.compose([{ ...draft, variant: "gone" }]), {
+    message: `item "new-post" names the variant "gone", which the look doesn't have; ${LIST}`,
+  });
+  const byDefault = make({ defaultVariant: "tools" });
+  const [made] = byDefault.compose([draft]).collection;
+  assert.deepEqual(Object.keys(made), ["id", "design"]);
+  assert.deepEqual(
+    made.design,
+    gen.compose([{ ...draft, variant: "tools" }]).collection[0].design,
+  );
+  // a stored design that doesn't fit its item's variant
+  assert.throws(
+    () => gen.compose([{ ...artIssue, variant: "tools" }]),
+    /^Error: item "art-1": its design doesn't fit variant "tools": /,
+  );
+});
+
+test("options and choose take a new item's variant", () => {
+  const list = [artIssue, toolsIssue];
+  const [design] = gen.options(list, "new", { variant: "research", at: 1 });
+  assert.equal(gen.check(design, { variant: "research" }), design);
+  const chosen = gen.choose(list, "new", design, {
+    variant: "research",
+    at: 1,
+  });
+  assert.deepEqual(chosen, [
+    artIssue,
+    { id: "new", variant: "research", design },
+    toolsIssue,
+  ]);
+  assert.deepEqual(Object.keys(chosen[1]), ["id", "variant", "design"]);
+  // the item in the collection uses its own, and refuses another
+  const [mine] = gen.options(list, "art-1");
+  assert.equal(mine.accents.length, 3);
+  assert.equal(gen.choose(list, "art-1", mine)[0].variant, "art");
+  for (const [call, f] of [
+    ["options", () => gen.options(list, "art-1", { variant: "art" })],
+    ["choose", () => gen.choose(list, "art-1", mine, { variant: "art" })],
+  ])
+    assert.throws(f, {
+      message: `${call}: item "art-1" is in the collection, where it names its own variant; variant is for a new item only`,
+    });
+  assert.throws(
+    () => gen.choose(list, "new", artIssue.design, { variant: "tools" }),
+    /^Error: choose: the design for item "new" doesn't fit variant "tools": /,
+  );
+  assert.throws(
+    () => gen.options(list, "new", { variant: 3 }),
+    /^Error: options: variant, the variant of the new item "new", must be a string; got 3/,
+  );
+  // a look without variants stores it and doesn't read it
+  const { tools } = alone;
+  assert.deepEqual(
+    tools.options([], "new", { variant: "any" }),
+    tools.options([], "new"),
+  );
+  assert.equal(
+    tools.choose([], "new", toolsIssue.design, { variant: "any" })[0].variant,
+    "any",
+  );
+});
+
+test("a pattern stored for a slot the variant doesn't reach is kept, and not counted", () => {
+  const extra = {
+    ...toolsIssue,
+    design: {
+      ...toolsIssue.design,
+      patterns: {
+        ...toolsIssue.design.patterns,
+        research: "cells",
+        cut: "gone",
+      },
+    },
+  };
+  const next = [
+    { id: "x", variant: "research" },
+    { id: "y", variant: "tools" },
+  ];
+  const list = composed(gen, [extra, ...next]);
+  assert.equal(list[0], extra);
+  assert.deepEqual(
+    list.slice(1),
+    composed(gen, [toolsIssue, ...next]).slice(1),
+  );
+});
+
+test("without a palette, layout choices are balanced within the variant", () => {
+  const g = createGenerator({
+    layouts: {
+      cover: { a: solid("base"), b: solid("base"), c: solid("base") },
+    },
+    variants: { one: {}, two: {} },
+  });
+  const list = composed(g, items(["one", "two", "one", "two", "one", "two"]));
+  for (const name of ["one", "two"])
+    assert.equal(
+      new Set(
+        list
+          .filter((x) => x.variant === name)
+          .map((x) => x.design.layouts.cover),
+      ).size,
+      3,
+    );
+});
+
 test("the calls that don't take a look with variants refuse it", () => {
   const { tools } = alone;
   const collection = [toolsIssue];
   for (const [call, f] of Object.entries({
-    compose: () => gen.compose(collection),
-    options: () => gen.options(collection, "tools-1"),
-    choose: () => gen.choose(collection, "tools-1", toolsIssue.design),
     problems: () => gen.problems(toolsIssue),
     refit: () => gen.refit(collection),
   }))

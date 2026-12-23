@@ -1325,6 +1325,10 @@ export type OptionsOptions = {
      * for a new item, its place from 0, before the item now at that place (default: the end); refused for an item in the collection
      */
     at?: number | null | undefined;
+    /**
+     * for a new item in a look with variants, its variant (default: the look's `defaultVariant`); refused for an item in the collection
+     */
+    variant?: string | null | undefined;
 };
 /**
  * Options of a generator's choose.
@@ -1334,6 +1338,10 @@ export type ChooseOptions = {
      * for a new item, its place from 0 (default: the end); refused for an item in the collection
      */
     at?: number | null | undefined;
+    /**
+     * for a new item in a look with variants, its variant (default: the look's `defaultVariant`), stored on the item when given; refused for an item in the collection
+     */
+    variant?: string | null | undefined;
 };
 /**
  * Options of a generator's changes.
@@ -1830,12 +1838,11 @@ export type Vocabulary = {
     variants: string[];
 };
 /**
- * What createGenerator returns. In a look with variants, compose, options, choose, problems, changes, changesSince and refit
- * throw.
+ * What createGenerator returns. In a look with variants, problems, changes, changesSince and refit throw.
  */
 export type Generator = {
     /**
-     * gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
+     * gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and its `variant` in a look with variants, and doesn't change the collection given
      */
     compose: (collection: Collection, options?: ComposeOptions) => ComposeResult;
     /**

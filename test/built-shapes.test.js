@@ -1534,3 +1534,37 @@ test("built shapes' parts count against the visited limit, in lattice cells writ
     latticeOf({ many: nest(100), motif: nest(2) }, cell("many"), 100)().svg,
   );
 });
+
+test("a built shape's error comes after those of the look's colours and rules", () => {
+  // a look with several mistakes reports the same one first
+  const bad = { parts: [{ shape: "circle", size: cycle(1, 2) }] };
+  const colours = {
+    a: "#e8488a",
+    b: "#d8322a",
+    c: "#f4c82a",
+    d: "#2f8a4a",
+    e: "#2b56b0",
+    f: "#1d2444",
+  };
+  for (const [more, message] of [
+    [{ accents: "x" }, /^Error: accents must be a whole number/],
+    [{ palette: { colours: { a: "zz" } } }, /^Error: colour "a" must be a hex/],
+    [{ rules: { x: 1 } }, /^Error: rules has "x"/],
+    [
+      { userShapes: { a: [["Q"]], s: bad } },
+      /^Error: shape "a" must be a list/,
+    ],
+    [{ motifs: ["nosuch"] }, /^Error: userShapes\.s\.parts\[0\]\.size: /],
+    [{ windows: ["nosuch"] }, /^Error: userShapes\.s\.parts\[0\]\.size: /],
+  ])
+    assert.throws(
+      () =>
+        createGenerator({
+          palette: { colours },
+          userShapes: { s: bad },
+          layouts: { m: solid("a") },
+          ...more,
+        }),
+      message,
+    );
+});

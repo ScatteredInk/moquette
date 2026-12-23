@@ -240,11 +240,11 @@ test("options' arguments are checked", () => {
   assert.throws(() => gen.options(c, 2), /options names an item by its id/);
   assert.throws(
     () => gen.options(c, "x", { pinned: {} }),
-    /options has no option "pinned"; its options are count, roll, keep, current, at/,
+    /options has no option "pinned"; its options are count, roll, keep, current, at, variant/,
   );
   assert.throws(
     () => gen.options(c, "x", null),
-    /options' options must be an object: \{ count, roll, keep, current, at \}/,
+    /options' options must be an object: \{ count, roll, keep, current, at, variant \}/,
   );
   assert.throws(
     () => gen.options(c, "x", { count: 0 }),

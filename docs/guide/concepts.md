@@ -31,7 +31,7 @@ An item is one thing in the series: an object with these fields.
 | field | holds | read when |
 |---|---|---|
 | `id` | a non-empty string, unique in the collection, such as a post's slug: the item's identity | composing: a draft's design is composed from it. Drawing doesn't depend on it |
-| `variant` | the name of one of the look's [variants](/guide/variants) | drawing, in a look with variants |
+| `variant` | the name of one of the look's [variants](/guide/variants) | composing and drawing, in a look with variants |
 | `text` | field → string, for the layout's `text` nodes | drawing |
 | `content` | image name → a path beside the collection, such as `photos/botany-bay-1965.jpg`, a URL, or `{ src, show }`, the image and the part of it to show; shown in the cutouts whose `content` names it ([Image paths](/guide/drawing#image-paths), [The part of an image](/guide/drawing#the-part-of-an-image)) | drawing |
 | `params` | name → value, for `param()` and `lookup()` in the layouts and patterns | drawing |
@@ -41,7 +41,7 @@ An item is one thing in the series: an object with these fields.
 
 Only `id` is required. A field given as `null` counts as absent: `design: null` is a draft. Any other key is refused.
 
-Composing reads only `id` and `design`. Drawing reads the design, `variant`, `text`, `content`, `params` and `sizes`; values that belong to one drawing, such as a smaller size, are given with the draw call. See [Drawing](/guide/drawing).
+Composing reads only `id` and `design`, and `variant` in a look with variants. Drawing reads the design, `variant`, `text`, `content`, `params` and `sizes`; values that belong to one drawing, such as a smaller size, are given with the draw call. See [Drawing](/guide/drawing).
 
 Each layout states which fields of `text`, `content` and `params` it reads, and which it requires, in `gen.reads` ([What a layout reads](/guide/layouts#what-a-layout-reads)). `draw` refuses an item missing a required field, and `gen.problems(item)` lists an item's missing fields, its params no lookup has an entry for, and the fields no layout reads ([Missing fields](/guide/drawing#missing-fields)).
 
