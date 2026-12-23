@@ -380,7 +380,7 @@ test("a variant's settings are checked, naming the variant", () => {
   // a pattern with choice: false is drawn only through ref
   refused(
     withArt({ patterns: ["shards", "shard"] }),
-    /patterns: "shard" is not one/,
+    /patterns: "shard" has choice: false/,
   );
   refused(
     withArt({ slots: { cut: [] } }),
@@ -820,6 +820,54 @@ test("a design fits a variant by its colours, accents and the patterns of the sl
     () => check({ ...design, patterns: { ground: "shards" } }, "tools"),
     /"shards" isn't one of the patterns allowed for "ground"/,
   );
+});
+
+test("a pattern a variant can't choose is refused with the reason", () => {
+  const because = `"shard" has choice: false, so it isn't a choice for a slot; a layout or a pattern can place it directly`;
+  const withArt = (more) => () =>
+    make({ variants: { ...look().variants, art: { accents: 3, ...more } } });
+  assert.throws(withArt({ slots: { cut: ["shard"] } }), {
+    message: `variant "art": slots.cut: ${because}`,
+  });
+  assert.throws(withArt({ patterns: ["shards", "shard"] }), {
+    message: `variant "art": variants.art.patterns: ${because}`,
+  });
+  // one the look has and the variant leaves out isn't one of the variant's
+  assert.throws(
+    withArt({ patterns: ["shards", "cells"], slots: { cut: ["spots"] } }),
+    {
+      message: `variant "art": slots: "cut" lists "spots", which isn't one of the variant's patterns`,
+    },
+  );
+  // one the look doesn't have to choose isn't said to be left out by the variant
+  assert.throws(withArt({ slots: { cut: ["checker"] } }), {
+    message: `variant "art": slots: "cut" lists "checker", which isn't one of this generator's patterns`,
+  });
+  const fewer = withArt({ patterns: ["shards", "cells"] })();
+  const naming = (ground) => ({
+    ...artIssue.design,
+    patterns: { ...artIssue.design.patterns, ground },
+  });
+  for (const [name, reason] of [
+    ["spots", `"spots" is not one of the variant's patterns`],
+    ["checker", `"checker" is not one of this generator's patterns`],
+  ]) {
+    const item = { ...artIssue, design: naming(name) };
+    assert.throws(() => fewer.check(item.design, { variant: "art" }), {
+      message: reason,
+    });
+    // the variant is named once, by the call
+    assert.throws(() => fewer.draw(item, "cover"), {
+      message: `item "art-1": its design doesn't fit variant "art": ${reason}`,
+    });
+    assert.deepEqual(
+      fewer.changes([item], fewer).items[0].errors.map((x) => x.error),
+      ["current", "new"].map(
+        (side) =>
+          `the ${side} look can't draw its design: in variant "art", ${reason}`,
+      ),
+    );
+  }
 });
 
 test("a design doesn't hold its variant", () => {
@@ -1721,9 +1769,24 @@ test("changes compares each item in its variant", () => {
     },
   ]);
   const moved = gen.changes([{ ...artIssue, variant: "tools" }], gen).items[0];
-  assert.match(
-    moved.errors[0].error,
-    /^the current look can't draw its design: /,
+  // each look's error names the variant
+  const because = `can't draw its design: in variant "tools", a design needs exactly 2 accents; this one has 3`;
+  assert.deepEqual(moved.errors, [
+    { error: `the current look ${because}` },
+    { error: `the new look ${because}` },
+  ]);
+  // the variant an item is in by default is named too
+  const byDefault = make({ defaultVariant: "tools" }),
+    { variant: _variant, ...inDefault } = artIssue;
+  assert.deepEqual(
+    byDefault.changes([inDefault], byDefault).items[0].errors,
+    moved.errors,
+  );
+  assert.deepEqual(
+    gen
+      .changesSince([{ ...artIssue, variant: "tools" }], gen)
+      .items[0].errors.map((x) => x.error),
+    [`the previous version ${because}`, `this version ${because}`],
   );
   // from a look without variants to one with them: only what the look adds is listed
   const from = alone.tools.changes([toolsIssue], gen);

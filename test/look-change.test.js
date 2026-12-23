@@ -324,7 +324,7 @@ test("a pattern stored for a slot the look no longer has isn't read, once the pa
     assert.throws(
       () =>
         next.check({ ...collection[0].design, patterns: { band: "checks" } }),
-      /"checks" is not (a pattern here|one of this generator's patterns)/,
+      /"checks" (is not a pattern here|has choice: false)/,
     );
   }
 });

@@ -1585,8 +1585,56 @@ test("a helper pattern can be kept out of every slot, for use only through ref",
         patterns: { dots: true, cell: { pattern: ground("a"), choice: false } },
         slots: { trim: ["cell"] },
       }),
-    /"cell", which isn't one of this generator's patterns/,
+    {
+      message: `slots.trim: "cell" has choice: false, so it isn't a choice for a slot; a layout or a pattern can place it directly`,
+    },
   );
+});
+
+test("a pattern with choice: false is refused as one wherever a slot's pattern is named", () => {
+  const patterns = {
+    dots: true,
+    cell: { pattern: ground("a"), choice: false },
+    open: {
+      pattern: repeat({ across: 2 }, shape("$motif", { colour: "a" })),
+      choice: false,
+    },
+  };
+  const look = {
+    palette,
+    patterns,
+    motifs: ["circle"],
+    layouts: { l: fill("p"), back: fill("p") },
+  };
+  const g = createGenerator(look);
+  const [item] = g.compose([{ id: "one" }]).collection;
+  const because = (name) =>
+    `"${name}" has choice: false, so it isn't a choice for a slot; a layout or a pattern can place it directly`;
+  for (const name of ["cell", "open(circle)", "open"]) {
+    const design = { ...item.design, patterns: { p: name } };
+    assert.throws(() => g.check(design), { message: because(name) });
+    const refused = (f) =>
+      assert.throws(f, (e) => e.message.endsWith(`: ${because(name)}`));
+    refused(() => g.draw({ ...item, design }, "l"));
+    refused(() => g.choose([item], item.id, design));
+    refused(() => g.compose([{ ...item, design }, { id: "next" }]));
+    refused(() =>
+      createGenerator({
+        ...look,
+        fixed: { back: { ...design, windows: {}, layouts: {}, seed: 1 } },
+      }),
+    );
+  }
+  // a name the look doesn't have, and a built-in pattern it doesn't list, are refused as they were
+  const naming = (name) => () =>
+    g.check({ ...item.design, patterns: { p: name } });
+  assert.throws(naming("nope"), { message: '"nope" is not a pattern here' });
+  assert.throws(naming("checker"), {
+    message: `"checker" is not one of this generator's patterns`,
+  });
+  assert.throws(() => createGenerator({ ...look, slots: { p: ["checker"] } }), {
+    message: `slots: "p" lists "checker", which isn't one of this generator's patterns`,
+  });
 });
 
 test("designs write windows only when the layouts have window slots; check tolerates a removed layout and refuses a malformed design clearly", () => {

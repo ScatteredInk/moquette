@@ -289,7 +289,7 @@ test("a fixed design names only what the look has, refused when the generator is
   // the rules check has for a design: accents, all different from the base
   assert.equal(
     refusal({ ...back, accents: ["lemon", "pink"] }),
-    "fixed.back: a design needs exactly 3 accents",
+    "fixed.back: a design needs exactly 3 accents; this one has 2",
   );
   assert.match(
     refusal({ ...back, accents: ["lemon", "navy", "white"] }),
