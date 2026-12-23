@@ -103,7 +103,7 @@ magazine.options(collection, 'aerial-history', { keep: ['choices'] });
 
 A choice the look doesn't have is refused. One the item's variant doesn't read keeps nothing. The random values that aren't choices are kept together, by `'seed'`.
 
-For a choice it doesn't keep, `options` offers only the values used least that differ from the neighbours', so not every value need appear, and there can be fewer designs than `count`. To set any value, edit `choices` in the design and store it with [`choose`](/guide/collections#choosing-a-design):
+For a choice it doesn't keep, `options` offers only the values used least that differ from the neighbours', so not every value need appear, and there can be fewer designs than `count`. When the choice has few values, the only one offered can be the one the design has. To offer every value, list `gen.vocabulary.choices`; to set one, edit `choices` in the design and store it with [`choose`](/guide/collections#choosing-a-design):
 
 ```js
 const { design } = collection[0];
@@ -125,6 +125,42 @@ magazine.choose(collection, 'aerial-history', { ...design, choices: { ...design.
 `refit` stores a choice a design lacks, so the design's default SVG ids change once.
 
 Without a palette, `changes` compares [geometry](/guide/drawing#geometry), with each node's path in the look. Moving a node under `byChoice` changes its path, so every item is listed once, though nothing moves.
+
+## Turning a slot into a choice
+
+A slot with a pattern for each way of drawing can become one pattern that reads a choice:
+
+```js
+// colony(size) makes the pattern; sizes is { now: range(.32, .58), apart: range(.2, .47), overlap: range(.32, .75) }
+// before: gen
+patterns: { 'colony-now': colony(sizes.now), 'colony-apart': colony(sizes.apart), 'colony-overlap': colony(sizes.overlap) },
+layouts: { cover: fill('field') },
+// after: next
+choices: { geometry: ['now', 'apart', 'overlap'] },
+patterns: { colony: { pattern: colony(byChoice('geometry', sizes)), choice: false } },
+layouts: { cover: fill({ pattern: 'colony', key: 'field' }) },
+```
+
+The slot's name, given as the pattern's `key`, keeps its random values the same ([A pattern placed directly](/guide/layouts#a-pattern-placed-directly)).
+
+moquette doesn't work out the choice from the old pattern's name. A stored design left as it is passes `check`: its entry for the old slot isn't read, and it draws the choice's first value. So write the choice into each stored design:
+
+```js
+const rewritten = collection.map((item) => {
+  const field = item.design?.patterns?.field;
+  if (!field) return item;
+  const geometry = field.replace('colony-', '');
+  return { ...item, design: { ...item.design, choices: { ...item.design.choices, geometry } } };
+});
+// before: patterns: { field: 'colony-apart' }
+// after:  patterns: { field: 'colony-apart' }, choices: { geometry: 'apart' }
+
+gen.changes(rewritten, next).items; // []: every design draws the same
+```
+
+Run on `collection`, the same `changes` lists the designs whose value isn't the first. Keep the old slot's entry until `changes` has run, since the old look draws from it. The new look doesn't read it; removing it changes the design's default SVG ids, not its drawing.
+
+A fixed design is rewritten with the look: give it the choice and remove the old slot's entry.
 
 ## Fixed designs
 
