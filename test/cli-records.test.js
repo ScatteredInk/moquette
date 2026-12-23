@@ -1271,15 +1271,14 @@ export const createGenerator = ({ fonts }) => previous({ ...look, fonts });
   const lines = listed.trimEnd().split("\n");
   assert.equal(
     lines[0],
-    'fixed  error: the previous version has no fixed design for it: compare the look without `fixed` first, then add it and check "inner" with `changes`',
+    `fixed  error: the previous version's look has no layout "inner"`,
   );
   const mine = lines.filter((line) => line.startsWith(`${id}  `));
   assert.equal(mine.length, 2);
   assert.equal(mine[0], `${id}  sleeve, disc`);
-  assert.ok(
-    mine[1].startsWith(
-      `${id}  error: the previous version can't draw it in "picture" at 600 x 600: `,
-    ),
+  assert.equal(
+    mine[1],
+    `${id}  error: the previous version's look has no layout "picture"`,
   );
   // every other record has the picture error alone
   const ids = parseCollection(original).map((item) => item.id);

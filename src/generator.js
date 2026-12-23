@@ -2637,6 +2637,11 @@ function seriesCalls({ coloured, variants, partOf }) {
   return { composeSeeds, compose, options, choose, refit };
 }
 
+// The item a fixed layout is compared with, which has no design of its own, and how every version since 0.2 refuses it in
+// a layout its look doesn't fix: for its design or, in a look with variants and no defaultVariant, its variant
+const FIXED_ITEM = { id: "fixed" };
+const UNFIXED = /^item "fixed" (has no design|names no variant)/;
+
 /**
  * The calls that compare the series' drawings with another generator's: changes and changesSince. `generator` gives this
  * generator, of the look with these `layouts`, `lookSizes` and fixed layouts; `coloured`: whether it has a palette.
@@ -2724,9 +2729,10 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
           try {
             return drawn(g, item, name, pair[k]);
           } catch (e) {
-            failed[k] ??=
-              since && k === 0 && once.includes(name)
-                ? `${side} has no fixed design for it: compare the look without \`fixed\` first, then add it and check "${name}" with \`changes\``
+            failed[k] ??= !g.vocabulary.layouts.includes(name)
+              ? `${side}'s look has no layout "${name}"`
+              : once.includes(name) && UNFIXED.test(e.message)
+                ? `${side}'s look gives "${name}" no fixed design: compare the look without \`fixed\` first, then add it and check "${name}" with \`changes\``
                 : `${side} can't draw it in "${name}" at ${pair[k].join(" x ")}: ${e.message}`;
             return null;
           }
@@ -2746,7 +2752,7 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
     // while no item is stored, the look is being set up and its fixed layouts aren't compared
     if (stored.length)
       for (const name of once)
-        compareLayout(fixedEntry, { id: "fixed" }, name, [
+        compareLayout(fixedEntry, FIXED_ITEM, name, [
           ...stored.map((item) => own(item.sizes, name)).filter(Boolean),
           ...(own(added, name) || []),
         ]);
@@ -2869,7 +2875,8 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
    * A layout either generator can't draw, one `previous` doesn't have included, is listed in `errors`, as `changes` lists it.
    *
    * A layout this generator gives a fixed design is compared once, not per item, as `changes` compares it, when the
-   * collection holds a stored design. One `previous` can't draw is an error in `fixed`.
+   * collection holds a stored design. One `previous` can't draw is an error in `fixed`, which says whether its look lacks
+   * the layout, gives it no fixed design, or can't draw it.
    * @param {import('./types.js').Collection} collection  items in the series' order
    * @param {import('./types.js').Generator} previous  a generator from the previous version, made from
    *   the look as that version drew it
