@@ -1,0 +1,1448 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  createGenerator,
+  loadFont,
+  anchor,
+  border,
+  box,
+  byChoice,
+  byVariant,
+  chance,
+  cutout,
+  cycle,
+  edge,
+  fill,
+  ground,
+  layers,
+  line,
+  lookup,
+  once,
+  over,
+  panels,
+  param,
+  pick,
+  range,
+  ref,
+  repeat,
+  shape,
+  solid,
+  split,
+  subdivide,
+  text,
+} from "../src/index.js";
+import { composeSeeds } from "../src/generator.js";
+
+// named choices: values a look lists, one of which each design records, and byChoice, a table read by it
+const FONT = loadFont(
+  readFileSync(
+    new URL("../examples/fonts/ArchivoBlack-Regular.ttf", import.meta.url),
+  ),
+);
+const PHOTO = "https://example.com/a.png";
+const palette = {
+  colours: {
+    red: "#d8322a",
+    yellow: "#f4c82a",
+    green: "#2f8a4a",
+    navy: "#1d2444",
+    pink: "#e8488a",
+    natural: "#e9dfc8",
+  },
+  ink: "#1b1b1f",
+  fixed: { paper: "#f4efe4" },
+};
+const design = {
+  base: "natural",
+  accents: ["red", "navy"],
+  contrast: "green",
+  patterns: { field: "spots" },
+  seed: 7,
+};
+const patterns = {
+  spots: layers(ground("base"), shape("circle", { colour: "a" })),
+  bars: layers(
+    ground("b"),
+    repeat({ lattice: "row", size: 0.4 }, shape("square", { colour: "a" })),
+  ),
+};
+const choices = { mode: ["one", "two"], form: ["square", "circle"] };
+const look = (more = {}) => ({
+  palette,
+  accents: 2,
+  patterns,
+  choices,
+  layouts: { cover: fill("field") },
+  sizes: { cover: [300, 400] },
+  ...more,
+});
+const item = (choices, more = {}) => ({
+  id: "x",
+  design: { ...design, ...(choices && { choices }) },
+  ...more,
+});
+// every image beside the collection, given its size
+const sized = () => ({ href: PHOTO, size: [200, 100] });
+const drawn = (gen, it, layout = "cover") =>
+  gen.draw(it, layout, { id: "d", inner: true, images: sized }).svg;
+
+// each place a table can stand, as a look made by `c`: a byChoice of `mode`, or its entry written in place
+const PLACES = {
+  "an option": (c) => ({
+    layouts: { cover: solid(c({ one: "a", two: "b" })) },
+  }),
+  "an option with otherwise": (c) => ({
+    layouts: { cover: solid(c({ one: "a" }, "paper")) },
+  }),
+  "a child of over": (c) => ({
+    layouts: {
+      cover: over(solid("base"), c({ one: fill("field"), two: solid("b") })),
+    },
+  }),
+  "a box's, a cutout's and a split part's child": (c) => ({
+    layouts: {
+      cover: split("y", [
+        [0.3, c({ one: solid("a"), two: fill("field") })],
+        [0.3, box({}, c({ one: solid("b"), two: fill("field") }))],
+        [
+          "*",
+          cutout(
+            { shape: "circle" },
+            c({ one: fill("field"), two: solid("ink") }),
+          ),
+        ],
+      ]),
+    },
+  }),
+  when: (c) => ({
+    layouts: {
+      cover: over(
+        solid("base"),
+        edge({ side: "left", colour: "a", when: c({ one: true }, false) }),
+      ),
+    },
+  }),
+  opacity: (c) => ({
+    patterns: {
+      spots: layers(
+        ground("base"),
+        repeat(
+          { lattice: "square", across: 3, opacity: c({ one: 0.8, two: 0.6 }) },
+          shape("circle", {
+            colour: "a",
+            opacity: c({ one: range(0.2, 0.9), two: cycle(0.3, 1) }),
+          }),
+        ),
+      ),
+    },
+    layouts: {
+      cover: over(
+        fill("field", { opacity: c({ one: 0.5 }, 1) }),
+        solid("b", { opacity: c({ one: 0, two: once(range(0.1, 0.4), "o") }) }),
+      ),
+    },
+  }),
+  "a text's options": (c) => ({
+    fonts: { f: FONT, g: FONT },
+    layouts: {
+      cover: over(
+        solid("base"),
+        text({
+          field: "title",
+          font: c({ one: "f", two: "g" }),
+          size: c({ one: 0.1, two: range(0.05, 0.2) }),
+          colour: c({ one: "ink", two: "a" }),
+          on: c({ one: "base", two: "paper" }),
+          light: c({ one: "paper", two: "b" }),
+          align: c({ one: "centre", two: "right" }),
+          valign: c({ one: "top", two: "bottom" }),
+          case: c({ one: "upper" }, "none"),
+          tracking: c({ one: 0.1, two: 0 }),
+          leading: c({ one: 1.1, two: 1.5 }),
+          lines: c({ one: 1, two: 3 }),
+          fit: c({ one: "shrink", two: "none" }),
+          pad: c({ one: 0.05, two: 0.1 }),
+          rotate: c({ one: 0, two: 90 }),
+          when: c({ one: true, two: chance(0.99) }),
+          opacity: c({ one: 0.5, two: 0.75 }),
+        }),
+      ),
+    },
+  }),
+  "a fill's grid": (c) => ({
+    patterns: {
+      spots: subdivide(
+        { depth: 4, ratio: range(0.3, 0.7) },
+        ground(cycle("a", "b")),
+      ),
+    },
+    layouts: {
+      cover: split("y", [
+        [0.5, fill("field", { grid: c({ one: [4, 4], two: [6, 3] }) })],
+        ["*", fill("field", { grid: [c({ one: 4, two: 6 }), 2] })],
+      ]),
+    },
+  }),
+  "a cutout's options": (c) => ({
+    layouts: {
+      cover: cutout({
+        shape: c({ one: "square", two: "triangle" }),
+        size: c({ one: [0.8, 0.4], two: range(0.4, 0.9) }),
+        at: c({ one: [0.4, 0.5], two: [range(0.4, 0.6), 0.6] }),
+        rotate: c({ one: range(0, 90), two: 20 }),
+        mirror: c({ one: "x", two: false }),
+        colour: "a",
+      }),
+    },
+  }),
+  duotone: (c) => ({
+    layouts: {
+      cover: cutout({
+        shape: "square",
+        content: "photo",
+        duotone: c({ one: ["ink", "paper"], two: false }),
+      }),
+    },
+  }),
+  "behind a contained image": (c) => ({
+    layouts: {
+      cover: cutout(
+        {
+          shape: c({ one: "circle", two: "square" }),
+          content: "wide",
+          fit: "contain",
+        },
+        c({ one: solid("a"), two: fill("field") }),
+      ),
+    },
+  }),
+  "a split's sizes and rule": (c) => ({
+    layouts: {
+      cover: split(
+        "x",
+        [
+          [c({ one: 0.2, two: range(0.3, 0.6) }), solid("a")],
+          ["*", solid("b")],
+        ],
+        { rule: c({ one: true, two: false }) },
+      ),
+    },
+  }),
+  "a pattern placed directly": (c) => ({
+    layouts: {
+      cover: split("y", [
+        [0.5, fill({ pattern: c({ one: "spots", two: "bars" }) })],
+        [
+          0.3,
+          border({
+            pattern: c({ one: "bars", two: "spots" }),
+            thickness: 20,
+          }),
+        ],
+        [
+          "*",
+          panels({
+            slots: [
+              { pattern: c({ one: "spots", two: "bars" }), key: "k" },
+              "field",
+            ],
+          }),
+        ],
+      ]),
+    },
+  }),
+  "a border's join and corner": (c) => ({
+    layouts: {
+      cover: border({
+        slot: "field",
+        thickness: 30,
+        corner: c({ one: "b", two: layers(ground("a"), shape("star(5,2)")) }),
+      }),
+    },
+  }),
+  "a pattern's options": (c) => ({
+    patterns: {
+      spots: layers(
+        ground("base"),
+        repeat(
+          {
+            lattice: c({ one: "square", two: "hex" }),
+            across: c({ one: 4, two: 3 }),
+          },
+          shape(c({ one: "circle", two: "square" }), {
+            colour: c({ one: cycle("a", "b"), two: "ink" }),
+            size: c({ one: range(0.2, 0.5), two: range(0.6, 0.9) }),
+            mirror: c({ one: "x", two: "y" }),
+          }),
+        ),
+      ),
+    },
+  }),
+  "a pattern's child, layers and ref": (c) => ({
+    patterns: {
+      ...patterns,
+      spots: layers(
+        ground("base"),
+        c({ one: shape("circle", { colour: "a" }), two: solid("b") }),
+        repeat(
+          { lattice: "square", across: 2 },
+          c({
+            one: ref(c({ one: "bars", two: "dot" }), { depth: 1 }),
+            two: ref("dot", { depth: 1 }),
+          }),
+        ),
+      ),
+      dot: { pattern: shape("circle", { colour: "ink" }), choice: false },
+    },
+  }),
+  "inside values that differ from cell to cell": (c) => ({
+    patterns: {
+      spots: repeat(
+        { lattice: "square", across: 4 },
+        ground(
+          pick(
+            c({ one: "a", two: "ink" }),
+            cycle("b", c({ one: "base", two: "contrast" })),
+            once(c({ one: pick("a", "b"), two: "paper" }), "k"),
+          ),
+        ),
+      ),
+    },
+  }),
+  "a table in a table": (c) => ({
+    layouts: {
+      cover: over(
+        solid(c({ one: lookup("p", { u: "a" }, "b"), two: "ink" })),
+        lookup("p", {
+          u: c({ one: fill("field"), two: solid("b") }),
+          v: solid("a"),
+        }),
+      ),
+    },
+  }),
+  "a built shape's part": (c) => ({
+    userShapes: {
+      piece: {
+        parts: [
+          {
+            shape: c({ one: "square", two: "circle" }),
+            size: c({ one: 0.5, two: range(0.4, 0.9) }),
+            rotate: range(0, 90),
+          },
+          {
+            shape: "circle",
+            size: 0.3,
+            cut: true,
+            when: c({ one: true }, false),
+          },
+        ],
+      },
+    },
+    layouts: { cover: cutout({ shape: "piece", colour: "a" }) },
+  }),
+};
+
+test("byChoice draws as its entry written in its place, wherever a lookup can stand", () => {
+  for (const [place, made] of Object.entries(PLACES))
+    for (const mode of choices.mode) {
+      const gen = createGenerator(
+        look(made((values, otherwise) => byChoice("mode", values, otherwise))),
+      );
+      const plain = createGenerator(
+        look(made((values, otherwise) => values[mode] ?? otherwise)),
+      );
+      const it = item(
+        { mode },
+        {
+          params: { p: "u" },
+          text: { title: "Aerial history" },
+          content: { photo: PHOTO, wide: "w.png" },
+        },
+      );
+      assert.equal(drawn(gen, it), drawn(plain, it), `${place}, ${mode}`);
+      const at = (g) =>
+        g.geometry(it, "cover").regions.map(({ path: _, ...r }) => r);
+      assert.deepEqual(at(gen), at(plain), `${place}, ${mode}`);
+    }
+});
+
+test("the value itself names a shape, a pattern, a slot or a setting", () => {
+  const gen = createGenerator(
+    look({
+      choices: {
+        form: ["square", "triangle"],
+        tex: ["spots", "bars"],
+        tone: ["a", "ink"],
+        side: ["left", "right"],
+      },
+      userShapes: { piece: { parts: [{ shape: byChoice("form") }] } },
+      layouts: {
+        cover: over(
+          fill({ pattern: byChoice("tex") }),
+          edge({ side: byChoice("side"), colour: byChoice("tone") }),
+          cutout({ shape: "piece", size: [0.5, 0.2] }),
+          cutout({ shape: byChoice("form"), size: [0.2, 0.5], colour: "b" }),
+        ),
+      },
+    }),
+  );
+  const plain = createGenerator(
+    look({
+      userShapes: { piece: { parts: [{ shape: "triangle" }] } },
+      layouts: {
+        cover: over(
+          fill({ pattern: "bars" }),
+          edge({ side: "right", colour: "ink" }),
+          cutout({ shape: "piece", size: [0.5, 0.2] }),
+          cutout({ shape: "triangle", size: [0.2, 0.5], colour: "b" }),
+        ),
+      },
+    }),
+  );
+  const it = item({
+    form: "triangle",
+    tex: "bars",
+    tone: "ink",
+    side: "right",
+  });
+  assert.equal(drawn(gen, it), drawn(plain, it));
+  const regions = gen.geometry(it, "cover").regions;
+  assert.equal(regions[1].pattern, "bars");
+  assert.equal(regions[4].shape, "triangle");
+});
+
+test("eighteen patterns for each pair draw as one with two choices", () => {
+  const rings = {
+    black: "ink",
+    mono: "a",
+    dots: "a",
+    duo: "a",
+    paper: "ink",
+    pop: "a",
+  };
+  const spots = {
+    black: "a",
+    mono: "a",
+    dots: "ink",
+    duo: "b",
+    paper: "paper",
+    pop: "contrast",
+  };
+  const sizes = {
+    now: range(0.32, 0.58),
+    apart: range(0.2, 0.47),
+    overlap: range(0.32, 0.75),
+  };
+  const colony = (ring, spot, size) =>
+    layers(
+      ground("base"),
+      repeat(
+        { lattice: "hex", across: 5 },
+        layers(
+          shape("circle", { colour: ring, strokeWidth: 0.04, size }),
+          shape("circle", { colour: spot, size, at: [range(0.3, 0.7), 0.5] }),
+        ),
+      ),
+    );
+  const one = createGenerator(
+    look({
+      choices: { treatment: Object.keys(rings), geometry: Object.keys(sizes) },
+      patterns: {
+        colony: colony(
+          byChoice("treatment", rings),
+          byChoice("treatment", spots),
+          byChoice("geometry", sizes),
+        ),
+      },
+    }),
+  );
+  for (const treatment of Object.keys(rings))
+    for (const geometry of Object.keys(sizes)) {
+      const name = `colony-${treatment}-${geometry}`;
+      const pair = createGenerator(
+        look({
+          patterns: {
+            [name]: colony(rings[treatment], spots[treatment], sizes[geometry]),
+          },
+        }),
+      );
+      const of = (pattern, choices) => ({
+        id: "x",
+        design: { ...design, patterns: { field: pattern }, choices },
+      });
+      assert.equal(
+        drawn(one, of("colony", { treatment, geometry })),
+        drawn(pair, of(name)),
+      );
+    }
+});
+
+test("an open pattern whose motif stands in one entry draws in both", () => {
+  const gen = createGenerator(
+    look({
+      motifs: ["star(5,2)"],
+      patterns: {
+        tile: shape(byChoice("mode", { one: "$motif", two: "square" }), {
+          colour: "a",
+        }),
+      },
+    }),
+  );
+  const with_ = (mode) => ({
+    id: "x",
+    design: {
+      ...design,
+      patterns: { field: "tile(star(5,2))" },
+      choices: { mode },
+    },
+  });
+  assert.notEqual(drawn(gen, with_("one")), drawn(gen, with_("two")));
+});
+
+test("a built shape keeps its proportions when the shape its design draws does", () => {
+  const made = (shape_) =>
+    createGenerator(
+      look({
+        userShapes: { piece: { parts: [{ shape: shape_ }] } },
+        patterns: {
+          spots: repeat(
+            { lattice: "rect", across: 2, aspect: 0.5 },
+            shape("piece", { colour: "a", stretch: true }),
+          ),
+        },
+      }),
+    );
+  for (const form of choices.form)
+    assert.equal(
+      drawn(made(byChoice("form")), item({ form })),
+      drawn(made(form), item()),
+    );
+});
+
+test("shapes that read one choice have one form, each with its own random values", () => {
+  const part = (extra) => ({ parts: [{ shape: byChoice("form"), ...extra }] });
+  const gen = createGenerator(
+    look({
+      userShapes: {
+        kite: [
+          ["M", 0, -0.5],
+          ["L", 0.35, 0],
+          ["L", 0, 0.5],
+          ["L", -0.2, 0],
+          ["Z"],
+        ],
+        big: part({ rotate: range(0, 360) }),
+        accent: part({ rotate: range(0, 360) }),
+        still: part(),
+      },
+      choices: { form: ["square", "kite"] },
+      layouts: {
+        cover: over(
+          cutout({ shape: "big" }),
+          cutout({ shape: "accent" }),
+          cutout({ shape: "still" }),
+        ),
+      },
+    }),
+  );
+  const outlines = (form) =>
+    gen
+      .geometry(item({ form }), "cover")
+      .regions.filter((r) => r.type === "cutout")
+      .map((r) => r.outline);
+  const [big, accent, still] = outlines("kite");
+  const corners = (d) => d.match(/[ML]/g).length;
+  assert.equal(corners(still), 4);
+  assert.equal(corners(big), corners(accent));
+  assert.notEqual(big, accent);
+  assert.notDeepEqual(outlines("square"), [big, accent, still]);
+});
+
+test("a part's shape takes a keyed once and byVariant, and refuses a param and a once without a key", () => {
+  const pair = (one) => ({
+    pair: {
+      parts: [
+        {
+          shape: one(pick("square", "triangle", "circle")),
+          size: 0.4,
+          at: [0.25, 0.5],
+        },
+        {
+          shape: one(pick("square", "triangle", "circle")),
+          size: 0.4,
+          at: [0.75, 0.5],
+        },
+      ],
+    },
+  });
+  const layouts = { cover: cutout({ shape: "pair" }) };
+  const same = createGenerator(
+    look({ userShapes: pair((v) => once(v, "form")), layouts }),
+  );
+  const own = createGenerator(look({ userShapes: pair((v) => v), layouts }));
+  // each half's commands, without their numbers
+  const halves = (gen, seed) => {
+    const [r] = gen.geometry(
+      { id: "x", design: { ...design, seed } },
+      "cover",
+    ).regions;
+    return r.outline
+      .split("Z")
+      .filter(Boolean)
+      .map((d) => d.replace(/[^MLA]/g, ""));
+  };
+  const alike = (gen) =>
+    Array.from({ length: 12 }, (_, i) => halves(gen, i)).filter(
+      ([a, b]) => a === b,
+    ).length;
+  assert.equal(alike(same), 12);
+  assert.ok(alike(own) < 12);
+  assert.throws(
+    () => createGenerator(look({ userShapes: pair((v) => once(v)), layouts })),
+    /userShapes\.pair\.parts\[0\]\.shape: a shape's part can use once only with a key/,
+  );
+  assert.throws(
+    () =>
+      createGenerator(look({ userShapes: pair(() => param("s")), layouts })),
+    /can't be a param/,
+  );
+  const variants = createGenerator(
+    look({
+      variants: { v: {}, w: {} },
+      userShapes: {
+        pair: {
+          parts: [{ shape: byVariant({ v: "square", w: byChoice("form") }) }],
+        },
+      },
+      layouts,
+    }),
+  );
+  const plain = (s) =>
+    createGenerator(look({ layouts: { cover: cutout({ shape: s }) } }));
+  const outline = (g, it) => g.geometry(it, "cover").regions[0].outline;
+  assert.equal(
+    outline(variants, { ...item({ form: "circle" }), variant: "v" }),
+    outline(plain("square"), item()),
+  );
+});
+
+test("a once key that is also a shape's name reads nothing of that shape", () => {
+  const gen = createGenerator(
+    look({
+      userShapes: {
+        form: { parts: [{ shape: "square", size: param("w") }] },
+        piece: { parts: [{ shape: once(pick("square", "circle"), "form") }] },
+      },
+      layouts: { cover: cutout({ shape: "piece" }) },
+    }),
+  );
+  assert.deepEqual(gen.reads.cover.params, {});
+});
+
+test("a keyed once holds in every layout, in one slot's pattern and in one shape", () => {
+  const size = () => once(range(0.2, 0.9), "k");
+  const gen = createGenerator(
+    look({
+      userShapes: {
+        s1: {
+          parts: [
+            { shape: "square", size: size() },
+            { shape: "square", size: size() },
+          ],
+        },
+        s2: { parts: [{ shape: "square", size: size() }] },
+      },
+      patterns: {
+        inner: {
+          pattern: shape("square", { colour: "a", size: size() }),
+          choice: false,
+        },
+        spots: layers(
+          ground("base"),
+          shape("square", { colour: "a", size: size() }),
+          ref("inner", { depth: 1 }),
+          shape(
+            "square",
+            { size: 1 },
+            cutout({ shape: "square", size: size(), colour: "a" }),
+          ),
+        ),
+      },
+      layouts: {
+        cover: cutout({ shape: "square", size: size() }),
+        other: over(solid("a"), cutout({ shape: "square", size: size() })),
+        shapes: over(
+          cutout({ shape: "s1", size: 1 }),
+          cutout({ shape: "s2", size: 1 }),
+        ),
+        slots: split("y", [
+          [0.5, fill("field")],
+          ["*", fill("second")],
+        ]),
+      },
+      sizes: {
+        cover: [400, 400],
+        other: [400, 400],
+        shapes: [400, 400],
+        slots: [400, 800],
+      },
+    }),
+  );
+  const it = {
+    id: "x",
+    design: { ...design, patterns: { field: "spots", second: "spots" } },
+  };
+  const cut = (layout) =>
+    gen.geometry(it, layout).regions.filter((r) => r.type === "cutout");
+  // every layout
+  assert.equal(cut("cover")[0].box[2], cut("other")[0].box[2]);
+  // one shape: two shapes, two values, neither the layouts'
+  const [s1, s2] = cut("shapes").map((r) => r.outline);
+  assert.notEqual(s1, s2);
+  // one slot: its own shapes, through ref and a layout node in its regions, all one size; the other slot, another
+  const widths = drawn(gen, it, "slots")
+    .split("<clipPath")
+    .flatMap((part) =>
+      [
+        ...part.matchAll(
+          /<path d="M([\d.]+) [\d.]+L([\d.]+) [^"]*" fill="#d8322a"/g,
+        ),
+      ].map((m) => Math.abs(m[2] - m[1]).toFixed(1)),
+    );
+  assert.equal(new Set(widths).size, 2, widths.join(" "));
+});
+
+test("a design that lacks a choice draws its first value, under the ids it had", () => {
+  const layouts = {
+    cover: over(solid(byChoice("mode", { one: "a", two: "b" })), fill("field")),
+  };
+  const gen = createGenerator(look({ layouts }));
+  const before = createGenerator(
+    look({
+      choices: undefined,
+      layouts: { cover: over(solid("a"), fill("field")) },
+    }),
+  );
+  const svg = (g, it) => g.draw(it, "cover").svg;
+  assert.equal(svg(gen, item()), svg(before, item()));
+  for (const none of [null, undefined])
+    assert.equal(
+      svg(gen, { id: "x", design: { ...design, choices: none } }),
+      svg(before, item()),
+    );
+  assert.equal(drawn(gen, item({ mode: "one" })), drawn(gen, item()));
+  // choices are hashed as stored, one value or another
+  const ids = [undefined, { mode: "one" }, { mode: "two" }].map(
+    (c) => /id="(cover-\w+)/.exec(svg(gen, item(c)))[1],
+  );
+  assert.equal(new Set(ids).size, 3);
+  // a look without choices doesn't read them
+  assert.equal(svg(before, item({ mode: "two" })), svg(before, item()));
+});
+
+test("check refuses a value a choice doesn't have, and reads only the choices items' designs reach", () => {
+  const gen = createGenerator(
+    look({
+      choices: { ...choices, spare: ["x"] },
+      layouts: { cover: solid(byChoice("mode", { one: "a", two: "b" })) },
+    }),
+  );
+  const check = (c) => gen.check({ ...design, choices: c });
+  assert.throws(
+    () => check({ mode: "three" }),
+    /"three" is not a value of the choice "mode"; its values are one, two/,
+  );
+  for (const bad of [["one"], "one", 1])
+    assert.throws(() => check(bad), /a design's choices must be an object/);
+  check(null);
+  check({ mode: "two", spare: "gone", old: "anything" });
+  assert.throws(() => gen.draw(item({ mode: "three" }), "cover"), /item "x"/);
+  assert.throws(() => gen.geometry(item({ mode: "three" }), "cover"), /mode/);
+  // in a pattern a slot can choose, though the design's own doesn't read it
+  const inPattern = createGenerator(
+    look({
+      patterns: {
+        ...patterns,
+        other: ground(byChoice("mode", { one: "a", two: "b" })),
+      },
+    }),
+  );
+  assert.throws(
+    () => inPattern.check({ ...design, choices: { mode: "three" } }),
+    /"mode"/,
+  );
+});
+
+test("each variant reads the choices it reaches", () => {
+  const gen = createGenerator(
+    look({
+      variants: { v: {}, w: {} },
+      layouts: {
+        cover: byVariantCover(),
+      },
+    }),
+  );
+  function byVariantCover() {
+    return over(
+      solid("base"),
+      byVariant({
+        v: byChoice("mode", { one: fill("field"), two: solid("b") }),
+        w: solid("a"),
+      }),
+    );
+  }
+  const it = (variant, c) => ({ ...item(c), variant });
+  assert.throws(() => gen.draw(it("v", { mode: "x" }), "cover"), /"mode"/);
+  gen.draw(it("w", { mode: "x" }), "cover");
+  assert.deepEqual(
+    gen.geometry(it("v", { mode: "two" }), "cover").regions[2].path,
+    ["layouts", "cover", "children", 1, "values", "v", "values", "two"],
+  );
+  // a byVariant inside a byChoice
+  const inside = createGenerator(
+    look({
+      variants: { v: {}, w: {} },
+      layouts: {
+        cover: over(
+          byChoice(
+            "mode",
+            { one: solid("a") },
+            byVariant({ v: solid("b") }, solid("ink")),
+          ),
+        ),
+      },
+    }),
+  );
+  assert.deepEqual(
+    inside.geometry(it("w", { mode: "two" }), "cover").regions[1].path,
+    ["layouts", "cover", "children", 0, "otherwise", "otherwise"],
+  );
+  assert.deepEqual(gen.vocabulary.choices, choices);
+});
+
+test("a look's choices are refused when their form is wrong", () => {
+  const refused = (choices, message) =>
+    assert.throws(() => createGenerator(look({ choices })), message);
+  refused([], /choices must be an object/);
+  refused({ mode: [] }, /choices\.mode must be a list of its values/);
+  refused({ mode: [1, 2] }, /choices\.mode must be a list of its values/);
+  refused({ mode: "one" }, /choices\.mode must be a list of its values/);
+  refused({ mode: ["a", "a"] }, /choices\.mode lists "a" twice/);
+  refused({ mode: ["type"] }, /a value can't be named "type"/);
+  refused({ "my mode": ["a"] }, /"my mode" can't be a name/);
+});
+
+test("a byChoice that doesn't fit the look's choices is refused, naming its path", () => {
+  const refused = (node, message, more = {}) =>
+    assert.throws(
+      () => createGenerator(look({ layouts: { cover: solid(node) }, ...more })),
+      message,
+    );
+  refused(
+    byChoice("tone"),
+    /layouts\.cover\.colour: byChoice reads the choice "tone", which the look doesn't have; its choices are mode, form/,
+  );
+  refused(byChoice("tone"), /it has no choices/, { choices: undefined });
+  refused(byChoice("mode", { one: "a" }), /no entry for "two"/);
+  refused(
+    byChoice("mode", { one: "a", three: "b" }, "a"),
+    /"three" is not one of the values of the choice "mode"/,
+  );
+  refused(byChoice("mode", undefined, "a"), /takes no otherwise/);
+  refused(
+    byChoice(1),
+    /a byChoice's name must be the name of one of the look's choices/,
+  );
+  refused(
+    { value: "byChoice", name: "mode", table: {} },
+    /has no option "table"/,
+  );
+  refused(byChoice("mode", [1]), /values must be an object/);
+  const at = (more, message) =>
+    assert.throws(() => createGenerator(look(more)), message);
+  at(
+    {
+      patterns: {
+        p: { pattern: ground(byChoice("no")), choice: false },
+        ...patterns,
+      },
+    },
+    /^Error: patterns\.p\.colour: byChoice/,
+  );
+  at(
+    { userShapes: { s: { parts: [{ shape: byChoice("no") }] } } },
+    /userShapes\.s\.parts\[0\]\.shape: byChoice/,
+  );
+  at(
+    {
+      layouts: {
+        cover: byChoice("mode", { one: solid("a"), two: solid("b") }),
+      },
+    },
+    /a layout can't be a byChoice/,
+  );
+});
+
+test("every value is checked as if written in its place", () => {
+  const refused = (more, message) =>
+    assert.throws(() => createGenerator(look(more)), message);
+  const cover = (node) => ({ layouts: { cover: node } });
+  const two = (one, two_) => byChoice("mode", { one, two: two_ });
+  // a value itself: "one" is no colour slot, shape, pattern or side
+  refused(cover(solid(byChoice("mode"))), /"one" is not a colour slot/);
+  refused(
+    cover(cutout({ shape: byChoice("mode") })),
+    /layouts\.cover\.shape.*one/,
+  );
+  refused(cover(fill({ pattern: byChoice("mode") })), /"one" is not a pattern/);
+  refused(
+    cover(edge({ side: byChoice("mode") })),
+    /"one" is not a choice for edge's side/,
+  );
+  refused(cover(over(byChoice("mode"))), /a layout node must be an object/);
+  refused(
+    { patterns: { p: ref(byChoice("mode"), { depth: 1 }) } },
+    /"one" is not a pattern to draw with ref/,
+  );
+  refused(
+    cover(text({ field: "t", align: two("left", "up") })),
+    /"up" is not a choice for text's align/,
+  );
+  createGenerator(
+    look(cover(text({ field: "t", align: two("left", "center") }))),
+  );
+  refused(
+    cover(edge({ thickness: two(0.1, -1) })),
+    /edge's thickness must be 0 or more/,
+  );
+  refused(
+    cover(border({ slot: "field", corner: two("a", "nope") })),
+    /"nope" is not a colour slot/,
+  );
+  refused(
+    cover(border({ slot: "field", corner: two("a", shape("blob")) })),
+    /blob/,
+  );
+  refused(
+    cover(cutout({ shape: byChoice("form"), size: [0.5, 1] })),
+    /keeps its proportions \(circle\)/,
+  );
+  refused(
+    cover(
+      cutout({ shape: "square", content: "p", duotone: two(["a"], false) }),
+    ),
+    /two or more colour slots/,
+  );
+  refused(
+    cover(
+      cutout({
+        shape: "square",
+        content: "p",
+        duotone: two(["a", "z"], false),
+      }),
+    ),
+    /"z" is not a colour slot/,
+  );
+  refused(
+    cover(box({ at: two([0, 0], [1, 1]) }, solid("a"))),
+    /can't be a value node/,
+  );
+  refused(cover(fill(two("field", "other"))), /must be a name/);
+  refused(
+    cover(solid(two("a", { value: "cycle", by: "row", values: ["a"] }))),
+    /counts by "row"/,
+  );
+  refused(
+    {
+      patterns: {
+        p: repeat(
+          { lattice: "row" },
+          two(
+            ground("a"),
+            ground({ value: "cycle", by: "row", values: ["a"] }),
+          ),
+        ),
+      },
+    },
+    /counts by "row"/,
+  );
+  refused(
+    {
+      userShapes: {
+        s: { parts: [{ shape: byChoice("form"), size: [0.5, 1] }] },
+      },
+    },
+    /keeps its proportions \(circle\)/,
+  );
+  refused(
+    { userShapes: { s: { parts: [{ shape: two("square", "s") }] } } },
+    /reaches itself/,
+  );
+});
+
+test("reads lists every entry's reads; a design's are its chosen entry's, a draft's every entry's", () => {
+  const gen = createGenerator(
+    look({
+      layouts: {
+        cover: over(
+          byChoice("mode", {
+            one: text({ field: "title", font: "f" }),
+            two: solid(param("tone")),
+          }),
+          solid("a"),
+        ),
+        other: over(
+          solid("a"),
+          split("y", [[1, solid(param("side"))]], {
+            when: byChoice("mode", { one: true }, false),
+          }),
+        ),
+      },
+      fonts: { f: FONT },
+    }),
+  );
+  const { text: t, params } = gen.reads.cover;
+  assert.deepEqual(
+    [t, params],
+    [{ title: { required: true } }, { tone: { required: true } }],
+  );
+  const missing = (it) => gen.problems(it).map((p) => `${p.layout}.${p.field}`);
+  assert.deepEqual(missing(item({ mode: "one" })), [
+    "cover.title",
+    "other.side",
+  ]);
+  assert.deepEqual(missing(item()), ["cover.title", "other.side"]);
+  assert.deepEqual(missing(item({ mode: "two" })), ["cover.tone"]);
+  assert.deepEqual(missing({ id: "x" }), [
+    "cover.title",
+    "cover.tone",
+    "other.side",
+  ]);
+  // a design without a base is a draft with its choices pinned
+  assert.deepEqual(
+    missing({ id: "x", design: { seed: 1, choices: { mode: "two" } } }),
+    ["cover.tone"],
+  );
+  assert.throws(
+    () => gen.draw(item({ mode: "one" }), "cover"),
+    /needs text "title"/,
+  );
+  gen.draw(item({ mode: "two" }, { params: { tone: "a" } }), "cover");
+});
+
+test("without a palette, geometry reads the choices of layouts and their shapes", () => {
+  const gen = createGenerator({
+    choices: { ...choices, tone: ["x"] },
+    patterns: { p: ground(byChoice("undeclared")) },
+    layouts: {
+      cover: over(
+        fill("field"),
+        byChoice("mode", { one: solid("a"), two: anchor("spot") }),
+        cutout({ shape: byChoice("form") }),
+      ),
+    },
+    sizes: { cover: [100, 100] },
+  });
+  const it = {
+    id: "x",
+    design: { seed: 1, choices: { mode: "two", form: "circle", tone: "gone" } },
+  };
+  const { anchors, regions } = gen.geometry(it, "cover");
+  assert.deepEqual(Object.keys(anchors), ["spot"]);
+  assert.equal(regions.at(-1).shape, "circle");
+  assert.equal(
+    gen.geometry({ id: "x", design: { seed: 1 } }, "cover").regions.at(-1)
+      .shape,
+    "square",
+  );
+  assert.throws(
+    () => gen.check({ seed: 1, choices: { form: "star" } }),
+    /"star"/,
+  );
+});
+
+test("a fixed design gives every choice its layout reaches", () => {
+  const back = over(
+    solid(byChoice("mode", { one: "a", two: "b" })),
+    fill("back"),
+  );
+  const made = (choices, more = {}) =>
+    createGenerator(
+      look({
+        layouts: { cover: fill("field"), back },
+        sizes: { cover: [100, 100], back: [100, 100] },
+        fixed: { back: { ...design, patterns: { back: "spots" }, choices } },
+        ...more,
+      }),
+    );
+  assert.throws(() => made(undefined), /fixed\.back\.choices\.mode is missing/);
+  assert.throws(
+    () => made({ mode: "x" }),
+    /fixed\.back\.choices\.mode: "x" is not a value/,
+  );
+  assert.throws(
+    () => made({ mode: "one", form: "x" }),
+    /fixed\.back\.choices\.form: "x"/,
+  );
+  const gen = made({ mode: "two" });
+  assert.match(drawn(gen, { id: "draft" }, "back"), /fill="#1d2444"/);
+  assert.throws(
+    () => made(undefined),
+    /a fixed design gives every choice its layout reaches$/,
+  );
+  assert.throws(
+    () => made({ mode: null }),
+    /fixed\.back\.choices\.mode: the choice "mode" is null, not the name of a value; its values are one, two/,
+  );
+  // a name the look doesn't have is ignored
+  made({ mode: "one", gone: "x" });
+  // items' designs don't hold a choice only a fixed layout reaches
+  gen.check({ ...design, choices: { mode: "gone" } });
+  // only the entry it chooses is drawn, so only that one can't read the item
+  const reading = (mode) =>
+    made(
+      { mode },
+      {
+        layouts: {
+          cover: fill("field"),
+          back: over(
+            byChoice("mode", { one: solid(param("t")), two: fill("back") }),
+          ),
+        },
+      },
+    );
+  assert.throws(() => reading("one"), /reads the item's param "t"/);
+  reading("two");
+});
+
+test("what doesn't take a look with choices yet refuses it", () => {
+  const gen = createGenerator(look()),
+    before = createGenerator(look({ choices: undefined }));
+  const series = [item()];
+  for (const [call, run] of Object.entries({
+    compose: () => gen.compose(series),
+    options: () => gen.options(series, "x"),
+    choose: () => gen.choose(series, "x", design),
+    refit: () => gen.refit(series),
+    changes: () => gen.changes(series, gen),
+    changesSince: () => gen.changesSince(series, gen),
+  }))
+    assert.throws(run, new RegExp(`${call} doesn't take a look with choices`));
+  assert.throws(
+    () => composeSeeds(gen, ["a"]),
+    /doesn't take a look with choices/,
+  );
+  assert.throws(() => before.changes(series, gen), /changes doesn't take/);
+  assert.throws(
+    () => before.changesSince(series, gen),
+    /changesSince doesn't take/,
+  );
+  // nor in a look with variants
+  const variants = { v: {}, w: {} },
+    both = createGenerator(look({ variants })),
+    kinds = createGenerator(look({ choices: undefined, variants })),
+    kept = series.map((x) => ({ ...x, variant: "v" }));
+  for (const run of [
+    () => both.compose(kept),
+    () => both.options(kept, "x"),
+    () => both.choose(kept, "x", design),
+    () => both.refit(kept),
+    () => both.changes(kept, kinds),
+    () => both.changesSince(kept, kinds),
+    () => kinds.changes(kept, both),
+    () => kinds.changesSince(kept, both),
+  ])
+    assert.throws(run, /doesn't take a look with choices/);
+  assert.deepEqual(before.vocabulary.choices, {});
+  // an empty object names none
+  createGenerator(look({ choices: {} })).compose(series);
+});
+
+test("byChoice in JSON is the node it makes, and the look given isn't changed", () => {
+  assert.deepEqual(byChoice("m", { a: 1 }, 2), {
+    value: "byChoice",
+    name: "m",
+    values: { a: 1 },
+    otherwise: 2,
+  });
+  assert.deepEqual(byChoice("m"), { value: "byChoice", name: "m" });
+  const given = look({
+    layouts: { cover: cutout({ shape: byChoice("form") }) },
+  });
+  const copy = structuredClone(given);
+  const gen = createGenerator(given);
+  assert.deepEqual(given, copy);
+  assert.equal(
+    drawn(
+      createGenerator(JSON.parse(JSON.stringify(given))),
+      item({ form: "circle" }),
+    ),
+    drawn(gen, item({ form: "circle" })),
+  );
+  given.choices.form.push("late");
+  assert.deepEqual(gen.vocabulary.choices.form, ["square", "circle"]);
+  given.choices.form.pop();
+});
+
+test("subdivide, line and a chance take a choice as they take a lookup", () => {
+  const made = (c) =>
+    createGenerator(
+      look({
+        patterns: {
+          spots: subdivide(
+            {
+              depth: 3,
+              ratio: c({ one: 0.5, two: range(0.3, 0.7) }),
+              stop: c({ one: false, two: chance(0.5) }),
+            },
+            layers(
+              ground(cycle("a", "b")),
+              line(
+                [
+                  [-0.5, 0],
+                  [0.5, 0],
+                ],
+                {
+                  colour: "ink",
+                  width: c({ one: 0.1, two: 0.2 }),
+                  dash: c({ one: null, two: [0.1, 0.1] }),
+                },
+              ),
+            ),
+          ),
+        },
+      }),
+    );
+  for (const mode of choices.mode)
+    assert.equal(
+      drawn(
+        made((t) => byChoice("mode", t)),
+        item({ mode }),
+      ),
+      drawn(
+        made((t) => t[mode]),
+        item(),
+      ),
+    );
+});
+
+test("a fixed design needs no choice or slot that only an entry it doesn't choose reads", () => {
+  const form = byChoice("form", { square: "a", circle: "b" });
+  const made = (back, choices, more = {}) =>
+    createGenerator(
+      look({
+        layouts: { cover: fill("field"), back },
+        sizes: { cover: [100, 100], back: [100, 100] },
+        fixed: { back: { ...design, patterns: {}, choices, ...more.design } },
+        ...more.look,
+      }),
+    );
+  const missing = (name) =>
+    new RegExp(`^Error: fixed\\.back\\.choices\\.${name} is missing: `);
+  // in an entry of the layout
+  const back = over(byChoice("mode", { one: solid(form), two: fill("extra") }));
+  assert.throws(() => made(back, { mode: "one" }), missing("form"));
+  made(back, { mode: "one", form: "circle" });
+  assert.throws(
+    () => made(back, { mode: "two" }),
+    /fixed\.back\.patterns\.extra is missing/,
+  );
+  made(back, { mode: "two" }, { design: { patterns: { extra: "spots" } } });
+  // with neither given, the outer one is the one missing
+  for (const names of [
+    ["mode", "form"],
+    ["form", "mode"],
+  ])
+    assert.throws(
+      () =>
+        made(
+          over(byChoice("mode", { one: solid("a"), two: solid(form) })),
+          {},
+          {
+            look: {
+              choices: Object.fromEntries(names.map((n) => [n, choices[n]])),
+            },
+          },
+        ),
+      missing("mode"),
+    );
+  // a value it gives and doesn't read is checked
+  assert.throws(
+    () =>
+      made(
+        back,
+        { mode: "two", form: "x" },
+        { design: { patterns: { extra: "spots" } } },
+      ),
+    /fixed\.back\.choices\.form: "x" is not a value/,
+  );
+  // in a pattern it names, a ref and a built shape
+  const deep = {
+    look: {
+      patterns: {
+        ...patterns,
+        inner: { pattern: ground(form), choice: false },
+        outer: layers(
+          byChoice("mode", {
+            one: ref("inner", { depth: 1 }),
+            two: ground("a"),
+          }),
+        ),
+      },
+      userShapes: { piece: { parts: [{ shape: byChoice("form") }] } },
+    },
+  };
+  const outer = { ...deep, design: { patterns: { extra: "outer" } } };
+  assert.throws(
+    () => made(fill("extra"), { mode: "one" }, outer),
+    missing("form"),
+  );
+  made(fill("extra"), { mode: "two" }, outer);
+  const cut = cutout({
+    shape: byChoice("mode", { one: "piece", two: "circle" }),
+    colour: "a",
+  });
+  assert.throws(() => made(cut, { mode: "one" }, deep), missing("form"));
+  made(cut, { mode: "two" }, deep);
+});
+
+test("in variants, a fixed design gives the choices its own variant reaches", () => {
+  const made = (variant, choices) =>
+    createGenerator(
+      look({
+        variants: { v: {}, w: {} },
+        layouts: {
+          cover: fill("field"),
+          back: solid(
+            byVariant({
+              v: byChoice("mode", { one: "a", two: "b" }),
+              w: byChoice("form", { square: "a", circle: "b" }),
+            }),
+          ),
+        },
+        sizes: { cover: [100, 100], back: [100, 100] },
+        fixed: {
+          back: { variant, design: { ...design, patterns: {}, choices } },
+        },
+      }),
+    );
+  const gen = made("v", { mode: "two" });
+  assert.match(drawn(gen, { id: "x", variant: "w" }, "back"), /fill="#1d2444"/);
+  made("w", { form: "circle" });
+  assert.throws(
+    () => made("w", { mode: "two" }),
+    /back\.(design\.)?choices\.form is missing/,
+  );
+  assert.throws(
+    () => made("v", { mode: "three" }),
+    /back\.(design\.)?choices\.mode: "three" is not a value/,
+  );
+});
+
+test("a grid takes a pattern whose subdivide is a choice's entry", () => {
+  const cut = subdivide({ depth: 3 }, ground(cycle("a", "b")));
+  const made = (spots) =>
+    createGenerator(
+      look({
+        patterns: { spots },
+        layouts: { cover: fill("field", { grid: [4, 3] }) },
+      }),
+    );
+  const gen = made(
+    layers(ground("base"), byChoice("mode", { one: cut }, ground("a"))),
+  );
+  assert.equal(
+    drawn(gen, item({ mode: "one" })),
+    drawn(made(layers(ground("base"), cut)), item()),
+  );
+  assert.throws(
+    () => made(layers(byChoice("mode", { one: ground("a") }, ground("b")))),
+    /grid.*divides the region/,
+  );
+});
+
+test("a choice given as null, or as anything but text, is named so", () => {
+  const gen = createGenerator(
+    look({
+      layouts: { cover: solid(byChoice("mode", { one: "a", two: "b" })) },
+    }),
+  );
+  for (const [value, said] of [
+    [null, "null"],
+    [2, "2"],
+  ])
+    assert.throws(() => gen.check({ ...design, choices: { mode: value } }), {
+      message: `the choice "mode" is ${said}, not the name of a value; its values are one, two`,
+    });
+  // a look without choices reads none, and refuses what isn't an object, as for windows
+  const { choices: _, ...plain } = look();
+  const without = createGenerator(plain);
+  for (const choices of [null, {}, { mode: 3 }])
+    without.check({ ...design, choices });
+  for (const choices of ["x", ["one"], 3])
+    assert.throws(
+      () => without.check({ ...design, choices }),
+      /a design's choices must be an object/,
+    );
+});
+
+test("a cutout sized by its text goes round what a choice gives: its child, shape and turn", () => {
+  const made = (c) =>
+    createGenerator(
+      look({
+        fonts: { f: FONT },
+        layouts: {
+          cover: over(
+            solid("paper"),
+            cutout(
+              {
+                shape: c({ one: "square", two: "circle" }),
+                size: "auto",
+                rotate: c({ one: 0, two: range(5, 9) }),
+              },
+              c({
+                one: text({ field: "title", size: c({ one: 0.1, two: 0.2 }) }),
+                two: over(
+                  solid("a"),
+                  text({ field: "title", size: 0.06, align: "right" }),
+                ),
+              }),
+            ),
+          ),
+        },
+      }),
+    );
+  const titled = { text: { title: "Aerial history" } };
+  const gen = made((values) => byChoice("mode", values));
+  const sheets = choices.mode.map((mode) => {
+    const plain = made((values) => values[mode]),
+      it = item({ mode }, titled);
+    assert.equal(drawn(gen, it), drawn(plain, it), mode);
+    const regions = (g) =>
+      g.geometry(it, "cover").regions.map(({ path: _, ...r }) => r);
+    assert.deepEqual(regions(gen), regions(plain), mode);
+    const { box, shape } = regions(gen).find((r) => r.type === "cutout");
+    assert.ok(box[2] > 0 && box[3] > 0);
+    return shape;
+  });
+  assert.deepEqual(sheets, ["square", "circle"]);
+  assert.throws(
+    () =>
+      createGenerator(
+        look({
+          fonts: { f: FONT },
+          layouts: {
+            cover: cutout(
+              { shape: "square", size: "auto" },
+              byChoice("mode", {
+                one: text({ field: "title" }),
+                two: solid("a"),
+              }),
+            ),
+          },
+        }),
+      ),
+    /child\.values\["two"\]: .*this entry of its byChoice holds no text node/,
+  );
+});

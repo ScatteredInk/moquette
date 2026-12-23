@@ -87,3 +87,15 @@ export function lookup(name: string, values: Record<string, any>, otherwise?: an
  * @returns {import('./types.js').ValueNode}
  */
 export function byVariant(values: Record<string, any>, otherwise?: any): import("./types.js").ValueNode;
+/**
+ * The entry of a table for the value the design holds for one of the look's named choices, else `otherwise`; or, without a
+ * table, the value itself, which can name a shape, a pattern or a colour slot. It is resolved from the design alone, so only
+ * that entry is reached. `values` needs an entry for every value of the choice unless `otherwise` is given, and has no other
+ * key. It can be used wherever `lookup` can, its entries and `otherwise` being what a lookup's can be. In JSON,
+ * `{ value: 'byChoice', name, values, otherwise }`.
+ * @param {string} name  one of the look's `choices`
+ * @param {Record<string, any>} [values]  the choice's value → entry
+ * @param {any} [otherwise]
+ * @returns {import('./types.js').ValueNode}
+ */
+export function byChoice(name: string, values?: Record<string, any>, otherwise?: any): import("./types.js").ValueNode;

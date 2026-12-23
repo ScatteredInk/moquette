@@ -49,6 +49,12 @@ import {
   variantsAre,
   writtenKeys,
 } from "./variants.js";
+import {
+  checkChoices as checkNamedChoices,
+  withChoiceTables,
+  forChoices,
+  valuesAre,
+} from "./choices.js";
 import { versionMismatch } from "./version.js";
 import { DEFAULTS } from "./defaults.js";
 
@@ -62,6 +68,8 @@ const COLOURED = new WeakSet();
 const FIXED = new WeakMap();
 // in a look with variants, checks an item's design against the item's variant, for changes and changesSince
 const FITS = new WeakMap();
+// how many combinations of named choices a generator keeps the look of
+const LOOKS_KEPT = 64;
 // what a generator made for one variant gives the generator of the whole look
 const IN_VARIANT = new WeakMap();
 // the error of a call that needs colours, in a look without a palette
@@ -236,6 +244,8 @@ const idPrefix = (given, name, design, w, h, opts) => {
     ]),
   );
   fields.variant = seedOf(design);
+  // the named choices as stored, so a design that lacks one keeps its ids; not read in a look without choices
+  if (opts.choices != null) fields.choices = opts.choices;
   const drawn = hash(
     stable({
       // in a look with variants, the item's: one design can draw differently in two
@@ -429,6 +439,7 @@ export const CONFIG_KEYS = [
   "spread",
   "sizes",
   "fixed",
+  "choices",
   "variants",
   "defaultVariant",
   "moquette",
@@ -529,6 +540,8 @@ const textColourOptions = (opts) => {
  *   if a variant has a setting a variant can't hold, or the look it makes is refused for any of these reasons, naming the
  *   variant; if a byVariant names a variant the look doesn't have, or lacks an entry for one; if a fixed
  *   design in a look with variants names none it has;
+ *   if a choice in `choices` has no values, one twice, or one that isn't a name; if a byChoice names a choice the look
+ *   doesn't have or a value the choice doesn't, or lacks an entry for one;
  *   if options has a key createGenerator doesn't have
  */
 export function createGenerator(look, opts = {}) {
@@ -579,7 +592,8 @@ export function createGenerator(look, opts = {}) {
       throw new Error(
         `fixed.${name} must be a design: { base, accents, contrast, patterns, windows, layouts, seed }`,
       );
-  const variants = checkVariants(look);
+  const variants = checkVariants(look),
+    choices = checkNamedChoices(look.choices, checkName);
   // without a palette, the look's colours, patterns and slots are neither checked nor read
   look =
     look.palette != null
@@ -606,6 +620,7 @@ export function createGenerator(look, opts = {}) {
       );
     checkName(name, "userShapes");
   }
+  look = { ...withChoiceTables(look, choices), choices };
   return variants.length
     ? generatorWithVariants(look, variants)
     : generatorOf(look);
@@ -662,9 +677,60 @@ function generatorOf(look, inVariant = null) {
   const rigidBuilt = checkBuiltShapes(built, plainShapes);
   // every shape by name, for checking names; a drawing gets its own, with each built shape's outline (shapesFor)
   const allShapes = { ...plainShapes, ...built };
-  const shapesOf = (design, params) =>
-    shapesFor(plainShapes, built, rigidBuilt, seedOf(design), params);
   const library = { ...PATTERNS, ...ownPatterns };
+  // the look's named choices, name → values
+  const named = look.choices,
+    choiceNames = Object.keys(named);
+  // The look as written, and as one design draws it: every byChoice replaced by its entry for the design's value, or the
+  // choice's first value where the design has none of its own. For a draft, `pinned` replaces only those it holds. Those
+  // made are kept, as designs are drawn in many layouts and in turn
+  const asWritten = {
+    layouts,
+    library,
+    built,
+    rigid: rigidBuilt,
+    choices: null,
+  };
+  const made = new Map();
+  const lookWith = (choices) => {
+    if (!Object.keys(choices).length) return asWritten;
+    const key = JSON.stringify(choices);
+    let one = made.get(key);
+    if (!one) {
+      const shapes = forChoices(built, choices);
+      one = {
+        layouts: forChoices(layouts, choices),
+        library: forChoices(library, choices),
+        built: shapes,
+        // a shape keeps its proportions when a shape this design draws in it does
+        rigid:
+          shapes === built ? rigidBuilt : checkBuiltShapes(shapes, plainShapes),
+        choices,
+      };
+      // the oldest goes first, so a long series doesn't keep one for each combination of values
+      if (made.size === LOOKS_KEPT) made.delete(made.keys().next().value);
+      made.set(key, one);
+    }
+    return one;
+  };
+  // the values a design holds for the look's choices; `lacking` adds the first value of each it has none for
+  const choicesOf = (design, lacking) =>
+    Object.fromEntries(
+      choiceNames
+        .map((name) => {
+          const v = own(design.choices, name);
+          return [
+            name,
+            named[name].includes(v) ? v : lacking ? named[name][0] : undefined,
+          ];
+        })
+        .filter(([, v]) => v !== undefined),
+    );
+  const lookOf = (design) => lookWith(choicesOf(design, true));
+  const shapesOf = (design, params) => {
+    const { built, rigid } = lookOf(design);
+    return shapesFor(plainShapes, built, rigid, seedOf(design), params);
+  };
   // motifs fill the open patterns' shape slot; windows are the shapes a cutout may take from the design
   const motifs = look.motifs || [];
   for (const s of motifs) shapeCommands(s, allShapes);
@@ -1066,25 +1132,36 @@ function generatorOf(look, inVariant = null) {
 
   // What each layout reads from an item, in any alternative and any pattern its slots can choose or it places directly:
   // `reads[layout]` as data, and the reads of each layout as a whole, for drafts and for fields no layout reads
-  const slotPatterns = (s) =>
+  const slotPatternsIn = (look) => (s) =>
     !coloured
       ? []
       : typeof s !== "string"
-        ? [patternNamed(s.pattern, library, motifs)]
+        ? [namedIn(look, s.pattern)]
         : [...new Set((own(slotChoices, s) || choices).map(baseName))].map(
-            (p) => library[p],
+            (p) => look.library[p],
           );
+  // a pattern by the name it is drawn with, in the look as written or as a design draws it (lookWith). An open one is given
+  // its motif before the choices, which may choose an entry that doesn't draw the motif
+  const namedIn = (look, name) => {
+    const pattern = patternNamed(name, library, motifs);
+    return look.choices ? forChoices(pattern, look.choices) : pattern;
+  };
   // The pattern that fills a region, drawn with a design: the one it chose for a slot, given the slot's name, or the one a
   // layout places directly, given { pattern: name }
   const patternFor = (design, s) =>
-    patternNamed(
+    namedIn(
+      lookOf(design),
       typeof s === "string" ? own(design.patterns, s) : s.pattern,
-      library,
-      motifs,
     );
   // the shapes a layout can reach: built shapes, read wherever reached; every motif an open pattern can draw; every window
   // a cutout can take (a design's reads take its own window)
-  const shapeReach = { built, motifs, windows: () => windows };
+  const shapeReachIn = ({ built }) => ({
+    built,
+    motifs,
+    windows: () => windows,
+  });
+  const slotPatterns = slotPatternsIn(asWritten),
+    shapeReach = shapeReachIn(asWritten);
   const reads = {},
     layoutReads = {},
     altReads = {};
@@ -1167,6 +1244,21 @@ function generatorOf(look, inVariant = null) {
   };
   checkCounts(reached, layouts);
 
+  // the named choices items' designs hold: those the layouts without a fixed design reach, in their own options, in any
+  // pattern their slots can choose and in the shapes either can draw
+  const reachedChoices = unionReads(Object.values(layoutReads)).choices,
+    designChoices = choiceNames.filter((name) => reachedChoices.has(name));
+  const checkValueOf = (name, value) => {
+    if (typeof value !== "string")
+      throw new Error(
+        `the choice "${name}" is ${JSON.stringify(value) ?? String(value)}, not the name of a value; ${valuesAre(named[name])}`,
+      );
+    if (!named[name].includes(value))
+      throw new Error(
+        `${JSON.stringify(value)} is not a value of the choice "${name}"; ${valuesAre(named[name])}`,
+      );
+  };
+
   const checkPattern = (name) =>
     patternNamed(name, library, motifs) && choices.includes(name)
       ? name
@@ -1182,9 +1274,9 @@ function generatorOf(look, inVariant = null) {
       throw new Error(`${path}: ${e.message}`);
     }
   };
-  const isMissing = (path) =>
+  const isMissing = (path, uses = "draws") =>
     new Error(
-      `${path} is missing: a fixed design gives every choice its layout draws`,
+      `${path} is missing: a fixed design gives every choice its layout ${uses}`,
     );
   const checkFixed = (name) => {
     const d = fixed[name],
@@ -1229,12 +1321,43 @@ function generatorOf(look, inVariant = null) {
     inField(at, () => check(d));
     if (alts && own(d.layouts, name) === undefined)
       throw isMissing(`${at}.layouts.${name}`);
+    const nodeIn = ({ layouts }) =>
+      alts ? layouts[name][d.layouts[name]] : layouts[name];
+    const lacked = [];
+    for (const choice of choiceNames) {
+      const value = own(d.choices, choice);
+      if (value === undefined) lacked.push(choice);
+      else
+        inField(`${at}.choices.${choice}`, () => checkValueOf(choice, value));
+    }
+    // it gives every choice the layout reaches with this design: in its alternative, its patterns and windows, and the
+    // entries its other choices choose
+    for (const choice of lacked) {
+      const { [choice]: _, ...others } = choicesOf(d, true),
+        look = lookWith(others);
+      const { choices: reads } = allReads(
+        nodeIn(look),
+        (s) => {
+          const p = typeof s === "string" ? own(d.patterns, s) : s.pattern;
+          return coloured && p !== undefined ? [namedIn(look, p)] : [];
+        },
+        look.library,
+        undefined,
+        {
+          ...shapeReachIn(look),
+          windows: (slot) => [own(d.windows, slot)].filter(Boolean),
+        },
+      );
+      if (reads.has(choice))
+        throw isMissing(`${at}.choices.${choice}`, "reaches");
+    }
+    const { library: drawnLibrary, ...drawnLook } = lookOf(d),
+      node = nodeIn(drawnLook);
     // every slot the layout reaches with this design: its own, and those filled inside the patterns the design names
-    const node = alts ? layouts[name][d.layouts[name]] : layouts[name];
     const reach = slotsOf(
       node,
       { patterns: new Set(), windows: new Set() },
-      coloured ? library : null,
+      coloured ? drawnLibrary : null,
     );
     if (coloured) {
       const todo = [...reach.patterns].sort().reverse();
@@ -1242,7 +1365,7 @@ function generatorOf(look, inVariant = null) {
         const slot = todo.pop();
         const p = own(d.patterns, slot);
         if (p === undefined) throw isMissing(`${at}.patterns.${slot}`);
-        const inner = regionSlots(library[baseName(p)], library);
+        const inner = regionSlots(drawnLibrary[baseName(p)], drawnLibrary);
         for (const w of inner.windows) reach.windows.add(w);
         for (const t of [...inner.patterns].sort().reverse())
           if (!reach.patterns.has(t)) {
@@ -1263,8 +1386,10 @@ function generatorOf(look, inVariant = null) {
   // The first node that would read the item in a layout with the fixed design `d`, as [config path, what it reads]: text,
   // a param, a lookup, a cutout's content or an 'auto' part, in any of the layout's alternatives, in every pattern the
   // design names for the slots it reaches, every pattern placed directly and every pattern those draw with ref, and in
-  // every built shape those name
+  // every built shape those name. Of a byChoice, only the entry the design's value chooses can be drawn
   const itemRead = (name, d) => {
+    const look = lookOf(d),
+      { layouts, library, built } = look;
     const seen = new Set(),
       seenShapes = new Set();
     // a pattern by the name it is drawn with: an open pattern once per motif
@@ -1277,7 +1402,7 @@ function generatorOf(look, inVariant = null) {
       if (!coloured || typeof p !== "string") return null;
       let node;
       try {
-        node = patternNamed(p, library, motifs);
+        node = namedIn(look, p);
       } catch {
         return null;
       }
@@ -1562,7 +1687,9 @@ function generatorOf(look, inVariant = null) {
    * has, or that no longer has alternatives, is ignored, and so is a pattern for a slot items' designs don't choose, such
    * as one no layout uses. A design may lack a pattern slot or window slot the generator has
    * (one the look gained after the design was made): draw fills it from the design's seed. Only the layout choices
-   * (windows, layouts and seed) are checked in a design without `base`, and in any design in a look without a palette.
+   * (windows, layouts, seed and named choices) are checked in a design without `base`, and in any design in a look without a
+   * palette. A design may lack a named choice: it is drawn with the choice's first value. A choice no layout reaches for items'
+   * designs isn't read.
    * In a look with variants, the design is checked against the variant `options.variant` names, or `defaultVariant`: its
    * colours, its number of accents and the patterns of the slots the variant reaches.
    * @param {import('./types.js').Design} design
@@ -1632,16 +1759,27 @@ function generatorOf(look, inVariant = null) {
       if (own(alternatives, name) && !own(alternatives, name).includes(alt))
         throw new Error(`"${alt}" is not an alternative of layout "${name}"`);
     }
+    if (design.choices != null && !isObject(design.choices))
+      throw new Error(
+        "a design's choices must be an object: { choice: value }",
+      );
+    // a choice items' designs don't hold, such as one the look no longer has, isn't read; one the design lacks is drawn as
+    // the choice's first value
+    for (const name of designChoices) {
+      const value = own(design.choices, name);
+      if (value !== undefined) checkValueOf(name, value);
+    }
     // a design saved by moquette 0.1 has its seed as `variant`
     if (!Number.isInteger(seedOf(design)))
       throw new Error("a design needs a whole-number seed");
     return design;
   }
 
-  // a node's keys in the look as written, through the byVariants resolved for this variant
-  const keysAsWritten = inVariant
-    ? (keys) => writtenKeys(layouts, keys)
-    : undefined;
+  // a node's keys in the look as written, through the byVariants resolved for this variant and the design's byChoices
+  const keysAsWritten = (layouts) =>
+    inVariant || choiceNames.length
+      ? (keys) => writtenKeys(layouts, keys)
+      : undefined;
   // the alternative of a layout a design draws: the one it records, else the first; null for a layout without alternatives
   const alternativeOf = (name, design) => {
     const l = layouts[name];
@@ -1654,8 +1792,10 @@ function generatorOf(look, inVariant = null) {
   // A draft's reads of a layout, in the alternative `alt`, or in every alternative as one when alt is null: the entries
   // its lookups choose by the params given, the nodes whose `when` those params decide (all inside a `when` with a value
   // drawn at random), the children of cutouts whose image isn't given, and every pattern its slots allow
-  const draftFound = (name, alt, { params, content }) => {
-    const l = layouts[name];
+  // Of a byChoice, every entry, or the one for the value `pinned` holds
+  const draftFound = (name, alt, { params, content }, pinned = {}) => {
+    const look = lookWith(pinned),
+      l = look.layouts[name];
     const roots =
       alt !== null ? [l[alt]] : isLayout(l) ? [l] : Object.values(l);
     return unionReads(
@@ -1663,9 +1803,9 @@ function generatorOf(look, inVariant = null) {
         draftReads(root, {
           params: params || {},
           content: content || {},
-          patterns: slotPatterns,
-          library,
-          shapes: shapeReach,
+          patterns: slotPatternsIn(look),
+          library: look.library,
+          shapes: shapeReachIn(look),
         }),
       ),
     );
@@ -1688,9 +1828,10 @@ function generatorOf(look, inVariant = null) {
         own(altReads[name], chosen)
       )
         alt = chosen;
-      found = draftFound(name, alt, fields);
+      found = draftFound(name, alt, fields, choicesOf(design, false));
     } else if (design) {
       alt = alternativeOf(name, design);
+      const { layouts, library, built } = lookOf(design);
       found = designReads(alt === null ? layouts[name] : layouts[name][alt], {
         seed: seedOf(design),
         params: fields.params || {},
@@ -1699,7 +1840,8 @@ function generatorOf(look, inVariant = null) {
           coloured && !noPatterns ? patternFor(design, s) : null,
         library,
         shapes: {
-          ...shapeReach,
+          built,
+          motifs,
           windows: (slot) => {
             const w = own(design.windows, slot);
             return w === undefined ? [] : [w];
@@ -1842,7 +1984,8 @@ function generatorOf(look, inVariant = null) {
     // a layout with a fixed design reads nothing of the item but its size, so it reads no image path
     if (fixedDesign) [text, content, params] = [{}, {}, {}];
     const image = imageOf(who, opts);
-    const l = own(layouts, name);
+    const look = lookOf(design),
+      l = own(look.layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     let size;
     if (opts.size != null) {
@@ -1885,11 +2028,12 @@ function generatorOf(look, inVariant = null) {
         params,
         minCell: opts.minCell,
         variant: inVariant?.name,
+        choices: choiceNames.length ? design.choices : undefined,
       }),
-      writtenKeys: keysAsWritten,
+      writtenKeys: keysAsWritten(look.layouts),
       pattern: (s) => patternFor(design, s),
       paintOpts: {
-        patterns: library,
+        patterns: look.library,
         shapes: shapesOf(design, params || {}),
         minCell: opts.minCell ?? 1,
         params: params || {},
@@ -1919,7 +2063,7 @@ function generatorOf(look, inVariant = null) {
    * What a layout places for an item, as data, without drawing: each region with its box, the lines of each text node and
    * the outline of each cutout, the anchors and the alternative drawn. It comes from the same walk of the layout as `draw`
    * with `placeholders: true`, and equals it for the same item, layout, size and options. Reads only the design's layout
-   * choices (windows, layouts and seed), and needs no palette. A layout with a fixed design is placed with it for any
+   * choices (windows, layouts, seed and named choices), and needs no palette. A layout with a fixed design is placed with it for any
    * item, a draft included. In a look with variants, each byVariant is resolved by the item's `variant`, or the look's
    * `defaultVariant`.
    * @param {import('./types.js').Item} item
@@ -1963,7 +2107,8 @@ function generatorOf(look, inVariant = null) {
       ),
       params = over(item.params, opts.params, "params", false, "geometry");
     if (fixedDesign) [text, content, params] = [{}, {}, {}];
-    const l = own(layouts, name);
+    const look = lookOf(design),
+      l = own(look.layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     let size;
     if (opts.size != null) {
@@ -2003,7 +2148,7 @@ function generatorOf(look, inVariant = null) {
       placeholders: true,
       fonts,
       idPrefix: "geometry",
-      writtenKeys: keysAsWritten,
+      writtenKeys: keysAsWritten(look.layouts),
       pattern: () => null,
       paintOpts: {
         shapes: shapesOf(design, params || {}),
@@ -2234,13 +2379,16 @@ function generatorOf(look, inVariant = null) {
 
   for (const name of Object.keys(fixed)) checkFixed(name);
 
-  const generator = deepFreeze({
+  const calls = unlessChoices(named, {
     compose,
     options,
     choose,
     changes,
     changesSince,
     refit,
+  });
+  const generator = deepFreeze({
+    ...calls,
     draw,
     geometry,
     colours,
@@ -2264,6 +2412,7 @@ function generatorOf(look, inVariant = null) {
         patterns: [...slots.patterns].sort(),
         windows: [...slots.windows].sort(),
       },
+      choices: copyOfChoices(named),
       variants: [],
     },
   });
@@ -2283,7 +2432,7 @@ function generatorOf(look, inVariant = null) {
         );
       },
     });
-  SEEDS.set(generator, composeSeeds);
+  SEEDS.set(generator, unlessChoices(named, { compose: composeSeeds }).compose);
   SIZES.set(generator, lookSizes);
   FIXED.set(generator, fixed);
   if (coloured) COLOURED.add(generator);
@@ -2833,6 +2982,8 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
       throw new Error(
         "changes compares with another look: give it a generator from createGenerator",
       );
+    if (Object.keys(next.vocabulary.choices).length)
+      throw notWithChoices("changes");
     const added = addedSizes(opts, "changes");
     const theirs = new Set(next.vocabulary.layouts),
       theirFixed = FIXED.get(next);
@@ -2901,6 +3052,8 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
       throw new Error(
         "changesSince compares with moquette 0.2 or later: this generator is from moquette 0.1, whose draw takes a design",
       );
+    if (Object.keys(previous.vocabulary.choices ?? {}).length)
+      throw notWithChoices("changesSince");
     const added = addedSizes(opts, "changesSince");
     return compareSides(
       collection,
@@ -2922,6 +3075,27 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
 
   return { changes, changesSince };
 }
+
+// a copy of a look's named choices, for its vocabulary
+const copyOfChoices = (choices) =>
+  Object.fromEntries(
+    Object.entries(choices).map(([name, values]) => [name, [...values]]),
+  );
+// the error of a call that doesn't take a look with named choices
+const notWithChoices = (call) =>
+  new Error(`${call} doesn't take a look with choices`);
+// the calls that compose or compare designs, each refused in a look with named choices
+const unlessChoices = (choices, calls) =>
+  Object.keys(choices).length
+    ? Object.fromEntries(
+        Object.keys(calls).map((call) => [
+          call,
+          () => {
+            throw notWithChoices(call);
+          },
+        ]),
+      )
+    : calls;
 
 /**
  * The generator of a look with variants, its form checked and its spelling British: one generator for each variant, made
@@ -3060,12 +3234,14 @@ function generatorWithVariants(look, variants) {
     ];
   };
   const generator = deepFreeze({
-    compose,
-    options,
-    choose,
-    changes,
-    changesSince,
-    refit,
+    ...unlessChoices(look.choices, {
+      compose,
+      options,
+      choose,
+      changes,
+      changesSince,
+      refit,
+    }),
     draw: (item, name, opts) => drawing(item, name).draw(item, name, opts),
     geometry: (item, name, opts) =>
       drawing(item, name).geometry(item, name, opts),
@@ -3097,10 +3273,14 @@ function generatorWithVariants(look, variants) {
         patterns: all((v) => v.slots.patterns).sort(),
         windows: all((v) => v.slots.windows).sort(),
       },
+      choices: copyOfChoices(look.choices),
       variants: variants.slice(),
     },
   });
-  SEEDS.set(generator, composeSeeds);
+  SEEDS.set(
+    generator,
+    unlessChoices(look.choices, { compose: composeSeeds }).compose,
+  );
   SIZES.set(generator, lookSizes);
   FIXED.set(generator, fixed);
   FITS.set(generator, (item) =>

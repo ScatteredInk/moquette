@@ -49,11 +49,12 @@ Most settings accept a constant or a value node. These take plain values only: r
 | `range(min, max)` | a seeded random number in `[min, max)` per cell; in a built shape, once per design |
 | `chance(p)` | `true` with probability `p`, per cell; in a built shape, once per design |
 | `step(from, increment, by)` | `from + increment ×` the count named by `by` (default `'column'`), which grows without bound |
-| `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision. A `key` holds across a design's layouts: layout settings that use the same `key` get the same value in every layout, and a slot's pattern gets the same value wherever the slot is drawn. In a built shape, a `key` holds within that shape only, and `once` needs one |
+| `once(value, key)` | decided once for the whole pattern, not per cell. Nodes using the same `key` share the decision ([where a key holds](#where-a-key-holds)). In a built shape, `once` needs a `key` |
 | `shared(value, key)` | decided once per lattice cell: every node in the same cell that uses the same `key` gets the same value, e.g. one corner for two ring systems |
 | `param(name, otherwise)` | a value from the item's `params` (with draw's `options.params` laid over them), or `otherwise`. `otherwise` can be a value node, such as `param('t', range(.15, .29))`, resolved as if it stood in the param's place. It works in patterns and in layouts. A number must be given as a number, not as text |
 | `lookup(name, values, otherwise)` | the entry of the table `values` whose key is the item's param `name` as text (`12` matches the key `12`), or `otherwise` when the param is missing or matches no key; without `otherwise`, the param is required. An entry can be a value node or another lookup. It works in patterns and in layouts, as a value or in place of a child (see [Regions](#regions)). In JSON: `{ "value": "lookup", "name": "suit", "values": { "spade": "ink", "heart": "red" } }`. See [Choosing by an item's params](/guide/layouts#choosing-by-an-item-s-params) |
 | `byVariant(values, otherwise)` | the entry of the table `values` for the item's [variant](/guide/variants#drawing-by-variant), or `otherwise`; without `otherwise`, the table has an entry for every variant |
+| `byChoice(name, values, otherwise)` | the entry of the table `values` for the design's value of the [named choice](/guide/choices#drawing-by-choice) `name`, or `otherwise`; without a table, the value itself |
 
 Value nodes nest: `cycleBy('copy', true, once(chance(.6)))`.
 
@@ -86,6 +87,18 @@ Randomness is keyed by the value's position in the pattern and the cell's positi
 
 <div v-html="ex.once.svg"></div>
 </div>
+
+### Where a key holds
+
+`once(value, key)` gives one value to every place that uses the key, within these bounds:
+
+| written in | one value for |
+|---|---|
+| a layout | that key in every layout of the design |
+| a pattern | that key in everything drawn for one slot, or for one pattern [placed directly](/guide/layouts#a-pattern-placed-directly) under one `key`, through `ref` and layout nodes in its regions included |
+| a built shape | that key in the parts of that shape |
+
+The same key in a layout, a pattern and a built shape gives three values, and so does one key in the patterns of three slots. The design doesn't record them. To share a value between a layout, a pattern and a shape, use a [named choice](/guide/choices).
 
 ## Repetition: lattice × symmetry
 
@@ -222,7 +235,7 @@ patterns: {
 
 **A slot's pattern draws the same in every region** it fills: it is seeded by the design and the slot, and starts its own counters and `depth`. So does a pattern [placed directly](/guide/layouts#a-pattern-placed-directly), as in `fill({ pattern: 'stripes' })`, seeded by the design and its `key`, else its name. `ref` instead continues the pattern around it, with its counters and random values. What varies by region is written in the region: `ref` by a value, counters, and random values.
 
-**Lookups.** A `lookup` can stand for any child, and for an entry of `layers`. It is chosen by the item's params alone, so only its chosen entry's reads count. A pattern itself can't be a lookup. A [`byVariant`](/guide/variants#drawing-by-variant) can stand in the same places, chosen by the item's variant.
+**Lookups.** A `lookup` can stand for any child, and for an entry of `layers`. It is chosen by the item's params alone, so only its chosen entry's reads count. A pattern itself can't be a lookup. A [`byVariant`](/guide/variants#drawing-by-variant) can stand in the same places, chosen by the item's variant, and a [`byChoice`](/guide/choices#drawing-by-choice), chosen by the design.
 
 ```js
 layers(ground('base'), lookup('suit', { spade: shape('spade', { colour: 'ink' }), heart: shape('heart', { colour: 'red' }) }))
@@ -231,7 +244,7 @@ layers(ground('base'), lookup('suit', { spade: shape('spade', { colour: 'ink' })
 ## Recursion
 
 - `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its longer side and recurses into each half. A cell stops splitting at `depth` (a whole number from 1 to 64), when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels (twice `minCell`). `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's shorter side) along each cut. When the layout lays a [grid](/guide/layouts#a-grid-over-a-region) over the region, the cuts keep to its lines. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
-- `ref(name, { depth, else })` draws the named pattern in the current cell. `name` can be a value whose results are written in the look, resolved in each region: `ref(cycle('stripes', 'dots'), { depth: 1 })` draws stripes and dots in turn by column, and `ref(lookup('suit', { spade: 'stripes', heart: 'dots' }), { depth: 1 })` chooses by the item's params. `lookup`, `byVariant`, `cycle`, `cycleBy`, `pick`, `once` and `shared` can give it; a `param` can't. Every name it can give must be a pattern. A pattern that refers to itself, directly or through other patterns (a ref recurses when any name it can give can reach it), is drawn inside itself up to `depth` times (a whole number from 1 to 64) or until the cell is smaller than two pixels (twice `minCell`); after that, `else` is drawn. Patterns that refer to each other in a loop are each drawn up to their `depth` times, so a loop through several patterns nests that many levels for each pattern in it, within the limits below. Other patterns are drawn at any size and are not stopped by `depth`. The `depth` counter that `cycleBy('depth', …)` reads is not the same count: it counts every enclosing `ref`, whatever it names (1 for the first), or the `subdivide` level, so `cycleBy('depth', …)` varies colours or sizes by level.
+- `ref(name, { depth, else })` draws the named pattern in the current cell. `name` can be a value whose results are written in the look, resolved in each region: `ref(cycle('stripes', 'dots'), { depth: 1 })` draws stripes and dots in turn by column, and `ref(lookup('suit', { spade: 'stripes', heart: 'dots' }), { depth: 1 })` chooses by the item's params. `lookup`, `byVariant`, `byChoice`, `cycle`, `cycleBy`, `pick`, `once` and `shared` can give it; a `param` can't. Every name it can give must be a pattern. A pattern that refers to itself, directly or through other patterns (a ref recurses when any name it can give can reach it), is drawn inside itself up to `depth` times (a whole number from 1 to 64) or until the cell is smaller than two pixels (twice `minCell`); after that, `else` is drawn. Patterns that refer to each other in a loop are each drawn up to their `depth` times, so a loop through several patterns nests that many levels for each pattern in it, within the limits below. Other patterns are drawn at any size and are not stopped by `depth`. The `depth` counter that `cycleBy('depth', …)` reads is not the same count: it counts every enclosing `ref`, whatever it names (1 for the first), or the `subdivide` level, so `cycleBy('depth', …)` varies colours or sizes by level.
 - Grounds that meet at fractional coordinates show antialiasing seams between them. A ground laid beneath the recursion, as in the `ref` example below, hides them.
 
 <div class="example">

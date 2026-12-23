@@ -7,6 +7,8 @@ import {
   isValue,
   isLookup,
   isTable,
+  isByChoice,
+  tableEntries,
   chosenKeys,
   COUNTS,
 } from "./values.js";
@@ -231,6 +233,7 @@ export const VALUE_OPTIONS = {
   param: ["name", "otherwise"],
   lookup: ["name", "values", "otherwise"],
   byVariant: ["values", "otherwise"],
+  byChoice: ["name", "values", "otherwise"],
 };
 export const VALUE_REQUIRED = {
   cycle: ["by", "values"],
@@ -243,6 +246,7 @@ export const VALUE_REQUIRED = {
   param: ["name"],
   lookup: ["name", "values"],
   byVariant: ["values"],
+  byChoice: ["name"],
 };
 
 // Both spellings are accepted for every British/American pair; configs are normalised to the British spelling once,
@@ -426,13 +430,18 @@ function checkKeys(node, kind, allowed, required, path, what) {
     if (node[k] === undefined) fail(path, `${what} "${kind}" needs "${k}"`);
 }
 
-// where a table (a lookup or a byVariant) may stand for a node, for messages
+// where a table (a lookup, a byVariant or a byChoice) may stand for a node, for messages
 const tablePlaces = ({ value }) =>
   `a ${value} can stand for a node's child, a split part's child, or an entry of over or layers`;
-/** a table's keys, a lookup's name included: a key is never `type` or `value`, so a table is never taken for a node */
+/** a table's keys, the name of a lookup or byChoice included: a key is never `type` or `value`, so a table is never taken for a node */
 function checkTable(v, path) {
   if (isLookup(v) && (typeof v.name !== "string" || !v.name))
     fail(`${path}.name`, "a lookup's name must be the name of a param");
+  if (isByChoice(v) && (typeof v.name !== "string" || !v.name))
+    fail(
+      `${path}.name`,
+      "a byChoice's name must be the name of one of the look's choices",
+    );
   if (!isObject(v.values))
     fail(
       `${path}.values`,
@@ -446,7 +455,7 @@ function checkTable(v, path) {
       );
 }
 const entryPath = (path, k) => `${path}.values[${JSON.stringify(k)}]`;
-/** the path of a node in the look as written: through each byVariant that chose it, in a look made for one variant */
+/** the path of a node in the look as written: through each byVariant or byChoice that chose it, in a look made for one variant or one design's choices */
 const nodePath = (node, path) => {
   const keys = chosenKeys(node);
   for (let i = 0; i < keys.length; i++)
@@ -504,7 +513,7 @@ export function checkValue(v, path) {
 
 /**
  * The constants a value can give: a constant itself, or the constants inside a value node (a param without `otherwise`
- * gives none that can be known before drawing; a chance gives true or false; a lookup or a byVariant, those of its entries
+ * gives none that can be known before drawing; a chance gives true or false; a table, those of its entries
  * and `otherwise`)
  */
 export function leaves(v) {
@@ -520,10 +529,8 @@ export function leaves(v) {
       return v.otherwise === undefined ? [] : leaves(v.otherwise);
     case "lookup":
     case "byVariant":
-      return [
-        ...Object.values(isObject(v.values) ? v.values : {}),
-        ...(v.otherwise === undefined ? [] : [v.otherwise]),
-      ].flatMap(leaves);
+    case "byChoice":
+      return tableEntries(v).flatMap(leaves);
     case "step":
       return [...leaves(v.from), v.increment];
     case "range":
@@ -551,10 +558,8 @@ function givenLeaves(v) {
       return v.otherwise === undefined ? [] : givenLeaves(v.otherwise);
     case "lookup":
     case "byVariant":
-      return [
-        ...Object.values(isObject(v.values) ? v.values : {}),
-        ...(v.otherwise === undefined ? [] : [v.otherwise]),
-      ].flatMap(givenLeaves);
+    case "byChoice":
+      return tableEntries(v).flatMap(givenLeaves);
     case "step":
       return givenLeaves(v.from);
   }
@@ -589,6 +594,7 @@ function duotoneRuns(v, path) {
       case "param":
         return duotoneRuns(v.otherwise, `${path}.otherwise`);
       case "byVariant":
+      case "byChoice":
       case "lookup":
         return [
           ...Object.entries(v.values).flatMap(([k, x]) =>
@@ -599,6 +605,13 @@ function duotoneRuns(v, path) {
     }
   return [[v, path]];
 }
+
+/**
+ * What an option is written as: itself, or each entry of a byChoice, which is resolved before anything is drawn, so a
+ * constant in it is checked as one written in its place
+ */
+const writtenIn = (x) =>
+  isByChoice(x) ? tableEntries(x).flatMap(writtenIn) : [x];
 
 function checkChoice(kind, k, x, path) {
   const choices = CHOICES[`${kind}.${k}`];
@@ -611,6 +624,13 @@ function checkChoice(kind, k, x, path) {
         );
     return;
   }
+  if (isByChoice(x)) {
+    // false and null, which turn an option off, are left to the drawing, as in a lookup
+    for (const w of writtenIn(x))
+      if (w !== false && w !== null) checkChoice(kind, k, w, path);
+    return;
+  }
+  x = britishValue(kind, k, x);
   if (choices && !isObject(x) && !choices.includes(x))
     fail(
       `${path}.${k}`,
@@ -713,14 +733,14 @@ function checkName(v, path, what, kind) {
     bad: (x) =>
       fail(
         path,
-        `${what} must be a ${kind}'s name, or a value whose names are written in the look (lookup, byVariant, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
+        `${what} must be a ${kind}'s name, or a value whose names are written in the look (lookup, byVariant, byChoice, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
       ),
   });
 }
 
 /**
  * what a pattern's region holds: a pattern node, a layout node (`inPattern`, so text, anchors, content and 'auto' parts
- * are refused), or a lookup or byVariant standing for one, whose entries and `otherwise` are either
+ * are refused), or a table standing for one, whose entries and `otherwise` are either
  */
 function checkRegionChild(node, path) {
   if (isTable(node)) {
@@ -947,7 +967,7 @@ function fittedCutout(node, path) {
   if (lacks) fail(...lacks);
 }
 
-/** a layout node in a child's place, or a lookup or byVariant standing for one, whose entries and `otherwise` are layout nodes */
+/** a layout node in a child's place, or a table standing for one, whose entries and `otherwise` are layout nodes */
 function checkChild(node, path, inPattern) {
   if (!isTable(node)) return checkLayout(node, path, inPattern);
   path = nodePath(node, path);
@@ -1151,7 +1171,12 @@ export function checkLayout(node, path, inPattern = false) {
         fail(`${path}.optional`, "must be true or false");
     } else if (node.type === "cutout" && k === "shape" && isValue(x))
       checkName(x, `${path}.shape`, "cutout's shape", "shape");
-    else if (k === "corner" && isObject(x) && typeof x.type === "string")
+    else if (k === "corner" && isByChoice(x)) {
+      checkValue(x, `${path}.corner`);
+      for (const w of writtenIn(x))
+        if (isObject(w) && typeof w.type === "string")
+          checkPattern(w, `${path}.corner`);
+    } else if (k === "corner" && isObject(x) && typeof x.type === "string")
       checkPattern(x, `${path}.corner`);
     else if (node.type === "cutout" && k === "duotone") {
       checkValue(x, `${path}.duotone`);
@@ -1180,8 +1205,12 @@ export function checkLayout(node, path, inPattern = false) {
       }
     } else if (node.type === "text" && k !== "opacity") {
       checkValue(x, `${path}.${k}`);
-      const problem = isValue(x) ? null : textOptionProblem(k, x);
-      if (problem) fail(`${path}.${k}`, problem);
+      for (const w of writtenIn(x)) {
+        const problem = isValue(w)
+          ? null
+          : textOptionProblem(k, britishValue("text", k, w));
+        if (problem) fail(`${path}.${k}`, problem);
+      }
     } else checkOption(node.type, k, x, path);
   }
   if (node.type === "cutout" && node.size === "auto") fittedCutout(node, path);
@@ -1251,8 +1280,8 @@ export function namesIn(
 ) {
   if (!isObject(node)) return out;
   path = nodePath(node, path);
-  // a lookup standing for a layout node: the names of each of its entries and its otherwise
-  if (isLookup(node)) {
+  // a table standing for a layout node: the names of each of its entries and its otherwise
+  if (isTable(node)) {
     for (const [k, e] of Object.entries(
       isObject(node.values) ? node.values : {},
     ))
@@ -1286,11 +1315,11 @@ export function namesIn(
     out.grids.push([node, `${path}.grid`]);
   if (node.type === "text" && node.font !== undefined)
     for (const f of leaves(node.font)) out.fonts.push([f, `${path}.font`]);
-  if (node.type === "border" && node.corner !== undefined) {
-    if (isObject(node.corner)) namesIn(node.corner, `${path}.corner`, out);
-    else if (node.corner !== "pattern")
-      out.colours.push([node.corner, `${path}.corner`]);
-  }
+  if (node.type === "border" && node.corner !== undefined)
+    for (const corner of writtenIn(node.corner))
+      if (isObject(corner)) namesIn(corner, `${path}.corner`, out);
+      else if (corner !== "pattern")
+        out.colours.push([corner, `${path}.corner`]);
   for (const k of ["child", "else"])
     if (isObject(node[k])) namesIn(node[k], `${path}.${k}`, out);
   if (Array.isArray(node.children))
@@ -1362,7 +1391,7 @@ function countProblem(v, path, have) {
     return null;
   }
   if (!isValue(v)) return null;
-  if (v.value === "lookup") {
+  if (isTable(v)) {
     for (const [k, x] of Object.entries(isObject(v.values) ? v.values : {})) {
       const p = countProblem(x, entryPath(path, k), have);
       if (p) return p;
@@ -1411,13 +1440,13 @@ export function counterProblem(roots, library) {
     return null;
   };
   // a pattern node drawn where the counters `have` are provided; `place` is the ref that draws it, if any. A region's child
-  // may be a layout node, which sees the counters, or a lookup standing for either
+  // may be a layout node, which sees the counters, or a table standing for either
   function pattern(node, path, have, place) {
     if (!isObject(node)) return null;
     if (Object.hasOwn(LAYOUT_OPTIONS, node.type))
       return layout(node, path, have, place);
     path = nodePath(node, path);
-    if (isLookup(node)) {
+    if (isTable(node)) {
       for (const [k, e] of Object.entries(
         isObject(node.values) ? node.values : {},
       )) {
@@ -1477,7 +1506,7 @@ export function counterProblem(roots, library) {
   function layout(node, path, have = [], place = null) {
     if (!isObject(node)) return null;
     path = nodePath(node, path);
-    if (isLookup(node)) {
+    if (isTable(node)) {
       for (const [k, e] of Object.entries(node.values || {})) {
         const q = layout(e, entryPath(path, k), have, place);
         if (q) return q;
@@ -1499,7 +1528,10 @@ export function counterProblem(roots, library) {
         if (q) return q;
       }
     }
-    if (isObject(node.corner) && typeof node.corner.type === "string") {
+    if (
+      isByChoice(node.corner) ||
+      (isObject(node.corner) && typeof node.corner.type === "string")
+    ) {
       const q = pattern(node.corner, `${path}.corner`, [], null);
       if (q) return q;
     }

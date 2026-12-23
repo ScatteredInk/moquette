@@ -71,17 +71,18 @@ Composing spreads choices across the series: patterns, window shapes and layout 
 - has a base that is also one of its accents;
 - has a contrast that is its base or one of its accents;
 - has no `patterns` object, or a pattern that `look.slots` doesn't allow for its slot;
-- has `windows` or `layouts` that isn't an object;
+- has `windows`, `layouts` or `choices` that isn't an object;
+- holds a value that one of the look's [named choices](/guide/choices) doesn't have;
 - has a seed that isn't a whole number, or has both `seed` and `variant`;
 - has a `variant` that is a string: an item names its variant, not its design.
 
 In a look with [variants](/guide/variants#the-item-s-variant), `gen.check(design, { variant })` checks a design against one of them.
 
-A design without `base`, and any design in a look without a palette, holds only layout choices: `check` checks its `windows`, `layouts` and `seed`, and reads no other field.
+A design without `base`, and any design in a look without a palette, holds only layout choices: `check` checks its `windows`, `layouts`, `seed` and `choices`, and reads no other field.
 
-A choice nothing uses is ignored: a pattern for a slot items' designs don't choose, and an alternative for a layout the look doesn't have or that has no alternatives. A design that names a pattern for a slot no layout fills still fits after that pattern is removed from the look or given `choice: false`. `refit` leaves such an entry on a design it keeps.
+A choice nothing uses is ignored: a pattern for a slot items' designs don't choose, an alternative for a layout the look doesn't have or that has no alternatives, and a value for a named choice the look doesn't have or no layout reaches. A design that names a pattern for a slot no layout fills still fits after that pattern is removed from the look or given `choice: false`. `refit` leaves such an entry on a design it keeps.
 
-A design may lack a pattern slot or window slot the generator has; `draw` fills it from the design's seed. `compose`, `draw`, `options`, `choose` and `refit` check designs with `check` and add no rules of their own. `gen.vocabulary` lists the names a generator accepts.
+A design may lack a pattern slot or window slot the generator has; `draw` fills it from the design's seed. A named choice it lacks is drawn as the choice's first value. `compose`, `draw`, `options`, `choose` and `refit` check designs with `check` and add no rules of their own. `gen.vocabulary` lists the names a generator accepts.
 
 ## Palette and colour slots
 
@@ -151,7 +152,7 @@ A design is JSON-serialisable. Drawing it again with the same generator, layout,
 
 ### A design without `base`
 
-A design without `base` holds only layout choices: `windows`, `layouts` and `seed`, for example `{ "seed": 986781, "layouts": { "sleeve": "right" } }`. A look without a palette composes such designs. In a look with a palette, its item is a draft with those choices kept:
+A design without `base` holds only layout choices: `windows`, `layouts`, `seed` and `choices`, for example `{ "seed": 986781, "layouts": { "sleeve": "right" } }`. A look without a palette composes such designs. In a look with a palette, its item is a draft with those choices kept:
 
 | call | with a design without `base` |
 |---|---|

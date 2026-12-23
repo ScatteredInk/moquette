@@ -18,6 +18,8 @@
  *   if a variant has a setting a variant can't hold, or the look it makes is refused for any of these reasons, naming the
  *   variant; if a byVariant names a variant the look doesn't have, or lacks an entry for one; if a fixed
  *   design in a look with variants names none it has;
+ *   if a choice in `choices` has no values, one twice, or one that isn't a name; if a byChoice names a choice the look
+ *   doesn't have or a value the choice doesn't, or lacks an entry for one;
  *   if options has a key createGenerator doesn't have
  */
 export function createGenerator(look: import("./types.js").GeneratorConfig, opts?: import("./types.js").CreateGeneratorOptions): import("./types.js").Generator;

@@ -37,6 +37,7 @@ const GUIDE = {
   fixed: ["Fixed designs", "../guide/layouts.html#fixed-designs"],
   variants: ["Variants", "../guide/variants.html"],
   defaultVariant: ["Variants", "../guide/variants.html#the-item-s-variant"],
+  choices: ["Named choices", "../guide/choices.html"],
   moquette: ["The look's version", "../guide/designs.html#the-look-s-version"],
   colourSlots: ["Colour slots", "../guide/colour.html#colour-slots"],
   builtShapes: ["Built shapes", "shapes.html#built-shapes"],
@@ -110,6 +111,7 @@ const GUIDE = {
     "Drawing by variant",
     "../guide/variants.html#drawing-by-variant",
   ],
+  byChoice: ["Drawing by choice", "../guide/choices.html#drawing-by-choice"],
   shapes: ["Shape library", "shapes.html"],
   parametric: ["Parametric shapes", "shapes.html#parametric-shapes"],
   builtInPatterns: ["Pattern library", "patterns.html"],
@@ -215,7 +217,7 @@ export function written(x) {
 const NAMED = {
   ColourSlot: "colour slot",
   Point: "point `[x, y]`",
-  RegionChild: "pattern node, layout node, lookup or byVariant",
+  RegionChild: "pattern node, layout node, lookup, byVariant or byChoice",
   LayoutNode: "layout node",
   PatternNode: "pattern node",
   ValueNode: "value node",
@@ -276,9 +278,9 @@ export function readable(node) {
   if (KEYWORDS[node.kind]) return KEYWORDS[node.kind];
   if (ts.isLiteralTypeNode(node)) return `\`${node.getText()}\``;
   if (ts.isUnionTypeNode(node)) {
-    // a child's place: a layout node, or a lookup or byVariant standing for one
+    // a child's place: a layout node, or a table standing for one
     if (node.getText().replace(/\s+/g, "") === "LayoutNode|ValueNode")
-      return "layout node, lookup or byVariant";
+      return "layout node, lookup, byVariant or byChoice";
     const parts = node.types.map(readable);
     return parts.some((p) => p.includes(" or ")) ? code() : or(parts);
   }

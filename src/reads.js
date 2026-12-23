@@ -5,7 +5,15 @@
 // `otherwise`. A lookup's entry is chosen from params alone: when the params are known, only the chosen entry is read.
 // When the images given are known, a cutout whose image covers its child reads nothing of the child.
 
-import { isValue, isLookup, lookupEntry, resolve } from "./values.js";
+import {
+  isValue,
+  isLookup,
+  isByChoice,
+  isTable,
+  lookupEntry,
+  resolve,
+  tableEntries,
+} from "./values.js";
 import { own } from "./util.js";
 import { isLayoutNode, refNames } from "./patterns.js";
 import { DEFAULTS } from "./defaults.js";
@@ -24,12 +32,13 @@ const constant = (v) =>
  * an empty record of reads: kind → field → { required, otherwise: [the `otherwise` of each read that has one] }; a param
  * also has `values` (the keys of the lookups reading it, null when none does), `open` (a read that isn't a lookup without
  * `otherwise`), `noDefault` (a lookup with `otherwise` reads it) and `unmatched` ({ value } of a reached lookup without
- * `otherwise` that no key matches)
+ * `otherwise` that no key matches). And `choices`, the named choices the byChoices reached read, which aren't the item's
  */
 export const newReads = () => ({
   text: new Map(),
   content: new Map(),
   params: new Map(),
+  choices: new Set(),
 });
 const record = (reads, kind, field) =>
   reads[kind].get(field) ||
@@ -58,12 +67,13 @@ const addKeys = (r, keys) => {
 const PER_CELL = ["cycle", "pick", "range", "chance", "step", "shared"];
 // values drawn at random
 const RANDOM = ["pick", "range", "chance"];
-/** whether a value holds a value drawn at random */
+/** whether a value holds a value drawn at random, or a byChoice a draft's design is still to choose */
 const random = (v) =>
   Array.isArray(v)
     ? v.some(random)
     : isObject(v) &&
       ((isValue(v) && RANDOM.includes(v.value)) ||
+        isByChoice(v) ||
         Object.values(v).some(random));
 
 /**
@@ -80,16 +90,23 @@ function lookupReads(v, reads, params, cell) {
     r.open = true;
     r.noDefault = true;
   }
-  const all = [
-    ...Object.values(table),
-    ...(v.otherwise === undefined ? [] : [v.otherwise]),
-  ];
+  const all = tableEntries(v);
   if (params === null) return all;
   const e = lookupEntry(v, params);
   if (e.found === "unmatched" && r.unmatched === undefined)
     r.unmatched = { value: e.given };
   if (cell) return all;
   return e.node === undefined ? [] : [e.node];
+}
+
+/**
+ * What a table reads and the entries it reaches: a lookup's (lookupReads); or, for a byChoice, every entry, and the choice. A
+ * design's are resolved before it is read, so one is met only in a look as a whole or for a draft
+ */
+function tableReads(v, reads, params, cell) {
+  if (isLookup(v)) return lookupReads(v, reads, params, cell);
+  if (isByChoice(v)) reads.choices.add(v.name);
+  return tableEntries(v);
 }
 
 /**
@@ -107,8 +124,8 @@ function valueReads(v, reads, params = null, cell = false) {
     if (v.otherwise !== undefined) valueReads(v.otherwise, reads, params, cell);
     return;
   }
-  if (isLookup(v)) {
-    for (const e of lookupReads(v, reads, params, cell))
+  if (isTable(v)) {
+    for (const e of tableReads(v, reads, params, cell))
       valueReads(e, reads, params, cell);
     return;
   }
@@ -138,20 +155,20 @@ function shapeNames(v, params, cell, shapes) {
       ? []
       : shapeNames(v.otherwise, params, cell, shapes);
   }
-  if (isLookup(v)) {
-    const table = isObject(v.values) ? v.values : {};
-    const all = [
-      ...Object.values(table),
-      ...(v.otherwise === undefined ? [] : [v.otherwise]),
-    ];
-    if (params === null || cell)
-      return all.flatMap((x) => shapeNames(x, params, cell, shapes));
+  if (isTable(v)) {
+    if (params === null || cell || !isLookup(v))
+      return tableEntries(v).flatMap((x) =>
+        shapeNames(x, params, cell, shapes),
+      );
     const e = lookupEntry(v, params);
     return e.node === undefined ? [] : shapeNames(e.node, params, cell, shapes);
   }
   const inner = cell || PER_CELL.includes(v.value);
+  // a key or a counter is a name of its own, not a shape's
   return Object.entries(v).flatMap(([k, x]) =>
-    k === "value" ? [] : shapeNames(x, params, inner, shapes),
+    ["value", "key", "by"].includes(k)
+      ? []
+      : shapeNames(x, params, inner, shapes),
   );
 }
 
@@ -188,16 +205,16 @@ function shapeReads(name, reads, params, shapes, seen = new Set()) {
 }
 
 /**
- * the reads of what a pattern's region holds: a pattern node, a layout node, or a lookup standing for one, which reads its
- * param and, with params known, only the entry it chooses
+ * the reads of what a pattern's region holds: a pattern node, a layout node, or a table standing for one, which reads its
+ * param or choice; with params known, a lookup reads only the entry it chooses
  */
 function regionReads(node, reads, env, seen) {
   if (Array.isArray(node)) {
     for (const x of node) regionReads(x, reads, env, seen);
     return;
   }
-  if (isLookup(node)) {
-    for (const e of lookupReads(node, reads, env.params ?? null, false))
+  if (isTable(node)) {
+    for (const e of tableReads(node, reads, env.params ?? null, false))
       regionReads(e, reads, env, seen);
     return;
   }
@@ -247,10 +264,10 @@ function patternReads(node, reads, env, seen) {
     else patternReads(x, reads, env, seen);
 }
 
-/** what a layout node in a child's place reads: a lookup standing for one reads its param and the entries it reaches */
+/** what a layout node in a child's place reads: a table standing for one reads its param or choice and the entries it reaches */
 function childReads(node, reads, env, path) {
-  if (!isLookup(node)) return layoutReads(node, reads, env, path);
-  for (const e of lookupReads(node, reads, env.params ?? null, false))
+  if (!isTable(node)) return layoutReads(node, reads, env, path);
+  for (const e of tableReads(node, reads, env.params ?? null, false))
     childReads(e, reads, env, path);
   return reads;
 }
@@ -268,10 +285,10 @@ const fillings = (node, params) =>
         : refNames(x.pattern, { params }).map((pattern) => ({ pattern })),
   );
 
-/** what a cutout's child reads: a fill's options and pattern, any other node as a child, or a lookup choosing either */
+/** what a cutout's child reads: a fill's options and pattern, any other node as a child, or a table choosing either */
 function cutoutChildReads(x, reads, env, path, filled) {
-  if (isLookup(x)) {
-    for (const e of lookupReads(x, reads, env.params ?? null, false))
+  if (isTable(x)) {
+    for (const e of tableReads(x, reads, env.params ?? null, false))
       cutoutChildReads(e, reads, env, path, filled);
     return;
   }
@@ -363,7 +380,7 @@ export function layoutReads(node, reads, env, path = "L") {
       });
     else if (k === "corner" && isObject(x))
       // a corner inside a pattern shares its refs, so a ref back to that pattern is read once
-      patternReads(x, reads, env, env.refsSeen ?? new Set());
+      regionReads(x, reads, env, env.refsSeen ?? new Set());
     else valueReads(x, reads, params);
   }
   if (["fill", "border", "panels"].includes(node.type)) filled(node);
@@ -491,7 +508,8 @@ export function readsData(reads) {
 /** reads of several alternatives as one: every field any of them reads, required if any requires it */
 export function unionReads(list) {
   const out = newReads();
-  for (const reads of list)
+  for (const reads of list) {
+    for (const name of reads.choices) out.choices.add(name);
     for (const kind of KINDS)
       for (const [field, r] of reads[kind]) {
         const o = record(out, kind, field);
@@ -502,6 +520,7 @@ export function unionReads(list) {
         if (r.noDefault) o.noDefault = true;
         if (o.unmatched === undefined) o.unmatched = r.unmatched;
       }
+  }
   return out;
 }
 
