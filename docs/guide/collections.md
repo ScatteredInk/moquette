@@ -76,7 +76,7 @@ To change an item's design, or to pick one for a new item, ask `options` for som
 |---|---|---|
 | `count` | whole number from 1 | default 6. The most designs to return; fewer are returned when no more distinct ones are found |
 | `roll` | whole number | default 0. The same collection, id, `keep` and `current` give the same designs; another `roll` gives others |
-| `keep` | list of `colours`, `patterns`, `windows`, `layouts`, `seed` | parts that are the same in every design. `colours` is the base, accents and contrast. They are taken from `current` if it is given, else from the item's stored design; with neither, `options` throws, naming the item |
+| `keep` | list of `colours`, `patterns`, `windows`, `layouts`, `seed`, `choices`, `choices.<name>` | parts that are the same in every design. `colours` is the base, accents and contrast; `choices` is every [named choice](/guide/choices#keeping-a-choice), and `choices.treatment` one. They are taken from `current` if it is given, else from the item's stored design; with neither, `options` throws, naming the item |
 | `current` | design | a design not stored yet to keep parts from, in place of the item's stored design; it must pass `check` |
 | `at` | place from 0 | for an id not in the collection, a new item: its place, before the item now there (default: the end); its designs are composed after the items before that place. Refused for an item in the collection |
 | `variant` | string | for a new item in a look with [variants](/guide/variants#composing), its variant (default: the look's `defaultVariant`). Refused for an item in the collection |

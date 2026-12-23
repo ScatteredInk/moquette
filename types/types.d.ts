@@ -1374,9 +1374,10 @@ export type ComposeResult = {
 };
 /**
  * A part of a design that a generator's options can keep: `colours` (base, accents and contrast), `patterns`, `windows`,
- * `layouts` or `seed`. `colors` is accepted for `colours`.
+ * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. `colors` is accepted
+ * for `colours`.
  */
-export type DesignPart = "colours" | "colors" | "patterns" | "windows" | "layouts" | "seed";
+export type DesignPart = "colours" | "colors" | "patterns" | "windows" | "layouts" | "seed" | "choices" | `choices.${string}`;
 /**
  * Options of a generator's options.
  */
@@ -1390,7 +1391,7 @@ export type OptionsOptions = {
      */
     roll?: number | undefined;
     /**
-     * parts that are the same in every design, taken from `current`, else from the item's stored design
+     * parts that are the same in every design, taken from `current`, else from the item's stored design; a named choice the look doesn't have is refused, and one the item's variant doesn't reach keeps nothing
      */
     keep?: DesignPart[] | undefined;
     /**
@@ -1949,8 +1950,7 @@ export type Vocabulary = {
     variants: string[];
 };
 /**
- * What createGenerator returns. In a look with `choices`, compose, options, choose, changes, changesSince and refit
- * throw.
+ * What createGenerator returns. In a look with `choices`, changes, changesSince and refit throw.
  */
 export type Generator = {
     /**

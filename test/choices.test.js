@@ -1121,18 +1121,11 @@ test("what doesn't take a look with choices yet refuses it", () => {
     before = createGenerator(look({ choices: undefined }));
   const series = [item()];
   for (const [call, run] of Object.entries({
-    compose: () => gen.compose(series),
-    options: () => gen.options(series, "x"),
-    choose: () => gen.choose(series, "x", design),
     refit: () => gen.refit(series),
     changes: () => gen.changes(series, gen),
     changesSince: () => gen.changesSince(series, gen),
   }))
     assert.throws(run, new RegExp(`${call} doesn't take a look with choices`));
-  assert.throws(
-    () => composeSeeds(gen, ["a"]),
-    /doesn't take a look with choices/,
-  );
   assert.throws(() => before.changes(series, gen), /changes doesn't take/);
   assert.throws(
     () => before.changesSince(series, gen),
@@ -1144,9 +1137,6 @@ test("what doesn't take a look with choices yet refuses it", () => {
     kinds = createGenerator(look({ choices: undefined, variants })),
     kept = series.map((x) => ({ ...x, variant: "v" }));
   for (const run of [
-    () => both.compose(kept),
-    () => both.options(kept, "x"),
-    () => both.choose(kept, "x", design),
     () => both.refit(kept),
     () => both.changes(kept, kinds),
     () => both.changesSince(kept, kinds),
@@ -1249,24 +1239,28 @@ test("a fixed design needs no choice or slot that only an entry it doesn't choos
     /fixed\.back\.patterns\.extra is missing/,
   );
   made(back, { mode: "two" }, { design: { patterns: { extra: "spots" } } });
-  // with neither given, the outer one is the one missing
+  // with neither given, the one that decides whether the other is read is the one missing
   for (const names of [
     ["mode", "form"],
     ["form", "mode"],
   ])
-    assert.throws(
-      () =>
-        made(
-          over(byChoice("mode", { one: solid("a"), two: solid(form) })),
-          {},
-          {
-            look: {
-              choices: Object.fromEntries(names.map((n) => [n, choices[n]])),
+    for (const entries of [
+      { one: solid("a"), two: solid(form) },
+      { one: solid(form), two: solid("a") },
+    ])
+      assert.throws(
+        () =>
+          made(
+            over(byChoice("mode", entries)),
+            {},
+            {
+              look: {
+                choices: Object.fromEntries(names.map((n) => [n, choices[n]])),
+              },
             },
-          },
-        ),
-      missing("mode"),
-    );
+          ),
+        missing("mode"),
+      );
   // a value it gives and doesn't read is checked
   assert.throws(
     () =>
@@ -1385,6 +1379,417 @@ test("a choice given as null, or as anything but text, is named so", () => {
       () => without.check({ ...design, choices }),
       /a design's choices must be an object/,
     );
+});
+
+// composing: a look whose colony reads a treatment and a geometry
+const inks = {
+  treatment: ["mono", "duo", "paper", "pop"],
+  geometry: ["now", "apart", "overlap"],
+};
+const colony = layers(
+  ground("base"),
+  shape("circle", {
+    colour: byChoice("treatment", { mono: "a", duo: "b" }, "paper"),
+    size: byChoice(
+      "geometry",
+      { now: range(0.3, 0.5), apart: range(0.1, 0.3) },
+      range(0.6, 0.9),
+    ),
+  }),
+);
+const shelf = (more = {}) =>
+  look({
+    choices: inks,
+    patterns: { colony, bars: patterns.bars },
+    ...more,
+  });
+const ids = (n, prefix = "i") =>
+  Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}` }));
+const composed = (gen, items) => gen.compose(items).collection;
+const without = ({ choices: _, ...rest }) => rest;
+
+test("compose records a value of every choice, read by the design's pattern or not", () => {
+  const gen = createGenerator(shelf());
+  const series = composed(gen, ids(24));
+  assert.ok(series.some((x) => x.design.patterns.field === "bars"));
+  for (const { design } of series) {
+    assert.deepEqual(Object.keys(design.choices), ["treatment", "geometry"]);
+    gen.check(design);
+  }
+  for (const [name, values] of Object.entries(inks)) {
+    // neighbours differ, and every value is used before one is used again
+    series.forEach((x, i) => {
+      if (i)
+        assert.notEqual(
+          x.design.choices[name],
+          series[i - 1].design.choices[name],
+        );
+    });
+    for (const value of values)
+      assert.equal(
+        series.filter((x) => x.design.choices[name] === value).length,
+        24 / values.length,
+      );
+  }
+  // composing after stored designs gives what composing all at once does
+  assert.deepEqual(
+    composed(gen, [...series.slice(0, 9), ...ids(24).slice(9)]),
+    series,
+  );
+});
+
+test("with spread: false a choice only differs from the one before it", () => {
+  const series = composed(
+    createGenerator(shelf({ spread: false })),
+    ids(40),
+  ).map((x) => x.design.choices.treatment);
+  for (const [i, value] of series.entries())
+    if (i) assert.notEqual(value, series[i - 1]);
+  const first = series.slice(0, inks.treatment.length * 3),
+    counts = inks.treatment.map((v) => first.filter((x) => x === v).length);
+  assert.ok(new Set(counts).size > 1, "not spread evenly");
+});
+
+test("a choice of one value, and a look none of whose designs reads a choice", () => {
+  const one = createGenerator(
+    look({
+      choices: { mode: ["only"] },
+      layouts: { cover: solid(byChoice("mode", { only: "a" })) },
+    }),
+  );
+  for (const x of composed(one, ids(3)))
+    assert.deepEqual(x.design.choices, { mode: "only" });
+  // declared and not read: designs are as in the look without it
+  const unread = createGenerator(look()),
+    plain = createGenerator(look({ choices: undefined }));
+  assert.deepEqual(composed(unread, ids(6)), composed(plain, ids(6)));
+  assert.equal("choices" in composed(unread, ids(1))[0].design, false);
+});
+
+test("choices change no other part of a composed design, nor each other", () => {
+  const plain = composed(
+    createGenerator(
+      shelf({
+        choices: undefined,
+        patterns: { colony: patterns.spots, bars: patterns.bars },
+      }),
+    ),
+    ids(12),
+  );
+  const series = composed(createGenerator(shelf()), ids(12));
+  assert.deepEqual(
+    series.map((x) => without(x.design)),
+    plain.map((x) => x.design),
+  );
+  // an unrelated choice, declared first
+  const more = shelf({
+    choices: { strip: ["none", "side"], ...inks },
+    layouts: {
+      cover: over(
+        fill("field"),
+        edge({
+          side: "left",
+          colour: "a",
+          when: byChoice("strip", { side: true }, false),
+        }),
+      ),
+    },
+  });
+  const gained = composed(createGenerator(more), ids(12));
+  assert.deepEqual(
+    gained.map(({ design: { choices } }) => {
+      const { strip, ...others } = choices;
+      assert.ok(["none", "side"].includes(strip));
+      return others;
+    }),
+    series.map((x) => x.design.choices),
+  );
+  assert.deepEqual(
+    gained.map((x) => without(x.design)),
+    plain.map((x) => x.design),
+  );
+  // stored designs draw as they did, and composing leaves them
+  const next = createGenerator(more),
+    now = createGenerator(
+      shelf({
+        layouts: {
+          cover: over(
+            fill("field"),
+            edge({ side: "left", colour: "a", when: false }),
+          ),
+        },
+      }),
+    );
+  for (const x of series) assert.equal(drawn(next, x), drawn(now, x));
+  assert.deepEqual(next.compose(series), { collection: series, added: [] });
+});
+
+test("a choice only layouts with a fixed design read isn't given to designs", () => {
+  const gen = createGenerator(
+    shelf({
+      choices: { ...inks, back: ["plain", "dark"] },
+      layouts: {
+        cover: fill("field"),
+        back: solid(byChoice("back", { plain: "paper", dark: "ink" })),
+      },
+      fixed: {
+        back: {
+          base: "natural",
+          accents: ["red", "navy"],
+          contrast: "green",
+          patterns: {},
+          seed: 1,
+          choices: { back: "dark" },
+        },
+      },
+    }),
+  );
+  const [{ design }] = composed(gen, ids(1));
+  assert.deepEqual(Object.keys(design.choices), ["treatment", "geometry"]);
+  assert.throws(
+    () =>
+      composeSeeds(gen, [{ seed: "a", pinned: { choices: { back: "dark" } } }]),
+    /item 1: "back" is not one of the choices this generator's designs hold: treatment, geometry/,
+  );
+});
+
+test("a stored design that lacks a choice counts as its first value; an unread entry doesn't count", () => {
+  const gen = createGenerator(
+    shelf({ choices: { ...inks, treatment: ["mono", "duo"] } }),
+  );
+  const [a] = composed(gen, ids(1));
+  const lacking = { ...a, design: without(a.design) },
+    first = {
+      ...a,
+      design: { ...a.design, choices: { treatment: "mono", geometry: "now" } },
+    },
+    stray = {
+      ...first,
+      design: {
+        ...first.design,
+        choices: { ...first.design.choices, gone: "x" },
+      },
+    },
+    absent = { ...a, design: { ...a.design, choices: null } };
+  const rest = ids(9).slice(1);
+  const after = (item) => composed(gen, [item, ...rest]).slice(1);
+  assert.notEqual(after(first)[0].design.choices.treatment, "mono");
+  for (const item of [lacking, stray, absent]) {
+    assert.deepEqual(after(item), after(first));
+    // the stored design itself is left as it is
+    assert.deepEqual(composed(gen, [item, ...rest])[0], item);
+  }
+  for (const x of after(stray)) assert.equal("gone" in x.design.choices, false);
+  assert.throws(
+    () =>
+      gen.compose([
+        { ...a, design: { ...a.design, choices: { treatment: "pop" } } },
+      ]),
+    /item "i0": its design doesn't fit this generator: "pop" is not a value of the choice "treatment"/,
+  );
+});
+
+test("in variants, a choice differs from both neighbours and is counted within the variant", () => {
+  const gen = createGenerator(
+    shelf({
+      choices: { ...inks, form: ["square", "circle"] },
+      patterns: {
+        colony,
+        bars: patterns.bars,
+        cut: layers(
+          ground(byChoice("treatment", { mono: "a", duo: "b" }, "base")),
+          shape(byChoice("form"), { colour: "ink" }),
+        ),
+      },
+      variants: {
+        research: { slots: { field: ["colony"] } },
+        art: { slots: { field: ["cut"] } },
+        plain: { slots: { field: ["bars"] } },
+      },
+    }),
+  );
+  const cycle = ["research", "art", "research", "research", "plain", "art"];
+  const series = composed(
+    gen,
+    ids(48).map((x, i) => ({ ...x, variant: cycle[i % 6] })),
+  );
+  const reads = {
+    research: ["treatment", "geometry"],
+    art: ["treatment", "form"],
+  };
+  const last = {};
+  series.forEach(({ variant, design }, i) => {
+    if (variant === "plain") {
+      assert.equal("choices" in design, false);
+      return;
+    }
+    assert.deepEqual(Object.keys(design.choices), reads[variant]);
+    const { treatment } = design.choices;
+    assert.notEqual(treatment, series[i - 1]?.design.choices?.treatment);
+    assert.notEqual(treatment, last[variant]);
+    last[variant] = treatment;
+  });
+  const used = series
+    .filter((x) => x.variant === "research")
+    .map((x) => x.design.choices.geometry);
+  for (const value of inks.geometry)
+    assert.equal(used.filter((x) => x === value).length, 8);
+  // two values and three neighbours: the item before in the series is the one avoided
+  const two = createGenerator(
+    look({
+      choices: { mode: choices.mode },
+      layouts: { cover: solid(byChoice("mode", { one: "a", two: "b" })) },
+      variants: { x: {}, y: {} },
+    }),
+  );
+  const pairs = composed(
+    two,
+    ids(12).map((x, i) => ({ ...x, variant: i % 3 ? "x" : "y" })),
+  );
+  for (const [i, x] of pairs.entries())
+    if (i)
+      assert.notEqual(x.design.choices.mode, pairs[i - 1].design.choices.mode);
+  // a choice the variant doesn't reach keeps nothing
+  const art = series.find((x) => x.variant === "art");
+  assert.deepEqual(
+    gen.options(series, art.id, { keep: ["choices.geometry"] }),
+    gen.options(series, art.id),
+  );
+  // an entry it doesn't reach isn't a neighbour's choice
+  const at = series.indexOf(art);
+  const withGeometry = series.slice(0, at + 2).map((x, i) => ({
+    ...x,
+    design: i > at ? null : x.design,
+  }));
+  const edited = withGeometry.map((x) =>
+    x === withGeometry[at]
+      ? {
+          ...x,
+          design: {
+            ...x.design,
+            choices: {
+              ...x.design.choices,
+              geometry: series[at + 1].design.choices.geometry,
+            },
+          },
+        }
+      : x,
+  );
+  assert.deepEqual(composed(gen, edited)[at + 1], series[at + 1]);
+});
+
+test("options keeps every choice, or one", () => {
+  const gen = createGenerator(shelf({ slots: { field: ["colony"] } }));
+  const series = composed(gen, ids(8));
+  const { design } = series[3];
+  // with everything else kept, only the geometry differs, and the drawing is that of the design with it edited
+  const got = gen.options(series, "i3", {
+    count: 3,
+    keep: ["colours", "patterns", "windows", "seed", "choices.treatment"],
+  });
+  assert.ok(got.length);
+  assert.ok(got.some((d) => d.choices.geometry !== design.choices.geometry));
+  for (const d of got) {
+    const { geometry } = d.choices;
+    const edited = { ...design, choices: { ...design.choices, geometry } };
+    assert.deepEqual(d, edited);
+    assert.equal(
+      drawn(gen, { ...series[3], design: d }),
+      drawn(gen, { ...series[3], design: edited }),
+    );
+  }
+  const all = gen.options(series, "i3", { count: 4, keep: ["choices"] });
+  assert.equal(all.length, 4);
+  for (const d of all) assert.deepEqual(d.choices, design.choices);
+  assert.deepEqual(
+    gen.options(series, "i3", {
+      count: 4,
+      keep: ["choices.treatment", "choices.geometry"],
+    }),
+    all,
+  );
+  // from current, and of a design that lacks it, the first value
+  for (const [current, treatment] of [
+    [{ ...design, choices: { treatment: "pop" } }, "pop"],
+    [without(design), "mono"],
+  ])
+    for (const d of gen.options(series, "i3", {
+      current,
+      keep: ["choices.treatment"],
+    }))
+      assert.equal(d.choices.treatment, treatment);
+  assert.throws(
+    () => gen.options(series, "i3", { keep: ["choices.form"] }),
+    /options can't keep "choices\.form": the look has no choice "form"; its choices are treatment, geometry/,
+  );
+  const plain = createGenerator(look({ choices: undefined }));
+  const items = composed(plain, ids(2));
+  assert.deepEqual(
+    plain.options(items, "i1", { keep: ["seed", "choices"] }),
+    plain.options(items, "i1", { keep: ["seed"] }),
+  );
+  assert.throws(
+    () => plain.options(items, "i1", { keep: ["choices.form"] }),
+    /the look has no choice "form"$/,
+  );
+  assert.throws(
+    () => gen.options(series, "new", { keep: ["choices.treatment"] }),
+    /no stored design to keep choices\.treatment from/,
+  );
+});
+
+test("choose stores a design with its choices, and refuses a wrong value", () => {
+  const gen = createGenerator(shelf());
+  const series = composed(gen, ids(2));
+  const [next] = gen.options(series, "i1");
+  assert.deepEqual(gen.choose(series, "i1", next)[1].design, next);
+  assert.throws(
+    () => gen.choose(series, "i1", { ...next, choices: { treatment: "x" } }),
+    /the design for item "i1" doesn't fit this generator: "x" is not a value of the choice "treatment"/,
+  );
+});
+
+test("without a palette, designs hold the choices layouts read; with it, the rest are added", () => {
+  const layouts = {
+    cover: over(
+      fill("field"),
+      cutout({ shape: byChoice("form"), size: 0.4, colour: "a" }),
+    ),
+  };
+  const full = shelf({
+    choices: { ...inks, form: ["square", "circle", "triangle"] },
+    layouts,
+  });
+  const sketch = createGenerator({ ...full, palette: undefined }),
+    gen = createGenerator(full);
+  const drafts = composed(sketch, ids(8));
+  for (const { design } of drafts)
+    assert.deepEqual(Object.keys(design), ["seed", "choices"]);
+  assert.deepEqual(Object.keys(drafts[0].design.choices), ["form"]);
+  // stored drafts keep theirs, and the rest are what the items get composed from nothing
+  assert.deepEqual(composed(gen, drafts), composed(gen, ids(8)));
+  const pinned = { seed: 5, choices: { treatment: "pop", form: "triangle" } };
+  const [given] = composed(gen, [{ id: "a", design: pinned }]);
+  assert.equal(given.design.choices.treatment, "pop");
+  assert.equal(given.design.choices.form, "triangle");
+  assert.ok(inks.geometry.includes(given.design.choices.geometry));
+  for (const d of gen.options([{ id: "a", design: pinned }], "a"))
+    assert.equal(d.choices.treatment, "pop");
+});
+
+test("composeSeeds pins choices", () => {
+  const gen = createGenerator(shelf());
+  const [d] = composeSeeds(gen, [
+    { seed: "a", pinned: { choices: { geometry: "apart" } } },
+  ]);
+  const [free] = composeSeeds(gen, ["a"]);
+  assert.equal(d.choices.geometry, "apart");
+  assert.equal(d.choices.treatment, free.choices.treatment);
+  assert.deepEqual(without(d), without(free));
+  assert.throws(
+    () => composeSeeds(gen, [{ seed: "a", pinned: { choices: "x" } }]),
+    /pinned choices must be an object: \{ choice: value \}/,
+  );
 });
 
 test("a cutout sized by its text goes round what a choice gives: its child, shape and turn", () => {

@@ -97,7 +97,7 @@ const { collection } = magazine.compose([
 ]);
 ```
 
-- The [rhythm](/guide/colour#assignment) of loud and quiet bases, the bases already used and the [spread](/guide/designs#spread) of patterns, windows and alternatives are counted within the variant.
+- The [rhythm](/guide/colour#assignment) of loud and quiet bases, the bases already used and the [spread](/guide/designs#spread) of patterns, windows, alternatives and named choices are counted within the variant.
 - A pattern, window or alternative differs from that of the item before it in the series, and from that of the item before it in its variant. When it can't differ from both, it differs from the first.
 - Accents leave out the colours of both, unless the variant's `neighboursShare` is true. When too few colours are left, those of the item before it in its variant are used again first.
 - The base is chosen far from that of the item before it in the series. When that item is of another variant, neither its base nor that of the item before in the variant is used while another is free. A neighbour's base is taken when it is the last one of its kind, loud or quiet, that the variant hasn't used.
