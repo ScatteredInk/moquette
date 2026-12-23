@@ -851,6 +851,7 @@ test("a ref back to a pattern through a border's corner in its region ends at it
     content: {},
     params: {},
     alternatives: {},
+    variants: {},
   });
   // in a layout's own border
   const g = make(

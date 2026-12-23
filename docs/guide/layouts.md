@@ -189,7 +189,7 @@ box({ at: [.03, .03], size: [.12, .08], when: lookup('rank', { joker: false }, t
 - A lookup works wherever a value does: in layouts and patterns, in any option and in `when`.
 - In place of a child, a lookup's entries and `otherwise` are layout nodes, and exactly one is drawn: a `box`'s child, a cutout's child, a `split` part's child or an entry of `over`. In a pattern, a lookup can stand for any child and for an entry of `layers` ([Regions](/guide/patterns#regions)). A layout and an alternative can't be a lookup; a cutout's `shape` is a fixed name, so a lookup chooses between cutouts. A `fill` a lookup chooses for a cutout fills the same box as the cutout's own `fill`. In an `'auto'` split part, each entry and `otherwise` must reach a `text` node, and the part's need is the chosen entry's.
 - A table can't have the key `type` or `value`: `createGenerator` refuses it, naming the key, so a table is never taken for a node.
-- The entry is chosen from params alone. The design records nothing for a lookup: changing a param changes the drawing, never the stored design. Alternatives are still chosen by `compose`.
+- The entry is chosen from params alone. The design records nothing for a lookup: changing a param changes the drawing, never the stored design. Alternatives are still chosen by `compose`. A table read by the item's variant is [`byVariant`](/guide/variants#drawing-by-variant).
 - A value no key of a lookup matches, when the lookup has no `otherwise`, is a problem, `unmatched` ([Missing fields](/guide/drawing#missing-fields)).
 
 ## What a layout reads
@@ -212,7 +212,8 @@ gen.reads.card
 //   text: { title: { required: true }, site: { required: true } },
 //   content: { photo: { required: false } },
 //   params: { photo: { required: false, default: false } },
-//   alternatives: {} }
+//   alternatives: {},
+//   variants: {} }
 ```
 
 - `size` is the look's `sizes[layout]`, or `null`.
@@ -226,6 +227,7 @@ deck.reads.face.params.rank   // { required: true, values: ['1', …, '13', 'jok
 ```
 
 - `alternatives` gives each alternative's `{ text, content, params }`, or `{}` for a layout without alternatives. A field is required at the top level if any alternative requires it.
+- `variants` gives the same for each of the look's [variants](/guide/variants), or `{}` in a look without them.
 
 An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the children of cutouts whose image isn't given, the entries its lookups choose by its params, the patterns it chose for the slots those nodes fill, and the patterns those nodes place directly. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params and images reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved; a lookup standing for a child in a pattern is resolved by the params, like one in a layout. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
 
@@ -295,7 +297,7 @@ slots: { cover: ['dots', 'checker'] },
 - Any place a slot can fill takes one, in a layout and in a [pattern's regions](/guide/patterns#regions). A `fill` or `border` with both `slot` and `pattern`, or with neither, is refused when the generator is made.
 - `pattern` is the name of one of the look's patterns, with `choice: false` or without, or of a built-in pattern. It isn't a pattern written in place: a pattern used once is named in `patterns`. Placing a pattern doesn't take it out of the slots' choices; `choice: false` does.
 - An open pattern is named with its motif, one of the look's `motifs`: `'tiles(triangle)'`.
-- The name can be a value whose results are all written in the look: `lookup`, `cycle`, `cycleBy`, `pick`, `once` or `shared`, but not a `param`. `cycle` and `cycleBy` count as in any setting, so `cycle` works in a pattern's region that counts columns. A pattern picked at random this way isn't recorded in the design or balanced along the series; one that varies along the series belongs in a slot.
+- The name can be a value whose results are all written in the look: `lookup`, [`byVariant`](/guide/variants#drawing-by-variant), `cycle`, `cycleBy`, `pick`, `once` or `shared`, but not a `param`. `cycle` and `cycleBy` count as in any setting, so `cycle` works in a pattern's region that counts columns. A pattern picked at random this way isn't recorded in the design or balanced along the series; one that varies along the series belongs in a slot.
 - The pattern is drawn in the colour slots of the design the layout is drawn with, and the [strip rules](/guide/patterns#strips) and `strip: false` apply. It starts its own counters and `depth`.
 - Its random values come from the design's `seed` and its `key`; without a `key`, from the pattern's name, motif included. A pattern placed twice draws the same twice, in any layout, and two keys give two versions of it. A `border`'s `corner` pattern takes its random values from the same key as the strips. `key` is a plain name, and is refused without `pattern`.
 - An unknown pattern, an open pattern without a motif or with one the look lacks, and a pattern using a colour slot or shape the look lacks are refused when the generator is made, naming the node. Without a palette, the name isn't checked.

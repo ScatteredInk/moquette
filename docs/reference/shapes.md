@@ -81,7 +81,7 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, key }`; any other key i
 
 | option | default | meaning |
 |---|---|---|
-| `shape` | | a shape's name: built-in, parametric, or one of the look's own, including another built shape. A name, `pick` or `lookup`; not `param` |
+| `shape` | | a shape's name: built-in, parametric, or one of the look's own, including another built shape. A name, `pick`, `lookup` or `byVariant`; not `param` |
 | `at` | `[.5, .5]` | the part's centre, as fractions of the box from its top-left corner, as a cutout's `at`. Each number can be a value, or the whole point one value that gives `[x, y]`, such as `pick([.3, .5], [.7, .5])` |
 | `size` | `1` | a fraction of the box, or `[w, h]`; a value can give either. `[w, h]` only when no shape the part can name keeps its proportions: `createGenerator` refuses one written or given by a value's entries, and drawing refuses one a param gives |
 | `rotate` | `0` | degrees about the part's centre |
@@ -95,7 +95,7 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, key }`; any other key i
 - The result is clipped to the box: where a part crosses the box's edge, the shape has a straight edge there. Parts that touch at a single point stay separate pieces, and a shape may have several pieces and holes. A shape whose area is empty draws nothing, nor anything it holds, and `geometry` gives no regions inside it.
 - A stroke follows the whole outline: the outer edges and the edges of every hole, with no line where joined parts overlap.
 - A built shape keeps its proportions when any shape its parts can name does.
-- `createGenerator` checks every shape a part can name, including each entry of a `pick` or `lookup`, and refuses a built shape that reaches itself, naming the chain.
+- `createGenerator` checks every shape a part can name, including each entry of a `pick`, `lookup` or `byVariant`, and refuses a built shape that reaches itself, naming the chain.
 - A built shape is used by name wherever a shape is: a pattern's `shape`, a cutout's `shape`, `motifs`, `windows` and open patterns, such as `tiles(club)`. It has no inline form.
 - Every time a built shape is drawn, each of its parts counts against the drawing's [limits](/guide/patterns#output) as a pattern node does, and a part that names a built shape counts that shape's parts as well. A part that is left out counts as one node.
 - A built shape holds a child as any shape does, in a cutout or a pattern's `shape`, and the child is clipped to its outline, holes included. A cutout's `fill` is painted in the same box for every design: 1.2 × the cutout's size about its centre. Any other child, such as a `split`, is framed by the outline's bounding box at its drawn size, so a layout inside a built shape whose parts vary follows the outline from design to design.
@@ -103,7 +103,7 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, key }`; any other key i
 
 #### Values in parts
 
-A part's options other than `shape` and `key` can be `pick`, `range`, `chance`, `lookup`, `param` or `once(value, key)`. A shape belongs to the item, not to a cell, so `createGenerator` refuses `cycle`, `step`, `shared`, and `once` without a key, in a part.
+A part's options other than `shape` and `key` can be `pick`, `range`, `chance`, `lookup`, `byVariant`, `param` or `once(value, key)`. A shape belongs to the item, not to a cell, so `createGenerator` refuses `cycle`, `step`, `shared`, and `once` without a key, in a part.
 
 - `pick`, `range` and `chance` are drawn once per design, not per cell, from the design's seed. One design draws the same shape in every layout, cutout and pattern cell, and inside other shapes; the next design draws its own. `compose` and the design record nothing for a shape's parts.
 - A value's key is the design's seed, the built shape's name, the part's `key` or place, and the option (and for `at` and `[w, h]`, which number); a `key` of "1" is not the place 1. Adding a part after the others leaves the numbers of the others unchanged; to insert one before them, give the parts `key`s. Renaming a built shape redraws it.

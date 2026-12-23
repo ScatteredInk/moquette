@@ -1,0 +1,1158 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  createGenerator,
+  loadFont,
+  byVariant,
+  lookup,
+  param,
+  pick,
+  cycle,
+  range,
+  over,
+  panels,
+  box,
+  split,
+  solid,
+  fill,
+  border,
+  cutout,
+  text,
+  layers,
+  ground,
+  shape,
+  repeat,
+  ref,
+  checkCollection,
+  parseCollection,
+  formatCollection,
+} from "../src/index.js";
+
+// variants: named settings laid over a look's, named on the item, and byVariant, a table read by the item's variant. The
+// fixture is a small magazine: its art issues have three accents, their own ink and paper and a cover cut from a big
+// shape; its tools issues a plain patterned cover, and its research issues pale stocks and a pattern of their own
+const font = loadFont(
+  readFileSync(
+    new URL("../examples/fonts/ArchivoBlack-Regular.ttf", import.meta.url),
+  ),
+);
+const colours = {
+  pink: "#e8488a",
+  red: "#d8322a",
+  yellow: "#f4c82a",
+  green: "#2f8a4a",
+  blue: "#2b56b0",
+  navy: "#1d2444",
+  natural: "#e9dfc8",
+  newsprint: "#d9d5cc",
+  blush: "#f0d3cc",
+  mint: "#cfe6d6",
+};
+const DARK = ["pink", "red", "yellow", "green", "blue", "navy"];
+const patterns = {
+  spots: layers(
+    ground("base"),
+    repeat({ lattice: "square", across: 5 }, shape("circle", { colour: "a" })),
+  ),
+  cells: layers(
+    ground("base"),
+    repeat(
+      { lattice: "square", across: 3 },
+      shape("circle", { colour: cycle("a", "b"), size: range(0.3, 0.8) }),
+    ),
+  ),
+  // three accents, so only art can draw it
+  shards: layers(
+    ground("a"),
+    ref("shard", { depth: 1 }),
+    shape("square", { size: 0.3, colour: "b" }),
+  ),
+  shard: { pattern: shape("triangle", { colour: "c" }), choice: false },
+};
+const artCover = over(
+  solid("a"),
+  fill("cut"),
+  cutout({ shape: "drop", size: 0.5, colour: "c" }),
+  text({ field: "title", colour: "paper" }),
+);
+const look = (over_ = {}) => ({
+  palette: {
+    colours,
+    loud: ["pink", "red"],
+    ink: "#1b1b1f",
+    fixed: { paper: "#f4efe4", white: "#ffffff" },
+  },
+  accents: 2,
+  rules: { minContrast: 1.2, rhythm: [0, 1] },
+  patterns,
+  slots: {
+    cut: ["shards"],
+    research: ["cells"],
+    ground: ["spots", "cells"],
+  },
+  fonts: { display: font },
+  userShapes: {
+    drop: {
+      parts: [
+        {
+          shape: byVariant({ tools: "square", research: "diamond" }, "circle"),
+          rotate: range(0, 90),
+        },
+      ],
+    },
+  },
+  variants: {
+    art: {
+      accents: 3,
+      palette: {
+        colours: ["blue", ...DARK.filter((c) => c !== "blue")],
+        loud: ["blue", "red"],
+        ink: "#17171b",
+        fixed: { paper: "#f5efe2" },
+      },
+      rules: { rhythm: [1] },
+    },
+    tools: { palette: { colours: [...DARK, "natural"] } },
+    research: {
+      palette: {
+        colours: ["natural", "newsprint", "blush", "mint", "blue", "red"],
+      },
+    },
+  },
+  layouts: {
+    cover: over(
+      byVariant({ art: artCover, research: fill("research") }, fill("ground")),
+      cutout({ shape: "drop", at: [0.8, 0.8], size: 0.2, colour: "ink" }),
+    ),
+    mark: split("x", [
+      [byVariant({ art: 0.2 }, 0.5), solid("a")],
+      ["*", solid(byVariant({ art: "c" }, "b"))],
+    ]),
+    tile: {
+      plain: solid("base"),
+      framed: border({
+        slot: "ground",
+        thickness: 4,
+        when: byVariant({ research: false }, true),
+      }),
+    },
+  },
+  sizes: { cover: [300, 400], mark: [100, 50], tile: [80, 80] },
+  ...over_,
+});
+const NAMES = ["art", "tools", "research"];
+const make = (more) => createGenerator(look(more));
+
+// the look each variant makes, written out by hand: what drawing in the variant must equal
+const one = (name) => {
+  const l = look();
+  const pick_ = (names) =>
+    Object.fromEntries(names.map((n) => [n, colours[n]]));
+  const drop = { art: "circle", tools: "square", research: "diamond" }[name];
+  const paper = name === "art" ? "#f5efe2" : "#f4efe4";
+  const art = name === "art";
+  return {
+    ...l,
+    variants: undefined,
+    palette: {
+      colours: pick_(l.variants[name].palette.colours),
+      loud: art
+        ? ["blue", "red"]
+        : name === "research"
+          ? ["red"]
+          : ["pink", "red"],
+      ink: art ? "#17171b" : "#1b1b1f",
+      fixed: { paper, white: "#ffffff" },
+    },
+    accents: art ? 3 : 2,
+    rules: { minContrast: 1.2, rhythm: art ? [1] : [0, 1] },
+    patterns: art ? patterns : { spots: patterns.spots, cells: patterns.cells },
+    slots: art ? l.slots : { ground: ["spots", "cells"], research: ["cells"] },
+    userShapes: { drop: { parts: [{ shape: drop, rotate: range(0, 90) }] } },
+    layouts: {
+      cover: over(
+        art ? artCover : fill(name === "research" ? "research" : "ground"),
+        cutout({ shape: "drop", at: [0.8, 0.8], size: 0.2, colour: "ink" }),
+      ),
+      mark: split("x", [
+        [art ? 0.2 : 0.5, solid("a")],
+        ["*", solid(art ? "c" : "b")],
+      ]),
+      tile: {
+        plain: solid("base"),
+        framed: border({
+          slot: "ground",
+          thickness: 4,
+          when: name !== "research",
+        }),
+      },
+    },
+  };
+};
+const alone = Object.fromEntries(
+  NAMES.map((name) => [name, createGenerator(one(name))]),
+);
+const gen = make();
+const issues = Object.fromEntries(
+  NAMES.map((name) => [
+    name,
+    alone[name]
+      .compose([1, 2, 3, 4].map((n) => ({ id: `${name}-${n}` })))
+      .collection.map(({ id, design }) => ({
+        id,
+        variant: name,
+        text: { title: "Aerial history" },
+        design,
+      })),
+  ]),
+);
+const [artIssue] = issues.art,
+  [toolsIssue] = issues.tools,
+  [researchIssue] = issues.research;
+const { variant: _, ...unnamed } = toolsIssue;
+const LIST = "the variants are art, tools, research";
+
+test("each variant draws, places and colours as a look of its own", () => {
+  for (const name of NAMES)
+    for (const item of issues[name]) {
+      assert.equal(gen.check(item.design, { variant: name }), item.design);
+      assert.deepEqual(
+        gen.colours(item.design, { variant: name }),
+        alone[name].colours(item.design),
+      );
+      const on = { on: "base", colour: "paper", light: "ink" };
+      assert.equal(
+        gen.textColour(item.design, { ...on, variant: name }),
+        alone[name].textColour(item.design, on),
+      );
+      for (const layout of Object.keys(look().layouts)) {
+        assert.equal(
+          gen.draw(item, layout, { id: "x" }).svg,
+          alone[name].draw(item, layout, { id: "x" }).svg,
+          `${item.id}, ${layout}`,
+        );
+        const bare = ({ regions, ...rest }) => ({
+          ...rest,
+          regions: regions.map(({ path: _path, ...r }) => r),
+        });
+        assert.deepEqual(
+          bare(gen.geometry(item, layout)),
+          bare(alone[name].geometry(item, layout)),
+        );
+      }
+    }
+});
+
+test("one design draws in the variant the item names, with its ink and fixed colours", () => {
+  const design = {
+    base: "blue",
+    accents: ["red", "natural"],
+    patterns: { ground: "spots", research: "cells" },
+    seed: 7,
+    contrast: "newsprint",
+  };
+  const g = make({
+    variants: { day: {}, night: { palette: { ink: "#ff00ff" } } },
+    layouts: {
+      cover: over(
+        fill("ground"),
+        solid("ink", { when: byVariant({ night: true }, false) }),
+      ),
+    },
+    userShapes: {},
+    slots: { ground: ["spots"] },
+    patterns: { spots: patterns.spots, cells: patterns.cells },
+  });
+  const svg = (variant) => g.draw({ id: "a", variant, design }, "cover").svg;
+  assert.ok(!svg("day").includes("#ff00ff"));
+  assert.ok(svg("night").includes("#ff00ff"));
+  assert.equal(g.colours(design, { variant: "day" }).ink, "#1b1b1f");
+  assert.equal(g.colours(design, { variant: "night" }).ink, "#ff00ff");
+});
+
+test("what a variant leaves out is the look's", () => {
+  // rules and fixed colours name by name, a list the variant inherits without what it leaves out
+  assert.deepEqual(
+    gen.colours(artIssue.design, { variant: "art" }).white,
+    "#ffffff",
+  );
+  assert.equal(
+    gen.colours(artIssue.design, { variant: "art" }).paper,
+    "#f5efe2",
+  );
+  assert.equal(
+    gen.colours(toolsIssue.design, { variant: "tools" }).paper,
+    "#f4efe4",
+  );
+  // a slot's inherited list loses the patterns the variant leaves out
+  const g = make({
+    variants: {
+      ...look().variants,
+      tools: { ...look().variants.tools, patterns: ["cells"] },
+    },
+  });
+  const spots = {
+    ...toolsIssue.design,
+    patterns: { ground: "spots" },
+  };
+  assert.equal(gen.check(spots, { variant: "tools" }), spots);
+  assert.throws(() => g.check(spots, { variant: "tools" }), /"spots" is not/);
+  // American spellings
+  assert.ok(
+    make({
+      variants: {
+        a: { palette: { colors: [...DARK] } },
+        b: {},
+        art: { accents: 3 },
+      },
+      layouts: { cover: byBox(solid("a")) },
+      userShapes: {},
+    }),
+  );
+});
+const byBox = (child) => box({}, byVariant({}, child));
+
+test("a variant's settings are checked, naming the variant", () => {
+  const art = look().variants.art;
+  const refused = (variants, message, more = {}) =>
+    assert.throws(
+      () => make({ variants, ...more }),
+      (e) => {
+        assert.match(e.message, message);
+        return true;
+      },
+    );
+  const withArt = (more) => ({ ...look().variants, art: { ...art, ...more } });
+  const withPalette = (more) =>
+    withArt({ palette: { ...art.palette, ...more } });
+  refused([], /^variants must be an object/);
+  refused({}, /at least one/);
+  refused({ art: null }, /^variants\.art must be an object/);
+  for (const name of ["type", "value"])
+    refused({ [name]: {} }, /can't be named/);
+  refused(
+    withArt({ fonts: {} }),
+    /^variants\.art has "fonts"; a variant has accents, rules, patterns, slots, palette/,
+  );
+  refused(
+    withArt({ palette: [] }),
+    /^variant "art": variants\.art\.palette must be an object/,
+  );
+  refused(withPalette({ paper: "#ffffff" }), /palette has "paper"/);
+  refused(withPalette({ colours: colours }), /palette\.colours must be a list/);
+  refused(
+    withPalette({ colours: [...DARK, "mauve"] }),
+    /palette\.colours: "mauve" is not one of the look's colours/,
+  );
+  refused(
+    withPalette({ colours: DARK.slice(0, 5) }),
+    /^variant "art": a palette needs at least 6 colours for 3 accents/,
+  );
+  refused(
+    withPalette({ loud: ["natural"] }),
+    /^variant "art": "natural" is not a colour in this palette/,
+  );
+  refused(withPalette({ loud: "red" }), /loud must be a list/);
+  refused(withPalette({ ink: null }), /ink must be a hex colour/);
+  refused(
+    withPalette({ ink: "black" }),
+    /^variant "art": palette\.ink must be a hex colour/,
+  );
+  refused(
+    withPalette({ fixed: { card: "#ffffff" } }),
+    /palette\.fixed: "card" is not one of the look's fixed colours, paper, white/,
+  );
+  refused(
+    withPalette({ fixed: { paper: "cream" } }),
+    /^variant "art": fixed colour "paper"/,
+  );
+  refused(
+    withArt({ rules: { rythm: [1] } }),
+    /^variant "art": rules has "rythm"/,
+  );
+  refused(withArt({ rules: [] }), /rules must be an object/);
+  refused(withArt({ patterns: { shards: true } }), /patterns must be a list/);
+  refused(
+    withArt({ patterns: ["dots"] }),
+    /patterns: "dots" is not one of the look's patterns to choose from/,
+  );
+  // a pattern with choice: false is drawn only through ref
+  refused(
+    withArt({ patterns: ["shards", "shard"] }),
+    /patterns: "shard" is not one/,
+  );
+  refused(
+    withArt({ slots: { cut: [] } }),
+    /^variant "art": slots\.cut must be a list/,
+  );
+  refused(withArt({ slots: [] }), /slots must be an object/);
+  refused(
+    withArt({ patterns: ["spots"], slots: { cut: ["shards"] } }),
+    /^variant "art": slots: "cut" lists "shards"/,
+  );
+  refused(
+    withArt({ accents: "3" }),
+    /^variant "art": accents must be a whole number/,
+  );
+  refused(
+    withPalette({ colours: [...DARK, "red"] }),
+    /palette\.colours lists "red" twice/,
+  );
+  refused(
+    withArt({ patterns: [] }),
+    /^variant "art": the layouts have pattern slots \(cut, ground\), but variants\.art\.patterns lists none to choose/,
+  );
+  // a slot it reaches needs a pattern
+  refused(
+    withArt({ patterns: ["spots", "cells"] }),
+    /^variant "art": slots\.cut leaves no pattern to choose/,
+  );
+  // a fixed colour with the name of an accent slot only one variant has
+  refused(look().variants, /^variant "art": fixed colour "c" uses/, {
+    palette: { ...look().palette, fixed: { paper: "#ffffff", c: "#ffffff" } },
+  });
+});
+
+test("each variant is checked with its own entries: the look's own settings only as part of each", () => {
+  // c is art's third accent, reached in the others by no layout or slot
+  assert.ok(gen);
+  assert.throws(
+    () =>
+      make({
+        layouts: {
+          cover: over(solid("a"), byVariant({ tools: artCover }, solid("a"))),
+        },
+      }),
+    /^Error: variant "tools": layouts\.cover\.children\[1\]\.values\["tools"\]\.children\[2\]\.colour: "c" is not a colour slot here; the colour slots are base, a, b,/,
+  );
+  // through otherwise, and a table inside a table
+  assert.throws(
+    () =>
+      make({
+        layouts: {
+          cover: box(
+            {},
+            lookup(
+              "x",
+              { y: byVariant({ art: solid("a") }, byVariant({}, solid("c"))) },
+              solid("a"),
+            ),
+          ),
+        },
+      }),
+    /^Error: variant "tools": layouts\.cover\.child\.values\["y"\]\.otherwise\.otherwise\.colour: "c"/,
+  );
+  // a slot another variant reaches needs no pattern in this one, but one it reaches needs one it can draw
+  assert.throws(
+    () => make({ slots: { ...look().slots, ground: ["spots", "shards"] } }),
+    /^Error: variant "tools": patterns\.shard\.colour: "c" is not a colour slot/,
+  );
+  // the look's own accents need more colours than it has, but no variant uses them
+  assert.ok(
+    make({
+      accents: 9,
+      layouts: { cover: solid("base") },
+      variants: { a: { accents: 1 }, b: { accents: 3 } },
+      userShapes: {},
+      slots: {},
+    }),
+  );
+  // a value that counts by a row, in one variant only
+  assert.throws(
+    () =>
+      make({
+        layouts: {
+          cover: byBox(
+            fill("ground", {
+              when: byVariant(
+                { art: { value: "cycle", by: "row", values: [true] } },
+                true,
+              ),
+            }),
+          ),
+        },
+      }),
+    /^Error: variant "art": layouts\.cover\.child\.otherwise\.when\.by: cycle counts by "row"/,
+  );
+  // text's options are checked as constants are, once the entry is known
+  assert.throws(
+    () =>
+      make({
+        layouts: {
+          cover: text({
+            field: "t",
+            align: byVariant({ art: "middle" }, "left"),
+          }),
+        },
+      }),
+    /^Error: variant "art": layouts\.cover\.align: "middle" is not a choice/,
+  );
+});
+
+test("a pattern no variant's slots reach is checked with the most accents", () => {
+  const more = (colour) => ({
+    patterns: { ...patterns, spare: ground(colour) },
+    slots: { ...look().slots },
+  });
+  const unreached = (colour) =>
+    make({
+      ...more(colour),
+      layouts: {
+        cover: over(
+          fill("ground"),
+          byVariant(
+            { art: fill("cut"), research: fill("research") },
+            solid("a"),
+          ),
+        ),
+      },
+    });
+  assert.ok(unreached("c"));
+  assert.throws(
+    () => unreached("d"),
+    /^Error: patterns\.spare\.colour: "d" is not a colour slot here; the colour slots are base, a, b, c,/,
+  );
+});
+
+test("byVariant is refused where its table doesn't fit the look's variants", () => {
+  const refused = (value, message, more = {}) =>
+    assert.throws(
+      () => make({ layouts: { cover: over(solid(value)) }, ...more }),
+      { message },
+    );
+  const at = "layouts.cover.children[0].colour";
+  refused(
+    byVariant({ art: "a", tools: "b" }),
+    `${at}.values has no entry for "research"; a byVariant without otherwise needs one for every variant`,
+  );
+  refused(
+    byVariant({ arts: "a" }, "b"),
+    `${at}.values: "arts" is not one of the look's variants; ${LIST}`,
+  );
+  refused(
+    pick("a", byVariant({ art: "a" })),
+    `${at}.values[1].values has no entry for "tools", "research"; a byVariant without otherwise needs one for every variant`,
+  );
+  for (const key of ["type", "value"])
+    refused(
+      byVariant({ [key]: "a" }, "b"),
+      `${at}.values: a byVariant's table can't have the key "${key}", which marks a node`,
+    );
+  refused(
+    { value: "byVariant", name: "x", values: {}, otherwise: "a" },
+    `${at}: value "byVariant" has no option "name"; its options are values, otherwise, value`,
+  );
+  // in a look without variants
+  const plain = { variants: undefined, userShapes: {} };
+  refused(
+    byVariant({}, "a"),
+    `${at}: byVariant reads the item's variant, and the look has no variants`,
+    plain,
+  );
+  assert.throws(
+    () =>
+      make({
+        ...plain,
+        patterns: { p: ground(byVariant({}, "a")) },
+        slots: {},
+        layouts: { cover: fill("x") },
+      }),
+    /^Error: patterns\.p\.colour: byVariant reads the item's variant/,
+  );
+  assert.throws(
+    () => make({ variants: undefined, layouts: { cover: solid("a") } }),
+    /^Error: userShapes\.drop\.parts\[0\]\.shape: byVariant reads the item's variant/,
+  );
+  // a shape written as path commands can't be one, or hold one
+  const square = [["M", -0.5, -0.5], ["L", 0.5, -0.5], ["L", 0, 0.5], ["Z"]];
+  for (const odd of [
+    byVariant({ nope: square }, square),
+    byVariant({}, square),
+    [["M", byVariant({}, 0), -0.5], ...square.slice(1)],
+  ])
+    assert.throws(
+      () => make({ userShapes: { ...look().userShapes, odd } }),
+      /^Error: variant "art": .*odd/,
+    );
+  // where a lookup can't stand
+  const node = byVariant({}, solid("a"));
+  for (const [layouts, message] of [
+    [{ cover: node }, /a layout can't be a byVariant/],
+    [{ cover: { x: node } }, /an alternative can't be a byVariant/],
+    [
+      { cover: cutout({ shape: byVariant({}, "circle") }) },
+      /shape can't be a value node/,
+    ],
+  ])
+    assert.throws(() => make({ layouts }), message);
+  assert.throws(
+    () => make({ patterns: { ...patterns, q: byVariant({}, ground("a")) } }),
+    /a byVariant can't stand for a pattern/,
+  );
+});
+
+test("byVariant is resolved from the variant alone, wherever a lookup can be used", () => {
+  // under pick, only the variant's entry is reached, so only its reads count; it takes the draw its place would
+  const g = make({
+    userShapes: {},
+    slots: {},
+    patterns: {
+      p: layers(
+        ground("base"),
+        byVariant(
+          { art: shape("circle", { colour: "a" }) },
+          ref("q", { depth: 1 }),
+        ),
+        repeat(
+          { lattice: "square", across: 2 },
+          shape(byVariant({ art: "circle" }, "square"), {
+            colour: pick("a", byVariant({ art: "b" }, param("spot"))),
+          }),
+        ),
+      ),
+      q: { pattern: ground("b"), choice: false },
+    },
+    layouts: { cover: fill("x"), side: lookupSide },
+    sizes: { cover: [100, 100], side: [100, 100] },
+  });
+  const reads = g.reads.cover;
+  assert.deepEqual(reads.params, { spot: { required: true } });
+  assert.deepEqual(reads.variants.art.params, {});
+  assert.deepEqual(reads.variants.tools.params, { spot: { required: true } });
+  const design = {
+    base: "blue",
+    accents: ["red", "yellow", "green"],
+    patterns: { x: "p" },
+    seed: 3,
+  };
+  assert.match(
+    g.draw({ id: "a", variant: "art", design }, "cover").svg,
+    /fill="#d8322a"/,
+  );
+  assert.throws(
+    () =>
+      g.draw(
+        {
+          id: "a",
+          variant: "tools",
+          design: { ...design, accents: ["red", "yellow"] },
+        },
+        "cover",
+      ),
+    /item "a": layout "cover" needs params "spot"/,
+  );
+  // a lookup inside an entry, and a byVariant inside a lookup's
+  const side = (variant, params) =>
+    g
+      .geometry({ id: "a", variant, params, design: { seed: 1 } }, "side")
+      .regions.at(-1).path;
+  assert.deepEqual(side("art", { k: "x" }), [
+    "layouts",
+    "side",
+    "child",
+    "values",
+    "art",
+    "values",
+    "x",
+  ]);
+  assert.deepEqual(side("tools", {}), [
+    "layouts",
+    "side",
+    "child",
+    "otherwise",
+    "otherwise",
+    "values",
+    "tools",
+  ]);
+  assert.deepEqual(side("research", {}), [
+    "layouts",
+    "side",
+    "child",
+    "otherwise",
+    "otherwise",
+    "otherwise",
+  ]);
+  // the error of a lookup names its place in the look as written
+  assert.throws(
+    () => side("art", { k: "z" }),
+    /item "a": layout "side" has no entry for params "k" \("z"\)/,
+  );
+});
+const lookupSide = box(
+  {},
+  byVariant(
+    { art: lookup("k", { x: solid("a") }) },
+    lookup(
+      "k",
+      { x: solid("a") },
+      byVariant({ tools: solid("a") }, solid("b")),
+    ),
+  ),
+);
+
+test("byVariant names a ref's pattern, each entry checked", () => {
+  const named = (name) =>
+    make({
+      userShapes: {},
+      slots: { x: ["p"] },
+      patterns: { ...patterns, p: ref(name, { depth: 1 }) },
+      layouts: { cover: fill("x") },
+    });
+  const g = named(byVariant({ art: "shard" }, "spots")),
+    design = { base: "blue", patterns: { x: "p" }, seed: 3 };
+  const svg = (variant, accents) =>
+    g.draw({ id: "a", variant, design: { ...design, accents } }, "cover").svg;
+  assert.ok(svg("art", ["red", "yellow", "green"]).includes(colours.green));
+  assert.ok(svg("tools", ["red", "yellow"]).includes(colours.red));
+  assert.throws(
+    () => named(byVariant({ art: "spots" }, "gone")),
+    /^Error: variant "tools": patterns\.p\.name: "gone" is not a pattern to draw with ref/,
+  );
+  assert.throws(
+    () => named(byVariant({ art: param("x") }, "spots")),
+    /patterns\.p\.name: ref's name must be a pattern's name/,
+  );
+});
+
+test("the item names its variant, or the look's defaultVariant is its variant", () => {
+  const none = `item "tools-1" names no variant, and the look has no defaultVariant; ${LIST}`,
+    wrong = `item "tools-1" names the variant "tool", which the look doesn't have; ${LIST}`;
+  for (const call of ["draw", "geometry"]) {
+    for (const item of [unnamed, { ...unnamed, variant: null }])
+      assert.throws(() => gen[call](item, "cover"), { message: none });
+    assert.throws(() => gen[call]({ ...unnamed, variant: "tool" }, "cover"), {
+      message: wrong,
+    });
+    // what isn't an item is refused as in any look
+    assert.throws(() => gen[call](null, "cover"), /not an object/);
+    assert.throws(
+      () => gen[call]({ ...unnamed, variant: 3 }, "cover"),
+      /item "tools-1": variant must be the name/,
+    );
+  }
+  assert.throws(() => gen.draw(toolsIssue.design, "cover"), /got a design/);
+  const byDefault = make({ defaultVariant: "tools" });
+  for (const layout of ["cover", "mark"]) {
+    // the same drawing, ids included, whether the item names the default or none
+    assert.equal(
+      byDefault.draw(unnamed, layout).svg,
+      gen.draw(toolsIssue, layout).svg,
+    );
+    assert.deepEqual(
+      byDefault.geometry(unnamed, layout),
+      gen.geometry(toolsIssue, layout),
+    );
+  }
+  assert.equal(byDefault.check(toolsIssue.design), toolsIssue.design);
+  assert.throws(() => make({ defaultVariant: "tool" }), {
+    message: `defaultVariant is "tool", which isn't one of the look's variants; ${LIST}`,
+  });
+  assert.throws(
+    () =>
+      make({ defaultVariant: "tools", variants: undefined, userShapes: {} }),
+    /defaultVariant names one of the look's variants, and the look has none/,
+  );
+});
+
+test("check, colours and textColour take the variant as an option", () => {
+  const { design } = toolsIssue;
+  for (const call of ["check", "colours", "textColour"]) {
+    const f = (opts) =>
+      gen[call](design, call === "textColour" ? { on: "base", ...opts } : opts);
+    assert.ok(f({ variant: "tools" }));
+    for (const opts of [undefined, {}, { variant: null }])
+      assert.throws(() => f(opts), {
+        message: `${call} names no variant, and the look has no defaultVariant; ${LIST}`,
+      });
+    assert.throws(() => f({ variant: "tool" }), {
+      message: `${call} names the variant "tool", which the look doesn't have; ${LIST}`,
+    });
+    assert.throws(() => f({ varient: "tools" }), /option "varient"/);
+  }
+  // anything but an object is ignored, so a list of designs can be mapped
+  const byDefault = make({ defaultVariant: "tools" }),
+    designs = issues.tools.map((x) => x.design);
+  assert.deepEqual(designs.map(byDefault.check), designs);
+  assert.equal(designs.map(byDefault.colours).length, designs.length);
+  // a look without variants ignores the option
+  assert.deepEqual(designs.map(alone.tools.check), designs);
+  assert.equal(alone.tools.check(design, { variant: "any" }), design);
+  assert.deepEqual(
+    alone.tools.colours(design, { variant: "any" }),
+    alone.tools.colours(design),
+  );
+  assert.ok(alone.tools.textColour(design, { on: "a", variant: "any" }));
+  // but no option it doesn't have
+  for (const call of ["check", "colours"])
+    assert.throws(() => alone.tools[call](design, { varient: "tools" }), {
+      message: `${call} has no option "varient"; its options are variant`,
+    });
+});
+
+test("a design fits a variant by its colours, accents and the patterns of the slots it reaches", () => {
+  const { design } = toolsIssue,
+    check = (d, variant) => gen.check(d, { variant });
+  assert.throws(() => check(design, "art"), /exactly 3 accents/);
+  assert.throws(
+    () => check({ ...design, contrast: "mint" }, "tools"),
+    /"mint" is not a colour in this palette/,
+  );
+  assert.throws(
+    () => gen.draw({ ...toolsIssue, variant: "art" }, "cover"),
+    /^Error: item "tools-1": its design doesn't fit variant "art": a design needs exactly 3 accents/,
+  );
+  assert.throws(
+    () => gen.colours(design, { variant: "art" }),
+    /^Error: colours: the design doesn't fit variant "art"/,
+  );
+  // a stored pattern for a slot the variant doesn't reach isn't read, whatever it is
+  const stray = {
+    ...design,
+    patterns: { ...design.patterns, cut: "shards", research: "gone" },
+  };
+  assert.equal(check(stray, "tools"), stray);
+  assert.equal(
+    gen.draw({ ...toolsIssue, design: stray }, "cover", { id: "x" }).svg,
+    gen.draw(toolsIssue, "cover", { id: "x" }).svg,
+  );
+  assert.throws(
+    () => check({ ...design, patterns: { ground: "shards" } }, "tools"),
+    /"shards" isn't one of the patterns allowed for "ground"/,
+  );
+});
+
+test("a design doesn't hold its variant", () => {
+  const message = `a design has "variant": "tools"; a design doesn't hold its variant: give the item "variant"`;
+  const held = { ...toolsIssue.design, variant: "tools" },
+    { seed, ...rest } = held;
+  for (const d of [held, rest]) {
+    assert.throws(() => gen.check(d, { variant: "tools" }), { message });
+    assert.throws(() => alone.tools.check(d), { message });
+  }
+  // 0.1's name for the seed
+  assert.ok(gen.check({ ...rest, variant: seed }, { variant: "tools" }));
+});
+
+test("default ids hash the variant", () => {
+  const g = make({
+    variants: { a: {}, b: {} },
+    layouts: { cover: fill("ground") },
+    userShapes: {},
+    slots: { ground: ["cells"] },
+    patterns: { cells: patterns.cells },
+  });
+  const plain = make({
+    variants: undefined,
+    layouts: { cover: fill("ground") },
+    userShapes: {},
+    slots: { ground: ["cells"] },
+    patterns: { cells: patterns.cells },
+  });
+  const design = plain.compose([{ id: "x" }]).collection[0].design;
+  const idsIn = (svg) => new Set(svg.match(/cover-[a-z0-9]+-300x400/g));
+  const drawn = [
+    plain.draw({ id: "x", design }, "cover").svg,
+    g.draw({ id: "x", variant: "a", design }, "cover").svg,
+    g.draw({ id: "x", variant: "b", design }, "cover").svg,
+  ];
+  const ids = drawn.map((svg) => [...idsIn(svg)]);
+  assert.deepEqual(
+    ids.map((x) => x.length),
+    [1, 1, 1],
+  );
+  assert.equal(new Set(ids.flat()).size, 3);
+  // a look without variants doesn't read the item's
+  assert.equal(
+    plain.draw({ id: "x", variant: "a", design }, "cover").svg,
+    drawn[0],
+  );
+});
+
+test("a pattern placed directly is checked and drawn in each variant that places it", () => {
+  const placing = (name) => ({
+    // no variant's slots reach these, and art doesn't list spots
+    strip: panels({ slots: [{ pattern: name }, "ground"], count: { 0: 2 } }),
+    cover: fill({ pattern: name, key: "wave" }),
+  });
+  const by = byVariant({ art: "shard" }, "spots");
+  const slots = { ground: ["cells"] };
+  const g = make({
+    slots,
+    variants: {
+      ...look().variants,
+      art: { ...look().variants.art, patterns: ["cells", "shards"] },
+    },
+    layouts: placing(by),
+  });
+  const design = { base: "blue", patterns: { ground: "cells" }, seed: 3 };
+  for (const [variant, name, accents] of [
+    ["art", "shard", ["red", "yellow", "green"]],
+    ["tools", "spots", ["red", "yellow"]],
+  ]) {
+    const item = { id: "x", variant, design: { ...design, accents } };
+    const plain = createGenerator({
+      ...one(variant),
+      patterns: variant === "art" ? patterns : one(variant).patterns,
+      slots,
+      layouts: placing(name),
+      sizes: { cover: [300, 400], strip: [200, 100] },
+    });
+    for (const layout of ["cover", "strip"])
+      assert.equal(
+        g.draw(item, layout, { id: "x", size: [200, 100] }).svg,
+        plain.draw(item, layout, { id: "x", size: [200, 100] }).svg,
+      );
+    const [region] = g.geometry(item, "cover", { size: [200, 100] }).regions;
+    assert.equal(region.pattern, name);
+    assert.deepEqual(region.path, ["layouts", "cover"]);
+  }
+  // shard needs a third accent, which only art has
+  const placed = (name) =>
+    make({ patterns, slots: {}, layouts: { cover: fill({ pattern: name }) } });
+  assert.throws(
+    () => placed("shard"),
+    /^Error: variant "tools": patterns\.shard\.colour: "c" is not a colour slot here/,
+  );
+  assert.throws(
+    () => placed(byVariant({ research: "gone" }, "spots")),
+    /^Error: variant "research": layouts\.cover\.pattern: .*"?gone/,
+  );
+  assert.throws(
+    () => placed(byVariant({ gone: "cells" }, "spots")),
+    /layouts\.cover\.pattern\.values\.gone|"gone"/,
+  );
+  // a pattern that would draw itself through one variant's entry
+  assert.throws(
+    () =>
+      make({
+        patterns: {
+          ...patterns,
+          again: repeat(
+            { lattice: "square", across: 2 },
+            fill({ pattern: byVariant({ art: "again" }, "spots") }),
+          ),
+        },
+        slots: {},
+        layouts: { cover: fill({ pattern: "again" }) },
+      }),
+    /^Error: variant "art": patterns\.again.*nothing would stop it/,
+  );
+});
+
+test("a cutout's duotone can be chosen by variant", () => {
+  const toned = (duotone) => ({
+    layouts: { cover: cutout({ content: "photo", shape: "circle", duotone }) },
+    slots: {},
+  });
+  const g = make(
+    toned(byVariant({ art: ["ink", { darkFirst: ["b", "c"] }] }, false)),
+  );
+  const draw = (gen_, item) =>
+    gen_.draw(
+      { ...item, content: { photo: "data:image/png;base64,AA==" } },
+      "cover",
+      {
+        id: "x",
+        size: [100, 100],
+      },
+    ).svg;
+  assert.equal(
+    draw(g, artIssue),
+    draw(
+      createGenerator({
+        ...one("art"),
+        ...toned(["ink", { darkFirst: ["b", "c"] }]),
+      }),
+      artIssue,
+    ),
+  );
+  assert.ok(!draw(g, toolsIssue).includes("feComponentTransfer"));
+  assert.throws(
+    () => make(toned(byVariant({ art: false }, ["ink", "c"]))),
+    /^Error: variant "tools": .*duotone.*"c" is not a colour slot/,
+  );
+});
+
+test("geometry gives a chosen node's path in the look as written", () => {
+  const paths = (item) =>
+    gen.geometry(item, "cover").regions.map((r) => r.path.slice(2).join("."));
+  assert.deepEqual(paths(artIssue), [
+    "",
+    "children.0.values.art",
+    "children.0.values.art.children.0",
+    "children.0.values.art.children.1",
+    "children.0.values.art.children.2",
+    "children.0.values.art.children.3",
+    "children.1",
+  ]);
+  assert.deepEqual(paths(toolsIssue), [
+    "",
+    "children.0.otherwise",
+    "children.1",
+  ]);
+  assert.deepEqual(paths(researchIssue), [
+    "",
+    "children.0.values.research",
+    "children.1",
+  ]);
+});
+
+test("reads covers every variant, and gives each; vocabulary lists them", () => {
+  const { cover, tile } = gen.reads;
+  const nothing = { text: {}, content: {}, params: {} };
+  assert.deepEqual(cover, {
+    size: [300, 400],
+    text: { title: { required: true } },
+    content: {},
+    params: {},
+    alternatives: {},
+    variants: {
+      art: { ...nothing, text: { title: { required: true } } },
+      tools: nothing,
+      research: nothing,
+    },
+  });
+  assert.deepEqual(tile.alternatives, { plain: nothing, framed: nothing });
+  assert.deepEqual(gen.vocabulary, {
+    colours: Object.keys(colours),
+    patterns: ["spots", "cells", "shards"],
+    motifs: [],
+    windows: [],
+    layouts: ["cover", "mark", "tile"],
+    fonts: ["display"],
+    slots: { patterns: ["cut", "ground", "research"], windows: [] },
+    variants: NAMES,
+  });
+  assert.deepEqual(alone.tools.vocabulary.variants, []);
+  for (const name of Object.keys(colours))
+    assert.equal(gen.hex(name), colours[name]);
+  assert.throws(() => gen.hex("mauve"), /"mauve" is not a colour/);
+});
+
+test("without a palette, a variant's settings are neither checked nor read, but byVariant is", () => {
+  const variants = {
+    art: { accents: "many", palette: { colours: ["mauve"] } },
+    tools: { patterns: ["none"], rules: { x: 1 } },
+    research: {},
+  };
+  const g = make({ palette: undefined, variants });
+  const item = { id: "a", design: { seed: 5 } };
+  const place = (variant, name) =>
+    g.geometry({ ...item, variant }, name).regions.map((r) => r.box);
+  assert.deepEqual(place("art", "mark")[1], [0, 0, 20, 50]);
+  assert.deepEqual(place("tools", "mark")[1], [0, 0, 50, 50]);
+  assert.throws(() => g.geometry(item, "mark"), /names no variant/);
+  assert.throws(
+    () => g.draw({ ...item, variant: "art" }, "mark"),
+    /the look has no palette/,
+  );
+  assert.throws(
+    () => g.colours({ seed: 5 }, { variant: "art" }),
+    /the look has no palette/,
+  );
+  assert.throws(() => g.hex("pink"), /the look has no palette/);
+  assert.deepEqual(g.check({ seed: 5 }, { variant: "art" }), { seed: 5 });
+  assert.deepEqual(g.vocabulary.colours, []);
+  assert.deepEqual(g.vocabulary.variants, NAMES);
+  assert.throws(
+    () => make({ palette: undefined, variants: { art: { fonts: {} } } }),
+    /variants\.art has "fonts"/,
+  );
+});
+
+test("a look with variants and the default patterns gives each those it can draw", () => {
+  const g = createGenerator({
+    palette: { colours },
+    variants: {
+      one: { accents: 1 },
+      three: { accents: 3 },
+      some: { patterns: ["dots"] },
+    },
+    motifs: ["circle"],
+    layouts: { cover: fill("main") },
+    sizes: { cover: [100, 100] },
+  });
+  const only = (accents) =>
+    createGenerator({
+      palette: { colours },
+      accents,
+      motifs: ["circle"],
+      layouts: { cover: fill("main") },
+    }).vocabulary.patterns;
+  assert.deepEqual(
+    [...g.vocabulary.patterns].sort(),
+    [...new Set([...only(1), ...only(3), "dots"])].sort(),
+  );
+  // carpet needs more accents than one has
+  const beyond = only(3).find((p) => !only(1).includes(p));
+  const design = {
+    base: "pink",
+    accents: ["red"],
+    patterns: { main: beyond },
+    seed: 1,
+  };
+  assert.throws(() => g.check(design, { variant: "one" }), /is not one of/);
+});
+
+test("an item's variant is a string or null, kept after its id", () => {
+  const items = [
+    { design: toolsIssue.design, variant: "tools", id: "a" },
+    { id: "b", variant: null },
+  ];
+  assert.equal(checkCollection(items), items);
+  const lines = formatCollection(items).split("\n");
+  assert.ok(lines[1].startsWith('  {"id":"a","variant":"tools","design":'));
+  assert.equal(lines[2], '  {"id":"b"}');
+  assert.equal(parseCollection(formatCollection(items))[0].variant, "tools");
+  assert.throws(
+    () => checkCollection([{ id: "a", variant: 1 }]),
+    /item "a": variant must be the name of one of the look's variants, a string, not 1/,
+  );
+  // a look without variants composes the same designs, and keeps it
+  const drafts = [{ id: "x", variant: "art" }, { id: "y" }];
+  const { collection } = alone.tools.compose(drafts);
+  assert.equal(collection[0].variant, "art");
+  assert.deepEqual(
+    collection.map((x) => x.design),
+    alone.tools
+      .compose([{ id: "x" }, { id: "y" }])
+      .collection.map((x) => x.design),
+  );
+});
+
+test("the calls that don't take a look with variants refuse it", () => {
+  const { tools } = alone;
+  const collection = [toolsIssue];
+  for (const [call, f] of Object.entries({
+    compose: () => gen.compose(collection),
+    options: () => gen.options(collection, "tools-1"),
+    choose: () => gen.choose(collection, "tools-1", toolsIssue.design),
+    problems: () => gen.problems(toolsIssue),
+    refit: () => gen.refit(collection),
+  }))
+    assert.throws(f, { message: `${call} doesn't take a look with variants` });
+  for (const call of ["changes", "changesSince"])
+    for (const f of [
+      () => gen[call](collection, tools),
+      () => tools[call](collection, gen),
+    ])
+      assert.throws(f, {
+        message: `${call} doesn't take a look with variants`,
+      });
+  assert.throws(
+    () => make({ fixed: { mark: toolsIssue.design } }),
+    /a look with variants can't have fixed designs/,
+  );
+});
+
+test("a later change to the look doesn't reach the generator", () => {
+  const l = look();
+  const g = createGenerator(l);
+  const before = g.draw(artIssue, "cover").svg;
+  l.variants.art.palette.ink = "#ffffff";
+  l.palette.fixed.paper = "#000000";
+  l.palette.colours.pink = "#000000";
+  l.layouts.cover.children.length = 0;
+  assert.equal(g.draw(artIssue, "cover").svg, before);
+});

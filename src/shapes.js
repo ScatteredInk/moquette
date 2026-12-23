@@ -2,7 +2,7 @@
 // box and joined to the area built so far or cut from it. A part's random values are details of the item: they are keyed
 // by the design's seed and the built shape's name, so one design draws the same shape wherever it is used.
 
-import { resolve, isValue } from "./values.js";
+import { resolve, isValue, isTable } from "./values.js";
 import { checkValue, leaves } from "./validate.js";
 import { rotate, apply, isRigid, shapeCommands } from "./geometry.js";
 import {
@@ -62,7 +62,7 @@ function checkPartValue(v, path) {
     if (k !== "value") checkPartValue(x, `${path}.${k}`);
 }
 
-// a part's shape: a name, or a pick or lookup of names
+// a part's shape: a name, or a pick, lookup or byVariant of names
 function checkShapeValue(v, path) {
   if (typeof v === "string") return;
   if (isValue(v) && v.value === "pick") {
@@ -72,7 +72,7 @@ function checkShapeValue(v, path) {
       });
     return;
   }
-  if (isValue(v) && v.value === "lookup") {
+  if (isTable(v)) {
     for (const [k, x] of Object.entries(isObject(v.values) ? v.values : {}))
       checkShapeValue(x, `${path}.values[${JSON.stringify(k)}]`);
     if (v.otherwise !== undefined)
@@ -83,7 +83,7 @@ function checkShapeValue(v, path) {
     path,
     isValue(v) && v.value === "param"
       ? "a part's shape can't be a param: every shape a part can name must be known when the generator is made; use lookup"
-      : `a part's shape must be a shape's name, or a pick or lookup of names, not ${JSON.stringify(v)}`,
+      : `a part's shape must be a shape's name, or a pick, lookup or byVariant of names, not ${JSON.stringify(v)}`,
   );
 }
 

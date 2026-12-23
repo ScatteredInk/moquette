@@ -35,6 +35,8 @@ const GUIDE = {
   spread: ["Spread", "../guide/designs.html#spread"],
   sizes: ["Size", "../guide/drawing.html#size"],
   fixed: ["Fixed designs", "../guide/layouts.html#fixed-designs"],
+  variants: ["Variants", "../guide/variants.html"],
+  defaultVariant: ["Variants", "../guide/variants.html#the-item-s-variant"],
   moquette: ["The look's version", "../guide/designs.html#the-look-s-version"],
   colourSlots: ["Colour slots", "../guide/colour.html#colour-slots"],
   builtShapes: ["Built shapes", "shapes.html#built-shapes"],
@@ -93,6 +95,10 @@ const GUIDE = {
   lookup: [
     "Choosing by an item's params",
     "../guide/layouts.html#choosing-by-an-item-s-params",
+  ],
+  byVariant: [
+    "Drawing by variant",
+    "../guide/variants.html#drawing-by-variant",
   ],
   shapes: ["Shape library", "shapes.html"],
   parametric: ["Parametric shapes", "shapes.html#parametric-shapes"],
@@ -196,7 +202,7 @@ export function written(x) {
 const NAMED = {
   ColourSlot: "colour slot",
   Point: "point `[x, y]`",
-  RegionChild: "pattern node, layout node or lookup",
+  RegionChild: "pattern node, layout node, lookup or byVariant",
   LayoutNode: "layout node",
   PatternNode: "pattern node",
   ValueNode: "value node",
@@ -210,6 +216,7 @@ const NAMED = {
   Design: "design",
   Font: "font from `loadFont`",
   UserShapes: "[object](#usershapes)",
+  VariantPalette: "object, below",
 };
 // types too long to read as code, in words
 const WORDS = {
@@ -252,9 +259,9 @@ export function readable(node) {
   if (KEYWORDS[node.kind]) return KEYWORDS[node.kind];
   if (ts.isLiteralTypeNode(node)) return `\`${node.getText()}\``;
   if (ts.isUnionTypeNode(node)) {
-    // a child's place: a layout node, or a lookup standing for one
+    // a child's place: a layout node, or a lookup or byVariant standing for one
     if (node.getText().replace(/\s+/g, "") === "LayoutNode|ValueNode")
-      return "layout node or lookup";
+      return "layout node, lookup or byVariant";
     const parts = node.types.map(readable);
     return parts.some((p) => p.includes(" or ")) ? code() : or(parts);
   }
@@ -405,6 +412,16 @@ export async function page() {
     defs.ColourRules.doc,
     "",
     table(defs.ColourRules, { head: "key", dflt: DEFAULTS.rules }),
+    "",
+    "### `variants`",
+    "",
+    `${defs.Variant.doc} ${explained("variants")}`,
+    "",
+    table(defs.Variant, { head: "key" }),
+    "",
+    `\`palette\`: ${defs.VariantPalette.doc[0].toLowerCase()}${defs.VariantPalette.doc.slice(1)}`,
+    "",
+    table(defs.VariantPalette, { head: "key" }),
     "",
     "### `userShapes`",
     "",

@@ -40,7 +40,7 @@ Lists the colours, patterns (with open patterns expanded per motif), motifs, win
 
 ## The items file
 
-`compose`, `draw`, `render`, `gallery`, `changes` and `refit` read a series from `--items <file>`, or from stdin with `--items -`. The file is a collection, as `parseCollection` reads it: a JSON array of items in the series' order, each `{ id, text, content, params, sizes, data, design }`.
+`compose`, `draw`, `render`, `gallery`, `changes` and `refit` read a series from `--items <file>`, or from stdin with `--items -`. The file is a collection, as `parseCollection` reads it: a JSON array of items in the series' order, each `{ id, variant, text, content, params, sizes, data, design }`.
 
 ```json
 [

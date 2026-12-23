@@ -96,7 +96,7 @@ test("a collection is checked, naming the item", () => {
     [[[]], /the item at place 0 is \[\], not an object/],
     [
       [{ id: "a", colour: "red" }],
-      /item "a" has "colour"; an item has id, text, content, params, sizes, data, design/,
+      /item "a" has "colour"; an item has id, variant, text, content, params, sizes, data, design/,
     ],
     [
       [{ seed: "a" }],

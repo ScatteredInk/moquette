@@ -77,3 +77,13 @@ export function param(name: string, otherwise?: any): import("./types.js").Value
  * @returns {import('./types.js').ValueNode}
  */
 export function lookup(name: string, values: Record<string, any>, otherwise?: any): import("./types.js").ValueNode;
+/**
+ * The entry of a table for the item's variant, else `otherwise`. It is resolved from the variant alone, so only that entry
+ * is reached. `values` needs an entry for every variant of the look unless `otherwise` is given, and has no other key. It can
+ * be used wherever `lookup` can, its entries and `otherwise` being what a lookup's can be. In JSON,
+ * `{ value: 'byVariant', values, otherwise }`.
+ * @param {Record<string, any>} values  variant → entry
+ * @param {any} [otherwise]
+ * @returns {import('./types.js').ValueNode}
+ */
+export function byVariant(values: Record<string, any>, otherwise?: any): import("./types.js").ValueNode;

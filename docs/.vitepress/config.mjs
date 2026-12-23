@@ -59,6 +59,7 @@ export default defineConfig({
           { text: "Patterns", link: "/guide/patterns" },
           { text: "Layouts", link: "/guide/layouts" },
           { text: "Colour", link: "/guide/colour" },
+          { text: "Variants", link: "/guide/variants" },
           { text: "Designs and determinism", link: "/guide/designs" },
           { text: "CLI", link: "/guide/cli" },
         ],

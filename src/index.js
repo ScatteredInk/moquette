@@ -17,6 +17,7 @@ export {
   shared,
   param,
   lookup,
+  byVariant,
 } from "./values.js";
 export {
   ground,
@@ -57,6 +58,9 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').PaletteColours} PaletteColours */
 /** @typedef {import('./types.js').PaletteOptions} PaletteOptions */
 /** @typedef {import('./types.js').ColourRules} ColourRules */
+/** @typedef {import('./types.js').Variant} Variant */
+/** @typedef {import('./types.js').VariantPalette} VariantPalette */
+/** @typedef {import('./types.js').VariantOption} VariantOption */
 /** @typedef {import('./types.js').Design} Design */
 /** @typedef {import('./types.js').Item} Item */
 /** @typedef {import('./types.js').ImagePart} ImagePart */
@@ -148,4 +152,5 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').SharedNode} SharedNode */
 /** @typedef {import('./types.js').ParamNode} ParamNode */
 /** @typedef {import('./types.js').LookupNode} LookupNode */
+/** @typedef {import('./types.js').ByVariantNode} ByVariantNode */
 /** @template T @typedef {import('./types.js').Value<T>} Value */

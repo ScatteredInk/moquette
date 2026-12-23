@@ -1,9 +1,10 @@
 // A collection: a series as data, a list of items in the series' order. The order is the list's; nothing else stores it.
-// An item is { id, text, content, params, sizes, data, design }; it has a design once composed.
+// An item is { id, variant, text, content, params, sizes, data, design }; it has a design once composed.
 
 // the keys an item may have, in the order formatCollection writes them: the design last
 export const ITEM_KEYS = [
   "id",
+  "variant",
   "text",
   "content",
   "params",
@@ -288,6 +289,10 @@ export function checkItem(item, n, values) {
     throw new Error(
       `${name} has id ${JSON.stringify(item.id) ?? String(item.id)}; an id is a non-empty string`,
     );
+  if (item.variant != null && typeof item.variant !== "string")
+    throw new Error(
+      `${name}: variant must be the name of one of the look's variants, a string, not ${JSON.stringify(item.variant)}`,
+    );
   if (item.design != null && !isObject(item.design))
     throw new Error(
       `${name}: design must be an object, as compose gives; leave it out for an item without a design`,
@@ -333,7 +338,7 @@ export function checkItem(item, n, values) {
 
 /**
  * Checks a collection as compose reads it: a list of items, each an object with no unknown keys, a unique, non-empty string
- * `id` and, if any, an object as its design. Internal; checkCollection also checks the other fields' values.
+ * `id` and, if any, a string as its variant and an object as its design. Internal; checkCollection also checks the other fields' values.
  * @param {unknown} collection
  * @param {boolean} [values]  also check the values of text, content, params and sizes
  * @returns {import('./types.js').Collection}
@@ -358,13 +363,13 @@ export function checkItems(collection, values = false) {
 }
 
 /**
- * Checks a collection's shape: a list of items, each `{ id, text, content, params, sizes, data, design }` with a unique,
+ * Checks a collection's shape: a list of items, each `{ id, variant, text, content, params, sizes, data, design }` with a unique,
  * non-empty string `id`. An optional field given as `null` counts as absent. Doesn't check designs against a look (a
  * generator's `check` does). Changes nothing.
  * @param {import('./types.js').Collection} collection
  * @returns {import('./types.js').Collection} the collection
  * @throws {Error} naming the item (by id, or by its place from 0): an item that isn't an object, an unknown key (including
- *   `pinned` and `seed`), a missing, repeated or empty id, a field of the wrong type (`text`, `content`, `params`, `sizes`,
+ *   `pinned` and `seed`), a missing, repeated or empty id, a field of the wrong type (`variant`, `text`, `content`, `params`, `sizes`,
  *   `design`), an image named by a path with a `..` segment or a backslash, or an image `{ src, show }` with another key,
  *   a malformed `show`, or a `show` whose `src` is `""` or isn't a path beside the collection or a `data:` URL
  */
@@ -391,7 +396,7 @@ export function parseCollection(text) {
 }
 
 /**
- * Writes a collection as JSON text: one item per line, its keys in the order id, text, content, params, sizes, data, design,
+ * Writes a collection as JSON text: one item per line, its keys in the order id, variant, text, content, params, sizes, data, design,
  * so a new or changed design is a one-line change; a field given as `null` is left out. parseCollection reads it back as
  * it was.
  * @param {import('./types.js').Collection} collection
