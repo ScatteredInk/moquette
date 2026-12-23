@@ -264,6 +264,7 @@
  * @property {string} [slot]  the pattern slot; a fill has a `slot` or a `pattern`
  * @property {Value<string>} [pattern]  in place of `slot`: the name of a pattern, which no design records: one of the look's or a built-in one, an open one with its motif, such as `"tiles(triangle)"`; or a value whose names are written in the look, but not a param
  * @property {string} [key]  with `pattern`: the name its random values are drawn under (default: the pattern's name)
+ * @property {Value<[number, number]> | [Value<number>, Value<number>]} [grid]  `[columns, rows]`, whole numbers from 1 to 64: a grid over the region, its lines evenly spaced. A `subdivide` that divides the region cuts along it; other patterns draw as they do without one
  * @property {boolean} [strip]  applies the strip rules in a long thin region
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
@@ -818,6 +819,7 @@
  * @property {string} type  the node's type: split, fill, solid, over, edge, cutout, panels, border, anchor, text or box
  * @property {string} [slot]  as the node names it
  * @property {string} [pattern]  the pattern a `fill` or `border` places directly, its name resolved. A name given by a value is left out when the node's `when` is false, and for a fill behind a cutout's image when the item's params don't give it
+ * @property {[number, number]} [grid]  a `fill`'s grid, `[columns, rows]`, resolved: its lines divide `box` evenly. One given by a value is left out as `pattern` is
  * @property {Array<string | { pattern?: string }>} [slots]  as a `panels` node names them, a pattern placed directly as `{ pattern }`, as above
  * @property {string} [field]  as the node names it
  * @property {string} [content]  as the node names it

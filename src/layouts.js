@@ -12,6 +12,7 @@ import {
   baseName,
   placedIn,
   refNames,
+  usesGrid,
 } from "./patterns.js";
 import {
   IDENTITY,
@@ -35,6 +36,7 @@ import { attr, own } from "./util.js";
 import {
   britishValue,
   duotoneProblem,
+  gridProblem,
   textOptionProblem,
   toneSlots,
 } from "./validate.js";
@@ -56,6 +58,7 @@ export function split(axis, parts, opts = {}) {
 /**
  * fill the region with the design's pattern for a pattern slot, or with one of the look's patterns, named in place of a slot:
  * `fill({ pattern, key })`. No design records such a pattern; its random values are drawn under `key`, by default its name.
+ * `{ grid: [columns, rows] }` lays a grid over the region, which a subdivide that divides the region cuts along;
  * `{ strip: false }` turns off the strip rules for long thin regions
  * @param {string | (import('./types.js').PlacedPattern & import('./types.js').FillOptions)} slot  the slot, or `{ pattern, key }`
  * @param {import('./types.js').FillOptions} [opts]
@@ -326,8 +329,9 @@ export function renderLayout(layout, w, h, env) {
   // a node's region: its path in the look, its type, the names it gives (slot, pattern, slots, field, content, shape) and
   // its box. A pattern's name given by a value is resolved in `ctx`: none for a node whose when is false, which leaves it
   // out, as does a name the item's params don't give, which only a fill behind a cutout's image can have. A shape's name
-  // given by a value is added once it is resolved
-  const addRegion = (node, keys, box, ctx) => {
+  // given by a value is added once it is resolved. A fill's grid is resolved as a pattern's name is, and a wrong one
+  // refused, unless an image stands in for the fill (`drawn` false)
+  const addRegion = (node, keys, box, ctx, drawn = true) => {
     const r = { path: written(keys), type: node.type };
     const pattern = (x, option) => {
       let name = x.pattern;
@@ -342,6 +346,8 @@ export function renderLayout(layout, w, h, env) {
         r[k] = node[k];
     if (node.type === "fill" || node.type === "border")
       Object.assign(r, pattern(node, "pattern"));
+    const grid = ctx ? gridOf(node, ctx, keys, drawn) : constantGrid(node);
+    if (grid) r.grid = grid;
     if (node.type === "panels")
       r.slots = node.slots.map((s, i) =>
         typeof s === "string" ? s : pattern(s, `slots[${i}]`),
@@ -432,13 +438,53 @@ export function renderLayout(layout, w, h, env) {
       seed: `${env.seed}/${x.key ?? pattern}`,
     };
   };
+  // A fill's grid, [columns, rows], its values resolved in `ctx`; undefined without one. A wrong one, or one the item's
+  // params don't give, is refused, naming the fill by its `keys`, or left out for a fill that isn't drawn
+  const gridOf = (node, ctx, keys, drawn = true) => {
+    if (node.grid === undefined) return undefined;
+    try {
+      const pair = resolve(node.grid, ctx, "grid"),
+        grid = Array.isArray(pair)
+          ? pair.map((n, i) => resolve(n, ctx, i ? "rows" : "columns"))
+          : pair,
+        problem = gridProblem(grid);
+      if (problem)
+        throw new Error(
+          `layout "${env.name}": ${pathText(written(keys))}.grid${problem[0]}: ${problem[1]}`,
+        );
+      return grid;
+    } catch (e) {
+      if (drawn) throw e;
+      return undefined;
+    }
+  };
+  // a fill's grid when no value gives it
+  const constantGrid = ({ grid }) =>
+    Array.isArray(grid) && !grid.some(isValue) ? [...grid] : undefined;
+  // a fill's pattern as it is drawn in a w×h region: one that cuts along the fill's grid, with the entries its lookups
+  // choose, keeps to the whole region
+  const fitted = ({ pattern, grid }, w, h) =>
+    fit(
+      pattern,
+      w,
+      h,
+      !!grid && usesGrid(pattern, env.paintOpts.patterns, env.params),
+    );
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
-  const paintFill = ({ pattern, seed }, x, y, w, h, node = {}, F = null) =>
+  const paintFill = (
+    { pattern, seed, grid },
+    x,
+    y,
+    w,
+    h,
+    node = {},
+    F = null,
+  ) =>
     paint(
       (node.strip ?? DEFAULTS.fill.strip) === false
         ? pattern
-        : fit(pattern, w, h),
-      { w, h, m: place(translate(x, y), F) },
+        : fitted({ pattern, grid }, w, h),
+      { w, h, m: place(translate(x, y), F), grid },
       { ...paintWith(F), seed, id: id() },
     );
 
@@ -612,7 +658,15 @@ export function renderLayout(layout, w, h, env) {
       case "fill":
         return regions
           ? ""
-          : paintFill(filling(node, ctx), x, y, w, h, node, F);
+          : paintFill(
+              { ...filling(node, ctx), grid: gridOf(node, ctx, keys) },
+              x,
+              y,
+              w,
+              h,
+              node,
+              F,
+            );
       case "over":
         return node.children
           .map((k, i) =>
@@ -968,7 +1022,7 @@ export function renderLayout(layout, w, h, env) {
     if (!shape.cmds.length || !kid) return;
     // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
     if (kid.type === "fill" || covered)
-      addRegion(kid, kidKeys, shape.box, ctxFor(`${path}/c`));
+      addRegion(kid, kidKeys, shape.box, ctxFor(`${path}/c`), !covered);
     else {
       const [fx, fy, fw, fh] = shape.frame();
       go(kid, fx, fy, fw, fh, `${path}/c`, kidKeys);
@@ -992,10 +1046,12 @@ export function renderLayout(layout, w, h, env) {
     const { outline, box, frame } = shape;
     // a fill fills the box
     if (kid?.type === "fill") {
-      const { pattern, seed } = filling(kid, ctxFor(`${path}/c`, F));
+      const ctx = ctxFor(`${path}/c`, F),
+        { pattern, seed } = filling(kid, ctx),
+        grid = gridOf(kid, ctx, kidKeys);
       return paint(
-        fit(pattern, box[2], box[3]),
-        { w: box[2], h: box[3], m: place(translate(box[0], box[1]), F) },
+        fitted({ pattern, grid }, box[2], box[3]),
+        { w: box[2], h: box[3], m: place(translate(box[0], box[1]), F), grid },
         { ...paintWith(F), seed, id: id(), clip: outline },
       );
     }

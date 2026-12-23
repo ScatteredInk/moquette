@@ -85,7 +85,7 @@ export const PATTERN_REQUIRED = {
 
 export const LAYOUT_OPTIONS = {
   split: ["axis", "parts", "rule", "ruleColour"],
-  fill: ["slot", "pattern", "key", "strip"],
+  fill: ["slot", "pattern", "key", "grid", "strip"],
   solid: ["colour"],
   over: ["children"],
   edge: ["side", "thickness", "colour"],
@@ -371,6 +371,28 @@ export function duotoneProblem(run) {
   }
   return null;
 }
+// the most columns, and the most rows, of a fill's grid
+const MAX_GRID = 64;
+/**
+ * Why a fill can't take a grid, as [where in the pair (`[0]`), message], or null if it can; `given` lists the constants
+ * each number can be, itself once it is resolved
+ */
+export function gridProblem(grid, given = (n) => [n]) {
+  if (!Array.isArray(grid) || grid.length !== 2)
+    return [
+      "",
+      `fill's grid must be [columns, rows], not ${JSON.stringify(grid)}`,
+    ];
+  for (const [i, n] of grid.entries())
+    for (const x of given(n))
+      if (!(Number.isInteger(x) && x >= 1 && x <= MAX_GRID))
+        return [
+          `[${i}]`,
+          `the ${i ? "rows" : "columns"} of a fill's grid must be a whole number from 1 to ${MAX_GRID}, not ${JSON.stringify(x)}`,
+        ];
+  return null;
+}
+
 /** the colour slots a well-formed duotone names, each as [slot, where in the run] */
 export const toneSlots = (run) =>
   run.flatMap((tone, i) =>
@@ -535,6 +557,14 @@ function givenLeaves(v) {
   }
   return [];
 }
+
+/** whether a value can be drawn from a range */
+const holdsRange = (v) =>
+  Array.isArray(v)
+    ? v.some(holdsRange)
+    : isObject(v) &&
+      ((isValue(v) && v.value === "range") ||
+        Object.values(v).some(holdsRange));
 
 /**
  * the runs written in a cutout's duotone, each with its config path: the run itself, or every one inside a value and the
@@ -1034,6 +1064,25 @@ export function checkLayout(node, path, inPattern = false) {
         const problem = duotoneProblem(run);
         if (problem) fail(`${at}${problem[0]}`, problem[1]);
       }
+    } else if (k === "grid") {
+      checkValue(x, `${path}.grid`);
+      for (const grid of leaves(x).filter(Array.isArray))
+        grid.forEach((n, i) => {
+          if (holdsRange(n))
+            fail(
+              `${path}.grid[${i}]`,
+              "a range gives fractions, and a fill's grid takes whole numbers; pick chooses between numbers",
+            );
+        });
+      // a step's increment isn't a value it gives, so it need only be a number
+      const given = (n) => [
+        ...givenLeaves(n),
+        ...leaves(n).filter((leaf) => !isNumber(leaf)),
+      ];
+      for (const grid of leaves(x)) {
+        const problem = gridProblem(grid, given);
+        if (problem) fail(`${path}.grid${problem[0]}`, problem[1]);
+      }
     } else if (node.type === "text") {
       checkValue(x, `${path}.${k}`);
       const problem = isValue(x) ? null : textOptionProblem(k, x);
@@ -1087,8 +1136,9 @@ const COLOUR_OPTIONS = {
 };
 /**
  * The names a pattern or layout uses, each with its config path: colour slots, shape kinds, patterns it draws with `ref`,
- * patterns its layout nodes place directly, and fonts; and `pairs`, the shapes each cutout sized [w, h] can name, null for
- * a window. Constants inside value nodes count; a param's value can't be known until it is drawn.
+ * patterns its layout nodes place directly, and fonts; `pairs`, the shapes each cutout sized [w, h] can name, null for a
+ * window; and `grids`, the fills with a grid. Constants inside value nodes count; a param's value can't be known until it
+ * is drawn.
  */
 export function namesIn(
   node,
@@ -1100,6 +1150,7 @@ export function namesIn(
     placed: [],
     fonts: [],
     pairs: [],
+    grids: [],
   },
 ) {
   if (!isObject(node)) return out;
@@ -1135,6 +1186,8 @@ export function namesIn(
     for (const r of refNames(node.name)) out.refs.push([r, `${path}.name`]);
   for (const [v, at] of placedIn(node))
     for (const p of refNames(v)) out.placed.push([p, `${path}.${at}`]);
+  if (node.type === "fill" && node.grid !== undefined)
+    out.grids.push([node, `${path}.grid`]);
   if (node.type === "text" && node.font !== undefined)
     for (const f of leaves(node.font)) out.fonts.push([f, `${path}.font`]);
   if (node.type === "border" && node.corner !== undefined) {

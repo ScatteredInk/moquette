@@ -15,7 +15,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | node | effect |
 |---|---|
 | `split(axis, parts, { rule, ruleColour })` | cuts the region along `'x'` or `'y'`. Each part is `[size, child]` or `[size, child, { min }]`; `size` is a fraction of the length, 0 or more (or a value); a part with no length draws nothing; `'*'` parts share whatever is left; and an `'auto'` part takes the length its text needs (see [A region sized by its text](#a-region-sized-by-its-text)). `min`, a fraction of the length (or a value), is the least a part gives way to an `'auto'` part. `rule` draws a line of that width in px on each cut (`true` = 4), in `ruleColour` (default `'ink'`) |
-| `fill(slot, { strip })`, `fill({ pattern, key, strip })` | fills the region with the design's pattern for `slot`, or with a pattern named in place of a slot (see [A pattern placed directly](#a-pattern-placed-directly)). In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
+| `fill(slot, { grid, strip })`, `fill({ pattern, key, grid, strip })` | fills the region with the design's pattern for `slot`, or with a pattern named in place of a slot (see [A pattern placed directly](#a-pattern-placed-directly)). `grid: [columns, rows]` lays a grid over the region, which a `subdivide` cuts along (see [A grid over a region](#a-grid-over-a-region)). In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
@@ -352,6 +352,36 @@ layouts: { masthead: fill({ pattern: 'waves', key: 'strip' }) }
 ```
 
 Without the `key`, the random values differ, and [`changes`](/guide/collections#changing-the-look) lists the items that draw differently. A stored design that holds the slot's entry keeps its default SVG ids. One that lacks it (a design made before the look had the slot) draws the same picture with other default ids; give `draw` an `id` where ids must not move. `changes` doesn't compare ids.
+
+## A grid over a region
+
+A title's panel and the pattern under it line up when both keep to the same lines. `grid: [columns, rows]` on a `fill` lays those lines over its region, evenly spaced. A [`subdivide`](/guide/patterns#recursion) that fills the region cuts along them, and whatever shares the region is placed on them by fractions of it:
+
+```js
+over(
+  fill('cover', { grid: [8, 4] }),
+  // from the first column line to the seventh, and from the first row line to the third
+  box({ at: [1 / 8, 1 / 4], size: [6 / 8, 2 / 4] }, over(solid('base'), text({ field: 'title', font: 'display' }))),
+)
+// in JSON: { "type": "fill", "slot": "cover", "grid": [8, 4] }
+```
+
+Over 740 × 714 px, the cells of an 8 × 4 grid are 92.5 × 178.5 px.
+
+- `columns` and `rows` are whole numbers from 1 to 64. The pair, or either number, can be a value: `grid: lookup('format', { tall: [4, 12] }, [8, 4])`. `createGenerator` refuses a wrong constant, including those inside values; `draw` and `geometry` refuse a wrong grid a value gives.
+- It works with a slot or a pattern placed directly, in a layout or in a [pattern's region](/guide/patterns#regions). `panels` and `border` don't take it.
+- The layout places nodes on the grid with the fractions they already take; nothing snaps to it. They line up when they share the `fill`'s region, as the entries of an `over` do. A cutout's own `fill` covers a box larger than the cutout ([Nodes](#nodes)), and its grid lies over that box.
+
+**What `subdivide` does with it.**
+
+- A block that spans several cells is cut only on a grid line: the one nearest to where `ratio` would cut, or the nearer to the block's start when two are as near. It is cut across its longer side in px, but not across a side one cell long while the other has a line left. A block of one cell goes on dividing as it does without a grid. So every cut lies on a grid line or inside one cell, at any size and with any `ratio`.
+- `depth`, `min`, `stop`, `rule`, the smallest block drawn and the random values are those it has without a grid. An 8 × 4 grid has 32 cells, which takes 5 levels to reach; with a smaller `depth`, or in a block that `stop` ends early, some lines aren't cut. For a cut on every line, set `min` to `depth`.
+- It applies to a `subdivide` that divides the whole region: the pattern itself, or one in its `layers` or reached through `ref`. One inside a cell, a shape or a turned frame ignores the grid.
+- In a region more than 3:1, a `subdivide` that a `lookup` chooses in the pattern is drawn over the whole region, not tiled in square cells as the [strip rules](/guide/patterns#strips) tile it without a grid.
+
+Other patterns draw as they do without a grid. A lattice sets its own cells; for even cells that fill the region, use a `subdivide` whose `min` is its `depth`. A `grid` on a `fill` none of whose patterns has such a `subdivide` is refused when the generator is made; without a palette this isn't checked. In a look with [variants](/guide/variants), each variant is checked as a look of its own, so a `grid` is refused for a variant whose pattern can't use it, though another variant's can.
+
+[`geometry`](/guide/drawing#geometry) gives the `grid` on the `fill`'s region, so a page can place HTML on the same lines: the line after column `i` is at `x + w * i / columns` of the region's `box`. It doesn't say which lines the pattern cut. The design records nothing for a grid. Adding one redraws only the items whose cuts weren't already on its lines, and [`changes`](/guide/collections#changing-the-look) lists them.
 
 ## Fixed designs
 

@@ -18,7 +18,7 @@ import { SHAPES, checkShape, isRigid, shapeCommands } from "./geometry.js";
 import { isBuilt, checkBuilt, checkBuiltShapes, shapesFor } from "./shapes.js";
 import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
 import { isValue, isLookup } from "./values.js";
-import { baseName, placedIn, refNames } from "./patterns.js";
+import { baseName, placedIn, refNames, usesGrid } from "./patterns.js";
 import {
   checkItem,
   checkItems,
@@ -1024,6 +1024,35 @@ function generatorOf(look, inVariant = null) {
         ),
       );
   if (inVariant && coloured) checkDrawn(reached, drawn);
+  // a grid on a fill none of whose patterns can cut along it is refused: of a slot's, every pattern it may choose; without
+  // a palette there are no patterns to check
+  if (coloured) {
+    const roots = [
+      ...Object.entries(layouts).flatMap(([name, l]) =>
+        isLayout(l)
+          ? [[l, `layouts.${name}`]]
+          : Object.entries(l).map(([alt, a]) => [a, `layouts.${name}.${alt}`]),
+      ),
+      // in a variant, only the patterns its layouts reach
+      ...Object.entries(ownPatterns)
+        .filter(([p]) => !inVariant || drawn.has(p))
+        .map(([p, node]) => [node, `patterns.${p}`]),
+    ];
+    for (const [root, at] of roots)
+      for (const [node, path] of namesIn(root, at).grids) {
+        const names =
+          node.slot === undefined
+            ? refNames(node.pattern)
+            : own(slotChoices, node.slot) || choices;
+        if (
+          names.length &&
+          !names.some((p) => usesGrid(library[baseName(p)], library))
+        )
+          throw new Error(
+            `${path}: ${node.slot === undefined ? `no pattern it places (${names.join(", ")})` : `no pattern the slot "${node.slot}" can choose`} divides the region with subdivide, so nothing would be cut along the grid`,
+          );
+      }
+  }
   // every slot is checked; from here on, the slots are those items' designs choose: a slot only layouts with fixed
   // designs reach isn't chosen
   if (Object.keys(fixed).length) {
