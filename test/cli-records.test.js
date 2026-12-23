@@ -1398,6 +1398,131 @@ test("draw and render, run from another folder, show the part of an image an ite
   }
 });
 
+test("draw and render show the whole of an image on the disc's paper label, with fit: 'contain' (#200 L10)", {
+  skip,
+}, async (t) => {
+  const dir = scratch(t);
+  const elsewhere = mkdtempSync(join(tmpdir(), "moquette-elsewhere-"));
+  t.after(() => rmSync(elsewhere, { recursive: true, force: true }));
+  // the paper label, a circle 162 across at the disc's centre, 300, 300, holds the item's label whole; the title, the
+  // artist and the spindle hole over it are left out, so the image is seen
+  const look = withoutPicture(JSON.parse(readFileSync(CONFIG, "utf8")));
+  const children = look.layouts.disc.children;
+  const at = children.findIndex((c) => c.colour === "paper");
+  children.splice(at + 1);
+  children[at] = { ...children[at], content: "label", fit: "contain" };
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  const config = join(dir, "records.json"),
+    itemsFile = join(dir, "items.json");
+  writeFileSync(config, JSON.stringify(look));
+  // a 160 × 80 PNG, green with a mark 16 across in each corner
+  const marks = {
+    "top left": [0, 0, "#ff0000"],
+    "top right": [144, 0, "#0000ff"],
+    "bottom left": [0, 64, "#ff00ff"],
+    "bottom right": [144, 64, "#000000"],
+  };
+  const image = await toPng(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"><rect width="160" height="80" fill="#00ff00"/>${Object.values(
+      marks,
+    )
+      .map(
+        ([x, y, c]) =>
+          `<rect x="${x}" y="${y}" width="16" height="16" fill="${c}"/>`,
+      )
+      .join("")}</svg>`,
+  );
+  mkdirSync(join(dir, "images"));
+  writeFileSync(join(dir, "images", "low-tide.png"), image);
+  // the label's image is required, so every item names one
+  const items = parseCollection(original).map((item) => ({
+    ...item,
+    content: { label: "images/low-tide.png" },
+  }));
+  const id = items[0].id;
+  writeFileSync(itemsFile, formatCollection(items));
+  const draw = () =>
+    moquette(
+      elsewhere,
+      "draw",
+      config,
+      "--layout",
+      "disc",
+      "--items",
+      itemsFile,
+      "--item",
+      id,
+      "-o",
+      "disc.svg",
+    );
+  const drawn = draw();
+  assert.equal(drawn.code, 0, drawn.err);
+  const svg = readFileSync(join(elsewhere, "disc.svg"), "utf8");
+  const tag = svg.match(/<image [^>]*>/)[0].replace(/href="[^"]*"/, 'href="…"');
+  t.diagnostic(`draw: ${tag}`);
+  // 2 : 1 in the circle: 162 × 2/√5 wide
+  const [x, y, w, h] = ["x", "y", "width", "height"].map((k) =>
+    Number(tag.match(new RegExp(` ${k}="([^"]*)"`))[1]),
+  );
+  assert.ok(Math.abs(w - (162 * 2) / Math.sqrt(5)) < 0.05, tag);
+  assert.ok(Math.abs(w / h - 2) < 0.001, tag);
+  const png = await toPng(svg);
+  for (const [corner, [mx, my, colour]] of Object.entries(marks)) {
+    const px = Math.floor(x + ((mx + 8) / 160) * w),
+      py = Math.floor(y + ((my + 8) / 80) * h);
+    const seen = pixel(png, px, py);
+    t.diagnostic(`the ${corner} mark at (${px}, ${py}): ${seen}`);
+    assert.deepEqual(
+      seen,
+      [1, 3, 5]
+        .map((i) => Number.parseInt(colour.slice(i, i + 2), 16))
+        .concat(255),
+      corner,
+    );
+  }
+  // above the image, the label's paper
+  const paper = look.palette.fixed.paper;
+  const above = pixel(png, 300, Math.floor(y - 10));
+  t.diagnostic(`above the image: ${above}; paper is ${paper}`);
+  assert.deepEqual(
+    above,
+    [1, 3, 5]
+      .map((i) => Number.parseInt(paper.slice(i, i + 2), 16))
+      .concat(255),
+  );
+  const r = moquette(
+    elsewhere,
+    "render",
+    config,
+    "--items",
+    itemsFile,
+    "-o",
+    "out",
+  );
+  assert.equal(r.code, 0, r.err);
+  assert.equal(
+    readFileSync(
+      join(elsewhere, "out", `${fileSafe(id)}-disc.svg`),
+      "utf8",
+    ).trimEnd(),
+    svg.trimEnd(),
+  );
+
+  // an https: image, whose size can't be read, is refused by name
+  items[0].content = { label: "https://example.com/low-tide.png" };
+  writeFileSync(itemsFile, formatCollection(items));
+  const refused = draw();
+  t.diagnostic(`an https: image: ${refused.err.trim()}`);
+  assert.equal(refused.code, 1);
+  assert.match(
+    refused.err,
+    new RegExp(
+      `item "${id}": image "label" is a URL, https://example\\.com/low-tide\\.png; its cutout has fit: 'contain'`,
+    ),
+  );
+});
+
 test("changes --since -o draws an item with a framed image with the previous version, as changesSince compares it (#161, #172 I16)", {
   skip,
 }, (t) => {

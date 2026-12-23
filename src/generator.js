@@ -115,8 +115,9 @@ const dataUrlBytes = (url) => {
 };
 // draw's image for a cutout, { href, size }: a value with a scheme or starting with / written as given; a path beside the
 // collection read with options.images, once per drawing, its bytes written as a data: URL, its string as given, or the
-// href of { href, size }. `size`, the image's [width, height], only for an image with a show: read from the bytes'
-// header (a path's or a data: URL's), or given by images. `who` names the item
+// href of { href, size }. `size`, the image's [width, height], only for an image with a show or a contained one: read from
+// the bytes' header (a path's or a data: URL's), or given by images; with paths as written, a contained image is taken
+// as square. `who` names the item
 const imageOf = (who, opts) => {
   const asWritten = opts[PATHS_AS_WRITTEN] === true,
     read = new Map(),
@@ -164,14 +165,20 @@ const imageOf = (who, opts) => {
     if (r.why) throw new Error(`${at}; ${r.why}`);
     return r.size;
   };
-  return (field, value) => {
+  return (field, value, contained = false) => {
     const src = imageSrc(value),
-      show = typeof value === "string" ? null : value.show;
+      show = typeof value === "string" ? null : value.show,
+      why = contained ? "its cutout has fit: 'contain'" : "it has a show";
+    if (contained && asWritten) return { href: src, size: [1, 1] };
     const path = imagePath(src);
     const named = `${who}: image ${JSON.stringify(field)}`;
     if (path === null || asWritten) {
-      if (!show || path !== null) return { href: src };
-      // a data: URL, the only value besides a path a show is allowed with; its size read once a drawing, as a path's
+      if ((!show && !contained) || path !== null) return { href: src };
+      if (!/^data:/i.test(src))
+        throw new Error(
+          `${named} is a URL, ${src}; ${why}, so draw needs its size: give a path beside the collection, read with draw's images, or a data: URL`,
+        );
+      // a data: URL, the only value besides a path whose size can be read; it is read once a drawing, as a path's
       const at = `${named} is a data: URL`;
       if (!dataSizes.has(src)) {
         const bytes = dataUrlBytes(src);
@@ -182,11 +189,11 @@ const imageOf = (who, opts) => {
     }
     const at = `${named} is a path beside the collection, ${path}`;
     const r = got(at, path);
-    if (!show) return { href: r.href };
+    if (!show && !contained) return { href: r.href };
     if (r.size) return { href: r.href, size: r.size };
     if (!r.bytes)
       throw new Error(
-        `${at}; it has a show, so draw needs its size: images gave a URL; give its bytes, or { href, size }`,
+        `${at}; ${why}, so draw needs its size: images gave a URL; give its bytes, or { href, size }`,
       );
     if (!r.measured) r.measured = sizeOf(at, r.bytes);
     return { href: r.href, size: r.measured };
@@ -1923,7 +1930,9 @@ function generatorOf(look, inVariant = null) {
    * An image's path beside the collection is read with `options.images`: bytes are written as a `data:` URL, a string as
    * the href. An image `{ src, show }` shows the part `show` as large as fits in the cutout's frame (its outline's
    * bounding box), never smaller than covering the frame with a bleed of 1, the part centred as far as that allows; its
-   * size is read from a PNG, JPEG or GIF header, or given by `images` as `{ href, size }`.
+   * size is read from a PNG, JPEG or GIF header, or given by `images` as `{ href, size }`. In a cutout with
+   * `fit: 'contain'`, the image, or its `show`, is drawn whole, in the largest rectangle of its proportions inside the
+   * outline; its size is read or given in the same way.
    * @param {import('./types.js').Item} item
    * @param {string} name
    * @param {import('./types.js').DrawOptions} [opts]
@@ -1933,7 +1942,7 @@ function generatorOf(look, inVariant = null) {
    *   too), the message naming the item, the layout and every field, and `error.problems` listing them; if the item's
    *   design holds only layout choices; naming the item, the image and the path, for a path beside the collection that
    *   `options.images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF, with
-   *   `placeholders` too), for an image with a `show` whose size it can't read (a plain URL from `images`, a header it
+   *   `placeholders` too), for an image with a `show` or a contained one whose size it can't read (a plain URL, a header it
    *   can't read, a JPEG whose EXIF orientation isn't 1, a `data:` URL that isn't PNG, JPEG or GIF, with `placeholders`
    *   too), and for a value in `options.content` checkCollection would refuse; in a look without a palette.
    *   For a layout with a fixed design, the item's design isn't read, and no image path is read
@@ -2182,7 +2191,8 @@ function generatorOf(look, inVariant = null) {
    * draws; a draft, what its params reach in every alternative of each layout and in every pattern its slots allow (its
    * lookups, and each `when` without a value drawn at random, resolved by its params). A design of layout choices only, in
    * a look with a palette, is a draft with those choices pinned: it reaches what its params reach in the alternative it
-   * names. A cutout's child is reached only when the item doesn't give the image the cutout names.
+   * names. A cutout's child is reached only when the item doesn't give the image the cutout names, or the cutout has
+   * `fit: 'contain'`.
    * Sees the item alone: a field always given through draw's options is reported missing. `data` is never read.
    * @param {import('./types.js').Item} item
    * @returns {import('./types.js').Problem[]} missing and unmatched fields layout by layout, in the look's order, then

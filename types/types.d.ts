@@ -611,6 +611,10 @@ export type CutoutNode = {
      */
     content?: string | undefined;
     /**
+     * how the image sits in the outline: `'cover'` fills it, in place of the child; `'contain'` shows the whole image, or its `show`, in the largest rectangle inside it, over the child or `colour`
+     */
+    fit?: "cover" | "contain" | undefined;
+    /**
      * the outline's centre, as fractions of the region
      */
     at?: [Value<number>, Value<number>] | Value<[number, number]> | undefined;
@@ -635,7 +639,7 @@ export type CutoutNode = {
      */
     strokeWidth?: Value<number> | undefined;
     /**
-     * fills the outline when there is no image and no child
+     * fills the outline when there is no child and no image that covers it
      */
     colour?: Value<ColourSlot> | undefined;
     color?: Value<ColourSlot> | undefined;
@@ -646,7 +650,7 @@ export type CutoutNode = {
         darkFirst: string[];
     })[] | null> | undefined;
     /**
-     * shown in the outline when there is no image
+     * shown in the outline when no image covers it
      */
     child?: ValueNode | LayoutNode | undefined;
     anchor?: string | undefined;
@@ -1227,7 +1231,7 @@ export type Design = {
 };
 /**
  * An image in an item's `content`: a string, a path beside the collection or a URL, or `{ src, show }`, the image and
- * the part of it every cutout shows as large as fits in its outline. `{ src }`, or `show: null`, is the string `src`.
+ * the part of it every cutout shows as large as fits in its outline (whole, in a cutout with `fit: 'contain'`). `{ src }`, or `show: null`, is the string `src`.
  */
 export type ImagePart = {
     /**
@@ -1509,7 +1513,7 @@ export type DrawOptions = {
      */
     text?: Record<string, string | null> | null | undefined;
     /**
-     * reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL; a URL written as the href; or `{ href, size }`, the URL and the image's [width, height] in pixels. For an image with a `show`, its size is read from the bytes' header, or given as `size`; a plain URL throws. Without it, a path throws
+     * reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL; a URL written as the href; or `{ href, size }`, the URL and the image's [width, height] in pixels. For an image with a `show`, or in a cutout with `fit: 'contain'`, its size is read from the bytes' header, or given as `size`; a plain URL throws. Without it, a path throws
      */
     images?: ((path: string) => Uint8Array | string | {
         href: string;
@@ -1642,8 +1646,10 @@ export type TextLine = {
  * its own (its path ends in `"child"`), clipped by the cutout's outline. When the item gives the image the cutout's
  * `content` names, the child isn't drawn: its box is the cutout's 1.2 × `size` box, whatever the child is, with no regions
  * inside it; with a part (`show`), draw writes the image larger and the outline clips it, and the box is still the
- * 1.2 × `size` box. A lookup that chooses no child for the item's params then gives no child region. Otherwise a
- * `fill` child has the 1.2 × `size` box its pattern is painted in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
+ * 1.2 × `size` box. With `fit: 'contain'` the regions are those of the child behind the image, as without it; the image's
+ * place isn't given, as geometry reads no image. A lookup that chooses no child for the item's params gives no child
+ * region behind an image that covers the cutout. Otherwise a `fill` child has the 1.2 × `size` box its pattern is painted
+ * in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
  * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant chooses has such a path too.
  * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
@@ -1775,7 +1781,7 @@ export type Problem = {
 /**
  * One field a layout reads. A text field is required unless every text node reading it is optional; an image, when a
  * cutout naming it has no child; a param, unless every read (param() or lookup()) has `otherwise`. What a cutout's child
- * reads is listed as any other read; an item that gives the cutout's image doesn't need it for that child.
+ * reads is listed as any other read; an item that gives an image that covers the cutout doesn't need it for that child.
  */
 export type FieldRead = {
     required: boolean;

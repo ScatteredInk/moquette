@@ -307,16 +307,17 @@
  * @property {Value<string>} [shape]  the outline's shape, by name; a value's names must be written in the look, so `param` can't give it
  * @property {string} [windowSlot]  the window slot whose shape the design gives, when there is no `shape`
  * @property {string} [content]  the name of the item's image it shows; only a cutout shows images
+ * @property {'cover' | 'contain'} [fit]  how the image sits in the outline: `'cover'` fills it, in place of the child; `'contain'` shows the whole image, or its `show`, in the largest rectangle inside it, over the child or `colour`
  * @property {[Value<number>, Value<number>] | Value<[number, number]>} [at]  the outline's centre, as fractions of the region
  * @property {Value<number | [number, number]> | [Value<number>, Value<number>]} [size]  the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions
  * @property {Value<number>} [rotate]  degrees clockwise about the outline's centre; turns everything in the cutout
  * @property {Value<'x' | 'y' | false | null>} [mirror]  `'x'` swaps left and right, `'y'` top and bottom, before the turn; mirrors everything in the cutout
  * @property {Value<ColourSlot>} [stroke]  the edge's colour slot
  * @property {Value<number>} [strokeWidth]  the edge's width, in px
- * @property {Value<ColourSlot>} [colour]  fills the outline when there is no image and no child
+ * @property {Value<ColourSlot>} [colour]  fills the outline when there is no child and no image that covers it
  * @property {Value<ColourSlot>} [color]
  * @property {Value<Array<string | string[] | { darkFirst: string[] }> | false | null>} [duotone]  recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours
- * @property {LayoutNode | ValueNode} [child]  shown in the outline when there is no image
+ * @property {LayoutNode | ValueNode} [child]  shown in the outline when no image covers it
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
  */
@@ -590,7 +591,7 @@
 
 /**
  * An image in an item's `content`: a string, a path beside the collection or a URL, or `{ src, show }`, the image and
- * the part of it every cutout shows as large as fits in its outline. `{ src }`, or `show: null`, is the string `src`.
+ * the part of it every cutout shows as large as fits in its outline (whole, in a cutout with `fit: 'contain'`). `{ src }`, or `show: null`, is the string `src`.
  * @typedef {object} ImagePart
  * @property {string} src  the image: a path beside the collection or a URL, as a string in `content` is; with a `show`, a
  *   path or a `data:` URL, whose size draw reads from its bytes
@@ -734,7 +735,7 @@
  * @property {Record<string, string | ImagePart | null> | null} [content]  image name → a path beside the collection, a URL or `{ src, show }`, shown in the cutouts whose `content` names it; a value replaces the item's whole, `show` included
  * @property {Record<string, any> | null} [params]  values for param() in the layout; a number must be a number, not text such as "0.5"
  * @property {Record<string, string | null> | null} [text]  field → text, set by the layout's `text` nodes
- * @property {(path: string) => Uint8Array | string | { href: string, size: [number, number] }} [images]  reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL; a URL written as the href; or `{ href, size }`, the URL and the image's [width, height] in pixels. For an image with a `show`, its size is read from the bytes' header, or given as `size`; a plain URL throws. Without it, a path throws
+ * @property {(path: string) => Uint8Array | string | { href: string, size: [number, number] }} [images]  reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL; a URL written as the href; or `{ href, size }`, the URL and the image's [width, height] in pixels. For an image with a `show`, or in a cutout with `fit: 'contain'`, its size is read from the bytes' header, or given as `size`; a plain URL throws. Without it, a path throws
  * @property {boolean} [inner]  return the drawing without its `<svg>` wrapper
  * @property {string} [preserveAspectRatio]  set on the `<svg>` element
  * @property {number} [minCell]  subdivide and a ref to a pattern that refers to itself stop at a cell smaller than twice this, in pixels (default 1)
@@ -801,8 +802,10 @@
  * its own (its path ends in `"child"`), clipped by the cutout's outline. When the item gives the image the cutout's
  * `content` names, the child isn't drawn: its box is the cutout's 1.2 × `size` box, whatever the child is, with no regions
  * inside it; with a part (`show`), draw writes the image larger and the outline clips it, and the box is still the
- * 1.2 × `size` box. A lookup that chooses no child for the item's params then gives no child region. Otherwise a
- * `fill` child has the 1.2 × `size` box its pattern is painted in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
+ * 1.2 × `size` box. With `fit: 'contain'` the regions are those of the child behind the image, as without it; the image's
+ * place isn't given, as geometry reads no image. A lookup that chooses no child for the item's params gives no child
+ * region behind an image that covers the cutout. Otherwise a `fill` child has the 1.2 × `size` box its pattern is painted
+ * in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
  * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant chooses has such a path too.
  * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
@@ -857,7 +860,7 @@
 /**
  * One field a layout reads. A text field is required unless every text node reading it is optional; an image, when a
  * cutout naming it has no child; a param, unless every read (param() or lookup()) has `otherwise`. What a cutout's child
- * reads is listed as any other read; an item that gives the cutout's image doesn't need it for that child.
+ * reads is listed as any other read; an item that gives an image that covers the cutout doesn't need it for that child.
  * @typedef {object} FieldRead
  * @property {boolean} required
  * @property {any} [default]  for a param that isn't required, its `otherwise`, when every read gives the same constant;

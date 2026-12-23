@@ -314,15 +314,16 @@ A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions
 | `shape` | string, or a value |  | the outline's shape, by name; a value's names must be written in the look, so `param` can't give it |
 | `windowSlot` | string | `'window'` | the window slot whose shape the design gives, when there is no `shape` |
 | `content` | string |  | the name of the item's image it shows; only a cutout shows images |
+| `fit` | `'cover'` or `'contain'` | `'cover'` | how the image sits in the outline: `'cover'` fills it, in place of the child; `'contain'` shows the whole image, or its `show`, in the largest rectangle inside it, over the child or `colour` |
 | `at` | point `[x, y]`, or a value | `[.5, .5]` | the outline's centre, as fractions of the region |
 | `size` | number or `[w, h]`, or a value | `.6` | the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions |
 | `rotate` | number, or a value | `0` | degrees clockwise about the outline's centre; turns everything in the cutout |
 | `mirror` | `'x'`, `'y'`, `false` or `null`, or a value | `false` | `'x'` swaps left and right, `'y'` top and bottom, before the turn; mirrors everything in the cutout |
 | `stroke` | colour slot, or a value |  | the edge's colour slot |
 | `strokeWidth` | number, or a value | `0` | the edge's width, in px |
-| `colour` | colour slot, or a value | `'base'` | fills the outline when there is no image and no child |
+| `colour` | colour slot, or a value | `'base'` | fills the outline when there is no child and no image that covers it |
 | `duotone` | list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value |  | recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours |
-| `child` | layout node, lookup or byVariant |  | shown in the outline when there is no image |
+| `child` | layout node, lookup or byVariant |  | shown in the outline when no image covers it |
 
 ### `panels`
 

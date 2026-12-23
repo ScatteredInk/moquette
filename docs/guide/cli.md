@@ -49,7 +49,7 @@ Lists the colours, patterns (with open patterns expanded per motif), motifs, win
 ]
 ```
 
-An image in an item's `content` that is a path, such as `photos/botany-bay-1965.jpg`, is a file beside the items file, read from the items file's folder (the working folder with `--items -`). `draw`, `render` and `gallery` write its bytes into the SVG as a `data:` URL ([Image paths](/guide/drawing#image-paths)), so their SVG files and the gallery page hold their images, wherever they are written and opened. A path with a `..` segment or a `\` is refused. An image `{ "src": "photos/botany-bay-1965.jpg", "show": [0.2, 0.25, 0.4, 0.45] }` shows that part in every cutout ([The part of an image](/guide/drawing#the-part-of-an-image)).
+An image in an item's `content` that is a path, such as `photos/botany-bay-1965.jpg`, is a file beside the items file, read from the items file's folder (the working folder with `--items -`). `draw`, `render` and `gallery` write its bytes into the SVG as a `data:` URL ([Image paths](/guide/drawing#image-paths)), so their SVG files and the gallery page hold their images, wherever they are written and opened. A path with a `..` segment or a `\` is refused. An image `{ "src": "photos/botany-bay-1965.jpg", "show": [0.2, 0.25, 0.4, 0.45] }` shows that part in every cutout ([The part of an image](/guide/drawing#the-part-of-an-image)). For such a part, and for a cutout with `fit: 'contain'`, the image's size is read from the file.
 
 An item without a design is a draft. Only `compose` and `refit` write the file: `compose` stores a design for each draft, and `refit` stores the designs of a new look. `draw`, `render`, `gallery` and `changes` read it and never write it.
 

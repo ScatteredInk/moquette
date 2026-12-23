@@ -171,7 +171,7 @@ The only edits made to a look during an upgrade are those that keep its drawings
 - the effect of `draw`'s other options, such as `minCell`;
 - sizes that aren't the item's, the look's or in `sizes`;
 - drafts;
-- image files: each path is written as itself, so a file that `images` can't read isn't found.
+- image files: each path is written as itself, so a file that `images` can't read isn't found, and an image in a cutout with `fit: 'contain'` is placed as if it were square.
 
 ### From 0.3 to 0.4
 
