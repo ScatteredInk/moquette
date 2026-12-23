@@ -1669,6 +1669,24 @@ function generatorOf(look, inVariant = null) {
     return out;
   };
 
+  // A design with the first value stored for every named choice it lacks, which is what it draws; one that lacks none is
+  // returned as it is. Apart from `filled`, as draw hashes a design's choices in its ids as they are stored
+  const withChoices = (design) => {
+    const lacks = designChoices.filter(
+      (name) => own(design.choices, name) === undefined,
+    );
+    if (!lacks.length) return design;
+    const choices = {
+      ...design.choices,
+      ...Object.fromEntries(lacks.map((name) => [name, named[name][0]])),
+    };
+    if (design.choices !== undefined || design.contrast === undefined)
+      return { ...design, choices };
+    // written where compose writes them, before the contrast
+    const { contrast, ...rest } = design;
+    return { ...rest, choices, contrast };
+  };
+
   // A stored design as the fields that fix it while the items after it are composed: its patterns and windows for this
   // generator's slots, and each layout's alternative and each named choice as drawn (the first, when the design names
   // none), so that the items after it are composed as if it had been composed in its place
@@ -2261,7 +2279,8 @@ function generatorOf(look, inVariant = null) {
 
   // A new design for a stored design this generator can't draw, given by `composeWith(pinned)` in the item's place, keeping every choice of the old
   // design this generator still accepts: its seed, each layout's alternative, each window slot's shape, each pattern
-  // slot's pattern, its base and contrast, and each accent in its place. Only what it can't accept is chosen again
+  // slot's pattern, each named choice's value, its base and contrast, and each accent in its place. Only what it can't
+  // accept is chosen again; a named choice it lacks has its first value
   const renewal = (design, composeWith) => {
     const keeps = (f) => {
       try {
@@ -2294,6 +2313,17 @@ function generatorOf(look, inVariant = null) {
         checkPattern(name) &&
         (!own(slotChoices, slot) || own(slotChoices, slot).includes(name)),
     );
+    if (design.choices == null || isObject(design.choices))
+      pins.choices = Object.fromEntries(
+        designChoices
+          .map((name) => [
+            name,
+            own(design.choices, name) === undefined
+              ? named[name][0]
+              : design.choices[name],
+          ])
+          .filter(([name, value]) => named[name].includes(value)),
+      );
     if (keeps(() => scheme.hex(design.base))) pins.base = design.base;
     if (
       design.contrast &&
@@ -2404,6 +2434,7 @@ function generatorOf(look, inVariant = null) {
     pinsOf,
     composer,
     filled,
+    withChoices,
     contrastOf: scheme?.contrastOf,
     renewal,
   };
@@ -2426,7 +2457,9 @@ function generatorOf(look, inVariant = null) {
     compose,
     options,
     choose,
-    ...unlessChoices(named, { changes, changesSince, refit }),
+    changes,
+    changesSince,
+    refit,
     draw,
     geometry,
     colours,
@@ -2773,10 +2806,10 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
   /**
    * Applies a look change: returns the collection as this generator, the changed look, has it. Every stored design this
    * generator can draw (that passes check) is kept; for a pattern slot or window slot it lacks, the choice draw fills in is
-   * stored on it, and a design without a contrast (or with null) is given the one this generator derives, so it draws as
+   * stored on it, for a named choice it lacks, the choice's first value, and a design without a contrast (or with null) is given the one this generator derives, so it draws as
    * it did. Every stored design this generator can't draw is given a new design, composed in its place after the items
    * before it (as compose and options compose), keeping every choice of the old design this generator accepts: its seed, each layout's
-   * alternative, each window slot's shape, each pattern slot's pattern, its base and contrast, and each accent in its
+   * alternative, each window slot's shape, each pattern slot's pattern, each named choice's value, its base and contrast, and each accent in its
    * place; only the others are chosen again, and a contrast not kept is derived again. These are the items `changes` lists
    * with an error without `layout` for the new look. Drafts, and every field but `design`, are unchanged; the collection given isn't changed. The same
    * collection gives the same result. When `changes` lists nothing, no design is renewed and the collection returned is
@@ -2821,7 +2854,7 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
         fits = false;
       }
       if (fits) {
-        let design = part.filled(item.design);
+        let design = part.withChoices(part.filled(item.design));
         // a design without a contrast is given the one this generator derives for it
         if (design.contrast == null)
           design = { ...design, contrast: part.contrastOf(design) };
@@ -3040,8 +3073,6 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
       throw new Error(
         "changes compares with another look: give it a generator from createGenerator",
       );
-    if (Object.keys(next.vocabulary.choices).length)
-      throw notWithChoices("changes");
     const added = addedSizes(opts, "changes");
     const theirs = new Set(next.vocabulary.layouts),
       theirFixed = FIXED.get(next);
@@ -3110,8 +3141,6 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
       throw new Error(
         "changesSince compares with moquette 0.2 or later: this generator is from moquette 0.1, whose draw takes a design",
       );
-    if (Object.keys(previous.vocabulary.choices ?? {}).length)
-      throw notWithChoices("changesSince");
     const added = addedSizes(opts, "changesSince");
     return compareSides(
       collection,
@@ -3139,22 +3168,6 @@ const copyOfChoices = (choices) =>
   Object.fromEntries(
     Object.entries(choices).map(([name, values]) => [name, [...values]]),
   );
-// the error of a call that doesn't take a look with named choices
-const notWithChoices = (call) =>
-  new Error(`${call} doesn't take a look with choices`);
-// the calls that compare or renew designs, each refused in a look with named choices
-const unlessChoices = (choices, calls) =>
-  Object.keys(choices).length
-    ? Object.fromEntries(
-        Object.keys(calls).map((call) => [
-          call,
-          () => {
-            throw notWithChoices(call);
-          },
-        ]),
-      )
-    : calls;
-
 /**
  * The generator of a look with variants, its form checked and its spelling British: one generator for each variant, made
  * from its own look, and calls that take the item's, or the one their options name.
@@ -3296,7 +3309,9 @@ function generatorWithVariants(look, variants) {
     compose,
     options,
     choose,
-    ...unlessChoices(look.choices, { changes, changesSince, refit }),
+    changes,
+    changesSince,
+    refit,
     draw: (item, name, opts) => drawing(item, name).draw(item, name, opts),
     geometry: (item, name, opts) =>
       drawing(item, name).geometry(item, name, opts),

@@ -32,6 +32,7 @@ import {
   subdivide,
   text,
 } from "../src/index.js";
+import { createGenerator as previousVersion } from "moquette-0.3";
 import { composeSeeds } from "../src/generator.js";
 
 // named choices: values a look lists, one of which each design records, and byChoice, a table read by it
@@ -1116,37 +1117,13 @@ test("a fixed design gives every choice its layout reaches", () => {
   reading("two");
 });
 
-test("what doesn't take a look with choices yet refuses it", () => {
-  const gen = createGenerator(look()),
-    before = createGenerator(look({ choices: undefined }));
-  const series = [item()];
-  for (const [call, run] of Object.entries({
-    refit: () => gen.refit(series),
-    changes: () => gen.changes(series, gen),
-    changesSince: () => gen.changesSince(series, gen),
-  }))
-    assert.throws(run, new RegExp(`${call} doesn't take a look with choices`));
-  assert.throws(() => before.changes(series, gen), /changes doesn't take/);
-  assert.throws(
-    () => before.changesSince(series, gen),
-    /changesSince doesn't take/,
+test("an empty object of choices names none", () => {
+  const gen = createGenerator(look({ choices: {} }));
+  assert.deepEqual(gen.vocabulary.choices, {});
+  assert.equal(
+    "choices" in gen.compose([{ id: "x" }]).collection[0].design,
+    false,
   );
-  // nor in a look with variants
-  const variants = { v: {}, w: {} },
-    both = createGenerator(look({ variants })),
-    kinds = createGenerator(look({ choices: undefined, variants })),
-    kept = series.map((x) => ({ ...x, variant: "v" }));
-  for (const run of [
-    () => both.refit(kept),
-    () => both.changes(kept, kinds),
-    () => both.changesSince(kept, kinds),
-    () => kinds.changes(kept, both),
-    () => kinds.changesSince(kept, both),
-  ])
-    assert.throws(run, /doesn't take a look with choices/);
-  assert.deepEqual(before.vocabulary.choices, {});
-  // an empty object names none
-  createGenerator(look({ choices: {} })).compose(series);
 });
 
 test("byChoice in JSON is the node it makes, and the look given isn't changed", () => {
@@ -1849,5 +1826,286 @@ test("a cutout sized by its text goes round what a choice gives: its child, shap
         }),
       ),
     /child\.values\["two"\]: .*this entry of its byChoice holds no text node/,
+  );
+});
+
+// changing the look: the shelf with a choice gained, reordered, reduced and removed
+const listed = (gen, items, next) =>
+  gen.changes(items, next).items.map((x) => x.id);
+
+test("a look gains a choice: changes lists what its first value draws differently, and refit stores it", () => {
+  const before = createGenerator(
+    look({
+      choices: undefined,
+      patterns: { spots: shape("circle", { colour: "a" }) },
+    }),
+  );
+  const gains = (mode) =>
+    createGenerator(
+      look({
+        choices: { mode },
+        patterns: {
+          spots: shape("circle", {
+            colour: byChoice("mode", { one: "a", two: "b" }),
+          }),
+        },
+      }),
+    );
+  const items = composed(before, ids(4));
+  const same = gains(["one", "two"]),
+    other = gains(["two", "one"]);
+  assert.deepEqual(before.changes(items, same), {
+    fixed: { layouts: [], errors: [], unsized: [] },
+    items: [],
+  });
+  assert.deepEqual(listed(before, items, other), ["i0", "i1", "i2", "i3"]);
+  const { collection, renewed } = same.refit(items);
+  assert.deepEqual(renewed, []);
+  assert.deepEqual(
+    collection.map((x) => x.design),
+    items.map((x) => ({ ...x.design, choices: { mode: "one" } })),
+  );
+  for (const [i, x] of collection.entries())
+    assert.equal(drawn(same, x), drawn(before, items[i]));
+  // written where compose writes them
+  assert.deepEqual(
+    Object.keys(collection[0].design),
+    Object.keys(composed(same, ids(1))[0].design),
+  );
+  // stored, they draw the same whichever value comes first, and a second refit changes nothing
+  assert.deepEqual(listed(same, collection, other), []);
+  assert.deepEqual(same.refit(collection).collection, collection);
+  assert.equal(same.refit(collection).collection[0], collection[0]);
+  // a design with null, or one of the choices, is given the rest
+  const [x] = items;
+  for (const choices of [null, {}, { gone: "x" }])
+    assert.deepEqual(
+      same.refit([{ ...x, design: { ...x.design, choices } }]).collection[0]
+        .design.choices,
+      { ...choices, mode: "one" },
+    );
+  // a draft stays one, and so does a design of layout choices only
+  const drafts = [{ id: "a" }, { id: "b", design: { seed: 1 } }];
+  assert.deepEqual(same.refit(drafts).collection, drafts);
+});
+
+test("a value removed: changes lists the designs that hold it with an error, and refit chooses that choice again", () => {
+  const gen = createGenerator(shelf()),
+    next = createGenerator(
+      shelf({ choices: { ...inks, treatment: ["mono", "duo", "paper"] } }),
+    );
+  const items = composed(gen, ids(12));
+  const held = items
+    .filter((x) => x.design.choices.treatment === "pop")
+    .map((x) => x.id);
+  assert.ok(held.length);
+  const report = gen.changes(items, next).items;
+  assert.deepEqual(
+    report.map((x) => x.id),
+    held,
+  );
+  for (const { errors } of report) {
+    assert.equal(errors.length, 1);
+    assert.match(
+      errors[0].error,
+      /^the new look can't draw its design: "pop" is not a value of the choice "treatment"/,
+    );
+  }
+  const { collection, renewed } = next.refit(items);
+  assert.deepEqual(renewed, held);
+  for (const [i, { id, design }] of collection.entries()) {
+    const old = items[i].design;
+    if (!held.includes(id)) {
+      assert.deepEqual(design, old);
+      continue;
+    }
+    assert.notEqual(design.choices.treatment, "pop");
+    assert.notEqual(
+      design.choices.treatment,
+      collection[i - 1]?.design.choices.treatment,
+    );
+    assert.deepEqual(
+      { ...design, choices: { ...design.choices, treatment: "pop" } },
+      old,
+    );
+  }
+  // renewed for another reason, a design keeps its values, and one it lacks is the first
+  const bars = createGenerator(
+    shelf({ patterns: { bars: patterns.bars, colony2: colony } }),
+  );
+  const at = items.findIndex(
+    (x) =>
+      x.design.patterns.field === "colony" &&
+      x.design.choices.geometry !== "now",
+  );
+  const { design } = items[at];
+  const lacking = { ...design, choices: { geometry: design.choices.geometry } };
+  const [again] = bars.refit([{ id: "a", design: lacking }]).collection;
+  assert.deepEqual(again.design.choices, {
+    treatment: "mono",
+    geometry: design.choices.geometry,
+  });
+  assert.notEqual(again.design.patterns.field, "colony");
+});
+
+test("a choice removed or renamed lists only what draws differently, and its entry stays", () => {
+  const gen = createGenerator(shelf());
+  const items = composed(gen, ids(12));
+  // the geometry no longer read: `now` drawn for every design
+  const next = createGenerator(
+    shelf({
+      choices: { treatment: inks.treatment, shapes: inks.geometry },
+      patterns: {
+        bars: patterns.bars,
+        colony: layers(
+          ground("base"),
+          shape("circle", {
+            colour: byChoice("treatment", { mono: "a", duo: "b" }, "paper"),
+            size: byChoice(
+              "shapes",
+              { now: range(0.3, 0.5), apart: range(0.1, 0.3) },
+              range(0.6, 0.9),
+            ),
+          }),
+        ),
+      },
+    }),
+  );
+  assert.deepEqual(
+    listed(gen, items, next),
+    items
+      .filter(
+        ({ design: d }) =>
+          d.patterns.field === "colony" && d.choices.geometry !== "now",
+      )
+      .map((x) => x.id),
+  );
+  const { collection, renewed } = next.refit(items);
+  assert.deepEqual(renewed, []);
+  for (const [i, x] of collection.entries())
+    assert.deepEqual(x.design.choices, {
+      ...items[i].design.choices,
+      shapes: "now",
+    });
+});
+
+test("in variants, refit stores and renews only the choices the item's variant reads", () => {
+  const made = (treatment) =>
+    createGenerator(
+      shelf({
+        choices: { ...inks, treatment },
+        variants: {
+          research: { slots: { field: ["colony"] } },
+          plain: { slots: { field: ["bars"] } },
+        },
+      }),
+    );
+  const gen = made(inks.treatment),
+    next = made(["mono", "duo"]);
+  const items = composed(gen, [
+    { id: "a", variant: "research" },
+    { id: "b", variant: "plain" },
+  ]);
+  // an entry the variant doesn't read isn't checked
+  const [a, b] = items.map((x) => ({
+    ...x,
+    design: { ...x.design, choices: { treatment: "pop" } },
+  }));
+  assert.deepEqual(
+    gen.changes([a, b], next).items.map((x) => [x.id, x.errors.length]),
+    [["a", 1]],
+  );
+  const { collection, renewed } = next.refit([a, b]);
+  assert.deepEqual(renewed, ["a"]);
+  assert.ok(["mono", "duo"].includes(collection[0].design.choices.treatment));
+  assert.equal(collection[0].design.choices.geometry, "now");
+  assert.equal(collection[1], b);
+  assert.equal("choices" in next.refit([items[1]]).collection[0].design, false);
+});
+
+test("changes in a fixed design's choice are listed once", () => {
+  const made = (value) =>
+    createGenerator(
+      shelf({
+        choices: { ...inks, back: ["plain", "dark"] },
+        layouts: {
+          cover: fill("field"),
+          back: solid(byChoice("back", { plain: "paper", dark: "ink" })),
+        },
+        sizes: { cover: [300, 400], back: [300, 400] },
+        fixed: {
+          back: {
+            base: "natural",
+            accents: ["red", "navy"],
+            contrast: "green",
+            patterns: {},
+            seed: 1,
+            choices: { back: value },
+          },
+        },
+      }),
+    );
+  const gen = made("plain");
+  const report = gen.changes(composed(gen, ids(3)), made("dark"));
+  assert.deepEqual(report.fixed.layouts, ["back"]);
+  assert.deepEqual(report.items, []);
+});
+
+test("without a palette, changes compares geometry by the choices read", () => {
+  const made = (form, more = {}) =>
+    createGenerator(
+      look({
+        choices: { form },
+        layouts: { cover: cutout({ shape: byChoice("form"), colour: "a" }) },
+        ...more,
+      }),
+    );
+  const forms = ["square", "circle"];
+  const sketch = made(forms, { palette: undefined });
+  const items = composed(sketch, ids(4));
+  assert.deepEqual(listed(sketch, items, made(forms)), []);
+  assert.deepEqual(
+    sketch
+      .changes(items, made(["square"], { palette: undefined }))
+      .items.map((x) => x.id),
+    items.filter((x) => x.design.choices.form === "circle").map((x) => x.id),
+  );
+  assert.throws(() => sketch.refit(items), /the look has no palette/);
+});
+
+test("changesSince compares a look with choices with the look the previous version drew", () => {
+  const { choices: _, ...plain } = look();
+  const previous = previousVersion(plain);
+  const made = (mode) =>
+    createGenerator(
+      look({
+        choices: { mode },
+        layouts: {
+          cover: over(
+            fill("field"),
+            edge({
+              side: "left",
+              colour: "a",
+              when: byChoice("mode", { one: false, two: true }),
+            }),
+          ),
+        },
+      }),
+    );
+  const items = composed(createGenerator(plain), ids(3));
+  assert.deepEqual(
+    made(["one", "two"]).changesSince(items, previous).items,
+    [],
+  );
+  const report = made(["two", "one"]).changesSince(items, previous).items;
+  assert.deepEqual(
+    report.map((x) => [x.id, x.layouts, x.errors]),
+    ids(3).map((x) => [x.id, ["cover"], []]),
+  );
+  // the previous version reads no choices stored since
+  const stored = made(["one", "two"]).refit(items).collection;
+  assert.deepEqual(
+    made(["one", "two"]).changesSince(stored, previous).items,
+    [],
   );
 });

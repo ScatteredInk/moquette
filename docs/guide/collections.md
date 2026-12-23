@@ -129,8 +129,8 @@ A new look can change how stored designs draw, and it can leave some designs it 
 
 `next.refit(collection)` applies the change and returns `{ collection, renewed }`:
 
-- A stored design `next` can draw is kept. If it lacks a pattern slot or window slot, `refit` stores the choice `draw` fills in, and if it lacks `contrast` or has `null`, the contrast `next` derives, so the item draws as before (see [Adding a layout](#adding-a-layout)).
-- A stored design `next` can't draw (an item `changes` lists with an error without `layout`, for the new look) is replaced by a new design composed in its place. The new design keeps every choice of the old one that `next` accepts: seed, layout alternatives, window shapes, patterns, base, contrast, and each accent in its place. Only the others are chosen again: removing a colour from the palette renews the base, accent or contrast that was that colour. `renewed` lists these items.
+- A stored design `next` can draw is kept. If it lacks a pattern slot or window slot, `refit` stores the choice `draw` fills in, if it lacks a [named choice](/guide/choices#changing-the-choices), the choice's first value, and if it lacks `contrast` or has `null`, the contrast `next` derives, so the item draws as before (see [Adding a layout](#adding-a-layout)).
+- A stored design `next` can't draw (an item `changes` lists with an error without `layout`, for the new look) is replaced by a new design composed in its place. The new design keeps every choice of the old one that `next` accepts: seed, layout alternatives, window shapes, patterns, named choices, base, contrast, and each accent in its place. Only the others are chosen again: removing a colour from the palette renews the base, accent or contrast that was that colour. `renewed` lists these items.
 - Drafts, designs that hold only layout choices, and every field but `design`, are unchanged. The collection given isn't changed.
 - In a look without a palette, `refit` throws "the look has no palette".
 

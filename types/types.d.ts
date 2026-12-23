@@ -1950,7 +1950,7 @@ export type Vocabulary = {
     variants: string[];
 };
 /**
- * What createGenerator returns. In a look with `choices`, changes, changesSince and refit throw.
+ * What createGenerator returns.
  */
 export type Generator = {
     /**
@@ -1974,7 +1974,7 @@ export type Generator = {
      */
     changesSince: (collection: Collection, previous: Generator, options?: ChangesSinceOptions) => VersionChanges;
     /**
-     * applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
+     * applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks, the first value of each named choice it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
      */
     refit: (collection: Collection) => RefitResult;
     /**

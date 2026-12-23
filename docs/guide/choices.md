@@ -30,8 +30,6 @@ collection[0].design.choices;                             // { treatment: 'duo',
 magazine.draw(collection[0], 'cover', { size: [600, 800] });
 ```
 
-`refit`, `changes` and `changesSince` refuse a look with choices.
-
 ## The look's choices
 
 `look.choices` maps a choice's name to the list of its values.
@@ -111,6 +109,22 @@ For a choice it doesn't keep, `options` offers only the values used least that d
 const { design } = collection[0];
 magazine.choose(collection, 'aerial-history', { ...design, choices: { ...design.choices, geometry: 'apart' } });
 ```
+
+## Changing the choices
+
+[`changes` and `refit`](/guide/collections#changing-the-look) apply a change to the look's choices as any other:
+
+| change | stored designs |
+|---|---|
+| a choice added | drawn with its first value, and listed by `changes` if that draws them differently. `refit` stores it |
+| a value added after the first | unchanged |
+| another value put first | designs that lack the choice are drawn with it, so `changes` lists those it draws differently. `refit` stores the first value of the look it runs with, so store the choices with `refit` before reordering them |
+| a value removed | designs that hold it are listed with an error, and `refit` chooses that choice again, keeping the rest |
+| a choice removed or renamed | the old entry isn't read; designs are listed only if they draw differently. `refit` leaves the entry in a design it keeps |
+
+`refit` stores a choice a design lacks, so the design's default SVG ids change once.
+
+Without a palette, `changes` compares [geometry](/guide/drawing#geometry), with each node's path in the look. Moving a node under `byChoice` changes its path, so every item is listed once, though nothing moves.
 
 ## Fixed designs
 
