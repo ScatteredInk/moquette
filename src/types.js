@@ -647,12 +647,14 @@
  * @property {DesignPart[]} [keep]  parts that are the same in every design, taken from `current`, else from the item's stored design
  * @property {Design | null} [current]  a design to keep parts from in place of the item's stored design, e.g. one not stored yet; it must pass check
  * @property {number | null} [at]  for a new item, its place from 0, before the item now at that place (default: the end); refused for an item in the collection
+ * @property {string | null} [variant]  for a new item in a look with variants, its variant (default: the look's `defaultVariant`); refused for an item in the collection
  */
 
 /**
  * Options of a generator's choose.
  * @typedef {object} ChooseOptions
  * @property {number | null} [at]  for a new item, its place from 0 (default: the end); refused for an item in the collection
+ * @property {string | null} [variant]  for a new item in a look with variants, its variant (default: the look's `defaultVariant`), stored on the item when given; refused for an item in the collection
  */
 
 /**
@@ -899,10 +901,9 @@
  */
 
 /**
- * What createGenerator returns. In a look with variants, compose, options, choose, problems, changes, changesSince and refit
- * throw.
+ * What createGenerator returns. In a look with variants, problems, changes, changesSince and refit throw.
  * @typedef {object} Generator
- * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
+ * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and its `variant` in a look with variants, and doesn't change the collection given
  * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one
  * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
  * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChanges} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), as `{ fixed, items }`: for each listed item, the layouts that differ, those either can't draw and those with no size, and its problems; `fixed` lists the same for the layouts both looks give a fixed design, compared once when the collection holds a stored design; changes nothing

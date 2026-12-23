@@ -69,7 +69,8 @@ const NO_PALETTE = "the look has no palette";
  * items before it, with pinned fields fixed. This is moquette 0.1's compose(items); the CLI and the documentation's
  * pictures use it for items with pinned fields.
  * @param {import('./types.js').Generator} generator
- * @param {Array<{ seed: string | number, pinned?: Partial<import('./types.js').Design> } | string | number>} items
+ * @param {Array<{ seed: string | number, pinned?: Partial<import('./types.js').Design>, variant?: string } | string | number>} items
+ *   `variant` only in a look with variants
  * @returns {import('./types.js').Design[]}
  */
 export function composeSeeds(generator, items) {
@@ -79,13 +80,14 @@ export function composeSeeds(generator, items) {
   return fn(items);
 }
 
-// an item never repeats its predecessor's choice when there is another; with `counts` (look.spread, the default) it also
-// picks among the options used least so far, so choices are spread evenly over a sequence; one random draw breaks the tie
-const pickFrom = (R, list, avoid, counts) => {
-  let pool =
-    list.length > 1 && avoid !== undefined
-      ? list.filter((x) => x !== avoid)
-      : list;
+// an item never repeats a neighbour's choice when there is another (`avoid`: the neighbours' choices, the one that matters
+// most first, which is avoided when not all can be); with `counts` (look.spread, the default) it also picks among the
+// options used least so far, so choices are spread evenly over a sequence; one random draw breaks the tie
+const pickFrom = (R, list, avoid = [], counts = undefined) => {
+  let pool = list;
+  for (const a of avoid)
+    if (a !== undefined && pool.some((x) => x !== a))
+      pool = pool.filter((x) => x !== a);
   if (counts) {
     const least = Math.min(...pool.map((x) => counts.get(x) || 0));
     pool = pool.filter((x) => (counts.get(x) || 0) === least);
@@ -267,7 +269,7 @@ const seedOf = (design) => {
     );
   return design.seed !== undefined ? design.seed : design.variant;
 };
-const asItem = (item, i) => {
+const asItem = (item, i, withVariant) => {
   const n = i + 1;
   if (typeof item === "string" || typeof item === "number")
     item = { seed: item };
@@ -276,7 +278,7 @@ const asItem = (item, i) => {
   if (typeof item.seed !== "string" && typeof item.seed !== "number")
     throw new Error(`item ${n} needs a seed: a string or a number`);
   for (const k of Object.keys(item))
-    if (k !== "seed" && k !== "pinned")
+    if (k !== "seed" && k !== "pinned" && !(withVariant && k === "variant"))
       throw new Error(`item ${n} has "${k}"; an item has only seed and pinned`);
   if (item.pinned !== undefined) {
     if (!isObject(item.pinned))
@@ -325,7 +327,7 @@ const isObject = (x) =>
   x !== null && typeof x === "object" && !Array.isArray(x);
 const isId = (x) => typeof x === "string" && x !== "";
 // the options of a generator's options
-const OPTIONS_KEYS = ["count", "roll", "keep", "current", "at"];
+const OPTIONS_KEYS = ["count", "roll", "keep", "current", "at", "variant"];
 // the options of a generator's geometry
 const GEOMETRY_KEYS = ["size", "text", "content", "params"];
 // the options of a generator's draw
@@ -601,7 +603,7 @@ export function createGenerator(look, opts = {}) {
 
 /**
  * The generator of a look without variants, its form checked and its spelling British. Or, with `inVariant`, that of the
- * look one variant makes (variantLook), which has no byVariant left: `{ name, names, patterns, inherited }`, the
+ * look one variant makes (variantLook), which has no byVariant left: `{ name, names, colours, patterns, inherited }`, the
  * variant's name, the patterns the look can choose, those the variant lists (or undefined) and the slots whose lists of
  * patterns are the look's own
  */
@@ -609,6 +611,7 @@ function generatorOf(look, inVariant = null) {
   const coloured = look.palette != null;
   // the generator, in errors about a design
   const here = inVariant ? `variant "${inVariant.name}"` : "this generator";
+  const its = `${here}'s`;
   // the look's fixed designs: copied, so a later change to the look doesn't reach the generator
   const fixed = Object.fromEntries(
     Object.entries(look.fixed || {}).map(([name, d]) => [
@@ -1326,39 +1329,45 @@ function generatorOf(look, inVariant = null) {
         );
   };
 
-  // Designs, composed oldest first: each depends only on the items before it, so a new item never changes an earlier
-  // design. Anything pinned wins, and a pinned design still counts as a neighbour.
-  function composeSeeds(items) {
-    if (!Array.isArray(items))
-      throw new Error(
-        'compose takes an array of items, e.g. [{ seed: "first-post" }]',
-      );
-    items = items.map(asItem);
-    // a pinned slot must be one of this generator's (a design drawn later may carry extra slots; a pin can't add them)
-    items.forEach(({ pinned = {} }, i) => {
-      for (const slot of Object.keys(pinned.patterns || {}))
-        if (!slots.patterns.has(slot))
-          throw new Error(
-            `item ${i + 1}: "${slot}" is not one of this generator's pattern slots: ${[...slots.patterns].sort().join(", ")}`,
-          );
-      for (const slot of Object.keys(pinned.windows || {}))
-        if (!slots.windows.has(slot))
-          throw new Error(
-            `item ${i + 1}: "${slot}" is not one of this generator's window slots${slots.windows.size ? `: ${[...slots.windows].sort().join(", ")}` : " (it has none)"}`,
-          );
-    });
+  // a pinned slot must be one of this generator's (a design drawn later may carry extra slots; a pin can't add them); `i`
+  // is the item's place
+  const checkPins = ({ pinned = {} }, i) => {
+    for (const slot of Object.keys(pinned.patterns || {}))
+      if (!slots.patterns.has(slot))
+        throw new Error(
+          `item ${i + 1}: "${slot}" is not one of ${its} pattern slots: ${[...slots.patterns].sort().join(", ")}`,
+        );
+    for (const slot of Object.keys(pinned.windows || {}))
+      if (!slots.windows.has(slot))
+        throw new Error(
+          `item ${i + 1}: "${slot}" is not one of ${its} window slots${slots.windows.size ? `: ${[...slots.windows].sort().join(", ")}` : " (it has none)"}`,
+        );
+  };
+
+  // Composes a series one item at a time: a function that gives the next item its design, from its seed, what is pinned
+  // and `before`, the design of the item before it in the series. In a look with variants each variant has its own, called
+  // for the variant's items, so the rhythm, the bases used and the spread are the variant's; `prev`, the design before it
+  // in the variant, is `before` in a look without
+  const lookHex = (name) =>
+    inVariant ? inVariant.colours[name] : scheme.hex(name);
+  const composer = () => {
     const used = new Set(),
-      out = [],
       counts = new Map(),
       seen = (key) =>
         spread
           ? counts.get(key) || counts.set(key, new Map()).get(key)
           : undefined;
-    items.forEach(({ seed, pinned = {} }, n) => {
+    let n = 0,
+      prev;
+    return ({ seed, pinned = {} }, before) => {
       // every choice draws from its own stream, keyed by the seed and what is being chosen, so adding a pattern slot, a window slot or
       // a layout with alternatives to the look leaves every other choice of every design as it was
       const R = (key) => rng(hash(`${seed}\u0000${key}`)),
-        prev = out[n - 1];
+        // the choices of the two designs a choice doesn't repeat, the one that matters most first
+        neighbours = (field, key) => [
+          own(before?.[field], key),
+          own(prev?.[field], key),
+        ];
       // without a palette, a design holds only layout choices: each comes from its own stream, as it does with one
       let base, acc;
       const pats = {};
@@ -1368,7 +1377,7 @@ function generatorOf(look, inVariant = null) {
           R("accents"),
           n,
           used,
-          prev,
+          { before, prev, near: before && lookHex(before.base) },
           pinned,
         ));
         used.add(base);
@@ -1376,7 +1385,7 @@ function generatorOf(look, inVariant = null) {
           pats[slot] = pickFrom(
             R(`pattern:${slot}`),
             own(slotChoices, slot) || choices,
-            prev?.patterns[slot],
+            neighbours("patterns", slot),
             seen(`p:${slot}`),
           );
         Object.assign(pats, pinned.patterns);
@@ -1386,7 +1395,7 @@ function generatorOf(look, inVariant = null) {
         shp[slot] = pickFrom(
           R(`shape:${slot}`),
           windows,
-          prev?.windows?.[slot],
+          neighbours("windows", slot),
           seen(`s:${slot}`),
         );
       Object.assign(shp, pinned.windows);
@@ -1397,7 +1406,7 @@ function generatorOf(look, inVariant = null) {
           lay[name] = pickFrom(
             R(`layout:${name}`),
             alts,
-            prev?.layouts?.[name],
+            neighbours("layouts", name),
             seen(`l:${name}`),
           );
       for (const [name, alt] of Object.entries(pinned.layouts || {}))
@@ -1419,10 +1428,11 @@ function generatorOf(look, inVariant = null) {
         tally(counts, `s:${slot}`, p);
       for (const [name, a] of Object.entries(lay))
         tally(counts, `l:${name}`, a);
-      out.push(design);
-    });
-    return out;
-  }
+      n++;
+      prev = design;
+      return design;
+    };
+  };
 
   // A design holds only layout choices (windows, layouts, seed) in a look without a palette, and, in a look with one, when
   // it has no base: there it is a draft with those choices pinned
@@ -1507,212 +1517,12 @@ function generatorOf(look, inVariant = null) {
     return pins;
   };
 
-  /**
-   * Gives every item of a collection that has no design one, composed after the items before it. An item that has a design
-   * is returned unchanged, and is context for the items after it. In a look with a palette, a design without `base` holds
-   * only layout choices: its item is composed as a draft, with those choices pinned. Every stored design is checked against
-   * this generator, wherever it is in the collection. Reads each item's `id` and `design` only; a design given as `null`
-   * counts as absent.
-   * @param {import('./types.js').Collection} collection  items in the series' order
-   * @param {import('./types.js').ComposeOptions} [options]
-   * @returns {import('./types.js').ComposeResult}
-   * @throws {Error} if the collection isn't one (a list of objects with no unknown keys and unique ids; the values of fields
-   *   compose doesn't read aren't checked), if any stored design doesn't fit this generator, or with `strict` if an item has
-   *   no design or one of layout choices only; the message names the items
-   */
-  function compose(collection, options = {}) {
-    checkItems(collection);
-    if (!isObject(options))
-      throw new Error("compose's options must be an object: { strict }");
-    for (const k of Object.keys(options))
-      if (k !== "strict")
-        throw new Error(`compose has no option "${k}"; its option is strict`);
-    if (options.strict !== undefined && typeof options.strict !== "boolean")
-      throw new Error("compose's strict must be true or false");
-    // an item without a design, or with layout choices only in a look with a palette, is given one
-    const draft = (item) =>
-      item.design == null ||
-      (isObject(item.design) && choicesOnly(item.design));
-    const added = collection.filter(draft).map((item) => item.id);
-    if (options.strict && added.length)
-      throw new Error(
-        `compose (strict): ${added.length === 1 ? "an item has" : `${added.length} items have`} no design${coloured && collection.some((item) => item.design != null && draft(item)) ? " or only layout choices" : ""}: ${added.map((id) => JSON.stringify(id)).join(", ")}`,
-      );
-    // every stored design is checked, so a collection passes or fails whatever the order of its items
-    collection.forEach((item, n) => {
-      if (item.design == null) return;
-      try {
-        check(item.design);
-      } catch (e) {
-        throw new Error(
-          `${itemName(item, n)}: its design doesn't fit this generator: ${e.message}`,
-        );
-      }
-    });
-    // the items up to the last one without a design are composed; the items after it are returned as they are
-    const end = collection.findLastIndex(draft) + 1;
-    const seeds = collection
-      .slice(0, end)
-      .map((item) =>
-        item.design == null
-          ? { seed: item.id }
-          : { seed: item.id, pinned: pinsOf(item.design) },
-      );
-    const designs = composeSeeds(seeds);
-    return {
-      collection: collection.map((item, n) =>
-        draft(item) ? { ...item, design: designs[n] } : item,
-      ),
-      added,
-    };
-  }
-
-  // The item `id` names, for options and choose: its place and the item, or for an id not in the collection (a new item),
-  // the place it goes, `at` (from 0 to the collection's length; the end by default)
-  const placeOf = (collection, id, at, who) => {
-    if (!isId(id))
-      throw new Error(
-        `${who} names an item by its id, a non-empty string; got ${JSON.stringify(id) ?? String(id)}`,
-      );
-    const name = itemName({ id });
-    const n = collection.findIndex((item) => item.id === id);
-    if (n >= 0) {
-      if (at != null)
-        throw new Error(
-          `${who}: ${name} is already at place ${n}; at places a new item only`,
-        );
-      return { n, item: collection[n], name };
-    }
-    if (at == null) return { n: collection.length, name };
-    if (!Number.isInteger(at) || at < 0 || at > collection.length)
-      throw new Error(
-        `${who}: at, the place of the new ${name}, must be a whole number from 0 to ${collection.length}; got ${JSON.stringify(at) ?? String(at)}`,
-      );
-    return { n: at, name };
-  };
-
-  /**
-   * Up to `count` distinct designs for one item, each composed in the item's place: after the items before it (designs
-   * compose would give the drafts among them), with this generator. The same arguments give the same designs; another
-   * `roll` gives others. Nothing is stored. The parts listed in `keep` are the same in every design, taken from `current`,
-   * else from the item's stored design. Fewer than `count` are returned when no more distinct designs are found. An item
-   * whose design (or `current`) holds only layout choices is a draft with those choices pinned: every design keeps them.
-   * @param {import('./types.js').Collection} collection  items in the series' order
-   * @param {string} id  the item's id; an id not in the collection is a new item, placed at the end or at `at`
-   * @param {import('./types.js').OptionsOptions} [opts]
-   * @returns {import('./types.js').Design[]}
-   * @throws {Error} if the collection isn't one or a stored design doesn't fit this generator (as compose), if `current`
-   *   doesn't fit it, if a part to keep has no design to come from, or if `at` is given for an item in the collection or
-   *   isn't a place from 0 to the collection's length; the message names the item; in a look without a palette
-   */
-  function options(collection, id, opts = {}) {
-    if (!coloured) throw new Error(NO_PALETTE);
-    checkItems(collection);
-    const {
-      count = 6,
-      roll = 0,
-      keep = [],
-      current,
-      at,
-    } = optionsOf(opts, OPTIONS_KEYS, "options");
-    if (!Number.isInteger(count) || count < 1)
-      throw new Error(
-        `options' count must be a whole number from 1; got ${JSON.stringify(count) ?? String(count)}`,
-      );
-    if (!Number.isInteger(roll))
-      throw new Error(
-        `options' roll must be a whole number; got ${JSON.stringify(roll) ?? String(roll)}`,
-      );
-    if (!Array.isArray(keep))
-      throw new Error(
-        `options' keep must be a list of parts: ${Object.keys(PARTS).join(", ")}`,
-      );
-    const parts = keep.map((part) => {
-      const p = own(PART_ALIASES, part) ?? part;
-      if (typeof p !== "string" || !Object.hasOwn(PARTS, p))
-        throw new Error(
-          `options can't keep ${JSON.stringify(part) ?? String(part)}; the parts are ${Object.keys(PARTS).join(", ")}`,
-        );
-      return p;
-    });
-    const { n, item, name } = placeOf(collection, id, at, "options");
-    // every stored design is checked, as compose checks it, and the drafts before the item get the designs compose gives them
-    const composed = compose(collection).collection;
-    let from = item?.design ?? null;
-    if (current != null) {
-      try {
-        check(current);
-      } catch (e) {
-        throw new Error(
-          `options: the current design of ${name} doesn't fit this generator: ${e.message}`,
-        );
-      }
-      from = current;
-    }
-    const kept = {};
-    if (from != null && choicesOnly(from)) {
-      // a design of layout choices only pins those it holds; it has no colours or patterns to keep
-      Object.assign(kept, pinsOf(from));
-      for (const p of parts)
-        if (p === "colours" || p === "patterns")
-          throw new Error(
-            `options: the design of ${name} holds only layout choices, so it has no ${p} to keep`,
-          );
-    } else if (parts.length) {
-      if (from == null)
-        throw new Error(
-          `options: ${name} has no stored design to keep ${parts.join(", ")} from; give the design as current`,
-        );
-      const pins = pinsOf(from);
-      for (const p of parts)
-        for (const k of PARTS[p]) if (pins[k] !== undefined) kept[k] = pins[k];
-    }
-    const context = composed
-      .slice(0, n)
-      .map((x) => ({ seed: x.id, pinned: pinsOf(x.design) }));
-    // each option is composed on its own after the context, so each is what the item gets in that place with those kept
-    // parts. Option seeds don't name the item. Repeats are skipped; up to count * 8 seeds are tried
-    const out = [];
-    const seen = new Set();
-    for (let i = 0; out.length < count && i < count * 8; i++) {
-      const design = composeSeeds([
-        ...context,
-        { seed: `~${roll}~${i}`, pinned: kept },
-      ]).pop();
-      const key = JSON.stringify(design);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(design);
-    }
-    return out;
-  }
-
-  /**
-   * Stores a design on one item: returns a new collection in which that item has `design`. Every other item, and every
-   * other field of the item, is unchanged; the collection given isn't changed. A new id is added as an item `{ id, design }`
-   * at place `at`, the end by default.
-   * @param {import('./types.js').Collection} collection  items in the series' order
-   * @param {string} id  the item's id; an id not in the collection is a new item
-   * @param {import('./types.js').Design} design  a design that passes check
-   * @param {import('./types.js').ChooseOptions} [opts]
-   * @returns {import('./types.js').Collection}
-   * @throws {Error} if the collection isn't one, if the design doesn't pass check, or if `at` is given for an item in the
-   *   collection or isn't a place from 0 to the collection's length; the message names the item
-   */
-  function choose(collection, id, design, opts = {}) {
-    checkItems(collection);
-    const { at } = optionsOf(opts, ["at"], "choose");
-    const { n, item, name } = placeOf(collection, id, at, "choose");
-    try {
-      check(design);
-    } catch (e) {
-      throw new Error(
-        `choose: the design for ${name} doesn't fit this generator: ${e.message}`,
-      );
-    }
-    if (item) return collection.map((x, k) => (k === n ? { ...x, design } : x));
-    return [...collection.slice(0, n), { id, design }, ...collection.slice(n)];
-  }
+  // a look without variants composes every item in the same way
+  const part = { here, check, checkPins, choicesOnly, pinsOf, composer };
+  const { composeSeeds, compose, options, choose } = seriesCalls({
+    coloured,
+    partOf: () => part,
+  });
 
   /**
    * Refuse a design that names anything outside this generator. An alternative recorded for a layout the generator no longer
@@ -2697,6 +2507,7 @@ function generatorOf(look, inVariant = null) {
   });
   if (inVariant)
     IN_VARIANT.set(generator, {
+      part,
       layoutReads,
       altReads,
       drawn,
@@ -2715,6 +2526,282 @@ function generatorOf(look, inVariant = null) {
   FIXED.set(generator, fixed);
   if (coloured) COLOURED.add(generator);
   return generator;
+}
+
+/**
+ * The calls that compose a series: composeSeeds, compose, options and choose. `partOf(variant, who)` gives the part of the
+ * generator that composes the items of a variant, or refuses it, naming `who`; a look without variants has one part, and
+ * `variants` is absent. `coloured`: whether the look has a palette.
+ */
+function seriesCalls({ coloured, variants, partOf }) {
+  // an item as composeSeeds takes it, without what is pinned
+  const seedOfItem = ({ id, variant }) =>
+    variants ? { seed: id, variant } : { seed: id };
+
+  // Designs, composed oldest first: each depends only on the items before it, so a new item never changes an earlier
+  // design. Anything pinned wins, and a pinned design still counts as a neighbour
+  function composeSeeds(items) {
+    if (!Array.isArray(items))
+      throw new Error(
+        'compose takes an array of items, e.g. [{ seed: "first-post" }]',
+      );
+    items = items.map((item, i) => asItem(item, i, variants));
+    const parts = items.map((item, i) => {
+      const part = partOf(item.variant, `item ${i + 1}`);
+      part.checkPins(item, i);
+      return part;
+    });
+    const composers = new Map();
+    let before;
+    return items.map((item, i) => {
+      const part = parts[i];
+      if (!composers.has(part)) composers.set(part, part.composer());
+      before = composers.get(part)(item, before);
+      return before;
+    });
+  }
+
+  /**
+   * Gives every item of a collection that has no design one, composed after the items before it. An item that has a design
+   * is returned unchanged, and is context for the items after it. In a look with a palette, a design without `base` holds
+   * only layout choices: its item is composed as a draft, with those choices pinned. Every stored design is checked against
+   * this generator, wherever it is in the collection. Reads each item's `id` and `design` only, and in a look with
+   * variants its `variant`, whose colours, accents, rules, patterns and slots its design is composed from; a design given as
+   * `null` counts as absent.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {import('./types.js').ComposeOptions} [options]
+   * @returns {import('./types.js').ComposeResult}
+   * @throws {Error} if the collection isn't one (a list of objects with no unknown keys and unique ids; the values of fields
+   *   compose doesn't read aren't checked), in a look with variants if an item names none and there is no `defaultVariant`,
+   *   or names one the look doesn't have, if any stored design doesn't fit this generator, or with `strict` if an item has
+   *   no design or one of layout choices only; the message names the items
+   */
+  function compose(collection, options = {}) {
+    checkItems(collection);
+    if (!isObject(options))
+      throw new Error("compose's options must be an object: { strict }");
+    for (const k of Object.keys(options))
+      if (k !== "strict")
+        throw new Error(`compose has no option "${k}"; its option is strict`);
+    if (options.strict !== undefined && typeof options.strict !== "boolean")
+      throw new Error("compose's strict must be true or false");
+    // an item without a design, or with layout choices only in a look with a palette, is given one
+    const draft = (item) =>
+      item.design == null ||
+      (isObject(item.design) && coloured && item.design.base == null);
+    const added = collection.filter(draft).map((item) => item.id);
+    if (options.strict && added.length)
+      throw new Error(
+        `compose (strict): ${added.length === 1 ? "an item has" : `${added.length} items have`} no design${coloured && collection.some((item) => item.design != null && draft(item)) ? " or only layout choices" : ""}: ${added.map((id) => JSON.stringify(id)).join(", ")}`,
+      );
+    // the part of the generator that composes each item, of the item's variant
+    const parts = collection.map((item, n) =>
+      partOf(item.variant, itemName(item, n)),
+    );
+    // every stored design is checked, so a collection passes or fails whatever the order of its items
+    collection.forEach((item, n) => {
+      if (item.design == null) return;
+      try {
+        parts[n].check(item.design);
+      } catch (e) {
+        throw new Error(
+          `${itemName(item, n)}: its design doesn't fit ${parts[n].here}: ${e.message}`,
+        );
+      }
+    });
+    // the items up to the last one without a design are composed; the items after it are returned as they are
+    const end = collection.findLastIndex(draft) + 1;
+    const seeds = collection.slice(0, end).map((item, n) => ({
+      ...seedOfItem(item),
+      ...(item.design != null && { pinned: parts[n].pinsOf(item.design) }),
+    }));
+    const designs = composeSeeds(seeds);
+    return {
+      collection: collection.map((item, n) =>
+        draft(item) ? { ...item, design: designs[n] } : item,
+      ),
+      added,
+    };
+  }
+
+  // The item `id` names, for options and choose: its place and the item, or for an id not in the collection (a new item),
+  // the place it goes, `at` (from 0 to the collection's length; the end by default). With the part of the generator that
+  // composes it: of the item's variant, or for a new item of `variant`
+  const placeOf = (collection, id, { at, variant }, who) => {
+    if (!isId(id))
+      throw new Error(
+        `${who} names an item by its id, a non-empty string; got ${JSON.stringify(id) ?? String(id)}`,
+      );
+    const name = itemName({ id });
+    const n = collection.findIndex((item) => item.id === id);
+    if (n >= 0) {
+      if (at != null)
+        throw new Error(
+          `${who}: ${name} is already at place ${n}; at places a new item only`,
+        );
+      if (variant != null)
+        throw new Error(
+          `${who}: ${name} is in the collection, where it names its own variant; variant is for a new item only`,
+        );
+      const item = collection[n];
+      return { n, item, name, part: partOf(item.variant, name) };
+    }
+    if (variant != null && typeof variant !== "string")
+      throw new Error(
+        `${who}: variant, the variant of the new ${name}, must be a string; got ${JSON.stringify(variant) ?? String(variant)}`,
+      );
+    const part = partOf(variant, name);
+    if (at == null) return { n: collection.length, name, part };
+    if (!Number.isInteger(at) || at < 0 || at > collection.length)
+      throw new Error(
+        `${who}: at, the place of the new ${name}, must be a whole number from 0 to ${collection.length}; got ${JSON.stringify(at) ?? String(at)}`,
+      );
+    return { n: at, name, part };
+  };
+
+  /**
+   * Up to `count` distinct designs for one item, each composed in the item's place: after the items before it (designs
+   * compose would give the drafts among them), with this generator. The same arguments give the same designs; another
+   * `roll` gives others. Nothing is stored. The parts listed in `keep` are the same in every design, taken from `current`,
+   * else from the item's stored design. Fewer than `count` are returned when no more distinct designs are found. An item
+   * whose design (or `current`) holds only layout choices is a draft with those choices pinned: every design keeps them.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {string} id  the item's id; an id not in the collection is a new item, placed at the end or at `at`
+   * @param {import('./types.js').OptionsOptions} [opts]
+   * @returns {import('./types.js').Design[]}
+   * @throws {Error} if the collection isn't one or a stored design doesn't fit this generator (as compose), if `current`
+   *   doesn't fit it, if a part to keep has no design to come from, if `at` or `variant` is given for an item in the
+   *   collection, or if `at` isn't a place from 0 to the collection's length; the message names the item; in a look without a palette
+   */
+  function options(collection, id, opts = {}) {
+    if (!coloured) throw new Error(NO_PALETTE);
+    checkItems(collection);
+    const {
+      count = 6,
+      roll = 0,
+      keep = [],
+      current,
+      at,
+      variant,
+    } = optionsOf(opts, OPTIONS_KEYS, "options");
+    if (!Number.isInteger(count) || count < 1)
+      throw new Error(
+        `options' count must be a whole number from 1; got ${JSON.stringify(count) ?? String(count)}`,
+      );
+    if (!Number.isInteger(roll))
+      throw new Error(
+        `options' roll must be a whole number; got ${JSON.stringify(roll) ?? String(roll)}`,
+      );
+    if (!Array.isArray(keep))
+      throw new Error(
+        `options' keep must be a list of parts: ${Object.keys(PARTS).join(", ")}`,
+      );
+    const parts = keep.map((part) => {
+      const p = own(PART_ALIASES, part) ?? part;
+      if (typeof p !== "string" || !Object.hasOwn(PARTS, p))
+        throw new Error(
+          `options can't keep ${JSON.stringify(part) ?? String(part)}; the parts are ${Object.keys(PARTS).join(", ")}`,
+        );
+      return p;
+    });
+    const { n, item, name, part } = placeOf(
+      collection,
+      id,
+      { at, variant },
+      "options",
+    );
+    // every stored design is checked, as compose checks it, and the drafts before the item get the designs compose gives them
+    const composed = compose(collection).collection;
+    let from = item?.design ?? null;
+    if (current != null) {
+      try {
+        part.check(current);
+      } catch (e) {
+        throw new Error(
+          `options: the current design of ${name} doesn't fit ${part.here}: ${e.message}`,
+        );
+      }
+      from = current;
+    }
+    const kept = {};
+    if (from != null && part.choicesOnly(from)) {
+      // a design of layout choices only pins those it holds; it has no colours or patterns to keep
+      Object.assign(kept, part.pinsOf(from));
+      for (const p of parts)
+        if (p === "colours" || p === "patterns")
+          throw new Error(
+            `options: the design of ${name} holds only layout choices, so it has no ${p} to keep`,
+          );
+    } else if (parts.length) {
+      if (from == null)
+        throw new Error(
+          `options: ${name} has no stored design to keep ${parts.join(", ")} from; give the design as current`,
+        );
+      const pins = part.pinsOf(from);
+      for (const p of parts)
+        for (const k of PARTS[p]) if (pins[k] !== undefined) kept[k] = pins[k];
+    }
+    const context = composed.slice(0, n).map((x) => ({
+      ...seedOfItem(x),
+      pinned: partOf(x.variant, itemName(x)).pinsOf(x.design),
+    }));
+    // each option is composed on its own after the context, so each is what the item gets in that place with those kept
+    // parts. Option seeds don't name the item. Repeats are skipped; up to count * 8 seeds are tried
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; out.length < count && i < count * 8; i++) {
+      const design = composeSeeds([
+        ...context,
+        {
+          ...seedOfItem({
+            id: `~${roll}~${i}`,
+            variant: item?.variant ?? variant,
+          }),
+          pinned: kept,
+        },
+      ]).pop();
+      const key = JSON.stringify(design);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(design);
+    }
+    return out;
+  }
+
+  /**
+   * Stores a design on one item: returns a new collection in which that item has `design`. Every other item, and every
+   * other field of the item, is unchanged; the collection given isn't changed. A new id is added as an item `{ id, design }`,
+   * or `{ id, variant, design }` when `variant` is given, at place `at`, the end by default.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {string} id  the item's id; an id not in the collection is a new item
+   * @param {import('./types.js').Design} design  a design that passes check
+   * @param {import('./types.js').ChooseOptions} [opts]
+   * @returns {import('./types.js').Collection}
+   * @throws {Error} if the collection isn't one, if the design doesn't pass check, if `at` or `variant` is given for an item in the
+   *   collection, or if `at` isn't a place from 0 to the collection's length; the message names the item
+   */
+  function choose(collection, id, design, opts = {}) {
+    checkItems(collection);
+    const { at, variant } = optionsOf(opts, ["at", "variant"], "choose");
+    const { n, item, name, part } = placeOf(
+      collection,
+      id,
+      { at, variant },
+      "choose",
+    );
+    try {
+      part.check(design);
+    } catch (e) {
+      throw new Error(
+        `choose: the design for ${name} doesn't fit ${part.here}: ${e.message}`,
+      );
+    }
+    if (item) return collection.map((x, k) => (k === n ? { ...x, design } : x));
+    const added = { id, ...(variant != null && { variant }), design };
+    return [...collection.slice(0, n), added, ...collection.slice(n)];
+  }
+
+  return { composeSeeds, compose, options, choose };
 }
 
 // the error of a call that doesn't take a look with variants
@@ -2749,6 +2836,7 @@ function generatorWithVariants(look, variants) {
       each[name] = generatorOf(its, {
         name,
         names,
+        colours: coloured ? look.palette.colours : undefined,
         patterns: coloured ? look.variants[name].patterns?.slice() : undefined,
         inherited,
       });
@@ -2760,9 +2848,13 @@ function generatorWithVariants(look, variants) {
   const accentsOf = (name) =>
     look.variants[name].accents ?? look.accents ?? DEFAULTS.look.accents;
   const most = variants.reduce((a, b) => (accentsOf(b) > accentsOf(a) ? b : a));
-  IN_VARIANT.get(each[most]).checkRest(
-    named.filter((p) => !parts.some(({ drawn }) => drawn.has(p))),
-  );
+  try {
+    IN_VARIANT.get(each[most]).checkRest(
+      named.filter((p) => !parts.some(({ drawn }) => drawn.has(p))),
+    );
+  } catch (e) {
+    throw new Error(`variant "${most}": ${e.message}`);
+  }
 
   /** the generator of the variant `name`, or of `defaultVariant`; `who` names the item or the call */
   const inVariant = (name, who) => {
@@ -2812,13 +2904,18 @@ function generatorWithVariants(look, variants) {
   ];
   const { motifs, windows, layouts, fonts } = each[variants[0]].vocabulary;
   const colours = coloured ? { ...look.palette.colours } : {};
+  const { composeSeeds, compose, options, choose } = seriesCalls({
+    coloured,
+    variants,
+    partOf: (name, who) => IN_VARIANT.get(inVariant(name, who)).part,
+  });
   const refused = (call) => () => {
     throw notWithVariants(call);
   };
   const generator = deepFreeze({
-    compose: refused("compose"),
-    options: refused("options"),
-    choose: refused("choose"),
+    compose,
+    options,
+    choose,
     changes: refused("changes"),
     changesSince: refused("changesSince"),
     refit: refused("refit"),
@@ -2855,7 +2952,7 @@ function generatorWithVariants(look, variants) {
       variants: variants.slice(),
     },
   });
-  SEEDS.set(generator, refused("compose"));
+  SEEDS.set(generator, composeSeeds);
   SIZES.set(generator, sizesOf(look));
   FIXED.set(generator, {});
   if (coloured) COLOURED.add(generator);

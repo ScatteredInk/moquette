@@ -40,8 +40,10 @@ A pattern or layout that names a colour slot the generator doesn't define is ref
 
 1. **Loud or quiet.** `rules.rhythm[n % rhythm.length]` decides whether design `n` has a loud base (1) or a quiet one (0). If the palette has no loud colours, every base is quiet.
 2. **Base.** It is chosen at random from the three unused colours of that kind that are furthest from the previous design's base, so neighbouring bases differ strongly without always coming in the same order. The first design chooses from all of them. When every colour of that kind has been used, every colour becomes available again.
-3. **Accents.** They are drawn from the palette in a seeded order, excluding the base and, unless `rules.neighboursShare` is true, the previous design's base and accents. Each accent must have a WCAG contrast ratio against the base above `rules.minContrast`. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents`. When the rules leave too few candidates, the contrast threshold is relaxed to 1.3, and then dropped.
+3. **Accents.** They are drawn from the palette in a seeded order, excluding the base and, unless `rules.neighboursShare` is true, the previous design's base and accents. Each accent must have a WCAG contrast ratio against the base above `rules.minContrast`. A loud base takes at most one loud accent; a quiet base takes at most `rules.maxLoudAccents`. When the rules leave too few candidates, the contrast threshold is relaxed to 1.3, and then dropped, before the previous design's colours are used. `neighboursShare: true` leaves more colours to choose from, so more accents keep the threshold.
 4. **Stored designs.** An item with a stored design keeps its colours, and counts as the previous design for the next item. Its base counts as used; if it has already been used, every colour becomes available again first.
+
+In a look with [variants](/guide/variants#composing), each design is assigned its variant's colours by its variant's rules. The rhythm and the used colours are counted within the variant, and accents avoid the colours of two designs: the previous one in the series and the previous one in the variant.
 
 ## Rules
 

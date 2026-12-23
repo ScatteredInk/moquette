@@ -70,7 +70,7 @@ Use `strict: true` when a build must draw only stored designs. `compose` then gi
 
 To change an item's design, or to pick one for a new item, ask `options` for some designs to choose from, then store the one you want with `choose`.
 
-`gen.options(collection, id, { count, roll, keep, current, at })` returns up to `count` (default 6) distinct designs for one item, each composed after the items before it, as `compose` composes an item in that place. Drafts before the item count as the designs `compose` gives them.
+`gen.options(collection, id, { count, roll, keep, current, at, variant })` returns up to `count` (default 6) distinct designs for one item, each composed after the items before it, as `compose` composes an item in that place. Drafts before the item count as the designs `compose` gives them.
 
 | option | type | effect |
 |---|---|---|
@@ -79,8 +79,9 @@ To change an item's design, or to pick one for a new item, ask `options` for som
 | `keep` | list of `colours`, `patterns`, `windows`, `layouts`, `seed` | parts that are the same in every design. `colours` is the base, accents and contrast. They are taken from `current` if it is given, else from the item's stored design; with neither, `options` throws, naming the item |
 | `current` | design | a design not stored yet to keep parts from, in place of the item's stored design; it must pass `check` |
 | `at` | place from 0 | for an id not in the collection, a new item: its place, before the item now there (default: the end); its designs are composed after the items before that place. Refused for an item in the collection |
+| `variant` | string | for a new item in a look with [variants](/guide/variants#composing), its variant (default: the look's `defaultVariant`). Refused for an item in the collection |
 
-`gen.choose(collection, id, design, { at })` returns a new collection with `design` stored on the item. An id not in the collection is added as `{ id, design }` at place `at`, the end by default. Every other item, and every other field of the item, is unchanged, and the collection given isn't changed. A design that fails `check` is refused, naming the item.
+`gen.choose(collection, id, design, { at, variant })` returns a new collection with `design` stored on the item. An id not in the collection is added as `{ id, design }`, or `{ id, variant, design }` when `variant` is given, at place `at`, the end by default. Every other item, and every other field of the item, is unchanged, and the collection given isn't changed. A design that fails `check` is refused, naming the item.
 
 <div v-html="data.options"></div>
 
