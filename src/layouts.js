@@ -22,6 +22,8 @@ import {
   usesGrid,
   drawnOpacity,
   fade,
+  LEFT_OUT,
+  piece,
 } from "./patterns.js";
 import {
   IDENTITY,
@@ -46,6 +48,7 @@ import {
   britishValue,
   duotoneProblem,
   gridProblem,
+  overprintProblem,
   textOptionProblem,
   toneSlots,
 } from "./validate.js";
@@ -374,7 +377,12 @@ export function renderLayout(layout, w, h, env) {
   let n = 0;
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
   const anchors = {};
-  let glyphs = new Map();
+  let glyphs = new Map(),
+    // the colours drawn with: the design's or, in a plate, those of its pieces
+    colours = env.colours,
+    // the overprinting node being drawn, `{ node, box }`: an `overprint` inside it isn't read. `box` is what its plates
+    // cover on the page, [left, top, right, bottom]
+    plating = null;
   // the context a layout node's values resolve in: in a pattern's region (F), the pattern's, with its counters, the
   // randomness keyed by the region's place
   const ctxFor = (path, F) =>
@@ -395,7 +403,7 @@ export function renderLayout(layout, w, h, env) {
   const place = (m, F) => (F ? mul(F.m, m) : m);
   const colour = (slot) => {
     if (regions) return null;
-    const c = own(env.colours, slot);
+    const c = own(colours, slot);
     if (!c) throw new Error(`"${slot}" is not a colour slot here`);
     return c;
   };
@@ -417,15 +425,17 @@ export function renderLayout(layout, w, h, env) {
   const rect = (x, y, w, h, c, F) =>
     regions
       ? ""
-      : F
-        ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), F.m)}" fill="${c}"/>`
-        : `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`;
+      : piece(c, () =>
+          F
+            ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), F.m)}" fill="${c}"/>`
+            : `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`,
+        );
   // the options every pattern is painted with: layout nodes in its regions are drawn by this layout, and a pattern
   // painted inside a pattern's region starts at that region's nesting
   // A pattern painted inside a pattern's region writes every cell in place, so each counts against the drawing's limits
   const paintWith = (F) => ({
     ...env.paintOpts,
-    colours: env.colours,
+    colours,
     layout: inRegion,
     ...(F ? { reuse: false } : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
@@ -645,7 +655,7 @@ export function renderLayout(layout, w, h, env) {
         w: round(w),
         h: round(h),
       });
-    return faded(node, ctx, () =>
+    return laid(node, ctx, [x, y, w, h], F, () =>
       drawNode(node, x, y, w, h, path, keys, F, {
         ctx,
         v,
@@ -657,19 +667,129 @@ export function renderLayout(layout, w, h, env) {
     );
   }
   /**
-   * What `draw` draws, faded as one piece by the node's opacity, resolved in `ctx`. At 0 it is drawn and left out, so
-   * anchors, regions and errors are as at 1; the glyphs only it uses are left out too
+   * What `draw` draws of a node in a region (`box`, in the frame F), overprinted, then faded as one piece, as the node's
+   * `overprint` and `opacity` say, resolved in `ctx`. At an opacity of 0 it is drawn and left out, so anchors, regions and
+   * errors are as at 1; the glyphs only it uses are left out too
    */
-  function faded(node, ctx, draw) {
-    if (node.opacity === undefined) return draw();
+  function laid(node, ctx, box, F, draw) {
+    const inks = overprinting(node, ctx),
+      whole = () => (inks ? plates(node, box, F, draw) : draw());
+    if (node.opacity === undefined) return whole();
     const opacity = drawnOpacity(
       number(resolve(node.opacity, ctx, "opacity"), `${node.type}'s opacity`),
     );
     const before = glyphs;
     if (opacity === 0) glyphs = new Map(before);
-    const body = fade(draw(), opacity);
+    const body = fade(whole(), opacity);
     glyphs = before;
     return body;
+  }
+  /** whether a node's inks print over each other: false in a node that already overprints, and for a cutout's image */
+  function overprinting(node, ctx) {
+    if (node.overprint === undefined || plating) return false;
+    const overprint = resolve(node.overprint, ctx, "overprint"),
+      problem = overprintProblem(node.type, overprint);
+    if (problem) throw new Error(`layout "${env.name}": ${problem}`);
+    return !!overprint && !regions && !showsImage(node);
+  }
+  /** whether a node is a cutout showing its image */
+  const showsImage = (node) =>
+    node.type === "cutout" &&
+    node.content !== undefined &&
+    !!own(env.content, node.content);
+  /**
+   * An overprinting node, drawn by `draw` once for the base and once for each other colour slot it uses, its ink. The
+   * base's pieces are painted; over them each ink is a plate, a rectangle in its colour behind a mask: the node with that
+   * ink's pieces white and the base's, which cover it, black. The plates multiply with each other, and a group keeps them
+   * from multiplying with what is under the node
+   */
+  function plates(node, [x, y, w, h], F, draw) {
+    const real = colours,
+      used = new Set();
+    // the node with the slots in `painted` drawn in the colours it gives, and every other left out
+    const drawIn = (painted) => {
+      colours = {};
+      for (const slot of Object.keys(real))
+        Object.defineProperty(colours, slot, {
+          enumerable: true,
+          get() {
+            used.add(slot);
+            return painted[slot] ?? LEFT_OUT;
+          },
+        });
+      const out = draw();
+      return Object.values(painted).some((c) => out.includes(`"${c}"`))
+        ? out
+        : "";
+    };
+    plating = { node, box: [Infinity, Infinity, -Infinity, -Infinity] };
+    // a cutout's plates cover its outline, reached when it is drawn
+    if (node.type !== "cutout") reach(node, [x, y, w, h], F);
+    const base = drawIn({ base: real.base });
+    const inks = [];
+    for (const slot of Object.keys(real)) {
+      if (slot === "base" || !used.has(slot)) continue;
+      const film = drawIn({ base: "#000000", [slot]: "#ffffff" });
+      if (film.includes('"#ffffff"')) inks.push([real[slot], film]);
+    }
+    // where a base piece can lie on an ink: everything the node draws, in one film
+    const whole =
+      base && inks.some(([, film]) => coversInk(film))
+        ? drawIn(
+            Object.fromEntries(Object.keys(real).map((k) => [k, "#ffffff"])),
+          )
+        : null;
+    const [x0, y0, x1, y1] = plating.box,
+      at = `x="${round(x0)}" y="${round(y0)}" width="${round(x1 - x0)}" height="${round(y1 - y0)}"`;
+    colours = real;
+    plating = null;
+    let stock = base,
+      solid = "";
+    if (whole) {
+      // an ink is cut away along a base piece's edge, and all through a faded one, by as much as the piece covers, which
+      // painted as it is would let what is under the node show between them: wherever a base piece touches, the base is
+      // painted as solid as the node is there
+      const [touched, mask] = [id(), id()];
+      stock = `<filter id="${touched}" filterUnits="userSpaceOnUse" ${at} color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="255"/></feComponentTransfer></filter><g mask="url(#${mask})"><g filter="url(#${touched})">${base}</g></g>`;
+      // written last: resvg looks for what each <use> of a plate shows from the start of the SVG
+      solid = `<mask id="${mask}" maskUnits="userSpaceOnUse" ${at}>${whole}</mask>`;
+    }
+    const printed = inks.map(([ink, film], i) => {
+      const mask = id();
+      return `<mask id="${mask}" maskUnits="userSpaceOnUse" ${at}>${film}</mask><rect ${at} fill="${ink}" mask="url(#${mask})"${i ? ' style="mix-blend-mode:multiply"' : ""}/>`;
+    });
+    return (
+      stock +
+      (printed.length > 1
+        ? `<g style="isolation:isolate">${printed.join("")}</g>`
+        : printed.join("")) +
+      solid
+    );
+  }
+  /** whether a plate's film has a base piece, black, after a piece of its ink, white, which it may cover; a reused cell may too */
+  function coversInk(film) {
+    const ink = film.indexOf('"#ffffff"');
+    return (
+      ink < film.lastIndexOf('"#000000"') ||
+      (ink < film.lastIndexOf("<use ") && film.includes('"#000000"'))
+    );
+  }
+  /** make the plates of the overprinting node, if it is this one, cover a box in the frame F and a pixel round it, and `pad` */
+  function reach(node, [x, y, w, h], F, pad = 0) {
+    if (plating?.node !== node) return;
+    const b = plating.box;
+    for (const [px, py] of [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+    ]) {
+      const [qx, qy] = F ? apply(F.m, px, py) : [px, py];
+      b[0] = Math.min(b[0], qx - pad - 1);
+      b[1] = Math.min(b[1], qy - pad - 1);
+      b[2] = Math.max(b[2], qx + pad + 1);
+      b[3] = Math.max(b[3], qy + pad + 1);
+    }
   }
   /** a layout node's drawing, whole; `at`: what go worked out for the node */
   function drawNode(node, x, y, w, h, path, keys, F, at) {
@@ -807,6 +927,16 @@ export function renderLayout(layout, w, h, env) {
           inside = cutoutInside(node, keys),
           outer = turned;
         turned = turnedBy(turn);
+        // what its plates cover, turned; a mitred corner of the edge reaches up to four times half its width past the outline
+        if (plating?.node === node && shape.cmds.length)
+          reach(
+            node,
+            shape.frame(),
+            G ?? (turn && { m: turn }),
+            node.stroke
+              ? 2 * sizeOf("strokeWidth", DEFAULTS.cutout.strokeWidth)
+              : 0,
+          );
         reportCutout(node, shape, inside, path, region);
         // a built shape whose area is empty draws nothing: no child, image, placeholder or stroke
         const drawn =
@@ -863,10 +993,13 @@ export function renderLayout(layout, w, h, env) {
               ? paintFill(filled, x + a, y, b - a, h, {}, F)
               : paintFill(filled, x, y + a, w, b - a, {}, F);
           }
-          if (i && ruleW)
-            s += alongX
-              ? rect(x + a - ruleW / 2, y, ruleW, h, ruleC, F)
-              : rect(x, y + a - ruleW / 2, w, ruleW, ruleC, F);
+          if (i && ruleW) {
+            const rule = alongX
+              ? [x + a - ruleW / 2, y, ruleW, h]
+              : [x, y + a - ruleW / 2, w, ruleW];
+            reach(node, rule, F);
+            s += rect(...rule, ruleC, F);
+          }
         }
         return s;
       }
@@ -884,6 +1017,9 @@ export function renderLayout(layout, w, h, env) {
             );
           return "";
         }
+        // strips thicker than the region reach past it
+        const past = Math.max(0, t - Math.min(w, h));
+        reach(node, [x - past, y - past, w + 2 * past, h + 2 * past], F);
         const filled = filling(node, ctx),
           pattern = fit(filled.pattern, 1000, t);
         // Each strip is drawn in its own coordinates: x along the strip from the corner it leaves (clockwise from the top-right),
@@ -1163,7 +1299,7 @@ export function renderLayout(layout, w, h, env) {
     // a fill fills the box; its opacity counts, though not its when
     if (kid?.type === "fill") {
       const ctx = ctxFor(`${path}/c`, F);
-      return faded(kid, ctx, () => {
+      return laid(kid, ctx, box, F, () => {
         const { pattern, seed } = filling(kid, ctx),
           grid = gridOf(kid, ctx, kidKeys);
         return paint(
@@ -1190,9 +1326,16 @@ export function renderLayout(layout, w, h, env) {
         ? `<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})">${body}</g>`
         : "";
     }
-    if (node.content !== undefined && !content && env.placeholders)
-      return `<path d="${outline}" fill="none" stroke="${colour("ink")}" stroke-width="2"/>`;
-    return `<path d="${outline}" fill="${colour(v("colour", DEFAULTS.cutout.colour))}"/>`;
+    if (node.content !== undefined && !content && env.placeholders) {
+      const ink = colour("ink");
+      return piece(
+        ink,
+        () =>
+          `<path d="${outline}" fill="none" stroke="${ink}" stroke-width="2"/>`,
+      );
+    }
+    const c = colour(v("colour", DEFAULTS.cutout.colour));
+    return piece(c, () => `<path d="${outline}" fill="${c}"/>`);
   }
   /** A cutout's image `content`, in its duotone if it has one, clipped to the cutout's outline */
   function paintImage(node, shape, content, v) {
@@ -1285,9 +1428,13 @@ export function renderLayout(layout, w, h, env) {
   /** A cutout's stroke along its outline, over what it holds */
   function strokeCutout(node, outline, v, sizeOf) {
     const width = sizeOf("strokeWidth", DEFAULTS.cutout.strokeWidth);
-    return node.stroke && width
-      ? `<path d="${outline}" fill="none" stroke="${colour(v("stroke"))}" stroke-width="${round(width)}"/>`
-      : "";
+    if (!(node.stroke && width)) return "";
+    const c = colour(v("stroke"));
+    return piece(
+      c,
+      () =>
+        `<path d="${outline}" fill="none" stroke="${c}" stroke-width="${round(width)}"/>`,
+    );
   }
   /**
    * A node's need along `axis`, in px, in a region `across` px across it: the length its text needs, combined through over

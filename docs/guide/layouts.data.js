@@ -55,6 +55,18 @@ const EXAMPLES = {
     200,
     260,
   ],
+  overprint: [
+    `over(
+  solid('base'),
+  cutout({ shape: 'square', at: [.5, .5], size: .9, overprint: 'inks' }, over(
+    solid('base'),
+    cutout({ shape: 'circle', at: [.36, .36], size: .66, colour: 'b' }),
+    cutout({ shape: 'circle', at: [.64, .64], size: .66, colour: 'c' }),
+  )),
+)`,
+    260,
+    260,
+  ],
   opacity: [
     `over(
   fill('secondary'),

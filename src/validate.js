@@ -88,7 +88,7 @@ export const PATTERN_REQUIRED = {
 
 export const LAYOUT_OPTIONS = {
   split: ["axis", "parts", "rule", "ruleColour"],
-  fill: ["slot", "pattern", "key", "grid", "strip"],
+  fill: ["slot", "pattern", "key", "grid", "strip", "overprint"],
   solid: ["colour"],
   over: ["children"],
   edge: ["side", "thickness", "colour"],
@@ -106,9 +106,18 @@ export const LAYOUT_OPTIONS = {
     "content",
     "fit",
     "child",
+    "overprint",
   ],
-  panels: ["slots", "count", "jitter", "rule", "ruleColour"],
-  border: ["thickness", "slot", "pattern", "key", "join", "corner"],
+  panels: ["slots", "count", "jitter", "rule", "ruleColour", "overprint"],
+  border: [
+    "thickness",
+    "slot",
+    "pattern",
+    "key",
+    "join",
+    "corner",
+    "overprint",
+  ],
   anchor: [],
   text: [
     "field",
@@ -137,11 +146,17 @@ export const LAYOUT_REQUIRED = {
   text: ["field"],
   box: ["child"],
 };
+// what a node's inks print over; false or null for none
+const OVERPRINTS = ["inks"];
 // fixed choices, checked when the option is a plain value (a value node is checked when it resolves)
 export const CHOICES = {
   "split.axis": ["x", "y"],
   "edge.side": ["left", "right", "top", "bottom"],
   "border.join": ["mitre", "butt", "corner"],
+  "fill.overprint": OVERPRINTS,
+  "cutout.overprint": OVERPRINTS,
+  "panels.overprint": OVERPRINTS,
+  "border.overprint": OVERPRINTS,
   "text.align": ["left", "centre", "right"],
   "text.valign": ["top", "middle", "bottom"],
   "text.case": ["none", "upper"],
@@ -310,6 +325,11 @@ const TEXT_VALUES = {
     "a number from 0 up to but not including 0.5",
   ],
 };
+/** why a node's `overprint` can't take a value, or null if it can */
+export const overprintProblem = (kind, x) =>
+  x === false || x === null || OVERPRINTS.includes(x)
+    ? null
+    : `${JSON.stringify(x)} is not a choice for ${kind}'s overprint; use one of ${OVERPRINTS.join(", ")}, or false or null for none`;
 /** why a text node's option can't take a value, or null if it can */
 export function textOptionProblem(k, x) {
   const choices = CHOICES[`text.${k}`];
@@ -719,7 +739,10 @@ function checkOption(kind, k, x, path) {
     }
   }
   if (k === "opacity") checkOpacity(kind, x, path);
-  checkChoice(kind, k, x, path);
+  if (k === "overprint") {
+    const problem = isValue(x) ? null : overprintProblem(kind, x);
+    if (problem) fail(`${path}.overprint`, problem);
+  } else checkChoice(kind, k, x, path);
   checkValue(x, `${path}.${k}`);
 }
 
@@ -903,10 +926,12 @@ function autoPart(axis, child, path) {
   }
 }
 
-/** the config path of the first text node inside a layout node or a table, or null */
-function textInside(node, path) {
+const isText = (node) => node.type === "text";
+
+/** the first node inside a layout node or a table that `is` holds for, itself included, as [node, config path], or null */
+function firstInside(node, path, is) {
   if (!isObject(node)) return null;
-  if (node.type === "text") return path;
+  if (is(node)) return [node, path];
   const inside = isTable(node)
     ? branchesOf(node, path)
     : [
@@ -915,7 +940,7 @@ function textInside(node, path) {
         ...(node.parts ?? []).map((p, i) => [p[1], `${path}.parts[${i}][1]`]),
       ];
   for (const [x, at] of inside) {
-    const found = textInside(x, at);
+    const found = firstInside(x, at, is);
     if (found) return found;
   }
   return null;
@@ -955,10 +980,10 @@ function fittedCutout(node, path) {
           ]
         : null;
     }
-    const text = textInside(x, at);
+    const text = firstInside(x, at, isText);
     if (text)
       fail(
-        text,
+        text[1],
         `text inside a ${x.type} can't size a cutout with size 'auto', as its place would depend on that size; put it in the cutout itself, or in an over there`,
       );
     return none;
@@ -1016,6 +1041,18 @@ function checkPanel(x, path) {
 // what can't be drawn inside a pattern: geometry, which equals draw, doesn't read patterns, so it couldn't report them
 const NOT_IN_PATTERN =
   "can't be drawn inside a pattern, where geometry can't report it; text inside a shape goes in a cutout";
+
+/** whether a value can give anything but false or null: a param may give anything */
+const canGive = (v) =>
+  isValue(v)
+    ? v.value === "param" ||
+      Object.entries(v).some(
+        ([k, x]) =>
+          (k === "of" && canGive(x)) ||
+          (k === "otherwise" && canGive(x)) ||
+          (k === "values" && Object.values(x).some(canGive)),
+      )
+    : v !== false && v !== null && v !== undefined;
 
 /** a layout node, and everything inside it; `inPattern` for one in a pattern's region */
 export function checkLayout(node, path, inPattern = false) {
@@ -1214,6 +1251,18 @@ export function checkLayout(node, path, inPattern = false) {
     } else checkOption(node.type, k, x, path);
   }
   if (node.type === "cutout" && node.size === "auto") fittedCutout(node, path);
+  if (node.type === "cutout" && canGive(node.overprint)) {
+    const found = firstInside(
+      node.child,
+      `${path}.child`,
+      (n) => isText(n) || (n.type === "cutout" && n.content),
+    );
+    if (found)
+      fail(
+        `${path}.overprint`,
+        `a cutout that overprints can't hold ${isText(found[0]) ? "text" : "another cutout with content"} (${found[1]}); ${node.size === "auto" ? "give overprint to a fill in the cutout instead" : "put it in a cutout beside this one, with its own overprint"}`,
+      );
+  }
 }
 
 /** a generator's layouts (single layouts, or sets of named alternatives) and its own patterns */
