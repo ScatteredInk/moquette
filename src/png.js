@@ -1,7 +1,7 @@
 // toPng: SVG to PNG with resvg (WebAssembly), loaded on the first call. No system fonts, transparent background; every
 // image is read before drawing.
 
-import { drawnBox, layerBox, layersOf, without } from "./layers.js";
+import { around, drawnBox, layerBox, layersOf, without } from "./layers.js";
 import { optionsOf } from "./util.js";
 
 const KEYS = ["width", "wasm", "images"];
@@ -126,8 +126,9 @@ const named = (href) =>
 
 const NO_FONTS = { font: { loadSystemFonts: false } };
 
-// the most pixels all that is drawn may cover on a larger canvas: 2 ** 26, 256 MB for a layer of that size
-const MOST_DRAWN = 2 ** 26;
+// the most pixels all that is drawn may cover on a larger canvas, control points included: about 300 MB for a layer of
+// that size
+const MOST_DRAWN = 74e6;
 
 /**
  * An SVG on a canvas larger than its picture, in the SVG's units `box`, at `right` × `bottom` pixels: { svg, crop, drawn },
@@ -194,14 +195,6 @@ const stops = (Resvg, svg, right, bottom) => {
   resvg.free();
   return false;
 };
-
-/** the box round two */
-const around = (a, b) => [
-  Math.min(a[0], b[0]),
-  Math.min(a[1], b[1]),
-  Math.max(a[2], b[2]),
-  Math.max(a[3], b[3]),
-];
 
 /**
  * The SVG on a larger canvas, and its `crop`, or null when it needs none.

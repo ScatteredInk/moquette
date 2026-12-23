@@ -357,11 +357,11 @@ test("a drawing too large to be drawn whole is refused, with a width that will d
   await allOf(far, HALF, "at its own size");
   await assert.rejects(toPng(far, { width: 2000 }), (e) => {
     const say = e.message.match(
-      /^toPng can't draw this SVG whole at 2000 × 250 pixels: .* cover \d+ million pixels, and the most is 67 million; give toPng a smaller width, such as (\d+), or keep the pattern's shapes nearer the picture$/,
+      /^toPng can't draw this SVG whole at 2000 × 250 pixels: .* cover \d+ million pixels, and the most is 74 million; give toPng a smaller width, such as (\d+), or keep the pattern's shapes nearer the picture$/,
     );
     // all that is drawn is 1000 × 5525 at a width of 200
     const covers = (w) => 1000 * 5525 * (w / 200) ** 2;
-    return covers(Number(say?.[1])) < 2 ** 26;
+    return covers(Number(say?.[1])) < 74e6;
   });
 });
 
@@ -497,4 +497,37 @@ test("what a filter with a region holds doesn't count past the region, unless it
     HALF,
     "layers in it",
   );
+});
+
+test("a far curve is measured by its control points, and a far mitred corner by its point, as resvg's layers are", async () => {
+  const faded = (far) =>
+    svgOf(
+      300,
+      300,
+      `<g opacity=".5">${far}<g opacity=".999">${rect(300, 300, "red")}</g></g>`,
+    );
+  const FAR = {
+    // 4.5 pictures across, 5 above
+    circle:
+      '<path d="M-1125 -900A675 675 0 0 1 225 -900A675 675 0 0 1 -1125 -900Z"/>',
+    // drawn to 250 above the picture, with a control point 700 above it
+    cubic: '<path d="M0 -100C0 -700 300 500 300 -100Z"/>',
+    relative: '<path d="m0-100c0-600 300 600 300 0s-100-300-300 0z"/>',
+    quadratic: '<path d="M0 -100Q150 -700 300 -100Z"/>',
+    mitre:
+      '<path d="M50 -100L150 -280L250 -100" fill="none" stroke="red" stroke-width="80"/>',
+  };
+  for (const [what, far] of Object.entries(FAR))
+    for (const width of what === "circle" || what === "cubic"
+      ? [900, 1200]
+      : [900]) {
+      // what is lost is lost along a whole side
+      const { at } = pixels(await toPng(faded(far), { width }));
+      for (let k = 0; k < width; k++)
+        for (const [x, y] of [
+          [1, k],
+          [k, width - 1],
+        ])
+          assert.deepEqual(at(x, y), HALF, `${what} at ${width}: ${x}, ${y}`);
+    }
 });
