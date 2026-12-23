@@ -2,7 +2,14 @@
 // refused with its path (e.g. `layouts.card.children[1]: shape has no option "colr"`) instead of drawing nothing; and the
 // normalisation of American spellings in a config to British ones.
 
-import { VALUE_KINDS, isValue, COUNTS } from "./values.js";
+import {
+  VALUE_KINDS,
+  isValue,
+  isLookup,
+  isTable,
+  chosenKeys,
+  COUNTS,
+} from "./values.js";
 import {
   LATTICES,
   WALLPAPER,
@@ -211,6 +218,7 @@ export const VALUE_OPTIONS = {
   shared: ["of", "key"],
   param: ["name", "otherwise"],
   lookup: ["name", "values", "otherwise"],
+  byVariant: ["values", "otherwise"],
 };
 export const VALUE_REQUIRED = {
   cycle: ["by", "values"],
@@ -222,6 +230,7 @@ export const VALUE_REQUIRED = {
   shared: ["of", "key"],
   param: ["name"],
   lookup: ["name", "values"],
+  byVariant: ["values"],
 };
 
 // Both spellings are accepted for every British/American pair; configs are normalised to the British spelling once,
@@ -382,24 +391,34 @@ function checkKeys(node, kind, allowed, required, path, what) {
     if (node[k] === undefined) fail(path, `${what} "${kind}" needs "${k}"`);
 }
 
-const isLookup = (x) => isObject(x) && x.value === "lookup";
-// where a lookup may stand for a node, for messages
-const LOOKUP_PLACES =
-  "a lookup can stand for a node's child, a split part's child, or an entry of over or layers";
-/** a lookup's name and table: a table key is never `type` or `value`, so a table is never taken for a node */
+// where a table (a lookup or a byVariant) may stand for a node, for messages
+const tablePlaces = ({ value }) =>
+  `a ${value} can stand for a node's child, a split part's child, or an entry of over or layers`;
+/** a table's keys, a lookup's name included: a key is never `type` or `value`, so a table is never taken for a node */
 function checkTable(v, path) {
-  if (typeof v.name !== "string" || !v.name)
+  if (isLookup(v) && (typeof v.name !== "string" || !v.name))
     fail(`${path}.name`, "a lookup's name must be the name of a param");
   if (!isObject(v.values))
-    fail(`${path}.values`, "a lookup's values must be an object of key: entry");
+    fail(
+      `${path}.values`,
+      `a ${v.value}'s values must be an object of key: entry`,
+    );
   for (const k of ["type", "value"])
     if (Object.hasOwn(v.values, k))
       fail(
         `${path}.values`,
-        `a lookup's table can't have the key "${k}", which marks a node`,
+        `a ${v.value}'s table can't have the key "${k}", which marks a node`,
       );
 }
 const entryPath = (path, k) => `${path}.values[${JSON.stringify(k)}]`;
+/** the path of a node in the look as written: through each byVariant that chose it, in a look made for one variant */
+const nodePath = (node, path) => {
+  const keys = chosenKeys(node);
+  for (let i = 0; i < keys.length; i++)
+    path =
+      keys[i] === "values" ? entryPath(path, keys[++i]) : `${path}.${keys[i]}`;
+  return path;
+};
 
 /** a value: a constant, an array of values, or a value node */
 export function checkValue(v, path) {
@@ -437,7 +456,7 @@ export function checkValue(v, path) {
       `${path}.by`,
       `"${v.by}" is not something to ${v.value} by; use one of ${Object.keys(COUNTS).join(", ")}`,
     );
-  if (v.value === "lookup") {
+  if (isTable(v)) {
     checkTable(v, path);
     for (const [k, x] of Object.entries(v.values))
       checkValue(x, entryPath(path, k));
@@ -450,8 +469,8 @@ export function checkValue(v, path) {
 
 /**
  * The constants a value can give: a constant itself, or the constants inside a value node (a param without `otherwise`
- * gives none that can be known before drawing; a chance gives true or false; a lookup, those of its entries and
- * `otherwise`)
+ * gives none that can be known before drawing; a chance gives true or false; a lookup or a byVariant, those of its entries
+ * and `otherwise`)
  */
 export function leaves(v) {
   if (!isValue(v)) return [v];
@@ -465,6 +484,7 @@ export function leaves(v) {
     case "param":
       return v.otherwise === undefined ? [] : leaves(v.otherwise);
     case "lookup":
+    case "byVariant":
       return [
         ...Object.values(isObject(v.values) ? v.values : {}),
         ...(v.otherwise === undefined ? [] : [v.otherwise]),
@@ -495,6 +515,7 @@ function givenLeaves(v) {
     case "param":
       return v.otherwise === undefined ? [] : givenLeaves(v.otherwise);
     case "lookup":
+    case "byVariant":
       return [
         ...Object.values(isObject(v.values) ? v.values : {}),
         ...(v.otherwise === undefined ? [] : [v.otherwise]),
@@ -524,6 +545,7 @@ function duotoneRuns(v, path) {
         return duotoneRuns(v.of, `${path}.of`);
       case "param":
         return duotoneRuns(v.otherwise, `${path}.otherwise`);
+      case "byVariant":
       case "lookup":
         return [
           ...Object.entries(v.values).flatMap(([k, x]) =>
@@ -599,21 +621,22 @@ function checkPatternName(v, path, what) {
     bad: (x) =>
       fail(
         path,
-        `${what} must be a pattern's name, or a value whose names are written in the look (lookup, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
+        `${what} must be a pattern's name, or a value whose names are written in the look (lookup, byVariant, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
       ),
   });
 }
 
 /**
  * what a pattern's region holds: a pattern node, a layout node (`inPattern`, so text, anchors, content and 'auto' parts
- * are refused), or a lookup standing for one, whose entries and `otherwise` are either
+ * are refused), or a lookup or byVariant standing for one, whose entries and `otherwise` are either
  */
 function checkRegionChild(node, path) {
-  if (isLookup(node)) {
+  if (isTable(node)) {
+    path = nodePath(node, path);
     checkKeys(
       node,
-      "lookup",
-      [...VALUE_OPTIONS.lookup, "value"],
+      node.value,
+      [...VALUE_OPTIONS[node.value], "value"],
       VALUE_REQUIRED,
       path,
       "value",
@@ -632,11 +655,12 @@ function checkRegionChild(node, path) {
 
 /** a pattern node, and everything inside it */
 export function checkPattern(node, path) {
-  if (isLookup(node))
+  if (isTable(node))
     fail(
       path,
-      `a lookup can't stand for a pattern; ${LOOKUP_PLACES}, in a pattern as in a layout`,
+      `a ${node.value} can't stand for a pattern; ${tablePlaces(node)}, in a pattern as in a layout`,
     );
+  path = nodePath(node, path);
   if (!isObject(node))
     fail(path, 'a pattern node must be an object with a "type"');
   if (!Object.hasOwn(PATTERN_OPTIONS, node.type))
@@ -712,8 +736,8 @@ function autoPart(axis, child, path) {
   const texts = [];
   const walk = (node, at) => {
     if (!isObject(node)) return;
-    // a lookup: each entry and `otherwise` may be drawn, so each must reach a text node
-    if (isLookup(node)) {
+    // a table: each entry and `otherwise` may be drawn, so each must reach a text node
+    if (isTable(node)) {
       const branches = Object.entries(isObject(node.values) ? node.values : {})
         .map(([k, e]) => [e, entryPath(at, k)])
         .concat(
@@ -727,7 +751,7 @@ function autoPart(axis, child, path) {
         if (texts.length === before)
           fail(
             eat,
-            "an 'auto' part takes the length of its text, and this entry of its lookup holds no text node",
+            `an 'auto' part takes the length of its text, and this entry of its ${node.value} holds no text node`,
           );
       }
       return;
@@ -764,13 +788,14 @@ function autoPart(axis, child, path) {
   }
 }
 
-/** a layout node in a child's place, or a lookup standing for one, whose entries and `otherwise` are layout nodes */
+/** a layout node in a child's place, or a lookup or byVariant standing for one, whose entries and `otherwise` are layout nodes */
 function checkChild(node, path, inPattern) {
-  if (!isLookup(node)) return checkLayout(node, path, inPattern);
+  if (!isTable(node)) return checkLayout(node, path, inPattern);
+  path = nodePath(node, path);
   checkKeys(
     node,
-    "lookup",
-    [...VALUE_OPTIONS.lookup, "value"],
+    node.value,
+    [...VALUE_OPTIONS[node.value], "value"],
     VALUE_REQUIRED,
     path,
     "value",
@@ -815,8 +840,12 @@ const NOT_IN_PATTERN =
 
 /** a layout node, and everything inside it; `inPattern` for one in a pattern's region */
 export function checkLayout(node, path, inPattern = false) {
-  if (isLookup(node))
-    fail(path, `a lookup can't stand for this node; ${LOOKUP_PLACES}`);
+  if (isTable(node))
+    fail(
+      path,
+      `a ${node.value} can't stand for this node; ${tablePlaces(node)}`,
+    );
+  path = nodePath(node, path);
   if (!isObject(node))
     fail(path, 'a layout node must be an object with a "type"');
   if (!Object.hasOwn(LAYOUT_OPTIONS, node.type))
@@ -966,16 +995,19 @@ export function checkLayout(node, path, inPattern = false) {
 /** a generator's layouts (single layouts, or sets of named alternatives) and its own patterns */
 export function checkConfig(layouts, patterns) {
   for (const [name, l] of Object.entries(layouts || {})) {
-    if (isLookup(l))
-      fail(`layouts.${name}`, `a layout can't be a lookup; ${LOOKUP_PLACES}`);
+    if (isTable(l))
+      fail(
+        `layouts.${name}`,
+        `a layout can't be a ${l.value}; ${tablePlaces(l)}`,
+      );
     if (isObject(l) && typeof l.type === "string")
       checkLayout(l, `layouts.${name}`);
     else if (isObject(l) && Object.keys(l).length)
       for (const [alt, a] of Object.entries(l)) {
-        if (isLookup(a))
+        if (isTable(a))
           fail(
             `layouts.${name}.${alt}`,
-            `an alternative can't be a lookup; compose chooses the alternative, and ${LOOKUP_PLACES}`,
+            `an alternative can't be a ${a.value}; compose chooses the alternative, and ${tablePlaces(a)}`,
           );
         checkLayout(a, `layouts.${name}.${alt}`);
       }
@@ -1014,6 +1046,7 @@ export function namesIn(
   out = { colours: [], shapes: [], refs: [], placed: [], fonts: [] },
 ) {
   if (!isObject(node)) return out;
+  path = nodePath(node, path);
   // a lookup standing for a layout node: the names of each of its entries and its otherwise
   if (isLookup(node)) {
     for (const [k, e] of Object.entries(
@@ -1170,6 +1203,9 @@ export function counterProblem(roots, library) {
   // may be a layout node, which sees the counters, or a lookup standing for either
   function pattern(node, path, have, place) {
     if (!isObject(node)) return null;
+    if (Object.hasOwn(LAYOUT_OPTIONS, node.type))
+      return layout(node, path, have, place);
+    path = nodePath(node, path);
     if (isLookup(node)) {
       for (const [k, e] of Object.entries(
         isObject(node.values) ? node.values : {},
@@ -1181,8 +1217,6 @@ export function counterProblem(roots, library) {
         ? null
         : pattern(node.otherwise, `${path}.otherwise`, have, place);
     }
-    if (Object.hasOwn(LAYOUT_OPTIONS, node.type))
-      return layout(node, path, have, place);
     let own = {},
       inner = have;
     if (node.type === "repeat") {
@@ -1231,6 +1265,7 @@ export function counterProblem(roots, library) {
   // pattern's (`have`)
   function layout(node, path, have = [], place = null) {
     if (!isObject(node)) return null;
+    path = nodePath(node, path);
     if (isLookup(node)) {
       for (const [k, e] of Object.entries(node.values || {})) {
         const q = layout(e, entryPath(path, k), have, place);

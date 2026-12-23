@@ -112,6 +112,21 @@ export function lookup(name, values, otherwise) {
     : { value: "lookup", name, values, otherwise };
 }
 
+/**
+ * The entry of a table for the item's variant, else `otherwise`. It is resolved from the variant alone, so only that entry
+ * is reached. `values` needs an entry for every variant of the look unless `otherwise` is given, and has no other key. It can
+ * be used wherever `lookup` can, its entries and `otherwise` being what a lookup's can be. In JSON,
+ * `{ value: 'byVariant', values, otherwise }`.
+ * @param {Record<string, any>} values  variant → entry
+ * @param {any} [otherwise]
+ * @returns {import('./types.js').ValueNode}
+ */
+export function byVariant(values, otherwise) {
+  return otherwise === undefined
+    ? { value: "byVariant", values }
+    : { value: "byVariant", values, otherwise };
+}
+
 /** whether a param's value can be looked up: a string, a number or a boolean */
 const scalar = (x) =>
   typeof x === "string" || typeof x === "boolean" || typeof x === "number";
@@ -155,6 +170,20 @@ export const isLookup = (v) =>
   typeof v === "object" &&
   !Array.isArray(v) &&
   v.value === "lookup";
+export const isByVariant = (v) =>
+  v !== null &&
+  typeof v === "object" &&
+  !Array.isArray(v) &&
+  v.value === "byVariant";
+/** whether a value is a table: a lookup or a byVariant, which can stand for a node */
+export const isTable = (v) => isLookup(v) || isByVariant(v);
+
+// the nodes a byVariant chose, in a look made for one variant (forVariant): node → the keys from the byVariant to it, such as
+// ["values", "art"], so errors and geometry name its place in the look as written
+const CHOSEN = new WeakMap();
+export const markChosen = (node, keys) => CHOSEN.set(node, keys);
+/** the keys from a byVariant to the node it chose, or none for any other node */
+export const chosenKeys = (node) => CHOSEN.get(node) ?? [];
 
 // what cycle and step count by: the names in a config, and the counters the patterns keep (i along the repetition,
 // j the row, k the copy, d the depth, p the triangle's orientation)
@@ -192,6 +221,7 @@ export const VALUE_KINDS = [
   "shared",
   "param",
   "lookup",
+  "byVariant",
 ];
 export const isValue = (v) =>
   v !== null &&

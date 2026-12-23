@@ -237,6 +237,7 @@ test("reads and problems find nothing in a fixed layout", () => {
     content: {},
     params: {},
     alternatives: {},
+    variants: {},
   });
   // a fixed layout with alternatives: each alternative reads nothing
   const alts = createGenerator(

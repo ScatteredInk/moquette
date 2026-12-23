@@ -35,6 +35,7 @@ When a design lacks a slot that `draw` fills from its seed, `compose` and `optio
 - the design;
 - the generator's palette, patterns, motifs, windows and layouts;
 - the layout name and size;
+- in a look with [variants](/guide/variants), the item's `variant`;
 - the item's `text`, `content` and `params` with the options' laid over them, the `id` option (not the item's `id`), the `minCell` option, and the generator's fonts.
 
 It doesn't depend on the item's `data`.

@@ -111,7 +111,8 @@ test("textColour's options", () => {
   );
   assert.equal(gen.textColour(d, { on: "base", light: "base" }), c.ink);
   assert.throws(() => gen.textColour(d), {
-    message: "textColour's options must be an object: { on, colour, light }",
+    message:
+      "textColour's options must be an object: { on, colour, light, variant }",
   });
   assert.throws(() => gen.textColour(d, {}), {
     message: "textColour needs options.on: the colour slot the text sits on",
@@ -128,7 +129,7 @@ test("textColour's options", () => {
   );
   assert.throws(() => gen.textColour(d, { on: "base", colr: "ink" }), {
     message:
-      'textColour has no option "colr"; its options are on, colour, light',
+      'textColour has no option "colr"; its options are on, colour, light, variant',
   });
   assert.throws(() => gen.textColour(d, { on: "cobalt" }), {
     message: `textColour: "cobalt" is not a colour slot; the colour slots are ${Object.keys(c).join(", ")}`,

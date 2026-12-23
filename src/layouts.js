@@ -301,15 +301,17 @@ export const framed = ([fx, fy, fw, fh], [W, H], [px, py, pw, ph]) => {
  * `image(name, value)` gives `{ href, size }` for a cutout's image: the href it is drawn with (default: the value's src) and,
  * for an image with a `show`, its [width, height], which places the part in the cutout's frame.
  * With `regions` (a list), nothing is painted and no colour is read: the walk adds each node's region to the list, for
- * geometry. Returns `{ body, anchors }`.
+ * geometry. `writtenKeys(keys)`, if given, gives a node's keys in the look as written. Returns `{ body, anchors }`.
  */
 export function renderLayout(layout, w, h, env) {
   const regions = Array.isArray(env.regions) ? env.regions : null;
+  // a node's config path in the look as written, in a look made for one variant
+  const written = env.writtenKeys ?? ((keys) => keys);
   // a node's region: its path in the look, its type, the names it gives (slot, pattern, slots, field, content, shape) and
   // its box. A pattern's name given by a value is resolved in `ctx`: none for a node whose when is false, which leaves it
   // out, as does a name the item's params don't give, which only a fill behind a cutout's image can have
   const addRegion = (node, keys, box, ctx) => {
-    const r = { path: keys, type: node.type };
+    const r = { path: written(keys), type: node.type };
     const pattern = (x, option) => {
       let name = x.pattern;
       if (ctx)
@@ -421,7 +423,7 @@ export function renderLayout(layout, w, h, env) {
       try {
         e = lookupChosen(node, env.params);
       } catch (err) {
-        throw new Error(`${pathText(keys)}: ${err.message}`);
+        throw new Error(`${pathText(written(keys))}: ${err.message}`);
       }
       keys =
         e.found === "entry"
@@ -1174,7 +1176,7 @@ export function renderLayout(layout, w, h, env) {
     if (o.textCase === "upper") str = str.toUpperCase();
     if (!Object.keys(env.fonts).length)
       throw new Error(
-        `${pathText(keys)}: a text node needs a font, and this generator has no fonts; give it fonts, loaded with loadFont`,
+        `${pathText(written(keys))}: a text node needs a font, and this generator has no fonts; give it fonts, loaded with loadFont`,
       );
     const fontName = v("font") ?? Object.keys(env.fonts)[0];
     const font = own(env.fonts, fontName);

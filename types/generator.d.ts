@@ -15,6 +15,9 @@
  *   if a fixed design names a layout, colour, pattern, window or alternative the look doesn't have, or lacks a choice its
  *   layout draws, naming the layout and the field; if a layout with a fixed design reads the item (text, param, lookup, a
  *   cutout's content or an 'auto' part, in the layout, a pattern its fixed design reaches or a built shape), naming the node;
+ *   if a variant has a setting a variant can't hold, or the look it makes is refused for any of these reasons, naming the
+ *   variant; if a byVariant names a variant the look doesn't have, or lacks an entry for one; if a look with variants has
+ *   fixed designs;
  *   if options has a key createGenerator doesn't have
  */
 export function createGenerator(look: import("./types.js").GeneratorConfig, opts?: import("./types.js").CreateGeneratorOptions): import("./types.js").Generator;

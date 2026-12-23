@@ -96,6 +96,7 @@ test("reads states what each layout reads, in the look's order, and whether it i
     content: { photo: { required: false } },
     params: { photo: { required: false, default: false } },
     alternatives: {},
+    variants: {},
   });
   assert.deepEqual(gen.reads.profile, {
     size: null,
@@ -103,6 +104,7 @@ test("reads states what each layout reads, in the look's order, and whether it i
     content: { headshot: { required: true } },
     params: {},
     alternatives: {},
+    variants: {},
   });
   // the layout as a whole is every alternative's reads; a field is required if any alternative requires it
   assert.deepEqual(gen.reads.programme, {
@@ -118,6 +120,7 @@ test("reads states what each layout reads, in the look's order, and whether it i
         params: {},
       },
     },
+    variants: {},
   });
   // a param in a pattern the slot can choose, drawn through ref
   assert.deepEqual(gen.reads.band.params, {

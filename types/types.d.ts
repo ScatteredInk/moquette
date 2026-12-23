@@ -59,7 +59,7 @@ export type Value<T> = T | ValueNode;
  * A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`.
  */
 export type ValueNode = {
-    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "param" | "lookup";
+    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "param" | "lookup" | "byVariant";
     [key: string]: any;
 };
 /**
@@ -78,7 +78,7 @@ export type LayoutNode = {
     [key: string]: any;
 };
 /**
- * What a pattern's region holds: a pattern node, a layout node, or a lookup() whose entries and `otherwise` are either.
+ * What a pattern's region holds: a pattern node, a layout node, or a lookup() or byVariant() whose entries and `otherwise` are either.
  */
 export type RegionChild = PatternNode | LayoutNode | ValueNode;
 /**
@@ -504,7 +504,7 @@ export type SplitNode = {
      */
     axis: "x" | "y";
     /**
-     * the parts, in order, each child a layout node or lookup
+     * the parts, in order, each child a layout node, lookup or byVariant
      */
     parts: SplitPart[];
     /**
@@ -974,6 +974,20 @@ export type LookupNode = {
     otherwise?: any;
 };
 /**
+ * A value node that gives the entry of a table for the item's variant. Made by byVariant().
+ */
+export type ByVariantNode = {
+    value: "byVariant";
+    /**
+     * the entries: each key one of the look's variants, each value its entry
+     */
+    values: Record<string, any>;
+    /**
+     * the entry of the variants `values` leaves out; without it, `values` has an entry for every variant
+     */
+    otherwise?: any;
+};
+/**
  * A shape as path commands in a box from -.5 to .5 on each axis, x to the right and y down; the first command is `M`.
  */
 export type ShapeCommands = Array<[string, ...number[]]>;
@@ -1027,6 +1041,62 @@ export type ShapePart = {
  * ['L', -.35, 0], ['Z']] }`. A shape is either path commands or built from other shapes.
  */
 export type UserShapes = Record<string, ShapeCommands | BuiltShape>;
+/**
+ * One variant of a look: settings of its own, in place of the look's. What it leaves out is the look's, and so is
+ * everything else.
+ */
+export type Variant = {
+    /**
+     * accent colours per design
+     */
+    accents?: number | undefined;
+    /**
+     * colour rules, laid over the look's rule by rule
+     */
+    rules?: ColourRules | undefined;
+    /**
+     * the patterns its designs choose from, a list of names from the look's
+     */
+    patterns?: string[] | undefined;
+    /**
+     * the patterns a slot may choose from, laid over the look's slot by slot; a list of the look's loses the patterns the variant leaves out
+     */
+    slots?: Record<string, string[]> | undefined;
+    /**
+     * its colours
+     */
+    palette?: VariantPalette | undefined;
+};
+/**
+ * The colours of a Variant, chosen from the look's palette.
+ */
+export type VariantPalette = {
+    /**
+     * the colours its designs use, a list of names from the look's (`colors` is accepted)
+     */
+    colours?: string[] | undefined;
+    /**
+     * the colours that are loud (default: the look's, without those the variant leaves out)
+     */
+    loud?: string[] | undefined;
+    /**
+     * hex colour for rules and outlines
+     */
+    ink?: string | undefined;
+    /**
+     * hex values for fixed colours the look names, laid over the look's name by name
+     */
+    fixed?: Record<string, string> | undefined;
+};
+/**
+ * The options of a call that takes a design without its item.
+ */
+export type VariantOption = {
+    /**
+     * the design's variant, in a look with variants (default: the look's `defaultVariant`); ignored in a look without
+     */
+    variant?: string | null | undefined;
+};
 /**
  * A look: the argument to `createGenerator`.
  */
@@ -1086,6 +1156,14 @@ export type GeneratorConfig = {
      * the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives
      */
     fixed?: Record<string, Design> | undefined;
+    /**
+     * kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`. A look with variants can't have `fixed`
+     */
+    variants?: Record<string, Variant> | undefined;
+    /**
+     * the variant of an item that names none; without it, such an item is refused
+     */
+    defaultVariant?: string | undefined;
     /**
      * the major.minor version of moquette the look's designs were approved under, such as "0.4"
      */
@@ -1162,6 +1240,10 @@ export type Item = {
      * is composed from it
      */
     id: string;
+    /**
+     * the item's variant, one of the look's `variants`; without one, the look's `defaultVariant`; a look without variants doesn't read it
+     */
+    variant?: string | null | undefined;
     /**
      * field → text, set by the layout's `text` nodes
      */
@@ -1520,6 +1602,10 @@ export type TextColourOptions = {
      * the colour used instead when it contrasts more with `on` (default base)
      */
     light?: string | undefined;
+    /**
+     * the design's variant, in a look with variants (default: the look's `defaultVariant`)
+     */
+    variant?: string | null | undefined;
 };
 /**
  * One line of a text node, as set in its font: the text (after `case`) and its box from cap height to baseline, turned
@@ -1542,7 +1628,7 @@ export type TextLine = {
  * 1.2 × `size` box. A lookup that chooses no child for the item's params then gives no child region. Otherwise a
  * `fill` child has the 1.2 × `size` box its pattern is painted in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
- * `[…, "child", "values", "12"]`; the lookup has no region of its own.
+ * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant chooses has such a path too.
  * Numbers are rounded to 2 decimal places.
  */
 export type Region = {
@@ -1706,12 +1792,14 @@ export type AlternativeReads = {
 /**
  * What a layout reads from an item: every field it can reach, in any alternative and in any pattern its slots can choose
  * or it places directly, by kind, in the look's order. A field is required if any alternative requires it. `size` is the
- * look's `sizes[layout]`, or null; `alternatives` gives each alternative's reads, `{}` for a layout without them. A layout
- * with a fixed design reads nothing.
+ * look's `sizes[layout]`, or null; `alternatives` gives each alternative's reads, `{}` for a layout without them;
+ * `variants`, each variant's, what the layout reads of its items, `{}` in a look without them, the rest covering every
+ * variant. A layout with a fixed design reads nothing.
  */
 export type LayoutReads = AlternativeReads & {
     size: [number, number] | null;
     alternatives: Record<string, AlternativeReads>;
+    variants: Record<string, AlternativeReads>;
 };
 /**
  * The names a generator accepts in a design.
@@ -1736,7 +1824,15 @@ export type Vocabulary = {
         patterns: string[];
         windows: string[];
     };
+    /**
+     * the look's variants, `[]` in a look without them; in a look with them, the other lists cover every variant
+     */
+    variants: string[];
 };
+/**
+ * What createGenerator returns. In a look with variants, compose, options, choose, problems, changes, changesSince and refit
+ * throw.
+ */
 export type Generator = {
     /**
      * gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and doesn't change the collection given
@@ -1763,17 +1859,17 @@ export type Generator = {
      */
     refit: (collection: Collection) => RefitResult;
     /**
-     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), for an image with a `show` whose size it can't read (a plain URL from `images`, a header it can't read, a JPEG whose EXIF orientation isn't 1, a `data:` URL that isn't PNG, JPEG or GIF), and for a value in `options.content` checkCollection would refuse; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
+     * render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), for an image with a `show` whose size it can't read (a plain URL from `images`, a header it can't read, a JPEG whose EXIF orientation isn't 1, a `data:` URL that isn't PNG, JPEG or GIF), and for a value in `options.content` checkCollection would refuse; in a look with variants, throws, naming the item and listing the variants, if the item names none and the look has no `defaultVariant`, or names one the look doesn't have; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
      */
     draw: (item: Item, layout: string, options?: DrawOptions) => DrawResult;
     /**
-     * what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing or a param matches no entry of a lookup on a layout node it reaches; throws, naming the key, if options has a key geometry doesn't have
+     * what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing or a param matches no entry of a lookup on a layout node it reaches, and, as draw does, for the item's variant; throws, naming the key, if options has a key geometry doesn't have
      */
     geometry: (item: Item, layout: string, options?: GeometryOptions) => Geometry;
     /**
-     * the colour slot → hex map draw paints a design with: base, the accent slots, contrast (the derived one, for a design without one), ink and every fixed colour; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
+     * the colour slot → hex map draw paints a design with: base, the accent slots, contrast (the derived one, for a design without one), ink and every fixed colour; in a look with variants, those of `options.variant`, or `defaultVariant`, and throws if there is neither; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
      */
-    colours: (design: Design) => Record<string, string>;
+    colours: (design: Design, options?: VariantOption) => Record<string, string>;
     /**
      * the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or both `colour` and `color` or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
      */
@@ -1787,9 +1883,9 @@ export type Generator = {
      */
     reads: Record<string, LayoutReads>;
     /**
-     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without `base`, and any design in a look without a palette, is checked for its layout choices only
+     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without `base`, and any design in a look without a palette, is checked for its layout choices only. In a look with variants, the design is checked against `options.variant`, or `defaultVariant`: its colours, number of accents and the patterns of the slots the variant reaches; throws, listing the variants, if there is neither
      */
-    check: (design: Design) => Design;
+    check: (design: Design, options?: VariantOption) => Design;
     /**
      * a palette colour's hex value; throws "the look has no palette" in a look without one
      */
