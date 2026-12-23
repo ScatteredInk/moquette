@@ -596,7 +596,7 @@ export function renderLayout(layout, w, h, env) {
           : "";
       }
       case "text":
-        return setText(node, x, y, w, h, v, keys, region);
+        return drawText(node, x, y, w, h, v, keys, region);
       case "solid":
         return rect(x, y, w, h, colour(v("colour")), F);
       case "fill":
@@ -1278,7 +1278,7 @@ export function renderLayout(layout, w, h, env) {
   /**
    * A text node's need: the length along its lines of its text on one line at its `size`, plus `pad` at each end, in a
    * region `across` long across its lines. The pad is a fraction of the region's shorter side, which may be the length
-   * itself, so the need is the length L at which the line, set as setText sets it in L by `across`, just fits
+   * itself, so the need is the length L at which the line, set as setLines sets it in L by `across`, just fits
    */
   function textNeed(node, across, v, keys) {
     const t = textOf(node, v, keys);
@@ -1298,21 +1298,17 @@ export function renderLayout(layout, w, h, env) {
     // a hair over, so the line isn't wrapped by rounding when set in exactly this length
     return L * (1 + 1e-9);
   }
-  /** set a text node's field in its region: wrapped, fitted, aligned, and drawn as one path of outlines */
-  function setText(node, x, y, w, h, v, keys, region) {
-    const t = textOf(node, v, keys);
-    const { turn, lines, leading, tracking, fit, size, valign, align } = t;
-    if (region) {
-      region.lines = [];
-      region.rotate = turn;
-    }
-    if (t.str === null) return "";
-    const { str, font, fontName, missing } = t;
-    if (region) region.font = fontName;
+  /**
+   * A text's lines, set in the region (x, y) w by h: wrapped, fitted and aligned. `{ fs, frame, lines }`: the font size;
+   * the matrix onto the page from the text's own axes, along its lines and down them; and each line's text `row`, its
+   * glyphs `run`, `at`, its baseline's start in those axes, and its `box` on the page, [x, y, width, height], from cap
+   * height to baseline
+   */
+  function setLines(t, x, y, w, h) {
+    const { str, font, turn, leading, tracking, fit, size, valign, align } = t;
     const [W, H] = turn ? [h, w] : [w, h];
     const { pad, maxW, maxH } = textRoom(t, W, H);
     let cap = size * maxH;
-    const sizeFor = (capPx) => fontSize(t, capPx);
     const wrap = (fs) => {
       const out = [];
       for (const word of str.split(/\s+/)) {
@@ -1329,7 +1325,7 @@ export function renderLayout(layout, w, h, env) {
     };
     let set;
     for (let tries = 0; tries < 60; tries++) {
-      const fs = sizeFor(cap),
+      const fs = fontSize(t, cap),
         rows = wrap(fs);
       const widest = Math.max(
         ...rows.map((r) => font.layout(r, fs, { tracking }).advance),
@@ -1338,7 +1334,7 @@ export function renderLayout(layout, w, h, env) {
       set = { fs, rows, cap };
       if (
         fit !== "shrink" ||
-        (rows.length <= lines && widest <= maxW && height <= maxH + 0.01) ||
+        (rows.length <= t.lines && widest <= maxW && height <= maxH + 0.01) ||
         cap < 2
       )
         break;
@@ -1346,7 +1342,7 @@ export function renderLayout(layout, w, h, env) {
     }
     const { fs, rows } = set,
       lineH = fs * leading,
-      shown = rows.slice(0, fit === "shrink" ? rows.length : lines);
+      shown = rows.slice(0, fit === "shrink" ? rows.length : t.lines);
     const block = set.cap + (shown.length - 1) * lineH;
     let base =
       pad +
@@ -1356,21 +1352,10 @@ export function renderLayout(layout, w, h, env) {
         : valign === "bottom"
           ? maxH - block
           : 0);
-    const frame =
-      turn === 90
-        ? mul(translate(x + w, y), rotate(90))
-        : turn === 270
-          ? mul(translate(x, y + h), rotate(270))
-          : translate(x, y);
-    // each glyph's outline is written once per drawing, in font units, in <defs>; each line is a group placed and scaled by one
-    // transform, holding a <use> per glyph at its x in font units
-    const k = fs / font.unitsPerEm,
-      fill = region ? null : textColour(v);
-    if (region) region.fontSize = round(fs);
-    let out = "";
-    for (const row of shown) {
+    const frame = textFrame(t, x, y, w, h);
+    const lines = shown.map((row) => {
       const run = font.glyphRun(row, { tracking }),
-        advance = run.advance * k;
+        advance = run.advance * (fs / font.unitsPerEm);
       const dx =
         pad +
         (align === "centre"
@@ -1378,29 +1363,62 @@ export function renderLayout(layout, w, h, env) {
           : align === "right"
             ? maxW - advance
             : 0);
-      if (region) {
-        // the line's box from cap height to baseline, through the node's rotation
-        const corners = [
-          [dx, base - set.cap],
-          [dx + advance, base],
-        ].map(([px, py]) => apply(frame, px, py));
-        const xs = corners.map((c) => c[0]),
-          ys = corners.map((c) => c[1]);
-        region.lines.push({
-          text: row,
-          box: roundBox([
-            Math.min(...xs),
-            Math.min(...ys),
-            Math.max(...xs) - Math.min(...xs),
-            Math.max(...ys) - Math.min(...ys),
-          ]),
-        });
-        base += lineH;
-        continue;
-      }
+      // the line's box from cap height to baseline, through the node's rotation
+      const [[ax, ay], [bx, by]] = [
+        [dx, base - set.cap],
+        [dx + advance, base],
+      ].map(([px, py]) => apply(frame, px, py));
+      const line = {
+        row,
+        run,
+        at: [dx, base],
+        box: [
+          Math.min(ax, bx),
+          Math.min(ay, by),
+          Math.max(ax, bx) - Math.min(ax, bx),
+          Math.max(ay, by) - Math.min(ay, by),
+        ],
+      };
+      base += lineH;
+      return line;
+    });
+    return { fs, frame, lines };
+  }
+  // the matrix onto the page from a text's own axes, along its lines and down them
+  const textFrame = ({ turn }, x, y, w, h) =>
+    turn === 90
+      ? mul(translate(x + w, y), rotate(90))
+      : turn === 270
+        ? mul(translate(x, y + h), rotate(270))
+        : translate(x, y);
+  /** draw a text node's field, set in its region, as outlines; for geometry, fill in the node's region */
+  function drawText(node, x, y, w, h, v, keys, region) {
+    const t = textOf(node, v, keys);
+    if (region) {
+      region.lines = [];
+      region.rotate = t.turn;
+    }
+    if (t.str === null) return "";
+    const { fs, frame, lines } = setLines(t, x, y, w, h);
+    if (region) {
+      region.font = t.fontName;
+      region.fontSize = round(fs);
+      region.lines = lines.map(({ row, box }) => ({
+        text: row,
+        box: roundBox(box),
+      }));
+      if (t.missing) region.missing = true;
+      return "";
+    }
+    // each glyph's outline is written once per drawing, in font units, in <defs>; each line is a group placed and scaled by one
+    // transform, holding a <use> per glyph at its x in font units
+    const k = fs / t.font.unitsPerEm,
+      fill = textColour(v);
+    let out = "";
+    for (const { run, at } of lines) {
       const uses = run.glyphs
         .map(({ id: g, x: gx }) => {
-          const ref = glyphRef(fontName, font, g);
+          const ref = glyphRef(t.fontName, t.font, g);
           return ref ? `<use href="#${ref}" x="${round(gx)}"/>` : "";
         })
         .join("");
@@ -1408,13 +1426,11 @@ export function renderLayout(layout, w, h, env) {
       if (uses && env.paintText !== false)
         out += `<g transform="matrix(${mul(
           frame,
-          mul(translate(dx, base), scale(k)),
+          mul(translate(...at), scale(k)),
         )
           .map((n) => +n.toFixed(5))
           .join(" ")})" fill="${fill}">${uses}</g>`;
-      base += lineH;
     }
-    if (region && missing) region.missing = true;
     return out;
   }
   /** the id of a glyph's outline in this drawing's <defs>, adding it the first time; null for a glyph with no outline */
