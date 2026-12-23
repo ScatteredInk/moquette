@@ -114,21 +114,41 @@ const EDITED = {
   socials: { text: ["initial"], content: ["photo"] },
 };
 
-for (const [name, found] of Object.entries(EDITED))
-  test(`0.3.0's ${name} draws the same with the guide's edits, and is listed without them`, () => {
-    const json = lookJson(name),
-      items = collectionOf(name);
-    const previous = previousVersion(withFonts(json));
-    const problems = problemsOf(json, items);
+// Each look drawn the same with the guide's edits, and listed without them, in several tests so that none takes long.
+for (const [name, found] of Object.entries(EDITED)) {
+  const json = lookJson(name),
+    items = collectionOf(name);
+  // what several tests use, made by the first that needs it
+  const made = {};
+  const once = (key, make) => () => {
+    made[key] ??= make();
+    return made[key];
+  };
+  const previousOf = once("previous", () => previousVersion(withFonts(json))),
+    problemsFound = once("problems", () => problemsOf(json, items)),
+    // both edits
+    lookOf = once("look", () => withFonts(edited(json, problemsFound()))),
+    genOf = once("gen", () => createGenerator(lookOf())),
+    // without the content edit, and what it lists
+    noImagesOf = once("noImages", () =>
+      createGenerator(
+        withFonts(edited(json, problemsFound(), { images: false })),
+      ),
+    ),
+    lostOf = once("lost", () => noImagesOf().changesSince(items, previousOf()));
+
+  test(`0.3.0's ${name}: the fields its items miss, and the images its cutouts don't name`, () => {
+    const problems = problemsFound();
     assert.deepEqual(fieldsOf(problems, "text", "missing"), found.text);
     assert.deepEqual(fieldsOf(problems, "content", "unread"), found.content);
     assert.deepEqual(fieldsOf(problems, "params", "missing"), []);
+  });
 
-    // unedited, this version draws no item in full
+  test(`0.3.0's ${name}, unedited: this version draws no item in full`, () => {
     const unedited = createGenerator(withFonts(json));
     assert.deepEqual(
       unedited
-        .changesSince(items, previous)
+        .changesSince(items, previousOf())
         .items.map(({ id, errors }) => [
           id,
           errors.length > 0 &&
@@ -138,22 +158,25 @@ for (const [name, found] of Object.entries(EDITED))
         ]),
       items.map((item) => [item.id, true]),
     );
+  });
 
-    // without the content edit, each item with an image is listed, with no error
-    const noImages = createGenerator(
-      withFonts(edited(json, problems, { images: false })),
-    );
-    const lost = noImages.changesSince(items, previous);
+  test(`0.3.0's ${name} without the content edit: each item with an image is listed, with no error`, () => {
+    const lost = lostOf();
     assert.deepEqual(
       lost.items.map((c) => c.id),
       items.filter((item) => item.content?.photo).map((item) => item.id),
     );
     assert.ok(lost.items.every((c) => c.layouts.length && !c.errors.length));
+  });
 
-    // both edits: every drawing is the same, default ids included
-    const look = withFonts(edited(json, problems)),
-      gen = createGenerator(look);
-    assert.deepEqual(gen.changesSince(items, previous), result());
+  test(`0.3.0's ${name} with the guide's edits: no item is listed`, () => {
+    assert.deepEqual(genOf().changesSince(items, previousOf()), result());
+  });
+
+  test(`0.3.0's ${name} with the guide's edits: every drawing is the same, default ids included`, () => {
+    const look = lookOf(),
+      gen = genOf(),
+      previous = previousOf();
     for (const item of items)
       for (const layout of Object.keys(look.layouts))
         assert.equal(
@@ -166,8 +189,10 @@ for (const [name, found] of Object.entries(EDITED))
     assert.throws(() => previousVersion(look), {
       message: /has no option "(content|optional)"/,
     });
+  });
 
-    // images given only in draw's options: seen when they are laid on the items, and not otherwise
+  // images given only in draw's options: seen when they are laid on the items, and not otherwise
+  const optionItems = () => {
     const photos = Object.fromEntries(
       items.map((item) => [item.id, item.content?.photo]),
     );
@@ -177,14 +202,27 @@ for (const [name, found] of Object.entries(EDITED))
         ? { ...item, content: { ...item.content, photo: photos[item.id] } }
         : item,
     );
-    assert.deepEqual(noImages.changesSince(bare, previous), result());
-    assert.deepEqual(noImages.changesSince(laid, previous), lost);
-    assert.deepEqual(gen.changesSince(laid, previous), result());
+    return { bare, laid };
+  };
+  test(`0.3.0's ${name}: images given only in draw's options aren't seen`, () => {
+    const { bare } = optionItems();
+    assert.deepEqual(noImagesOf().changesSince(bare, previousOf()), result());
+  });
+  test(`0.3.0's ${name} without the content edit: images laid on the items are seen`, () => {
+    const { laid } = optionItems();
+    assert.deepEqual(noImagesOf().changesSince(laid, previousOf()), lostOf());
+  });
+  test(`0.3.0's ${name} with the guide's edits: images laid on the items are drawn the same`, () => {
+    const { laid } = optionItems();
+    assert.deepEqual(genOf().changesSince(laid, previousOf()), result());
+  });
 
-    // a path beside the collection: refused without images, and written as 0.3 wrote it by images that returns it
+  test(`0.3.0's ${name}: a path beside the collection is refused without images, and written as 0.3 wrote it by images that returns it`, () => {
+    const gen = genOf(),
+      previous = previousOf();
     const [first] = items,
       beside = { ...first, content: { photo: "photos/wall.jpg" } },
-      layout = lost.items[0].layouts[0];
+      layout = lostOf().items[0].layouts[0];
     assert.deepEqual(gen.changesSince([beside], previous), result());
     assert.throws(() => gen.draw(beside, layout), /give draw's images/);
     assert.equal(
@@ -198,6 +236,7 @@ for (const [name, found] of Object.entries(EDITED))
       /has a "\.\." segment/,
     );
   });
+}
 
 // a small look without text, for the differences the examples don't have
 const small = (rest) => ({

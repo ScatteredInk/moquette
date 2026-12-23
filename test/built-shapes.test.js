@@ -1058,14 +1058,16 @@ function mismatches(parts, samples = 500) {
 }
 const shapeOf = (name) => (name === "heart" ? HEART : SHAPES[name]);
 
-test("near coincidences: parts placed in thirds written to 6 places, and grid places nudged by millionths, build closed and right", () => {
+// Near coincidences, in tests of their own so that none takes long. First, a sample of the two-part shapes on the grid of
+// thirds, every 211th, by the first part's shape
+const onThirds = {};
+{
   const thirds = [0.166667, 0.333333, 0.5, 0.666667, 0.833333],
     sizes = [0.166667, 0.333333, 0.666667, 0.5, 1],
     kinds = ["circle", "square", "semi", "quarter", "triangle", "diamond"];
-  let n = 0,
-    checked = 0;
-  // a sample of the two-part shapes on the grid of thirds: every 211th
-  for (const s1 of kinds)
+  let n = 0;
+  for (const s1 of kinds) {
+    onThirds[s1] = [];
     for (const x1 of thirds)
       for (const y1 of thirds)
         for (const z1 of sizes)
@@ -1074,16 +1076,26 @@ test("near coincidences: parts placed in thirds written to 6 places, and grid pl
               for (const y2 of thirds)
                 for (const z2 of sizes) {
                   if (n++ % 211) continue;
-                  const parts = [
+                  onThirds[s1].push([
                     { shape: s1, at: [x1, y1], size: z1 },
                     { shape: s2, at: [x2, y2], size: z2, cut: n % 2 === 0 },
-                  ];
-                  checked++;
-                  assert.ok(mismatches(parts) <= 3, JSON.stringify(parts));
+                  ]);
                 }
+  }
+}
+for (const [kind, cases] of Object.entries(onThirds))
+  test(`near coincidences: parts placed in thirds written to 6 places build closed and right: ${kind} first`, () => {
+    for (const parts of cases)
+      assert.ok(mismatches(parts) <= 3, JSON.stringify(parts));
+  });
+test("near coincidences: the parts placed in thirds are more than 1500 shapes", () => {
+  const checked = Object.values(onThirds).flat().length;
   assert.ok(checked > 1500);
-  // two circles nearly one, their centres 1e-4 apart: an arc between two points bulges, by less than a cell, past
-  // the leftmost of them, so that point is not on the outline round the whole
+});
+
+test("near coincidences: two circles nearly one build closed and right", () => {
+  // their centres 1e-4 apart: an arc between two points bulges, by less than a cell, past the leftmost of them, so that
+  // point is not on the outline round the whole
   assert.ok(
     mismatches(
       [
@@ -1093,7 +1105,11 @@ test("near coincidences: parts placed in thirds written to 6 places, and grid pl
       4000,
     ) <= 3,
   );
-  // grid places, sizes and turns, nudged by a few millionths, two to six parts
+});
+
+// grid places, sizes and turns, nudged by a few millionths, two to six parts: 400 shapes, by their number of parts
+const nudged = { 2: [], 3: [], 4: [], 5: [], 6: [] };
+{
   const names = [
       "circle",
       "square",
@@ -1116,23 +1132,30 @@ test("near coincidences: parts placed in thirds written to 6 places, and grid pl
   const r6 = (x) => Math.round(x * 1e6) / 1e6;
   for (let t = 0; t < 400; t++) {
     const k = 2 + Math.floor(rnd() * 5);
-    const parts = Array.from({ length: k }, (_, i) => ({
-      shape: names[Math.floor(rnd() * names.length)],
-      at: [0, 0].map(() =>
-        r6(
-          Math.round(rnd() * 4) / 4 + nudges[Math.floor(rnd() * nudges.length)],
+    nudged[k].push(
+      Array.from({ length: k }, (_, i) => ({
+        shape: names[Math.floor(rnd() * names.length)],
+        at: [0, 0].map(() =>
+          r6(
+            Math.round(rnd() * 4) / 4 +
+              nudges[Math.floor(rnd() * nudges.length)],
+          ),
         ),
-      ),
-      size: r6(
-        [0.25, 0.5, 0.5, 1][Math.floor(rnd() * 4)] +
-          nudges[Math.floor(rnd() * nudges.length)],
-      ),
-      rotate: [0, 0, 90, 180, 45, 30][Math.floor(rnd() * 6)],
-      cut: i > 0 && rnd() < 0.4,
-    }));
-    assert.ok(mismatches(parts) <= 3, JSON.stringify(parts));
+        size: r6(
+          [0.25, 0.5, 0.5, 1][Math.floor(rnd() * 4)] +
+            nudges[Math.floor(rnd() * nudges.length)],
+        ),
+        rotate: [0, 0, 90, 180, 45, 30][Math.floor(rnd() * 6)],
+        cut: i > 0 && rnd() < 0.4,
+      })),
+    );
   }
-});
+}
+for (const [k, cases] of Object.entries(nudged))
+  test(`near coincidences: ${k} parts at grid places nudged by millionths build closed and right`, () => {
+    for (const parts of cases)
+      assert.ok(mismatches(parts) <= 3, JSON.stringify(parts));
+  });
 
 test("keep: ['seed'] keeps a design's built shapes; keep: ['windows'] keeps only the window's name", () => {
   const look = createGenerator({

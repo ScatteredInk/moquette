@@ -233,16 +233,16 @@ test("a collection is written one item per line, its design last, and read back 
   );
 });
 
-test("with no stored designs, compose gives the designs 0.1's compose gives for the same ids", () => {
-  // test/fixtures/compose-0.1.1.json: the designs moquette 0.1.1's compose(items) gave for these configs and seeds, which
-  // name the seed `variant`
-  const fixture = JSON.parse(
-    readFileSync(
-      new URL("fixtures/compose-0.1.1.json", import.meta.url),
-      "utf8",
-    ),
-  );
-  for (const name of EXAMPLES) {
+// test/fixtures/compose-0.1.1.json: the designs moquette 0.1.1's compose(items) gave for these configs and seeds, which name
+// the seed `variant`
+for (const name of EXAMPLES)
+  test(`with no stored designs, compose gives the designs 0.1's compose gives for the same ids: ${name}`, () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        new URL("fixtures/compose-0.1.1.json", import.meta.url),
+        "utf8",
+      ),
+    );
     const { ids: list, designs } = fixture[name];
     const g = createGenerator(load(name));
     const { collection, added } = g.compose(drafts(list));
@@ -267,8 +267,7 @@ test("with no stored designs, compose gives the designs 0.1's compose gives for 
       }
     });
     assert.deepEqual(added, list, name);
-  }
-});
+  });
 
 test("compose returns a new collection and the ids it gave designs, in the series' order, and changes nothing given", () => {
   const whole = series(gen, 6);
