@@ -770,8 +770,8 @@ test("a pattern that can draw a slot again is not a choice for it; a slot left w
   );
 });
 
-test("the limits count every node drawn, with layout nodes in regions and the slot patterns they draw", () => {
-  // layout nodes in a lattice's cells count, each cell drawing its own choices
+// the limits count every node drawn, with layout nodes in regions and the slot patterns they draw
+test("the limits count layout nodes in a lattice's cells, each cell drawing its own choices", () => {
   const many = make(
     {
       face: repeat(
@@ -785,13 +785,17 @@ test("the limits count every node drawn, with layout nodes in regions and the sl
     () => drawn(many),
     /this drawing would write more than 250000 pattern nodes/,
   );
-  // the same cells without them draw
+});
+
+test("the limits allow the same cells without those layout nodes", () => {
   const few = make(
     { face: repeat({ lattice: "square", across: 100 }, solid("red")) },
     { slots: { face: ["face"] } },
   );
   assert.ok(drawn(few).length > 0);
-  // a slot's pattern drawn in a lattice's cells writes every one of its own cells, each counted
+});
+
+test("the limits count every cell of a slot's pattern drawn in a lattice's cells", () => {
   const nested = make(
     {
       outer: repeat({ lattice: "square", across: 30 }, fill("pip")),
@@ -806,7 +810,9 @@ test("the limits count every node drawn, with layout nodes in regions and the sl
     () => drawn(nested),
     /this drawing would write more than 250000 pattern nodes/,
   );
-  // subdivide's blocks through slots count together
+});
+
+test("the limits count subdivide's blocks through slots together", () => {
   const deep = make(
     {
       outer: subdivide({ depth: 8 }, fill("inner")),

@@ -243,13 +243,15 @@ const pages = ["guide", "reference", "examples"].flatMap((d) =>
     .map((f) => `${d}/${f}`),
 );
 
-test("every page of the docs converts", async () => {
-  for (const page of pages) {
+// a test for each, so that none takes long
+for (const page of pages)
+  test(`every page of the docs converts: ${page}`, async () => {
     const md = await plainPage(DOCS, page, { drawing, base: "/moquette/" });
     assert.deepEqual(markupIn(md), [], page);
     assert.match(md, /^# /, page);
-  }
-  // the Layouts page's examples, live on the site, are given as their code and drawings
+  });
+
+test("the Layouts page's examples, live on the site, are given as their code and drawings", async () => {
   assert.match(
     readFileSync(join(DOCS, "guide/layouts.md"), "utf8"),
     /v-html="ex\.split\.code"/,
