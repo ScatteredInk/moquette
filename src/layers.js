@@ -240,6 +240,40 @@ export function layerBox(parse, svg, { from, to, page, held }) {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
+/** the box round two */
+export const around = (a, b) => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[2], b[2]),
+  Math.max(a[3], b[3]),
+];
+
+/** resvg's box round what an SVG draws, or null */
+const boxOf = (resvg) => {
+  const box = resvg.getBBox();
+  if (!box) return null;
+  const { x, y, width, height } = box;
+  box.free();
+  return [x, y, x + width, y + height];
+};
+
+/**
+ * An SVG as resvg writes it, every curve cubic or quadratic, with shapes as large as resvg takes them for in a layer. It
+ * goes by a curve's control points, which its own measure leaves out: those of an arc pass a circle's box by up to 7% of
+ * its size, and those of a cubic can pass its box by twice its size, so they are drawn as corners rather than allowed for
+ * with a margin. A mitred corner passes a line's half width by the mitre limit, 4 times unless the SVG gives another
+ */
+const asLayered = (written) =>
+  written.replace(/<path\b[^>]*>/g, (path) => {
+    const mitre = Number(path.match(/ stroke-miterlimit="([^"]*)"/)?.[1] ?? 4);
+    return path
+      .replace(/ d="[^"]*"/, (d) => d.replace(/[CQ]/g, "L"))
+      .replace(
+        / stroke-width="([^"]*)"/,
+        (_, width) => ` stroke-width="${width * mitre}"`,
+      );
+  });
+
 /**
  * How far out what an SVG draws reaches, also what is clipped off or in a mask, and the layers it is in:
  * [left, top, right, bottom], or null for an SVG that draws nothing. `parse` gives resvg's reading of an SVG, `growth` is
@@ -260,11 +294,15 @@ export function drawnBox(parse, svg, growth, resvg) {
             ),
         )
       : null;
+  let layered = null;
   try {
-    const box = (plain ?? resvg).getBBox();
+    const reading = plain ?? resvg;
+    const box = boxOf(reading);
     if (!box) return null;
-    const { x, y, width: w, height: h } = box;
-    box.free();
+    layered = parse(asLayered(reading.toString()));
+    // resvg's own writing leaves out images it hasn't read, so the box is that round both
+    const [x, y, right, bottom] = around(box, boxOf(layered) ?? box),
+      [w, h] = [right - x, bottom - y];
     const beyond = /<filter\b(?![^>]*userSpaceOnUse)/.test(svg) ? 1.2 : 1,
       [a, b, c, d] = growth,
       halfW = ((a * w + c * h) * beyond) / 2,
@@ -273,5 +311,6 @@ export function drawnBox(parse, svg, growth, resvg) {
     return [cx - halfW, cy - halfH, cx + halfW, cy + halfH];
   } finally {
     plain?.free();
+    layered?.free();
   }
 }
