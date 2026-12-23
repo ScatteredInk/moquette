@@ -82,7 +82,7 @@ export type LayoutNode = {
  */
 export type RegionChild = PatternNode | LayoutNode | ValueNode;
 /**
- * a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null to draw nothing
+ * a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null: in a pattern's paint (ground, shape, line, rays), to draw nothing; for a rule's colour, ink; for a layout node's other colours, the option's default
  */
 export type ColourSlot = string | null;
 /**
@@ -667,7 +667,7 @@ export type CutoutNode = {
      */
     strokeWidth?: Value<number> | undefined;
     /**
-     * fills the outline when there is no child and no image that covers it
+     * fills the outline when there is no child, and no image or a contained one; `null` is the default
      */
     colour?: Value<ColourSlot> | undefined;
     color?: Value<ColourSlot> | undefined;

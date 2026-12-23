@@ -113,7 +113,7 @@ spine: split('y', [
 - The text decides how the layout is divided, never the layout's size: `reads[layout].size` is the look's size.
 - An `'auto'` part is refused when the generator is made if it reaches no `text` node (through `over`, `box` and `split`), if a text node it reaches runs across the split's axis (its size is a fraction of its region across its lines), or if that text node's `rotate` isn't a constant. An `'auto'` part takes no `min`.
 
-A page can set the text itself, as HTML on moquette's lines: `draw` with `paintText: false` leaves the glyphs out ([Options](/guide/drawing#options)), and [geometry](/guide/drawing#geometry) gives each text region's lines, `font`, `fontSize` and `rotate`.
+A page can set the text itself, as SVG text on moquette's lines: `draw` with `paintText: false` leaves the glyphs out, and [geometry](/guide/drawing#geometry) gives each text region's lines, `font`, `fontSize` and `rotate` ([Setting the text in the page](/guide/drawing#setting-the-text-in-the-page)).
 
 ## Anchors
 
@@ -171,6 +171,8 @@ box({ at: [0, .75], size: [2 / 3, .25] },
 - With no text to go round (an optional text that is missing, or a text whose `when` is false), or a shape no rectangle fits in, the cutout draws nothing, its stroke and its other children included. A text of only spaces is still a line, and gets a sheet.
 - `'auto'` is written plainly: a value can't give it. An `'auto'` split part doesn't measure a text inside a cutout.
 
+A page can set the title on the sheet itself, as SVG text turned with it ([Setting the text in the page](/guide/drawing#setting-the-text-in-the-page)).
+
 moquette measures only the text it sets, so the look needs the text's font. A page that measures the title itself can pass the sheet's size as params: `size: [param('w'), param('h')]`.
 
 ## Cutout content
@@ -222,7 +224,7 @@ cutout({ windowSlot: 'window', size: .8, content: 'sleeve', fit: 'contain', colo
 cutout({ shape: 'circle', content: 'sleeve', fit: 'contain' }, fill('primary'))
 ```
 
-- Behind the image the cutout is drawn as it is without one: its child, else its `colour`. The order is child or colour, image, stroke. `duotone` recolours the image only.
+- Behind the image the cutout is drawn as it is without one: its child, else its `colour`. `colour: null` is the default, `'base'`, as in any cutout; an empty `over()` as the child leaves nothing behind the image. The order is child or colour, image, stroke. `duotone` recolours the image only.
 - The image is upright in the cutout, turning with it, and no edge of the outline enters it, the edges of holes included; it can touch the outline. An image that names a part, `{ src, show }`, has that part placed so, and nothing round the part shows.
 - The image is centred on the outline's bounding box when an image there is within 1% of the largest possible: in a circle or a square it is in the middle. Otherwise it goes where the largest fits: in a disc with a bite it moves away from the bite. The search for that place is bounded, so in an outline of many narrow pieces, or for a very long image, it can stop at a smaller one. Every engine draws the same.
 - An empty outline, or one no image fits in, shows no image.

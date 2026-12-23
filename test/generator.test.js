@@ -23,6 +23,7 @@ import {
   step,
   concentric,
   ref,
+  subdivide,
 } from "../src/index.js";
 import { composeSeeds } from "../src/generator.js";
 
@@ -1202,7 +1203,43 @@ test("colour slots, shapes, refs and fonts in patterns and layouts are checked w
   const make = (extra) => () => createGenerator({ ...config, ...extra });
   assert.throws(
     make({ layouts: { ...layouts, x: solid("bse") } }),
-    /layouts\.x\.colour: "bse" is not a colour slot here; the colour slots are base, a, b, c, contrast, ink, or null for none/,
+    /layouts\.x\.colour: "bse" is not a colour slot here; the colour slots are base, a, b, c, contrast, ink$/,
+  );
+  for (const x of [
+    cutout({ shape: "circle", colour: "bse" }),
+    edge({ colour: "bse" }),
+    text({ field: "t", colour: "bse" }),
+    border({ slot: "trim", corner: "bse" }),
+  ])
+    assert.throws(
+      make({ layouts: { ...layouts, x } }),
+      /"bse" is not a colour slot here; the colour slots are base, a, b, c, contrast, ink, or null for the default$/,
+    );
+  // a rule's colour in a pattern
+  assert.throws(
+    make({
+      patterns: {
+        dots: true,
+        mine: subdivide(
+          { ratio: 0.5, depth: 1, rule: 0.05, ruleColour: "bse" },
+          ground("a"),
+        ),
+      },
+    }),
+    /patterns\.mine\.ruleColour: "bse" is not a colour slot here; the colour slots are base, a, b, c, contrast, ink, or null for the default$/,
+  );
+  // a pattern's paint, also in a border's corner
+  const none =
+    /"bse" is not a colour slot here; the colour slots are base, a, b, c, contrast, ink, or null for none$/;
+  assert.throws(make({ patterns: { dots: true, mine: ground("bse") } }), none);
+  assert.throws(
+    make({
+      layouts: {
+        ...layouts,
+        x: border({ slot: "trim", corner: ground("bse") }),
+      },
+    }),
+    none,
   );
   assert.throws(
     make({ patterns: { dots: true, mine: ground("acent") } }),

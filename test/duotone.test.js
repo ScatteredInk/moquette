@@ -245,6 +245,11 @@ const refusedAt = (path, message) => (e) => {
 };
 
 test("a malformed run, or a slot the look lacks, is refused when the generator is made, naming the path", () => {
+  // the slots it could name are listed, without null, which is refused as a tone
+  assert.throws(
+    () => make(["ink", "nope"]),
+    /: "nope" is not a colour slot here; the colour slots are base, a, b, contrast, ink, paper, black, white$/,
+  );
   for (const [run, at, message] of REFUSED) {
     assert.throws(
       () => make(run),

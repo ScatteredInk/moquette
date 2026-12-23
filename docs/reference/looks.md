@@ -101,7 +101,7 @@ A shape built from other shapes, `{ parts: [ … ] }`: each part is placed in th
 
 ## Colour slots
 
-A colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null to draw nothing. Explained in [Colour slots](../guide/colour.html#colour-slots).
+A colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null: in a pattern's paint (ground, shape, line, rays), to draw nothing; for a rule's colour, ink; for a layout node's other colours, the option's default. Explained in [Colour slots](../guide/colour.html#colour-slots).
 
 ## Pattern nodes
 
@@ -325,7 +325,7 @@ A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions
 | `mirror` | `'x'`, `'y'`, `false` or `null`, or a value | `false` | `'x'` swaps left and right, `'y'` top and bottom, before the turn; mirrors everything in the cutout |
 | `stroke` | colour slot, or a value |  | the edge's colour slot |
 | `strokeWidth` | number, or a value | `0` | the edge's width, in px |
-| `colour` | colour slot, or a value | `'base'` | fills the outline when there is no child and no image that covers it |
+| `colour` | colour slot, or a value | `'base'` | fills the outline when there is no child, and no image or a contained one; `null` is the default |
 | `duotone` | list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value |  | recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours |
 | `child` | layout node, lookup, byVariant or byChoice |  | shown in the outline when no image covers it |
 

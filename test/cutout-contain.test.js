@@ -137,6 +137,26 @@ test("the order is child or colour, image, stroke, and only the image is recolou
   );
 });
 
+test("colour: null is the default colour behind a contained image, as in a cutout with nothing in it; an empty over() leaves nothing", () => {
+  const draw = (options, child) => {
+    const { gen, design } = made(
+      cutout({ shape: "circle", ...options }, child),
+    );
+    return gen.draw({ id: "a", content: { p: "a.png" }, design }, "card", {
+      ...sized(100, 100),
+      id: "i",
+    }).svg;
+  };
+  const contained = { content: "p", fit: "contain" };
+  for (const options of [{}, contained]) {
+    assert.equal(draw({ ...options, colour: null }), draw(options));
+    assert.equal(draw({ ...options, colour: "base" }), draw(options));
+  }
+  const bare = draw(contained, over());
+  assert.match(bare, /<image /);
+  assert.doesNotMatch(bare, /<path|<rect/);
+});
+
 test("a show is placed whole, and nothing round it is drawn; turned and mirrored with the cutout (rules 5, 7)", async () => {
   // 80 × 40, red with a green square at its right end, 40–80, whose top-right quarter is blue
   const src = dataUrl(

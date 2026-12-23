@@ -754,14 +754,15 @@ function generatorOf(look, inVariant = null) {
 
   // Every name a pattern or layout uses is checked now, so a misspelt colour slot, shape or ref fails here rather than when a
   // design first picks that pattern. A problem is [config path, message].
-  const colourProblem = (c, path) =>
+  // `none` is what null means there, when it can be given (see namesIn).
+  const colourProblem = (c, path, none) =>
     c == null ||
     c === false ||
     (typeof c === "string" && colourSlots.includes(c))
       ? null
       : [
           path,
-          `${JSON.stringify(c)} is not a colour slot here; the colour slots are ${colourSlots.join(", ")}, or null for none`,
+          `${JSON.stringify(c)} is not a colour slot here; the colour slots are ${colourSlots.join(", ")}${none ? `, or null for ${none}` : ""}`,
         ];
   const shapeProblem = (kind, path) => {
     if (kind === "$motif") return null;
@@ -779,8 +780,8 @@ function generatorOf(look, inVariant = null) {
       : isRigid(kind, shapeCommands(kind, plainShapes));
   const problemOf = (names, seen) => {
     if (coloured)
-      for (const [c, path] of names.colours) {
-        const p = colourProblem(c, path);
+      for (const [c, path, none] of names.colours) {
+        const p = colourProblem(c, path, none);
         if (p) return p;
       }
     for (const [kind, path] of names.shapes) {
