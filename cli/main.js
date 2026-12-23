@@ -39,7 +39,7 @@ Usage: moquette <command> [options]
 
 Commands:
   init [file]                 write a starter generator config to edit (default moquette.json)
-  vocabulary <config>         list the generator's colours, patterns, motifs, windows, layouts, fonts, slots and variants
+  vocabulary <config>         list the generator's colours, patterns, motifs, windows, layouts, fonts, slots, choices and variants
   compose <config> [id…]      give every item without a design one, and store it in the items file
   draw <config>               draw one item, or one design, into one layout as SVG
   render <config>             draw every item into every layout it has a size for, as files in a folder
@@ -62,7 +62,8 @@ Writes a starter generator config: a palette, some patterns and motifs, and layo
   --force   overwrite the file if it exists`,
   vocabulary: `Usage: moquette vocabulary <config> [--json]
 
-Lists what the generator can use: colours, patterns, motifs, windows, layouts, fonts and slots, and the look's variants.
+Lists what the generator can use: colours, patterns, motifs, windows, layouts, fonts and slots, and the look's named
+choices, with their values, and variants.
   --json    print as JSON`,
   compose: `Usage: moquette compose <config> (--items <file|-> | id…)
 
@@ -133,7 +134,7 @@ Exits 0 whatever it lists.
   refit: `Usage: moquette refit <new-config> --items <file|->
 
 Applies a changed config to the series, as the library's refit does: each stored design <new-config> can draw is kept,
-with the choices drawing fills in for its new slots stored on it; each design it can't draw is renewed, keeping every
+with the choices drawing fills in for its new slots and named choices stored on it; each design it can't draw is renewed, keeping every
 choice it accepts. Drafts and every other field are unchanged. With --items <file>, writes the collection back to the
 file, one item per line, if its text changes, and prints the renewed ids. With --items -, prints the collection, and
 the renewed ids go to stderr. Run it before replacing the old config with <new-config>.
@@ -726,6 +727,10 @@ const COMMANDS = {
           ...v.slots.patterns,
           ...v.slots.windows.map((s) => `${s} (window)`),
         ]),
+        // a line for each named choice, headed once
+        ...Object.entries(v.choices).map(([name, values], i) =>
+          line(i ? "" : "choices", [`${name}: ${values.join(", ")}`]),
+        ),
         ...(v.variants.length ? [line("variants", v.variants)] : []),
       ].join("\n"),
     );

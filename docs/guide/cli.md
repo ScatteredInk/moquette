@@ -36,7 +36,7 @@ Writes a starter config (default `moquette.json`) with a palette, patterns, moti
 moquette vocabulary <config> [--json]
 ```
 
-Lists the colours, patterns (with open patterns expanded per motif), motifs, windows, fonts, layouts and slots, and the look's [variants](/guide/variants), if it has any. `--json` prints `gen.vocabulary`, whose `variants` is `[]` in a look without them.
+Lists the colours, patterns (with open patterns expanded per motif), motifs, windows, fonts, layouts and slots, and the look's [named choices](/guide/choices), each on a line with its values, and [variants](/guide/variants), if it has any. `--json` prints `gen.vocabulary`, whose `choices` is `{}` and `variants` `[]` in a look without them.
 
 ## The items file
 
@@ -196,7 +196,7 @@ A layout with no size, from the item's `sizes`, `<config>`'s `sizes` or `--sizes
 moquette refit <new-config> --items <file | ->
 ```
 
-Applies a changed config to the series with `next.refit(collection)` ([Changing the look](/guide/collections#changing-the-look)), `next` made from `<new-config>`. Each stored design `<new-config>` can draw is kept, with the choices `draw` fills in for slots it lacks stored on it. Each design it can't draw at all is renewed: given a new design that keeps every choice `<new-config>` accepts. Drafts, and every field but `design`, are unchanged.
+Applies a changed config to the series with `next.refit(collection)` ([Changing the look](/guide/collections#changing-the-look)), `next` made from `<new-config>`. Each stored design `<new-config>` can draw is kept, with the choices `draw` fills in for slots it lacks, and the first value of each [named choice](/guide/choices) it lacks, stored on it. Each design it can't draw at all is renewed: given a new design that keeps every choice `<new-config>` accepts. Drafts, and every field but `design`, are unchanged.
 
 - With `--items <file>`, it writes the collection back to the file with `formatCollection`, as `compose` writes it: one item per line, so only the changed items' lines differ. If the text is unchanged, the file isn't written. It prints the renewed ids, or that no design was renewed and only filled-in choices were stored.
 - With `--items -`, it prints the collection to stdout, and the renewed ids go to stderr.

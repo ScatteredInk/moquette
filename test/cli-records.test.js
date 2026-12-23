@@ -2190,3 +2190,91 @@ test("draw cuts a sheet round each record's title, its pad from the lines, whate
   });
   assert.notEqual(widths[0], widths[1]);
 });
+
+test("a named choice for the disc's paper: compose stores it, changes lists the records that hold a value removed, and refit chooses again (#108 D8)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [name, f] of Object.entries(look.fonts))
+    look.fonts[name] = join(EXAMPLES, f);
+  writeFileSync(join(dir, "plain.json"), JSON.stringify(look));
+  // the paper of the disc's label: small, as the look has it, or large
+  const paper = look.layouts.disc.children.findIndex(
+    (n) => n.type === "cutout" && n.colour === "paper",
+  );
+  const small = look.layouts.disc.children[paper].size;
+  const config = (file, values) => {
+    const l = structuredClone(look);
+    l.choices = { label: values };
+    l.layouts.disc.children[paper].size = {
+      value: "byChoice",
+      name: "label",
+      values: Object.fromEntries(
+        Object.entries({ small, large: 0.34 }).filter(([k]) =>
+          values.includes(k),
+        ),
+      ),
+    };
+    writeFileSync(join(dir, file), JSON.stringify(l));
+    const fonts = Object.fromEntries(
+      Object.entries(l.fonts).map(([k, f]) => [k, loadFont(readFileSync(f))]),
+    );
+    return createGenerator({ ...l, fonts });
+  };
+  const gen = config("records.json", ["small", "large"]);
+  const next = config("small.json", ["small"]);
+  const file = join(dir, "items.json");
+  const read = () => parseCollection(readFileSync(file, "utf8"));
+  const run = (...args) => moquette(dir, ...args, "--items", "items.json");
+
+  const words = moquette(dir, "vocabulary", "records.json").out;
+  assert.match(words, /^choices {4}label: small, large$/m);
+  assert.ok(!moquette(dir, "vocabulary", "plain.json").out.includes("choices"));
+
+  // the records stored without it draw with `small`, as the look without the choice draws them
+  const same = run("changes", "plain.json", "records.json", "--json");
+  assert.equal(same.code, 0, same.err);
+  assert.deepEqual(JSON.parse(same.out).items, []);
+
+  // compose stores it on the records it gives designs, and leaves the others
+  const drafts = parseCollection(original).map((item, i) => {
+    if (i === 0) return item;
+    const { design, ...rest } = item;
+    return rest;
+  });
+  writeFileSync(file, formatCollection(drafts));
+  const composed = run("compose", "records.json");
+  assert.equal(composed.code, 0, composed.err);
+  const stored = read();
+  assert.deepEqual(stored, gen.compose(drafts).collection);
+  assert.equal(stored[0].design.choices, undefined);
+  const labels = stored.slice(1).map((x) => x.design.choices.label);
+  t.diagnostic(`compose: labels ${labels.join(", ")}`);
+  assert.ok(labels.includes("large"));
+  assert.ok(labels.includes("small"));
+
+  // `large` removed: changes lists the records that hold it, with an error
+  const large = stored
+    .filter((x) => x.design.choices?.label === "large")
+    .map((x) => x.id);
+  const lines = run("changes", "records.json", "small.json");
+  assert.equal(lines.code, 0, lines.err);
+  t.diagnostic(`changes: ${lines.out.trim()}`);
+  assert.deepEqual(lines.out.match(/^\S+(?= {2}error)/gm), large);
+  assert.match(
+    lines.out,
+    /error: the new look can't draw its design: "large" is not a value of the choice "label"/,
+  );
+
+  // refit chooses the label again on them, and stores `small` on the record that lacks it
+  const refitted = run("refit", "small.json");
+  assert.equal(refitted.code, 0, refitted.err);
+  t.diagnostic(refitted.out.trim());
+  for (const id of large) assert.ok(refitted.out.includes(`"${id}"`));
+  assert.deepEqual(read(), next.refit(stored).collection);
+  assert.deepEqual(
+    read().map((x) => x.design),
+    stored.map((x) => ({ ...x.design, choices: { label: "small" } })),
+  );
+});
