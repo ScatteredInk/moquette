@@ -282,7 +282,7 @@ A layout node that fills the region with the design's pattern for a pattern slot
 | `key` | string |  | with `pattern`: the name its random values are drawn under (default: the pattern's name) |
 | `grid` | `[columns, rows]`, or a value |  | `[columns, rows]`, whole numbers from 1 to 64: a grid over the region, its lines evenly spaced. A `subdivide` that divides the region cuts along it; other patterns draw as they do without one |
 | `strip` | `true` or `false` | `true` | applies the strip rules in a long thin region |
-| `overprint` | `'inks'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap |
+| `overprint` | `'inks'`, `'all'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node |
 
 ### `solid`
 
@@ -329,7 +329,7 @@ A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions
 | `colour` | colour slot, or a value | `'base'` | fills the outline when there is no child, and no image or a contained one; `null` is the default |
 | `duotone` | list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value |  | recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours |
 | `child` | layout node, lookup, byVariant or byChoice |  | shown in the outline when no image covers it |
-| `overprint` | `'inks'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap. No effect on a cutout showing its image; one that overprints holds no text and no other cutout with `content` |
+| `overprint` | `'inks'`, `'all'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node. A cutout showing its image prints as one piece, with `'all'` only; one that overprints holds no text and no other cutout with `content` |
 
 ### `panels`
 
@@ -342,7 +342,7 @@ A layout node that draws a run of panels along the longer side, filled in turn w
 | `jitter` | number, or a value | `0` | how far each cut may move, a fraction of the length |
 | `rule` | `number \| boolean`, or a value | `0` | the width in px of a line between panels |
 | `ruleColour` | colour slot | `'ink'` | the lines' colour slot |
-| `overprint` | `'inks'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap |
+| `overprint` | `'inks'`, `'all'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node |
 
 ### `border`
 
@@ -356,7 +356,7 @@ A layout node that draws strips round all four sides of the region, filled with 
 | `key` | string |  | with `pattern`: the name its random values are drawn under, the corner's too (default: the pattern's name) |
 | `join` | `'mitre'`, `'miter'`, `'butt'` or `'corner'`, or a value |  | how the strips meet (default: `'corner'` when the node has a `corner`, else `'mitre'`) |
 | `corner` | colour slot, `'pattern'` or pattern node | `'ink'` | the corner squares, with `join: 'corner'` |
-| `overprint` | `'inks'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap |
+| `overprint` | `'inks'`, `'all'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node |
 
 ### `anchor`
 

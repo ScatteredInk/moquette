@@ -569,9 +569,9 @@ export type FillNode = {
      */
     strip?: boolean | undefined;
     /**
-     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap
+     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node
      */
-    overprint?: Value<false | "inks" | null> | undefined;
+    overprint?: Value<false | "inks" | "all" | null> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
     opacity?: Value<number> | undefined;
@@ -686,9 +686,9 @@ export type CutoutNode = {
      */
     child?: ValueNode | LayoutNode | undefined;
     /**
-     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap. No effect on a cutout showing its image; one that overprints holds no text and no other cutout with `content`
+     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node. A cutout showing its image prints as one piece, with `'all'` only; one that overprints holds no text and no other cutout with `content`
      */
-    overprint?: Value<false | "inks" | null> | undefined;
+    overprint?: Value<false | "inks" | "all" | null> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
     opacity?: Value<number> | undefined;
@@ -733,9 +733,9 @@ export type PanelsNode = {
     ruleColour?: ColourSlot | undefined;
     ruleColor?: ColourSlot | undefined;
     /**
-     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap
+     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node
      */
-    overprint?: Value<false | "inks" | null> | undefined;
+    overprint?: Value<false | "inks" | "all" | null> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
     opacity?: Value<number> | undefined;
@@ -770,9 +770,9 @@ export type BorderNode = {
      */
     corner?: PatternNode | ColourSlot | undefined;
     /**
-     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap
+     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node
      */
-    overprint?: Value<false | "inks" | null> | undefined;
+    overprint?: Value<false | "inks" | "all" | null> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
     opacity?: Value<number> | undefined;

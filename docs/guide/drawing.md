@@ -177,6 +177,21 @@ A box can move from one design to the next. Here the cut between the pattern and
 
 <div v-html="data.boxes"></div>
 
+## Content policies
+
+A drawing has no `style` attributes, except where a layout says [`overprint`](/guide/layouts#overprint): SVG has no attribute for blending, so there it writes two, always exactly `style="mix-blend-mode:multiply"` and `style="isolation:isolate"`.
+
+A page whose `Content-Security-Policy` refuses inline styles drops them from a drawing written into its HTML: each ink, or the image, then covers what is under it. Such a page can:
+
+- show the drawing as an image, `<img src="cover.svg">`, whose styles the page's policy doesn't affect;
+- or allow the two texts by their hashes:
+
+```
+Content-Security-Policy: style-src 'self' 'unsafe-hashes' 'sha256-Hh1lTrc8K17dkzSeEDH6rqZpsbxnLcSh5tfh0QP+3HI=' 'sha256-mphXy28Cik+EmLheYvpSj2uy1PF9LqZBo9wDi2UR/+k='
+```
+
+[`opacity`](/guide/layouts#opacity) is an SVG attribute, which a policy doesn't affect.
+
 ## Geometry
 
 `gen.geometry(item, layout, options)` gives what a layout places for an item as data, without drawing: each region with its box, where the item's text lines and images fall, set in the look's fonts, and each cutout's outline. An application draws its own wireframe from it. It needs no palette.

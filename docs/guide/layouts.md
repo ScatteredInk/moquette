@@ -234,7 +234,7 @@ cutout({ shape: 'circle', content: 'sleeve', fit: 'contain' }, fill('primary'))
 
 ## Overprint
 
-Pieces laid over each other cover what is under them. `overprint: 'inks'`, on a `fill`, `panels`, `border` or `cutout`, prints the node's colours over each other instead, as a risograph does: where two inks overlap, their colours multiply. `#9d7ad2` over `#6c5d80` gives `#422c69`, each channel's product.
+Pieces laid over each other cover what is under them. `overprint: 'inks'`, on a `fill`, `panels`, `border` or `cutout`, prints the node's colours over each other instead, as a risograph does: where two inks overlap, their colours multiply. `#9d7ad2` over `#6c5d80` gives `#422c69`, each channel's product. `overprint: 'all'` multiplies them with everything under the node too.
 
 <div class="example">
 <div v-html="ex.overprint.code"></div>
@@ -243,15 +243,17 @@ Pieces laid over each other cover what is under them. `overprint: 'inks'`, on a 
 
 - Every colour slot but `base` is an ink: the accents, `contrast`, `ink` and the palette's `fixed` colours. An ink doesn't darken itself, but two slots with the same hex are two inks and darken each other; the order of the inks makes no difference. A light ink barely shows on a dark one.
 - `base` is the stock, not an ink. Where an ink lies on it alone, the ink keeps its colour. A piece in the base colour covers the inks drawn before it. Over a pattern whose `ground` is an ink, every other ink multiplies with that ground.
-- The node covers what is under it, as without `overprint`: its inks multiply with each other only.
+- With `'inks'`, the node covers what is under it, as without `overprint`: its inks multiply with each other only.
+- With `'all'`, the inks also multiply with everything drawn before the node, the stock included, and its pieces in the base colour aren't painted: they only clear the node's own inks, and what is under the node shows there. It reaches as far out as the nearest pattern, outline, faded node or overprinting node that holds the node, and never the page behind the drawing. A `fill` directly in a cutout reaches as far as the outline. To print what a cutout holds over what is under the cutout, say it on the cutout.
 - It is said in a layout, not in a pattern, so the same pattern can overprint in one layout and not in another. It reaches everything drawn in the node: patterns drawn with `ref`, shapes in shapes, and layout nodes in a pattern's regions. An `overprint` inside a node that overprints isn't read.
 - `false`, the default, or `null` is none. A value can switch it for an item: `overprint: lookup('kind', { plain: false }, 'inks')`. Another constant is refused when the generator is made; a value that gives another, when it is drawn.
-- It has no effect on a cutout showing its image. A cutout that overprints can't hold a `text` node, or another cutout with `content`, and is refused when the generator is made: put them in a cutout beside it. A cutout with `size: 'auto'` always holds text, so a `fill` in it takes `overprint` instead.
+- A cutout showing its image prints as one piece: the image and the edge are drawn as usual, then multiplied together by `'all'`; `'inks'` changes nothing. White changes nothing under it and black prints black, so an image that should vanish in its highlights ends its [`duotone`](#duotone) in a white, not in `base`: `cutout({ shape: 'square', content: 'drawing', duotone: ['ink', 'white'], overprint: 'all' })`, with `white` one of the palette's `fixed` colours.
+- A cutout that overprints can't hold a `text` node, or another cutout with `content`, and is refused when the generator is made: put them in a cutout beside it. A cutout with `size: 'auto'` always holds text, so a `fill` in it takes `overprint` instead.
 - Where two inks meet edge to edge, moquette's overlap of neighbouring pieces shows as a dark line up to a pixel wide. A `rule` along the cut hides it.
-- With [`opacity`](#opacity), the node is overprinted, then faded. A faded shape inside it is a tint of its ink.
+- With [`opacity`](#opacity), the node is overprinted, then faded. `overprint: 'all', opacity: .5` is a thinner ink, and a faded shape inside the node is a tint of its ink.
 - The [colour rules](/guide/colour) take each colour alone on the base, so overlaps aren't checked. [`geometry`](/guide/drawing#geometry) doesn't report overprint.
 
-In the SVG, each ink is a plate: a rectangle in its colour behind a mask that holds the node's pieces in that ink. The node is drawn once for the base and once for each ink, and once more where a base piece can lie on an ink, so it takes longer to draw, and the nodes of every plate count towards a drawing's [limits](/guide/patterns#output). `toPng` draws one more full-size layer for each ink and one for the base: three to seven times as long on the example looks.
+In the SVG, each ink is a plate: a rectangle in its colour behind a mask that holds the node's pieces in that ink. [Content policies](/guide/drawing#content-policies) says what a page that refuses inline styles shows. The node is drawn once for the base and once for each ink, and once more where a base piece can lie on an ink, so it takes longer to draw, and the nodes of every plate count towards a drawing's [limits](/guide/patterns#output). `toPng` draws one more full-size layer for each ink and one for the base: three to seven times as long with `'inks'` on the example looks, and about half of that with `'all'`.
 
 ## Opacity
 

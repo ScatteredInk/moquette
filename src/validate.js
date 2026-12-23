@@ -146,8 +146,8 @@ export const LAYOUT_REQUIRED = {
   text: ["field"],
   box: ["child"],
 };
-// what a node's inks print over; false or null for none
-const OVERPRINTS = ["inks"];
+// what a node's inks print over, each other or everything under the node too; false or null for none
+const OVERPRINTS = ["inks", "all"];
 // fixed choices, checked when the option is a plain value (a value node is checked when it resolves)
 export const CHOICES = {
   "split.axis": ["x", "y"],

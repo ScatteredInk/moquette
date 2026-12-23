@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
   createGenerator,
   loadFont,
@@ -458,7 +459,7 @@ test("other values, other nodes, and text or an image in a cutout that overprint
     ])
       refused(
         node,
-        /layouts\.tile\.overprint: .* is not a choice for \w+'s overprint; use one of inks/,
+        /layouts\.tile\.overprint: .* is not a choice for \w+'s overprint; use one of inks, all/,
       );
   refused(
     { ...solid("a"), overprint: "inks" },
@@ -480,6 +481,7 @@ test("other values, other nodes, and text or an image in a cutout that overprint
   };
   const values = [
     "inks",
+    "all",
     param("o"),
     param("o", false),
     lookup("o", { x: "inks" }, false),
@@ -664,4 +666,206 @@ test("the nodes of every plate count towards the drawing's limits", () => {
     () => draw(fill("s", { overprint: "inks" }), many),
     /more than 250000 pattern nodes/,
   );
+});
+
+const GOLD = [187, 139, 65];
+const all = { overprint: "all" };
+/** an image of one grey, a GIF of one pixel as a data URL */
+const grey = (g) =>
+  `data:image/gif;base64,${Buffer.from([
+    ...Buffer.from("GIF89a"),
+    ...[1, 0, 1, 0, 0x80, 0, 0, g, g, g, 0, 0, 0],
+    ...[0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3b],
+  ]).toString("base64")}`;
+
+test("'all' multiplies the inks with everything under the node too; the base's pieces only clear them", async () => {
+  const under = (node) => draw(over(solid("contrast"), node), two);
+  const svg = under(fill("s", all));
+  await looks(svg, [
+    ["a", [30, 30], times(PINK, GOLD)],
+    ["b", [170, 170], times(BLUE, GOLD)],
+    ["both", [100, 100], times(PINK, BLUE, GOLD)],
+    ["the base", [170, 30], GOLD],
+  ]);
+  assert.ok(!svg.includes("#f1e9d6"), "no base is painted");
+  const hole = layers(ground("a"), square("base", [0.5, 0.5], 0.4));
+  await looks(draw(over(solid("contrast"), fill("s", all)), hole), [
+    ["a base shape", [100, 100], GOLD],
+    ["round it", [20, 20], times(PINK, GOLD)],
+  ]);
+  // through splits and boxes, which hold no group
+  await looks(
+    under(
+      box({ at: [0, 0], size: [1, 1] }, split("x", [["*", fill("s", all)]])),
+    ),
+    [["both, in a split", [100, 100], times(PINK, BLUE, GOLD)]],
+  );
+});
+
+test("a cutout with 'all' prints what it holds over what is under it; its fill with 'all' reaches only its outline", async () => {
+  const cut = (outer, inner) =>
+    draw(
+      over(
+        solid("contrast"),
+        cutout({ shape: "square", size: 0.9, ...outer }, fill("s", inner)),
+      ),
+      layers(ground("a"), square("b", [0.5, 0.5], 0.5)),
+    );
+  await looks(cut(all, {}), [
+    ["one ink", [30, 30], times(PINK, GOLD)],
+    ["both", [100, 100], times(PINK, BLUE, GOLD)],
+  ]);
+  // alone in the outline, its inks have nothing under them but each other, as in a box there
+  const inBox = draw(
+    over(
+      solid("contrast"),
+      cutout(
+        { shape: "square", size: 0.9 },
+        box({ at: [0, 0], size: [1, 1] }, fill("s", all)),
+      ),
+    ),
+    layers(ground("a"), square("b", [0.5, 0.5], 0.5)),
+  );
+  for (const svg of [cut({}, all), inBox, cut({}, { ...all, opacity: 0.5 })]) {
+    const half = svg.includes("opacity=");
+    const seen = (c) => (half ? c.map((x, i) => (x + GOLD[i]) / 2) : c);
+    await looks(svg, [
+      ["one ink of a fill in the cutout", [30, 30], seen(PINK)],
+      ["both", [100, 100], seen(times(PINK, BLUE))],
+    ]);
+  }
+  await looks(
+    draw(
+      over(
+        solid("contrast"),
+        cutout(
+          { shape: "square", size: 0.9 },
+          over(
+            solid("white"),
+            cutout({ shape: "circle", colour: "a", ...all }),
+          ),
+        ),
+      ),
+      two,
+    ),
+    [["over the cutout's own white", [100, 100], PINK]],
+  );
+});
+
+test("a cutout's image prints as one piece with 'all': white changes nothing and black prints black", async () => {
+  const cut = (g, more) =>
+    draw(
+      over(
+        fill("s"),
+        cutout({
+          shape: "square",
+          size: 1,
+          content: "i",
+          stroke: "b",
+          strokeWidth: 20,
+          ...all,
+          ...more,
+        }),
+      ),
+      ground("a"),
+      {},
+      { content: { i: grey(g) } },
+    );
+  const at = [100, 100];
+  const svg = cut(255);
+  assert.equal(count(svg, "<mask "), 0);
+  assert.match(svg, /<g style="mix-blend-mode:multiply"><clipPath/);
+  await looks(svg, [
+    ["white", at, PINK],
+    ["the edge", [100, 5], times(PINK, BLUE)],
+  ]);
+  await looks(cut(0), [["black", at, [0, 0, 0]]]);
+  const duotone = ["ink", "white"];
+  await looks(cut(255, { duotone }), [["white in a duotone", at, PINK]]);
+  await looks(cut(0, { duotone }), [
+    ["black in a duotone", at, times(PINK, INK)],
+  ]);
+  const faded = cut(0, { opacity: 0.5 });
+  assert.equal(count(faded, "opacity="), 1);
+  await looks(faded, [["black, faded", at, PINK.map((c) => c / 2)]]);
+});
+
+test("'all' never reaches the page behind the drawing: a group isolates it, on the whole drawing", () => {
+  const svg = draw(fill("s", all), two);
+  assert.match(svg, /^<svg [^>]+><g style="isolation:isolate">.*<\/g><\/svg>$/);
+  const styles = new Set(
+    [...svg.matchAll(/ style="([^"]+)"/g)].map((m) => m[1]),
+  );
+  assert.deepEqual(
+    styles,
+    new Set(["isolation:isolate", "mix-blend-mode:multiply"]),
+  );
+  // the hashes a content policy allows them by, as the guide gives them
+  const guide = readFileSync(
+    new URL("../docs/guide/drawing.md", import.meta.url),
+    "utf8",
+  );
+  for (const text of styles)
+    assert.ok(
+      guide.includes(
+        `'sha256-${createHash("sha256").update(text).digest("base64")}'`,
+      ),
+    );
+});
+
+test("'all' with opacity is a thinner ink, on the group that multiplies", async () => {
+  const layout = over(solid("contrast"), fill("s", { ...all, opacity: 0.5 }));
+  const svg = draw(layout, two);
+  assert.equal(
+    count(svg, '<g opacity="0.5" style="mix-blend-mode:multiply">'),
+    1,
+  );
+  const thin = (c) => c.map((x, i) => (x + GOLD[i]) / 2);
+  await looks(svg, [
+    ["a", [30, 30], thin(times(PINK, GOLD))],
+    ["both", [100, 100], thin(times(PINK, BLUE, GOLD))],
+    ["the base", [170, 30], GOLD],
+  ]);
+  // at 0 nothing is painted
+  const none = draw(
+    over(solid("contrast"), fill("s", { ...all, opacity: 0 })),
+    two,
+  );
+  assert.equal(none, draw(solid("contrast"), two));
+});
+
+test("'all' in repeated cells multiplies with the pattern under each cell", async () => {
+  const p = layers(
+    ground("a"),
+    repeat(
+      { across: 2 },
+      cutout({ shape: "square", size: 0.6, colour: "b", ...all }),
+    ),
+  );
+  await looks(draw(over(solid("contrast"), fill("s")), p), [
+    ...[
+      [50, 50],
+      [150, 50],
+      [150, 150],
+    ].map((at) => ["a cell", at, times(PINK, BLUE)]),
+    ["between cells", [100, 100], PINK],
+  ]);
+});
+
+test("a turned cutout prints over what is under it with 'all', as an image and as inks", async () => {
+  const turned = { shape: "square", size: 0.6, rotate: 45, ...all };
+  const on = (node, content) =>
+    draw(over(solid("contrast"), node), ground("a"), {}, { content });
+  await looks(on(cutout(turned, fill("s"))), [
+    ["its corner", [100, 20], times(PINK, GOLD)],
+    ["outside", [50, 50], GOLD],
+  ]);
+  const photo = { ...turned, content: "i", duotone: ["b", "white"] };
+  await looks(on(cutout(photo), { i: grey(0) }), [
+    ["its corner", [100, 20], times(BLUE, GOLD)],
+    ["outside", [50, 50], GOLD],
+  ]);
+  await looks(on(cutout(photo), { i: grey(255) }), [
+    ["white", [100, 100], GOLD],
+  ]);
 });
