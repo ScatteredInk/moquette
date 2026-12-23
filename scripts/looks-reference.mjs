@@ -83,6 +83,10 @@ const GUIDE = {
   edge: ["Nodes", "../guide/layouts.html#nodes"],
   cutout: [
     ["Placing a cutout", "../guide/layouts.html#placing-a-cutout"],
+    [
+      "A cutout sized by its text",
+      "../guide/layouts.html#a-cutout-sized-by-its-text",
+    ],
     ["Cutout content", "../guide/layouts.html#cutout-content"],
   ],
   panels: ["Nodes", "../guide/layouts.html#nodes"],
@@ -186,7 +190,10 @@ const link = (key) => {
       `scripts/looks-reference.mjs: GUIDE has no entry for "${key}"; add the guide section that explains it`,
     );
   const links = Array.isArray(GUIDE[key][0]) ? GUIDE[key] : [GUIDE[key]];
-  return links.map(([text, href]) => `[${text}](${href})`).join(" and ");
+  const all = links.map(([text, href]) => `[${text}](${href})`);
+  return [all.slice(0, -1).join(", "), all.at(-1)]
+    .filter(Boolean)
+    .join(" and ");
 };
 const explained = (key) => `Explained in ${link(key)}.`;
 /** a description ending with a full stop, so a link can follow it */
@@ -232,6 +239,8 @@ const WORDS = {
     "number or `[w, h]`, or a value",
   "Value<[number, number]> | [Value<number>, Value<number>]":
     "`[columns, rows]`, or a value",
+  "Value<number | [number, number]> | [Value<number>, Value<number>] | 'auto'":
+    "number or `[w, h]`, or a value; or `'auto'`",
   "Value<Array<string | string[] | { darkFirst: string[] }> | false | null>":
     "list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value",
 };

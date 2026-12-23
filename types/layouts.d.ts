@@ -42,7 +42,8 @@ export function edge(opts: import("./types.js").EdgeOptions): import("./types.js
  * a region outlined by a shape: `{ shape | windowSlot, content, fit, at, size, rotate, mirror, stroke, strokeWidth, duotone }`,
  * showing the image the item's `content[content]` names, else its child, else `colour`; the child, any layout node or a
  * lookup of them, is clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size
- * about the centre; `size` is a fraction of the region's shorter side, or `[w, h]`, fractions of its width and height;
+ * about the centre; `size` is a fraction of the region's shorter side, or `[w, h]`, fractions of its width and height, or
+ * `'auto'`: the child's text is set in the region, and the outline goes round its lines with the text's own `pad`;
  * `mirror` and then `rotate` (degrees clockwise, about the centre) turn the outline and everything in it;
  * an image is required when the cutout has no child; what the child reads is required only when it is drawn;
  * with `fit: 'contain'` the whole image lies inside the outline, over the child, else over `colour`;

@@ -327,8 +327,8 @@
  * @property {string} [windowSlot]  the window slot whose shape the design gives, when there is no `shape`
  * @property {string} [content]  the name of the item's image it shows; only a cutout shows images
  * @property {'cover' | 'contain'} [fit]  how the image sits in the outline: `'cover'` fills it, in place of the child; `'contain'` shows the whole image, or its `show`, in the largest rectangle inside it, over the child or `colour`
- * @property {[Value<number>, Value<number>] | Value<[number, number]>} [at]  the outline's centre, as fractions of the region
- * @property {Value<number | [number, number]> | [Value<number>, Value<number>]} [size]  the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions
+ * @property {[Value<number>, Value<number>] | Value<[number, number]>} [at]  the outline's centre, as fractions of the region; refused with `size: 'auto'`
+ * @property {Value<number | [number, number]> | [Value<number>, Value<number>] | 'auto'} [size]  the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions; or `'auto'`, sized by the text the cutout holds, with the text's `pad` round its lines
  * @property {Value<number>} [rotate]  degrees clockwise about the outline's centre; turns everything in the cutout
  * @property {Value<'x' | 'y' | false | null>} [mirror]  `'x'` swaps left and right, `'y'` top and bottom, before the turn; mirrors everything in the cutout
  * @property {Value<ColourSlot>} [stroke]  the edge's colour slot
@@ -831,7 +831,9 @@
  * One node a layout places. `path` is the list of keys that locate the node in the look, e.g.
  * `["layouts", "sleeve", "right", "parts", 0, 1]`; it is not a stable id. `box` is the region the node is drawn in; for a
  * `box` node, the box it places its child in; for a cutout, its size box, as its anchor: a square, or the rectangle a
- * `size` of `[w, h]` gives. A cutout's child is a region of
+ * `size` of `[w, h]` or `'auto'` gives. With `size: 'auto'`, a cutout with no text to go round has a box of no size and an
+ * `outline` of `""`, with no regions inside it, and a text in it is set in the cutout's region but its box is that of any
+ * child. A cutout's child is a region of
  * its own (its path ends in `"child"`), clipped by the cutout's outline. When the item gives the image the cutout's
  * `content` names, the child isn't drawn: its box is the cutout's 1.2 × `size` box, whatever the child is, with no regions
  * inside it; with a part (`show`), draw writes the image larger and the outline clips it, and the box is still the

@@ -310,7 +310,7 @@ A layout node that draws a stripe along one side of the region. In code: [`edge(
 
 ### `cutout`
 
-A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions/cutout.html). Explained in [Placing a cutout](../guide/layouts.html#placing-a-cutout) and [Cutout content](../guide/layouts.html#cutout-content).
+A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions/cutout.html). Explained in [Placing a cutout](../guide/layouts.html#placing-a-cutout), [A cutout sized by its text](../guide/layouts.html#a-cutout-sized-by-its-text) and [Cutout content](../guide/layouts.html#cutout-content).
 
 | option | type | default | what it does |
 |---|---|---|---|
@@ -318,8 +318,8 @@ A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions
 | `windowSlot` | string | `'window'` | the window slot whose shape the design gives, when there is no `shape` |
 | `content` | string |  | the name of the item's image it shows; only a cutout shows images |
 | `fit` | `'cover'` or `'contain'` | `'cover'` | how the image sits in the outline: `'cover'` fills it, in place of the child; `'contain'` shows the whole image, or its `show`, in the largest rectangle inside it, over the child or `colour` |
-| `at` | point `[x, y]`, or a value | `[.5, .5]` | the outline's centre, as fractions of the region |
-| `size` | number or `[w, h]`, or a value | `.6` | the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions |
+| `at` | point `[x, y]`, or a value | `[.5, .5]` | the outline's centre, as fractions of the region; refused with `size: 'auto'` |
+| `size` | number or `[w, h]`, or a value; or `'auto'` | `.6` | the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions; or `'auto'`, sized by the text the cutout holds, with the text's `pad` round its lines |
 | `rotate` | number, or a value | `0` | degrees clockwise about the outline's centre; turns everything in the cutout |
 | `mirror` | `'x'`, `'y'`, `false` or `null`, or a value | `false` | `'x'` swaps left and right, `'y'` top and bottom, before the turn; mirrors everything in the cutout |
 | `stroke` | colour slot, or a value |  | the edge's colour slot |

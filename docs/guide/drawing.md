@@ -216,12 +216,12 @@ Each region has:
 | `shape` | the name of the shape a cutout draws: its `shape`, or the name a value gives there. Not given for a window, or when a value gives the shape and the node's `when` is false |
 | `pattern` | the pattern a `fill` or `border` [places directly](/guide/layouts#a-pattern-placed-directly), its name resolved; in a `panels` node's `slots`, `{ pattern }`. A name given by a value is left out when the node's `when` is false, and for a `fill` behind an image that covers its cutout when the item's params don't give it |
 | `grid` | a `fill`'s [grid](/guide/layouts#a-grid-over-a-region), `[columns, rows]`, its values resolved: with the region's `box`, `[x, y, w, h]`, its column lines are at `x + w * i / columns` and its row lines at `y + h * j / rows`. Left out where `pattern` is: a grid given by a value, when the node's `when` is false, and for a `fill` behind an image that covers its cutout when the item's params don't give one or give a wrong one |
-| `box` | `[x, y, width, height]`: the region the node is drawn in. For a `box` node, the box it places its child in; for a cutout, its size box, as its anchor: a square, or the rectangle a `size` of `[w, h]` gives |
+| `box` | `[x, y, width, height]`: the region the node is drawn in. For a `box` node, the box it places its child in; for a cutout, its size box, as its anchor: a square, or the rectangle a `size` of `[w, h]` or `'auto'` gives. A text in a cutout with `size: 'auto'` has the box of a cutout's child, below |
 | `lines` | a text node's lines, each `{ text, box }`: the text after `case`, and its box from cap height to baseline, turned with the node's `rotate`. `[]` when the node sets nothing |
 | `font` | a text node's font, as its name in `look.fonts`. Given when the node sets text |
 | `fontSize` | a text node's font size in px, after fitting. Given when the node sets text |
 | `rotate` | a text node's `rotate`: `0`, `90` or `270`. It says which edge of each line's box is the baseline: the bottom edge for `0`, the left edge for `90`, the right edge for `270` |
-| `outline` | a cutout's outline, as SVG path data. For a [built shape](/reference/shapes#built-shapes), the outline built for the design, its `shape` the shape's name; its parts are not regions. `""` for a shape whose area is empty, whose box is still its size box; as `draw` paints nothing inside it, it gives no regions inside it |
+| `outline` | a cutout's outline, as SVG path data. For a [built shape](/reference/shapes#built-shapes), the outline built for the design, its `shape` the shape's name; its parts are not regions. `""` for a shape whose area is empty, whose box is still its size box; as `draw` paints nothing inside it, it gives no regions inside it. `""` too for a cutout with `size: 'auto'` and no text to go round, whose box has no size and lies where the text would have started |
 | `transform` | in a cutout with a turn, the matrix that puts the region on the page ([Turned cutouts](#turned-cutouts)) |
 | `missing` | `true` for a required text field or image the item doesn't give |
 | `when` | `false` for a node whose `when` is false |
@@ -261,6 +261,8 @@ In a [cutout](/guide/layouts#placing-a-cutout) with `rotate` or `mirror`, the cu
 gen.draw(item, 'cover').anchors.leaf;
 // { x: -7.4, y: 1.6, w: 458.8, h: 458.8, transform: [-1, 0, 0, -1, 444, 462] }
 ```
+
+A page can set the title of a [cutout sized by its text](/guide/layouts#a-cutout-sized-by-its-text) as HTML: `draw` with `paintText: false` draws the sheet at the same size, and `geometry` gives its box, its `transform` and the text's lines, `font` and `fontSize`. An element the size of the sheet's box, holding the lines, is turned with the sheet by `matrix(a, b, c, d, 0, 0)`, the `transform`'s first four numbers, with `transform-origin: center`, at any scale.
 
 ## PNG
 

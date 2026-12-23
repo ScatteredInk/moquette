@@ -1,14 +1,13 @@
-// Shared by tests that read a drawing's pixels: one pixel of a PNG that toPng wrote (8-bit RGBA), as [r, g, b, a].
+// Shared by tests that read a drawing's pixels: those of a PNG that toPng wrote (8-bit RGBA), each as [r, g, b, a].
 import { inflateSync } from "node:zlib";
 
 /**
- * the pixel at (x, y) of a PNG of 8-bit RGBA, its rows unfiltered as PNG's five filters allow
+ * the first `rows` rows of a PNG of 8-bit RGBA, unfiltered as PNG's five filters allow
  * @param {Uint8Array} png
- * @param {number} x
- * @param {number} y
- * @returns {number[]}
+ * @param {number} [rows]  all of them by default
+ * @returns {Uint8Array[]}
  */
-export function pixel(png, x, y) {
+export function pixelRows(png, rows = Infinity) {
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
   if (png[24] !== 8 || png[25] !== 6) throw new Error("not an 8-bit RGBA PNG");
   const w = view.getUint32(16),
@@ -21,12 +20,12 @@ export function pixel(png, x, y) {
   }
   const raw = inflateSync(Buffer.concat(data)),
     row = w * 4;
-  let up = new Uint8Array(row),
-    out = up;
-  for (let j = 0; j <= y; j++) {
+  const all = [];
+  let up = new Uint8Array(row);
+  for (let j = 0; j < Math.min(rows, view.getUint32(20)); j++) {
     const filter = raw[j * (row + 1)],
       src = raw.subarray(j * (row + 1) + 1, (j + 1) * (row + 1));
-    out = new Uint8Array(row);
+    const out = new Uint8Array(row);
     for (let i = 0; i < row; i++) {
       const a = i >= 4 ? out[i - 4] : 0,
         b = up[i],
@@ -44,7 +43,18 @@ export function pixel(png, x, y) {
       ][filter];
       out[i] = (src[i] + predicted) & 255;
     }
+    all.push(out);
     up = out;
   }
-  return [...out.subarray(x * 4, x * 4 + 4)];
+  return all;
 }
+/**
+ * the pixel at (x, y) of a PNG of 8-bit RGBA
+ * @param {Uint8Array} png
+ * @param {number} x
+ * @param {number} y
+ * @returns {number[]}
+ */
+export const pixel = (png, x, y) => [
+  ...pixelRows(png, y + 1)[y].subarray(x * 4, x * 4 + 4),
+];
