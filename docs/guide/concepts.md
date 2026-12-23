@@ -59,7 +59,7 @@ Each design is composed from the designs of the items before it, so items after 
 - `compose` refuses a collection that isn't a list, an item that isn't an object, an unknown key, a missing, empty or repeated id, and a design that isn't an object. It doesn't check the values of `text`, `content`, `params` and `sizes`; `checkCollection` does.
 - With `strict: true`, a draft is an error and nothing is composed. In a look with a palette, so is a design that holds only layout choices.
 
-Composing spreads choices across the series: patterns, window shapes and layout alternatives are used evenly, and neighbouring items get different colours. See [Spread](/guide/designs#spread) and [Colour](/guide/colour#assignment).
+Composing spreads choices across the series: patterns, window shapes, layout alternatives and [named choices](/guide/choices#composing) are used evenly, and neighbouring items get different colours. See [Spread](/guide/designs#spread) and [Colour](/guide/colour#assignment).
 
 ## Checking a design
 
@@ -100,7 +100,7 @@ sketch.draw(item, 'sleeve');                          // Error: the look has no 
 ```
 
 - `createGenerator` checks only what geometry needs: `layouts`, `fonts`, shapes (`motifs`, `windows`, `userShapes` and the shapes layouts name) and `sizes`. Colour slots (including the palette's `fixed`), `patterns` and `slots` are kept, but neither checked nor read.
-- `compose` gives each draft its layout choices only: `windows`, `layouts` and `seed`. Such a design is a whole design: `strict: true` accepts it.
+- `compose` gives each draft its layout choices only: `windows`, `layouts`, `seed` and the `choices` layouts and shapes read. Such a design is a whole design: `strict: true` accepts it.
 - `compose`, `geometry`, `reads`, `problems`, `check`, `choose`, `changes` and `changesSince` work. `problems` reads no patterns, so a param that only a pattern reads is listed as unread. `changes` and `changesSince` compare geometry.
 - `options`, `draw`, `refit`, `hex`, `colours` and `textColour` throw "the look has no palette".
 - `vocabulary.colours` and `vocabulary.patterns` are `[]`.
@@ -156,8 +156,8 @@ A design without `base` holds only layout choices: `windows`, `layouts`, `seed` 
 
 | call | with a design without `base` |
 |---|---|
-| `compose` | composes the item as a draft, keeping the design's seed, alternatives and window shapes; `strict: true` refuses it |
-| `options` | every design keeps its seed, alternatives and window shapes; `keep: ['colours']` and `keep: ['patterns']` are refused |
+| `compose` | composes the item as a draft, keeping the design's seed, alternatives, window shapes and named choices; `strict: true` refuses it |
+| `options` | every design keeps its seed, alternatives, window shapes and named choices; `keep: ['colours']` and `keep: ['patterns']` are refused |
 | `problems` | the item is checked as a draft, against the reads of the alternative the design names |
 | `check`, `choose` | accept it, checking only its layout choices |
 | `geometry` | gives its geometry, which reads only layout choices |
@@ -165,7 +165,7 @@ A design without `base` holds only layout choices: `windows`, `layouts`, `seed` 
 | `changes`, `changesSince` | skip it |
 | `refit` | leaves it as it is |
 
-Each layout choice is drawn from its own stream of the item's id, so a design composed without a palette has the seed, alternatives and window shapes the same item gets once the palette is added.
+Each layout choice is drawn from its own stream of the item's id, so a design composed without a palette has the seed, alternatives, window shapes and named choices the same item gets once the palette is added.
 
 ## Names and spelling
 

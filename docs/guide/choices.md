@@ -25,12 +25,12 @@ const magazine = createGenerator({
   layouts: { cover: fill('field') },
 });
 
-const design = { base: 'natural', accents: ['red', 'navy'], patterns: { field: 'colony' }, seed: 7,
-  choices: { treatment: 'duo', geometry: 'overlap' } };
-magazine.draw({ id: 'aerial-history', design }, 'cover', { size: [600, 800] });
+const { collection } = magazine.compose([{ id: 'aerial-history' }, { id: 'open-data' }]);
+collection[0].design.choices;                             // { treatment: 'duo', geometry: 'overlap' }, for example
+magazine.draw(collection[0], 'cover', { size: [600, 800] });
 ```
 
-`compose`, `options`, `choose`, `refit`, `changes` and `changesSince` refuse a look with choices.
+`refit`, `changes` and `changesSince` refuse a look with choices.
 
 ## The look's choices
 
@@ -80,6 +80,37 @@ A design holds its choices in `choices`: `{ "treatment": "duo", "geometry": "ove
 - [`check`](/guide/concepts#checking-a-design) refuses a value the choice doesn't have, and `choices` that isn't an object. `null` counts as absent.
 - It reads only the choices items' designs reach: those a layout without a fixed design reads, itself, in any pattern its slots can choose, or in a shape either can draw. In a look with [variants](/guide/variants), those the item's variant reaches. Any other entry, such as one for a choice the look no longer has, isn't read.
 - The SVG ids `draw` gives by default depend on `choices` as stored, so a design without them keeps its ids.
+
+## Composing
+
+`compose` and `options` give each design a value of every choice it can read: those listed above, whether or not the pattern the design has reads them.
+
+- Each choice is [spread](/guide/designs#spread) on its own, as a slot's patterns are: every value is used before any is used again, and neighbouring items differ in every choice that has another value free. Pairs of values aren't spread. `spread: false` applies to choices too.
+- In a look with [variants](/guide/variants#composing), values are counted within the variant. An item doesn't repeat the value of the item before it in the series, nor of the one before it in its variant; when it can't avoid both, it avoids the first.
+- Each choice is drawn from its own stream of the item's id and the choice's name. Adding, removing or changing one choice leaves a design's other choices, patterns, colours and seed as they were.
+- A stored design that lacks a choice counts as holding its first value, for the items after it and for `options`. An entry that isn't read doesn't count.
+- A choice only layouts with a [fixed design](#fixed-designs) read isn't given to items' designs. A design that reads no choice has no `choices`.
+- Without a palette, designs hold the choices layouts and their shapes read. With the palette added, those stay and `compose` adds the ones patterns read.
+
+## Keeping a choice
+
+[`options`](/guide/collections#choosing-a-design) keeps every choice with `'choices'`, or one with `'choices.'` and its name:
+
+```js
+// only the geometry changes
+magazine.options(collection, 'aerial-history', { keep: ['colours', 'patterns', 'windows', 'layouts', 'seed', 'choices.treatment'] });
+// the treatment and the geometry stay; the rest is chosen again
+magazine.options(collection, 'aerial-history', { keep: ['choices'] });
+```
+
+A choice the look doesn't have is refused. One the item's variant doesn't read keeps nothing. The random values that aren't choices are kept together, by `'seed'`.
+
+For a choice it doesn't keep, `options` offers only the values used least that differ from the neighbours', so not every value need appear, and there can be fewer designs than `count`. To set any value, edit `choices` in the design and store it with [`choose`](/guide/collections#choosing-a-design):
+
+```js
+const { design } = collection[0];
+magazine.choose(collection, 'aerial-history', { ...design, choices: { ...design.choices, geometry: 'apart' } });
+```
 
 ## Fixed designs
 

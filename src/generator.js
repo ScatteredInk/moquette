@@ -238,10 +238,9 @@ const idPrefix = (given, name, design, w, h, opts) => {
   }
   // the seed is hashed under 0.1's name, variant, so a design gives the same ids as it did in 0.1, with either name
   const fields = Object.fromEntries(
-    PINNABLE.filter((k) => k !== "seed" && design[k] !== undefined).map((k) => [
-      k,
-      design[k],
-    ]),
+    PINNABLE.filter(
+      (k) => k !== "seed" && k !== "choices" && design[k] !== undefined,
+    ).map((k) => [k, design[k]]),
   );
   fields.variant = seedOf(design);
   // the named choices as stored, so a design that lacks one keeps its ids; not read in a look without choices
@@ -276,6 +275,7 @@ const PINNABLE = [
   "layouts",
   "seed",
   "contrast",
+  "choices",
 ];
 // a design's seed: its `seed`, or the `variant` of a design saved by moquette 0.1 (the same number under its old name)
 const seedOf = (design) => {
@@ -328,6 +328,7 @@ const asItem = (item, i, withVariant) => {
       patterns: "pattern slot: pattern name",
       windows: "window slot: shape name",
       layouts: "layout: alternative",
+      choices: "choice: value",
     };
     for (const [k, form] of Object.entries(what)) {
       const x = item.pinned[k];
@@ -374,8 +375,11 @@ const PARTS = {
   windows: ["windows"],
   layouts: ["layouts"],
   seed: ["seed"],
+  choices: ["choices"],
 };
 const PART_ALIASES = { colors: "colours" };
+// options keeps one named choice as this and its name
+const ONE_CHOICE = "choices.";
 const isSize = (s) =>
   Array.isArray(s) &&
   s.length === 2 &&
@@ -1332,10 +1336,9 @@ function generatorOf(look, inVariant = null) {
     }
     // it gives every choice the layout reaches with this design: in its alternative, its patterns and windows, and the
     // entries its other choices choose
-    for (const choice of lacked) {
-      const { [choice]: _, ...others } = choicesOf(d, true),
-        look = lookWith(others);
-      const { choices: reads } = allReads(
+    const readsWith = (given) => {
+      const look = lookWith(given);
+      return allReads(
         nodeIn(look),
         (s) => {
           const p = typeof s === "string" ? own(d.patterns, s) : s.pattern;
@@ -1347,9 +1350,23 @@ function generatorOf(look, inVariant = null) {
           ...shapeReachIn(look),
           windows: (slot) => [own(d.windows, slot)].filter(Boolean),
         },
+      ).choices;
+    };
+    const but = (choice) => {
+      const { [choice]: _, ...others } = choicesOf(d, true);
+      return others;
+    };
+    const missing = lacked.filter((c) => readsWith(but(c)).has(c));
+    if (missing.length) {
+      // of several, one that no value of another leaves unread: a choice is named before those it decides
+      const first = missing.find((c) =>
+        missing.every(
+          (o) =>
+            o === c ||
+            named[o].every((v) => readsWith({ ...but(c), [o]: v }).has(c)),
+        ),
       );
-      if (reads.has(choice))
-        throw isMissing(`${at}.choices.${choice}`, "reaches");
+      throw isMissing(`${at}.choices.${first ?? missing[0]}`, "reaches");
     }
     const { library: drawnLibrary, ...drawnLook } = lookOf(d),
       node = nodeIn(drawnLook);
@@ -1507,6 +1524,11 @@ function generatorOf(look, inVariant = null) {
         throw new Error(
           `item ${i + 1}: "${slot}" is not one of ${its} window slots${slots.windows.size ? `: ${[...slots.windows].sort().join(", ")}` : " (it has none)"}`,
         );
+    for (const name of Object.keys(pinned.choices || {}))
+      if (!designChoices.includes(name))
+        throw new Error(
+          `item ${i + 1}: "${name}" is not one of the choices ${its} designs hold${designChoices.length ? `: ${designChoices.join(", ")}` : " (they hold none)"}`,
+        );
   };
 
   // Composes a series one item at a time: a function that gives the next item its design, from its seed, what is pinned
@@ -1576,13 +1598,24 @@ function generatorOf(look, inVariant = null) {
           );
       for (const [name, alt] of Object.entries(pinned.layouts || {}))
         if (own(chosenAlternatives, name)) lay[name] = alt;
+      const values = {};
+      for (const name of designChoices)
+        values[name] =
+          own(pinned.choices, name) ??
+          pickFrom(
+            R(`choice:${name}`),
+            named[name],
+            neighbours("choices", name),
+            seen(`c:${name}`),
+          );
       // the stream keeps 0.1's name, so each design gets the seed 0.1 gave it
       const designSeed = pinned.seed ?? Math.floor(R("variant")() * 1e6);
-      // windows and layouts are written only when the generator has window slots or layout alternatives
+      // windows, layouts and choices are written only when the generator has window slots, layout alternatives or named choices
       const design = coloured ? { base, accents: acc, patterns: pats } : {};
       if (Object.keys(shp).length) design.windows = shp;
       design.seed = designSeed;
       if (Object.keys(lay).length) design.layouts = lay;
+      if (designChoices.length) design.choices = values;
       // the contrast is stored, so a colour added to the palette later doesn't change it
       if (coloured)
         design.contrast = pinned.contrast ?? scheme.contrastOf(design);
@@ -1593,13 +1626,15 @@ function generatorOf(look, inVariant = null) {
         tally(counts, `s:${slot}`, p);
       for (const [name, a] of Object.entries(lay))
         tally(counts, `l:${name}`, a);
+      for (const [name, value] of Object.entries(values))
+        tally(counts, `c:${name}`, value);
       n++;
       prev = design;
       return design;
     };
   };
 
-  // A design holds only layout choices (windows, layouts, seed) in a look without a palette, and, in a look with one, when
+  // A design holds only layout choices (windows, layouts, seed and named choices) in a look without a palette, and, in a look with one, when
   // it has no base: there it is a draft with those choices pinned
   const choicesOnly = (design) => coloured && design.base == null;
 
@@ -1635,11 +1670,15 @@ function generatorOf(look, inVariant = null) {
   };
 
   // A stored design as the fields that fix it while the items after it are composed: its patterns and windows for this
-  // generator's slots, and each layout's alternative as drawn (the first, when the design names none), so that the items
-  // after it are composed as if it had been composed in its place
+  // generator's slots, and each layout's alternative and each named choice as drawn (the first, when the design names
+  // none), so that the items after it are composed as if it had been composed in its place
   // A design of layout choices only in a look with a palette pins only the choices it holds, for this generator's window
-  // slots and layouts; the others are composed, as for a draft. Without a palette, only layout choices are pinned
+  // slots, layouts and named choices; the others are composed, as for a draft. Without a palette, only layout choices are pinned
   const pinsOf = (stored) => {
+    // only the choices items' designs hold: another, such as one the look no longer has, isn't read
+    const values = choicesOf(stored, !choicesOnly(stored));
+    for (const name of Object.keys(values))
+      if (!designChoices.includes(name)) delete values[name];
     if (choicesOnly(stored)) {
       const pins = { seed: seedOf(stored) };
       const windows = Object.fromEntries(
@@ -1654,6 +1693,7 @@ function generatorOf(look, inVariant = null) {
         if (alts && alt !== undefined && alts.includes(alt)) lay[name] = alt;
       }
       if (Object.keys(lay).length) pins.layouts = lay;
+      if (Object.keys(values).length) pins.choices = values;
       return pins;
     }
     const design = filled(stored);
@@ -1679,6 +1719,8 @@ function generatorOf(look, inVariant = null) {
       }
     if (Object.keys(lay).length) pins.layouts = lay;
     else delete pins.layouts;
+    if (Object.keys(values).length) pins.choices = values;
+    else delete pins.choices;
     return pins;
   };
 
@@ -2367,6 +2409,7 @@ function generatorOf(look, inVariant = null) {
   };
   const { composeSeeds, compose, options, choose, refit } = seriesCalls({
     coloured,
+    choices: named,
     partOf: () => part,
   });
   const { changes, changesSince } = comparisonCalls({
@@ -2379,16 +2422,11 @@ function generatorOf(look, inVariant = null) {
 
   for (const name of Object.keys(fixed)) checkFixed(name);
 
-  const calls = unlessChoices(named, {
+  const generator = deepFreeze({
     compose,
     options,
     choose,
-    changes,
-    changesSince,
-    refit,
-  });
-  const generator = deepFreeze({
-    ...calls,
+    ...unlessChoices(named, { changes, changesSince, refit }),
     draw,
     geometry,
     colours,
@@ -2432,7 +2470,7 @@ function generatorOf(look, inVariant = null) {
         );
       },
     });
-  SEEDS.set(generator, unlessChoices(named, { compose: composeSeeds }).compose);
+  SEEDS.set(generator, composeSeeds);
   SIZES.set(generator, lookSizes);
   FIXED.set(generator, fixed);
   if (coloured) COLOURED.add(generator);
@@ -2442,9 +2480,9 @@ function generatorOf(look, inVariant = null) {
 /**
  * The calls that compose a series: composeSeeds, compose, options, choose and refit. `partOf(variant, who)` gives the part of the
  * generator that composes the items of a variant, or refuses it, naming `who`; a look without variants has one part, and
- * `variants` is absent. `coloured`: whether the look has a palette.
+ * `variants` is absent. `coloured`: whether the look has a palette; `choices`: its named choices, name → values.
  */
-function seriesCalls({ coloured, variants, partOf }) {
+function seriesCalls({ coloured, choices, variants, partOf }) {
   // an item as composeSeeds takes it, without what is pinned
   const seedOfItem = ({ id, variant }) =>
     variants ? { seed: id, variant } : { seed: id };
@@ -2473,7 +2511,9 @@ function seriesCalls({ coloured, variants, partOf }) {
   }
 
   /**
-   * Gives every item of a collection that has no design one, composed after the items before it. An item that has a design
+   * Gives every item of a collection that has no design one, composed after the items before it. In a look with `choices`,
+   * a design holds a value of each choice its layouts, their patterns and shapes can read, spread along the series as a
+   * slot's patterns are. An item that has a design
    * is returned unchanged, and is context for the items after it. In a look with a palette, a design without `base` holds
    * only layout choices: its item is composed as a draft, with those choices pinned. Every stored design is checked against
    * this generator, wherever it is in the collection. Reads each item's `id` and `design` only, and in a look with
@@ -2574,14 +2614,15 @@ function seriesCalls({ coloured, variants, partOf }) {
    * Up to `count` distinct designs for one item, each composed in the item's place: after the items before it (designs
    * compose would give the drafts among them), with this generator. The same arguments give the same designs; another
    * `roll` gives others. Nothing is stored. The parts listed in `keep` are the same in every design, taken from `current`,
-   * else from the item's stored design. Fewer than `count` are returned when no more distinct designs are found. An item
+   * else from the item's stored design. `"choices"` is every named choice and `"choices.treatment"` one; one the item's
+   * variant doesn't reach keeps nothing. Fewer than `count` are returned when no more distinct designs are found. An item
    * whose design (or `current`) holds only layout choices is a draft with those choices pinned: every design keeps them.
    * @param {import('./types.js').Collection} collection  items in the series' order
    * @param {string} id  the item's id; an id not in the collection is a new item, placed at the end or at `at`
    * @param {import('./types.js').OptionsOptions} [opts]
    * @returns {import('./types.js').Design[]}
    * @throws {Error} if the collection isn't one or a stored design doesn't fit this generator (as compose), if `current`
-   *   doesn't fit it, if a part to keep has no design to come from, if `at` or `variant` is given for an item in the
+   *   doesn't fit it, if a part to keep has no design to come from or names a choice the look doesn't have, if `at` or `variant` is given for an item in the
    *   collection, or if `at` isn't a place from 0 to the collection's length; the message names the item; in a look without a palette
    */
   function options(collection, id, opts = {}) {
@@ -2609,6 +2650,15 @@ function seriesCalls({ coloured, variants, partOf }) {
       );
     const parts = keep.map((part) => {
       const p = own(PART_ALIASES, part) ?? part;
+      // one named choice, "choices.treatment"
+      if (typeof p === "string" && p.startsWith(ONE_CHOICE)) {
+        const choice = p.slice(ONE_CHOICE.length);
+        if (!Object.hasOwn(choices, choice))
+          throw new Error(
+            `options can't keep ${JSON.stringify(p)}: the look has no choice "${choice}"${Object.keys(choices).length ? `; its choices are ${Object.keys(choices).join(", ")}` : ""}`,
+          );
+        return p;
+      }
       if (typeof p !== "string" || !Object.hasOwn(PARTS, p))
         throw new Error(
           `options can't keep ${JSON.stringify(part) ?? String(part)}; the parts are ${Object.keys(PARTS).join(", ")}`,
@@ -2650,7 +2700,15 @@ function seriesCalls({ coloured, variants, partOf }) {
         );
       const pins = part.pinsOf(from);
       for (const p of parts)
-        for (const k of PARTS[p]) if (pins[k] !== undefined) kept[k] = pins[k];
+        if (p.startsWith(ONE_CHOICE)) {
+          // one the item's variant doesn't reach keeps nothing
+          const choice = p.slice(ONE_CHOICE.length),
+            value = own(pins.choices, choice);
+          if (value !== undefined)
+            kept.choices = { ...kept.choices, [choice]: value };
+        } else
+          for (const k of PARTS[p])
+            if (pins[k] !== undefined) kept[k] = pins[k];
     }
     const context = composed.slice(0, n).map((x) => ({
       ...seedOfItem(x),
@@ -3084,7 +3142,7 @@ const copyOfChoices = (choices) =>
 // the error of a call that doesn't take a look with named choices
 const notWithChoices = (call) =>
   new Error(`${call} doesn't take a look with choices`);
-// the calls that compose or compare designs, each refused in a look with named choices
+// the calls that compare or renew designs, each refused in a look with named choices
 const unlessChoices = (choices, calls) =>
   Object.keys(choices).length
     ? Object.fromEntries(
@@ -3209,6 +3267,7 @@ function generatorWithVariants(look, variants) {
   const colours = coloured ? { ...look.palette.colours } : {};
   const { composeSeeds, compose, options, choose, refit } = seriesCalls({
     coloured,
+    choices: look.choices,
     variants,
     partOf: (name, who) => IN_VARIANT.get(inVariant(name, who)).part,
   });
@@ -3234,14 +3293,10 @@ function generatorWithVariants(look, variants) {
     ];
   };
   const generator = deepFreeze({
-    ...unlessChoices(look.choices, {
-      compose,
-      options,
-      choose,
-      changes,
-      changesSince,
-      refit,
-    }),
+    compose,
+    options,
+    choose,
+    ...unlessChoices(look.choices, { changes, changesSince, refit }),
     draw: (item, name, opts) => drawing(item, name).draw(item, name, opts),
     geometry: (item, name, opts) =>
       drawing(item, name).geometry(item, name, opts),
@@ -3277,10 +3332,7 @@ function generatorWithVariants(look, variants) {
       variants: variants.slice(),
     },
   });
-  SEEDS.set(
-    generator,
-    unlessChoices(look.choices, { compose: composeSeeds }).compose,
-  );
+  SEEDS.set(generator, composeSeeds);
   SIZES.set(generator, lookSizes);
   FIXED.set(generator, fixed);
   FITS.set(generator, (item) =>

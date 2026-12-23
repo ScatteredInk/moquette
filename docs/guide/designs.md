@@ -55,7 +55,7 @@ The output doesn't depend on the time or on what else has been drawn. It is desi
 
 ## Spread
 
-By default, for each pattern slot, window slot and layout with alternatives, `compose` picks among the options used least by the earlier items, never repeating the previous item's choice when another exists. The design's random draw breaks ties. Over a series, every option is used before any is used again: a slot with six patterns gives six different patterns to the first six items.
+By default, for each pattern slot, window slot, layout with alternatives and [named choice](/guide/choices), `compose` picks among the options used least by the earlier items, never repeating the previous item's choice when another exists. The design's random draw breaks ties. Over a series, every option is used before any is used again: a slot with six patterns gives six different patterns to the first six items.
 
 `spread` is on by default. With `spread: false` in the look, `compose` picks at random among all options except the previous item's choice.
 
@@ -65,7 +65,7 @@ A stored design stays as it is when items are added, removed or reordered, or th
 
 ## Stability under look changes
 
-Each choice in a design is drawn from its own random stream, keyed by the item's id and the name of what is chosen: the base, the accents, each pattern slot, each window slot, each layout's alternatives, and the design's seed.
+Each choice in a design is drawn from its own random stream, keyed by the item's id and the name of what is chosen: the base, the accents, each pattern slot, each window slot, each layout's alternatives, each named choice, and the design's seed.
 
 A stored design names its choices, and a change to the look leaves them as they are. Its drawings change where the look draws what it names differently, such as a changed pattern or layout, and it can't be drawn when it names something the look no longer has. `changes` lists such items and `refit` applies the change; see [Changing the look](/guide/collections#changing-the-look).
 
@@ -77,6 +77,8 @@ For a draft, which is composed again at each run:
 |---|---|
 | a layout that uses no new slot | none |
 | a layout with a new pattern slot, window slot or alternatives | the design gains that choice; its other choices are unchanged |
+| a [named choice](/guide/choices) added to or removed from what the look reads | the design gains or drops it; its other choices are unchanged |
+| a named choice's values changed | that choice can change, and through the spread rule so can the same choice in later designs |
 | a layout removed | the choices for slots no other layout uses are dropped; the rest are unchanged |
 | a pattern added to or removed from a slot's choices, or `patterns`, `motifs`, `windows` changed | that slot's choice can change, and through the spread rule so can the same slot in later designs |
 | palette colours, `loud`, `accents` or `rules` changed | colours can change |

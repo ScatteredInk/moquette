@@ -672,8 +672,9 @@
 
 /**
  * A part of a design that a generator's options can keep: `colours` (base, accents and contrast), `patterns`, `windows`,
- * `layouts` or `seed`. `colors` is accepted for `colours`.
- * @typedef {'colours' | 'colors' | 'patterns' | 'windows' | 'layouts' | 'seed'} DesignPart
+ * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. `colors` is accepted
+ * for `colours`.
+ * @typedef {'colours' | 'colors' | 'patterns' | 'windows' | 'layouts' | 'seed' | 'choices' | `choices.${string}`} DesignPart
  */
 
 /**
@@ -681,7 +682,7 @@
  * @typedef {object} OptionsOptions
  * @property {number} [count]  the most designs to return, a whole number from 1 (default 6)
  * @property {number} [roll]  a whole number; another roll gives another set of designs (default 0)
- * @property {DesignPart[]} [keep]  parts that are the same in every design, taken from `current`, else from the item's stored design
+ * @property {DesignPart[]} [keep]  parts that are the same in every design, taken from `current`, else from the item's stored design; a named choice the look doesn't have is refused, and one the item's variant doesn't reach keeps nothing
  * @property {Design | null} [current]  a design to keep parts from in place of the item's stored design, e.g. one not stored yet; it must pass check
  * @property {number | null} [at]  for a new item, its place from 0, before the item now at that place (default: the end); refused for an item in the collection
  * @property {string | null} [variant]  for a new item in a look with variants, its variant (default: the look's `defaultVariant`); refused for an item in the collection
@@ -953,8 +954,7 @@
  */
 
 /**
- * What createGenerator returns. In a look with `choices`, compose, options, choose, changes, changesSince and refit
- * throw.
+ * What createGenerator returns. In a look with `choices`, changes, changesSince and refit throw.
  * @typedef {object} Generator
  * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and its `variant` in a look with variants, and doesn't change the collection given
  * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one
