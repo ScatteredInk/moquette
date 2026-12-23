@@ -26,7 +26,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, optional, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
 
-Any node but `anchor` also takes [`opacity`](#opacity).
+Any node but `anchor` also takes [`opacity`](#opacity). `fill`, `cutout`, `panels` and `border` also take [`overprint`](#overprint).
 
 Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a cutout's child, a `split` part's child and an entry of `over` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
 
@@ -231,6 +231,27 @@ cutout({ shape: 'circle', content: 'sleeve', fit: 'contain' }, fill('primary'))
 - `draw` needs the image's width and height. It reads them from the image's bytes, or takes them from `images`, and throws without them ([The size of an image](/guide/drawing#the-size-of-an-image)).
 - What the child reads is required whether or not the item gives the image. The image is optional with a child and required without one.
 - `fit` without `content` is refused for `'contain'` when the generator is made, and a pattern's cutout takes neither.
+
+## Overprint
+
+Pieces laid over each other cover what is under them. `overprint: 'inks'`, on a `fill`, `panels`, `border` or `cutout`, prints the node's colours over each other instead, as a risograph does: where two inks overlap, their colours multiply. `#9d7ad2` over `#6c5d80` gives `#422c69`, each channel's product.
+
+<div class="example">
+<div v-html="ex.overprint.code"></div>
+<div v-html="ex.overprint.svg"></div>
+</div>
+
+- Every colour slot but `base` is an ink: the accents, `contrast`, `ink` and the palette's `fixed` colours. An ink doesn't darken itself, but two slots with the same hex are two inks and darken each other; the order of the inks makes no difference. A light ink barely shows on a dark one.
+- `base` is the stock, not an ink. Where an ink lies on it alone, the ink keeps its colour. A piece in the base colour covers the inks drawn before it. Over a pattern whose `ground` is an ink, every other ink multiplies with that ground.
+- The node covers what is under it, as without `overprint`: its inks multiply with each other only.
+- It is said in a layout, not in a pattern, so the same pattern can overprint in one layout and not in another. It reaches everything drawn in the node: patterns drawn with `ref`, shapes in shapes, and layout nodes in a pattern's regions. An `overprint` inside a node that overprints isn't read.
+- `false`, the default, or `null` is none. A value can switch it for an item: `overprint: lookup('kind', { plain: false }, 'inks')`. Another constant is refused when the generator is made; a value that gives another, when it is drawn.
+- It has no effect on a cutout showing its image. A cutout that overprints can't hold a `text` node, or another cutout with `content`, and is refused when the generator is made: put them in a cutout beside it. A cutout with `size: 'auto'` always holds text, so a `fill` in it takes `overprint` instead.
+- Where two inks meet edge to edge, moquette's overlap of neighbouring pieces shows as a dark line up to a pixel wide. A `rule` along the cut hides it.
+- With [`opacity`](#opacity), the node is overprinted, then faded. A faded shape inside it is a tint of its ink.
+- The [colour rules](/guide/colour) take each colour alone on the base, so overlaps aren't checked. [`geometry`](/guide/drawing#geometry) doesn't report overprint.
+
+In the SVG, each ink is a plate: a rectangle in its colour behind a mask that holds the node's pieces in that ink. The node is drawn once for the base and once for each ink, and once more where a base piece can lie on an ink, so it takes longer to draw, and the nodes of every plate count towards a drawing's [limits](/guide/patterns#output). `toPng` draws one more full-size layer for each ink and one for the base: three to seven times as long on the example looks.
 
 ## Opacity
 

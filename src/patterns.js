@@ -492,6 +492,11 @@ const misses = (b, view) =>
   (b[2] < view[0] || b[0] > view[2] || b[3] < view[1] || b[1] > view[3]);
 
 /* ── drawing ── */
+// the colour given to a slot whose pieces a drawing leaves out: a plate of an overprinting node holds one ink's pieces
+// and the base's. The pieces are still visited, so every value resolves, and is counted, as in the other plates
+export const LEFT_OUT = "none";
+/** the element `write` gives, drawn in a colour, or nothing for a colour left out */
+export const piece = (colour, write) => (colour === LEFT_OUT ? "" : write());
 function colourOf(node, name, ctx) {
   const slot = resolve(node[name], ctx, name);
   if (slot == null || slot === false) return null;
@@ -595,7 +600,11 @@ function drawNode(node, cell, ctx) {
       const c = colourOf(node, "colour", ctx);
       // inside subdivide, blocks of one colour meet edge to edge: the same hairline as shapes closes the seam
       return c
-        ? `<path d="${boxPath(cell)}" fill="${c}"${ctx.seams ? ` stroke="${c}" stroke-width=".5"` : ""}/>`
+        ? piece(
+            c,
+            () =>
+              `<path d="${boxPath(cell)}" fill="${c}"${ctx.seams ? ` stroke="${c}" stroke-width=".5"` : ""}/>`,
+          )
         : "";
     }
     // a layer's randomness is keyed by its position, or by its own `key` if it has one, so layers can be added without repainting others
@@ -651,7 +660,11 @@ function drawNode(node, cell, ctx) {
         const dashes = dash?.length
           ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(" ")}"${(node.dashOffset ?? DEFAULTS.line.dashOffset) ? ` stroke-dashoffset="${round(num("dashOffset") * scaleOf(m))}"` : ""}`
           : "";
-        return `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num("width", DEFAULTS.line.width) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : DEFAULTS.line.cap}" stroke-linejoin="miter"${dashes}/>`;
+        return piece(
+          c,
+          () =>
+            `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num("width", DEFAULTS.line.width) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : DEFAULTS.line.cap}" stroke-linejoin="miter"${dashes}/>`,
+        );
       }
       const kind = v("kind"),
         cmds = shapeCommands(kind, ctx.shapes);
@@ -709,16 +722,22 @@ function drawNode(node, cell, ctx) {
         const ec =
           node.stroke !== undefined ? colourOf(node, "stroke", ctx) : c;
         if (sw > 0 && ec)
-          out += `<path d="${pathData(cmds, m)}" fill="none" stroke="${ec}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`;
+          out += piece(
+            ec,
+            () =>
+              `<path d="${pathData(cmds, m)}" fill="none" stroke="${ec}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`,
+          );
         return out;
       }
       if (sw !== undefined && sw <= 0) return ""; // an outline with no width draws nothing
       const sc =
         sw && node.stroke !== undefined ? colourOf(node, "stroke", ctx) : c;
-      return sw
-        ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${sc}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`
-        : // a hairline of the fill colour closes the antialiasing seams where shapes in neighbouring cells meet
-          `<path d="${pathData(cmds, m)}" fill="${c}" stroke="${c}" stroke-width=".5"/>`;
+      return piece(sw ? sc : c, () =>
+        sw
+          ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${sc}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`
+          : // a hairline of the fill colour closes the antialiasing seams where shapes in neighbouring cells meet
+            `<path d="${pathData(cmds, m)}" fill="${c}" stroke="${c}" stroke-width=".5"/>`,
+      );
     }
     case "repeat": {
       let lattice =
@@ -925,7 +944,11 @@ function drawNode(node, cell, ctx) {
         if (!c) continue;
         const a = ((a0 + (360 / n) * k) * Math.PI) / 180,
           b = ((a0 + (360 / n) * (k + 1)) * Math.PI) / 180;
-        s += `<path d="${pathData(polygonPath([cx, cy], [cx + R * Math.cos(a), cy + R * Math.sin(a)], [cx + R * Math.cos(b), cy + R * Math.sin(b)]), cell.m)}" fill="${c}"/>`;
+        s += piece(
+          c,
+          () =>
+            `<path d="${pathData(polygonPath([cx, cy], [cx + R * Math.cos(a), cy + R * Math.sin(a)], [cx + R * Math.cos(b), cy + R * Math.sin(b)]), cell.m)}" fill="${c}"/>`,
+        );
       }
       return s;
     }
@@ -976,7 +999,11 @@ function drawNode(node, cell, ctx) {
         );
       const bar = (c, x, y, w, h) =>
         lw
-          ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>`
+          ? piece(
+              ink,
+              () =>
+                `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>`,
+            )
           : "";
       let leaf = 0;
       // `grid` ([columns, rows]): the cells of the fill's grid the block spans, while it spans more than one. The grid lies

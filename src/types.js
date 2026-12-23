@@ -280,6 +280,7 @@
  * @property {string} [key]  with `pattern`: the name its random values are drawn under (default: the pattern's name)
  * @property {Value<[number, number]> | [Value<number>, Value<number>]} [grid]  `[columns, rows]`, whole numbers from 1 to 64: a grid over the region, its lines evenly spaced. A `subdivide` that divides the region cuts along it; other patterns draw as they do without one
  * @property {boolean} [strip]  applies the strip rules in a long thin region
+ * @property {Value<'inks' | false | null>} [overprint]  `'inks'`: the inks, every colour slot but `base`, multiply where they overlap
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
  * @property {Value<number>} [opacity]
@@ -337,6 +338,7 @@
  * @property {Value<ColourSlot>} [color]
  * @property {Value<Array<string | string[] | { darkFirst: string[] }> | false | null>} [duotone]  recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours
  * @property {LayoutNode | ValueNode} [child]  shown in the outline when no image covers it
+ * @property {Value<'inks' | false | null>} [overprint]  `'inks'`: the inks, every colour slot but `base`, multiply where they overlap. No effect on a cutout showing its image; one that overprints holds no text and no other cutout with `content`
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
  * @property {Value<number>} [opacity]
@@ -359,6 +361,7 @@
  * @property {Value<number | boolean>} [rule]  the width in px of a line between panels
  * @property {ColourSlot} [ruleColour]  the lines' colour slot
  * @property {ColourSlot} [ruleColor]
+ * @property {Value<'inks' | false | null>} [overprint]  `'inks'`: the inks, every colour slot but `base`, multiply where they overlap
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
  * @property {Value<number>} [opacity]
@@ -374,6 +377,7 @@
  * @property {string} [key]  with `pattern`: the name its random values are drawn under, the corner's too (default: the pattern's name)
  * @property {Value<'mitre' | 'miter' | 'butt' | 'corner'>} [join]  how the strips meet (default: `'corner'` when the node has a `corner`, else `'mitre'`)
  * @property {ColourSlot | 'pattern' | PatternNode} [corner]  the corner squares, with `join: 'corner'`
+ * @property {Value<'inks' | false | null>} [overprint]  `'inks'`: the inks, every colour slot but `base`, multiply where they overlap
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
  * @property {Value<number>} [opacity]

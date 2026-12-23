@@ -52,7 +52,7 @@ export const DEFAULTS = freeze({
   rays: { at: [0.5, 0.5], from: 0 },
   subdivide: { ratio: 0.5, min: 1, rule: 0, ruleColour: "ink", stop: false },
   // layout nodes
-  fill: { strip: true },
+  fill: { strip: true, overprint: false },
   split: { rule: 0, ruleColour: "ink" },
   edge: { side: "left", thickness: 0.1, colour: "contrast" },
   cutout: {
@@ -64,9 +64,16 @@ export const DEFAULTS = freeze({
     mirror: false,
     colour: "base",
     strokeWidth: 0,
+    overprint: false,
   },
-  panels: { count: { 0: 3 }, rule: 0, ruleColour: "ink", jitter: 0 },
-  border: { thickness: 14, corner: "ink" },
+  panels: {
+    count: { 0: 3 },
+    rule: 0,
+    ruleColour: "ink",
+    jitter: 0,
+    overprint: false,
+  },
+  border: { thickness: 14, corner: "ink", overprint: false },
   box: { at: [0, 0], size: [1, 1] },
   text: {
     case: "none",

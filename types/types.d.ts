@@ -568,6 +568,10 @@ export type FillNode = {
      * applies the strip rules in a long thin region
      */
     strip?: boolean | undefined;
+    /**
+     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap
+     */
+    overprint?: Value<false | "inks" | null> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
     opacity?: Value<number> | undefined;
@@ -681,6 +685,10 @@ export type CutoutNode = {
      * shown in the outline when no image covers it
      */
     child?: ValueNode | LayoutNode | undefined;
+    /**
+     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap. No effect on a cutout showing its image; one that overprints holds no text and no other cutout with `content`
+     */
+    overprint?: Value<false | "inks" | null> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
     opacity?: Value<number> | undefined;
@@ -724,6 +732,10 @@ export type PanelsNode = {
      */
     ruleColour?: ColourSlot | undefined;
     ruleColor?: ColourSlot | undefined;
+    /**
+     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap
+     */
+    overprint?: Value<false | "inks" | null> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
     opacity?: Value<number> | undefined;
@@ -757,6 +769,10 @@ export type BorderNode = {
      * the corner squares, with `join: 'corner'`
      */
     corner?: PatternNode | ColourSlot | undefined;
+    /**
+     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap
+     */
+    overprint?: Value<false | "inks" | null> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
     opacity?: Value<number> | undefined;
