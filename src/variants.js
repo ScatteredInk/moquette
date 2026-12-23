@@ -182,11 +182,21 @@ const paletteFor = (look, given, path) => {
  * `names`: the patterns the look can choose. Without a palette, a variant's settings aren't read.
  * @returns {{ look: object, inherited: Set<string> }} the look, and the slots whose lists of patterns are the look's own
  */
-export function variantLook(look, name, names) {
+export function variantLook(look, name, names, fixed) {
   const v = look.variants[name],
     path = `variants.${name}`;
   const { variants: _, defaultVariant: __, ...out } = look;
-  out.layouts = forVariant(look.layouts, name);
+  // a layout with a fixed design is only in that design's variant
+  const inIt = (layout) => (own(fixed, layout)?.variant ?? name) === name;
+  out.layouts = forVariant(
+    Object.fromEntries(Object.entries(look.layouts).filter(([l]) => inIt(l))),
+    name,
+  );
+  out.fixed = Object.fromEntries(
+    Object.entries(fixed)
+      .filter(([l]) => inIt(l))
+      .map(([l, { design }]) => [l, design]),
+  );
   out.patterns = Array.isArray(look.patterns)
     ? look.patterns
     : forVariant(look.patterns, name);
@@ -236,4 +246,32 @@ export function writtenKeys(layouts, keys) {
     out.push(...chosenKeys(at));
   }
   return out;
+}
+
+/**
+ * A look's fixed designs in a look with variants, each written `{ variant, design }`, or as a plain design, which takes
+ * `defaultVariant`: `{ variant, design, wrapped }` by layout. `variantOf(name, who)` gives a variant's name, or refuses it.
+ */
+export function fixedInVariants(fixed, variantOf) {
+  return Object.fromEntries(
+    Object.entries(fixed || {}).map(([layout, given]) => {
+      const path = `fixed.${layout}`,
+        wrapped = Object.hasOwn(given, "design");
+      if (wrapped) {
+        for (const k of Object.keys(given))
+          if (k !== "variant" && k !== "design")
+            throw new Error(`${path} has "${k}"; it has variant and design`);
+        if (!isObject(given.design))
+          throw new Error(`${path}.design must be a design`);
+      } else if (typeof given.variant === "string")
+        throw new Error(
+          `${path} names a variant, so it must be { variant, design }`,
+        );
+      const variant = variantOf(wrapped ? given.variant : null, path);
+      return [
+        layout,
+        { variant, design: wrapped ? given.design : given, wrapped },
+      ];
+    }),
+  );
 }

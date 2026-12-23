@@ -36,7 +36,7 @@ Writes a starter config (default `moquette.json`) with a palette, patterns, moti
 moquette vocabulary <config> [--json]
 ```
 
-Lists the colours, patterns (with open patterns expanded per motif), motifs, windows, fonts, layouts and slots. `--json` prints `gen.vocabulary`.
+Lists the colours, patterns (with open patterns expanded per motif), motifs, windows, fonts, layouts and slots, and the look's [variants](/guide/variants), if it has any. `--json` prints `gen.vocabulary`, whose `variants` is `[]` in a look without them.
 
 ## The items file
 
@@ -76,13 +76,14 @@ Removing or reordering lines, or changing an item's text, leaves every stored de
 ## compose
 
 ```sh
-moquette compose <config> (--items <file | -> | id …)
+moquette compose <config> (--items <file | -> | id … [--variant <name>])
 ```
 
 Gives every draft a design, composed after the items before it in the series' order, as `compose` in the library does. Stored designs and every other field are unchanged.
 
-- With `--items <file>`, it writes the collection back to the file with `formatCollection`: one item per line, its keys in the order `id`, `text`, `content`, `params`, `sizes`, `data`, `design`. If the file was already in that form, a draft's line gains its design and no other line changes; a file in any other form, such as pretty-printed JSON, is rewritten whole in that form. With no drafts, the file isn't written.
+- With `--items <file>`, it writes the collection back to the file with `formatCollection`: one item per line, its keys in the order `id`, `variant`, `text`, `content`, `params`, `sizes`, `data`, `design`. If the file was already in that form, a draft's line gains its design and no other line changes; a file in any other form, such as pretty-printed JSON, is rewritten whole in that form. With no drafts, the file isn't written.
 - With `--items -` or ids as arguments, it prints the collection to stdout.
+- In a config with [variants](/guide/variants), each item in the file names its own variant. `--variant <name>` gives one to the items named by ids, here and in `render` and `gallery`; without it, they take the config's `defaultVariant`. It is refused with `--items`. In a config without variants, it is reported as a field no layout reads: a warning, and an error with `--strict`, where the command has it.
 
 ```sh
 moquette compose examples/indigo.json --items items.json
@@ -103,6 +104,7 @@ Draws one item with its stored design, and prints one SVG or writes it with `-o`
 | `--items <file \| ->` | the series that holds the item |
 | `--item <id>` | the id of the item to draw |
 | `--design <file \| json \| ->` | a design instead of an item: a file, inline JSON, or `-` for stdin. It must be a single design, not an array |
+| `--variant <name>` | the [variant](/guide/variants) `--design` is drawn in (default: the config's `defaultVariant`); refused with `--items` |
 | `--size <W>x<H>` | size of this drawing |
 | `--content <name>=<url>` | an image, shown in the cutouts whose `content` names it: a URL, or a path read from the working folder (`--content label=shots/a.png` reads `./shots/a.png`), showing the whole image; repeatable |
 | `--param <name>=<value>` | value for `param(name)` and `lookup(name, …)` in the layout; numbers and `true`/`false` are converted; repeatable |
@@ -123,7 +125,7 @@ moquette draw examples/indigo.json --design design.json --layout badge --size 12
 ## render
 
 ```sh
-moquette render <config> (--items <file | -> | id …) -o <folder> [--layouts a,b] [--strict]
+moquette render <config> (--items <file | -> | id … [--variant <name>]) -o <folder> [--layouts a,b] [--strict]
 ```
 
 Writes `<id>-<layout>.svg` for every item and every layout it has a size for, drawn with its `text`, `content` and `params`. An item has a size for a layout when its `sizes` or the config's `sizes` gives one; the size is taken as `draw` takes it. `--layouts a,b` draws only those layouts, and a layout in it with no size for an item is an error naming the item and the layout.
@@ -139,7 +141,7 @@ In file names, each run of characters other than ASCII letters, digits, `_`, `.`
 ## gallery
 
 ```sh
-moquette gallery <config> [--items <file | -> | id …] [--count <n>] [--strict] [-o page.html]
+moquette gallery <config> [--items <file | -> | id …] [--count <n>] [--variant <name>] [--strict] [-o page.html]
 ```
 
 Writes an HTML page showing each item in every layout it has a size for, one row per item. Drafts, missing and unread fields, `--strict` and ids as arguments are handled as in `render`. Without items, it draws `--count` drafts (default 6) with the ids `item-1`, `item-2` and so on, with placeholders.

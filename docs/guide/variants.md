@@ -32,8 +32,6 @@ const magazine = createGenerator({
 magazine.draw({ id: 'aerial-history', variant: 'research', design }, 'cover', { size: [600, 800] });
 ```
 
-`problems`, `changes`, `changesSince` and `refit` don't take a look with variants, and a look with variants can't have [fixed designs](/guide/layouts#fixed-designs): each is refused with an error.
-
 ## Settings
 
 `look.variants` maps a variant's name to its settings. A variant can hold these, and any other key is refused:
@@ -66,7 +64,7 @@ In [a look without a palette](/guide/concepts#a-look-without-a-palette), a varia
 
 ## The item's variant
 
-An item names its variant in `variant`; `null` counts as none. `defaultVariant` is the variant of an item that names none, and isn't written to the item. Without it, `compose`, `options`, `choose`, `draw` and `geometry` refuse such an item. They also refuse an item that names a variant the look doesn't have:
+An item names its variant in `variant`; `null` counts as none. `defaultVariant` is the variant of an item that names none, and isn't written to the item. Without it, `compose`, `options`, `choose`, `refit`, `draw` and `geometry` refuse such an item. They also refuse an item that names a variant the look doesn't have:
 
 ```js
 magazine.draw({ id: 'new-post', design }, 'cover');
@@ -102,7 +100,7 @@ const { collection } = magazine.compose([
 - The [rhythm](/guide/colour#assignment) of loud and quiet bases, the bases already used and the [spread](/guide/designs#spread) of patterns, windows and alternatives are counted within the variant.
 - A pattern, window or alternative differs from that of the item before it in the series, and from that of the item before it in its variant. When it can't differ from both, it differs from the first.
 - Accents leave out the colours of both, unless the variant's `neighboursShare` is true. When too few colours are left, those of the item before it in its variant are used again first.
-- The base is chosen far from that of the item before it in the series. When that item is of another variant, neither its base nor that of the item before in the variant is used while another is free.
+- The base is chosen far from that of the item before it in the series. When that item is of another variant, neither its base nor that of the item before in the variant is used while another is free. A neighbour's base is taken when it is the last one of its kind, loud or quiet, that the variant hasn't used.
 - A series of one variant is composed as a look with that variant's settings composes it.
 
 `options` and `choose` use the item's variant. For a new item they take it as an option, and `choose` stores it. For an item in the collection the option is refused:
@@ -114,6 +112,40 @@ magazine.choose(collection, 'new-post', design, { variant: 'research' });
 ```
 
 A stored design that doesn't fit its item's variant is refused, naming the item.
+
+## Changing an item's variant
+
+A change of `variant` changes nothing stored. A design that fits the new variant is kept and drawn in it. One that doesn't is listed by [`changes`](/guide/collections#changing-the-look) with an error, and `compose`, `options` and `draw` refuse it. `refit` renews it, keeping every choice the new variant accepts; to compose the item afresh, remove its design.
+
+```js
+const moved = collection.map((item) => (item.id === 'plain-text' ? { ...item, variant: 'research' } : item));
+const { collection: refitted, renewed } = magazine.refit(moved);
+```
+
+Adding a variant to the look changes no stored item. When a variant is removed or renamed, `changes` lists its items with an error, and `refit` throws, naming them all, drafts included: give each another variant first.
+
+`gen.problems` gives an item's problems in its variant. An item that names no variant, in a look without `defaultVariant`, or one the look doesn't have has that problem alone:
+
+```js
+magazine.problems({ id: 'news', variant: 'gone' });
+// [{ item: 'news', kind: 'variant', field: 'variant', value: 'gone', problem: 'unmatched' }]
+```
+
+It is `missing` for an item that names none, and `unread` in a look without variants.
+
+## Fixed designs
+
+In a look with variants, a layout's [fixed design](/guide/layouts#fixed-designs) names the variant it is drawn in:
+
+```js
+fixed: {
+  masthead: { variant: 'art', design: { base: 'navy', accents: ['red', 'yellow', 'pink'], … } },
+},
+```
+
+- The layout is drawn in that variant on every item, whatever the item's own, and on an item that names none. A `byVariant` in it takes that variant's entry, and its default ids hash that variant.
+- It is checked in that variant only.
+- A plain design takes `defaultVariant`, and is refused in a look without one.
 
 ## Drawing by variant
 

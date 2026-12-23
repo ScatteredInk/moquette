@@ -20,8 +20,8 @@ A look: the argument to `createGenerator`.
 | `rules` | [rules](#rules) |  | colour rules. Explained in [Rules](../guide/colour.html#rules). |
 | `spread` | `true` or `false` | `true` | spreads choices evenly over the series. Explained in [Spread](../guide/designs.html#spread). |
 | `sizes` | object |  | the size each layout is drawn at, unless the item or the call gives one: each key a layout's name, each value its `[width, height]`. Explained in [Size](../guide/drawing.html#size). |
-| `fixed` | object |  | the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives. Explained in [Fixed designs](../guide/layouts.html#fixed-designs). |
-| `variants` | object |  | kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`. A look with variants can't have `fixed`. Explained in [Variants](../guide/variants.html). |
+| `fixed` | object |  | the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives. In a look with variants, a value is `{ variant, design }`, or a design for `defaultVariant`. Explained in [Fixed designs](../guide/layouts.html#fixed-designs). |
+| `variants` | object |  | kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`. Explained in [Variants](../guide/variants.html). |
 | `defaultVariant` | string |  | the variant of an item that names none; without it, such an item is refused. Explained in [Variants](../guide/variants.html#the-item-s-variant). |
 | `moquette` | string |  | the major.minor version of moquette the look's designs were approved under, such as "0.4". Explained in [The look's version](../guide/designs.html#the-look-s-version). |
 

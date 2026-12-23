@@ -1502,26 +1502,328 @@ test("without a palette, layout choices are balanced within the variant", () => 
     );
 });
 
-test("the calls that don't take a look with variants refuse it", () => {
-  const { tools } = alone;
-  const collection = [toolsIssue];
-  for (const [call, f] of Object.entries({
-    problems: () => gen.problems(toolsIssue),
-    refit: () => gen.refit(collection),
-  }))
-    assert.throws(f, { message: `${call} doesn't take a look with variants` });
-  for (const call of ["changes", "changesSince"])
-    for (const f of [
-      () => gen[call](collection, tools),
-      () => tools[call](collection, gen),
-    ])
-      assert.throws(f, {
-        message: `${call} doesn't take a look with variants`,
-      });
-  assert.throws(
-    () => make({ fixed: { mark: toolsIssue.design } }),
-    /a look with variants can't have fixed designs/,
+test("a fixed design names its variant, whatever the item's", () => {
+  const { design } = artIssue;
+  const layouts = {
+    ...look().layouts,
+    strip: over(
+      solid(byVariant({ art: "c" }, "a")),
+      byVariant(
+        { art: fill("cut"), research: text({ field: "title" }) },
+        solid("b"),
+      ),
+    ),
+  };
+  const sizes = { ...look().sizes, strip: [200, 50] };
+  const g = make({
+    layouts,
+    sizes,
+    fixed: { strip: { variant: "art", design } },
+  });
+  const plain = createGenerator({
+    ...one("art"),
+    layouts: { strip: over(solid("c"), fill("cut")) },
+    sizes: { strip: [200, 50] },
+    fixed: { strip: design },
+  });
+  const drawn = g.draw(artIssue, "strip").svg;
+  assert.equal(
+    g.draw(artIssue, "strip", { id: "x" }).svg,
+    plain.draw(artIssue, "strip", { id: "x" }).svg,
   );
+  // on every item, ids included: of another variant, a draft, and one that names none
+  for (const item of [toolsIssue, { id: "d", variant: "tools" }, { id: "n" }]) {
+    assert.equal(g.draw(item, "strip").svg, drawn);
+    assert.deepEqual(
+      g.geometry(item, "strip").regions,
+      g.geometry(artIssue, "strip").regions,
+    );
+  }
+  assert.throws(() => g.draw({ id: "n" }, "cover"), /names no variant/);
+  // it reads nothing of any item, and its slots and the other layouts are as without it
+  assert.deepEqual(g.reads.strip, {
+    size: [200, 50],
+    text: {},
+    content: {},
+    params: {},
+    alternatives: {},
+    variants: Object.fromEntries(
+      NAMES.map((name) => [name, { text: {}, content: {}, params: {} }]),
+    ),
+  });
+  assert.deepEqual(g.reads.cover, gen.reads.cover);
+  assert.deepEqual(g.vocabulary.layouts, ["cover", "mark", "tile", "strip"]);
+  const drafts = NAMES.map((variant) => ({ id: variant, variant }));
+  assert.deepEqual(g.compose(drafts), gen.compose(drafts));
+  // a plain design takes defaultVariant
+  const other = make({
+    layouts,
+    sizes,
+    defaultVariant: "tools",
+    fixed: { strip: toolsIssue.design },
+  });
+  assert.equal(
+    other.draw({ id: "n", variant: "art" }, "strip", { id: "x" }).svg,
+    createGenerator({
+      ...one("tools"),
+      layouts: { strip: over(solid("a"), solid("b")) },
+      sizes: { strip: [200, 50] },
+      fixed: { strip: toolsIssue.design },
+    }).draw({ id: "n" }, "strip", { id: "x" }).svg,
+  );
+  // a look whose every layout is fixed
+  assert.ok(
+    make({
+      slots: {},
+      layouts: { mark: look().layouts.mark },
+      sizes: {},
+      fixed: { mark: { variant: "tools", design: { ...toolsIssue.design } } },
+    }).draw({ id: "n" }, "mark", { size: [10, 10] }).svg,
+  );
+  for (const [fixed, message] of [
+    [
+      design,
+      `fixed.strip names no variant, and the look has no defaultVariant; ${LIST}`,
+    ],
+    [
+      { design },
+      `fixed.strip names no variant, and the look has no defaultVariant; ${LIST}`,
+    ],
+    [
+      { variant: "gone", design },
+      `fixed.strip names the variant "gone", which the look doesn't have; ${LIST}`,
+    ],
+    [
+      { ...design, variant: "art" },
+      "fixed.strip names a variant, so it must be { variant, design }",
+    ],
+    [
+      { variant: "art", design, x: 1 },
+      'fixed.strip has "x"; it has variant and design',
+    ],
+    [{ variant: "art", design: null }, "fixed.strip.design must be a design"],
+  ])
+    assert.throws(() => make({ layouts, sizes, fixed: { strip: fixed } }), {
+      message,
+    });
+  assert.throws(
+    () =>
+      make({ layouts, sizes, fixed: { strip: { variant: "tools", design } } }),
+    /^Error: variant "tools": fixed\.strip\.design: a design needs exactly 2 accents/,
+  );
+  assert.throws(
+    () =>
+      make({
+        layouts,
+        sizes,
+        fixed: {
+          strip: { variant: "research", design: { ...researchIssue.design } },
+        },
+      }),
+    /^Error: variant "research": .*reads nothing of the item/,
+  );
+});
+
+test("problems are those of the item's variant, and its variant's own", () => {
+  const { text: _, ...bare } = artIssue;
+  assert.deepEqual(gen.problems(bare), [
+    {
+      item: "art-1",
+      layout: "cover",
+      kind: "text",
+      field: "title",
+      problem: "missing",
+    },
+  ]);
+  assert.deepEqual(gen.problems(toolsIssue), [
+    { item: "tools-1", kind: "text", field: "title", problem: "unread" },
+  ]);
+  const of = (item) => ({ item: item.id, kind: "variant", field: "variant" });
+  assert.deepEqual(gen.problems(unnamed), [
+    { ...of(unnamed), problem: "missing" },
+  ]);
+  assert.deepEqual(gen.problems({ ...toolsIssue, variant: "gone" }), [
+    { ...of(toolsIssue), value: "gone", problem: "unmatched" },
+  ]);
+  assert.deepEqual(
+    make({ defaultVariant: "tools" }).problems(unnamed),
+    gen.problems(toolsIssue),
+  );
+  assert.throws(
+    () => gen.problems({ ...artIssue, variant: "tools" }),
+    /^Error: item "art-1": its design doesn't fit variant "tools": /,
+  );
+  // a look without variants reads none
+  assert.deepEqual(alone.art.problems(artIssue), [
+    { ...of(artIssue), problem: "unread" },
+  ]);
+  assert.deepEqual(alone.art.problems({ ...artIssue, variant: null }), []);
+});
+
+// the fixture's built shape, its table naming no tools, for looks without that variant
+const untooled = {
+  drop: {
+    parts: [
+      {
+        shape: byVariant({ art: "circle", research: "diamond" }, "square"),
+        rotate: range(0, 90),
+      },
+    ],
+  },
+};
+
+test("changes compares each item in its variant", () => {
+  const collection = [artIssue, toolsIssue, researchIssue];
+  const ids = (result) => result.items.map((x) => [x.id, x.layouts]);
+  const problemsOf = (g) =>
+    collection.filter((x) => g.problems(x).length).map((x) => [x.id, []]);
+  // unread titles are listed as problems, and nothing else
+  assert.deepEqual(ids(gen.changes(collection, make())), problemsOf(gen));
+  // another ink in one variant
+  const { variants } = look();
+  const inked = make({
+    variants: {
+      ...variants,
+      tools: { palette: { ...variants.tools.palette, ink: "#000000" } },
+    },
+  });
+  const changed = gen.changes(collection, inked);
+  assert.deepEqual(changed.items.find((x) => x.id === "tools-1").layouts, [
+    "cover",
+  ]);
+  assert.ok(
+    changed.items.every((x) => x.id === "tools-1" || !x.layouts.length),
+  );
+  // a variant renamed, and an item moved to a variant its design doesn't fit
+  const { tools, ...others } = variants;
+  const renamed = make({
+    userShapes: untooled,
+    variants: { ...others, kit: tools },
+  });
+  const entry = gen
+    .changes(collection, renamed)
+    .items.find((x) => x.id === "tools-1");
+  assert.deepEqual(entry.layouts, []);
+  assert.deepEqual(entry.errors, [
+    {
+      error:
+        'the new look can\'t draw its design: item "tools-1" names the variant "tools", which the look doesn\'t have; the variants are art, research, kit',
+    },
+  ]);
+  assert.deepEqual(entry.problems, [
+    {
+      item: "tools-1",
+      kind: "variant",
+      field: "variant",
+      value: "tools",
+      problem: "unmatched",
+    },
+  ]);
+  const moved = gen.changes([{ ...artIssue, variant: "tools" }], gen).items[0];
+  assert.match(
+    moved.errors[0].error,
+    /^the current look can't draw its design: /,
+  );
+  // from a look without variants to one with them: only what the look adds is listed
+  const from = alone.tools.changes([toolsIssue], gen);
+  assert.deepEqual(
+    from.items.map((x) => [x.layouts, x.errors]),
+    [[[], []]],
+  );
+  // a fixed layout of both looks is compared once
+  const fixing = (more) =>
+    make({
+      fixed: { mark: { variant: "tools", design: toolsIssue.design } },
+      ...more,
+    });
+  const once = fixing().changes(
+    collection,
+    fixing({
+      variants: {
+        ...variants,
+        tools: { palette: { ...variants.tools.palette } },
+        art: { ...variants.art },
+      },
+    }),
+  );
+  assert.deepEqual(once.fixed, { layouts: [], errors: [], unsized: [] });
+  const other = make({
+    fixed: { mark: { variant: "art", design: artIssue.design } },
+  });
+  assert.deepEqual(fixing().changes(collection, other).fixed.layouts, ["mark"]);
+  assert.ok(
+    !fixing()
+      .changes(collection, other)
+      .items.some((x) => x.layouts.length),
+  );
+});
+
+test("changesSince gives a version without variants the items without theirs", () => {
+  // as moquette 0.4: no variants in the vocabulary, and an item's variant refused
+  const { vocabulary, draw, geometry, check, choose } = alone.tools;
+  const { variants: _, ...words } = vocabulary;
+  const strict =
+    (f) =>
+    (item, ...rest) => {
+      if (Object.hasOwn(item, "variant"))
+        throw new Error('item has an unknown key "variant"');
+      return f(item, ...rest);
+    };
+  const previous = {
+    vocabulary: words,
+    draw: strict(draw),
+    geometry: strict(geometry),
+    check,
+    choose,
+  };
+  assert.deepEqual(gen.changesSince([toolsIssue], previous).items, []);
+  assert.deepEqual(alone.tools.changesSince([toolsIssue], previous).items, []);
+  // and one with variants, theirs
+  assert.deepEqual(
+    gen.changesSince([artIssue, toolsIssue, researchIssue], { ...make() })
+      .items,
+    [],
+  );
+});
+
+test("refit renews a design that doesn't fit its item's variant", () => {
+  const collection = [artIssue, toolsIssue, researchIssue, issues.tools[1]];
+  assert.deepEqual(gen.refit(collection), { collection, renewed: [] });
+  // an item moved to another variant: what it accepts is kept
+  const moved = collection.map((x) =>
+    x.id === "tools-1" ? { ...x, variant: "art" } : x,
+  );
+  const { collection: fitted, renewed } = gen.refit(moved);
+  assert.deepEqual(renewed, ["tools-1"]);
+  const { design } = fitted[1];
+  assert.equal(gen.check(design, { variant: "art" }), design);
+  assert.equal(fitted[1].variant, "art");
+  assert.equal(design.seed, toolsIssue.design.seed);
+  assert.equal(design.accents.length, 3);
+  const artColours = look().variants.art.palette.colours;
+  if (artColours.includes(toolsIssue.design.base))
+    assert.equal(design.base, toolsIssue.design.base);
+  assert.equal(design.patterns.ground, toolsIssue.design.patterns.ground);
+  assert.deepEqual(
+    [fitted[0], ...fitted.slice(2)],
+    [moved[0], ...moved.slice(2)],
+  );
+  assert.deepEqual(gen.refit(moved), { collection: fitted, renewed });
+  // a design that still fits stays
+  const both = make({
+    variants: { ...look().variants, kit: look().variants.tools },
+  });
+  const kept = [{ ...toolsIssue, variant: "kit" }];
+  assert.deepEqual(both.refit(kept), { collection: kept, renewed: [] });
+  // a removed variant: every item of it is named, a draft included
+  const { tools: _, ...others } = look().variants;
+  const without = make({ userShapes: untooled, variants: others });
+  assert.throws(() => without.refit([...collection, { id: "d" }]), {
+    message: `refit: 3 items name no variant the look has; give each one first:
+  item "tools-1" names the variant "tools", which the look doesn't have; the variants are art, research
+  item "tools-2" names the variant "tools", which the look doesn't have; the variants are art, research
+  item "d" names no variant, and the look has no defaultVariant; the variants are art, research`,
+  });
 });
 
 test("a later change to the look doesn't reach the generator", () => {

@@ -428,4 +428,5 @@ fixed: {
 - `gen.reads[layout]` lists no field for it, and `gen.problems` finds none in it.
 - `compose`, `options`, `choose` and `refit` don't read or change a fixed design.
 - Without a palette, a fixed design holds layout choices only: `windows`, `layouts` and `seed`.
+- In a look with variants, it is written `{ variant, design }`; see [Variants](/guide/variants#fixed-designs).
 - `changes` lists a layout both looks give a fixed design once, not per item; see [Changing the look](/guide/collections#changing-the-look).
