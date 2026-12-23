@@ -1202,11 +1202,11 @@ export type GeneratorConfig = {
      */
     sizes?: Record<string, [number, number]> | undefined;
     /**
-     * the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives
+     * the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives. In a look with variants, a value is `{ variant, design }`, or a design for `defaultVariant`
      */
-    fixed?: Record<string, Design> | undefined;
+    fixed?: Record<string, Design | FixedInVariant> | undefined;
     /**
-     * kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`. A look with variants can't have `fixed`
+     * kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`.
      */
     variants?: Record<string, Variant> | undefined;
     /**
@@ -1413,6 +1413,16 @@ export type ChangeError = {
      * why, beginning with the generator that fails: "the current look" or "the new look" (changes), "the previous version" or "this version" (changesSince); for a layout, at the first size it fails at
      */
     error: string;
+};
+/**
+ * A layout's fixed design in a look with variants.
+ */
+export type FixedInVariant = {
+    /**
+     * the variant the layout is drawn in, on every item (default: the look's `defaultVariant`)
+     */
+    variant?: string | undefined;
+    design: Design;
 };
 /**
  * What changes and changesSince list for the layouts compared once, not per item: those with a fixed design in both looks
@@ -1799,7 +1809,9 @@ export type Geometry = {
 /**
  * A problem of an item against a look. `missing`: a required field a layout reaches that the item (and draw's options)
  * don't give. `unmatched`: a param whose value matches no key of a lookup without `otherwise` that a layout reaches.
- * `unread`: a field of the item's text, content or params that no layout reads.
+ * `unread`: a field of the item's text, content or params that no layout reads. The item's variant is a problem of the kind
+ * `variant`, with the field `variant`: `missing` when it names none and the look has no `defaultVariant`, `unmatched` when
+ * the look doesn't have it, `unread` in a look without variants.
  */
 export type Problem = {
     /**
@@ -1815,10 +1827,10 @@ export type Problem = {
      * design draws
      */
     alternative?: string | undefined;
-    kind: "text" | "content" | "params";
+    kind: "text" | "content" | "params" | "variant";
     field: string;
     /**
-     * for an unmatched param, its value
+     * for an unmatched param or variant, its value
      */
     value?: any;
     problem: "missing" | "unmatched" | "unread";
@@ -1904,7 +1916,7 @@ export type Vocabulary = {
     variants: string[];
 };
 /**
- * What createGenerator returns. In a look with variants, problems, changes, changesSince and refit throw.
+ * What createGenerator returns.
  */
 export type Generator = {
     /**

@@ -43,6 +43,7 @@ import {
 } from "./reads.js";
 import {
   checkVariants,
+  fixedInVariants,
   checkByVariant,
   variantLook,
   variantsAre,
@@ -59,6 +60,8 @@ const SIZES = new WeakMap();
 const COLOURED = new WeakSet();
 // each generator's fixed designs, layout → design, for changes to know which layouts another generator fixes
 const FIXED = new WeakMap();
+// in a look with variants, checks an item's design against the item's variant, for changes and changesSince
+const FITS = new WeakMap();
 // what a generator made for one variant gives the generator of the whole look
 const IN_VARIANT = new WeakMap();
 // the error of a call that needs colours, in a look without a palette
@@ -524,8 +527,8 @@ const textColourOptions = (opts) => {
  *   layout draws, naming the layout and the field; if a layout with a fixed design reads the item (text, param, lookup, a
  *   cutout's content or an 'auto' part, in the layout, a pattern its fixed design reaches or a built shape), naming the node;
  *   if a variant has a setting a variant can't hold, or the look it makes is refused for any of these reasons, naming the
- *   variant; if a byVariant names a variant the look doesn't have, or lacks an entry for one; if a look with variants has
- *   fixed designs;
+ *   variant; if a byVariant names a variant the look doesn't have, or lacks an entry for one; if a fixed
+ *   design in a look with variants names none it has;
  *   if options has a key createGenerator doesn't have
  */
 export function createGenerator(look, opts = {}) {
@@ -610,7 +613,7 @@ export function createGenerator(look, opts = {}) {
 
 /**
  * The generator of a look without variants, its form checked and its spelling British. Or, with `inVariant`, that of the
- * look one variant makes (variantLook), which has no byVariant left: `{ name, names, colours, patterns, inherited }`, the
+ * look one variant makes (variantLook), which has no byVariant left: `{ name, names, colours, patterns, inherited, fixed }`, the
  * variant's name, the patterns the look can choose, those the variant lists (or undefined) and the slots whose lists of
  * patterns are the look's own
  */
@@ -846,7 +849,8 @@ function generatorOf(look, inVariant = null) {
     );
   const choices = expand(patterns);
 
-  if (!layouts || !Object.keys(layouts).length)
+  // a variant can have none: a layout with a fixed design is only in that design's variant
+  if (!inVariant && (!layouts || !Object.keys(layouts).length))
     throw new Error("a generator needs at least one layout");
   const alternatives = {};
   for (const [name, l] of Object.entries(layouts)) {
@@ -1184,7 +1188,7 @@ function generatorOf(look, inVariant = null) {
     );
   const checkFixed = (name) => {
     const d = fixed[name],
-      at = `fixed.${name}`;
+      at = `fixed.${name}${inVariant?.fixed[name].wrapped ? ".design" : ""}`;
     if (coloured) {
       if (d.base == null) throw isMissing(`${at}.base`);
       inField(`${at}.base`, () => scheme.hex(d.base));
@@ -1552,13 +1556,6 @@ function generatorOf(look, inVariant = null) {
     else delete pins.layouts;
     return pins;
   };
-
-  // a look without variants composes every item in the same way
-  const part = { here, check, checkPins, choicesOnly, pinsOf, composer };
-  const { composeSeeds, compose, options, choose } = seriesCalls({
-    coloured,
-    partOf: () => part,
-  });
 
   /**
    * Refuse a design that names anything outside this generator. An alternative recorded for a layout the generator no longer
@@ -2032,6 +2029,8 @@ function generatorOf(look, inVariant = null) {
    * a look with a palette, is a draft with those choices pinned: it reaches what its params reach in the alternative it
    * names. A cutout's child is reached only when the item doesn't give the image the cutout names, or the cutout has
    * `fit: 'contain'`.
+   * In a look with variants, they are its problems in its variant; when it names none, or one the look doesn't have, that is
+   * the only one (the kind `variant`). A look without variants lists an item's variant as unread.
    * Sees the item alone: a field always given through draw's options is reported missing. `data` is never read.
    * @param {import('./types.js').Item} item
    * @returns {import('./types.js').Problem[]} missing and unmatched fields layout by layout, in the look's order, then
@@ -2046,7 +2045,7 @@ function generatorOf(look, inVariant = null) {
         check(item.design);
       } catch (e) {
         throw new Error(
-          `${itemName(item)}: its design doesn't fit this generator: ${e.message}`,
+          `${itemName(item)}: its design doesn't fit ${here}: ${e.message}`,
         );
       }
       design = filled(item.design);
@@ -2063,267 +2062,20 @@ function generatorOf(look, inVariant = null) {
       for (const field of Object.keys(fields[kind]))
         if (!anyRead[kind].has(field))
           out.push({ item: item.id, kind, field, problem: "unread" });
+    if (!inVariant && item.variant != null)
+      out.push({
+        item: item.id,
+        kind: "variant",
+        field: "variant",
+        problem: "unread",
+      });
     return out;
   }
 
-  // The sizes changes and changesSince add in their options, checked: layout → [[width, height], …]
-  const addedSizes = (opts, call) => {
-    const { sizes = {} } = optionsOf(opts, ["sizes"], call);
-    const whose = call === "changes" ? "changes'" : "changesSince's";
-    if (!isObject(sizes))
-      throw new Error(
-        `${whose} sizes must be an object: { layout: [[width, height], …] }`,
-      );
-    for (const [name, list] of Object.entries(sizes)) {
-      if (!own(layouts, name))
-        throw new Error(
-          `${whose} sizes: "${name}" is not one of this generator's layouts`,
-        );
-      if (!Array.isArray(list) || !list.every(isSize))
-        throw new Error(
-          `${whose} sizes.${name} must be a list of [width, height], numbers above 0`,
-        );
-    }
-    return sizes;
-  };
-
-  // The comparison changes and changesSince (`since`) make, as they return it. `sides` are the two generators, the older
-  // first, each [its name in errors, the generator]; `once` the layouts compared once, not per item; `lacks` tells the
-  // layouts listed without drawing them; `otherSizes` the other look's sizes; `added` the options' sizes; `geometric`
-  // compares geometry in place of drawings
-  const compareSides = (
-    collection,
-    sides,
-    { since, once, lacks, otherSizes, added, geometric },
-  ) => {
-    const drawn = (g, item, name, size) =>
-      geometric
-        ? JSON.stringify(g.geometry(item, name, { size }))
-        : g.draw(item, name, {
-            size,
-            id: "changes",
-            ...(since ? {} : { placeholders: true }),
-            [PATHS_AS_WRITTEN]: true,
-          }).svg;
-    // one layout, at the size each side resolves and at each of `more`, added to the entry's lists
-    const compareLayout = (entry, item, name, more) => {
-      const itemSize = own(item.sizes, name),
-        mine = itemSize ?? own(lookSizes, name);
-      const pairs = more.map((size) => [size, size]);
-      if (mine) pairs.unshift([mine, itemSize ?? own(otherSizes, name)]);
-      if (!pairs.length) {
-        entry.unsized.push(name);
-        return;
-      }
-      let differs = false;
-      // each side's error, at the first size it fails at
-      const failed = [];
-      const each = new Map(pairs.map((pair) => [JSON.stringify(pair), pair]));
-      for (const pair of each.values()) {
-        // the other look has no size for it
-        if (!pair[1]) {
-          differs = true;
-          continue;
-        }
-        const [a, b] = sides.map(([side, g], k) => {
-          try {
-            return drawn(g, item, name, pair[k]);
-          } catch (e) {
-            failed[k] ??=
-              since && k === 0 && once.includes(name)
-                ? `${side} has no fixed design for it: compare the look without \`fixed\` first, then add it and check "${name}" with \`changes\``
-                : `${side} can't draw it in "${name}" at ${pair[k].join(" x ")}: ${e.message}`;
-            return null;
-          }
-        });
-        if (a !== null && b !== null && a !== b) differs = true;
-      }
-      if (differs) entry.layouts.push(name);
-      for (const error of failed)
-        if (error) entry.errors.push({ layout: name, error });
-    };
-    const stored = collection.filter(
-      (item) =>
-        item.design != null &&
-        !(isObject(item.design) && choicesOnly(item.design)),
-    );
-    const fixedEntry = { layouts: [], errors: [], unsized: [] };
-    // while no item is stored, the look is being set up and its fixed layouts aren't compared
-    if (stored.length)
-      for (const name of once)
-        compareLayout(fixedEntry, { id: "fixed" }, name, [
-          ...stored.map((item) => own(item.sizes, name)).filter(Boolean),
-          ...(own(added, name) || []),
-        ]);
-    const names = Object.keys(layouts).filter((name) => !once.includes(name));
-    const items = [];
-    for (const one of stored) {
-      // each image as its src string: a show is placed by this version's draw, which a previous version doesn't have, and
-      // two looks are compared, not framing
-      const item = srcItem(one);
-      const entry = { id: item.id, layouts: [], errors: [], unsized: [] };
-      for (const [side, g] of sides) {
-        try {
-          g.check(item.design);
-        } catch (e) {
-          entry.errors.push({
-            error: `${side} can't draw its design: ${e.message}`,
-          });
-        }
-      }
-      if (!entry.errors.length)
-        for (const name of names)
-          if (lacks(name)) entry.layouts.push(name);
-          else compareLayout(entry, item, name, own(added, name) || []);
-      if (!since) {
-        // against the new look's layouts as a whole when the item's design doesn't fit it
-        const [, next] = sides[1];
-        try {
-          entry.problems = next.problems(item);
-        } catch {
-          entry.problems = next.problems({ ...item, design: null });
-        }
-      }
-      if (
-        entry.layouts.length ||
-        entry.errors.length ||
-        entry.unsized.length ||
-        entry.problems?.length
-      )
-        items.push(entry);
-    }
-    return { fixed: fixedEntry, items };
-  };
-
-  /**
-   * Lists the stored items whose drawings `next`, a generator with a changed look, would change: each item drawn with this
-   * generator and with `next`, in every layout of this generator, is compared. Both draw with placeholders, so a missing
-   * field is drawn rather than refused. When either look has no palette, their geometry is compared in place of their
-   * drawings. Each item listed carries its problems against `next` (see `problems`), and an item with problems is listed
-   * even when its drawings are equal. Drafts are skipped, and in a look with a palette, so are designs of layout choices
-   * only. Changes nothing.
-   *
-   * Each generator draws the item at the size it resolves, as draw does: the item's `sizes[layout]`, else that generator's
-   * `sizes[layout]`. A drawing that differs only because the look's size changed is a change, and so is a layout `next`
-   * doesn't have or has no size for; a layout only `next` has isn't listed. Both also draw the item at every size
-   * `options.sizes` adds for that layout. A layout this generator has no size for, with none added, isn't compared, and is
-   * listed in `unsized`. Both drawings use one fixed SVG id prefix: SVG ids aren't compared, only the drawings. The cost is
-   * two drawings per item, layout and size.
-   *
-   * A layout either generator can't draw is listed in `errors`, once for each generator that fails, for the first size it
-   * fails at; every other layout and size is still compared. A design a generator can't draw at all gives one error
-   * without `layout`, and the item's layouts aren't compared.
-   *
-   * A layout both looks give a fixed design is compared once, not per item: at the look's size, each size a stored item
-   * gives for it and each size `options.sizes` adds, and only when the collection holds a stored design. These layouts are
-   * listed in `fixed`, and left out of the items' entries. A layout only one look gives a fixed design is compared per item.
-   * @param {import('./types.js').Collection} collection  items in the series' order
-   * @param {import('./types.js').Generator} next  a generator from createGenerator, with the changed look
-   * @param {import('./types.js').ChangesOptions} [opts]
-   * @returns {import('./types.js').LookChanges} `fixed`, for the layouts both looks fix, and `items`, an entry for each
-   *   listed item in the series' order; every list is empty when there is nothing to list
-   * @throws {Error} if the collection isn't one (as compose), if `next` isn't a generator, or if `options.sizes` names a
-   *   layout this generator doesn't have or isn't lists of [width, height]
-   */
-  function changes(collection, next, opts = {}) {
-    checkItems(collection);
-    if (!SEEDS.has(next))
-      throw new Error(
-        "changes compares with another look: give it a generator from createGenerator",
-      );
-    if (next.vocabulary.variants.length) throw notWithVariants("changes");
-    const added = addedSizes(opts, "changes");
-    const theirs = new Set(next.vocabulary.layouts),
-      theirFixed = FIXED.get(next);
-    return compareSides(
-      collection,
-      [
-        ["the current look", generator],
-        ["the new look", next],
-      ],
-      {
-        since: false,
-        once: Object.keys(layouts).filter(
-          (name) => isFixed(name) && own(theirFixed, name) !== undefined,
-        ),
-        lacks: (name) => !theirs.has(name),
-        otherSizes: SIZES.get(next),
-        added,
-        geometric: !coloured || !COLOURED.has(next),
-      },
-    );
-  }
-
-  /**
-   * Lists the stored items whose drawings differ between `previous`, a generator from the version of moquette the designs
-   * were drawn with (0.2 or later, typically installed beside this one under another package name), and this generator.
-   * Each stored design is drawn by both, in every layout of this generator, with only the `size` and `id` options: items
-   * are drawn as stored. In a look without a palette, both generators' geometry is compared in place of their drawings.
-   * Drafts are skipped, and in a look with a palette, so are designs of layout choices only. Items aren't listed for their
-   * problems. Changes nothing.
-   *
-   * `previous` is made from the look as the previous version drew it, and this generator from the same look with the edits
-   * this version needs to draw it as before, if any: a version refuses a look with options added after it. A value given
-   * only in draw's options is compared only if the items passed hold it.
-   *
-   * Each layout is drawn at the size this generator resolves for the item (the item's `sizes[layout]`, else the look's)
-   * and at every size `options.sizes` gives for it. The list is exact only at the sizes drawn. A layout with no size isn't
-   * compared, and is listed in `unsized`. Both drawings use one fixed SVG id prefix. The cost is two drawings per item,
-   * layout and size.
-   *
-   * A layout either generator can't draw, one `previous` doesn't have included, is listed in `errors`, as `changes` lists it.
-   *
-   * A layout this generator gives a fixed design is compared once, not per item, as `changes` compares it, when the
-   * collection holds a stored design. One `previous` can't draw is an error in `fixed`.
-   * @param {import('./types.js').Collection} collection  items in the series' order
-   * @param {import('./types.js').Generator} previous  a generator from the previous version, made from
-   *   the look as that version drew it
-   * @param {import('./types.js').ChangesSinceOptions} [opts]
-   * @returns {import('./types.js').VersionChanges} `fixed`, for the layouts this look fixes, and `items`, an entry for each
-   *   listed item in the series' order; every list is empty when every layout compared was drawn, and drawn the same
-   * @throws {Error} if the collection isn't one (as compose); if `previous` isn't a generator, or is from moquette 0.1; if
-   *   `options.sizes` names a layout this generator doesn't have or isn't lists of [width, height]; if options has a key
-   *   changesSince doesn't have
-   */
-  function changesSince(collection, previous, opts = {}) {
-    checkItems(collection);
-    if (
-      previous === null ||
-      typeof previous !== "object" ||
-      typeof previous.draw !== "function"
-    )
-      throw new Error(
-        "changesSince compares with the previous version: give it a generator from that version's createGenerator",
-      );
-    if (typeof previous.choose !== "function")
-      throw new Error(
-        "changesSince compares with moquette 0.2 or later: this generator is from moquette 0.1, whose draw takes a design",
-      );
-    if (previous.vocabulary.variants?.length)
-      throw notWithVariants("changesSince");
-    const added = addedSizes(opts, "changesSince");
-    return compareSides(
-      collection,
-      [
-        ["the previous version", previous],
-        ["this version", generator],
-      ],
-      {
-        since: true,
-        once: Object.keys(layouts).filter(isFixed),
-        // one the previous version doesn't have is an error on each item: an upgrade compares one look
-        lacks: () => false,
-        otherSizes: lookSizes,
-        added,
-        geometric: !coloured,
-      },
-    );
-  }
-
-  // A new design for a stored design this generator can't draw, composed after `context`, keeping every choice of the old
+  // A new design for a stored design this generator can't draw, given by `composeWith(pinned)` in the item's place, keeping every choice of the old
   // design this generator still accepts: its seed, each layout's alternative, each window slot's shape, each pattern
   // slot's pattern, its base and contrast, and each accent in its place. Only what it can't accept is chosen again
-  const renewal = (design, context, seed) => {
+  const renewal = (design, composeWith) => {
     const keeps = (f) => {
       try {
         return f() !== false;
@@ -2365,11 +2117,11 @@ function generatorOf(look, inVariant = null) {
     let fresh,
       keptContrast = pins.contrast !== undefined;
     try {
-      fresh = composeSeeds([...context, { seed, pinned: pins }]).pop();
+      fresh = composeWith(pins);
     } catch {
       // the kept colours don't go together: they are chosen again
       const { base, contrast, ...rest } = pins;
-      fresh = composeSeeds([...context, { seed, pinned: rest }]).pop();
+      fresh = composeWith(rest);
       keptContrast = false;
     }
     // each old accent this generator accepts stays in its place; the others are taken, in order, from the fresh design's
@@ -2456,58 +2208,29 @@ function generatorOf(look, inVariant = null) {
     );
   }
 
-  /**
-   * Applies a look change: returns the collection as this generator, the changed look, has it. Every stored design this
-   * generator can draw (that passes check) is kept; for a pattern slot or window slot it lacks, the choice draw fills in is
-   * stored on it, and a design without a contrast (or with null) is given the one this generator derives, so it draws as
-   * it did. Every stored design this generator can't draw is given a new design, composed in its place after the items
-   * before it (as compose and options compose), keeping every choice of the old design this generator accepts: its seed, each layout's
-   * alternative, each window slot's shape, each pattern slot's pattern, its base and contrast, and each accent in its
-   * place; only the others are chosen again, and a contrast not kept is derived again. These are the items `changes` lists
-   * with an error without `layout` for the new look. Drafts, and every field but `design`, are unchanged; the collection given isn't changed. The same
-   * collection gives the same result. When `changes` lists nothing, no design is renewed and the collection returned is
-   * equal to the one given, apart from the filled-in choices. A design of layout choices only is left as it is.
-   * @param {import('./types.js').Collection} collection  items in the series' order
-   * @returns {import('./types.js').RefitResult}
-   * @throws {Error} if the collection isn't one (as compose); in a look without a palette
-   */
-  function refit(collection) {
-    if (!coloured) throw new Error(NO_PALETTE);
-    checkItems(collection);
-    const out = [],
-      renewed = [];
-    for (const item of collection) {
-      if (
-        item.design == null ||
-        (isObject(item.design) && choicesOnly(item.design))
-      ) {
-        out.push(item);
-        continue;
-      }
-      let fits = true;
-      try {
-        check(item.design);
-      } catch {
-        fits = false;
-      }
-      if (fits) {
-        let design = filled(item.design);
-        // a design without a contrast is given the one this generator derives for it
-        if (design.contrast == null)
-          design = { ...design, contrast: scheme.contrastOf(design) };
-        out.push(design === item.design ? item : { ...item, design });
-        continue;
-      }
-      const context = compose(out).collection.map((x) => ({
-        seed: x.id,
-        pinned: pinsOf(x.design),
-      }));
-      const design = renewal(item.design, context, item.id);
-      out.push({ ...item, design });
-      renewed.push(item.id);
-    }
-    return { collection: out, renewed };
-  }
+  // a look without variants composes every item in the same way
+  const part = {
+    here,
+    check,
+    checkPins,
+    choicesOnly,
+    pinsOf,
+    composer,
+    filled,
+    contrastOf: scheme?.contrastOf,
+    renewal,
+  };
+  const { composeSeeds, compose, options, choose, refit } = seriesCalls({
+    coloured,
+    partOf: () => part,
+  });
+  const { changes, changesSince } = comparisonCalls({
+    generator: () => generator,
+    coloured,
+    layouts,
+    isFixed,
+    lookSizes,
+  });
 
   for (const name of Object.keys(fixed)) checkFixed(name);
 
@@ -2568,7 +2291,7 @@ function generatorOf(look, inVariant = null) {
 }
 
 /**
- * The calls that compose a series: composeSeeds, compose, options and choose. `partOf(variant, who)` gives the part of the
+ * The calls that compose a series: composeSeeds, compose, options, choose and refit. `partOf(variant, who)` gives the part of the
  * generator that composes the items of a variant, or refuses it, naming `who`; a look without variants has one part, and
  * `variants` is absent. `coloured`: whether the look has a palette.
  */
@@ -2840,20 +2563,364 @@ function seriesCalls({ coloured, variants, partOf }) {
     return [...collection.slice(0, n), added, ...collection.slice(n)];
   }
 
-  return { composeSeeds, compose, options, choose };
+  /**
+   * Applies a look change: returns the collection as this generator, the changed look, has it. Every stored design this
+   * generator can draw (that passes check) is kept; for a pattern slot or window slot it lacks, the choice draw fills in is
+   * stored on it, and a design without a contrast (or with null) is given the one this generator derives, so it draws as
+   * it did. Every stored design this generator can't draw is given a new design, composed in its place after the items
+   * before it (as compose and options compose), keeping every choice of the old design this generator accepts: its seed, each layout's
+   * alternative, each window slot's shape, each pattern slot's pattern, its base and contrast, and each accent in its
+   * place; only the others are chosen again, and a contrast not kept is derived again. These are the items `changes` lists
+   * with an error without `layout` for the new look. Drafts, and every field but `design`, are unchanged; the collection given isn't changed. The same
+   * collection gives the same result. When `changes` lists nothing, no design is renewed and the collection returned is
+   * equal to the one given, apart from the filled-in choices. A design of layout choices only is left as it is.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @returns {import('./types.js').RefitResult}
+   * @throws {Error} if the collection isn't one (as compose); in a look without a palette; in a look with variants, if items name
+   *   no variant, or one the look doesn't have, naming them all
+   */
+  function refit(collection) {
+    if (!coloured) throw new Error(NO_PALETTE);
+    checkItems(collection);
+    // an item's kind is the application's to choose: every item whose variant the look lacks is named at once
+    const parts = [],
+      lost = [];
+    for (const [n, item] of collection.entries())
+      try {
+        parts.push(partOf(item.variant, itemName(item, n)));
+      } catch (e) {
+        lost.push(e);
+      }
+    if (lost.length === 1) throw lost[0];
+    if (lost.length)
+      throw new Error(
+        `refit: ${lost.length} items name no variant the look has; give each one first:\n  ${lost.map((e) => e.message).join("\n  ")}`,
+      );
+    const out = [],
+      renewed = [];
+    for (const [n, item] of collection.entries()) {
+      const part = parts[n];
+      if (
+        item.design == null ||
+        (isObject(item.design) && item.design.base == null)
+      ) {
+        out.push(item);
+        continue;
+      }
+      let fits = true;
+      try {
+        part.check(item.design);
+      } catch {
+        fits = false;
+      }
+      if (fits) {
+        let design = part.filled(item.design);
+        // a design without a contrast is given the one this generator derives for it
+        if (design.contrast == null)
+          design = { ...design, contrast: part.contrastOf(design) };
+        out.push(design === item.design ? item : { ...item, design });
+        continue;
+      }
+      const context = compose(out).collection.map((x, i) => ({
+        ...seedOfItem(x),
+        pinned: parts[i].pinsOf(x.design),
+      }));
+      const design = part.renewal(item.design, (pinned) =>
+        composeSeeds([...context, { ...seedOfItem(item), pinned }]).pop(),
+      );
+      out.push({ ...item, design });
+      renewed.push(item.id);
+    }
+    return { collection: out, renewed };
+  }
+
+  return { composeSeeds, compose, options, choose, refit };
 }
 
-// the error of a call that doesn't take a look with variants
-const notWithVariants = (call) =>
-  new Error(`${call} doesn't take a look with variants`);
+/**
+ * The calls that compare the series' drawings with another generator's: changes and changesSince. `generator` gives this
+ * generator, of the look with these `layouts`, `lookSizes` and fixed layouts; `coloured`: whether it has a palette.
+ */
+function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
+  // The sizes changes and changesSince add in their options, checked: layout → [[width, height], …]
+  const addedSizes = (opts, call) => {
+    const { sizes = {} } = optionsOf(opts, ["sizes"], call);
+    const whose = call === "changes" ? "changes'" : "changesSince's";
+    if (!isObject(sizes))
+      throw new Error(
+        `${whose} sizes must be an object: { layout: [[width, height], …] }`,
+      );
+    for (const [name, list] of Object.entries(sizes)) {
+      if (!own(layouts, name))
+        throw new Error(
+          `${whose} sizes: "${name}" is not one of this generator's layouts`,
+        );
+      if (!Array.isArray(list) || !list.every(isSize))
+        throw new Error(
+          `${whose} sizes.${name} must be a list of [width, height], numbers above 0`,
+        );
+    }
+    return sizes;
+  };
+
+  // The comparison changes and changesSince (`since`) make, as they return it. `sides` are the two generators, the older
+  // first, each [its name in errors, the generator]; `once` the layouts compared once, not per item; `lacks` tells the
+  // layouts listed without drawing them; `otherSizes` the other look's sizes; `added` the options' sizes; `geometric`
+  // compares geometry in place of drawings
+  // a version without variants refuses an item that names one, so it is given the item without it
+  const itemFor = (g, item) => {
+    if (g.vocabulary.variants !== undefined || item.variant === undefined)
+      return item;
+    const { variant: _, ...rest } = item;
+    return rest;
+  };
+  // checks a stored design as `g` draws it, in the item's variant in a look with variants
+  const checkFits = (g, item) => {
+    const fits = FITS.get(g);
+    if (fits) fits(item);
+    else
+      g.check(
+        item.design,
+        g.vocabulary.variants?.length && item.variant != null
+          ? { variant: item.variant }
+          : undefined,
+      );
+  };
+  const compareSides = (
+    collection,
+    sides,
+    { since, once, lacks, otherSizes, added, geometric },
+  ) => {
+    const drawn = (g, item, name, size) =>
+      geometric
+        ? JSON.stringify(g.geometry(itemFor(g, item), name, { size }))
+        : g.draw(itemFor(g, item), name, {
+            size,
+            id: "changes",
+            ...(since ? {} : { placeholders: true }),
+            [PATHS_AS_WRITTEN]: true,
+          }).svg;
+    // one layout, at the size each side resolves and at each of `more`, added to the entry's lists
+    const compareLayout = (entry, item, name, more) => {
+      const itemSize = own(item.sizes, name),
+        mine = itemSize ?? own(lookSizes, name);
+      const pairs = more.map((size) => [size, size]);
+      if (mine) pairs.unshift([mine, itemSize ?? own(otherSizes, name)]);
+      if (!pairs.length) {
+        entry.unsized.push(name);
+        return;
+      }
+      let differs = false;
+      // each side's error, at the first size it fails at
+      const failed = [];
+      const each = new Map(pairs.map((pair) => [JSON.stringify(pair), pair]));
+      for (const pair of each.values()) {
+        // the other look has no size for it
+        if (!pair[1]) {
+          differs = true;
+          continue;
+        }
+        const [a, b] = sides.map(([side, g], k) => {
+          try {
+            return drawn(g, item, name, pair[k]);
+          } catch (e) {
+            failed[k] ??=
+              since && k === 0 && once.includes(name)
+                ? `${side} has no fixed design for it: compare the look without \`fixed\` first, then add it and check "${name}" with \`changes\``
+                : `${side} can't draw it in "${name}" at ${pair[k].join(" x ")}: ${e.message}`;
+            return null;
+          }
+        });
+        if (a !== null && b !== null && a !== b) differs = true;
+      }
+      if (differs) entry.layouts.push(name);
+      for (const error of failed)
+        if (error) entry.errors.push({ layout: name, error });
+    };
+    const stored = collection.filter(
+      (item) =>
+        item.design != null &&
+        !(isObject(item.design) && coloured && item.design.base == null),
+    );
+    const fixedEntry = { layouts: [], errors: [], unsized: [] };
+    // while no item is stored, the look is being set up and its fixed layouts aren't compared
+    if (stored.length)
+      for (const name of once)
+        compareLayout(fixedEntry, { id: "fixed" }, name, [
+          ...stored.map((item) => own(item.sizes, name)).filter(Boolean),
+          ...(own(added, name) || []),
+        ]);
+    const names = Object.keys(layouts).filter((name) => !once.includes(name));
+    const items = [];
+    for (const one of stored) {
+      // each image as its src string: a show is placed by this version's draw, which a previous version doesn't have, and
+      // two looks are compared, not framing
+      const item = srcItem(one);
+      const entry = { id: item.id, layouts: [], errors: [], unsized: [] };
+      for (const [side, g] of sides) {
+        try {
+          checkFits(g, item);
+        } catch (e) {
+          entry.errors.push({
+            error: `${side} can't draw its design: ${e.message}`,
+          });
+        }
+      }
+      if (!entry.errors.length)
+        for (const name of names)
+          if (lacks(name)) entry.layouts.push(name);
+          else compareLayout(entry, item, name, own(added, name) || []);
+      if (!since) {
+        // against the new look's layouts as a whole when the item's design doesn't fit it
+        const [, next] = sides[1];
+        try {
+          entry.problems = next.problems(item);
+        } catch {
+          entry.problems = next.problems({ ...item, design: null });
+        }
+      }
+      if (
+        entry.layouts.length ||
+        entry.errors.length ||
+        entry.unsized.length ||
+        entry.problems?.length
+      )
+        items.push(entry);
+    }
+    return { fixed: fixedEntry, items };
+  };
+
+  /**
+   * Lists the stored items whose drawings `next`, a generator with a changed look, would change: each item drawn with this
+   * generator and with `next`, in every layout of this generator, is compared. Both draw with placeholders, so a missing
+   * field is drawn rather than refused. When either look has no palette, their geometry is compared in place of their
+   * drawings. Each item listed carries its problems against `next` (see `problems`), and an item with problems is listed
+   * even when its drawings are equal. Drafts are skipped, and in a look with a palette, so are designs of layout choices
+   * only. Changes nothing.
+   *
+   * Each generator draws the item at the size it resolves, as draw does: the item's `sizes[layout]`, else that generator's
+   * `sizes[layout]`. A drawing that differs only because the look's size changed is a change, and so is a layout `next`
+   * doesn't have or has no size for; a layout only `next` has isn't listed. Both also draw the item at every size
+   * `options.sizes` adds for that layout. A layout this generator has no size for, with none added, isn't compared, and is
+   * listed in `unsized`. Both drawings use one fixed SVG id prefix: SVG ids aren't compared, only the drawings. The cost is
+   * two drawings per item, layout and size.
+   *
+   * A layout either generator can't draw is listed in `errors`, once for each generator that fails, for the first size it
+   * fails at; every other layout and size is still compared. A design a generator can't draw at all gives one error
+   * without `layout`, and the item's layouts aren't compared; so does an item that names no variant, or one the look lacks,
+   * in a look with variants.
+   *
+   * A layout both looks give a fixed design is compared once, not per item: at the look's size, each size a stored item
+   * gives for it and each size `options.sizes` adds, and only when the collection holds a stored design. These layouts are
+   * listed in `fixed`, and left out of the items' entries. A layout only one look gives a fixed design is compared per item.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {import('./types.js').Generator} next  a generator from createGenerator, with the changed look
+   * @param {import('./types.js').ChangesOptions} [opts]
+   * @returns {import('./types.js').LookChanges} `fixed`, for the layouts both looks fix, and `items`, an entry for each
+   *   listed item in the series' order; every list is empty when there is nothing to list
+   * @throws {Error} if the collection isn't one (as compose), if `next` isn't a generator, or if `options.sizes` names a
+   *   layout this generator doesn't have or isn't lists of [width, height]
+   */
+  function changes(collection, next, opts = {}) {
+    checkItems(collection);
+    if (!SEEDS.has(next))
+      throw new Error(
+        "changes compares with another look: give it a generator from createGenerator",
+      );
+    const added = addedSizes(opts, "changes");
+    const theirs = new Set(next.vocabulary.layouts),
+      theirFixed = FIXED.get(next);
+    return compareSides(
+      collection,
+      [
+        ["the current look", generator()],
+        ["the new look", next],
+      ],
+      {
+        since: false,
+        once: Object.keys(layouts).filter(
+          (name) => isFixed(name) && own(theirFixed, name) !== undefined,
+        ),
+        lacks: (name) => !theirs.has(name),
+        otherSizes: SIZES.get(next),
+        added,
+        geometric: !coloured || !COLOURED.has(next),
+      },
+    );
+  }
+
+  /**
+   * Lists the stored items whose drawings differ between `previous`, a generator from the version of moquette the designs
+   * were drawn with (0.2 or later, typically installed beside this one under another package name), and this generator.
+   * Each stored design is drawn by both, in every layout of this generator, with only the `size` and `id` options: items
+   * are drawn as stored. In a look without a palette, both generators' geometry is compared in place of their drawings.
+   * Drafts are skipped, and in a look with a palette, so are designs of layout choices only. Items aren't listed for their
+   * problems. Changes nothing.
+   *
+   * `previous` is made from the look as the previous version drew it, and this generator from the same look with the edits
+   * this version needs to draw it as before, if any: a version refuses a look with options added after it. A value given
+   * only in draw's options is compared only if the items passed hold it.
+   *
+   * Each layout is drawn at the size this generator resolves for the item (the item's `sizes[layout]`, else the look's)
+   * and at every size `options.sizes` gives for it. The list is exact only at the sizes drawn. A layout with no size isn't
+   * compared, and is listed in `unsized`. Both drawings use one fixed SVG id prefix. The cost is two drawings per item,
+   * layout and size. A version of moquette without variants is given each item without its `variant`.
+   *
+   * A layout either generator can't draw, one `previous` doesn't have included, is listed in `errors`, as `changes` lists it.
+   *
+   * A layout this generator gives a fixed design is compared once, not per item, as `changes` compares it, when the
+   * collection holds a stored design. One `previous` can't draw is an error in `fixed`.
+   * @param {import('./types.js').Collection} collection  items in the series' order
+   * @param {import('./types.js').Generator} previous  a generator from the previous version, made from
+   *   the look as that version drew it
+   * @param {import('./types.js').ChangesSinceOptions} [opts]
+   * @returns {import('./types.js').VersionChanges} `fixed`, for the layouts this look fixes, and `items`, an entry for each
+   *   listed item in the series' order; every list is empty when every layout compared was drawn, and drawn the same
+   * @throws {Error} if the collection isn't one (as compose); if `previous` isn't a generator, or is from moquette 0.1; if
+   *   `options.sizes` names a layout this generator doesn't have or isn't lists of [width, height]; if options has a key
+   *   changesSince doesn't have
+   */
+  function changesSince(collection, previous, opts = {}) {
+    checkItems(collection);
+    if (
+      previous === null ||
+      typeof previous !== "object" ||
+      typeof previous.draw !== "function"
+    )
+      throw new Error(
+        "changesSince compares with the previous version: give it a generator from that version's createGenerator",
+      );
+    if (typeof previous.choose !== "function")
+      throw new Error(
+        "changesSince compares with moquette 0.2 or later: this generator is from moquette 0.1, whose draw takes a design",
+      );
+    const added = addedSizes(opts, "changesSince");
+    return compareSides(
+      collection,
+      [
+        ["the previous version", previous],
+        ["this version", generator()],
+      ],
+      {
+        since: true,
+        once: Object.keys(layouts).filter(isFixed),
+        // one the previous version doesn't have is an error on each item: an upgrade compares one look
+        lacks: () => false,
+        otherSizes: lookSizes,
+        added,
+        geometric: !coloured,
+      },
+    );
+  }
+
+  return { changes, changesSince };
+}
 
 /**
  * The generator of a look with variants, its form checked and its spelling British: one generator for each variant, made
  * from its own look, and calls that take the item's, or the one their options name.
  */
 function generatorWithVariants(look, variants) {
-  if (Object.keys(look.fixed || {}).length)
-    throw new Error("a look with variants can't have fixed designs");
   const coloured = look.palette != null,
     { defaultVariant } = look;
   const { ownPatterns, helpers } = ownPatternsOf(look.patterns);
@@ -2868,16 +2935,33 @@ function generatorWithVariants(look, variants) {
       look.patterns === undefined
         ? Object.keys(PATTERNS)
         : named.filter((p) => !helpers.has(p));
+  if (!Object.keys(look.layouts || {}).length)
+    throw new Error("a generator needs at least one layout");
+  /** a variant's name, or `defaultVariant` for none; refuses one the look lacks: `who` names the item or the call */
+  const variantOf = (name, who) => {
+    const variant = name ?? defaultVariant;
+    if (variant === undefined)
+      throw new Error(
+        `${who} names no variant, and the look has no defaultVariant; ${variantsAre(variants)}`,
+      );
+    if (!variants.includes(variant))
+      throw new Error(
+        `${who} names the variant ${JSON.stringify(variant) ?? String(variant)}, which the look doesn't have; ${variantsAre(variants)}`,
+      );
+    return variant;
+  };
+  const fixed = fixedInVariants(look.fixed, variantOf);
   const each = {};
   for (const name of variants)
     try {
-      const { look: its, inherited } = variantLook(look, name, names);
+      const { look: its, inherited } = variantLook(look, name, names, fixed);
       each[name] = generatorOf(its, {
         name,
         names,
         colours: coloured ? look.palette.colours : undefined,
         patterns: coloured ? look.variants[name].patterns?.slice() : undefined,
         inherited,
+        fixed,
       });
     } catch (e) {
       throw new Error(`variant "${name}": ${e.message}`);
@@ -2896,18 +2980,7 @@ function generatorWithVariants(look, variants) {
   }
 
   /** the generator of the variant `name`, or of `defaultVariant`; `who` names the item or the call */
-  const inVariant = (name, who) => {
-    const variant = name ?? defaultVariant;
-    if (variant === undefined)
-      throw new Error(
-        `${who} names no variant, and the look has no defaultVariant; ${variantsAre(variants)}`,
-      );
-    if (!variants.includes(variant))
-      throw new Error(
-        `${who} names the variant ${JSON.stringify(variant) ?? String(variant)}, which the look doesn't have; ${variantsAre(variants)}`,
-      );
-    return each[variant];
-  };
+  const inVariant = (name, who) => each[variantOf(name, who)];
   // the generator of an item's variant; any generator refuses what isn't an item
   const ofItem = (item) =>
     isObject(item) &&
@@ -2916,24 +2989,34 @@ function generatorWithVariants(look, variants) {
       ? inVariant(item.variant, itemName(item))
       : each[variants[0]];
 
-  // what a layout reads in any variant, and in each
+  // the generator that draws an item in a layout: of the variant of the layout's fixed design, else of the item's
+  const drawing = (item, layout) => {
+    const design = own(fixed, layout);
+    return design ? each[design.variant] : ofItem(item);
+  };
+
+  // what a layout reads in any variant, and in each; one with a fixed design is only in that design's variant, and reads
+  // nothing of the item
   const reads = {};
   for (const layout of Object.keys(look.layouts)) {
-    const { size, alternatives } = each[variants[0]].reads[layout];
+    const { size, alternatives } =
+      each[own(fixed, layout)?.variant ?? variants[0]].reads[layout];
+    const readIn = (p) => p.layoutReads[layout] ?? newReads();
     reads[layout] = {
       size: size && [...size],
-      ...readsData(unionReads(parts.map((p) => p.layoutReads[layout]))),
+      ...readsData(unionReads(parts.map(readIn))),
       alternatives: Object.fromEntries(
         Object.keys(alternatives).map((alt) => [
           alt,
-          readsData(unionReads(parts.map((p) => p.altReads[layout][alt]))),
+          readsData(
+            unionReads(
+              parts.map((p) => p.altReads[layout]?.[alt] ?? newReads()),
+            ),
+          ),
         ]),
       ),
       variants: Object.fromEntries(
-        variants.map((name, i) => [
-          name,
-          readsData(parts[i].layoutReads[layout]),
-        ]),
+        variants.map((name, i) => [name, readsData(readIn(parts[i]))]),
       ),
     };
   }
@@ -2941,25 +3024,44 @@ function generatorWithVariants(look, variants) {
   const all = (of) => [
     ...new Set(variants.flatMap((name) => of(each[name].vocabulary))),
   ];
-  const { motifs, windows, layouts, fonts } = each[variants[0]].vocabulary;
+  const { motifs, windows, fonts } = each[variants[0]].vocabulary;
   const colours = coloured ? { ...look.palette.colours } : {};
-  const { composeSeeds, compose, options, choose } = seriesCalls({
+  const { composeSeeds, compose, options, choose, refit } = seriesCalls({
     coloured,
     variants,
     partOf: (name, who) => IN_VARIANT.get(inVariant(name, who)).part,
   });
-  const refused = (call) => () => {
-    throw notWithVariants(call);
+  const lookSizes = sizesOf(look);
+  const { changes, changesSince } = comparisonCalls({
+    generator: () => generator,
+    coloured,
+    layouts: look.layouts,
+    isFixed: (name) => own(fixed, name) !== undefined,
+    lookSizes,
+  });
+  /** the problems of an item in its variant; of one without a variant the look has, that alone */
+  const problems = (item) => {
+    checkItem(item, undefined, true);
+    const variant = item.variant ?? defaultVariant;
+    if (variant !== undefined && variants.includes(variant))
+      return each[variant].problems(item);
+    const problem = { item: item.id, kind: "variant", field: "variant" };
+    return [
+      variant === undefined
+        ? { ...problem, problem: "missing" }
+        : { ...problem, value: variant, problem: "unmatched" },
+    ];
   };
   const generator = deepFreeze({
     compose,
     options,
     choose,
-    changes: refused("changes"),
-    changesSince: refused("changesSince"),
-    refit: refused("refit"),
-    draw: (item, name, opts) => ofItem(item).draw(item, name, opts),
-    geometry: (item, name, opts) => ofItem(item).geometry(item, name, opts),
+    changes,
+    changesSince,
+    refit,
+    draw: (item, name, opts) => drawing(item, name).draw(item, name, opts),
+    geometry: (item, name, opts) =>
+      drawing(item, name).geometry(item, name, opts),
     colours: (design, opts) =>
       inVariant(variantOption(opts, "colours"), "colours").colours(design),
     textColour: (design, opts) =>
@@ -2967,7 +3069,7 @@ function generatorWithVariants(look, variants) {
         design,
         opts,
       ),
-    problems: refused("problems"),
+    problems,
     reads,
     check: (design, opts) =>
       inVariant(variantOption(opts, "check"), "check").check(design),
@@ -2982,7 +3084,7 @@ function generatorWithVariants(look, variants) {
       patterns: all((v) => v.patterns),
       motifs: motifs.slice(),
       windows: windows.slice(),
-      layouts: layouts.slice(),
+      layouts: Object.keys(look.layouts),
       fonts: fonts.slice(),
       slots: {
         patterns: all((v) => v.slots.patterns).sort(),
@@ -2992,8 +3094,11 @@ function generatorWithVariants(look, variants) {
     },
   });
   SEEDS.set(generator, composeSeeds);
-  SIZES.set(generator, sizesOf(look));
-  FIXED.set(generator, {});
+  SIZES.set(generator, lookSizes);
+  FIXED.set(generator, fixed);
+  FITS.set(generator, (item) =>
+    inVariant(item.variant, itemName(item)).check(item.design),
+  );
   if (coloured) COLOURED.add(generator);
   return generator;
 }

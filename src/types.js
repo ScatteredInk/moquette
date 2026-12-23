@@ -587,8 +587,8 @@
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  spreads choices evenly over the series
  * @property {Record<string, [number, number]>} [sizes]  the size each layout is drawn at, unless the item or the call gives one: each key a layout's name, each value its `[width, height]`
- * @property {Record<string, Design>} [fixed]  the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives
- * @property {Record<string, Variant>} [variants]  kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`. A look with variants can't have `fixed`
+ * @property {Record<string, Design | FixedInVariant>} [fixed]  the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives. In a look with variants, a value is `{ variant, design }`, or a design for `defaultVariant`
+ * @property {Record<string, Variant>} [variants]  kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`.
  * @property {string} [defaultVariant]  the variant of an item that names none; without it, such an item is refused
  * @property {string} [moquette]  the major.minor version of moquette the look's designs were approved under, such as "0.4"
  */
@@ -693,6 +693,13 @@
  * @typedef {object} ChangeError
  * @property {string} [layout]  the layout; left out when the generator can't draw the item's design at all, which stands for every layout
  * @property {string} error  why, beginning with the generator that fails: "the current look" or "the new look" (changes), "the previous version" or "this version" (changesSince); for a layout, at the first size it fails at
+ */
+
+/**
+ * A layout's fixed design in a look with variants.
+ * @typedef {object} FixedInVariant
+ * @property {string} [variant]  the variant the layout is drawn in, on every item (default: the look's `defaultVariant`)
+ * @property {Design} design
  */
 
 /**
@@ -872,15 +879,17 @@
 /**
  * A problem of an item against a look. `missing`: a required field a layout reaches that the item (and draw's options)
  * don't give. `unmatched`: a param whose value matches no key of a lookup without `otherwise` that a layout reaches.
- * `unread`: a field of the item's text, content or params that no layout reads.
+ * `unread`: a field of the item's text, content or params that no layout reads. The item's variant is a problem of the kind
+ * `variant`, with the field `variant`: `missing` when it names none and the look has no `defaultVariant`, `unmatched` when
+ * the look doesn't have it, `unread` in a look without variants.
  * @typedef {object} Problem
  * @property {string} item  the item's id
  * @property {string} [layout]  for a missing or unmatched field, the layout that reads it
  * @property {string} [alternative]  for a missing or unmatched field of a layout with alternatives, the alternative the
  *   design draws
- * @property {'text' | 'content' | 'params'} kind
+ * @property {'text' | 'content' | 'params' | 'variant'} kind
  * @property {string} field
- * @property {any} [value]  for an unmatched param, its value
+ * @property {any} [value]  for an unmatched param or variant, its value
  * @property {'missing' | 'unmatched' | 'unread'} problem
  */
 
@@ -929,7 +938,7 @@
  */
 
 /**
- * What createGenerator returns. In a look with variants, problems, changes, changesSince and refit throw.
+ * What createGenerator returns.
  * @typedef {object} Generator
  * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and its `variant` in a look with variants, and doesn't change the collection given
  * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one

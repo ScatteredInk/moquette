@@ -39,7 +39,7 @@ Usage: moquette <command> [options]
 
 Commands:
   init [file]                 write a starter generator config to edit (default moquette.json)
-  vocabulary <config>         list the generator's colours, patterns, motifs, windows, layouts, fonts and slots
+  vocabulary <config>         list the generator's colours, patterns, motifs, windows, layouts, fonts, slots and variants
   compose <config> [id…]      give every item without a design one, and store it in the items file
   draw <config>               draw one item, or one design, into one layout as SVG
   render <config>             draw every item into every layout it has a size for, as files in a folder
@@ -50,7 +50,7 @@ Commands:
 A config is a JSON file (or a JS module, .js, .mjs or .cjs, exporting one) with palette, patterns, motifs, windows, layouts,
 and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" } (or { path, variation: { wght: 700 } } for a variable font).
 
-An items file (--items) is the series: a JSON array of items { id, text, content, params, sizes, data, design }, in the
+An items file (--items) is the series: a JSON array of items { id, variant, text, content, params, sizes, data, design }, in the
 series' order. compose and refit store designs in it; the other commands only read it. An image in an item's content
 that is a path, such as images/a.png, is a file beside the items file (in the working folder for --items -), and
 is written into the SVG.
@@ -62,14 +62,15 @@ Writes a starter generator config: a palette, some patterns and motifs, and layo
   --force   overwrite the file if it exists`,
   vocabulary: `Usage: moquette vocabulary <config> [--json]
 
-Lists what the generator can use: colours, patterns, motifs, windows, layouts, fonts and slots.
+Lists what the generator can use: colours, patterns, motifs, windows, layouts, fonts and slots, and the look's variants.
   --json    print as JSON`,
   compose: `Usage: moquette compose <config> (--items <file|-> | id…)
 
 Gives every item without a design one, composed after the items before it, in the series' order. Stored designs and every
 other field are unchanged. With --items <file>, writes the collection back to the file, one item per line, design last.
 With --items - (stdin) or ids as arguments, prints the collection instead.
-  --items <file|->   the series: a JSON array of items { id, text, content, params, sizes, data, design }`,
+  --items <file|->   the series: a JSON array of items { id, variant, text, content, params, sizes, data, design }
+  --variant <name>   the variant of the items named by ids, in a config with variants (default: its defaultVariant)`,
   draw: `Usage: moquette draw <config> --layout <name> (--items <file|-> --item <id> | --design <file|json|->) [options]
 
 Draws one item, with its stored design, into one layout and prints the SVG (or writes it with -o). Drawing doesn't
@@ -80,6 +81,7 @@ reads are listed on stderr. A design given with --design is drawn with placehold
   --items <file|->         the series that holds the item
   --item <id>              the item to draw
   --design <file|json|->   draw a design instead, as a file, inline JSON, or - for stdin
+  --variant <name>         the variant --design is drawn in, in a config with variants (default: its defaultVariant)
   --size <WxH>             the size (default: the item's sizes, else the config's sizes, for the layout)
   --content <name=url>     an image, shown in the cutouts whose content names it: a URL, or a path read from the
                            working folder; repeatable
@@ -96,6 +98,7 @@ compose gives it on this run, with a warning that it isn't stored. A drawing tha
 an error: every one is listed and nothing is written. Fields no layout reads are listed on stderr. Items named by ids
 as arguments are drawn with placeholders for the fields they lack.
   --items <file|->     the series, as in compose
+  --variant <name>     the variant of the items named by ids, as in compose
   --layouts <a,b>      only these layouts (default: every layout the item has a size for)
   --strict             refuse items without a design, and items with fields no layout reads: list them and write nothing
   -o, --out <folder>   where to write`,
@@ -108,6 +111,7 @@ written. Fields no layout reads are listed on stderr. Items named by ids as argu
 given, are drawn with placeholders for the fields they lack.
   --items <file|->   the series, as in compose (default: n items, item-1, item-2, …)
   --count <n>        how many items when none are given (default 6)
+  --variant <name>   the variant of the items named by ids or made here, as in compose
   --strict           refuse items without a design, and items with fields no layout reads: list them and write nothing
   -o, --out <file>   write to a file instead of stdout`,
   changes: `Usage: moquette changes <config> (<new-config> | --since <moquette>) --items <file|-> [options]
@@ -265,6 +269,10 @@ async function loadItems(values, positionals, io) {
   if (values.items) {
     if (positionals.length)
       throw new UsageError("give ids as arguments or --items, not both");
+    if (values.variant !== undefined)
+      throw new UsageError(
+        "--variant is for items named or made on the command line; the items in --items name their own",
+      );
     const text = await readText(values.items, io);
     try {
       return parseCollection(text);
@@ -274,8 +282,11 @@ async function loadItems(values, positionals, io) {
       );
     }
   }
-  return checkCollection(positionals.map((id) => ({ id })));
+  return checkCollection(positionals.map((id) => cliItem(id, values)));
 }
+/** an item named or made on the command line, of the variant --variant gives */
+const cliItem = (id, { variant }) =>
+  variant === undefined ? { id } : { id, variant };
 /**
  * draw's images for a series: an item's paths are read from the items file's folder, or the working folder for stdin
  * and items made here
@@ -406,17 +417,22 @@ function drawAll(gen, jobs) {
 }
 /**
  * The fields of the items no layout reads, written to stderr as warnings; with --strict, an error listing them. Items the
- * CLI made have none
+ * CLI made have only the variant --variant gives them
  */
-function unread(gen, items, values, command, io) {
+function unread(
+  gen,
+  items,
+  values,
+  command,
+  io,
+  nameOf = ({ id }) => `item ${JSON.stringify(id)}`,
+) {
   const lines = items.flatMap((item) => {
     const found = gen
       .problems(item)
       .filter((p) => p.problem === "unread")
-      .map((p) => `${p.kind}.${p.field}`);
-    return found.length
-      ? [`item ${JSON.stringify(item.id)}: ${found.join(", ")}`]
-      : [];
+      .map(problemField);
+    return found.length ? [`${nameOf(item)}: ${found.join(", ")}`] : [];
   });
   if (!lines.length) return;
   if (values.strict)
@@ -526,9 +542,12 @@ async function previousOf(since, look, io) {
     throw new Error(`the previous version: ${e.message}`);
   }
 }
+/** the field of a problem: `text.title`, or `variant` */
+const problemField = ({ kind, field }) =>
+  kind === "variant" ? kind : `${kind}.${field}`;
 /** a problem of an item changes lists, on one line */
 const problemLine = (p) =>
-  `${p.problem}: ${p.kind}.${p.field}${p.value !== undefined ? ` ${JSON.stringify(p.value)}` : ""}${p.layout !== undefined ? ` in ${JSON.stringify(p.layout)}${p.alternative !== undefined ? ` (${p.alternative})` : ""}` : ""}`;
+  `${p.problem}: ${problemField(p)}${p.value !== undefined ? ` ${JSON.stringify(p.value)}` : ""}${p.layout !== undefined ? ` in ${JSON.stringify(p.layout)}${p.alternative !== undefined ? ` (${p.alternative})` : ""}` : ""}`;
 /** the lines of `fixed` or of one item's entry in changes' or changesSince's result, headed by `head` */
 function changeLines(head, { layouts, errors, unsized, problems = [] }) {
   const lines = [];
@@ -541,13 +560,17 @@ function changeLines(head, { layouts, errors, unsized, problems = [] }) {
   for (const p of problems) lines.push(`  ${problemLine(p)}`);
   return lines;
 }
-/** an item with each image in its content as its src string, as changes and changesSince compare it */
-const asCompared = (item) =>
-  item.content !== null &&
-  typeof item.content === "object" &&
-  !Array.isArray(item.content)
-    ? { ...item, content: srcContent(item.content) }
-    : item;
+/**
+ * an item as changes and changesSince give it to the generator `g`: each image in its content as its src string, and
+ * without its variant for a version of moquette without variants
+ */
+const asCompared = ({ variant, ...item }, g) => ({
+  ...item,
+  ...(variant !== undefined && g.vocabulary.variants && { variant }),
+  ...(item.content !== null &&
+    typeof item.content === "object" &&
+    !Array.isArray(item.content) && { content: srcContent(item.content) }),
+});
 /**
  * The page's rows for changes' or changesSince's result: { label, svgs: [before, after], captions? } for each layout that
  * differs or has an error, of each listed item and once for each fixed layout, drawn as they were compared: at the size
@@ -591,7 +614,7 @@ function changeRows(
       for (const item of refitted.collection)
         if (refitted.renewed.includes(item.id)) renewals.set(item.id, item);
     } catch {
-      // a look without a palette renews nothing
+      // a look without a palette renews nothing, nor does one that lacks an item's variant
     }
   }
   const rows = [];
@@ -608,7 +631,7 @@ function changeRows(
     ].map(([g, size, it], side) => {
       try {
         // each image as its src string, as both calls give it to both generators: a previous version has no show
-        return g.draw(asCompared(it), layout, {
+        return g.draw(asCompared(it, g), layout, {
           ...(size ? { size } : {}),
           id: `c${n}-${side}`,
           ...(placeholders ? { placeholders } : {}),
@@ -703,6 +726,7 @@ const COMMANDS = {
           ...v.slots.patterns,
           ...v.slots.windows.map((s) => `${s} (window)`),
         ]),
+        ...(v.variants.length ? [line("variants", v.variants)] : []),
       ].join("\n"),
     );
   },
@@ -710,12 +734,13 @@ const COMMANDS = {
     const { values, positionals } = parseArgs({
       args,
       allowPositionals: true,
-      options: { items: { type: "string" } },
+      options: { items: { type: "string" }, variant: { type: "string" } },
     });
     const [file, ...ids] = positionals;
     const gen = generatorOf(await loadConfig(file, io));
     const items = someItems(await loadItems(values, ids, io), values);
     if (!items.length) throw new UsageError("give some ids, or --items");
+    if (!values.items) unread(gen, items, values, "compose", io);
     const { collection, added } = gen.compose(items);
     // a file is the series: its drafts get designs, written back; from stdin or arguments, the collection is printed
     if (!values.items || values.items === "-")
@@ -736,6 +761,7 @@ const COMMANDS = {
         items: { type: "string" },
         item: { type: "string" },
         design: { type: "string" },
+        variant: { type: "string" },
         size: { type: "string" },
         content: { type: "string", multiple: true },
         param: { type: "string", multiple: true },
@@ -767,7 +793,7 @@ const COMMANDS = {
       const design = parseJSON(src, "the design");
       if (Array.isArray(design))
         throw new UsageError("--design takes one design, not a list");
-      item = { id: "cli", design };
+      item = { ...cliItem("cli", values), design };
     } else {
       const items = await loadItems(values, [], io);
       item = items.find((it) => it.id === values.item);
@@ -786,8 +812,18 @@ const COMMANDS = {
     }
     const given = (list, what, typed) =>
       list ? pairs(list, what, typed) : undefined;
-    // a design given alone is drawn with placeholders; an item of the series is checked for fields no layout reads
-    if (!values.design) unread(gen, [item], values, "draw", io);
+    // a design given alone is drawn with placeholders, and has only the variant --variant gives it; an item of the series
+    // is checked for fields no layout reads
+    if (values.design)
+      unread(
+        gen,
+        [cliItem("cli", values)],
+        values,
+        "draw",
+        io,
+        () => "the design",
+      );
+    else unread(gen, [item], values, "draw", io);
     const { svg } = drawItem(
       gen,
       item,
@@ -817,6 +853,7 @@ const COMMANDS = {
       options: {
         items: { type: "string" },
         layouts: { type: "string" },
+        variant: { type: "string" },
         strict: { type: "boolean" },
         out: { type: "string", short: "o" },
       },
@@ -834,7 +871,7 @@ const COMMANDS = {
     for (const item of items) if (!names) layoutsOf(config, item);
     // items named by ids as arguments are the CLI's, drawn with placeholders
     const placeholders = !values.items;
-    if (!placeholders) unread(gen, items, values, "render", io);
+    unread(gen, items, values, "render", io);
     const images = imagesOf(values, io);
     const files = new Map(),
       jobs = [];
@@ -869,6 +906,7 @@ const COMMANDS = {
       options: {
         items: { type: "string" },
         count: { type: "string" },
+        variant: { type: "string" },
         strict: { type: "boolean" },
         out: { type: "string", short: "o" },
       },
@@ -883,12 +921,12 @@ const COMMANDS = {
       const count = values.count ? Number(values.count) : 6;
       if (!(Number.isInteger(count) && count > 0))
         throw new UsageError("--count must be a whole number above 0");
-      items = Array.from({ length: count }, (_, i) => ({
-        id: `item-${i + 1}`,
-      }));
+      items = Array.from({ length: count }, (_, i) =>
+        cliItem(`item-${i + 1}`, values),
+      );
     }
     for (const item of items) layoutsOf(config, item);
-    if (!placeholders) unread(gen, items, values, "gallery", io);
+    unread(gen, items, values, "gallery", io);
     const rows = forDrawing(gen, items, values, "gallery", io).map((item) => ({
       item,
       layouts: layoutsOf(config, item),
@@ -1085,8 +1123,12 @@ export async function main(argv, io) {
       e.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION" ||
       e.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" ||
       e.code === "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL";
+    // some of the library's errors begin with the call's name, which is the command's
+    const message = e.message.startsWith(`${command}: `)
+      ? e.message.slice(command.length + 2)
+      : e.message;
     io.stderr.write(
-      `moquette ${command}: ${e.message}\n${usage ? `\n${HELP[command]}\n` : ""}`,
+      `moquette ${command}: ${message}\n${usage ? `\n${HELP[command]}\n` : ""}`,
     );
     return 1;
   }

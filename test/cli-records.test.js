@@ -1828,3 +1828,280 @@ test("draw writes the library's SVG of a sleeve whose label is faded (#203 L13)"
   assert.equal(svg.split('<g opacity="0.7">').length - 1, 1);
   t.diagnostic(`${item.id}, sleeve: the label is one group at 0.7`);
 });
+
+test("records of two variants: compose, changes and refit equal the library's, and a record with no variant is refused (#101 D6)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  // reissues: two accents from six colours on their own paper; the others as they are
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [name, f] of Object.entries(look.fonts))
+    look.fonts[name] = join(EXAMPLES, f);
+  const config = (file, reissue) => {
+    const l = { ...look, variants: { original: {}, reissue } };
+    writeFileSync(join(dir, file), JSON.stringify(l));
+    const fonts = Object.fromEntries(
+      Object.entries(l.fonts).map(([k, f]) => [k, loadFont(readFileSync(f))]),
+    );
+    return createGenerator({ ...l, fonts });
+  };
+  const six = ["cream", "tan", "sky", "chocolate", "forest", "denim"];
+  const reissue = {
+    palette: { colours: six, fixed: { paper: "#ffffff" } },
+    rules: { rhythm: [0] },
+  };
+  const gen = config("records.json", reissue);
+  const file = join(dir, "items.json");
+  const read = () => parseCollection(readFileSync(file, "utf8"));
+  const items = [
+    ...parseCollection(original).map((item) => ({
+      ...item,
+      variant: "original",
+    })),
+    { id: "north-sea", variant: "reissue", text: { title: "North Sea" } },
+    { id: "ferry-lights", variant: "original", text: { title: "Ferry" } },
+    { id: "east-pier", variant: "reissue", text: { title: "East Pier" } },
+  ];
+  for (const item of items) item.text = { artist: "Ada Marsh", ...item.text };
+  writeFileSync(file, formatCollection(items));
+
+  // compose, as the library composes, the file keeping every variant
+  const run = (...args) => moquette(dir, ...args, "--items", "items.json");
+  const composed = run("compose", "records.json");
+  assert.equal(composed.code, 0, composed.err);
+  t.diagnostic(composed.out.trim());
+  assert.equal(
+    readFileSync(file, "utf8"),
+    formatCollection(gen.compose(items).collection),
+  );
+  const stored = read();
+  assert.deepEqual(
+    stored.map((x) => x.variant),
+    items.map((x) => x.variant),
+  );
+  for (const { variant, design } of stored)
+    if (variant === "reissue")
+      for (const c of [design.base, ...design.accents])
+        assert.ok(six.includes(c), c);
+
+  // render draws each in its variant
+  const rendered = run("render", "records.json", "-o", "out");
+  assert.equal(rendered.code, 0, rendered.err);
+  const images = (path) => readFileSync(join(dir, path));
+  for (const item of stored)
+    assert.equal(
+      readFileSync(join(dir, "out", `${item.id}-sleeve.svg`), "utf8").trim(),
+      gen.draw(item, "sleeve", { images }).svg,
+    );
+
+  // changes: another ink for reissues lists them alone, as the library does
+  const next = config("next.json", {
+    ...reissue,
+    palette: { ...reissue.palette, ink: "#000000" },
+  });
+  const listed = run("changes", "records.json", "next.json", "--json");
+  assert.equal(listed.code, 0, listed.err);
+  assert.deepEqual(JSON.parse(listed.out), gen.changes(stored, next));
+  const differ = JSON.parse(listed.out).items.filter((x) => x.layouts.length);
+  assert.deepEqual(
+    differ.map((x) => x.id),
+    ["north-sea", "east-pier"],
+  );
+
+  // a record moved to reissue: changes lists it with an error, and refit renews it
+  const moved = stored.map((x) =>
+    x.id === "second-shift" ? { ...x, variant: "reissue" } : x,
+  );
+  writeFileSync(file, formatCollection(moved));
+  const lines = run("changes", "records.json", "records.json");
+  assert.match(
+    lines.out,
+    /^second-shift {2}error: the new look can't draw its design: /m,
+  );
+  const refitted = run("refit", "records.json");
+  assert.equal(refitted.code, 0, refitted.err);
+  assert.deepEqual(read(), gen.refit(moved).collection);
+  assert.equal(read()[0].variant, "reissue");
+
+  // a record with no variant isn't composed, and the file isn't written
+  const before = formatCollection([...stored, { id: "unsorted" }]);
+  writeFileSync(file, before);
+  const none = run("compose", "records.json");
+  assert.equal(none.code, 1);
+  assert.match(
+    none.err,
+    /item "unsorted" names no variant, and the look has no defaultVariant; the variants are original, reissue/,
+  );
+  t.diagnostic(none.err.trim());
+  assert.equal(readFileSync(file, "utf8"), before);
+  const problem = run("changes", "records.json", "records.json");
+  assert.equal(problem.code, 0);
+  assert.ok(!problem.out.includes("unsorted"), "a draft is skipped");
+
+  // --variant: for items named by ids, and for a bare design
+  const named = moquette(
+    dir,
+    "compose",
+    "records.json",
+    "a",
+    "b",
+    "--variant",
+    "reissue",
+  );
+  assert.equal(named.code, 0, named.err);
+  assert.deepEqual(
+    parseCollection(named.out),
+    gen.compose([
+      { id: "a", variant: "reissue" },
+      { id: "b", variant: "reissue" },
+    ]).collection,
+  );
+  const design = stored.find((x) => x.id === "north-sea").design;
+  const bare = ["draw", "records.json", "--layout", "sleeve"];
+  const alone = moquette(
+    dir,
+    ...bare,
+    "--design",
+    JSON.stringify(design),
+    "--variant",
+    "reissue",
+  );
+  assert.equal(alone.code, 0, alone.err);
+  assert.equal(
+    alone.out.trim(),
+    gen.draw({ id: "cli", variant: "reissue", design }, "sleeve", {
+      placeholders: true,
+    }).svg,
+  );
+  const made = ["gallery", "records.json", "--count", "2"];
+  assert.equal(moquette(dir, ...made, "--variant", "reissue").code, 0);
+  assert.match(moquette(dir, ...made).err, /"item-1" names no variant/);
+  const both = run("compose", "records.json", "--variant", "reissue");
+  assert.equal(both.code, 1);
+  assert.match(both.err, /the items in --items name their own/);
+
+  // vocabulary lists them, and a config without variants has no such line
+  const words = moquette(dir, "vocabulary", "records.json").out;
+  assert.match(words, /^variants {3}original, reissue$/m);
+  assert.ok(!moquette(dir, "vocabulary", CONFIG).out.includes("variants"));
+});
+
+test("the CLI reports an item's variant where the config doesn't read it or doesn't have it (#101 D6)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const file = join(dir, "items.json");
+  const [first, second] = parseCollection(original);
+  writeFileSync(
+    file,
+    formatCollection([{ ...first, variant: "reissue" }, second]),
+  );
+  const run = (...args) => {
+    const r = moquette(dir, ...args);
+    t.diagnostic(
+      `${args[0]}: ${r.code} ${r.err.trim() || r.out.trim()}`.slice(0, 300),
+    );
+    return r;
+  };
+  // a config without variants: a field no layout reads, a warning, or an error with --strict
+  const unread = `fields no layout reads:\n  item "${first.id}": variant\n`;
+  const series = ["--items", "items.json"];
+  for (const args of [
+    ["render", CONFIG, ...series, "-o", "out"],
+    ["gallery", CONFIG, ...series, "-o", "page.html"],
+    [
+      "draw",
+      CONFIG,
+      ...series,
+      "--item",
+      first.id,
+      "--layout",
+      "disc",
+      "-o",
+      "one.svg",
+    ],
+  ]) {
+    const out = join(dir, args.at(-1));
+    const strict = run(...args, "--strict");
+    assert.equal(strict.code, 1);
+    assert.ok(
+      strict.err.startsWith(
+        `moquette ${args[0]}: --strict: fields no layout reads; nothing was written:\n  item "${first.id}": variant\n`,
+      ),
+      strict.err,
+    );
+    assert.ok(!existsSync(out));
+    const warned = run(...args);
+    assert.equal(warned.code, 0);
+    assert.equal(warned.err, `moquette ${args[0]}: warning: ${unread}`);
+    assert.ok(existsSync(out));
+  }
+  // so is --variant, for items named or made on the command line and for a bare design
+  const given = ["--variant", "reissue"];
+  const composed = run("compose", CONFIG, "a", ...given);
+  assert.equal(composed.code, 0);
+  assert.equal(
+    composed.err,
+    'moquette compose: warning: fields no layout reads:\n  item "a": variant\n',
+  );
+  assert.equal(run("compose", CONFIG, "a").err, "");
+  const design = JSON.stringify(first.design);
+  for (const [args, who] of [
+    [["render", CONFIG, "a", "-o", "ids"], 'item "a"'],
+    [["gallery", CONFIG, "--count", "1", "-o", "made.html"], 'item "item-1"'],
+    [
+      [
+        "draw",
+        CONFIG,
+        "--design",
+        design,
+        "--layout",
+        "disc",
+        "-o",
+        "bare.svg",
+      ],
+      "the design",
+    ],
+  ]) {
+    const warned = run(...args, ...given);
+    assert.equal(warned.code, 0);
+    assert.ok(
+      warned.err.includes(`fields no layout reads:\n  ${who}: variant\n`),
+      warned.err,
+    );
+    const strict = run(...args, ...given, "--strict");
+    assert.equal(strict.code, 1);
+  }
+
+  // a config with variants: one it doesn't have, and none
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [name, f] of Object.entries(look.fonts))
+    look.fonts[name] = join(EXAMPLES, f);
+  look.variants = { original: {}, reissue: {} };
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  writeFileSync(
+    file,
+    formatCollection([{ ...first, variant: "gone" }, second]),
+  );
+  const listed = run("changes", CONFIG, "records.json", ...series).out;
+  assert.match(
+    listed,
+    new RegExp(
+      `^${first.id} {2}error: .*\n {2}unmatched: variant "gone"$`,
+      "m",
+    ),
+  );
+  assert.match(
+    listed,
+    new RegExp(`^${second.id} {2}error: .*\n {2}missing: variant$`, "m"),
+  );
+  // refit names them all, and the command once
+  const refused = run("refit", "records.json", ...series);
+  assert.equal(refused.code, 1);
+  assert.ok(
+    refused.err.startsWith(
+      "moquette refit: 2 items name no variant the look has; give each one first:\n",
+    ),
+    refused.err,
+  );
+});

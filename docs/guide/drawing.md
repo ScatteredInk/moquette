@@ -153,6 +153,7 @@ Each layout states what it reads from an item, and which fields are required ([W
 - `missing`: the required fields each layout needs that the item doesn't give, layout by layout. An item with a design needs what its design reaches; a draft, what its params and images reach in each layout's alternatives and in every pattern its slots allow ([What a layout reads](/guide/layouts#what-a-layout-reads)).
 - `unmatched`: each param whose value matches no key of a lookup without `otherwise` that a layout reaches, once per field and layout, as `{ item, layout, alternative, kind: 'params', field, value, problem: 'unmatched' }`. `alternative` is given for a design in a layout with alternatives; a draft is checked in every alternative at once.
 - `unread`: each field of the item's `text`, `content` or `params` that no layout reads, as `{ item, kind, field, problem: 'unread' }`. Such a field isn't an error: a later layout may read it. It is listed so a misspelt field is found. `data` is never read.
+- a problem of the kind `variant`, when the item's variant isn't one the look has, or the look has none; see [Variants](/guide/variants#changing-an-item-s-variant).
 
 `problems` sees the item alone: a required field that is always given in `draw`'s options is listed as missing. It throws if the item's design doesn't fit the generator.
 
