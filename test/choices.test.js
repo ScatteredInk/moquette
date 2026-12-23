@@ -2109,3 +2109,62 @@ test("changesSince compares a look with choices with the look the previous versi
     [],
   );
 });
+
+test("the guide's slot turned into a choice: rewritten designs draw the same, and changes lists the others", () => {
+  const { choices: _, ...plain } = look();
+  const colony = (size) =>
+    layers(
+      ground("base"),
+      repeat(
+        { lattice: "square", across: 4 },
+        shape("circle", { colour: "a", size }),
+      ),
+    );
+  const sizes = {
+    now: range(0.32, 0.58),
+    apart: range(0.2, 0.47),
+    overlap: range(0.32, 0.75),
+  };
+  const gen = createGenerator({
+    ...plain,
+    patterns: {
+      "colony-now": colony(sizes.now),
+      "colony-apart": colony(sizes.apart),
+      "colony-overlap": colony(sizes.overlap),
+    },
+    layouts: { cover: fill("field") },
+  });
+  const next = createGenerator({
+    ...plain,
+    choices: { geometry: ["now", "apart", "overlap"] },
+    patterns: {
+      colony: { pattern: colony(byChoice("geometry", sizes)), choice: false },
+    },
+    layouts: { cover: fill({ pattern: "colony", key: "field" }) },
+  });
+  const collection = composed(gen, ids(6));
+  const rewritten = [...collection, { id: "draft" }].map((item) => {
+    const field = item.design?.patterns?.field;
+    if (!field) return item;
+    const geometry = field.replace("colony-", "");
+    return {
+      ...item,
+      design: { ...item.design, choices: { ...item.design.choices, geometry } },
+    };
+  });
+  assert.deepEqual(gen.changes(rewritten, next).items, []);
+  // left as they are, they pass check and draw the first value
+  for (const { design } of collection) next.check(design);
+  const others = collection
+    .filter((x) => x.design.patterns.field !== "colony-now")
+    .map((x) => x.id);
+  assert.ok(others.length);
+  assert.deepEqual(listed(gen, collection, next), others);
+  // without the old slot's entry, the new look draws the same under other default ids
+  for (const [i, item] of collection.entries()) {
+    const x = rewritten[i];
+    const cleaned = { ...x, design: { ...x.design, patterns: {} } };
+    assert.equal(drawn(next, cleaned), drawn(gen, item));
+    assert.notEqual(next.draw(cleaned, "cover").svg, next.draw(x, "cover").svg);
+  }
+});
