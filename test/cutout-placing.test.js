@@ -586,9 +586,12 @@ test("a wrong constant is refused when the generator is made, naming the path; a
     refused(cutout({ shape: "square", ...opts }), message);
   bad(
     { size: [1] },
-    /layouts\.cover\.size: cutout's size must be a number or \[w, h\], not \[1\]/,
+    /layouts\.cover\.size: cutout's size must be a number or \[w, h\] or "auto", not \[1\]/,
   );
-  bad({ size: "big" }, /cutout's size must be a number or \[w, h\], not "big"/);
+  bad(
+    { size: "big" },
+    /cutout's size must be a number or \[w, h\] or "auto", not "big"/,
+  );
   bad(
     { size: [1, "all"] },
     /layouts\.cover\.size\[1\]: must be a number, not "all"/,
@@ -603,7 +606,7 @@ test("a wrong constant is refused when the generator is made, naming the path; a
   );
   bad(
     { size: pick([1, 1], [1, 2, 3]) },
-    /must be a number or \[w, h\], not \[1,2,3\]/,
+    /must be a number or \[w, h\] or "auto", not \[1,2,3\]/,
   );
   bad({ at: [0.5] }, /layouts\.cover\.at: must be a point: \[x, y\]/);
   bad({ at: 0.5 }, /must be a point/);

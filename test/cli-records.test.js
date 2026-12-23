@@ -2105,3 +2105,89 @@ test("the CLI reports an item's variant where the config doesn't read it or does
     refused.err,
   );
 });
+
+test("draw cuts a sheet round each record's title, its pad from the lines, whatever the title's length (#204 L14)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  // the sleeve's titles, each put in a sheet of the paper
+  const PAD = 0.05;
+  let sheets = 0;
+  const wrapped = (x) => {
+    if (Array.isArray(x)) return x.map(wrapped);
+    if (!x || typeof x !== "object") return x;
+    if (x.type === "text" && x.field === "title") {
+      sheets++;
+      return {
+        type: "cutout",
+        shape: "square",
+        size: "auto",
+        stroke: "ink",
+        strokeWidth: 1,
+        child: {
+          type: "over",
+          children: [
+            { type: "solid", colour: "paper" },
+            { ...x, pad: PAD },
+          ],
+        },
+      };
+    }
+    return Object.fromEntries(
+      Object.entries(x).map(([k, y]) => [k, wrapped(y)]),
+    );
+  };
+  look.layouts.sleeve = wrapped(look.layouts.sleeve);
+  assert.ok(sheets > 0);
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  const byLength = parseCollection(original).sort(
+    (a, b) => a.text.title.length - b.text.title.length,
+  );
+  const fonts = Object.fromEntries(
+    Object.entries(look.fonts).map(([k, f]) => [k, loadFont(readFileSync(f))]),
+  );
+  const g = createGenerator({ ...look, fonts });
+  const widths = [byLength[0], byLength.at(-1)].map((item) => {
+    const drawn = moquette(
+      dir,
+      "draw",
+      "records.json",
+      "--layout",
+      "sleeve",
+      "--items",
+      "items.json",
+      "--item",
+      item.id,
+    );
+    assert.equal(drawn.code, 0, drawn.err);
+    // the sheet's edge as the file draws it, against the lines the title is set on
+    const edges = [
+      ...drawn.out.matchAll(
+        /<path d="M(\S+) (\S+?)L(\S+) \S+?L\S+ (\S+?)L[^"]*Z" fill="none" stroke/g,
+      ),
+    ].map((m) => m.slice(1).map(Number));
+    assert.equal(edges.length, 1);
+    const { regions } = g.geometry(item, "sleeve");
+    const title = regions.find((r) => r.field === "title");
+    const boxes = title.lines.map((l) => l.box),
+      from = [0, 1].map((i) => Math.min(...boxes.map((b) => b[i]))),
+      to = [0, 1].map((i) => Math.max(...boxes.map((b) => b[i] + b[i + 2])));
+    // the pad is a fraction of the shorter side of the title's part of the sleeve, its width: .8 of the panel's .4
+    const pad = PAD * 600 * 0.4 * 0.8;
+    for (const [got, want] of [
+      [edges[0][0], from[0] - pad],
+      [edges[0][1], from[1] - pad],
+      [edges[0][2], to[0] + pad],
+      [edges[0][3], to[1] + pad],
+    ])
+      assert.ok(Math.abs(got - want) < 0.05, `${item.id}: ${got} not ${want}`);
+    t.diagnostic(
+      `${item.id}: ${title.lines.length} lines, sheet ${edges[0].join(" ")}, pad ${pad.toFixed(2)}`,
+    );
+    return edges[0][2] - edges[0][0];
+  });
+  assert.notEqual(widths[0], widths[1]);
+});

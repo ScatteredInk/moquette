@@ -100,7 +100,8 @@ export function edge(opts) {
  * a region outlined by a shape: `{ shape | windowSlot, content, fit, at, size, rotate, mirror, stroke, strokeWidth, duotone }`,
  * showing the image the item's `content[content]` names, else its child, else `colour`; the child, any layout node or a
  * lookup of them, is clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size
- * about the centre; `size` is a fraction of the region's shorter side, or `[w, h]`, fractions of its width and height;
+ * about the centre; `size` is a fraction of the region's shorter side, or `[w, h]`, fractions of its width and height, or
+ * `'auto'`: the child's text is set in the region, and the outline goes round its lines with the text's own `pad`;
  * `mirror` and then `rotate` (degrees clockwise, about the centre) turn the outline and everything in it;
  * an image is required when the cutout has no child; what the child reads is required only when it is drawn;
  * with `fit: 'contain'` the whole image lies inside the outline, over the child, else over `colour`;
@@ -367,6 +368,8 @@ export function renderLayout(layout, w, h, env) {
       rectangles.set(key, largestInside(cmds, ratio, 1));
     return rectangles.get(key);
   };
+  // the texts of cutouts sized by them, by the text node's path: each is set before its cutout's outline is known
+  const setTexts = new Map();
   let n = 0;
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
   const anchors = {};
@@ -554,9 +557,9 @@ export function renderLayout(layout, w, h, env) {
         );
       return names.map((name, i) => frac(option, list, i, name));
     };
-    // where a cutout is placed: its centre, the width and height of its size box, whether `size` gives them as a pair, the
-    // size box, and `turn`, the matrix that mirrors and then turns everything in it about its centre, null without a turn
-    const placing = () => {
+    // the centre of a cutout and the width and height of its size box, from its `at` and `size`; `pair`: whether `size`
+    // gives them as a pair
+    const sized = () => {
       const at = v("at", DEFAULTS.cutout.at),
         size = v("size", DEFAULTS.cutout.size),
         pair = Array.isArray(size);
@@ -572,9 +575,18 @@ export function renderLayout(layout, w, h, env) {
             (n, i) => Math.max(0, n) * (i ? h : w),
           )
         : [d, d];
-      const [ax, ay] = pairOf("at", at, ["x", "y"]),
-        cx = x + ax * w,
-        cy = y + ay * h;
+      const [ax, ay] = pairOf("at", at, ["x", "y"]);
+      return { cx: x + ax * w, cy: y + ay * h, sw, sh, pair };
+    };
+    // where a cutout is placed: as `sized` gives it, or round its text (`drawn`: whether the cutout's `when` lets it draw),
+    // with its size box, and `turn`, the matrix that mirrors and then turns everything in it about its centre, null
+    // without a turn
+    const placing = (drawn = true) => {
+      const placed =
+        node.size === "auto"
+          ? roundText(node, [x, y, w, h], v, path, keys, drawn)
+          : sized();
+      const { cx, cy, sw, sh } = placed;
       const angle = number(
           v("rotate", DEFAULTS.cutout.rotate),
           "cutout's rotate",
@@ -598,11 +610,7 @@ export function renderLayout(layout, w, h, env) {
               ),
             );
       return {
-        cx,
-        cy,
-        sw,
-        sh,
-        pair,
+        ...placed,
         sizeBox: [cx - sw / 2, cy - sh / 2, sw, sh],
         turn,
       };
@@ -617,7 +625,7 @@ export function renderLayout(layout, w, h, env) {
       if (region) {
         if (node.type === "box") region.box = roundBox(inner());
         else if (node.type === "cutout") {
-          const { sizeBox, turn } = placing();
+          const { sizeBox, turn } = placing(false);
           region.box = roundBox(sizeBox);
           withTurn(region, turnedBy(turn));
         }
@@ -683,7 +691,7 @@ export function renderLayout(layout, w, h, env) {
           : "";
       }
       case "text":
-        return drawText(node, x, y, w, h, v, keys, region);
+        return drawText(node, x, y, w, h, v, path, keys, region);
       case "solid":
         return rect(x, y, w, h, colour(v("colour")), F);
       case "fill":
@@ -964,13 +972,8 @@ export function renderLayout(layout, w, h, env) {
       }
     }
   }
-  /**
-   * A cutout's shape, placed before any turn: its name `kind`, its `sizeBox` (from `placing`), its path commands `cmds`
-   * (none for a built shape whose area is empty), its `outline` as path data, the `box` a pattern or image fills and
-   * `frame()`, the outline's bounding box, which frames any other child and an image's part. `inscribed(w, h)` is the
-   * largest rectangle w : h inside the outline, null when none fits
-   */
-  function cutoutShape(node, { cx, cy, sw, sh, pair, sizeBox }, v, F) {
+  /** The shape a cutout draws: its name `kind`, given by `shape` or the design's for the window slot, and its path commands */
+  function shapeOf(node, v) {
     const kind = node.shape
       ? v("shape")
       : own(env.design.windows, node.windowSlot || DEFAULTS.cutout.windowSlot);
@@ -978,7 +981,88 @@ export function renderLayout(layout, w, h, env) {
       throw new Error(
         `the design has no window shape for "${node.windowSlot || DEFAULTS.cutout.windowSlot}"`,
       );
-    const cmds = shapeCommands(kind, env.paintOpts.shapes);
+    return { kind, cmds: shapeCommands(kind, env.paintOpts.shapes) };
+  }
+  /**
+   * Where a cutout sized by its text is placed, in the region `room`: its text is set there, as if there were no cutout,
+   * and the outline goes round the lines, each text's with its own pad. The rectangle that holds them is the largest of
+   * its proportions inside the outline: a shape that keeps its proportions is scaled evenly, and any other stretched from
+   * where a square fits. With no lines to go round (none set, or `drawn` false), or no room in the shape for a rectangle,
+   * it is `empty`, at the point the lines would have grown from
+   */
+  function roundText(node, room, v, path, keys, drawn) {
+    const kid = [node.child, `${path}/c`, [...keys, "child"]];
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const t of drawn ? textsIn(...kid) : []) {
+      const set = setText(t.node, room, t.v, t.keys);
+      setTexts.set(t.path, set);
+      for (const { box } of set.lines) {
+        x0 = Math.min(x0, box[0] - set.pad);
+        y0 = Math.min(y0, box[1] - set.pad);
+        x1 = Math.max(x1, box[0] + box[2] + set.pad);
+        y1 = Math.max(y1, box[1] + box[3] + set.pad);
+      }
+    }
+    const w = x1 - x0,
+      h = y1 - y0;
+    if (w > 0 && h > 0) {
+      const { kind, cmds } = shapeOf(node, v),
+        even = isRigid(kind, cmds),
+        r = rectangleIn(kind, cmds, even ? w / h : 1);
+      if (r) {
+        const sw = w / r[2],
+          sh = even ? sw : h / r[3];
+        return { cx: x0 - r[0] * sw, cy: y0 - r[1] * sh, sw, sh };
+      }
+    }
+    const [cx, cy] = textStart(kid, room);
+    return { cx, cy, sw: 0, sh: 0, empty: true };
+  }
+  /**
+   * The text nodes a cutout sized by its text goes round, through `over` and the entries lookups choose, each with its
+   * path, its config path and its option reader; without those whose `when` is false, unless `all`
+   */
+  function textsIn(node, path, keys, all = false) {
+    if (isLookup(node)) [node, keys] = chosen(node, keys);
+    const ctx = ctxFor(path),
+      v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
+    if (!all && node.when !== undefined && !v("when")) return [];
+    if (node.type === "over")
+      return node.children.flatMap((c, i) =>
+        textsIn(c, `${path}+${i}`, [...keys, "children", i], all),
+      );
+    return node.type === "text" ? [{ node, path, keys, v }] : [];
+  }
+  /**
+   * The point the lines of a cutout's first text grow from, by its `align` and `valign`; the region's top-left corner when
+   * they can't be known, as the options of a node that isn't drawn may read params the item doesn't give
+   */
+  function textStart(kid, [x, y, w, h]) {
+    try {
+      const [{ node, v }] = textsIn(...kid, true),
+        t = textOptions(node, v),
+        { pad, maxW, maxH } = textRoom(t, ...(t.turn ? [h, w] : [w, h]));
+      const along = { left: 0, centre: 0.5, right: 1 }[t.align],
+        down = { top: 0, middle: 0.5, bottom: 1 }[t.valign];
+      return apply(
+        textFrame(t, x, y, w, h),
+        pad + along * maxW,
+        pad + down * maxH,
+      );
+    } catch {
+      return [x, y];
+    }
+  }
+  /**
+   * A cutout's shape, placed before any turn: its name `kind`, its `sizeBox` (from `placing`), its path commands `cmds`
+   * (none for a built shape whose area is empty, or for a cutout with no text to go round), its `outline` as path data,
+   * the `box` a pattern or image fills and `frame()`, the outline's bounding box, which frames any other child and an
+   * image's part. `inscribed(w, h)` is the largest rectangle w : h inside the outline, null when none fits
+   */
+  function cutoutShape(node, { cx, cy, sw, sh, pair, empty, sizeBox }, v, F) {
+    const shape = shapeOf(node, v),
+      { kind } = shape,
+      cmds = empty ? [] : shape.cmds;
     if (pair && isRigid(kind, cmds))
       throw new Error(
         `layout "${env.name}": cutout's size can't be [w, h] for "${kind}", which keeps its proportions; give one number`,
@@ -1365,11 +1449,8 @@ export function renderLayout(layout, w, h, env) {
             : 0
           : needs[i] + (stars.length ? 0 : (room - N) / autos.length);
   }
-  /**
-   * A text node's options, resolved and checked, and its text: `{ ...options, str, missing, font, fontName }`, `str` null
-   * when there is nothing to set. Setting the text and measuring its need both start here, so they can't drift apart
-   */
-  function textOf(node, v, keys) {
+  /** A text node's options that place its lines, resolved and checked */
+  function textOptions(node, v) {
     // every option is resolved and checked, whether or not there is text to set, so a value node that can give a bad value
     // is refused even for an empty field
     const opt = (name, dflt) => {
@@ -1378,11 +1459,11 @@ export function renderLayout(layout, w, h, env) {
       if (problem) throw new Error(`text "${node.field}": ${problem}`);
       return value;
     };
-    const o = {
+    return {
       textCase: opt("case", DEFAULTS.text.case),
       turn: opt("rotate", DEFAULTS.text.rotate),
       padFraction: opt("pad", DEFAULTS.text.pad),
-      lines: opt("lines", DEFAULTS.text.lines),
+      most: opt("lines", DEFAULTS.text.lines),
       leading: opt("leading", DEFAULTS.text.leading),
       tracking: opt("tracking", DEFAULTS.text.tracking),
       fit: opt("fit", DEFAULTS.text.fit),
@@ -1390,6 +1471,13 @@ export function renderLayout(layout, w, h, env) {
       valign: opt("valign", DEFAULTS.text.valign),
       align: opt("align", DEFAULTS.text.align),
     };
+  }
+  /**
+   * A text node's options, resolved and checked, and its text: `{ ...options, str, missing, font, fontName }`, `str` null
+   * when there is nothing to set. Setting the text and measuring its need both start here, so they can't drift apart
+   */
+  function textOf(node, v, keys) {
+    const o = textOptions(node, v);
     let str = own(env.text, node.field),
       missing = false;
     // with placeholders, a required field that is missing is drawn as its name
@@ -1449,9 +1537,16 @@ export function renderLayout(layout, w, h, env) {
     // a hair over, so the line isn't wrapped by rounding when set in exactly this length
     return L * (1 + 1e-9);
   }
+  /** A text node's options and text, as textOf gives them, with its lines, as setLines gives them: none without text */
+  function setText(node, room, v, keys) {
+    const t = textOf(node, v, keys);
+    return t.str === null
+      ? { ...t, lines: [] }
+      : { ...t, ...setLines(t, ...room) };
+  }
   /**
-   * A text's lines, set in the region (x, y) w by h: wrapped, fitted and aligned. `{ fs, frame, lines }`: the font size;
-   * the matrix onto the page from the text's own axes, along its lines and down them; and each line's text `row`, its
+   * A text's lines, set in the region (x, y) w by h: wrapped, fitted and aligned. `{ fs, pad, frame, lines }`: the font
+   * size; the pad, in px; the matrix onto the page from the text's own axes, along its lines and down them; and each line's text `row`, its
    * glyphs `run`, `at`, its baseline's start in those axes, and its `box` on the page, [x, y, width, height], from cap
    * height to baseline
    */
@@ -1485,7 +1580,7 @@ export function renderLayout(layout, w, h, env) {
       set = { fs, rows, cap };
       if (
         fit !== "shrink" ||
-        (rows.length <= t.lines && widest <= maxW && height <= maxH + 0.01) ||
+        (rows.length <= t.most && widest <= maxW && height <= maxH + 0.01) ||
         cap < 2
       )
         break;
@@ -1493,7 +1588,7 @@ export function renderLayout(layout, w, h, env) {
     }
     const { fs, rows } = set,
       lineH = fs * leading,
-      shown = rows.slice(0, fit === "shrink" ? rows.length : t.lines);
+      shown = rows.slice(0, fit === "shrink" ? rows.length : t.most);
     const block = set.cap + (shown.length - 1) * lineH;
     let base =
       pad +
@@ -1533,7 +1628,7 @@ export function renderLayout(layout, w, h, env) {
       base += lineH;
       return line;
     });
-    return { fs, frame, lines };
+    return { fs, pad, frame, lines };
   }
   // the matrix onto the page from a text's own axes, along its lines and down them
   const textFrame = ({ turn }, x, y, w, h) =>
@@ -1542,15 +1637,15 @@ export function renderLayout(layout, w, h, env) {
       : turn === 270
         ? mul(translate(x, y + h), rotate(270))
         : translate(x, y);
-  /** draw a text node's field, set in its region, as outlines; for geometry, fill in the node's region */
-  function drawText(node, x, y, w, h, v, keys, region) {
-    const t = textOf(node, v, keys);
+  /** draw a text node's field, set in its region, or in that of the cutout it sizes, as outlines; for geometry, fill in the node's region */
+  function drawText(node, x, y, w, h, v, path, keys, region) {
+    const t = setTexts.get(path) ?? setText(node, [x, y, w, h], v, keys);
     if (region) {
       region.lines = [];
       region.rotate = t.turn;
     }
     if (t.str === null) return "";
-    const { fs, frame, lines } = setLines(t, x, y, w, h);
+    const { fs, frame, lines } = t;
     if (region) {
       region.font = t.fontName;
       region.fontSize = round(fs);

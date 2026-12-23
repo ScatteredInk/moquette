@@ -189,6 +189,7 @@ const NUMBERS = {
 };
 const NUMBER_OR = {
   "concentric.from": ["cover"],
+  "cutout.size": ["auto"],
   "split.rule": [true, false],
   "panels.rule": [true, false],
 };
@@ -656,24 +657,37 @@ function checkOption(kind, k, x, path) {
     }
   } else if (NUMBERS[kind]?.includes(k)) {
     const or = NUMBER_OR[key] || [],
-      pairs = NUMBER_OR_PAIR.includes(key);
+      pairs = NUMBER_OR_PAIR.includes(key),
+      forms = `a number${pairs ? " or [w, h]" : ""}${or.map((o) => ` or ${JSON.stringify(o)}`).join("")}`;
     if (!(or.includes(x) && !isValue(x))) {
       for (const leaf of leaves(x)) {
         if (pairs && Array.isArray(leaf)) {
           if (leaf.length !== 2)
             fail(
               `${path}.${k}`,
-              `${kind}'s ${k} must be a number or [w, h], not ${JSON.stringify(leaf)}`,
+              `${kind}'s ${k} must be ${forms}, not ${JSON.stringify(leaf)}`,
+            );
+          const word = leaf.findIndex((n) => or.includes(n));
+          if (word >= 0)
+            fail(
+              `${path}.${k}[${word}]`,
+              `${JSON.stringify(leaf[word])} can't stand in a pair; write it alone, as ${kind}'s ${k}`,
             );
           checkPairNumbers(leaf, `${path}.${k}`, NOT_NEGATIVE.includes(key));
         } else if (
           !isNumber(leaf) &&
           !(or.includes(leaf) && typeof leaf === "boolean")
-        )
+        ) {
+          if (or.includes(leaf))
+            fail(
+              `${path}.${k}`,
+              `${kind}'s ${k} can't be given as ${JSON.stringify(leaf)} by a value; write it plainly`,
+            );
           fail(
             `${path}.${k}`,
-            `${kind}'s ${k} must be a number${pairs ? " or [w, h]" : ""}${or.length ? ` or ${or.map((o) => JSON.stringify(o)).join(" or ")}` : ""}, not ${JSON.stringify(leaf)}`,
+            `${kind}'s ${k} must be ${forms}, not ${JSON.stringify(leaf)}`,
           );
+        }
       }
       if (NOT_NEGATIVE.includes(key))
         for (const leaf of givenLeaves(x))
@@ -805,6 +819,16 @@ export function checkPattern(node, path) {
   }
 }
 
+// a table's entries and `otherwise`, each with its config path
+const branchesOf = (node, path) =>
+  Object.entries(isObject(node.values) ? node.values : {})
+    .map(([k, e]) => [e, entryPath(path, k)])
+    .concat(
+      node.otherwise === undefined
+        ? []
+        : [[node.otherwise, `${path}.otherwise`]],
+    );
+
 /**
  * An 'auto' part of a split along `axis`: it must reach a text node, through over, box and split, and every text node it
  * reaches must run along the axis, with a constant rotate. A text's size is a fraction of its region across its lines, so
@@ -816,14 +840,7 @@ function autoPart(axis, child, path) {
     if (!isObject(node)) return;
     // a table: each entry and `otherwise` may be drawn, so each must reach a text node
     if (isTable(node)) {
-      const branches = Object.entries(isObject(node.values) ? node.values : {})
-        .map(([k, e]) => [e, entryPath(at, k)])
-        .concat(
-          node.otherwise === undefined
-            ? []
-            : [[node.otherwise, `${at}.otherwise`]],
-        );
-      for (const [e, eat] of branches) {
+      for (const [e, eat] of branchesOf(node, at)) {
         const before = texts.length;
         walk(e, eat);
         if (texts.length === before)
@@ -864,6 +881,70 @@ function autoPart(axis, child, path) {
         `a text node in an 'auto' part must run along the split's axis ("${axis}"); its lines run along "${along}", and a text's size is a fraction of its region across its lines`,
       );
   }
+}
+
+/** the config path of the first text node inside a layout node or a table, or null */
+function textInside(node, path) {
+  if (!isObject(node)) return null;
+  if (node.type === "text") return path;
+  const inside = isTable(node)
+    ? branchesOf(node, path)
+    : [
+        [node.child, `${path}.child`],
+        ...(node.children ?? []).map((c, i) => [c, `${path}.children[${i}]`]),
+        ...(node.parts ?? []).map((p, i) => [p[1], `${path}.parts[${i}][1]`]),
+      ];
+  for (const [x, at] of inside) {
+    const found = textInside(x, at);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * A cutout with size 'auto', its child checked: its child is a text node, an `over` that holds one, or a table whose every
+ * entry is one of these. A text inside any other node there is refused, as its place would depend on the cutout's size
+ */
+function fittedCutout(node, path) {
+  for (const [k, why] of [
+    ["at", "its text's align and valign say where it is"],
+    ["content", "an image would stand in for the text that sizes it"],
+  ])
+    if (node[k] !== undefined)
+      fail(`${path}.${k}`, `a cutout with size 'auto' takes no ${k}: ${why}`);
+  const none = [
+    `${path}.size`,
+    "a cutout with size 'auto' goes round its text, and it holds no text node",
+  ];
+  // null when a node reaches a text to go round, else the refusal, as [config path, message]. Every node is looked into, so
+  // a text where none may be is refused wherever it is
+  const lack = (x, at) => {
+    if (x?.type === "text") return null;
+    if (x?.type === "over") {
+      const lacks = x.children.map((c, i) => lack(c, `${at}.children[${i}]`));
+      return lacks.includes(null)
+        ? null
+        : (lacks.find((l) => l !== none) ?? none);
+    }
+    if (isTable(x)) {
+      const without = branchesOf(x, at).filter(([e, eat]) => lack(e, eat));
+      return without.length
+        ? [
+            without[0][1],
+            `a cutout with size 'auto' goes round its text, and this entry of its ${x.value} holds no text node`,
+          ]
+        : null;
+    }
+    const text = textInside(x, at);
+    if (text)
+      fail(
+        text,
+        `text inside a ${x.type} can't size a cutout with size 'auto', as its place would depend on that size; put it in the cutout itself, or in an over there`,
+      );
+    return none;
+  };
+  const lacks = lack(node.child, `${path}.child`);
+  if (lacks) fail(...lacks);
 }
 
 /** a layout node in a child's place, or a lookup or byVariant standing for one, whose entries and `otherwise` are layout nodes */
@@ -1103,6 +1184,7 @@ export function checkLayout(node, path, inPattern = false) {
       if (problem) fail(`${path}.${k}`, problem);
     } else checkOption(node.type, k, x, path);
   }
+  if (node.type === "cutout" && node.size === "auto") fittedCutout(node, path);
 }
 
 /** a generator's layouts (single layouts, or sets of named alternatives) and its own patterns */

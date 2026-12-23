@@ -19,7 +19,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
-| `cutout({ shape \| windowSlot, content, fit, at, size, rotate, mirror, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it), or `[w, h]`, fractions of the region's width and height; `at` is its centre, default `[.5, .5]`; `rotate` and `mirror` turn it with everything in it (see [Placing a cutout](#placing-a-cutout)). The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, or behind one with `fit: 'contain'`, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` (each side of `[w, h]`) about the centre, grown to cover a shape that reaches past it, and its `when` is ignored, as before (its [`opacity`](#opacity) isn't); any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
+| `cutout({ shape \| windowSlot, content, fit, at, size, rotate, mirror, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it), or `[w, h]`, fractions of the region's width and height, or `'auto'`, round the text it holds (see [A cutout sized by its text](#a-cutout-sized-by-its-text)); `at` is its centre, default `[.5, .5]`; `rotate` and `mirror` turn it with everything in it (see [Placing a cutout](#placing-a-cutout)). The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, or behind one with `fit: 'contain'`, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` (each side of `[w, h]`) about the centre, grown to cover a shape that reaches past it, and its `when` is ignored, as before (its [`opacity`](#opacity) isn't); any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
 | `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn: each entry is a pattern slot, or `{ pattern, key }` for a [pattern placed directly](#a-pattern-placed-directly). `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
 | `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`, or with a [pattern placed directly](#a-pattern-placed-directly) (`pattern` and `key` in place of `slot`). See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
@@ -130,7 +130,7 @@ A layout node with `anchor: 'name'` reports its region's box from `draw`, in `an
 {{ ex.cutout.anchors }}
 ```
 
-For a cutout, the box is its size box: a square, or the rectangle a `size` of `[w, h]` gives. In a cutout with `rotate` or `mirror`, the box is given before the turn, with a `transform` that puts it on the page ([Turned cutouts](/guide/drawing#turned-cutouts)). [Drawing](/guide/drawing#anchors) shows how to place HTML over a drawing with these boxes, and how to read a box that depends on the design.
+For a cutout, the box is its size box: a square, or the rectangle a `size` of `[w, h]` or `'auto'` gives. In a cutout with `rotate` or `mirror`, the box is given before the turn, with a `transform` that puts it on the page ([Turned cutouts](/guide/drawing#turned-cutouts)). [Drawing](/guide/drawing#anchors) shows how to place HTML over a drawing with these boxes, and how to read a box that depends on the design.
 
 ## Placing a cutout
 
@@ -150,6 +150,28 @@ cutout({ shape: once(pick('arch', 'semi'), 'form'), mirror: 'x' })      // a sha
 - What the cutout holds turns and mirrors with it: its child, its image and its stroke, whose width stays in px. Mirrored text and pictures read backwards. For an upright picture in a turned outline, turn a part of a [built shape](/reference/shapes#built-shapes).
 - A cutout isn't clipped to its region: a turned one can reach outside it.
 - The design records none of this: a value's choice comes from the design's seed and the item's params.
+
+## A cutout sized by its text
+
+A cutout with `size: 'auto'` is cut round the text it holds, so a label or a sheet of paper is trimmed close to any title. Here the title sits on a tilted sheet of the base colour, in the lower left of a cover:
+
+```js
+box({ at: [0, .75], size: [2 / 3, .25] },
+  cutout({ shape: 'square', size: 'auto', rotate: once(range(-2, 2), 'sheet') },
+    over(solid('base'),
+      text({ field: 'title', font: 'display', case: 'upper', size: .32, lines: 4, pad: .08, valign: 'bottom', on: 'base' }))))
+```
+
+- The text is set in the cutout's region, as it would be without the cutout: `size` and `pad` are fractions of that region, and a long title breaks onto up to `lines` lines, then shrinks until it fits. The region is the most room the text can have; a `box` round the cutout limits it.
+- The outline goes round all the lines, from the first line's cap height to the last one's baseline and as wide as the longest, with the text's `pad` on every side. The child is clipped to it, as in any cutout, so the `pad` must hold the accents and descenders, which reach past the lines.
+- The text's `align` and `valign` say which edges stay in place as the text grows: `left` and `bottom` keep the bottom-left corner. `at` is refused.
+- The cutout holds a `text`, an `over` with at least one, or a `lookup` or `byVariant` whose every entry is one of these. An `over` inside the `over` is looked into, and a `lookup` or `byVariant` among an `over`'s entries may hold no text when another entry is one. With several texts, the outline goes round them all, each with its own `pad`. The other entries of the `over` fill the outline: a cutout with a child doesn't draw its `colour`, so a plain sheet has a `solid` under its text. Text in a `box`, a `split` or another cutout inside it is refused, and so is `content`.
+- A shape other than the square is drawn round the same rectangle, and can reach past the region. One that keeps its proportions is scaled evenly until the rectangle fits inside it, so a circle's diameter is the rectangle's diagonal; any other is stretched, so a diamond is twice the rectangle each way. The shape can be chosen by a value, or by the design for a `windowSlot`.
+- `rotate` and `mirror` turn the outline and the text together about the outline's centre, after the text is set. A turned corner can pass the region's edge.
+- With no text to go round (an optional text that is missing, or a text whose `when` is false), or a shape no rectangle fits in, the cutout draws nothing, its stroke and its other children included. A text of only spaces is still a line, and gets a sheet.
+- `'auto'` is written plainly: a value can't give it. An `'auto'` split part doesn't measure a text inside a cutout.
+
+moquette measures only the text it sets, so the look needs the text's font. A page that measures the title itself can pass the sheet's size as params: `size: [param('w'), param('h')]`.
 
 ## Cutout content
 
