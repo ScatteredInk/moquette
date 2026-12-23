@@ -10,7 +10,7 @@ A shape is a closed outline drawn in a unit box, from -0.5 to 0.5 each way, made
 
 - **In a pattern,** a `shape` node draws one by name: `shape('circle', { size: .8, colour: 'a' })`, or in JSON `{ "type": "shape", "kind": "circle", "size": 0.8, "colour": "a" }`. `size` is a fraction of the cell's shorter side; `rotate`, `mirror` and `stretch` turn, flip and stretch it. See [Patterns](/guide/patterns#paint-nodes).
 - **As a motif,** a look's `motifs` list the shapes that fill its open patterns: with `motifs: ['quarter']`, a design can use `tiles(quarter)`.
-- **As a window,** a layout's `cutout` takes a shape, `cutout({ shape: 'hexagon' }, …)`, or a value that chooses one, or the design's window shape, chosen from the look's `windows`. See [Layouts](/guide/layouts).
+- **As a window,** a layout's `cutout` takes a shape, `cutout({ shape: 'hexagon' }, …)`, or a value that chooses one, or the design's window shape, chosen from the look's `windows`. See [Cutouts](/guide/cutouts#placing-a-cutout).
 
 ## Built-in shapes
 

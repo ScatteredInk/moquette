@@ -89,7 +89,7 @@ gen.draw(tide, 'picture');
 
 - Bytes (a `Uint8Array`) are written as a `data:` URL, its type read from the first bytes. Only PNG, JPEG and GIF are taken, the types `toPng` reads; other bytes throw, naming the item, the image and the path. The drawing holds its images, so it shows them wherever it is opened, and `toPng` needs no `images` for it.
 - A string is written as the `href`, such as an object URL for bytes a page holds: `blob:http://localhost:5317/9f1c…`.
-- `{ href, size }` is written as a string is, its `href`; `size` is the image's `[width, height]` in pixels, numbers above 0, used to place [a part](#the-part-of-an-image) or [a whole image](/guide/layouts#the-whole-image): `images: (path) => ({ href: urls.get(path), size: [1600, 1200] })`.
+- `{ href, size }` is written as a string is, its `href`; `size` is the image's `[width, height]` in pixels, numbers above 0, used to place [a part](#the-part-of-an-image) or [a whole image](/guide/cutouts#the-whole-image): `images: (path) => ({ href: urls.get(path), size: [1600, 1200] })`.
 - Without `images`, `draw` throws for a path, naming the item, the image and the path. A path is never written into SVG.
 - If `images` throws or returns nothing, `draw` throws, naming the item, the image and the path. `placeholders` doesn't change this.
 
@@ -116,7 +116,7 @@ gen.draw(arch, 'picture', { images: (path) => readFileSync(join(folder, path)) }
 
 `checkCollection`, `parseCollection` and `draw` (for `options.content` too) refuse a malformed value, and a `show` whose `src` is `""` or isn't a path or a `data:` URL, naming the item and the image. `formatCollection` writes the value as given.
 
-In a cutout with [`fit: 'contain'`](/guide/layouts#the-whole-image), only the part shows, whole inside the outline. In any other, the part is placed in the cutout's frame, the bounding box of its outline (`[15, 15, 570, 570]` for the picture disc's face):
+In a cutout with [`fit: 'contain'`](/guide/cutouts#the-whole-image), only the part shows, whole inside the outline. In any other, the part is placed in the cutout's frame, the bounding box of its outline (`[15, 15, 570, 570]` for the picture disc's face):
 
 - The image is scaled to the largest size at which the part fits in the frame, but never below the size at which it covers the frame with a bleed of 1 on each side (`[14, 14, 572, 572]` for the face), so no edge of the image meets the outline.
 - The part's centre goes to the frame's centre, moved only as far as the image needs to keep covering the frame.
@@ -269,7 +269,7 @@ gen.geometry(tide, 'picture').regions[3];
 
 ### Turned cutouts
 
-In a [cutout](/guide/layouts#placing-a-cutout) with `rotate` or `mirror`, the cutout's own region, every region inside it and every anchor on them give their boxes, text lines and outlines as they lie before the turn, and `transform`, the matrix `[a, b, c, d, e, f]` that puts them on the page. It is SVG's `matrix(a b c d e f)`, about the drawing's top-left corner; in CSS, `matrix(a, b, c, d, e, f)` with `transform-origin` there. Turned cutouts inside one another give one matrix. Without a turn there is no `transform`.
+In a [cutout](/guide/cutouts#placing-a-cutout) with `rotate` or `mirror`, the cutout's own region, every region inside it and every anchor on them give their boxes, text lines and outlines as they lie before the turn, and `transform`, the matrix `[a, b, c, d, e, f]` that puts them on the page. It is SVG's `matrix(a b c d e f)`, about the drawing's top-left corner; in CSS, `matrix(a, b, c, d, e, f)` with `transform-origin` there. Turned cutouts inside one another give one matrix. Without a turn there is no `transform`.
 
 ```js
 // cutout({ shape: 'leaf', at: [.3, .22], size: .62, rotate: 180, anchor: 'leaf' }) in a layout of 740 × 1050

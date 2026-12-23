@@ -312,7 +312,7 @@ A layout node that draws a stripe along one side of the region. In code: [`edge(
 
 ### `cutout`
 
-A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions/cutout.html). Explained in [Placing a cutout](../guide/layouts.html#placing-a-cutout), [A cutout sized by its text](../guide/layouts.html#a-cutout-sized-by-its-text) and [Cutout content](../guide/layouts.html#cutout-content).
+A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions/cutout.html). Explained in [Placing a cutout](../guide/cutouts.html#placing-a-cutout), [A cutout sized by its text](../guide/cutouts.html#a-cutout-sized-by-its-text) and [Cutout content](../guide/cutouts.html#cutout-content).
 
 | option | type | default | what it does |
 |---|---|---|---|

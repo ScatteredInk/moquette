@@ -83,12 +83,12 @@ const GUIDE = {
   over: ["Nodes", "../guide/layouts.html#nodes"],
   edge: ["Nodes", "../guide/layouts.html#nodes"],
   cutout: [
-    ["Placing a cutout", "../guide/layouts.html#placing-a-cutout"],
+    ["Placing a cutout", "../guide/cutouts.html#placing-a-cutout"],
     [
       "A cutout sized by its text",
-      "../guide/layouts.html#a-cutout-sized-by-its-text",
+      "../guide/cutouts.html#a-cutout-sized-by-its-text",
     ],
-    ["Cutout content", "../guide/layouts.html#cutout-content"],
+    ["Cutout content", "../guide/cutouts.html#cutout-content"],
   ],
   panels: ["Nodes", "../guide/layouts.html#nodes"],
   border: ["Borders", "../guide/layouts.html#borders"],

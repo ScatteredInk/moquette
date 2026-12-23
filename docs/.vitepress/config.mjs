@@ -58,6 +58,7 @@ export default defineConfig({
           { text: "Collections and changes", link: "/guide/collections" },
           { text: "Patterns", link: "/guide/patterns" },
           { text: "Layouts", link: "/guide/layouts" },
+          { text: "Cutouts", link: "/guide/cutouts" },
           { text: "Colour", link: "/guide/colour" },
           { text: "Variants", link: "/guide/variants" },
           { text: "Named choices", link: "/guide/choices" },
