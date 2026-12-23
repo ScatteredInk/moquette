@@ -1,0 +1,458 @@
+// toPng draws every layer whole: resvg cuts each group that is clipped, masked, faded or blended to within twice the
+// canvas's size of the group round it, which cost pictures the rows and columns below and right of shapes reaching far out
+// of them, and stopped resvg with an error at a group wholly outside.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  createGenerator,
+  toPng,
+  layers,
+  ground,
+  shape,
+  range,
+  repeat,
+  concentric,
+  rays,
+  turn,
+  fill,
+  solid,
+  over,
+  split,
+  box,
+  border,
+  cutout,
+} from "../src/index.js";
+import { pixelRows } from "./pixel.js";
+
+/** a PNG's size and its pixels, each [r, g, b, a] */
+const pixels = (png) => {
+  const rows = pixelRows(png);
+  return {
+    w: rows[0].length / 4,
+    h: rows.length,
+    at: (x, y) => [...rows[y].subarray(x * 4, x * 4 + 4)],
+  };
+};
+const svgOf = (w, h, inner) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inner}</svg>`;
+const rect = (w, h, colour) => `<path d="M0 0H${w}V${h}H0Z" fill="${colour}"/>`;
+const clipped = (w, h, inner) =>
+  `<clipPath id="c">${rect(w, h, "red")}</clipPath><g clip-path="url(#c)">${inner}</g>`;
+const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="20" fill="blue"/>`;
+/** every pixel of an SVG's PNG is `want` */
+const allOf = async (svg, want, what, options) => {
+  const { w, h, at } = pixels(await toPng(svg, options));
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      assert.deepEqual(at(x, y), want, `${what} at ${x}, ${y}`);
+  return [w, h];
+};
+
+test("a faded group in a clipped one keeps its rows and columns, however far its shapes reach", async () => {
+  const half = [255, 0, 0, 128];
+  for (const far of [150, 900])
+    for (const [w, h, x, y] of [
+      [200, 25, 100, -far],
+      [25, 200, -far, 100],
+      [200, 25, 100, far],
+      [25, 200, far, 100],
+      [60, 60, -far, -far],
+    ])
+      await allOf(
+        svgOf(
+          w,
+          h,
+          clipped(w, h, `<g opacity=".5">${rect(w, h, "red")}${dot(x, y)}</g>`),
+        ),
+        half,
+        `${w} × ${h}, reaching to ${x}, ${y}`,
+      );
+});
+
+test("a group wholly outside the picture doesn't stop resvg", async () => {
+  for (const [x, y] of [
+    [100, -400],
+    [100, 400],
+    [-900, 10],
+    [900, 10],
+  ])
+    await allOf(
+      svgOf(
+        200,
+        25,
+        clipped(
+          200,
+          25,
+          `${rect(200, 25, "red")}<g opacity=".5">${dot(x, y)}</g>`,
+        ),
+      ),
+      [255, 0, 0, 255],
+      `a group at ${x}, ${y}`,
+    );
+});
+
+test("layers in a mask, in a <use> and in turned groups are whole too, at any width", async () => {
+  const inside = `<g opacity=".5">${rect(200, 25, "white")}${dot(100, -300)}</g>`;
+  await allOf(
+    svgOf(
+      200,
+      25,
+      `<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="25">${clipped(200, 25, inside)}</mask><rect width="200" height="25" mask="url(#m)"/>`,
+    ),
+    [0, 0, 0, 128],
+    "in a mask",
+  );
+  await allOf(
+    svgOf(
+      200,
+      25,
+      `<defs><g id="u">${inside}</g></defs>${clipped(200, 25, '<use href="#u"/>')}`,
+    ),
+    [255, 255, 255, 128],
+    "in a <use>",
+  );
+  // two turns, one in the other, and what they hold turned back: resvg takes the box of each turned box
+  const turned = (deg, inner) =>
+    `<g transform="rotate(${deg} 100 12)" opacity=".999">${inner}</g>`;
+  const png = pixels(
+    await toPng(
+      svgOf(
+        200,
+        25,
+        clipped(
+          200,
+          25,
+          turned(
+            45,
+            turned(45, `<path d="M-200-300H400V300H-200Z" fill="red"/>`),
+          ),
+        ),
+      ),
+    ),
+  );
+  for (const x of [0, 199])
+    for (const y of [0, 24]) assert.ok(png.at(x, y)[3] > 250, `${x}, ${y}`);
+  const wide = svgOf(
+    200,
+    25,
+    clipped(
+      200,
+      25,
+      `<g opacity=".5">${rect(200, 25, "red")}${dot(100, -300)}</g>`,
+    ),
+  );
+  for (const width of [90, 200, 500])
+    assert.deepEqual(
+      await allOf(wide, [255, 0, 0, 128], `${width} wide`, { width }),
+      [width, Math.round(width / 8)],
+    );
+});
+
+const palette = {
+  colours: {
+    vermilion: "#d23c2a",
+    ochre: "#d9a227",
+    teal: "#1f6f78",
+    navy: "#1d2f5a",
+    sage: "#9db39a",
+    rose: "#e7a4a0",
+    plum: "#5b2a4e",
+  },
+  ink: "#141414",
+  fixed: { white: "#ffffff" },
+};
+/** the pixels of a layout's drawing at a size, its slot `s` filled with `pattern` */
+const drawn = async (layout, pattern, size) => {
+  const gen = createGenerator({
+    palette,
+    patterns: typeof pattern === "string" ? [pattern] : { p: pattern },
+    slots: { s: [typeof pattern === "string" ? pattern : "p"] },
+    layouts: { strip: over(solid("white"), layout) },
+    sizes: { strip: size },
+  });
+  const [item] = gen.compose([{ id: "x" }], { strict: false }).collection;
+  return pixels(await toPng(gen.draw(item, "strip").svg));
+};
+
+const PATTERNS = {
+  "a circle beyond its cell": layers(
+    ground("a"),
+    shape("circle", { colour: "b", size: 3 }),
+  ),
+  "circles beyond theirs": layers(
+    ground("a"),
+    repeat({ across: 2 }, shape("circle", { colour: "b", size: range(1, 4) })),
+  ),
+  concentric: layers(
+    ground("a"),
+    concentric({ from: 2, step: 0.4 }, shape("circle", { colour: "b" })),
+  ),
+  "turned rays": turn(30, layers(ground("a"), rays({ count: 7, colour: "b" }))),
+  "faded cells": layers(
+    ground("a"),
+    repeat(
+      { across: 1 },
+      { ...shape("circle", { colour: "b", size: 1.6 }), opacity: 0.5 },
+    ),
+  ),
+};
+const square = { shape: "square", size: [1, 1] };
+/** each layout, faded and not: `o` is `{ opacity }` or nothing */
+const LAYOUTS = {
+  "a fill": (o) => fill("s", o),
+  "an over round it": (o) => ({ ...over(fill("s")), ...o }),
+  "a split": (o) => ({
+    ...split("y", [
+      [0.5, fill("s")],
+      ["*", fill("s")],
+    ]),
+    ...o,
+  }),
+  "a long region in a page": (o) =>
+    box({ at: [0, 0.3], size: [1, 0.3] }, fill("s", o)),
+  "a cutout": (o) => cutout({ ...square, ...o }, fill("s")),
+  "a turned cutout": (o) => cutout({ ...square, rotate: 20, ...o }, fill("s")),
+  "a mitred border": (o) => border({ slot: "s", thickness: 8, ...o }),
+};
+
+for (const [pn, pattern] of Object.entries(PATTERNS))
+  test(`a faded node in a strip is its plain drawing blended with the page, in every layout: ${pn}`, async () => {
+    let n = 0;
+    for (const [ln, layout] of Object.entries(LAYOUTS)) {
+      const size = n++ % 2 ? [160, 20] : [20, 160];
+      const plain = await drawn(layout({}), pattern, size),
+        faded = await drawn(layout({ opacity: 0.5 }), pattern, size);
+      for (let y = 0; y < plain.h; y++)
+        for (let x = 0; x < plain.w; x++) {
+          const want = plain.at(x, y).map((c) => (c + 255) / 2),
+            got = faded.at(x, y);
+          // an edge's shade is rounded a little differently in a layer that begins elsewhere
+          assert.ok(
+            want.every((c, i) => Math.abs(c - got[i]) <= 12),
+            `${ln}, ${size}, at ${x}, ${y}: ${got} is not ${want}`,
+          );
+        }
+    }
+  });
+
+test("opacity in a node that is faded, and on a pattern's own node, in a strip", async () => {
+  const size = [240, 30],
+    pattern = PATTERNS["circles beyond theirs"];
+  const plain = await drawn(fill("s"), pattern, size);
+  for (const [what, faded, share] of [
+    [
+      "one in the other",
+      await drawn(
+        { ...over(fill("s", { opacity: 0.5 })), opacity: 0.5 },
+        pattern,
+        size,
+      ),
+      0.25,
+    ],
+    [
+      "the pattern's root",
+      await drawn(fill("s"), { ...pattern, opacity: 0.5 }, size),
+      0.5,
+    ],
+  ])
+    for (let y = 0; y < 30; y++)
+      for (let x = 0; x < 240; x++)
+        plain.at(x, y).forEach((c, i) => {
+          const want = 255 + (c - 255) * share;
+          assert.ok(
+            Math.abs(want - faded.at(x, y)[i]) <= 3,
+            `${what}, at ${x}, ${y}`,
+          );
+        });
+});
+
+test("a strip without opacity is drawn whole: burst, and a pattern's region filled with another", async () => {
+  const whole = async (patterns, size) => {
+    const gen = createGenerator({
+      palette,
+      patterns,
+      slots: { s: [Object.keys(patterns)[0]], q: ["dots"] },
+      layouts: { strip: fill("s") },
+      sizes: { strip: size },
+    });
+    const [item] = gen.compose([{ id: "x" }], { strict: false }).collection;
+    const { w, h, at } = pixels(await toPng(gen.draw(item, "strip").svg));
+    for (let x = 5; x < w; x += 10)
+      for (const y of [1, h >> 1, h - 2])
+        assert.equal(at(x, y)[3], 255, `${size}, ${x}, ${y}`);
+  };
+  await whole({ burst: true, dots: true }, [800, 100]);
+  await whole({ p: repeat({ across: 1 }, fill("q")), dots: true }, [400, 100]);
+});
+
+/** [r, g, b, a] of every pixel, for comparing two PNGs of one size */
+const flat = (png) => pixelRows(png).flatMap((row) => [...row]);
+/** a red ground, faded with a dot in it, in a clip: loses rows unless the canvas is enlarged */
+const losing = (dotted, around = (g) => g) =>
+  svgOf(
+    200,
+    25,
+    clipped(
+      200,
+      25,
+      around(`<g opacity=".5">${rect(200, 25, "red")}${dotted}</g>`),
+    ),
+  );
+const HALF = [255, 0, 0, 128];
+
+test("one layer wholly outside the picture is drawn as nothing", async () => {
+  await allOf(
+    svgOf(200, 25, '<g opacity=".5"><path d="M-14 67h110v177h-110Z"/></g>'),
+    [0, 0, 0, 0],
+    "a group below",
+  );
+});
+
+test("a drawing with text outlines is as whole as one without", async () => {
+  // text is a <use> for each glyph in a scaled group, which turns nothing: a layer there is as large as what it holds
+  const glyphs = `<defs><path id="t" d="M0 0H700V700H0Z"/></defs><g transform="matrix(.01 0 0 -.01 20 10)"><use href="#t" x="600" fill="none"/></g>`;
+  // drawn over 5 million pixels: measured as if it were turned, it would be over the limit
+  await allOf(
+    losing('<circle cx="100" cy="-4500" r="500" fill="blue"/>').replace(
+      "</svg>",
+      `${glyphs}</svg>`,
+    ),
+    HALF,
+    "with text",
+  );
+});
+
+test("a group that is mirrored, turned or slanted is whole", async () => {
+  for (const m of [
+    "matrix(-1 0 0 1 200 0)",
+    "matrix(1 0 0 -1 0 25)",
+    "matrix(0 1 -1 0 112 -87)",
+    "matrix(.8 .6 -.6 .8 10 -57)",
+    "matrix(.8 .6 .6 -.8 10 -47)",
+    "matrix(1 0 .7 1 0 0)",
+    "matrix(1 .4 0 1 0 -40)",
+    "scale(2 .5)",
+    "rotate(90 100 12)",
+    "rotate(33 100 12) scale(-1 1) translate(-200 0)",
+  ])
+    for (const [x, y] of [
+      [100, -200],
+      [-450, 10],
+    ]) {
+      const big = `<path d="M-300-300H500V400H-300Z" fill="red"/>`;
+      const svg = losing("").replace(
+        /<g opacity.*<\/g><\/g>/,
+        `<g transform="${m}"><g opacity=".5">${big}${dot(x, y)}</g></g></g>`,
+      );
+      const got = flat(await toPng(svg));
+      assert.ok(
+        got.every((v, i) => i % 4 !== 3 || Math.abs(v - 128) < 2),
+        `${m}, ${x}, ${y}`,
+      );
+    }
+});
+
+test("a drawing too large to be drawn whole is refused, with a width that will do", async () => {
+  const far = losing('<circle cx="100" cy="-5000" r="500" fill="blue"/>');
+  await allOf(far, HALF, "at its own size");
+  await assert.rejects(toPng(far, { width: 2000 }), (e) => {
+    const say = e.message.match(
+      /^toPng can't draw this SVG whole at 2000 × 250 pixels: .* cover \d+ million pixels, and the most is 67 million; give toPng a smaller width, such as (\d+), or keep the pattern's shapes nearer the picture$/,
+    );
+    // all that is drawn is 1000 × 5525 at a width of 200
+    const covers = (w) => 1000 * 5525 * (w / 200) ** 2;
+    return covers(Number(say?.[1])) < 2 ** 26;
+  });
+});
+
+test("a drawing as large that loses nothing isn't refused, and is as it was", async () => {
+  // right of and below the picture, what is cut off is outside it
+  await allOf(
+    losing('<circle cx="700" cy="5000" r="500" fill="blue"/>'),
+    HALF,
+    "nested, reaching down",
+    { width: 2000 },
+  );
+  await allOf(
+    svgOf(
+      200,
+      25,
+      `<g opacity=".5">${rect(200, 25, "red")}<circle cx="100" cy="-5000" r="500" fill="blue"/></g>`,
+    ),
+    HALF,
+    "one layer, reaching up",
+    { width: 2000 },
+  );
+});
+
+test("thin lines, and a fill under a transparent image, are not lost", async () => {
+  const far = `<path d="M-3000-3000h10v10h-10Z"/>`;
+  for (const [w, h] of [
+    [1000, 1400],
+    [800, 100],
+  ]) {
+    const lines = Array.from(
+      { length: h / 20 },
+      (_, i) => `M0 ${i * 20 + 10.5}H${w}`,
+    ).join("");
+    const { at } = pixels(
+      await toPng(
+        svgOf(
+          w,
+          h,
+          clipped(
+            w,
+            h,
+            `<g opacity=".9">${far}<path d="${lines}" stroke="#808080"/></g>`,
+          ),
+        ),
+      ),
+    );
+    for (let y = 10; y < h; y += 20)
+      for (const x of [1, w >> 1, w - 2])
+        assert.equal(at(x, y)[3], 230, `${w} × ${h}, at ${x}, ${y}`);
+  }
+  const clear =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=";
+  await allOf(
+    losing(dot(100, -300)).replace(
+      "</svg>",
+      `<image width="200" height="25" href="${clear}"/></svg>`,
+    ),
+    HALF,
+    "under an image",
+  );
+});
+
+test("an SVG with what isn't measured is drawn as it is", async () => {
+  const lost = async (svg) =>
+    flat(await toPng(svg)).filter((v, i) => i % 4 === 3 && v === 0).length;
+  const dotted = dot(100, -300);
+  assert.equal(await lost(losing(dotted)), 0);
+  for (const more of [
+    "<text>a</text>",
+    '<svg width="5" height="5"></svg>',
+    "<style>.a{fill:red}</style>",
+    '<filter id="f"><feGaussianBlur stdDeviation="2"/></filter>',
+    "<!-- a note -->",
+  ])
+    assert.ok(
+      (await lost(losing(dotted).replace("</svg>", `${more}</svg>`))) > 0,
+      more,
+    );
+});
+
+test("a masked group and a filter with a region of its own are measured", async () => {
+  const filter = `<filter id="f" filterUnits="userSpaceOnUse" x="-1" y="-300" width="202" height="326"><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter>`;
+  await allOf(
+    losing("", (g) => `${filter}<g filter="url(#f)">${g}</g>`),
+    HALF,
+    "a filter",
+  );
+  const mask = `<mask id="m" maskUnits="userSpaceOnUse" x="-1" y="-400" width="202" height="426">${rect(200, 25, "white")}${dot(100, -300)}</mask>`;
+  await allOf(
+    losing(dot(100, -300), (g) => `${mask}<g mask="url(#m)">${g}</g>`),
+    HALF,
+    "a masked group",
+  );
+});
