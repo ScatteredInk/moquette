@@ -125,6 +125,10 @@ const checkNames = (list, path, from, what) => {
       throw new Error(`${path}: "${n}" is not one of the look's ${what}`);
 };
 
+/** why a pattern the look has with `choice: false` is refused where a slot's pattern is named */
+export const notAChoice = (name) =>
+  `"${name}" has choice: false, so it isn't a choice for a slot; a layout or a pattern can place it directly`;
+
 // a variant's palette, laid over the look's: `colours` names the look's, `fixed` gives values to its fixed colours, and
 // `loud`, when it is the look's, loses the colours the variant leaves out
 const paletteFor = (look, given, path) => {
@@ -216,13 +220,20 @@ export function variantLook(look, name, names, fixed) {
     out.rules = { ...look.rules, ...v.rules };
   }
   out.palette = paletteFor(look.palette, v.palette, `${path}.palette`);
-  if (v.patterns !== undefined)
+  if (v.patterns !== undefined) {
+    const unchosen =
+      isNameList(v.patterns) &&
+      v.patterns.find(
+        (p) => !names.includes(p) && own(look.patterns, p)?.choice === false,
+      );
+    if (unchosen) throw new Error(`${path}.patterns: ${notAChoice(unchosen)}`);
     checkNames(
       v.patterns,
       `${path}.patterns`,
       names,
       "patterns to choose from",
     );
+  }
   const slots = v.slots ?? {};
   if (!isObject(slots))
     throw new Error(`${path}.slots must be an object of slot: pattern names`);

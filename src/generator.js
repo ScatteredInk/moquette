@@ -48,6 +48,7 @@ import {
   variantLook,
   variantsAre,
   writtenKeys,
+  notAChoice,
 } from "./variants.js";
 import {
   checkChoices as checkNamedChoices,
@@ -68,6 +69,14 @@ const COLOURED = new WeakSet();
 const FIXED = new WeakMap();
 // in a look with variants, checks an item's design against the item's variant, for changes and changesSince
 const FITS = new WeakMap();
+// runs a check of a design in a variant, which its error names
+const checkIn = (variant, check) => {
+  try {
+    check();
+  } catch (e) {
+    throw new Error(`in variant "${variant}", ${e.message}`);
+  }
+};
 // how many combinations of named choices a generator keeps the look of
 const LOOKS_KEPT = 64;
 // what a generator made for one variant gives the generator of the whole look
@@ -641,6 +650,9 @@ function generatorOf(look, inVariant = null) {
   // the generator, in errors about a design
   const here = inVariant ? `variant "${inVariant.name}"` : "this generator";
   const its = `${here}'s`;
+  // whose patterns a name isn't one of: the variant's, which the error around it names, when the look has it to choose
+  const whose = (name) =>
+    inVariant?.names.includes(name) ? "the variant's" : "this generator's";
   // the look's fixed designs: copied, so a later change to the look doesn't reach the generator
   const fixed = Object.fromEntries(
     Object.entries(look.fixed || {}).map(([name, d]) => [
@@ -981,7 +993,9 @@ function generatorOf(look, inVariant = null) {
     for (const p of kept)
       if (!patterns.includes(p))
         throw new Error(
-          `slots: "${slot}" lists "${p}", which isn't one of this generator's patterns`,
+          helpers.has(p)
+            ? `slots.${slot}: ${notAChoice(p)}`
+            : `slots: "${slot}" lists "${p}", which isn't one of ${whose(p)} patterns`,
         );
     slotChoices[slot] = expand(kept);
   }
@@ -1264,12 +1278,16 @@ function generatorOf(look, inVariant = null) {
       );
   };
 
-  const checkPattern = (name) =>
-    patternNamed(name, library, motifs) && choices.includes(name)
-      ? name
-      : (() => {
-          throw new Error(`"${name}" is not one of this generator's patterns`);
-        })();
+  const checkPattern = (name) => {
+    if (typeof name === "string" && helpers.has(baseName(name)))
+      throw new Error(notAChoice(name));
+    patternNamed(name, library, motifs);
+    if (!choices.includes(name))
+      throw new Error(
+        `"${name}" is not one of ${whose(baseName(name))} patterns`,
+      );
+    return name;
+  };
 
   // A fixed design: checked as a design is, field by field, given in full, and drawing nothing of the item (see itemRead)
   const inField = (path, f) => {
@@ -1768,7 +1786,9 @@ function generatorOf(look, inVariant = null) {
   function checkColours(design) {
     scheme.hex(design.base);
     if (!Array.isArray(design.accents) || design.accents.length !== accents)
-      throw new Error(`a design needs exactly ${accents} accents`);
+      throw new Error(
+        `a design needs exactly ${accents} accents${Array.isArray(design.accents) ? `; this one has ${design.accents.length}` : ""}`,
+      );
     design.accents.forEach(scheme.hex);
     if (new Set(design.accents).size !== design.accents.length)
       throw new Error(
@@ -2923,12 +2943,15 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
   // checks a stored design as `g` draws it, in the item's variant in a look with variants
   const checkFits = (g, item) => {
     const fits = FITS.get(g);
+    const { variant } = item;
     if (fits) fits(item);
+    else if (g.vocabulary.variants?.includes(variant))
+      checkIn(variant, () => g.check(item.design, { variant }));
     else
       g.check(
         item.design,
-        g.vocabulary.variants?.length && item.variant != null
-          ? { variant: item.variant }
+        g.vocabulary.variants?.length && variant != null
+          ? { variant }
           : undefined,
       );
   };
@@ -3351,9 +3374,10 @@ function generatorWithVariants(look, variants) {
   SEEDS.set(generator, composeSeeds);
   SIZES.set(generator, lookSizes);
   FIXED.set(generator, fixed);
-  FITS.set(generator, (item) =>
-    inVariant(item.variant, itemName(item)).check(item.design),
-  );
+  FITS.set(generator, (item) => {
+    const variant = variantOf(item.variant, itemName(item));
+    checkIn(variant, () => each[variant].check(item.design));
+  });
   if (coloured) COLOURED.add(generator);
   return generator;
 }
