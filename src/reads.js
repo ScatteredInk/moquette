@@ -3,7 +3,7 @@
 // the built shapes it can reach). Each read is required unless the look gives a fallback: an optional text node, a cutout
 // with a child to draw without its image, a param or lookup with
 // `otherwise`. A lookup's entry is chosen from params alone: when the params are known, only the chosen entry is read.
-// When the images given are known, a cutout showing its image reads nothing of its child.
+// When the images given are known, a cutout whose image covers its child reads nothing of the child.
 
 import { isValue, isLookup, lookupEntry, resolve } from "./values.js";
 import { own } from "./util.js";
@@ -309,10 +309,12 @@ export function layoutReads(node, reads, env, path = "L") {
     );
   if (node.type === "cutout" && node.content !== undefined)
     add(reads, "content", node.content, !node.child);
-  // a cutout showing its image doesn't draw its child, so nothing inside the child is read
+  // a cutout whose image covers it doesn't draw its child, so nothing inside the child is read; a contained image is drawn
+  // over the child
   const imageShown =
     node.type === "cutout" &&
     node.content !== undefined &&
+    node.fit !== "contain" &&
     given("content", own(env.content, node.content));
   const shapes = env.shapes ?? NO_SHAPES;
   // a cutout's shape: those its own can name, or the window the design takes (for a draft, every window)

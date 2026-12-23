@@ -89,7 +89,7 @@ gen.draw(tide, 'picture');
 
 - Bytes (a `Uint8Array`) are written as a `data:` URL, its type read from the first bytes. Only PNG, JPEG and GIF are taken, the types `toPng` reads; other bytes throw, naming the item, the image and the path. The drawing holds its images, so it shows them wherever it is opened, and `toPng` needs no `images` for it.
 - A string is written as the `href`, such as an object URL for bytes a page holds: `blob:http://localhost:5317/9f1c…`.
-- `{ href, size }` is written as a string is, its `href`; `size` is the image's `[width, height]` in pixels, numbers above 0, used to place [a part](#the-part-of-an-image): `images: (path) => ({ href: urls.get(path), size: [1600, 1200] })`.
+- `{ href, size }` is written as a string is, its `href`; `size` is the image's `[width, height]` in pixels, numbers above 0, used to place [a part](#the-part-of-an-image) or [a whole image](/guide/layouts#the-whole-image): `images: (path) => ({ href: urls.get(path), size: [1600, 1200] })`.
 - Without `images`, `draw` throws for a path, naming the item, the image and the path. A path is never written into SVG.
 - If `images` throws or returns nothing, `draw` throws, naming the item, the image and the path. `placeholders` doesn't change this.
 
@@ -116,21 +116,26 @@ gen.draw(arch, 'picture', { images: (path) => readFileSync(join(folder, path)) }
 
 `checkCollection`, `parseCollection` and `draw` (for `options.content` too) refuse a malformed value, and a `show` whose `src` is `""` or isn't a path or a `data:` URL, naming the item and the image. `formatCollection` writes the value as given.
 
-The part is placed in the cutout's frame, the bounding box of its outline (`[15, 15, 570, 570]` for the picture disc's face):
+In a cutout with [`fit: 'contain'`](/guide/layouts#the-whole-image), only the part shows, whole inside the outline. In any other, the part is placed in the cutout's frame, the bounding box of its outline (`[15, 15, 570, 570]` for the picture disc's face):
 
 - The image is scaled to the largest size at which the part fits in the frame, but never below the size at which it covers the frame with a bleed of 1 on each side (`[14, 14, 572, 572]` for the face), so no edge of the image meets the outline.
 - The part's centre goes to the frame's centre, moved only as far as the image needs to keep covering the frame.
 - The outline clips the image. A part the size of the whole image gives the image covering the frame.
 
-`draw` reads the width and height from the header of a PNG, JPEG or GIF: the bytes `images` returns, or a `data:` URL's. `images` may give the size instead, as `{ href, size }`. It throws, naming the item, the image and the path, with `placeholders` too:
-
-- for a string from `images`, which gives no size;
-- for a header whose size it can't read, or a `data:` URL that isn't PNG, JPEG or GIF;
-- for a JPEG whose EXIF orientation isn't 1. A browser turns such an image and `toPng` doesn't, so each would show a different part; store the image upright.
-
-An image without a `show` draws as before: it covers 1.2 × the cutout's size around its centre, with `preserveAspectRatio="xMidYMid slice"`, and its header isn't read. A `show` changes the default ids.
+Without a `show`, and without `fit: 'contain'` on the cutout, an image covers 1.2 × the cutout's size around its centre, with `preserveAspectRatio="xMidYMid slice"`, and its header isn't read. A `show` changes the default ids.
 
 `geometry` takes `{ src, show }` in `options.content`, and places what it places without one. `changes` and `changesSince` give both generators each image as its `src` string, so a generator from an earlier version can draw it; they don't compare how a part is placed.
+
+## The size of an image
+
+An image with a `show`, and every image in a cutout with `fit: 'contain'`, is placed by its width and height. `draw` reads them from the header of a PNG, JPEG or GIF: the bytes `images` returns, or a `data:` URL's. `images` may give the size instead, as `{ href, size }`. It throws, naming the item, the image and the path, with `placeholders` too:
+
+- for a string from `images`, which gives no size;
+- for any other URL in `content`, such as `https:`, in a cutout with `fit: 'contain'` (with a `show`, it is refused wherever it is);
+- for a header whose size it can't read, or a `data:` URL that isn't PNG, JPEG or GIF;
+- for a JPEG whose EXIF orientation isn't 1. A browser turns such an image and `toPng` doesn't, so each would show it differently; store the image upright.
+
+`changes` and `changesSince` read no file, and place every image in a cutout with `fit: 'contain'` as if it were square, for both generators.
 
 ## Missing fields
 
@@ -222,6 +227,7 @@ Each region has:
 A cutout's child is a region of its own, its path ending in `'child'`, clipped by the outline. Its box is:
 
 - when the item gives the image the cutout's `content` names: the cutout's box 1.2 × `size` about its centre, whatever the child is, with no regions inside it. The child isn't drawn; the image covers that box. With a part (`show`), `draw` writes the image larger than the box and the outline clips it; the region's box is still the 1.2 × `size` box. A lookup in the child's place that chooses nothing for the item's params gives no child region.
+- with `fit: 'contain'`, whose image lies over the child: as when the image isn't given. The image's own rectangle isn't given, as `geometry` reads no image.
 - when the image isn't given, or the cutout has no `content`: for a `fill` child, the 1.2 × `size` box its pattern is painted in; for any other child, the outline's bounding box, and the regions inside it follow.
 
 The 1.2 × `size` box is grown to cover a shape that reaches past it ([Layouts](/guide/layouts)). Nothing inside a pattern has a region.

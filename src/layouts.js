@@ -29,6 +29,7 @@ import {
   polygonPath,
 } from "./geometry.js";
 import { round6 } from "./outline.js";
+import { largestInside } from "./contain.js";
 import { rgb, textColourOf, tonesOf } from "./colour.js";
 import { attr, own } from "./util.js";
 import {
@@ -91,12 +92,13 @@ export function edge(opts) {
   return { type: "edge", ...opts };
 }
 /**
- * a region outlined by a shape: `{ shape | windowSlot, content, at, size, rotate, mirror, stroke, strokeWidth, duotone }`,
+ * a region outlined by a shape: `{ shape | windowSlot, content, fit, at, size, rotate, mirror, stroke, strokeWidth, duotone }`,
  * showing the image the item's `content[content]` names, else its child, else `colour`; the child, any layout node or a
  * lookup of them, is clipped to the outline and framed by its bounding box, except a `fill`, which fills a box 1.2 × size
  * about the centre; `size` is a fraction of the region's shorter side, or `[w, h]`, fractions of its width and height;
  * `mirror` and then `rotate` (degrees clockwise, about the centre) turn the outline and everything in it;
  * an image is required when the cutout has no child; what the child reads is required only when it is drawn;
+ * with `fit: 'contain'` the whole image lies inside the outline, over the child, else over `colour`;
  * `stroke` (a colour slot) and `strokeWidth` (px) draw its edge;
  * `duotone` (two or more colour slots, from shadows to highlights) recolours the image through their colours;
  * `{ darkFirst: [slots] }` in it gives its slots darkest first, and one end may be a list of slots, of which the first
@@ -305,8 +307,8 @@ export const framed = ([fx, fy, fw, fh], [W, H], [px, py, pw, ph]) => {
  * Draw a layout. env: `{ name (the layout's, for errors), path (the layout's keys in the look), design, seed (the design's),
  * colours, pattern(slot, or { pattern: name }) → pattern node, paintOpts, params, content, text, placeholders, idPrefix,
  * regions, image }`.
- * `image(name, value)` gives `{ href, size }` for a cutout's image: the href it is drawn with (default: the value's src) and,
- * for an image with a `show`, its [width, height], which places the part in the cutout's frame.
+ * `image(name, value, contained)` gives `{ href, size }` for a cutout's image: the href it is drawn with (default: the value's
+ * src) and, for an image with a `show` or a contained one, its [width, height], which places it.
  * With `regions` (a list), nothing is painted and no colour is read: the walk adds each node's region to the list, for
  * geometry. `writtenKeys(keys)`, if given, gives a node's keys in the look as written. Returns `{ body, anchors }`.
  */
@@ -348,6 +350,14 @@ export function renderLayout(layout, w, h, env) {
     withTurn(r);
     regions.push(r);
     return r;
+  };
+  // the largest rectangle of some proportions in a shape's unit box, found once a drawing for each shape and proportions
+  const rectangles = new Map();
+  const rectangleIn = (kind, cmds, ratio) => {
+    const key = `${kind}|${ratio}`;
+    if (!rectangles.has(key))
+      rectangles.set(key, largestInside(cmds, ratio, 1));
+    return rectangles.get(key);
   };
   let n = 0;
   const id = () => `${env.idPrefix}-${(n++).toString(36)}`;
@@ -872,7 +882,8 @@ export function renderLayout(layout, w, h, env) {
   /**
    * A cutout's shape, placed before any turn: its name `kind`, its `sizeBox` (from `placing`), its path commands `cmds`
    * (none for a built shape whose area is empty), its `outline` as path data, the `box` a pattern or image fills and
-   * `frame()`, the outline's bounding box, which frames any other child and an image's part
+   * `frame()`, the outline's bounding box, which frames any other child and an image's part. `inscribed(w, h)` is the
+   * largest rectangle w : h inside the outline, null when none fits
    */
   function cutoutShape(node, { cx, cy, sw, sh, pair, sizeBox }, v, F) {
     const kind = node.shape
@@ -905,22 +916,29 @@ export function renderLayout(layout, w, h, env) {
       const [x0, y0, x1, y1] = outlineBox(cmds);
       return [cx + x0 * sw, cy + y0 * sh, (x1 - x0) * sw, (y1 - y0) * sh];
     };
-    return { kind, sizeBox, cmds, outline, box, frame };
+    const inscribed = (w, h) => {
+      if (!(sw > 0 && sh > 0)) return null;
+      // the proportions in the shape's unit box, which the size box stretches
+      const r = rectangleIn(kind, cmds, pair ? (w * sh) / (h * sw) : w / h);
+      return r && [cx + r[0] * sw, cy + r[1] * sh, r[2] * sw, r[3] * sh];
+    };
+    return { kind, sizeBox, cmds, outline, box, frame, inscribed };
   }
   /**
-   * What a cutout holds: `content`, the image it names with `content`, shown in place of the child, and `kid`, the child
-   * or the node a lookup chooses for it, with its config path `kidKeys`. Behind an image the child isn't drawn, so a
-   * lookup that chooses none isn't refused
+   * What a cutout holds: `content`, the image it names with `content`; `covered`, whether the image is shown in place of
+   * the child, as one that isn't contained is; and `kid`, the child or the node a lookup chooses for it, with its config
+   * path `kidKeys`. A covered child isn't drawn, so a lookup that chooses none isn't refused
    */
   function cutoutInside(node, keys) {
     const content =
       node.content !== undefined ? own(env.content, node.content) : null;
-    if (node.child === undefined) return { content };
+    const covered = !!content && node.fit !== "contain";
+    if (node.child === undefined) return { content, covered };
     try {
       const [kid, kidKeys] = chosen(node.child, [...keys, "child"]);
-      return { content, kid, kidKeys };
+      return { content, covered, kid, kidKeys };
     } catch (e) {
-      if (content) return { content };
+      if (covered) return { content, covered };
       throw e;
     }
   }
@@ -929,7 +947,13 @@ export function renderLayout(layout, w, h, env) {
    * child's region: the box the child's pattern (or the image) is painted in, clipped by the outline. A required image
    * that is missing is marked
    */
-  function reportCutout(node, shape, { content, kid, kidKeys }, path, region) {
+  function reportCutout(
+    node,
+    shape,
+    { content, covered, kid, kidKeys },
+    path,
+    region,
+  ) {
     const [bx, by, bw, bh] = roundBox(shape.sizeBox);
     if (node.anchor)
       anchors[node.anchor] = withTurn({ x: bx, y: by, w: bw, h: bh });
@@ -943,7 +967,7 @@ export function renderLayout(layout, w, h, env) {
     // an empty built shape draws nothing, so it gives no regions inside it, as a node whose when is false
     if (!shape.cmds.length || !kid) return;
     // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
-    if (kid.type === "fill" || content)
+    if (kid.type === "fill" || covered)
       addRegion(kid, kidKeys, shape.box, ctxFor(`${path}/c`));
     else {
       const [fx, fy, fw, fh] = shape.frame();
@@ -951,12 +975,21 @@ export function renderLayout(layout, w, h, env) {
     }
   }
   /**
-   * A cutout's painted inside, clipped to its outline: its image, else its child, else a coloured shape; with
-   * placeholders, an image that is required (the cutout has no child) and missing is drawn as the cutout's outline
+   * A cutout's painted inside, clipped to its outline: the image that covers it, else its child or a coloured shape, with
+   * a contained image over it
    */
-  function paintCutout(node, shape, { content, kid, kidKeys }, v, path, F) {
+  function paintCutout(node, shape, inside, v, path, F) {
+    const { content, covered } = inside;
+    if (covered) return paintImage(node, shape, content, v);
+    const behind = paintChild(node, shape, inside, v, path, F);
+    return content ? behind + paintContained(node, shape, content, v) : behind;
+  }
+  /**
+   * A cutout's child, clipped to its outline, else a coloured shape; with placeholders, an image that is required (the
+   * cutout has no child) and missing is drawn as the cutout's outline
+   */
+  function paintChild(node, shape, { content, kid, kidKeys }, v, path, F) {
     const { outline, box, frame } = shape;
-    if (content) return paintImage(node, shape, content, v);
     // a fill fills the box
     if (kid?.type === "fill") {
       const { pattern, seed } = filling(kid, ctxFor(`${path}/c`, F));
@@ -978,7 +1011,7 @@ export function renderLayout(layout, w, h, env) {
         ? `<clipPath id="${cid}"><path d="${outline}"/></clipPath><g clip-path="url(#${cid})">${body}</g>`
         : "";
     }
-    if (node.content !== undefined && env.placeholders)
+    if (node.content !== undefined && !content && env.placeholders)
       return `<path d="${outline}" fill="none" stroke="${colour("ink")}" stroke-width="2"/>`;
     return `<path d="${outline}" fill="${colour(v("colour", DEFAULTS.cutout.colour))}"/>`;
   }
@@ -991,7 +1024,31 @@ export function renderLayout(layout, w, h, env) {
     return `${filter}<clipPath id="${cid}"><path d="${shape.outline}"/></clipPath><g clip-path="url(#${cid})"><image href="${attr(href)}" x="${round(ix)}" y="${round(iy)}" width="${round(iw)}" height="${round(ih)}" preserveAspectRatio="${part ? "none" : "xMidYMid slice"}"${use}/></g>`;
   }
   /**
-   * Where a cutout's image is drawn: its `href`, `at` ([x, y, width, height]) and `part`, the frame when a part is shown in
+   * A cutout's contained image `content`: the whole of it, or the part its `show` names, in the largest rectangle of its
+   * proportions inside the outline; nothing when none fits
+   */
+  function paintContained(node, shape, content, v) {
+    const { href, size } = env.image(node.content, content, true),
+      show = typeof content === "string" ? null : content.show,
+      [px, py, pw, ph] = show ?? [0, 0, 1, 1],
+      rect = shape.inscribed(pw * size[0], ph * size[1]);
+    if (!rect) return "";
+    const [x, y, w, h] = rect,
+      iw = w / pw,
+      ih = h / ph;
+    const { filter, use } = duotone(v("duotone"), show ? rect : null);
+    const image = `<image href="${attr(href)}" x="${round(x - px * iw)}" y="${round(y - py * ih)}" width="${round(iw)}" height="${round(ih)}" preserveAspectRatio="none"${use}/>`;
+    if (!show) return `${filter}${image}`;
+    // the image reaches past the part it shows, which the rectangle clips it to
+    const cid = id(),
+      clip = pathData(
+        polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]),
+        IDENTITY,
+      );
+    return `${filter}<clipPath id="${cid}"><path d="${clip}"/></clipPath><g clip-path="url(#${cid})">${image}</g>`;
+  }
+  /**
+   * Where an image that covers its cutout is drawn: its `href`, `at` ([x, y, width, height]) and `part`, the frame when a part is shown in
    * it, else null. An image covers the box; one that names a part, with its size known, shows the part in the frame
    */
   function placeImage(node, { box, frame }, content) {

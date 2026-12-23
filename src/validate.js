@@ -101,6 +101,7 @@ export const LAYOUT_OPTIONS = {
     "colour",
     "duotone",
     "content",
+    "fit",
     "child",
   ],
   panels: ["slots", "count", "jitter", "rule", "ruleColour"],
@@ -146,6 +147,7 @@ export const CHOICES = {
   "shape.mirror": ["x", "y"],
   "line.mirror": ["x", "y"],
   "cutout.mirror": ["x", "y"],
+  "cutout.fit": ["cover", "contain"],
   "line.cap": ["butt", "round", "square"],
   "repeat.lattice": LATTICES,
   "repeat.group": Object.keys(WALLPAPER),
@@ -163,7 +165,7 @@ export const PLAIN = {
   subdivide: ["depth", "min", "rule", "ruleColour"],
   ref: ["depth"],
   fill: ["strip"],
-  cutout: ["windowSlot"],
+  cutout: ["windowSlot", "fit"],
   panels: ["count"],
   box: ["at", "size"],
 };
@@ -911,12 +913,26 @@ export function checkLayout(node, path, inPattern = false) {
       fail(`${path}.anchor`, `an anchor ${NOT_IN_PATTERN}`);
     if (node.type === "cutout" && node.content !== undefined)
       fail(`${path}.content`, `a cutout's content ${NOT_IN_PATTERN}`);
+    if (node.type === "cutout" && node.fit !== undefined)
+      fail(
+        `${path}.fit`,
+        `a cutout's image, and so its fit, ${NOT_IN_PATTERN}`,
+      );
     if (node.type === "split" && Array.isArray(node.parts))
       node.parts.forEach((p, i) => {
         if (Array.isArray(p) && p[0] === "auto")
           fail(`${path}.parts[${i}][0]`, `an 'auto' part ${NOT_IN_PATTERN}`);
       });
   }
+  if (
+    node.type === "cutout" &&
+    node.fit === "contain" &&
+    node.content === undefined
+  )
+    fail(
+      `${path}.fit`,
+      "fit: 'contain' places the cutout's image, and it names none; give it content",
+    );
   for (const [k, x] of Object.entries(node)) {
     if (k === "type" || k === "anchor" || x === undefined) continue;
     if (k === "child") checkChild(x, `${path}.child`, inPattern);

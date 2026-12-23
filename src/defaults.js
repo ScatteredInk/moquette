@@ -53,6 +53,7 @@ export const DEFAULTS = freeze({
   edge: { side: "left", thickness: 0.1, colour: "contrast" },
   cutout: {
     windowSlot: "window",
+    fit: "cover",
     at: [0.5, 0.5],
     size: 0.6,
     rotate: 0,

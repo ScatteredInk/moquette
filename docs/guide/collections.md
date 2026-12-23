@@ -125,7 +125,7 @@ A new look can change how stored designs draw, and it can leave some designs it 
 - Each item is drawn with both generators in every layout of the current generator, with `placeholders`, at the size each resolves (the item's `sizes[layout]`, else its own look's `sizes[layout]`), and at every size the option `sizes` (layout → list of `[width, height]`) adds.
 - When either look has no palette ([A look without a palette](/guide/concepts#a-look-without-a-palette)), the two looks' [geometry](/guide/drawing#geometry) is compared in place of their drawings.
 - Drafts are skipped, and, in a look with a palette, so are designs that hold only layout choices.
-- An image named by a path beside the collection is written as its path; no file is read ([Image paths](/guide/drawing#image-paths)).
+- An image named by a path beside the collection is written as its path; no file is read ([Image paths](/guide/drawing#image-paths)). An image in a cutout with `fit: 'contain'` is placed as if it were square.
 
 `next.refit(collection)` applies the change and returns `{ collection, renewed }`:
 

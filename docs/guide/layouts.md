@@ -19,7 +19,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
-| `cutout({ shape \| windowSlot, content, at, size, rotate, mirror, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it), or `[w, h]`, fractions of the region's width and height; `at` is its centre, default `[.5, .5]`; `rotate` and `mirror` turn it with everything in it (see [Placing a cutout](#placing-a-cutout)). The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` (each side of `[w, h]`) about the centre, grown to cover a shape that reaches past it, and its `when` is ignored, as before; any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
+| `cutout({ shape \| windowSlot, content, fit, at, size, rotate, mirror, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it), or `[w, h]`, fractions of the region's width and height; `at` is its centre, default `[.5, .5]`; `rotate` and `mirror` turn it with everything in it (see [Placing a cutout](#placing-a-cutout)). The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](#cutout-content)); without one, or behind one with `fit: 'contain'`, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` (each side of `[w, h]`) about the centre, grown to cover a shape that reaches past it, and its `when` is ignored, as before; any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
 | `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn: each entry is a pattern slot, or `{ pattern, key }` for a [pattern placed directly](#a-pattern-placed-directly). `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
 | `border({ thickness, slot, join, corner })` | strips `thickness` px thick round all sides of the region, filled with `slot`, or with a [pattern placed directly](#a-pattern-placed-directly) (`pattern` and `key` in place of `slot`). See [Borders](#borders) |
 | `anchor(name)` | an empty region whose box is reported |
@@ -143,7 +143,7 @@ cutout({ shape: once(pick('arch', 'semi'), 'form'), mirror: 'x' })      // a sha
 
 - `[w, h]` sizes only a shape that doesn't keep its proportions, such as a square, a triangle or a polygon written as path commands. `createGenerator` refuses it, naming the shape, when any shape the cutout can name is curved, a star, a `polygon(n)`, a hexagon or a [built shape](/reference/shapes#built-shapes) that holds one; for a `windowSlot`, any of the look's `windows`.
 - `at` and `size` are pairs or numbers whose numbers can be values, or one value that gives the whole: `size: lookup('grid', { blocks: [.75, .75] }, .5)`. Lists of one length under `once` with one key are drawn together: `at: once(pick([.3, .3], [.7, .7]), 'place')` and `size: once(pick(.6, .4), 'place')` give the first of both or the second of both.
-- `shape` is a shape's name, or a value whose names are written in the look: `lookup`, [`byVariant`](/guide/variants#drawing-by-variant), `pick`, `once`, `cycle`, `cycleBy` or `shared`. A `param` is refused, as every shape a cutout can name is checked when the generator is made. `windowSlot` and `content` are plain names.
+- `shape` is a shape's name, or a value whose names are written in the look: `lookup`, [`byVariant`](/guide/variants#drawing-by-variant), `pick`, `once`, `cycle`, `cycleBy` or `shared`. A `param` is refused, as every shape a cutout can name is checked when the generator is made. `windowSlot` and `content` are plain names, and `fit` a plain choice.
 - `rotate` is in degrees clockwise about the cutout's centre, default `0`. `mirror` is `'x'` (left and right swap), `'y'` (top and bottom swap), or `false` or `null` for none, the default. Both take any value. The outline is sized and mirrored, then turned.
 - What the cutout holds turns and mirrors with it: its child, its image and its stroke, whose width stays in px. Mirrored text and pictures read backwards. For an upright picture in a turned outline, turn a part of a [built shape](/reference/shapes#built-shapes).
 - A cutout isn't clipped to its region: a turned one can reach outside it.
@@ -151,7 +151,7 @@ cutout({ shape: once(pick('arch', 'semi'), 'form'), mirror: 'x' })      // a sha
 
 ## Cutout content
 
-A cutout shows an image from the item when it names one with `content`: the item's `content[name]`, a path beside the collection or a URL ([Image paths](/guide/drawing#image-paths)), cropped to fill the shape (`preserveAspectRatio="xMidYMid slice"`). An image that names a part, `{ src, show }`, shows that part as large as fits in the shape ([The part of an image](/guide/drawing#the-part-of-an-image)). Only cutouts show images; a cutout without `content` shows none.
+A cutout shows an image from the item when it names one with `content`: the item's `content[name]`, a path beside the collection or a URL ([Image paths](/guide/drawing#image-paths)), cropped to fill the shape (`preserveAspectRatio="xMidYMid slice"`) or, with `fit: 'contain'`, whole inside it ([The whole image](#the-whole-image)). An image that names a part, `{ src, show }`, shows that part as large as fits in the shape ([The part of an image](/guide/drawing#the-part-of-an-image)). Only cutouts show images; a cutout without `content` shows none.
 
 ```js
 cutout({ windowSlot: 'window', content: 'photo' }, fill('photo'))   // the photo, or the photo slot's pattern without one
@@ -159,7 +159,7 @@ cutout({ windowSlot: 'window', content: 'headshot' })                // the head
 gen.draw({ id: 'quartet', content: { photo: '/quartet.jpg' }, design }, 'poster')
 ```
 
-With a child, the image is optional: an item without it shows the child, and what the child reads is required only then. Without a child, the image is required: `draw` refuses an item without it.
+With a child, the image is optional: an item without it shows the child, and what the child reads is required only then (with `fit: 'contain'`, always). Without a child, the image is required: `draw` refuses an item without it.
 
 ### Duotone
 
@@ -186,6 +186,25 @@ duotone: lookup('tones', { plain: false, light: [{ darkFirst: ['a', 'b'] }, 'pap
 ```
 
 `createGenerator` refuses a malformed run, or a slot the look lacks, in every run written in the look, including those inside values. A run that arrives through `param()` is checked when it is drawn. The design records nothing for a duotone: the order and the choice come from its colours.
+
+### The whole image
+
+`fit` says how the image sits in the outline: `'cover'`, the default, fills it; `'contain'` draws the whole image as large as fits inside it.
+
+```js
+// the whole sleeve photo in the design's window, with the base colour round it
+cutout({ windowSlot: 'window', size: .8, content: 'sleeve', fit: 'contain', colour: 'base' })
+// over a pattern
+cutout({ shape: 'circle', content: 'sleeve', fit: 'contain' }, fill('primary'))
+```
+
+- Behind the image the cutout is drawn as it is without one: its child, else its `colour`. The order is child or colour, image, stroke. `duotone` recolours the image only.
+- The image is upright in the cutout, turning with it, and no edge of the outline enters it, the edges of holes included; it can touch the outline. An image that names a part, `{ src, show }`, has that part placed so, and nothing round the part shows.
+- The image is centred on the outline's bounding box when an image there is within 1% of the largest possible: in a circle or a square it is in the middle. Otherwise it goes where the largest fits: in a disc with a bite it moves away from the bite. The search for that place is bounded, so in an outline of many narrow pieces, or for a very long image, it can stop at a smaller one. Every engine draws the same.
+- An empty outline, or one no image fits in, shows no image.
+- `draw` needs the image's width and height. It reads them from the image's bytes, or takes them from `images`, and throws without them ([The size of an image](/guide/drawing#the-size-of-an-image)).
+- What the child reads is required whether or not the item gives the image. The image is optional with a child and required without one.
+- `fit` without `content` is refused for `'contain'` when the generator is made, and a pattern's cutout takes neither.
 
 ## Choosing by an item's params
 
@@ -221,7 +240,7 @@ A layout reads three kinds of field from an item: text (from its `text` nodes), 
 | image | every cutout naming it has a child |
 | param | every `param()` and `lookup()` reading it has an `otherwise` |
 
-A field read only inside a cutout's child is required only of an item that doesn't give the cutout's image.
+A field read only inside a cutout's child is required only of an item that doesn't give the cutout's image; with `fit: 'contain'`, which draws the child behind the image, it is required of every item.
 
 `gen.reads[layout]` states what a layout reads, as plain data, in the look's order:
 
@@ -248,7 +267,7 @@ deck.reads.face.params.rank   // { required: true, values: ['1', …, '13', 'jok
 - `alternatives` gives each alternative's `{ text, content, params }`, or `{}` for a layout without alternatives. A field is required at the top level if any alternative requires it.
 - `variants` gives the same for each of the look's [variants](/guide/variants), or `{}` in a look without them.
 
-An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the children of cutouts whose image isn't given, the entries its lookups choose by its params, the patterns it chose for the slots those nodes fill, and the patterns those nodes place directly. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params and images reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved; a lookup standing for a child in a pattern is resolved by the params, like one in a layout. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
+An item with a design needs what its design reaches: the alternative it draws, the nodes whose `when` is true, the children of cutouts whose image isn't given or has `fit: 'contain'`, the entries its lookups choose by its params, the patterns it chose for the slots those nodes fill, and the patterns those nodes place directly. Every read in those counts, whatever a value later picks: `pick(.3, param('u'))` needs `u` for every design. A lookup under `pick`, `cycle` or another value that differs from cell to cell counts with all its entries. A draft, an item without a design, needs what its params and images reach in every alternative and in every pattern its slots allow: a `when` without a value drawn at random (`pick`, `range`, `chance`) and every lookup are resolved by its params, so a draft joker reaches the jester and not the pips. A `when` inside a pattern isn't resolved; a lookup standing for a child in a pattern is resolved by the params, like one in a layout. [Drawing](/guide/drawing#missing-fields) describes what `draw` does with a missing field, and `gen.problems(item)` lists an item's missing and unmatched fields and the fields no layout reads.
 
 A [built shape](/reference/shapes#built-shapes) is read wherever it is reached: through a cutout's `shape`, also in a pattern's region, through the design's window (for a draft, every window), through a pattern `shape` node's kind, with or without a child, and through the motif of an open pattern (for a draft, every motif). Its parts' options count as the layout's reads, so a param read only by parts is read. A kind given by `param` reaches the shape the item's value names, and one given by `lookup` only the chosen entry; a kind given by `pick` reaches every shape it can name. `gen.reads[layout]`, which has no item, counts the parts of every built shape a kind given by `param` could name. Parts never vary from cell to cell: a part's `when` without a value drawn at random is resolved by the params, for designs and drafts, so only the parts it keeps are read.
 
