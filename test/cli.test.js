@@ -970,6 +970,44 @@ test("the moquette executable stops quietly when its output pipe is closed", {
   assert.equal(code, 0);
 });
 
+// a write to a closed pipe fails with EPIPE, or on macOS, where a pipe Node makes is a socket, sometimes with ENOTCONN:
+// which one is a race, so the write's error is made here
+test("the moquette executable stops quietly on either error a closed output gives, and reports any other", {
+  skip: !!(globalThis.Bun || globalThis.Deno),
+}, () => {
+  const bin = fileURLToPath(new URL("../bin/moquette.js", import.meta.url));
+  const run = (code, syscall) => {
+    const error = `Object.assign(new Error("${syscall} ${code}"), { code: "${code}", syscall: "${syscall}" })`;
+    const preload = `process.stdout.write = () => { process.stdout.destroy(${error}); return false; };`;
+    return spawnSync(
+      process.execPath,
+      [
+        "--import",
+        `data:text/javascript,${encodeURIComponent(preload)}`,
+        bin,
+        "compose",
+        EXAMPLE,
+        "a",
+      ],
+      { encoding: "utf8" },
+    );
+  };
+  for (const code of ["EPIPE", "ENOTCONN"]) {
+    const { status, stderr } = run(code, "write");
+    assert.equal(stderr, "", code);
+    assert.equal(status, 0, code);
+  }
+  for (const [code, syscall] of [
+    ["EIO", "write"],
+    ["ENOSPC", "write"],
+    ["ENOTCONN", "read"],
+  ]) {
+    const { status, stderr } = run(code, syscall);
+    assert.match(stderr, new RegExp(`${syscall} ${code}`));
+    assert.notEqual(status, 0, code);
+  }
+});
+
 test("render checks every layout and file name before writing, and reports what it wrote", async () => {
   const bad = await cli([
     "render",
