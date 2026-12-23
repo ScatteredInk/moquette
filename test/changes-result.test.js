@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createGenerator as previousVersion } from "moquette-0.3";
+import { createGenerator as version04 } from "moquette-0.4";
 import {
   createGenerator,
   cutout,
@@ -282,7 +283,7 @@ test("changes: a fixed layout a look can't draw is an error in fixed, for either
 test("changesSince: a fixed layout the previous version can't draw is an error in fixed, which says how to compare it (#183)", () => {
   const current = make({ fixed: { two: back } });
   const error =
-    'the previous version has no fixed design for it: compare the look without `fixed` first, then add it and check "two" with `changes`';
+    'the previous version\'s look gives "two" no fixed design: compare the look without `fixed` first, then add it and check "two" with `changes`';
   const expected = listed([], { errors: [{ layout: "two", error }] });
   // one error, whatever the sizes; the look the previous version has is the same, without fixed
   assert.deepEqual(current.changesSince(collection, gen), expected);
@@ -294,7 +295,21 @@ test("changesSince: a fixed layout the previous version can't draw is an error i
   const { two, ...without } = layouts;
   assert.deepEqual(
     current.changesSince(collection, make({ layouts: without })),
-    expected,
+    listed([], {
+      errors: [
+        {
+          layout: "two",
+          error: `the previous version's look has no layout "two"`,
+        },
+      ],
+    }),
+  );
+  // fixed there too, but not drawn: the previous version's own error
+  assert.deepEqual(
+    current.changesSince(collection, make({ cell: 0.2, fixed: { two: back } })),
+    listed([], {
+      errors: [failure("the previous version", "two", [40, 40])],
+    }),
   );
   // the other order: without fixed first, then changes
   assert.deepEqual(gen.changesSince(collection, gen), listed());
@@ -302,6 +317,59 @@ test("changesSince: a fixed layout the previous version can't draw is an error i
     gen
       .changes(collection, current)
       .items.every((entry) => entry.layouts.join() === "two"),
+  );
+});
+
+test("changesSince: a layout the look of 0.3, 0.4 or this version has but doesn't fix is told from one it lacks", () => {
+  const plain = { one: solid("a"), two: solid("b") };
+  const look = (extra) => ({
+    palette: { colours },
+    layouts: plain,
+    sizes: { one: [10, 10], two: [10, 10] },
+    ...extra,
+  });
+  const design = { ...back, patterns: {} };
+  const current = createGenerator(look({ fixed: { two: design } }));
+  const stored = [{ id: "a", design }];
+  const unfixed =
+    'the previous version\'s look gives "two" no fixed design: compare the look without `fixed` first, then add it and check "two" with `changes`';
+  const lacking = `the previous version's look has no layout "two"`;
+  for (const [version, older] of [
+    ["0.3", previousVersion],
+    ["0.4", version04],
+    ["this version", createGenerator],
+  ]) {
+    const without = older(look());
+    // the refusal changesSince knows a layout without a fixed design by
+    assert.throws(
+      () => without.draw({ id: "fixed" }, "two"),
+      /^Error: item "fixed" has no design/,
+      version,
+    );
+    for (const [previous, error] of [
+      [without, unfixed],
+      [older(look({ layouts: { one: plain.one } })), lacking],
+    ])
+      assert.deepEqual(
+        current.changesSince(stored, previous),
+        listed([], { errors: [{ layout: "two", error }] }),
+        version,
+      );
+  }
+  // 0.4 fixes layouts too
+  assert.deepEqual(
+    current.changesSince(stored, version04(look({ fixed: { two: design } }))),
+    listed(),
+  );
+  // in a look with variants and no defaultVariant, a layout that isn't fixed is refused for its variant
+  const varied = (extra) =>
+    createGenerator(look({ variants: { x: {}, y: {} }, ...extra }));
+  assert.deepEqual(
+    varied({ fixed: { two: { variant: "x", design } } }).changesSince(
+      [{ id: "a", variant: "x", design }],
+      varied(),
+    ),
+    listed([], { errors: [{ layout: "two", error: unfixed }] }),
   );
 });
 
@@ -327,9 +395,9 @@ test("a layout only one look has: changes lists the one lost and not the one gai
   for (const { errors } of items) {
     assert.equal(errors.length, 1);
     assert.equal(errors[0].layout, "four");
-    assert.match(
+    assert.equal(
       errors[0].error,
-      /^the previous version can't draw it in "four" at 40 x 40: "four" is not one of this generator's layouts/,
+      `the previous version's look has no layout "four"`,
     );
   }
   // one only the previous version has isn't listed
@@ -462,11 +530,6 @@ test("the records series moved from 0.3, its look with a layout and a fixed desi
     ({ id }) => id === "telephone-exchange",
   );
   const result = createGenerator(look).changesSince(one, previous);
-  const [{ error }] = result.items[0].errors;
-  assert.match(
-    error,
-    /^the previous version can't draw it in "picture" at 600 x 600: /,
-  );
   assert.deepEqual(result, {
     fixed: {
       layouts: [],
@@ -474,8 +537,7 @@ test("the records series moved from 0.3, its look with a layout and a fixed desi
       errors: [
         {
           layout: "inner",
-          error:
-            'the previous version has no fixed design for it: compare the look without `fixed` first, then add it and check "inner" with `changes`',
+          error: `the previous version's look has no layout "inner"`,
         },
       ],
     },
@@ -484,7 +546,12 @@ test("the records series moved from 0.3, its look with a layout and a fixed desi
         id: "telephone-exchange",
         layouts: ["sleeve", "disc"],
         unsized: [],
-        errors: [{ layout: "picture", error }],
+        errors: [
+          {
+            layout: "picture",
+            error: `the previous version's look has no layout "picture"`,
+          },
+        ],
       },
     ],
   });
