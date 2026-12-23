@@ -1,7 +1,7 @@
 // toPng: SVG to PNG with resvg (WebAssembly), loaded on the first call. No system fonts, transparent background; every
 // image is read before drawing.
 
-import { drawnBox, layersOf } from "./layers.js";
+import { drawnBox, layerBox, layersOf, without } from "./layers.js";
 import { optionsOf } from "./util.js";
 
 const KEYS = ["width", "wasm", "images"];
@@ -195,6 +195,14 @@ const stops = (Resvg, svg, right, bottom) => {
   return false;
 };
 
+/** the box round two */
+const around = (a, b) => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[2], b[2]),
+  Math.max(a[3], b[3]),
+];
+
 /**
  * The SVG on a larger canvas, and its `crop`, or null when it needs none.
  * resvg draws a group that is clipped, masked, faded or blended in a layer of its own, and cuts the layer to within twice
@@ -206,30 +214,46 @@ const withRoom = (Resvg, resvg, svg, width) => {
   const root = rootOf(svg),
     layers = root && layersOf(svg);
   if (!layers) return null;
-  const box = drawnBox(
-    resvg,
-    (s) => new Resvg(s, NO_FONTS),
-    svg,
-    layers.growth,
-  );
-  if (!box) return null;
   const { x, y, w, h } = root;
   // resvg's own rounding of the picture's size
   const right = width ?? Math.round(w),
     bottom = Math.round(h * (width === undefined ? 1 : width / w));
-  // on each axis, where all that is drawn begins and ends, in sizes of the picture; 4 px more, as a layer is a few pixels
-  // larger than what it holds
-  const reach = [
-    [box[0] - x, box[2] - x, w, right],
-    [box[1] - y, box[3] - y, h, bottom],
-  ].map(([from, to, size, px]) => [from / size - 4 / px, to / size + 4 / px]);
-  const cuts = layers.nested && reach.some(([from]) => from < -1);
-  const mayStop = reach.some(
-    ([from, to]) =>
-      from < -2 || to > 2 + (layers.nested ? Math.min(from, 0) : 0),
-  );
-  if (!cuts && !(mayStop && stops(Resvg, svg, right, bottom))) return null;
-  const larger = roomier(svg, root, box, right, bottom);
+  const parse = (s) => new Resvg(s, NO_FONTS);
+  // on each axis, where a box begins and ends, in sizes of the picture; 4 px more, as a layer is a few pixels larger than
+  // what it holds
+  const reach = (box) =>
+    box
+      ? [
+          [box[0] - x, box[2] - x, w, right],
+          [box[1] - y, box[3] - y, h, bottom],
+        ].map(([from, to, size, px]) => [
+          from / size - 4 / px,
+          to / size + 4 / px,
+        ])
+      : [];
+  const cuts = (box) => reach(box).some(([from]) => from < -1);
+  const nestedMayStop = (box) =>
+    reach(box).some(([from, to]) => to > 2 + Math.min(from, 0));
+  const all = drawnBox(parse, svg, layers.growth, resvg);
+  if (!cuts(all) && !nestedMayStop(all)) return null;
+  const { holders, others } = layers,
+    held =
+      holders.length && drawnBox(parse, without(svg, others), layers.growth);
+  // what is in a filter may begin to the left of its layer, which begins in the picture
+  const least = layers.filtered ? -1 : -2;
+  const mayStop =
+    reach(all).some(([from, to]) => from < least || to > 2) ||
+    nestedMayStop(held);
+  let box = null;
+  if (mayStop && stops(Resvg, svg, right, bottom)) box = all;
+  // the box of them all may be larger than what a turned one covers, so each is then measured by itself, but one with a
+  // filter, whose region resvg doesn't measure
+  else if (cuts(held))
+    for (const el of holders) {
+      const own = el.filtered ? held : layerBox(parse, svg, el);
+      if (cuts(own)) box = box ? around(box, own) : own;
+    }
+  const larger = box && roomier(svg, root, box, right, bottom);
   if (!larger) return null;
   if (larger.drawn <= MOST_DRAWN) return larger;
   resvg.free();

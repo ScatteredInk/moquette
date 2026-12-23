@@ -456,3 +456,45 @@ test("a masked group and a filter with a region of its own are measured", async 
     "a masked group",
   );
 });
+
+test("a pattern reaching far out doesn't count for the layers of an image elsewhere in the drawing", async () => {
+  // drawn over 400 million pixels at this width; the image's layers, one in the other, lie inside the picture
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const svg = svgOf(
+    200,
+    100,
+    `${rect(200, 100, "red")}<clipPath id="r"><path d="M0 0H100V100H0Z"/></clipPath><g clip-path="url(#r)">${dot(-900, -900)}${dot(900, 900)}</g><clipPath id="i"><path d="M100 0H200V100H100Z"/></clipPath><g clip-path="url(#i)"><image href="${png}" x="100" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice"/></g>`,
+  );
+  const { at } = pixels(await toPng(svg, { width: 2400 }));
+  assert.deepEqual(at(600, 600), [255, 0, 0, 255]);
+  assert.notDeepEqual(at(1800, 600), [255, 0, 0, 255]);
+});
+
+test("a turned region's layers are measured in the turned frame, so one that loses nothing isn't refused", async () => {
+  // its box is 380 × 380 there, and 540 × 540 on the page, beginning less than the picture's size outside it
+  const svg = svgOf(
+    200,
+    200,
+    `<g transform="rotate(45 100 100)"><g opacity=".5"><path d="M-90-90H290V290H-90Z" fill="red"/><g opacity=".999"><path d="M0 0H10V10H0Z" fill="red"/></g></g></g>`,
+  );
+  await allOf(svg, HALF, "turned", { width: 1700 });
+});
+
+test("what a filter with a region holds doesn't count past the region, unless it holds layers itself", async () => {
+  const region =
+    'filterUnits="userSpaceOnUse" x="-1" y="-1" width="202" height="102"';
+  const filtered = (body) =>
+    svgOf(
+      200,
+      100,
+      `<filter id="f" ${region}><feComponentTransfer/></filter><clipPath id="c"><path d="M0 0H200V100H0Z"/></clipPath><g opacity=".5"><g filter="url(#f)"><g clip-path="url(#c)"><path d="M-20000 0h10v10h-10Z"/>${body}</g></g></g>`,
+    );
+  // it would cover 72 million pixels at this width if the shape far to the left counted
+  await allOf(filtered(rect(200, 100, "red")), HALF, "region", { width: 1200 });
+  await allOf(
+    filtered(`<g opacity=".999">${rect(200, 100, "red")}</g>`),
+    HALF,
+    "layers in it",
+  );
+});
