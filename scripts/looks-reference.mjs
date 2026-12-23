@@ -74,7 +74,10 @@ const GUIDE = {
     "A region sized by its text",
     "../guide/layouts.html#a-region-sized-by-its-text",
   ],
-  fill: ["Strips", "../guide/patterns.html#strips"],
+  fill: [
+    ["A grid over a region", "../guide/layouts.html#a-grid-over-a-region"],
+    ["Strips", "../guide/patterns.html#strips"],
+  ],
   solid: ["Nodes", "../guide/layouts.html#nodes"],
   over: ["Nodes", "../guide/layouts.html#nodes"],
   edge: ["Nodes", "../guide/layouts.html#nodes"],
@@ -227,6 +230,8 @@ const WORDS = {
     "point `[x, y]`, or a value",
   "Value<number | [number, number]> | [Value<number>, Value<number>]":
     "number or `[w, h]`, or a value",
+  "Value<[number, number]> | [Value<number>, Value<number>]":
+    "`[columns, rows]`, or a value",
   "Value<Array<string | string[] | { darkFirst: string[] }> | false | null>":
     "list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value",
 };

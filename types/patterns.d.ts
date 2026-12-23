@@ -90,7 +90,8 @@ export function subdivide(opts: import("./types.js").SubdivideOptions, child: im
  */
 export function ref(name: import("./types.js").Value<string>, opts: import("./types.js").RefOptions): import("./types.js").PatternNode;
 /**
- * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
+ * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
+ * is a fill's grid over it.
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth }`; `layout(node,
  * cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the drawing starts at, and
  * `depth` the refs around it
@@ -110,4 +111,4 @@ export function region(x: any, y: any, w: any, h: any): {
     h: any;
     m: any[];
 };
-export function fit(pattern: any, w: any, h: any): any;
+export function fit(pattern: any, w: any, h: any, gridded?: boolean): any;

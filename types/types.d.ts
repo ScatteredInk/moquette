@@ -541,6 +541,10 @@ export type FillNode = {
      */
     key?: string | undefined;
     /**
+     * `[columns, rows]`, whole numbers from 1 to 64: a grid over the region, its lines evenly spaced. A `subdivide` that divides the region cuts along it; other patterns draw as they do without one
+     */
+    grid?: Value<[number, number]> | [Value<number>, Value<number>] | undefined;
+    /**
      * applies the strip rules in a long thin region
      */
     strip?: boolean | undefined;
@@ -617,7 +621,7 @@ export type CutoutNode = {
     /**
      * the outline's centre, as fractions of the region
      */
-    at?: [Value<number>, Value<number>] | Value<[number, number]> | undefined;
+    at?: Value<[number, number]> | [Value<number>, Value<number>] | undefined;
     /**
      * the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions
      */
@@ -1025,7 +1029,7 @@ export type ShapePart = {
     /**
      * the part's centre, as fractions of the box from its top-left corner
      */
-    at?: [Value<number>, Value<number>] | Value<[number, number]> | undefined;
+    at?: Value<[number, number]> | [Value<number>, Value<number>] | undefined;
     /**
      * a fraction of the box, or [w, h]
      */
@@ -1678,6 +1682,10 @@ export type Region = {
      * the pattern a `fill` or `border` places directly, its name resolved. A name given by a value is left out when the node's `when` is false, and for a fill behind a cutout's image when the item's params don't give it
      */
     pattern?: string | undefined;
+    /**
+     * a `fill`'s grid, `[columns, rows]`, resolved: its lines divide `box` evenly. One given by a value is left out as `pattern` is
+     */
+    grid?: [number, number] | undefined;
     /**
      * as a `panels` node names them, a pattern placed directly as `{ pattern }`, as above
      */

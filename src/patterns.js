@@ -196,6 +196,23 @@ const nested = (ctx, suffix) => ({
   pkey: ctx.pkey + suffix,
 });
 
+// the cells a block of a grid spans, [columns, rows], or null for one cell, which has no line left to cut along
+const spanning = (grid) => (grid[0] * grid[1] > 1 ? grid : null);
+/**
+ * Where subdivide cuts a block that spans `columns` × `rows` cells of a grid: across its longer side (`wide`: its width),
+ * unless that side is one cell long, on the line nearest to where `ratio` would cut, the nearer to the block's start of two
+ * as near. `at` is the line as a fraction of the side; `a` and `b` are the cells each part spans
+ */
+const gridCut = (c, [columns, rows], ratio) => {
+  // sides as long as each other but for rounding count as equal, so a block is cut alike at every size
+  const wide =
+    columns > 1 && (rows === 1 || c.w >= c.h * (1 - Number.EPSILON * 64));
+  const n = wide ? columns : rows,
+    k = Math.min(n - 1, Math.max(1, Math.ceil(ratio * n - 0.5 - EPS)));
+  const part = (cells) => spanning(wide ? [cells, rows] : [columns, cells]);
+  return { wide, at: k / n, a: part(k), b: part(n - k) };
+};
+
 /** a cell enlarged by `px` page pixels on every side */
 const grow = (c, px) => {
   const g = px / scaleOf(c.m);
@@ -934,7 +951,9 @@ function draw(node, cell, ctx) {
           ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>`
           : "";
       let leaf = 0;
-      const go = (c, d, path) => {
+      // `grid` ([columns, rows]): the cells of the fill's grid the block spans, while it spans more than one. The grid lies
+      // over the whole region, and only a subdivide that divides that region gets its cell; every other frame has none
+      const go = (c, d, path, grid = null) => {
         const cc = {
           ...ctx,
           key: ctx.key + path,
@@ -956,15 +975,29 @@ function draw(node, cell, ctx) {
           "ratio",
           resolve(node.ratio ?? DEFAULTS.subdivide.ratio, cc, "ratio"),
         );
-        return c.w >= c.h
-          ? go(sub(c, 0, 0, c.w * r, c.h), d + 1, `${path}a`) +
-              go(sub(c, c.w * r, 0, c.w * (1 - r), c.h), d + 1, `${path}b`) +
-              bar(c, c.w * r - lw / 2, 0, lw, c.h)
-          : go(sub(c, 0, 0, c.w, c.h * r), d + 1, `${path}a`) +
-              go(sub(c, 0, c.h * r, c.w, c.h * (1 - r)), d + 1, `${path}b`) +
-              bar(c, 0, c.h * r - lw / 2, c.w, lw);
+        const { wide, at, a, b } = grid
+          ? gridCut(c, grid, r)
+          : { wide: c.w >= c.h, at: r };
+        return wide
+          ? go(sub(c, 0, 0, c.w * at, c.h), d + 1, `${path}a`, a) +
+              go(
+                sub(c, c.w * at, 0, c.w * (1 - at), c.h),
+                d + 1,
+                `${path}b`,
+                b,
+              ) +
+              bar(c, c.w * at - lw / 2, 0, lw, c.h)
+          : go(sub(c, 0, 0, c.w, c.h * at), d + 1, `${path}a`, a) +
+              go(
+                sub(c, 0, c.h * at, c.w, c.h * (1 - at)),
+                d + 1,
+                `${path}b`,
+                b,
+              ) +
+              bar(c, 0, c.h * at - lw / 2, c.w, lw);
       };
-      return go(cell, 0, "|");
+      const { grid, ...whole } = cell;
+      return go(whole, 0, "|", grid && spanning(grid));
     }
     case "strip":
       return draw(node.child, cell, { ...ctx, strip: true });
@@ -1051,6 +1084,29 @@ export function placedIn(node) {
     return node.slots.flatMap((s, i) => named(s, `slots[${i}].`));
   return [];
 }
+/**
+ * Whether a pattern can cut along a fill's grid: a subdivide that divides the whole region, as the pattern itself, in its
+ * layers, through a ref (`library`: the patterns by name) or chosen by a lookup among them: any entry, or with `params`
+ * the one they choose
+ */
+export function usesGrid(node, library, params = null, seen = new Set()) {
+  const uses = (x) => usesGrid(x, library, params, seen);
+  if (isLookup(node))
+    return params === null
+      ? [...Object.values(node.values), node.otherwise].some(uses)
+      : uses(lookupEntry(node, params).node);
+  if (node?.type === "subdivide") return true;
+  if (node?.type === "layers") return node.children.some(uses);
+  if (node?.type !== "ref") return false;
+  return (
+    uses(node.else) ||
+    refNames(node.name, { params }).some((name) => {
+      if (seen.has(name)) return false;
+      seen.add(name);
+      return uses(own(library, name));
+    })
+  );
+}
 /** the pattern a design's name for it names: "tiles(triangle)" is the open pattern "tiles" with a motif */
 export const baseName = (name) => name.split("(")[0];
 // the names of the patterns a node refers to
@@ -1119,16 +1175,18 @@ export function flows(node) {
 /**
  * The pattern as it should be drawn in a w×h region. In a region more than 3:1, a pattern that doesn't repeat by itself is tiled
  * in square cells. In a strip (more than 5:1), one that does is drawn with one lattice cell across the strip's thickness.
+ * `gridded`: the pattern cuts along a grid over the region, so it is drawn over the whole region, never tiled.
  */
-export const fit = (pattern, w, h) => {
+export const fit = (pattern, w, h, gridded = false) => {
   const aspect = Math.max(w, h) / Math.min(w, h);
-  if (!flows(pattern))
+  if (!gridded && !flows(pattern))
     return aspect > 3 ? row({ size: 1, clip: true }, pattern) : pattern; // each tile clipped to its square
   return aspect > 5 ? { type: "strip", child: pattern } : pattern;
 };
 
 /**
- * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space).
+ * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
+ * is a fill's grid over it.
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth }`; `layout(node,
  * cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the drawing starts at, and
  * `depth` the refs around it

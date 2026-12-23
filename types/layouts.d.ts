@@ -12,6 +12,7 @@ export function split(axis: "x" | "y", parts: Array<import("./types.js").SplitPa
 /**
  * fill the region with the design's pattern for a pattern slot, or with one of the look's patterns, named in place of a slot:
  * `fill({ pattern, key })`. No design records such a pattern; its random values are drawn under `key`, by default its name.
+ * `{ grid: [columns, rows] }` lays a grid over the region, which a subdivide that divides the region cuts along;
  * `{ strip: false }` turns off the strip rules for long thin regions
  * @param {string | (import('./types.js').PlacedPattern & import('./types.js').FillOptions)} slot  the slot, or `{ pattern, key }`
  * @param {import('./types.js').FillOptions} [opts]

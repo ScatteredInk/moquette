@@ -645,6 +645,92 @@ test("patterns placed directly: a slot with one pattern replaced by the pattern 
   );
 });
 
+test("changes lists the records whose blocks a fill's grid moves, and no other (#199 L9)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const config = JSON.parse(readFileSync(CONFIG, "utf8"));
+  config.fonts = { anton: join(EXAMPLES, "fonts", "Anton-Regular.ttf") };
+  // the slot secondary, which only the sleeve fills, holds blocks that divide the region up to 5 times, or not at all
+  config.patterns.blocks = {
+    type: "subdivide",
+    depth: 5,
+    min: 0,
+    stop: { value: "chance", probability: 0.4 },
+    rule: 0.01,
+    child: { type: "ground", colour: "a" },
+  };
+  config.slots.secondary = ["blocks"];
+  const records = parseCollection(original).map(({ design, ...item }) => ({
+    ...item,
+    design: {
+      ...design,
+      patterns: { ...design.patterns, secondary: "blocks" },
+    },
+  }));
+  writeFileSync(join(dir, "items.json"), formatCollection(records));
+  const withGrid = (grid) => {
+    const give = (x) => {
+      if (Array.isArray(x)) return x.map(give);
+      if (!x || typeof x !== "object") return x;
+      const out = Object.fromEntries(
+        Object.entries(x).map(([k, v]) => [k, give(v)]),
+      );
+      return x.slot === "secondary" ? { ...out, grid } : out;
+    };
+    return { ...config, layouts: give(config.layouts) };
+  };
+  const changes = (name, look) => {
+    writeFileSync(join(dir, name), JSON.stringify(look));
+    const r = moquette(
+      dir,
+      "changes",
+      "records.json",
+      name,
+      "--items",
+      "items.json",
+    );
+    assert.equal(r.code, 0, r.err);
+    t.diagnostic(`changes records.json ${name}: ${r.out.trim()}`);
+    return r.out;
+  };
+  writeFileSync(join(dir, "records.json"), JSON.stringify(config));
+
+  // the records whose blocks the grid moves, from the library's drawings: not one whose region is a single block
+  const fonts = {
+    anton: loadFont(readFileSync(config.fonts.anton)),
+  };
+  const sleeves = (look) => {
+    const g = createGenerator({ ...look, fonts });
+    return records.map((item) => g.draw(item, "sleeve", { id: "x" }).svg);
+  };
+  const before = sleeves(config),
+    after = sleeves(withGrid([5, 3]));
+  const moved = records.filter((_, i) => before[i] !== after[i]);
+  assert.ok(moved.length > 0 && moved.length < records.length);
+  assert.equal(
+    changes("grid.json", withGrid([5, 3])),
+    moved.map(({ id }) => `${id}  sleeve\n`).join(""),
+  );
+  // a grid on the lines the blocks are cut along already
+  assert.equal(
+    changes("same.json", withGrid([4, 4])),
+    "no item draws differently\n",
+  );
+  // and one the look can't take
+  writeFileSync(join(dir, "wrong.json"), JSON.stringify(withGrid([5, 0])));
+  const wrong = moquette(
+    dir,
+    "changes",
+    "records.json",
+    "wrong.json",
+    "--items",
+    "items.json",
+  );
+  assert.equal(wrong.code, 1);
+  assert.match(wrong.err, /\.grid\[1\]: the rows of a fill's grid must be/);
+});
+
 test("draw and render, run from another folder, write an item's image beside the collection as a data: URL (#171 I15)", {
   skip,
 }, async (t) => {

@@ -270,13 +270,14 @@ A layout node that cuts the region along x or y into parts. In code: [`split()`]
 
 ### `fill`
 
-A layout node that fills the region with the design's pattern for a pattern slot, or with a pattern named in its place. In code: [`fill()`](api/functions/fill.html). Explained in [Strips](../guide/patterns.html#strips).
+A layout node that fills the region with the design's pattern for a pattern slot, or with a pattern named in its place. In code: [`fill()`](api/functions/fill.html). Explained in [A grid over a region](../guide/layouts.html#a-grid-over-a-region) and [Strips](../guide/patterns.html#strips).
 
 | option | type | default | what it does |
 |---|---|---|---|
 | `slot` | string |  | the pattern slot; a fill has a `slot` or a `pattern` |
 | `pattern` | string, or a value |  | in place of `slot`: the name of a pattern, which no design records: one of the look's or a built-in one, an open one with its motif, such as `"tiles(triangle)"`; or a value whose names are written in the look, but not a param |
 | `key` | string |  | with `pattern`: the name its random values are drawn under (default: the pattern's name) |
+| `grid` | `[columns, rows]`, or a value |  | `[columns, rows]`, whole numbers from 1 to 64: a grid over the region, its lines evenly spaced. A `subdivide` that divides the region cuts along it; other patterns draw as they do without one |
 | `strip` | `true` or `false` | `true` | applies the strip rules in a long thin region |
 
 ### `solid`
