@@ -310,6 +310,7 @@ const html = `<style>
 - The lines lie on the drawing's own to about a tenth of a pixel, turned with the sheet they sit on, and scale with the drawing.
 - `x` and the box's bottom edge are where a line's baseline starts, for a text whose `rotate` is `0`. For `90`, it starts at the box's top-left corner, `transform="translate(x y) rotate(90)"` on the `<text>`; for `270`, at its bottom-right corner, `translate(x + width, y + height) rotate(270)`.
 - Letters with a `stretch` are set at `fontSize` and scaled upwards from the baseline by it: `transform="translate(x y) scale(1 stretch)"` on the `<text>`, at the baseline's start. In a text with `fit: 'fill'` that is each line's own `fontSize` and `stretch`; `aria-hidden="true"` on the lines with a `copy` has the title read aloud once.
+- Where a line has a `colour`, it is the slot the node's `colour` counts to. Give it to `textColour` with the node's own `on` and `light`, `gen.textColour(item.design, { on: 'base', light: 'a', colour: line.colour })`, for the line's `fill`.
 - `geometry` doesn't give a text's `tracking`: write it as `letter-spacing`, in `em`.
 - HTML lines placed in the same boxes are less exact. Chrome moves each line of HTML text to a whole pixel, by a different amount for each line, so a line can lie about a pixel from where the drawing has it. In a drawing with no other text that may not matter. For HTML in a turned cutout, turn an element the size of the cutout's box by `matrix(a, b, c, d, 0, 0)`, the `transform`'s first four numbers, about its centre.
 

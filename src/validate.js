@@ -1542,7 +1542,7 @@ export function counterProblem(roots, library) {
   const done = new Set();
   const report = ([path, kind, by], have, place) => [
     path,
-    `${kind} counts by "${by}", which isn't counted ${place ? `where ${place} draws it with ref` : "here"}; the counters ${place ? "there" : "here"} are ${[...have, "depth"].join(", ")}`,
+    `${kind} counts by "${by}", which isn't counted ${place ? `where ${place} draws it with ref` : "here"}; the counters ${place ? "there" : "here"} are ${[...have, "depth"].join(", ")}${by === "line" ? `; "line" is counted in a text's colour and bar` : ""}`,
   ];
   const options = (node, path, have, place, own = {}) => {
     for (const [k, x] of Object.entries(node)) {

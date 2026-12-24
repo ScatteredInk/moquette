@@ -1900,16 +1900,21 @@ export function renderLayout(layout, w, h, env) {
     // each glyph's outline is written once per drawing, in font units, in <defs>; each line is a group placed and scaled by one
     // transform, holding a <use> per glyph at its x in font units
     let out = "";
-    // the bars, under all the lines, each across the whole region
-    if (fills && node.bar !== undefined)
+    // the bars, under all the lines, each across the whole region; neighbours in one slot are one, so no seam shows
+    if (fills && node.bar !== undefined) {
+      const bars = [];
       lines.forEach(({ band: [from, to] }, i) => {
         const slot = slotOf("bar", i);
+        if (bars.at(-1)?.slot === slot) bars.at(-1).to = to;
+        else bars.push({ slot, from, to });
+      });
+      for (const { slot, from, to } of bars)
         if (slot !== null)
           out += rect(
             ...boxOn(frame, 0, from, t.turn ? h : w, to),
             colour(slot),
           );
-      });
+    }
     for (const [i, { run, at, fs, stretch }] of lines.entries()) {
       const k = fs / t.font.unitsPerEm,
         m = mul(frame, mul(translate(...at), scale(k, k * stretch)));
