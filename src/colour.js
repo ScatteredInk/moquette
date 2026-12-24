@@ -10,7 +10,7 @@ import { DEFAULTS, RULES } from "./defaults.js";
 /** a hex colour's red, green and blue, 0–255 */
 export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /** WCAG relative luminance of a hex colour, 0 (black) to 1 (white) */
-const lum = (hex) => {
+export const luminance = (hex) => {
   const v = rgb(hex)
     .map((c) => c / 255)
     .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -19,8 +19,8 @@ const lum = (hex) => {
 
 /** WCAG contrast ratio between two hex colours */
 export const contrast = (a, b) => {
-  const x = lum(a),
-    y = lum(b);
+  const x = luminance(a),
+    y = luminance(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
@@ -50,7 +50,9 @@ export const textColourOf = (hexOf, opts) => hexOf(textSlotOf(hexOf, opts));
 export const tonesOf = (hexOf, run) => {
   const tones = run.map((tone) =>
     tone.darkFirst
-      ? tone.darkFirst.map((s) => hexOf(s)).sort((x, y) => lum(x) - lum(y))
+      ? tone.darkFirst
+          .map((s) => hexOf(s))
+          .sort((x, y) => luminance(x) - luminance(y))
       : [tone].flat().map((s) => hexOf(s)),
   );
   const at = run.findIndex(Array.isArray);
@@ -505,7 +507,6 @@ export function colourScheme(
       out.contrast = hex(design.contrast ?? contrastOf(design));
       return out;
     },
-    /** a design with its contrast stored: its own or, without one, the one it is drawn with */
     /** what each role can have: a fixed one its hex value, any other the palette's colours */
     takes: () =>
       Object.fromEntries(
@@ -516,6 +517,7 @@ export function colourScheme(
       ),
     // the rules give way without a report
     problems: () => [],
+    /** a design with its contrast stored: its own or, without one, the one it is drawn with */
     whole(design) {
       if (coloursIn(design).contrast !== undefined) return design;
       const contrast = contrastOf(inOldForm(design));
