@@ -57,6 +57,7 @@ export default defineConfig({
           { text: "Drawing", link: "/guide/drawing" },
           { text: "Collections and changes", link: "/guide/collections" },
           { text: "Patterns", link: "/guide/patterns" },
+          { text: "Perturbations", link: "/guide/perturbations" },
           { text: "Layouts", link: "/guide/layouts" },
           { text: "Cutouts", link: "/guide/cutouts" },
           { text: "Colour", link: "/guide/colour" },

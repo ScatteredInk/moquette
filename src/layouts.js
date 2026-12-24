@@ -403,7 +403,9 @@ export function renderLayout(layout, w, h, env) {
     // cover on the page, [left, top, right, bottom]
     plating = null,
     // whether a node multiplies with everything under it
-    multiplied = false;
+    multiplied = false,
+    // whether the node being drawn is drawn only to find its inks, so nothing in it needs bending
+    finding = false;
   // the context a layout node's values resolve in: in a pattern's region (F), the pattern's, with its counters, the
   // randomness keyed by the region's place
   const ctxFor = (path, F) =>
@@ -454,10 +456,13 @@ export function renderLayout(layout, w, h, env) {
   // the options every pattern is painted with: layout nodes in its regions are drawn by this layout, and a pattern
   // painted inside a pattern's region starts at that region's nesting
   // A pattern painted inside a pattern's region writes every cell in place, so each counts against the drawing's limits
-  const paintWith = (F) => ({
+  const paintWith = (F, named) => ({
     ...env.paintOpts,
     colours,
     layout: inRegion,
+    where: `layout "${env.name}"`,
+    named,
+    bend: !finding,
     ...(F ? { reuse: false } : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
   });
@@ -468,11 +473,16 @@ export function renderLayout(layout, w, h, env) {
   const filling = (x, ctx, option = "pattern") => {
     const slot = typeof x === "string" ? x : x.slot;
     if (slot !== undefined)
-      return { pattern: env.pattern(slot), seed: `${env.seed}/${slot}` };
+      return {
+        pattern: env.pattern(slot),
+        seed: `${env.seed}/${slot}`,
+        name: own(env.design.patterns, slot),
+      };
     const pattern = resolve(x.pattern, ctx, option);
     return {
       pattern: env.pattern({ pattern }),
       seed: `${env.seed}/${x.key ?? pattern}`,
+      name: pattern,
     };
   };
   // A fill's grid, [columns, rows], its values resolved in `ctx`; undefined without one. A wrong one, or one the item's
@@ -509,7 +519,7 @@ export function renderLayout(layout, w, h, env) {
     );
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
   const paintFill = (
-    { pattern, seed, grid },
+    { pattern, seed, name, grid },
     x,
     y,
     w,
@@ -522,7 +532,7 @@ export function renderLayout(layout, w, h, env) {
         ? pattern
         : fitted({ pattern, grid }, w, h),
       { w, h, m: place(translate(x, y), F), grid },
-      { ...paintWith(F), seed, id: id() },
+      { ...paintWith(F, name), seed, id: id() },
     );
 
   // a lookup standing for a child: the node it chooses by the item's params, and that node's config path, through
@@ -760,9 +770,11 @@ export function renderLayout(layout, w, h, env) {
     const all = over === "all",
       budget = env.paintOpts.budget,
       before = budget.n;
+    // with `all`, drawn only to find the inks
+    finding = all;
     let base = drawIn({ base: real.base });
+    finding = false;
     if (all) {
-      // drawn only to find the inks
       base = "";
       budget.n = before;
     }
@@ -1111,7 +1123,7 @@ export function renderLayout(layout, w, h, env) {
               pattern,
               { w: L, h: t, m: place(m, F) },
               {
-                ...paintWith(F),
+                ...paintWith(F, filled.name),
                 seed: filled.seed,
                 id: id(),
                 clip: pathData(outline(L), place(m, F)),
@@ -1134,7 +1146,10 @@ export function renderLayout(layout, w, h, env) {
                 corner === "pattern" ? filled.pattern : corner,
                 { w: t, h: t, m: place(translate(cx, cy), F) },
                 {
-                  ...paintWith(F),
+                  ...paintWith(
+                    F,
+                    corner === "pattern" ? filled.name : undefined,
+                  ),
                   // a corner's own pattern inside a pattern's region counts the refs around it
                   ...(F && corner !== "pattern" && F.pctx.depth
                     ? { depth: F.pctx.depth, refs: F.pctx.refs }
@@ -1340,7 +1355,7 @@ export function renderLayout(layout, w, h, env) {
     if (kid?.type === "fill") {
       const ctx = ctxFor(`${path}/c`, F);
       const body = laid(kid, ctx, box, F, () => {
-        const { pattern, seed } = filling(kid, ctx),
+        const { pattern, seed, name } = filling(kid, ctx),
           grid = gridOf(kid, ctx, kidKeys);
         return paint(
           fitted({ pattern, grid }, box[2], box[3]),
@@ -1350,7 +1365,7 @@ export function renderLayout(layout, w, h, env) {
             m: place(translate(box[0], box[1]), F),
             grid,
           },
-          { ...paintWith(F), seed, id: id(), clip: outline },
+          { ...paintWith(F, name), seed, id: id(), clip: outline },
         );
       });
       // what multiplies with everything under it reaches as far out as the outline, not what is under the cutout

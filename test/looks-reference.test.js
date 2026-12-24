@@ -112,7 +112,16 @@ test("every kind of pattern node has a typedef with its options", {
   skip: !node,
 }, () => {
   for (const kind of Object.keys(PATTERN_OPTIONS))
-    checkNode(kind, PATTERN_OPTIONS, PATTERN_REQUIRED, "type", COMMON.pattern);
+    checkNode(
+      kind,
+      PATTERN_OPTIONS,
+      PATTERN_REQUIRED,
+      "type",
+      // a perturb takes no key: its child has one
+      kind === "perturb"
+        ? COMMON.pattern.filter((k) => k !== "key")
+        : COMMON.pattern,
+    );
 });
 
 test("every kind of layout node has a typedef with its options", {

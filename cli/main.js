@@ -39,7 +39,7 @@ Usage: moquette <command> [options]
 
 Commands:
   init [file]                 write a starter generator config to edit (default moquette.json)
-  vocabulary <config>         list the generator's colours, roles, patterns, motifs, windows, layouts, fonts, slots, choices and variants
+  vocabulary <config>         list the generator's colours, roles, patterns, motifs, windows, layouts, fonts, slots, choices, perturbations and variants
   compose <config> [id…]      give every item without a design one, and store it in the items file
   draw <config>               draw one item, or one design, into one layout as SVG
   render <config>             draw every item into every layout it has a size for, as files in a folder
@@ -62,8 +62,8 @@ Writes a starter generator config: a palette, some patterns and motifs, and layo
   --force   overwrite the file if it exists`,
   vocabulary: `Usage: moquette vocabulary <config> [--json]
 
-Lists what the generator can use: colours, patterns, motifs, windows, layouts, fonts and slots, and the look's named
-choices, with their values, and variants.
+Lists what the generator can use: colours, patterns, motifs, windows, layouts, fonts, slots and perturbations, and the
+look's named choices, with their values, and variants.
   --json    print as JSON`,
   compose: `Usage: moquette compose <config> (--items <file|-> | id…)
 
@@ -816,6 +816,7 @@ const COMMANDS = {
         ...Object.entries(v.choices).map(([name, values], i) =>
           line(i ? "" : "choices", [`${name}: ${values.join(", ")}`]),
         ),
+        line("perturbations", v.perturbations),
         ...(v.variants.length ? [line("variants", v.variants)] : []),
       ].join("\n"),
     );

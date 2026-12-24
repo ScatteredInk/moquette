@@ -1,6 +1,7 @@
 // Renders in real browsers and compares the hashes with the snapshots the tests pin: every built-in pattern
-// (test/catalogue.snapshot.json), and the example configs' layouts with their designs and text (test/draw.snapshot.json).
-// It checks that src/sums.js gives the bits the tests pin (test/sums-bits.js), and that src/shared-paths.js puts the
+// (test/catalogue.snapshot.json), the example configs' layouts with their designs and text (test/draw.snapshot.json), and
+// bent patterns (test/perturb.snapshot.json). It draws an ink that multiplies inside a bend, and reads its colour.
+// It checks that src/sums.js gives the bits the tests pin (test/sums-bits.js), that src/shared-paths.js puts the
 // built-in patterns' shapes in the paths they pin (test/shared-shapes.js), and that src/moved-path.js writes the paths
 // they pin (test/moved-outlines.js).
 // It also runs changesSince on the records example against moquette 0.3.0, bundled from its alias moquette-0.3, which
@@ -24,6 +25,9 @@ const catalogueSnapshot = JSON.parse(
 const drawSnapshot = JSON.parse(
   readFileSync(here("../test/draw.snapshot.json"), "utf8"),
 );
+const perturbSnapshot = JSON.parse(
+  readFileSync(here("../test/perturb.snapshot.json"), "utf8"),
+);
 
 // the page renders every built-in pattern at every size, as test/catalogue-render.js does, and every drawing of
 // test/draw-cases.js, and returns the SVG strings
@@ -31,6 +35,8 @@ const entry = `
 import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(here("../src/catalogue.js"))};
 import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))};
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
+import * as moquette from ${JSON.stringify(here("../src/index.js"))};
+import { multiplied, perturbed } from ${JSON.stringify(here("../test/perturb-cases.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
 import { checksums } from ${JSON.stringify(here("../test/sums-bits.js"))};
@@ -45,6 +51,16 @@ window.renderPatterns = () => Object.fromEntries(names.map((name) => [name,
 window.checksums = checksums;
 window.sharedPaths = sharedPaths;
 window.pathChecksums = pathChecksums;
+window.renderPerturbed = () => perturbed(moquette);
+// the colours a browser draws at the points of test/perturb-cases.js's multiplied, beside those they should be
+window.multiplied = () => Promise.all(multiplied(moquette).map(async ({ svg, points }) => {
+  const image = new Image();
+  image.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  await image.decode();
+  const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 160 }), pen = canvas.getContext('2d');
+  pen.drawImage(image, 0, 0);
+  return points.map(([x, y, colour]) => ({ at: [x, y], colour, got: [...pen.getImageData(x, y, 1, 1).data].slice(0, 3) }));
+}));
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 window.changesSince = (config, collection, fonts) => {
   const { picture, ...layouts } = config.layouts;
@@ -105,7 +121,19 @@ for (const type of [chromium, firefox, webkit]) {
   const sums = await page.evaluate(() => window.checksums());
   const shared = await page.evaluate(() => window.sharedPaths());
   const paths = await page.evaluate(() => window.pathChecksums());
+  const perturbs = await page.evaluate(() => window.renderPerturbed());
+  const inks = (await page.evaluate(() => window.multiplied())).flat();
   await browser.close();
+  compare(type.name(), "perturbs", perturbs, perturbSnapshot);
+  const flat = inks.filter(({ colour, got }) =>
+    colour.some((c, i) => Math.abs(c - got[i]) > 3),
+  );
+  failed += flat.length;
+  for (const { at, colour, got } of flat)
+    console.error(
+      `${type.name()}: an ink that multiplies inside a bend is ${got} at ${at}, expected ${colour}`,
+    );
+  if (!flat.length) console.log(`${type.name()}: ink multiplies inside a bend`);
   compare(type.name(), "patterns", patterns, catalogueSnapshot);
   compare(type.name(), "layouts", drawn, drawSnapshot);
   compare(type.name(), "sums", sums, CHECKSUMS, (checksum) => checksum);

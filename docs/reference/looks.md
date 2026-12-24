@@ -246,6 +246,27 @@ A pattern node that draws another pattern of the look by name, or the same one r
 | `depth` | number | required | how many times it may draw the same pattern inside itself |
 | `else` | pattern node |  | drawn in its place where it stops |
 
+### `perturb`
+
+A pattern node that bends what its child draws by a perturbation of the library, clipped to the cell. Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to the child. In code: [`perturb()`](api/functions/perturb.html). Explained in [Perturbations](../guide/perturbations.html) and [Regions](../guide/patterns.html#regions).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `name` | string | required | the perturbation's name, below |
+| `settings` | object |  | the settings that differ from its defaults |
+| `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast | required | what is bent |
+
+The library, each perturbation with its settings and their defaults:
+
+| name | does | settings and defaults | strength is |
+|---|---|---|---|
+| `tine` | drags the drawing along one line, less the farther from it | `along` `90`, `at` `[.5, .5]`, `strength` `.2`, `reach` `.06` | how far the line itself is dragged, of the shorter side |
+| `comb` | a row of tines; with `alternate`, every other one goes the other way | `along` `90`, `at` `[.5, .5]`, `spacing` `.25`, `strength` `.14`, `reach` `.06`, `alternate` `false` | as `tine`'s, for each |
+| `wave` | slides the drawing from side to side | `along` `0`, `at` `[.5, .5]`, `strength` `.04`, `length` `.3` | the wave's height, of the shorter side |
+| `stir` | turns the drawing about a circle | `at` `[.5, .5]`, `radius` `.26`, `strength` `130`, `reach` `.11` | degrees turned on the circle |
+| `fisheye` | swells the middle of a disc and squeezes its rim | `at` `[.5, .5]`, `radius` `.46`, `strength` `.8` | how much larger the very middle is: `.8` is 1.8 times |
+| `tilt` | tips the page away at the top | `at` `[.5, .5]`, `strength` `.6` | how fast size changes up the page |
+
 ## Layout nodes
 
 A layout node is an object whose `type` names its kind, such as `{ "type": "split", … }`. Explained in [Nodes](../guide/layouts.html#nodes). Every layout node also takes:

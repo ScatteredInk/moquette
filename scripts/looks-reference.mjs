@@ -10,6 +10,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { DEFAULTS } from "../src/defaults.js";
+import { PERTURBATIONS } from "../src/perturbations.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -70,6 +71,7 @@ const GUIDE = {
   ],
   subdivide: ["Recursion", "../guide/patterns.html#recursion"],
   ref: ["Recursion", "../guide/patterns.html#recursion"],
+  perturb: ["Perturbations", "../guide/perturbations.html"],
   split: [
     "A region sized by its text",
     "../guide/layouts.html#a-region-sized-by-its-text",
@@ -125,6 +127,28 @@ const GUIDE = {
   shapes: ["Shape library", "shapes.html"],
   parametric: ["Parametric shapes", "shapes.html#parametric-shapes"],
   builtInPatterns: ["Pattern library", "patterns.html"],
+};
+
+/** what each perturbation of the library does, and what its strength is */
+const LIBRARY = {
+  tine: [
+    "drags the drawing along one line, less the farther from it",
+    "how far the line itself is dragged, of the shorter side",
+  ],
+  comb: [
+    "a row of tines; with `alternate`, every other one goes the other way",
+    "as `tine`'s, for each",
+  ],
+  wave: [
+    "slides the drawing from side to side",
+    "the wave's height, of the shorter side",
+  ],
+  stir: ["turns the drawing about a circle", "degrees turned on the circle"],
+  fisheye: [
+    "swells the middle of a disc and squeezes its rim",
+    "how much larger the very middle is: `.8` is 1.8 times",
+  ],
+  tilt: ["tips the page away at the top", "how fast size changes up the page"],
 };
 
 // options every node of a kind takes (an anchor, which draws nothing, takes no opacity), and the American spellings of options, described once, not per node
@@ -233,6 +257,7 @@ const NAMED = {
   PatternNode: "pattern node",
   ValueNode: "value node",
   PlacedPattern: "`{ pattern, key }`",
+  PerturbationSettings: "object",
   SplitPart: "`[size, child]` or `[size, child, { min }]`",
   Palette: "[palette](#palette)",
   ColourRole: "[role](#roles)",
@@ -348,6 +373,26 @@ function table(
     `| ${head} | type | default | what it does |`,
     "|---|---|---|---|",
     ...rows.map((r) => `| ${r} |`),
+  ].join("\n");
+}
+
+/** the table of the library's perturbations */
+function library() {
+  const names = Object.keys(PERTURBATIONS);
+  if (names.join() !== Object.keys(LIBRARY).join())
+    throw new Error(
+      `scripts/looks-reference.mjs: LIBRARY must describe ${names.join(", ")}`,
+    );
+  return [
+    "| name | does | settings and defaults | strength is |",
+    "|---|---|---|---|",
+    ...names.map((name) => {
+      const settings = Object.entries(PERTURBATIONS[name].settings)
+        .map(([s, x]) => `\`${s}\` \`${written(x)}\``)
+        .join(", ");
+      const [does, strength] = LIBRARY[name];
+      return `| ${[`\`${name}\``, does, settings, strength].map(cell).join(" | ")} |`;
+    }),
   ].join("\n");
 }
 
@@ -480,6 +525,14 @@ export async function page() {
     ...Object.keys(PATTERN_OPTIONS).flatMap((k) => [
       node(k, COMMON.pattern),
       "",
+      ...(k === "perturb"
+        ? [
+            "The library, each perturbation with its settings and their defaults:",
+            "",
+            library(),
+            "",
+          ]
+        : []),
     ]),
     "## Layout nodes",
     "",

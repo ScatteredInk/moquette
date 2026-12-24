@@ -199,6 +199,8 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 <div v-html="ex.skew.svg"></div>
 </div>
 
+[`perturb`](/guide/perturbations) bends what its child draws: a comb dragged through it, a stir, a fisheye.
+
 ## Regions
 
 A region is the part of a drawing a node gives its child. It has a **frame**, a rectangle with its own axes in which sizes and lattices are measured, and a shape, a wedge or a block of `subdivide` also has an **outline** that clips the child (a block's doesn't with [`clip: false`](#recursion)).
@@ -211,6 +213,7 @@ A region is the part of a drawing a node gives its child. It has a **frame**, a 
 | `turn`, `skew` | the turned or sheared frame |
 | `rays` | each wedge |
 | `shape` | the shape |
+| `perturb` | its region |
 | `layers` | its region, given to each entry |
 
 Each takes one child (each entry, for `layers`), which can be a pattern node or a layout node, so a pip can hold a layout of the design's patterns. In these examples, `spade` and `heart` are the look's own shapes, given in `look.userShapes`:
@@ -312,7 +315,7 @@ createGenerator({
 
 ## Output
 
-**Limits.** One drawing may write at most 250,000 pattern nodes across all its patterns, counting the layout nodes in their regions, the slot patterns those draw and the parts of built shapes, not counting lattice cells drawn outside the region or the clipped block that holds them, or written as copies of an identical cell, and may visit at most 2,500,000; a symmetry has at most 360 copies, `rays` at most 3600 rays, a lattice at most 20,000 cells, and `subdivide` levels and `ref`s may nest at most 256 deep in total. Beyond these, drawing stops with an error that says which limit was reached. Each part of a built shape counts every time the shape is drawn, in a pattern or a cutout, with the parts of the built shapes it names. A built shape whose curves, `copies` or `own` take [too much work to join](/reference/shapes#built-shapes) is refused as well. The other limits bound the output's size, not drawing time: a pattern whose identical lattice cells each hold a large body is counted once per cell written, so it can stay within them and still take tens of seconds to draw.
+**Limits.** One drawing may write at most 250,000 pattern nodes across all its patterns, counting the layout nodes in their regions, the slot patterns those draw and the parts of built shapes, not counting lattice cells drawn outside the region or the clipped block that holds them, or written as copies of an identical cell, and may visit at most 2,500,000; a symmetry has at most 360 copies, `rays` at most 3600 rays, a lattice at most 20,000 cells, and `subdivide` levels and `ref`s may nest at most 256 deep in total. Beyond these, drawing stops with an error that says which limit was reached. Each part of a built shape counts every time the shape is drawn, in a pattern or a cutout, with the parts of the built shapes it names. A built shape whose curves, `copies` or `own` take [too much work to join](/reference/shapes#built-shapes) is refused as well. The other limits bound the output's size, not drawing time: a pattern whose identical lattice cells each hold a large body is counted once per cell written, so it can stay within them and still take tens of seconds to draw. What bending does has [a limit of its own](/guide/perturbations#output).
 
 - Coordinates are rounded to two decimal places, and right-angle rotations use exact values.
 - Filled shapes, and grounds inside `subdivide`, carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.

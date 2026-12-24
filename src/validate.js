@@ -23,6 +23,15 @@ import {
   refNames,
 } from "./patterns.js";
 import { DEFAULTS } from "./defaults.js";
+import {
+  isRelief,
+  knownSettings,
+  PERTURBATIONS,
+  rangeProblem,
+  settingsOf,
+  TAKES,
+} from "./perturbations.js";
+import { own } from "./util.js";
 
 // Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node, and
 // `opacity` (fade it as one piece) to every node that draws: all but a layout's anchor.
@@ -83,6 +92,7 @@ export const PATTERN_OPTIONS = {
     "child",
   ],
   ref: ["name", "depth", "else"],
+  perturb: ["name", "settings", "child"],
 };
 export const PATTERN_REQUIRED = {
   shape: ["kind"],
@@ -95,6 +105,7 @@ export const PATTERN_REQUIRED = {
   skew: ["angle", "child"],
   subdivide: ["depth", "child"],
   ref: ["name", "depth"],
+  perturb: ["name", "child"],
 };
 
 export const LAYOUT_OPTIONS = {
@@ -870,6 +881,63 @@ function checkRegionChild(node, path) {
   checkPattern(node, path);
 }
 
+/** checks a perturbation's definition, and works out what each of its settings takes (settingsOf) */
+export const checkPerturbation = (def, path) =>
+  settingsOf(def, path, checkValue);
+
+/** a perturb's settings: each one its perturbation has, and what it takes, written plainly or given by a value */
+function checkSettings(name, settings, path) {
+  if (!isObject(settings))
+    fail(path, "must be an object of the perturbation's settings");
+  const uses = knownSettings(PERTURBATIONS[name]),
+    names = Object.keys(PERTURBATIONS[name].settings);
+  for (const [s, x] of Object.entries(settings)) {
+    const at = `${path}.${s}`,
+      use = own(uses, s);
+    if (!use)
+      fail(
+        path,
+        `"${name}" has no setting "${s}"; its settings are ${names.join(", ")}`,
+      );
+    if (x === undefined) continue;
+    checkValue(x, at);
+    const refuse = (leaf, where = at) =>
+      fail(
+        where,
+        `${name}'s ${s} must be ${TAKES[where === at ? use.kind : "number"]}, not ${JSON.stringify(leaf)}`,
+      );
+    const checkNumbers = (n, where) => {
+      for (const leaf of leaves(n)) {
+        if (isRelief(leaf))
+          fail(
+            where,
+            use.kind === "varies"
+              ? "a relief as a setting isn't available yet; give a number"
+              : `${name}'s ${s} must be one number for the whole region, not a relief`,
+          );
+        if (!isNumber(leaf)) refuse(leaf, where);
+      }
+      for (const leaf of givenLeaves(n)) {
+        const problem = rangeProblem(leaf, use);
+        if (problem) fail(where, `${name}'s ${s} ${problem}`);
+      }
+    };
+    if (use.kind === "place")
+      for (const leaf of leaves(x)) {
+        if (!Array.isArray(leaf) || leaf.length !== 2) refuse(leaf);
+        leaf.forEach((n, i) => {
+          checkNumbers(n, `${at}[${i}]`);
+        });
+      }
+    else if (use.kind === "flag") {
+      for (const leaf of leaves(x)) if (typeof leaf !== "boolean") refuse(leaf);
+    } else checkNumbers(x, at);
+  }
+  for (const s of names)
+    if (PERTURBATIONS[name].settings[s] === null && settings[s] === undefined)
+      fail(path, `"${name}" needs "${s}"`);
+}
+
 /** a pattern node, and everything inside it */
 export function checkPattern(node, path) {
   if (isTable(node))
@@ -885,10 +953,24 @@ export function checkPattern(node, path) {
       path,
       `"${node.type}" is not a kind of pattern node; use one of ${Object.keys(PATTERN_OPTIONS).join(", ")}`,
     );
+  if (node.type === "perturb") {
+    if (node.key !== undefined)
+      fail(`${path}.key`, "perturb takes no key; give it to the child");
+    if (
+      node.name !== undefined &&
+      !(typeof node.name === "string" && own(PERTURBATIONS, node.name))
+    )
+      fail(
+        `${path}.name`,
+        isValue(node.name)
+          ? "perturb's name must be written plainly, not given by a value; a table can choose between two perturbs where a node's child stands"
+          : `${JSON.stringify(node.name)} is not a perturbation; the library has ${Object.keys(PERTURBATIONS).join(", ")}`,
+      );
+  }
   checkKeys(
     node,
     node.type,
-    keysOf(node.type, PATTERN_OPTIONS, ["key"]),
+    keysOf(node.type, PATTERN_OPTIONS, node.type === "perturb" ? [] : ["key"]),
     PATTERN_REQUIRED,
     path,
     "pattern node",
@@ -905,6 +987,8 @@ export function checkPattern(node, path) {
       });
     } else if (node.type === "ref" && k === "name")
       checkName(x, `${path}.name`, "ref's name", "pattern");
+    else if (node.type === "perturb" && k === "name") continue;
+    else if (k === "settings") checkSettings(node.name, x, `${path}.settings`);
     else if (
       (node.type === "subdivide" || node.type === "ref") &&
       k === "depth"
@@ -1635,8 +1719,14 @@ export function counterProblem(roots, library) {
     for (const [k, x] of Object.entries(node)) {
       if (["type", "child", "children", "else", "parts", "corner"].includes(k))
         continue;
-      const p = countProblem(x, `${path}.${k}`, own[k] ?? have);
-      if (p) return report(p, own[k] ?? have, place);
+      const settings =
+        k === "settings" && isObject(x) ? Object.entries(x) : null;
+      for (const [v, at] of settings?.map(([s, v]) => [v, `${k}.${s}`]) ?? [
+        [x, k],
+      ]) {
+        const p = countProblem(v, `${path}.${at}`, own[k] ?? have);
+        if (p) return report(p, own[k] ?? have, place);
+      }
     }
     return null;
   };
