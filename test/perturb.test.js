@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as moquette from "../src/index.js";
 import { PATTERN_SHAPES } from "../src/catalogue.js";
+import { bendDrawing } from "../src/bend.js";
+import { sine } from "../src/sums.js";
 import { fit, paint, region } from "../src/patterns.js";
 import { moved } from "./perturb-moved.js";
 import { listed } from "./listed.js";
@@ -206,6 +208,38 @@ test("a stroke is bent along its middle line, its width and dashes kept", () => 
     strokes(drawn(perturb("wave", { along: 90 }, line))),
     strokes(drawn(line)),
   );
+});
+
+test("what a stroke does out of sight shows nothing in the region, its corners' reach included", async () => {
+  // lines out of sight are drawn straight, and make corners of their own, whose points can reach back into the region
+  const move = ([x, y]) => [x + 9 * sine(y / 7), y + 9 * sine(x / 8)];
+  const stroked =
+    '<path d="M84 -36L90 43L10 -37L77 -8Z" fill="none" stroke="#000" stroke-width="16"/>';
+  const seen = async (box) => {
+    const svg = bendDrawing(stroked, {
+      move,
+      finest: Number.POSITIVE_INFINITY,
+      box,
+      clip: null,
+      newId: () => "",
+      written: () => {},
+    });
+    const png = await toPng(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60">${svg}</svg>`,
+      { width: 240 },
+    );
+    return { svg, rows: pixelRows(png) };
+  };
+  const whole = await seen([-300, -300, 360, 360]),
+    cut = await seen([0, 0, 60, 60]);
+  assert.ok(cut.svg.length < whole.svg.length);
+  let wrong = 0;
+  whole.rows.forEach((row, y) => {
+    row.forEach((n, x) => {
+      if (Math.abs(n - cut.rows[y][x]) > 64) wrong++;
+    });
+  });
+  assert.equal(wrong, 0);
 });
 
 test("the node clips to its cell, its edge unbent", () => {
@@ -438,6 +472,12 @@ test("draw refuses what a param gives, naming the layout and the pattern", () =>
   });
   assert.notEqual(with_({ n: 0.1 })().svg, with_({ n: 0.2 })().svg);
   assert.equal(with_({ n: 0 })().svg, with_({})().svg);
+  // an amount that is a number can still take a point past the last one
+  const far = perturb("tine", { strength: Number.MAX_VALUE }, dots);
+  assert.throws(() => bend(moquette, far, [160, 160]), {
+    message:
+      'layout "one": patterns.drawn: perturb moves a point beyond the largest number there is; give it a smaller strength',
+  });
 });
 
 test("changes lists nothing at strength 0, and the item above it", () => {
