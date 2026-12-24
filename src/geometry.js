@@ -177,7 +177,7 @@ export function checkShape(name, cmds) {
       (c) =>
         Array.isArray(c) &&
         c.length - 1 === own(NUMBERS, c[0]) &&
-        c.slice(1).every(Number.isFinite) &&
+        [...c.slice(1)].every(Number.isFinite) &&
         (c[0] !== "A" ||
           (c[1] > 0 &&
             (c[2] === 0 || c[2] === 1) &&

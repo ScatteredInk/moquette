@@ -175,6 +175,9 @@ test("a path takes C and Q with finite numbers, and no other curve", () => {
   refused(["T", 0, 0]);
   refused(["c", 0, 0, 1, 1, 0, 0]);
   refused(["constructor"]);
+  const holed = ["Q", 0, 0, 0, 0];
+  delete holed[1];
+  refused(holed);
   // numbers are constants, not values
   refused(["Q", { value: "range", min: 0, max: 1 }, 0, 1, 1]);
 });
