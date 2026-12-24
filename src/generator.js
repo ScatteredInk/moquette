@@ -1615,7 +1615,8 @@ function generatorOf(look, inVariant = null) {
   // Composes a series one item at a time: a function that gives the next item its design, from its seed, what is pinned
   // and `before`, the design of the item before it in the series. In a look with variants each variant has its own, called
   // for the variant's items, so the rhythms and the spread are the variant's; `prev`, the design before it
-  // in the variant, is `before` in a look without
+  // in the variant, is `before` in a look without. It gives the design and the colours drawn of it, without those stored
+  // for roles its variant fixes or lacks; `drawn` is what it gave for `before`
   const composer = () => {
     const choose = scheme?.composer(),
       counts = new Map(),
@@ -1624,7 +1625,7 @@ function generatorOf(look, inVariant = null) {
           ? counts.get(key) || counts.set(key, new Map()).get(key)
           : undefined;
     let prev;
-    return ({ seed, pinned = {} }, before) => {
+    return ({ seed, pinned = {} }, { design: before, drawn: near } = {}) => {
       // every choice draws from its own stream, keyed by the seed and what is being chosen, so adding a pattern slot, a window slot or
       // a layout with alternatives to the look leaves every other choice of every design as it was
       const R = (key) => rng(hash(`${seed}\u0000${key}`)),
@@ -1634,10 +1635,10 @@ function generatorOf(look, inVariant = null) {
           own(prev?.[field], key),
         ];
       // without a palette, a design holds only layout choices: each comes from its own stream, as it does with one
-      let colours;
+      let colours, drawn;
       const pats = {};
       if (coloured) {
-        colours = choose({ R, before, prev, pinned });
+        ({ colours, drawn } = choose({ R, before: near, pinned }));
         for (const slot of [...slots.patterns].sort())
           pats[slot] = pickFrom(
             R(`pattern:${slot}`),
@@ -1681,7 +1682,7 @@ function generatorOf(look, inVariant = null) {
       // the stream keeps 0.1's name, so each design gets the seed 0.1 gave it
       const designSeed = pinned.seed ?? Math.floor(R("variant")() * 1e6);
       // windows, layouts and choices are written only when the generator has window slots, layout alternatives or named choices
-      const design = coloured ? { ...colours, patterns: pats } : {};
+      const design = coloured ? { colours, patterns: pats } : {};
       if (Object.keys(shp).length) design.windows = shp;
       design.seed = designSeed;
       if (Object.keys(lay).length) design.layouts = lay;
@@ -1696,7 +1697,7 @@ function generatorOf(look, inVariant = null) {
       for (const [name, value] of Object.entries(values))
         tally(counts, `c:${name}`, value);
       prev = design;
-      return design;
+      return { design, drawn };
     };
   };
 
@@ -2579,7 +2580,7 @@ function seriesCalls({ coloured, choices, roles, variants, partOf }) {
       } catch (e) {
         throw names ? new Error(`${names[i]}: ${e.message}`) : e;
       }
-      return before;
+      return before.design;
     });
   }
 

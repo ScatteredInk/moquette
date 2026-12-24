@@ -809,18 +809,19 @@ export function roleScheme(palette, roles, spread, byDefault) {
 
   /**
    * Chooses the colours of a series' designs, one design at a time: a function that gives the next a colour for each role,
-   * from its random streams `R(key)`, its neighbours and what is pinned. `before` is the design before it in the series,
-   * `prev` the one before it with these roles (the same one, in a look without variants). Of the colours a role may take,
-   * it prefers one neither has in that role, then the one the role has used least, then one neither has in another
+   * from its random streams `R(key)`, its neighbours and what is pinned. `before` is what `drawn` gave for the design before
+   * it in the series, `prev` that for the one before it with these roles (the same one, in a look without variants): the
+   * colours of its own roles, without those stored for others. Of the colours a role may take, it prefers one neither has in that role, then the one the role has used least, then one neither has in another
    */
   function composer() {
     const counts = new Map(chosen.map(({ name }) => [name, new Map()])),
       // how often a role's colour has been in a design with another's
       together = new Map(),
       pair = (...of) => JSON.stringify(of);
-    let n = 0;
-    return ({ R, before, prev, pinned = {} }) => {
-      const near = [before, prev].map((d) => (d ? coloursIn(d) : {})),
+    let n = 0,
+      prev = {};
+    return ({ R, before = {}, pinned = {} }) => {
+      const near = [before, prev],
         colours = read(pinned),
         left = lacking(colours);
       const prefer = ({ name }, list, all) => {
@@ -869,7 +870,11 @@ export function roleScheme(palette, roles, spread, byDefault) {
       const others = Object.entries(coloursIn(pinned)).filter(
         ([name, c]) => c !== undefined && !own(all, name),
       );
-      return { colours: { ...asWritten(all), ...Object.fromEntries(others) } };
+      prev = all;
+      return {
+        colours: { ...asWritten(all), ...Object.fromEntries(others) },
+        drawn: all,
+      };
     };
   }
   const tally = (m, c) => m.set(c, (m.get(c) || 0) + 1);

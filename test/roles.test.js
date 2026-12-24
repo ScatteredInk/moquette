@@ -1158,3 +1158,42 @@ test("compose, options and refit keep a colour of a role the variant fixes or ta
     assert.deepEqual(refitted[0].design.colours, made);
   }
 });
+
+test("a colour stored for a role a neighbour doesn't draw has no part in the designs after it", () => {
+  // `c` is drawn in a poster, and not in a card, which lacks it, or a sheet, which fixes it
+  const g = make({
+    roles: { base: {}, a: {}, c: {} },
+    patterns: { flat: ground("a") },
+    variants: {
+      poster: {},
+      card: { roles: { c: null } },
+      sheet: { roles: { c: "#ffffff" } },
+    },
+  });
+  const stored = (variant, seed, c) => ({
+    id: `${variant}-${seed}`,
+    variant,
+    design: {
+      colours: { base: "butter", a: "navy", ...(c && { c }) },
+      patterns: { field: "flat" },
+      seed,
+    },
+  });
+  const after = (items, variant, id) =>
+    g.compose([...items, { id, variant }]).collection.at(-1).design;
+  for (let i = 0; i < 40; i++)
+    for (const variant of ["card", "sheet"])
+      for (const next of ["poster", "card", "sheet"]) {
+        // as the design before, and as the one before in the variant with a poster between
+        const between = stored("poster", 9, "brick");
+        for (const rest of [[], [between]])
+          assert.deepEqual(
+            after([stored(variant, 1, "plum"), ...rest], next, `x${i}`),
+            after([stored(variant, 1), ...rest], next, `x${i}`),
+          );
+        // the poster draws its c, so the card after it takes another
+        const { base, a } = after([between], variant, `x${i}`).colours;
+        for (const c of [base, a])
+          assert.ok(!["butter", "navy", "brick"].includes(c));
+      }
+});
