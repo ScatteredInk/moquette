@@ -367,6 +367,14 @@ test("createGenerator refuses what copies, among and own can't be, naming the pa
     /among shares a number among the copies .*: only the size and rotate of a part with copies/;
   refused({ size: among(2) }, only);
   refused({ rotate: pick(among(2), 5) }, only);
+  refused(
+    { copies: 4, size: among(among(8)) },
+    /\.size\.of: among can't be inside another among/,
+  );
+  refused(
+    { copies: 4, size: [among(pick(3, among(8))), 1] },
+    /\.size\[0\]\.of\.values\[1\]: among can't be inside another among/,
+  );
   for (const k of ["at", "when", "cut", "mirror", "copies"])
     refused({ copies: 4, [k]: k === "at" ? [among(2), 0.5] : among(2) }, only);
   refused(
@@ -508,7 +516,7 @@ test("copies that overlap, turn over and cut cover what the same parts written o
 });
 
 const TOO_MUCH =
-  /^Error: userShapes\.x: its parts take too much work to join; use fewer parts or copies/;
+  /^Error: userShapes\.x: its parts take too much work to join; use fewer parts or copies, or parts that cross each other less$/;
 test("200 petals round one centre are joined", () => {
   const petals = one({ shape: "petal", size: [0.02, 1], copies: 200 });
   assert.ok(petals.length > 200);
@@ -544,6 +552,21 @@ test("curves that take too much work to join are refused, without copies too", (
     rotate: i * 1.8,
   }));
   assert.throws(() => one(petals), TOO_MUCH);
+});
+
+test("parts with own that take too much work to join are refused, and the error says so", () => {
+  const bloom = {
+    parts: [{ shape: "petal", copies: 7, size: [range(0.6, 0.7), 1] }],
+  };
+  const x = {
+    parts: [
+      { shape: "bloom", own: true, copies: 360, size: 0.1, at: [0.5, 0.1] },
+    ],
+  };
+  assert.throws(
+    () => draw({ bloom, x }, "x"),
+    /^Error: userShapes\.(x|bloom): .* use fewer parts or copies, own on fewer parts, or parts that cross each other less$/,
+  );
 });
 
 test("in a layout with a fixed design, copies and among take no param or lookup", () => {
