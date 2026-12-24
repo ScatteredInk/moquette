@@ -650,3 +650,126 @@ test("a far curve is measured by its control points, and a far mitred corner by 
           assert.deepEqual(at(x, y), HALF, `${what} at ${width}: ${x}, ${y}`);
     }
 });
+
+// an outline with a hole, for a shape in a pattern
+const RING = [
+  ["M", -0.45, 0],
+  ["A", 0.45, 0, 1, 0.45, 0],
+  ["A", 0.45, 0, 1, -0.45, 0],
+  ["Z"],
+  ["M", -0.18, 0],
+  ["A", 0.18, 0, 0, 0.18, 0],
+  ["A", 0.18, 0, 0, -0.18, 0],
+  ["Z"],
+];
+
+test("a lattice of holed, stroked shapes that hold a child is drawn whole, however wide the stroke", async () => {
+  const ringed = (strokeWidth) => {
+    const gen = createGenerator({
+      palette,
+      roles: accentRoles(3, inks),
+      userShapes: { ring: RING },
+      patterns: {
+        p: layers(
+          ground("base"),
+          repeat(
+            { across: 2 },
+            shape(
+              "ring",
+              { size: 1, stroke: "ink", strokeWidth },
+              layers(ground("a"), shape("square", { colour: "b", size: 0.1 })),
+            ),
+          ),
+        ),
+      },
+      slots: { s: ["p"] },
+      layouts: { tile: fill("s") },
+      sizes: { tile: [200, 200] },
+    });
+    const [item] = gen.compose([{ id: "x" }]).collection;
+    return gen.draw(item, "tile").svg;
+  };
+  // cells past the right and bottom edges are groups outside the picture, beside strokes that reach far left of it
+  for (const width of [90, 200, 500])
+    await allOf(ringed(2), [20, 20, 20, 255], `${width} wide`, { width });
+  // with a thin stroke, the ground shows in the hole, the child in the ring and the stroke on its edge
+  const { at } = pixels(await toPng(ringed(0.04)));
+  for (const [x, y] of [
+    [50, 50],
+    [150, 150],
+  ]) {
+    assert.deepEqual(at(x + 45, y), [20, 20, 20, 255], "the edge");
+    assert.deepEqual(at(x, y + 18), [20, 20, 20, 255], "the hole's edge");
+    assert.notDeepEqual(at(x + 32, y), at(x, y), "the child and the ground");
+    assert.deepEqual(at(x + 32, y), at(82, 50), "the child");
+    assert.deepEqual(at(x, y), at(1, 1), "the ground");
+  }
+});
+
+test("holes, clips and masks in groups outside the picture are whole beside a stroke far wider than it", async () => {
+  const hollow = "M10 10H90V90H10ZM30 30H70V70H30Z", // a hole only by evenodd
+    cut = "M10 10H90V90H10ZM30 30V70H70V30Z", // a hole by its direction
+    all = `<path d="M-50-50H150V150H-50Z" fill="blue"/>`;
+  const clip = (id, d, inner, rule = "") =>
+    `<clipPath id="${id}"><path d="${d}"${rule}/></clipPath><g clip-path="url(#${id})">${inner}</g>`;
+  const evenodd = ' clip-rule="evenodd"';
+  const mask = (id, inner) =>
+    `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path d="${cut}" fill="white"/></mask><g mask="url(#${id})">${inner}</g>`;
+  const KINDS = {
+    "a hole": (id) => clip(id, cut, all),
+    "an evenodd hole": (id) => clip(id, hollow, all, evenodd),
+    "an evenodd fill": (id) =>
+      clip(
+        id,
+        "M0 0H100V100H0Z",
+        `<path d="${hollow}" fill="blue" fill-rule="evenodd"/>`,
+      ),
+    "a clip in a clip": (id) =>
+      clip(id, cut, clip(`${id}-in`, "M0 0H100V100H0Z", all)),
+    "holes in each other": (id) =>
+      clip(id, cut, clip(`${id}-in`, hollow, all, evenodd)),
+    "a mask in a clip": (id) =>
+      clip(id, "M0 0H100V100H0Z", mask(`${id}-in`, all)),
+    "a clip in a mask": (id) =>
+      mask(id, clip(`${id}-in`, hollow, all, evenodd)),
+  };
+  const RED = [255, 0, 0, 255],
+    BLUE = [0, 0, 255, 255];
+  const strokes = {
+    mitred: 'stroke-linejoin="miter"',
+    dashed: 'stroke-dasharray="400 1" stroke-linecap="square"',
+  };
+  for (const [kind, group] of Object.entries(KINDS))
+    for (const [line, more] of Object.entries(strokes)) {
+      const cells = [0, 100, 200].flatMap((x) =>
+        [0, 100, 200].map(
+          (y) =>
+            `<g transform="translate(${x} ${y})">${group(`g-${x}-${y}`)}</g>`,
+        ),
+      );
+      const svg = svgOf(
+        200,
+        200,
+        clipped(
+          200,
+          200,
+          `<path d="M-300 100H300" fill="none" stroke="red" stroke-width="400" ${more}/>${cells.join("")}`,
+        ),
+      );
+      const { at } = pixels(await toPng(svg));
+      for (const x of [0, 100])
+        for (const y of [0, 100])
+          for (const [px, py, want] of [
+            [5, 50, RED],
+            [20, 50, BLUE],
+            [50, 50, RED],
+            [80, 50, BLUE],
+            [50, 80, BLUE],
+          ])
+            assert.deepEqual(
+              at(x + px, y + py),
+              want,
+              `${kind}, ${line}, at ${x + px}, ${y + py}`,
+            );
+    }
+});
