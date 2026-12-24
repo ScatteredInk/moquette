@@ -15,6 +15,7 @@ import {
 } from "../src/index.js";
 import { contrast } from "../src/colour.js";
 import { composeSeeds } from "../src/generator.js";
+import { hash, rng } from "../src/random.js";
 
 // A look that lists its colour roles, and how a design's colours are chosen by them
 const colours = {
@@ -623,4 +624,225 @@ test("problems lists the colours of a stored design that don't keep to its roles
     turning.problems(item({ base: "navy", a: "butter", b: "mint" })),
     [],
   );
+});
+
+test("a look is refused exactly when some place of its rhythms has no design, the first such place named", () => {
+  const R = rng(hash("small looks")),
+    int = (n) => Math.floor(R() * n);
+  let made = 0,
+    refusedOnes = 0;
+  for (let k = 0; k < 300; k++) {
+    const all = Object.fromEntries(
+      Array.from({ length: 3 + int(4) }, (_, i) => [
+        `c${i}`,
+        `#${(0x1000000 + int(0x1000000)).toString(16).slice(1)}`,
+      ]),
+    );
+    const some = () => {
+      const list = Object.keys(all).filter(() => R() < 0.6);
+      return list.length ? list : ["c0"];
+    };
+    const own = Object.fromEntries(
+      ["r0", "r1", "r2", "r3"].map((name, i, names) => [
+        name,
+        {
+          against: Object.fromEntries(
+            names
+              .slice(0, i)
+              .filter(() => R() < 0.6)
+              .map((o) => [o, [1, 1.3, 2, 3][int(4)]]),
+          ),
+          ...(R() < 0.5
+            ? { from: some() }
+            : {
+                from: [some(), some()],
+                rhythm: Array.from({ length: 1 + int(4) }, () => int(2)),
+              }),
+        },
+      ]),
+    );
+    // every design tried, at every place
+    const any = (n, colours, [first, ...rest]) => {
+      if (!first) return true;
+      const [name, { from, rhythm, against }] = first;
+      return (rhythm ? from[rhythm[n % rhythm.length]] : from).some(
+        (c) =>
+          !Object.values(colours).includes(c) &&
+          Object.entries(against).every(
+            ([o, min]) => contrast(all[c], all[colours[o]]) >= min,
+          ) &&
+          any(n, { ...colours, [name]: c }, rest),
+      );
+    };
+    const none = Array.from({ length: 12 }, (_, n) => n).find(
+      (n) => !any(n, {}, Object.entries(own)),
+    );
+    const g = () =>
+      createGenerator({
+        palette: { colours: all },
+        roles: own,
+        layouts: { x: solid("r0") },
+      });
+    if (none === undefined) {
+      made++;
+      assert.doesNotThrow(g);
+    } else {
+      refusedOnes++;
+      const turns = Object.values(own).some((r) => r.rhythm?.length > 1);
+      assert.throws(
+        g,
+        turns
+          ? new RegExp(`\\(at place ${none + 1} of its rhythm\\)$`)
+          : /role/,
+      );
+    }
+  }
+  assert.ok(made > 50 && refusedOnes > 50);
+});
+
+test("many roles that need contrast with each other are answered, as are rhythms that seldom meet", () => {
+  const greys = (n) =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => {
+        const v = Math.round((255 * i) / (n - 1))
+          .toString(16)
+          .padStart(2, "0");
+        return [`g${i}`, `#${v}${v}${v}`];
+      }),
+    );
+  const names = "abcdefghijklmnop".split("");
+  const each = (count, min) =>
+    Object.fromEntries(
+      names.slice(0, count).map((name, i) => [
+        name,
+        {
+          against: Object.fromEntries(names.slice(0, i).map((o) => [o, min])),
+        },
+      ]),
+    );
+  const made = (n, own) =>
+    createGenerator({
+      palette: { colours: greys(n) },
+      roles: own,
+      layouts: { x: solid("a") },
+    });
+  assert.throws(() => made(40, each(9, 1.5)), /^Error: role "i" /);
+  const five = made(80, each(5, 2));
+  assert.equal(five.compose(drafts(12)).added.length, 12);
+  const star = Object.fromEntries(
+    names.map((name, i) => [name, i ? { against: { a: 1.5 } } : {}]),
+  );
+  assert.throws(() => made(16, star), /^Error: role "/);
+  const lists = [0, 1].map((k) =>
+    Object.keys(greys(40)).filter((_, i) => i % 2 === k),
+  );
+  const turning = Object.fromEntries(
+    [7, 11, 13, 17, 19, 23].map((length, i) => [
+      names[i],
+      {
+        from: lists,
+        rhythm: Array.from({ length }, (_, n) => +(n % 3 === 0)),
+      },
+    ]),
+  );
+  made(40, turning);
+});
+
+// Greys and roles made to be hard: each role takes most of them and needs `min` contrast with two in three of those before it
+const hard = (count, step, min, shades = 24) => {
+  const greys = Object.fromEntries(
+    Array.from({ length: shades }, (_, i) => {
+      const v = Math.round((255 * i) / (shades - 1))
+        .toString(16)
+        .padStart(2, "0");
+      return [`g${i}`, `#${v}${v}${v}`];
+    }),
+  );
+  const names = "abcdefghijklmno".slice(0, count).split("");
+  return createGenerator({
+    palette: { colours: greys },
+    roles: Object.fromEntries(
+      names.map((name, i) => [
+        name,
+        {
+          from: Object.keys(greys).filter((_, j) => (j + i) % step !== 0),
+          against: Object.fromEntries(
+            names
+              .slice(0, i)
+              .filter((_, j) => (i + j) % 3 !== 0)
+              .map((o) => [o, min]),
+          ),
+        },
+      ]),
+    ),
+    layouts: { x: solid("a") },
+  });
+};
+
+test("a design whose colours take too long to settle takes those of one found on the way, the same each time", () => {
+  // these change only with the most steps or the order they are taken in, and then composed designs do
+  const [{ design }] = hard(15, 4, 1.4).compose([{ id: "x" }]).collection;
+  assert.equal(
+    Object.values(design.colours).join(" "),
+    "g3 g6 g7 g2 g11 g9 g23 g14 g15 g0 g17 g18 g22 g8 g12",
+  );
+});
+
+test("a look is refused when whether designs are possible takes too long to work out, and so are kept colours", () => {
+  assert.throws(
+    () => hard(15, 4, 1.6),
+    /^Error: roles: whether every design can have its colours takes too long to work out: 15 roles need contrast with each other \(a, b, .*, o\); give fewer of them an against, or lower ratios$/,
+  );
+  assert.throws(
+    () =>
+      hard(14, 5, 1.6).compose([
+        { id: "x", design: { colours: { c: "g5" }, seed: 1 } },
+      ]),
+    /^Error: item "x": the colours kept, c g5: whether they leave every role one takes too long to work out; keep others$/,
+  );
+});
+
+test("gen.roles lists a colour not settled in time as one the role can have", () => {
+  // searched to the end, designs can have ten of these in a
+  assert.equal(hard(12, 4, 1.8, 30).roles().a.length, 17);
+});
+
+test("gen.roles settles each role by itself, however many have rhythms", () => {
+  const r = rng(1),
+    names = Array.from({ length: 80 }, (_, i) => `c${i}`),
+    many = Object.fromEntries(
+      names.map((c) => [
+        c,
+        `#${[0, 0, 0]
+          .map(() =>
+            Math.floor(r() * 256)
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join("")}`,
+      ]),
+    ),
+    from = [names.filter((_, i) => i % 2), names.filter((_, i) => i % 3)];
+  // fifteen roles against base, the last of them 9, and five with rhythms that meet only after thousands of places
+  const roles = { base: {} };
+  for (let i = 1; i < 16; i++) {
+    const length = [13, 19, 7, 13, 19][i / 2 - 1];
+    roles[`r${i}`] = {
+      ...(length && {
+        from,
+        rhythm: Array.from({ length }, (_, j) => j % 2),
+      }),
+      against: { base: i === 15 ? 9 : i % 2 ? 1.5 : 3 },
+    };
+  }
+  const { base, r15 } = createGenerator({
+    palette: { colours: many },
+    roles,
+    layouts: { x: solid("base") },
+  }).roles();
+  const far = names.filter((c) =>
+    names.some((o) => contrast(many[c], many[o]) >= 9),
+  );
+  assert.ok(far.length < 40);
+  assert.deepEqual([base, r15], [far, far]);
 });

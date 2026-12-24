@@ -2,12 +2,24 @@
 // one hex colour, the same in every design, or is chosen for each design from the palette: from the colours it may take, at
 // least so far in contrast from other roles, the roles in the order written.
 
-import { coloursIn, coloursLeft, contrast, paletteHex } from "./colour.js";
+import {
+  coloursIn,
+  coloursLeft,
+  contrast,
+  luminance,
+  paletteHex,
+} from "./colour.js";
 import { hash, rng, shuffle } from "./random.js";
 import { own } from "./util.js";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 export const ROLE_KEYS = ["from", "against", "rhythm"];
+/**
+ * The most steps taken to settle one question of which colours go together: for a look's roles as a whole, for a design,
+ * or for the colours one role can have. In a look that reaches it, the colours composed depend on this number and on the
+ * order the search goes in: changing either changes composed designs
+ */
+const MAX_STEPS = 100_000;
 const isObject = (x) =>
   x !== null && typeof x === "object" && !Array.isArray(x);
 
@@ -207,18 +219,18 @@ export function roleScheme(palette, roles, spread) {
     n === undefined
       ? [...new Set(lists.flat())]
       : lists[rhythm[n % rhythm.length]];
-  const mayTake = (role, colours, n) => {
+  const mayTake = (role, colours, n, list = listAt(role, n)) => {
     const used = Object.values(colours),
       needs = role.needs
         .map(([other, min]) => [hexIn(colours, other), min])
         .filter(([to]) => to);
-    return listAt(role, n).filter(
+    return list.filter(
       (c) =>
         !used.includes(c) &&
         needs.every(([to, min]) => ratio(hex(c), to) >= min),
     );
   };
-  /** whether each of the lists can give a colour none of the others gives, moving those given before to make room */
+  /** a colour from each of the lists that no other gives, moving those given before to make room, or null */
   const matched = (lists) => {
     const to = new Map();
     const give = (i, tried) =>
@@ -229,63 +241,205 @@ export function roleScheme(palette, roles, spread) {
         to.set(c, i);
         return true;
       });
-    return lists.every((_, i) => give(i, new Set()));
+    if (!lists.every((_, i) => give(i, new Set()))) return null;
+    const out = [];
+    for (const [c, i] of to) out[i] = c;
+    return out;
   };
+  // the colours from the darkest to the lightest, and how light each is: contrast grows with the distance between two
+  const sorted = names
+      .map((c) => [c, luminance(hex(c)) + 0.05])
+      .sort((x, y) => x[1] - y[1]),
+    light = sorted.map(([, l]) => l),
+    position = new Map(sorted.map(([c], i) => [c, i])),
+    positions = (list) =>
+      [...new Set(list)].map((c) => position.get(c)).sort((x, y) => x - y);
+  // for a contrast, the first and the last colour that each has less than it with, itself at least
+  const spans = new Map();
+  const spansOf = (min) => {
+    if (!spans.has(min))
+      spans.set(
+        min,
+        light.map((l, i) => {
+          let [first, last] = [i, i];
+          while (first && l / light[first - 1] < min) first--;
+          while (last < light.length - 1 && light[last + 1] / l < min) last++;
+          return [first, last];
+        }),
+      );
+    return spans.get(min);
+  };
+  const needOf = (role, other) => role.needs.find(([o]) => o === other)?.[1];
   /**
-   * Whether a design can hold `colours` and one for each of `left`. The role with the fewest colours is tried first, and a
-   * colour that leaves another role none that goes with it is passed over at once: the order written could take very long
+   * The roles of `left` that can run out of colours, `kept` among them, and then the `spare` ones, in the order set aside:
+   * one with more colours, in each list `listsOf` gives it, than the others can take from it whatever theirs are, always
+   * has one left. A colour another role takes is gone, and so are those too near it for the contrast the two need
    */
-  const possible = (colours, left, n) => {
-    if (!left.length) return true;
-    const lists = new Map(left.map((r) => [r.name, mayTake(r, colours, n)]));
-    for (let before = -1, size = 0; before !== size; ) {
-      before = size;
-      size = 0;
-      for (const { name, needs } of left) {
-        const kept = lists.get(name).filter((c) =>
-          needs.every(([other, min]) => {
-            const others = lists.get(other);
-            return !others || others.some((o) => ratio(hex(c), hex(o)) >= min);
+  const contested = (left, listsOf, kept) => {
+    const lists = new Map(left.map((r) => [r, listsOf(r)])),
+      taken = new Map();
+    // how many of a list's colours come before each place in the palette's
+    const upTo = (list) => {
+      const out = new Array(light.length + 1).fill(0);
+      for (const i of list) out[i + 1] = 1;
+      for (let i = 0; i < light.length; i++) out[i + 1] += out[i];
+      return out;
+    };
+    // the most that each other role can take from each of a role's lists
+    const mostOf = (role) => {
+      if (!taken.has(role))
+        taken.set(
+          role,
+          lists.get(role).map((list) => {
+            const before = upTo(list);
+            return new Map(
+              left.map((other) => {
+                const min = needOf(role, other.name);
+                if (!min) return [other, 1];
+                const near = spansOf(min);
+                let most = 0;
+                for (const l of lists.get(other))
+                  for (const i of l)
+                    most = Math.max(
+                      most,
+                      before[near[i][1] + 1] - before[near[i][0]],
+                    );
+                return [other, most];
+              }),
+            );
           }),
         );
-        lists.set(name, kept);
-        size += kept.length;
-      }
+      return taken.get(role);
+    };
+    const scarce = [...left],
+      spare = [];
+    for (let i = 0; i < scarce.length; i++) {
+      const role = scarce[i],
+        others = scarce.filter((r) => r !== role);
+      if (
+        role === kept ||
+        lists
+          .get(role)
+          .some(
+            (list, at) =>
+              list.length <=
+              others.reduce((sum, r) => sum + mostOf(role)[at].get(r), 0),
+          )
+      )
+        continue;
+      spare.push(...scarce.splice(i, 1));
+      i = -1;
     }
-    if (!matched([...lists.values()])) return false;
-    // roles that need nothing of each other have colours by the match alone
-    if (!left.some((r) => r.needs.some(([other]) => lists.has(other))))
-      return true;
-    const role = left.reduce((x, y) =>
-        lists.get(y.name).length < lists.get(x.name).length ? y : x,
-      ),
-      rest = left.filter((r) => r !== role);
-    return lists
-      .get(role.name)
-      .some((c) => possible({ ...colours, [role.name]: c }, rest, n));
+    return { scarce, spare };
   };
   /**
-   * `colours` with one for each of `left`, roles without one, or null when there is no such design. Each role takes the
-   * first of its colours, in the order `prefer(role, list)` gives them, that leaves every role after it one
+   * A design's colours for `left`, going with `colours`: null when there are none, and undefined when `count.steps` runs
+   * out before that is settled. The colours are given out from the darkest to the lightest: whichever role comes next does
+   * best with the darkest it may still take, as that leaves the most to those after it. So only the order of the roles is
+   * open, roles alike in every way are one, and what is left to give out is tried once
+   */
+  const search = (colours, left, n, count) => {
+    count.steps -= left.length;
+    if (count.steps < 0) return undefined;
+    const all = new Map(
+      left.map((r) => [r, positions(mayTake(r, colours, n))]),
+    );
+    if ([...all.values()].some((list) => !list.length)) return null;
+    const { scarce, spare } = contested(left, (r) => [all.get(r)]),
+      lists = scarce.map((r) => all.get(r)),
+      needs = scarce.map((r) => scarce.map((s) => needOf(r, s.name)));
+    let given = matched(lists);
+    if (!given) return null;
+    // roles that need nothing of each other have colours by the match alone
+    if (needs.some((row) => row.some(Boolean))) {
+      // for each role, the first with its list and its needs of all the others
+      const alike = scarce.map((_, r) =>
+        scarce.findIndex(
+          (_, s) =>
+            lists[s].join() === lists[r].join() &&
+            needs[s].every(
+              (need, i) => i === r || i === s || need === needs[r][i],
+            ),
+        ),
+      );
+      const dead = new Set();
+      given = [];
+      /** whether the roles `rest`, each `[role, the place in its list of the darkest colour it may still take]`, all have one */
+      const give = (rest) => {
+        if (!rest.length) return true;
+        const key = rest.map(([r, at]) => `${alike[r]}:${at}`).join();
+        if (dead.has(key) || --count.steps < 0) return false;
+        for (const [i, [r, at]] of rest.entries()) {
+          if (rest.some(([s], j) => j < i && alike[s] === alike[r])) continue;
+          const taken = lists[r][at],
+            after = [];
+          for (const [s, from] of rest) {
+            if (s === r) continue;
+            const list = lists[s],
+              need = needs[r][s] ?? 0;
+            let next = from;
+            while (
+              list[next] <= taken ||
+              light[list[next]] / light[taken] < need
+            )
+              next++;
+            if (next === list.length) break;
+            after.push([s, next]);
+          }
+          given[r] = taken;
+          if (after.length === rest.length - 1 && give(after)) return true;
+        }
+        dead.add(key);
+        return false;
+      };
+      const last = (r) => lists[r].at(-1);
+      const found = give(
+        scarce
+          .map((_, r) => [r, 0])
+          .sort(([x], [y]) => last(x) - last(y) || alike[x] - alike[y]),
+      );
+      if (!found) return count.steps < 0 ? undefined : null;
+    }
+    const out = Object.fromEntries(
+      scarce.map((r, i) => [r.name, sorted[given[i]][0]]),
+    );
+    // each spare role has a colour whatever those after it in the list were given
+    for (const role of spare.reverse())
+      [out[role.name]] = mayTake(role, { ...colours, ...out }, n);
+    return out;
+  };
+  /**
+   * `colours` with one for each of `left`, roles without one: null when there is no such design, and undefined when that
+   * isn't settled in time. Each role takes the first of its colours, in the order `prefer(role, list)` gives them, that
+   * leaves every role after it one. A design found on the way is kept: when time runs out, each role left takes its colour
    */
   const fill = (colours, left, n, prefer) => {
-    let all = colours;
+    const count = { steps: MAX_STEPS };
+    let all = colours,
+      found = search(colours, left, n, count);
+    if (!found) return found;
     for (const [i, role] of left.entries()) {
-      const c = prefer(role, mayTake(role, all, n)).find((c) =>
-        possible({ ...all, [role.name]: c }, left.slice(i + 1), n),
-      );
-      if (!c) return null;
-      all = { ...all, [role.name]: c };
+      for (const c of prefer(role, mayTake(role, all, n))) {
+        const next = { ...all, [role.name]: c },
+          rest =
+            c === found[role.name]
+              ? found
+              : search(next, left.slice(i + 1), n, count);
+        if (!rest) continue;
+        [all, found] = [next, rest];
+        break;
+      }
     }
     return all;
   };
   const lacking = (colours) => chosen.filter((r) => !own(colours, r.name));
   /** why no design is possible: the first role that can't have a colour, and what it needs */
   const why = (colours, left, n) => {
-    const at = left.findIndex(
-        (_, i) => !possible(colours, left.slice(0, i + 1), n),
-      ),
-      role = left[at],
+    const count = { steps: MAX_STEPS },
+      role =
+        left.find(
+          (_, i) => search(colours, left.slice(0, i + 1), n, count) === null,
+        ) ?? left.at(-1),
       list = listAt(role, n);
     if (!list.length)
       return `role "${role.name}" has no colour to take: its from names none of the variant's colours`;
@@ -303,38 +457,111 @@ export function roleScheme(palette, roles, spread) {
     return `role "${role.name}" has no colour left: none of its ${list.length} is free and meets what the roles need of each other`;
   };
 
-  // a look in which no design is possible is refused, at any place of its rhythms
-  const seen = new Map(),
-    beats = chosen.map((r) => r.rhythm.length),
-    gcd = (a, b) => (b ? gcd(b, a % b) : a),
-    places = beats.reduce((a, b) => (a * b) / gcd(a, b), 1);
-  for (let n = 0; n < places; n++) {
-    const lists = chosen.map((r) => r.rhythm[n % r.rhythm.length]).join();
-    if (seen.has(lists)) continue;
-    seen.set(lists, n);
-    if (!possible({}, chosen, n))
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  /**
+   * Places in the series that give `among`, some of the chosen roles, each combination of their lists that comes up. Two
+   * rhythms meet at two of their beats when these are as far apart as a multiple of what their lengths share, so of a
+   * rhythm's beats with the same list, those that differ only by what it shares with no other are one
+   */
+  function* placesOf(among) {
+    const beats = among.map(({ rhythm }, i) => {
+      const shared = among.reduce((m, r, j) => {
+        const g = i === j ? 1 : gcd(rhythm.length, r.rhythm.length);
+        return (m * g) / gcd(m, g);
+      }, 1);
+      const seen = new Set();
+      return rhythm.flatMap((list, at) => {
+        const key = `${at % shared} ${list}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [at];
+      });
+    });
+    // `n` is the first place that gives the roles before `i` their beats, and they come round together every `cycle`
+    function* from(i, n, cycle) {
+      if (i === among.length) return yield n;
+      const { length } = among[i].rhythm,
+        share = gcd(cycle, length);
+      for (const at of beats[i]) {
+        if ((at - n) % share) continue;
+        let m = n;
+        while (m % length !== at) m += cycle;
+        yield* from(i + 1, m, (cycle * length) / share);
+      }
+    }
+    yield* from(0, 0, 1);
+  }
+  const listsIn = (role) =>
+    role.lists.map((list) => positions(mayTake(role, {}, undefined, list)));
+
+  // a look in which no design is possible is refused, with the first place of its rhythms that has none
+  const { scarce } = contested(chosen, listsIn),
+    tried = new Map(),
+    count = { steps: MAX_STEPS };
+  const possibleAt = (n) => {
+    const lists = scarce.map((r) => r.rhythm[n % r.rhythm.length]).join();
+    count.steps--;
+    if (!tried.has(lists)) tried.set(lists, search({}, chosen, n, count));
+    return tried.get(lists);
+  };
+  const turning = chosen.some((r) => r.rhythm.length > 1);
+  for (const n of placesOf(scarce)) {
+    const found = possibleAt(n);
+    if (found) continue;
+    if (found === undefined) {
+      const needy = scarce.filter((r) =>
+          r.needs.some(([o]) => scarce.some((s) => s.name === o)),
+        ),
+        some = needy.length ? needy : scarce;
       throw new Error(
-        `${why({}, chosen, n)}${places > 1 ? ` (at place ${n + 1} of its rhythm)` : ""}`,
+        `roles: whether every design can have its colours takes too long to work out: ${some.length} roles ${needy.length ? "need contrast with each other" : "have few colours to spare"} (${some.map((r) => r.name).join(", ")}); give fewer of them an against, or lower ratios${turning ? ", or give rhythms one length" : ""}`,
       );
+    }
+    let first = 0;
+    while (first < n && count.steps > 0 && possibleAt(first)) first++;
+    if (possibleAt(first) !== null) first = n;
+    throw new Error(
+      `${why({}, chosen, first)}${turning ? ` (at place ${first + 1} of its rhythm)` : ""}`,
+    );
   }
 
-  // the colours some design can have in each role, looked for once, when first asked for
+  // the colours some design can have in each role, looked for once, when first asked for; one not settled in time is among
+  // them. A design found for one colour shows others: each that a role could have in it in place of its own
   let canTake;
   const takes = () => {
-    canTake ??= new Map(
-      chosen.map((role) => {
-        const others = chosen.filter((r) => r !== role);
-        const possibleAt = (c, n) =>
-          mayTake(role, {}, n).includes(c) &&
-          possible({ [role.name]: c }, others, n);
-        return [
-          role.name,
-          listAt(role).filter((c) =>
-            [...seen.values()].some((n) => possibleAt(c, n)),
-          ),
-        ];
-      }),
-    );
+    if (!canTake) {
+      const shown = new Map(chosen.map((r) => [r.name, new Set()]));
+      const show = (design, n) => {
+        for (const role of chosen) {
+          const { [role.name]: _, ...others } = design;
+          for (const c of mayTake(role, others, n)) shown.get(role.name).add(c);
+        }
+      };
+      canTake = new Map(
+        chosen.map((role) => {
+          const { name } = role,
+            count = { steps: MAX_STEPS },
+            others = chosen.filter((r) => r !== role),
+            { scarce } = contested(chosen, listsIn, role);
+          const can = (c) => {
+            if (shown.get(name).has(c)) return true;
+            let anywhere;
+            for (const n of placesOf(scarce)) {
+              if (--count.steps < 0) return true;
+              if (!mayTake(role, {}, n).includes(c)) continue;
+              const found = search({ [name]: c }, others, n, count);
+              if (found) show({ [name]: c, ...found }, n);
+              if (found !== null) return true;
+              // none from all their lists together is none at any place
+              anywhere ??= search({ [name]: c }, others, undefined, count);
+              if (anywhere === null) return false;
+            }
+            return false;
+          };
+          return [name, listAt(role).filter(can)];
+        }),
+      );
+    }
     return Object.fromEntries(
       Object.entries(roles).map(([name, role]) => [
         name,
@@ -395,7 +622,8 @@ export function roleScheme(palette, roles, spread) {
   };
 
   // colours for the roles a stored design lacks, from its seed alone, as draw fills a pattern slot. Where its own leave
-  // them none that meets what they need, each takes one of its own that is free, else any that is: a stored design draws
+  // them none that meets what they need, or that isn't settled in time, each takes one of its own that is free, else any
+  // that is: a stored design draws
   const complete = (colours, seed) => {
     const left = lacking(colours);
     if (!left.length) return colours;
@@ -455,14 +683,16 @@ export function roleScheme(palette, roles, spread) {
         });
       };
       const all = fill(colours, left, n, prefer);
-      if (!all)
+      if (!all) {
+        const kept = Object.entries(colours).map((c) => c.join(" "));
         throw new Error(
-          Object.keys(colours).length
-            ? `the colours kept, ${Object.entries(colours)
-                .map((c) => c.join(" "))
-                .join(", ")}, leave a role none: ${why(colours, left, n)}`
-            : why(colours, left, n),
+          all === undefined
+            ? `the colours kept, ${kept.join(", ")}: whether they leave every role one takes too long to work out; keep others`
+            : kept.length
+              ? `the colours kept, ${kept.join(", ")}, leave a role none: ${why(colours, left, n)}`
+              : why(colours, left, n),
         );
+      }
       n++;
       for (const { name } of chosen) tally(counts.get(name), all[name]);
       return { colours: asWritten(all) };

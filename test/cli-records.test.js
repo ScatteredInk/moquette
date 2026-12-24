@@ -2515,4 +2515,21 @@ test("a look with roles: compose equals the library's, vocabulary prints what ea
   assert.equal(strict.code, 1);
   assert.match(strict.err, /--strict: colours that don't keep to the look's/);
   assert.equal(strict.out, "");
+
+  // with variants, a role every one replaces isn't warned of, and a variant's own list is, by its path
+  look.roles.a = { against: { base: 1.5 } };
+  look.variants = {
+    one: { roles: { base: { from: ["chocolate"] } } },
+    two: {
+      roles: {
+        base: { from: ["cream", "chocolate"] },
+        a: { from: ["cream", "sky"], against: { base: 6 } },
+      },
+    },
+  };
+  save();
+  assert.equal(
+    moquette(dir, "vocabulary", "records.json").err,
+    "moquette vocabulary: warning: colours no design can have in their role:\n  variants.two.roles.base.from: cream\n",
+  );
 });
