@@ -218,12 +218,43 @@ roles: {
 - The edit leaves drafts to be composed in other colours. `loud`, `rules.rhythm`, `maxLoudAccents` and `neighboursShare` have no place in it: the error names those the look had. A `from`, a `rhythm` or another `against` says which colours a role may have, and when ([Colour](/guide/colour#roles)). Adding them changes no stored design's drawing.
 - Where the palette had no colour that met `minContrast`, 0.4 chose one under it. The roles printed ask for more than such a palette can give; the error says so, with the role and what it needs, and `createGenerator` refuses them until that `against` is lower. Stored designs draw the same whatever the `against`.
 - `changesSince` lists a design saved before 0.2 without a contrast colour, in the layouts that draw it: the role `contrast` has a colour chosen from the design's seed.
-- A look that has none of these keys isn't refused, and has the [default roles](/guide/colour#roles). `problems` may then list a stored design's colour with less than 1.5 contrast with its base.
+- A look that has none of these keys isn't refused, and has the [default roles](/guide/colour#roles).
+- A stored design's colours can have less contrast than an `against` asks, of the roles printed or the default ones. It draws the same, and `changesSince` doesn't list it: see [Colours under their contrast](#colours-under-their-contrast).
 - `compose` and `options` write a design's colours as `colours`; code that reads `design.base` or `design.accents` reads `design.colours.base` and `design.colours.a` from new designs, or `gen.colours(design)` for the hex values of either form.
 
 0.4 refuses a look with `roles` or `clip`, so `previous` is made from the look as it was before the edits.
 
 When the listed differences are accepted, set the look's `moquette` to `"0.5"`. Until then, a look whose `moquette` is `"0.4"` needs `upgrading: true`.
+
+#### Colours under their contrast
+
+0.4 chose an accent with less contrast than `minContrast`, 1.5 by default, where its other rules left no better one. So a stored design can have a colour with less than the `against` printed for its role, though the palette has others that meet it. `problems` lists these colours, here in designs 0.4 composed with the [indigo example](https://github.com/ScatteredInk/moquette/blob/v0.4.0/examples/indigo.json)'s look:
+
+```js
+const low = collection.flatMap((item) => gen.problems(item)).filter((p) => p.kind === 'colour');
+// [
+//   { item: 'item-3', kind: 'colour', field: 'c', value: 'kin', problem: 'against', against: 'base', needs: 1.5, contrast: 1.01 },
+//   …
+// ]
+```
+
+There are three ways on:
+
+| way | stored designs | from then on |
+|---|---|---|
+| lower the `against`, to the least `contrast` listed for the role | all draw the same | nothing is listed; `compose` may give new designs as little contrast |
+| give the designs listed new colours | those draw in other colours, with other default ids; the others draw the same | nothing is listed; new designs meet the `against` |
+| leave them | all draw the same | they stay listed; `moquette draw`, `render` and `gallery` warn of them, and refuse them with `--strict` |
+
+`options` and `choose` give them new colours, and keep the rest of each design:
+
+```js
+let next = collection;
+for (const id of new Set(low.map((p) => p.item))) {
+  const [design] = gen.options(next, id, { count: 1, keep: ['patterns', 'windows', 'layouts', 'seed', 'choices'] });
+  next = gen.choose(next, id, design);
+}
+```
 
 ### From 0.3 to 0.4
 
@@ -263,7 +294,7 @@ items.filter((item) => item.design).flatMap((item) => gen.problems(item));
 | `unread`, `kind: 'content'` | a cutout showed the image named after its child's slot | a cutout shows only the image its `content` names, and otherwise draws its child, without an error | `content` on every cutout whose child fills that slot, naming the slot |
 | `missing`, `kind: 'params'` | a param without `otherwise` was needed only when the drawing used its value | it is needed whenever a node the design reaches could use it | an `otherwise` for the `param`, or the param on the item |
 
-Any other `unread` field changes no drawing.
+Any other `unread` field changes no drawing. Nor does a problem with `kind: 'colour'`, which has its own ways on: [Colours under their contrast](#colours-under-their-contrast).
 
 ```js
 // the mark's text node, whose field the posts don't give
