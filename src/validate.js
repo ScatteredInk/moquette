@@ -151,6 +151,7 @@ export const LAYOUT_OPTIONS = {
     "bar",
     "pad",
     "rotate",
+    "overprint",
   ],
   box: ["at", "size", "child"],
 };
@@ -172,6 +173,7 @@ export const CHOICES = {
   "cutout.overprint": OVERPRINTS,
   "panels.overprint": OVERPRINTS,
   "border.overprint": OVERPRINTS,
+  "text.overprint": OVERPRINTS,
   "text.align": ["left", "centre", "right"],
   "text.valign": ["top", "middle", "bottom"],
   "text.case": ["none", "upper"],
@@ -1286,7 +1288,7 @@ export function checkLayout(node, path, inPattern = false) {
         const problem = gridProblem(grid, given);
         if (problem) fail(`${path}.grid${problem[0]}`, problem[1]);
       }
-    } else if (node.type === "text" && k !== "opacity") {
+    } else if (node.type === "text" && k !== "opacity" && k !== "overprint") {
       checkValue(x, `${path}.${k}`);
       for (const w of writtenIn(x)) {
         const problem = isValue(w)
@@ -1314,7 +1316,7 @@ export function checkLayout(node, path, inPattern = false) {
     if (found)
       fail(
         `${path}.overprint`,
-        `a cutout that overprints can't hold ${isText(found[0]) ? "text" : "another cutout with content"} (${found[1]}); ${node.size === "auto" ? "give overprint to a fill in the cutout instead" : "put it in a cutout beside this one, with its own overprint"}`,
+        `a cutout that overprints can't hold ${isText(found[0]) ? "text" : "another cutout with content"} (${found[1]}); ${isText(found[0]) ? "give the text its own overprint, or a fill in the cutout, instead" : "put it in a cutout beside this one, with its own overprint"}`,
       );
   }
 }

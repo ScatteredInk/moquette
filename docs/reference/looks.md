@@ -332,7 +332,7 @@ A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions
 | `colour` | colour slot, or a value | `'base'` | fills the outline when there is no child, and no image or a contained one; `null` is the default |
 | `duotone` | list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value |  | recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours |
 | `child` | layout node, lookup, byVariant or byChoice |  | shown in the outline when no image covers it |
-| `overprint` | `'inks'`, `'all'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node. A cutout showing its image prints as one piece, with `'all'` only; one that overprints holds no text and no other cutout with `content` |
+| `overprint` | `'inks'`, `'all'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node. A cutout showing its image prints as one piece, with `'all'` only; one that overprints holds no text, which takes its own, and no other cutout with `content` |
 
 ### `panels`
 
@@ -393,6 +393,7 @@ A layout node that sets a field of the item's `text`. In code: [`text()`](api/fu
 | `bar` | colour slot or `null`, or a value |  | with `fit: 'fill'`, the colour slot of a bar across the whole region behind each line, counted as `colour` is; null for none |
 | `pad` | number, or a value | `0` | inset, a fraction of the region's shorter side, below .5 |
 | `rotate` | `0`, `90` or `270`, or a value | `0` | turns the text to run along a tall region |
+| `overprint` | `'inks'`, `'all'`, `false` or `null`, or a value | `false` | `'inks'`: the inks of the lines and bars, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the text |
 
 ### `box`
 

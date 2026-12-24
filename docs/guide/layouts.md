@@ -26,7 +26,7 @@ In the examples, the design has the base `kinari`, the accents `indigo`, `shu` a
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, optional, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
 
-Any node but `anchor` also takes [`opacity`](#opacity). `fill`, `cutout`, `panels` and `border` also take [`overprint`](#overprint).
+Any node but `anchor` also takes [`opacity`](#opacity). `fill`, `cutout`, `panels`, `border` and `text` also take [`overprint`](#overprint).
 
 Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a cutout's child, a `split` part's child and an entry of `over` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
 
@@ -82,6 +82,7 @@ gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, design }, 'sleeve');
 | `stretch` | `1` | how tall for its width a letter is drawn. At `1.4`, a word has the height `size` gives and 1 / 1.4 of its length, and it wraps, shrinks and sizes an `'auto'` part by that length. With `fit: 'fill'`, the limits |
 | `pad` | `0` | inset, as a fraction of the region's shorter side |
 | `rotate` | `0` | runs the text along a tall region, e.g. a book spine: `90` reads from top to bottom, `270` from bottom to top |
+| `overprint` | `false` | prints the inks of the lines and bars over each other, `'inks'`, or over everything under the text too, `'all'` (see [Overprint](#overprint)) |
 
 **Loading fonts:**
 - `loadFont(bytes)` reads TrueType, OpenType (CFF) and WOFF files with [opentype.js](https://github.com/opentypejs/opentype.js) and applies the font's kerning. It throws if the bytes aren't a font.
@@ -137,6 +138,13 @@ A text's `colour` can count its lines, with any `fit`: `cycleBy('line', 'a', 'b'
 <div v-html="ex.bars.svg"></div>
 </div>
 
+Lines that overlap can print over each other, with [`overprint`](#overprint):
+
+<div class="example">
+<div v-html="ex.inks.code"></div>
+<div v-html="ex.inks.svg"></div>
+</div>
+
 - `'line'`, and `'copy'` outside a pattern, count in a text's `colour` and `bar` only; anywhere else in a layout they are refused when the generator is made. In a text that doesn't fill its region, every line is in the first copy.
 - With `on`, each line takes its `colour` or `light`, whichever contrasts more with `on`.
 - A bar runs from halfway to the line above to halfway to the line below, the first and last to the region's edges, `pad` included. With `equal`, it is the line's share. The bars are drawn under all the lines, and `paintText: false` keeps them.
@@ -186,7 +194,7 @@ For a cutout, the box is its size box: a square, or the rectangle a `size` of `[
 
 ## Overprint
 
-Pieces laid over each other cover what is under them. `overprint: 'inks'`, on a `fill`, `panels`, `border` or `cutout`, prints the node's colours over each other instead, as a risograph does: where two inks overlap, their colours multiply. `#9d7ad2` over `#6c5d80` gives `#422c69`, each channel's product. `overprint: 'all'` multiplies them with everything under the node too.
+Pieces laid over each other cover what is under them. `overprint: 'inks'`, on a `fill`, `panels`, `border`, `cutout` or `text`, prints the node's colours over each other instead, as a risograph does: where two inks overlap, their colours multiply. `#9d7ad2` over `#6c5d80` gives `#422c69`, each channel's product. `overprint: 'all'` multiplies them with everything under the node too.
 
 <div class="example">
 <div v-html="ex.overprint.code"></div>
@@ -200,7 +208,8 @@ Pieces laid over each other cover what is under them. `overprint: 'inks'`, on a 
 - It is said in a layout, not in a pattern, so the same pattern can overprint in one layout and not in another. It reaches everything drawn in the node: patterns drawn with `ref`, shapes in shapes, and layout nodes in a pattern's regions. An `overprint` inside a node that overprints isn't read.
 - `false`, the default, or `null` is none. A value can switch it for an item: `overprint: lookup('kind', { plain: false }, 'inks')`. Another constant is refused when the generator is made; a value that gives another, when it is drawn.
 - A cutout showing its image prints as one piece: the image and the edge are drawn as usual, then multiplied together by `'all'`; `'inks'` changes nothing. White changes nothing under it and black prints black, so an image that should vanish in its highlights ends its [`duotone`](/guide/cutouts#duotone) in a white, not in `base`: `cutout({ shape: 'square', content: 'drawing', duotone: ['ink', 'white'], overprint: 'all' })`, with `white` one of the palette's `fixed` colours.
-- A cutout that overprints can't hold a `text` node, or another cutout with `content`, and is refused when the generator is made: put them in a cutout beside it. A cutout with `size: 'auto'` always holds text, so a `fill` in it takes `overprint` instead.
+- A text's lines and bars print over each other, each ink a plate: in a [filling text](#text-that-fills-its-region) with a negative `gap` and a [colour for each line](#a-colour-for-each-line), the inks mix where the lines overlap. With `paintText: false` the plates stay, without the letters.
+- A cutout that overprints can't hold a `text` node, or another cutout with `content`, and is refused when the generator is made. A text takes `overprint` itself; another cutout goes beside it.
 - Where two inks meet edge to edge, moquette's overlap of neighbouring pieces shows as a dark line up to a pixel wide. A `rule` along the cut hides it.
 - With [`opacity`](#opacity), the node is overprinted, then faded. `overprint: 'all', opacity: .5` is a thinner ink, and a faded shape inside the node is a tint of its ink.
 - The [colour rules](/guide/colour) take each colour alone on the base, so overlaps aren't checked. [`geometry`](/guide/drawing#geometry) doesn't report overprint.

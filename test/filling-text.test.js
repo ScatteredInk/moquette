@@ -15,8 +15,11 @@ import {
   fill,
   ground,
   repeat,
+  box,
   text,
+  toPng,
 } from "../src/index.js";
+import { pixelRows } from "./pixel.js";
 
 // Text with fit: 'fill': each line as wide as its region, stacked and stretched to fill its height; and `stretch` on text
 // of another fit. The fixture is a poster, 740 × 1050
@@ -618,4 +621,182 @@ test("reads lists a param a filling option takes, and byVariant chooses a fit", 
     two.geometry(item, "poster").regions.at(-1),
   );
   assert.ok(loud.lines[0].stretch && quiet.fontSize);
+});
+
+// a stock and two inks, and what each prints: alone on the stock, and over each other
+const [STOCK, PINK, TEAL] = ["#f6edc4", "#ff48b0", "#00838a"];
+const channels = (hex) =>
+  [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+const times = (...inks) =>
+  inks.map(channels).reduce((p, c) => p.map((x, i) => (x * c[i]) / 255));
+/** draws a layout in those inks, and gives the SVG, the PNG's rows and how many of its pixels have a colour */
+const printed = async (node, title, options = {}) => {
+  const gen = make(node, {
+    accents: 2,
+    palette: {
+      colours: {
+        butter: STOCK,
+        pink: PINK,
+        teal: TEAL,
+        kelly: "#67b346",
+        cobalt: "#1f6fe0",
+      },
+      ink: "#161616",
+    },
+  });
+  const item = {
+    id: "n1",
+    text: { title },
+    design: {
+      base: "butter",
+      accents: ["pink", "teal"],
+      contrast: "kelly",
+      seed: 1,
+      patterns: {},
+      windows: {},
+    },
+  };
+  const { svg } = gen.draw(item, "poster", { id: "t", ...options }),
+    rows = pixelRows(await toPng(svg));
+  const share = (want, from = 0) => {
+    let n = 0;
+    for (const row of rows.slice(from))
+      for (let x = 0; x < row.length; x += 4)
+        if (want.every((c, i) => Math.abs(row[x + i] - c) <= 2)) n++;
+    return n / (rows.length * W);
+  };
+  return { svg, share, region: gen.geometry(item, "poster").regions.at(-1) };
+};
+const inks = { colour: cycleBy("line", "a", "b"), gap: -0.1 };
+
+test("a text's lines multiply where they overlap, and with 'all' on the stock too", async () => {
+  const title = "Letters and postcards: four drawers";
+  for (const [overprint, stock] of [
+    ["inks", "#ffffff"],
+    ["all", STOCK],
+  ]) {
+    const { share } = await printed(filling({ ...inks, overprint }), title);
+    assert.ok(share(channels(STOCK)) > 0.1);
+    assert.ok(share(times(PINK, stock)) > 0.1, `${overprint}: pink`);
+    assert.ok(share(times(TEAL, stock)) > 0.1, `${overprint}: teal`);
+    assert.ok(share(times(PINK, TEAL, stock)) > 0.01, `${overprint}: both`);
+  }
+  assert.deepEqual(times(PINK, STOCK).map(Math.round), [246, 67, 135]);
+  // text of another fit prints as well, and a line without another over it as it is
+  const plain = await printed(
+    text({
+      field: "title",
+      size: 0.2,
+      leading: 0.6,
+      colour: cycleBy("line", "a", "b"),
+      overprint: "inks",
+    }),
+    title,
+  );
+  assert.ok(plain.share(times(PINK, TEAL)) > 0.005);
+  // false and null are none
+  const without = await printed(filling(inks), title);
+  for (const overprint of [false, null])
+    assert.equal(
+      (await printed(filling({ ...inks, overprint }), title)).svg,
+      without.svg,
+    );
+});
+
+test("bars are inks too, and a line in the base colour shows the stock through them", async () => {
+  const { svg, share } = await printed(
+    filling({
+      equal: true,
+      gap: 0.25,
+      stretch: [0.8, 1.2],
+      bar: cycleBy("line", "a", null),
+      colour: cycleBy("line", "base", "b"),
+      overprint: "inks",
+    }),
+    "Still life with cup",
+  );
+  assert.equal(svg.split("<mask ").length - 1, 3); // an ink each, and the base
+  for (const c of [STOCK, PINK, TEAL]) assert.ok(share(channels(c)) > 0.05, c);
+  assert.ok(share(times(PINK, TEAL)) < 0.001);
+});
+
+test("plates reach as far as the letters, past the region", async () => {
+  // a region that ends well above the drawing's foot, with descenders below it
+  const below = async (overprint) => {
+    const { share, region } = await printed(
+      box(
+        { at: [0, 0], size: [1, 0.6] },
+        filling({
+          ...inks,
+          pad: 0,
+          case: "none",
+          repeat: false,
+          stretch: [0.5, 9],
+          overprint,
+        }),
+      ),
+      "gypsy",
+    );
+    const { box: line } = region.lines[0];
+    assert.ok(line[1] + line[3] <= 0.6 * H + 0.01);
+    return share(channels(PINK), 0.6 * H + 2);
+  };
+  const [plain, plates] = [await below(false), await below("inks")];
+  assert.ok(plain > 0.01);
+  near(plates, plain, 1e-3);
+});
+
+test("with `on`, a plate's letters take the colour they have without overprint", async () => {
+  const on = { on: "a", colour: "ink", light: "base" };
+  const plain = await printed(over(solid("a"), filling(on)), "Cup"),
+    plates = await printed(
+      over(solid("a"), filling({ ...on, overprint: "inks" })),
+      "Cup",
+    );
+  for (const c of [STOCK, "#161616"])
+    assert.ok(
+      Math.abs(plain.share(channels(c)) - plates.share(channels(c))) < 0.01,
+    );
+});
+
+test("with paintText: false, plates, bars and ids stay without the letters", async () => {
+  const title = "Still life with cup";
+  for (const options of [
+    { ...inks, overprint: "all" },
+    { ...inks, overprint: "inks", bar: cycleBy("line", "b", "a") },
+    { colour: "base", bar: "a", overprint: "inks" },
+    { ...inks, overprint: "all", opacity: 0.5 },
+  ]) {
+    const node = over(
+        filling(options),
+        cutout({ shape: "circle" }, solid("b")),
+      ),
+      whole = await printed(node, title),
+      bare = await printed(node, title, { paintText: false });
+    assert.ok(whole.svg.includes("<mask "));
+    assert.equal(
+      bare.svg,
+      whole.svg
+        .replace(/<defs>(?:<path id="[^"]+" d="[^"]*"\/>)+<\/defs>/, "")
+        .replace(
+          /<g transform="[^"]*" fill="[^"]*">(?:<use [^>]*>)+<\/g>/g,
+          "",
+        ),
+    );
+  }
+});
+
+test("a text's overprint is checked, and a value can give it", () => {
+  assert.throws(
+    () => make(filling({ overprint: "ink" })),
+    /\.overprint: "ink" is not a choice for text's overprint; use one of inks, all/,
+  );
+  const gen = make(filling({ overprint: param("o") }));
+  const draw = (o) =>
+    gen.draw(itemOf(gen, "Cup", { params: { o } }), "poster").svg;
+  assert.ok(draw("inks").includes("<mask ") && !draw(null).includes("<mask "));
+  assert.throws(
+    () => draw("some"),
+    /"some" is not a choice for text's overprint/,
+  );
 });

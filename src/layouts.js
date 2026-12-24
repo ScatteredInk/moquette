@@ -43,7 +43,7 @@ import {
 import { round6 } from "./outline.js";
 import { largestInside } from "./contain.js";
 import { fillLines } from "./filling.js";
-import { rgb, textColourOf, tonesOf } from "./colour.js";
+import { rgb, textSlotOf, tonesOf } from "./colour.js";
 import { attr, own } from "./util.js";
 import {
   britishValue,
@@ -156,7 +156,7 @@ export function anchor(name) {
 }
 /**
  * Text from the drawn item's `text: { [field]: '…' }` (with draw's `options.text` laid over it), set in one of the generator's fonts and drawn as outlines:
- * `{ field, optional, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, stretch, gap, repeat, slight, equal, bar, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
+ * `{ field, optional, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, stretch, gap, repeat, slight, equal, bar, pad, rotate, overprint }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
  * The field is required unless `optional` is true; an optional field that is missing draws nothing.
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
@@ -178,6 +178,14 @@ export function box(opts, child) {
   return { type: "box", ...opts, child };
 }
 
+// a line in the plates of a text drawn without its letters, marked so that the plates are worked out with it and written
+// without it
+const hidden = (line) => `\u0000${line}\u0000`;
+const withoutHidden = (body) =>
+  body
+    .split("\u0000")
+    .filter((_, i) => i % 2 === 0)
+    .join("");
 // the longest text a field may hold: fitting re-lays the text many times, so very long text would be slow
 const MAX_TEXT = 2000;
 // how tall for its width a filling text's letters may be drawn, at least and at most, unless its node says
@@ -414,9 +422,9 @@ export function renderLayout(layout, w, h, env) {
         };
   // a box in a region's frame on the page: in a pattern's region, through the frame's matrix
   const place = (m, F) => (F ? mul(F.m, m) : m);
-  const colour = (slot) => {
+  const colour = (slot, from = colours) => {
     if (regions) return null;
-    const c = own(colours, slot);
+    const c = own(from, slot);
     if (!c) throw new Error(`"${slot}" is not a colour slot here`);
     return c;
   };
@@ -790,13 +798,13 @@ export function renderLayout(layout, w, h, env) {
       const mask = id();
       return `<mask id="${mask}" maskUnits="userSpaceOnUse" ${at}>${film}</mask><rect ${at} fill="${ink}" mask="url(#${mask})"${i || all ? ` ${MULTIPLY}` : ""}/>`;
     });
-    return (
+    const body =
       stock +
       (printed.length > 1 && !all
         ? `<g ${ISOLATE}>${printed.join("")}</g>`
         : printed.join("")) +
-      solid
-    );
+      solid;
+    return withoutHidden(body);
   }
   /** whether a plate's film has a base piece, black, after a piece of its ink, white, which it may cover; a reused cell may too */
   function coversInk(film) {
@@ -1903,46 +1911,64 @@ export function renderLayout(layout, w, h, env) {
           );
       });
     for (const [i, { run, at, fs, stretch }] of lines.entries()) {
-      const k = fs / t.font.unitsPerEm;
+      const k = fs / t.font.unitsPerEm,
+        m = mul(frame, mul(translate(...at), scale(k, k * stretch)));
       const uses = run.glyphs
         .map(({ id: g, x: gx }) => {
-          const ref = glyphRef(t.fontName, t.font, g);
-          return ref ? `<use href="#${ref}" x="${round(gx)}"/>` : "";
+          const glyph = glyphOf(t.fontName, t.font, g);
+          if (!glyph) return "";
+          // accents, descenders and lines that don't fit reach past the region, and the plates cover them
+          const [x0, y0, x1, y1] = glyph.box;
+          reach(node, [gx + x0, y0, x1 - x0, y1 - y0], { m });
+          return `<use href="#${glyph.id}" x="${round(gx)}"/>`;
         })
         .join("");
+      const c = textColour(colourOf(i), v),
+        line =
+          uses &&
+          piece(
+            c,
+            () =>
+              `<g transform="matrix(${m.map((n) => +n.toFixed(5)).join(" ")})" fill="${c}">${uses}</g>`,
+          );
       // without paintText, each glyph still takes its id, so the rest of the drawing keeps its ids
-      if (uses && env.paintText !== false)
-        out += `<g transform="matrix(${mul(
-          frame,
-          mul(translate(...at), scale(k, k * stretch)),
-        )
-          .map((n) => +n.toFixed(5))
-          .join(" ")})" fill="${textColour(colourOf(i), v)}">${uses}</g>`;
+      if (env.paintText !== false) out += line;
+      else if (plating && line) out += hidden(line);
     }
     return out;
   }
-  /** the id of a glyph's outline in this drawing's <defs>, adding it the first time; null for a glyph with no outline */
-  function glyphRef(fontName, font, g) {
+  /**
+   * A glyph's outline in this drawing's <defs>, `{ id, d, box }`, adding it the first time: its box is [x0, y0, x1, y1], in
+   * font units. Null for a glyph with no outline
+   */
+  function glyphOf(fontName, font, g) {
     const key = `${fontName}\u0000${g}`;
     if (!glyphs.has(key)) {
       const cmds = font.glyphOutline(g);
       glyphs.set(
         key,
         cmds.length
-          ? { id: id(), d: pathData(cmds, [1, 0, 0, 1, 0, 0]) }
+          ? {
+              id: id(),
+              d: pathData(cmds, [1, 0, 0, 1, 0, 0]),
+              box: extent(cmds),
+            }
           : null,
       );
     }
-    return glyphs.get(key)?.id ?? null;
+    return glyphs.get(key);
   }
-  // a text node's colour, for the slot its `colour` names: the rule a generator's textColour uses
+  // a text node's colour, for the slot its `colour` names: the rule a generator's textColour uses. A plate compares the
+  // design's colours, not those its pieces are drawn in
   const textColour = (dark, v) => {
     const on = v("on");
-    return textColourOf(
-      colour,
-      on
-        ? { on, colour: dark, light: v("light", DEFAULTS.text.light) }
-        : { colour: dark },
+    return colour(
+      textSlotOf(
+        (slot) => colour(slot, env.colours),
+        on
+          ? { on, colour: dark, light: v("light", DEFAULTS.text.light) }
+          : { colour: dark },
+      ),
     );
   };
 
