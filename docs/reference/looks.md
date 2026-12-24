@@ -82,6 +82,8 @@ A shape as path commands in a box from -.5 to .5 on each axis, x to the right an
 | `['M', x, y]` | starts an outline at (x, y) |
 | `['L', x, y]` | a straight line to (x, y) |
 | `['A', r, large, sweep, x, y]` | a circular arc of radius r to (x, y): `large` 1 takes the longer of the two arcs, 0 the shorter; `sweep` 1 runs clockwise, 0 anticlockwise |
+| `['C', x1, y1, x2, y2, x, y]` | a cubic curve to (x, y), pulled towards (x1, y1), then (x2, y2) |
+| `['Q', x1, y1, x, y]` | a quadratic curve to (x, y), pulled towards (x1, y1) |
 | `['Z']` | closes the outline |
 
 #### Built from other shapes
@@ -515,7 +517,7 @@ Explained in [Shape library](shapes.html).
 - Gradients.
 - Alpha in colours; a node takes `opacity`.
 - Blend modes, except the multiply `overprint` gives; shadows or blur.
-- Bézier or elliptical curves: shapes use straight lines and circular arcs.
+- Elliptical arcs and relative path commands: shapes use straight lines, circular arcs, and cubic and quadratic curves with absolute points.
 - Dashed shape outlines, strokes of varying width, or joins other than mitred.
 - Text at angles other than 0, 90 and 270, except in a turned cutout; text along a path, outlined, or in right-to-left or complex scripts.
 - System or web fonts, or bold and italic other than by another font file.

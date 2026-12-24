@@ -40,8 +40,9 @@ const det = (m) => m[0] * m[3] - m[1] * m[2];
 /** how much a matrix scales lengths (exact for similarities) */
 export const scaleOf = (m) => Math.sqrt(Math.abs(det(m)));
 
-/* ── shapes: closed paths of lines and circular arcs in the unit box [-.5, .5]² ──
-   commands: ['M', x, y], ['L', x, y], ['A', r, large, sweep, x, y], ['Z'] */
+/* ── shapes: closed paths of lines, circular arcs and curves in the unit box [-.5, .5]² ──
+   commands: ['M', x, y], ['L', x, y], ['A', r, large, sweep, x, y], ['C', x1, y1, x2, y2, x, y], ['Q', x1, y1, x, y],
+   ['Z'] */
 export const polygonPath = (...pts) => [
   ["M", ...pts[0]],
   ...pts.slice(1).map((p) => ["L", ...p]),
@@ -164,7 +165,9 @@ export function polygon(n) {
   return polygonPath(...ring(n, 0.5, -Math.PI / 2));
 }
 
-/** check a user shape: a list of M/L/A/Z commands with finite numbers */
+// how many numbers each path command takes
+const NUMBERS = { M: 2, L: 2, A: 5, C: 6, Q: 4, Z: 0 };
+/** check a user shape: a list of M/L/A/C/Q/Z commands with finite numbers */
 export function checkShape(name, cmds) {
   const ok =
     Array.isArray(cmds) &&
@@ -173,20 +176,16 @@ export function checkShape(name, cmds) {
     cmds.every(
       (c) =>
         Array.isArray(c) &&
-        ((c[0] === "Z" && c.length === 1) ||
-          ((c[0] === "M" || c[0] === "L") &&
-            c.length === 3 &&
-            c.slice(1).every(Number.isFinite)) ||
-          (c[0] === "A" &&
-            c.length === 6 &&
-            c.slice(1).every(Number.isFinite) &&
-            c[1] > 0 &&
+        c.length - 1 === own(NUMBERS, c[0]) &&
+        c.slice(1).every(Number.isFinite) &&
+        (c[0] !== "A" ||
+          (c[1] > 0 &&
             (c[2] === 0 || c[2] === 1) &&
             (c[3] === 0 || c[3] === 1))),
     );
   if (!ok)
     throw new Error(
-      `shape "${name}" must be a list of ['M',x,y], ['L',x,y], ['A',r,large,sweep,x,y] and ['Z'] commands, starting with M`,
+      `shape "${name}" must be a list of ['M',x,y], ['L',x,y], ['A',r,large,sweep,x,y], ['C',x1,y1,x2,y2,x,y], ['Q',x1,y1,x,y] and ['Z'] commands, starting with M`,
     );
   return cmds;
 }
@@ -210,44 +209,97 @@ export function shapeCommands(kind, user = {}) {
   if (!c) throw new Error(`"${kind}" is not a shape`);
   return c;
 }
-const isCurved = (cmds) => cmds.some((c) => c[0] === "A");
+const hasArcs = (cmds) => cmds.some((c) => c[0] === "A");
 /**
- * shapes that keep their proportions when a pattern stretches them: anything curved or with rotational symmetry; a built
+ * shapes that keep their proportions when a pattern stretches them: anything with arcs or rotational symmetry; a built
  * shape's outline says for itself (`rigid`), from every shape its parts can name
  */
 export const isRigid = (kind, cmds) =>
   cmds.rigid ??
-  (isCurved(cmds) || /^(star|polygon)\(/.test(kind) || kind === "hexagon");
+  (hasArcs(cmds) || /^(star|polygon)\(/.test(kind) || kind === "hexagon");
 
-/** the extent of shape commands' points, in the unit box's coordinates (arcs counted by their end points) */
+/** A curve command from the point (x, y), ['C', …] or ['Q', …], as a cubic curve's four points: [x0, y0, x1, y1, x2, y2, x3, y3] */
+export function cubicOf(x, y, c) {
+  if (c[0] === "C") return [x, y, ...c.slice(1)];
+  const [, qx, qy, x3, y3] = c;
+  return [
+    x,
+    y,
+    x + (2 * (qx - x)) / 3,
+    y + (2 * (qy - y)) / 3,
+    x3 + (2 * (qx - x3)) / 3,
+    y3 + (2 * (qy - y3)) / 3,
+    x3,
+    y3,
+  ];
+}
+/** The bounding box of a cubic curve: its ends, and where it turns back on an axis; [x0, y0, x1, y1] */
+function cubicBox(c) {
+  const box = [];
+  for (const o of [0, 1]) {
+    const [p, q, r, s] = [c[o], c[o + 2], c[o + 4], c[o + 6]];
+    const at = [p, s];
+    // where its slope, a third of which is At² + Bt + C, is 0: by the root that loses no digits, and the other from it
+    const A = s - p + 3 * (q - r),
+      B = 2 * (p - 2 * q + r),
+      C = q - p,
+      D = B * B - 4 * A * C;
+    if (D >= 0) {
+      const k = -(B + (B < 0 ? -1 : 1) * Math.sqrt(D)) / 2;
+      for (const t of [k / A, C / k])
+        if (t > 0 && t < 1) {
+          const u = 1 - t;
+          at.push(u * u * u * p + 3 * u * t * (u * q + t * r) + t * t * t * s);
+        }
+    }
+    box[o] = Math.min(...at);
+    box[o + 2] = Math.max(...at);
+  }
+  return box;
+}
+
+/**
+ * the extent of shape commands, in the unit box's coordinates, its centre with them: curves by where they run, arcs by their
+ * end points
+ */
 export const extent = (cmds) => {
   let x0 = 0,
     y0 = 0,
     x1 = 0,
     y1 = 0;
+  let px = 0,
+    py = 0,
+    sx = 0,
+    sy = 0;
   for (const c of cmds) {
-    const pts =
-      c[0] === "A"
-        ? [[c[4], c[5]]]
-        : c[0] === "Z"
-          ? []
-          : c.slice(1).reduce((a, n, i, all) => {
-              if (i % 2 === 0) a.push([n, all[i + 1]]);
-              return a;
-            }, []);
-    for (const [x, y] of pts) {
-      x0 = Math.min(x0, x);
-      y0 = Math.min(y0, y);
-      x1 = Math.max(x1, x);
-      y1 = Math.max(y1, y);
+    if (c[0] === "Z") {
+      px = sx;
+      py = sy;
+      continue;
+    }
+    const [x, y] = c.slice(-2),
+      box =
+        c[0] === "C" || c[0] === "Q"
+          ? cubicBox(cubicOf(px, py, c))
+          : [x, y, x, y];
+    x0 = Math.min(x0, box[0]);
+    y0 = Math.min(y0, box[1]);
+    x1 = Math.max(x1, box[2]);
+    y1 = Math.max(y1, box[3]);
+    px = x;
+    py = y;
+    if (c[0] === "M") {
+      sx = x;
+      sy = y;
     }
   }
   return [x0, y0, x1, y1];
 };
 
 /**
- * The bounding box of shape commands, [x0, y0, x1, y1] in the unit box's coordinates: every point, and the farthest
- * reach of each arc, found as SVG draws it (a radius too small for its end points grows to fit them)
+ * The bounding box of shape commands, [x0, y0, x1, y1] in the unit box's coordinates: every point the outline
+ * passes through, and the farthest reach of each curve and arc, an arc as SVG draws it (a radius too small for its end points
+ * grows to fit them)
  */
 export const outlineBox = (cmds) => {
   let x0 = Infinity,
@@ -301,9 +353,14 @@ export const outlineBox = (cmds) => {
       py = y;
       continue;
     }
-    for (let k = 1; k < c.length; k += 2) add(c[k], c[k + 1]);
+    if (c[0] === "C" || c[0] === "Q") {
+      const [bx0, by0, bx1, by1] = cubicBox(cubicOf(px, py, c));
+      add(bx0, by0);
+      add(bx1, by1);
+    }
     px = c[c.length - 2];
     py = c[c.length - 1];
+    add(px, py);
     if (c[0] === "M") {
       sx = px;
       sy = py;
@@ -329,7 +386,7 @@ export function pathData(cmds, m) {
       continue;
     }
     if (c[0] === "Q" || c[0] === "C") {
-      // curves, from font outlines; every point goes through the matrix
+      // every point of a curve goes through the matrix
       const pts = [];
       for (let k = 1; k < c.length; k += 2) {
         const [x, y] = apply(m, c[k], c[k + 1]);

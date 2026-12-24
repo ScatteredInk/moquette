@@ -254,6 +254,8 @@ export const SHAPE_COMMANDS = [
   "| `['M', x, y]` | starts an outline at (x, y) |",
   "| `['L', x, y]` | a straight line to (x, y) |",
   "| `['A', r, large, sweep, x, y]` | a circular arc of radius r to (x, y): `large` 1 takes the longer of the two arcs, 0 the shorter; `sweep` 1 runs clockwise, 0 anticlockwise |",
+  "| `['C', x1, y1, x2, y2, x, y]` | a cubic curve to (x, y), pulled towards (x1, y1), then (x2, y2) |",
+  "| `['Q', x1, y1, x, y]` | a quadratic curve to (x, y), pulled towards (x1, y1) |",
   "| `['Z']` | closes the outline |",
 ].join("\n");
 const KEYWORDS = {

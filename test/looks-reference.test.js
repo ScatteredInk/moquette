@@ -461,12 +461,12 @@ test("a look can't ask for what the page lists under Limitations", () => {
     look({ layouts: { l: { type: "solid", colour: "#ff0000" } } }),
     /not a colour slot/,
   );
-  // shapes take M, L, A and Z only
+  // shapes take M, L, A, C, Q and Z only, so no elliptical arc or relative command
   assert.throws(
     look({
-      userShapes: { s: [["M", 0, 0], ["C", 0, 0, 1, 1, 1, 0], ["Z"]] },
+      userShapes: { s: [["M", 0, 0], ["A", 0.5, 0.3, 0, 0, 1, 0.5, 0], ["Z"]] },
     }),
-    /\['M',x,y\], \['L',x,y\], \['A',r,large,sweep,x,y\] and \['Z'\]/,
+    /\['M',x,y\], \['L',x,y\], \['A',r,large,sweep,x,y\], \['C',x1,y1,x2,y2,x,y\], \['Q',x1,y1,x,y\] and \['Z'\]/,
   );
   // only line takes dash
   assert.throws(

@@ -13,7 +13,7 @@ export function star(n: number, k: number): import("./types.js").ShapeCommands;
  * @throws {Error} if n is not a whole number from 3 to 360
  */
 export function polygon(n: number): import("./types.js").ShapeCommands;
-/** check a user shape: a list of M/L/A/Z commands with finite numbers */
+/** check a user shape: a list of M/L/A/C/Q/Z commands with finite numbers */
 export function checkShape(name: any, cmds: any): any[];
 /**
  * Hankin's construction: from the midpoint of one edge of a regular n-gon (apothem .5, that edge's outward normal along +x),
