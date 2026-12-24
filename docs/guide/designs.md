@@ -89,27 +89,27 @@ A change to a pattern, a layout or the drawing code changes the output for exist
 
 ### The look's version
 
-A look may hold `moquette`: the major.minor version its designs were approved under, such as `"0.4"`. The application or the designer writes it when the drawings are accepted; moquette never writes it. `version`, exported by moquette, is the installed version, such as `"0.4.0"`:
+A look may hold `moquette`: the major.minor version its designs were approved under, such as `"0.5"`. The application or the designer writes it when the drawings are accepted; moquette never writes it. `version`, exported by moquette, is the installed version, such as `"0.5.0"`:
 
 ```js
 import { version } from 'moquette';
-look.moquette = version.split('.').slice(0, 2).join('.');   // '0.4'
+look.moquette = version.split('.').slice(0, 2).join('.');   // '0.5'
 ```
 
 `createGenerator` refuses a look whose `moquette` names a version that may draw it differently, older or newer: before 1.0, another minor version; from 1.0, another major version. The error names both versions. A look without `moquette` is never refused for its version.
 
 ```js
-createGenerator({ ...look, moquette: '0.3' });
-// Error: the look's designs were approved under moquette 0.3; this is 0.4: list the items that draw differently
-// with changesSince, using createGenerator(look, { upgrading: true }), then set the look's moquette to "0.4"
-createGenerator({ ...look, moquette: '0.3' }, { upgrading: true });   // a generator
+createGenerator({ ...look, moquette: '0.4' });
+// Error: the look's designs were approved under moquette 0.4; this is 0.5: list the items that draw differently
+// with changesSince, using createGenerator(look, { upgrading: true }), then set the look's moquette to "0.5"
+createGenerator({ ...look, moquette: '0.4' }, { upgrading: true });   // a generator
 ```
 
 | option | type | default | effect |
 |---|---|---|---|
 | `upgrading` | boolean | `false` | make the generator for a look whose `moquette` names another version |
 
-`moquette` must be major.minor: `"0.4.0"` is refused.
+`moquette` must be major.minor: `"0.5.0"` is refused.
 
 ### Upgrading
 
@@ -180,12 +180,13 @@ The only edits made to a look during an upgrade are those that keep its drawings
 
 ### From 0.4 to 0.5
 
-These edits keep a look's drawings as 0.4 drew them. `changesSince` lists the items that need them:
+These edits keep a look's drawings as 0.4 drew them. `createGenerator` refuses a look that needs the first or the last, and `changesSince` lists the items that need the other:
 
 | 0.4 | 0.5 | edit |
 |---|---|---|
 | a look had `accents`, `rules` and the palette's `loud`, `ink` and `fixed`, and `compose` chose a base, accents and a contrast colour | a look lists its colour slots as [`roles`](/guide/colour#roles), and `createGenerator` refuses the others | the `roles` that the error prints for the look, in their place |
 | what a block of `subdivide` holds could run over the blocks beside it | it is clipped to the block, unless the `subdivide` has `clip: false` ([Recursion](/guide/patterns#recursion)) | `clip: false` on each `subdivide` whose blocks hold something that reaches past them, such as a turned pattern or a shape larger than its block |
+| a cutout's `duotone` could be `""` or `0`, for none, and a [value](/guide/patterns#values) in its place could hold a malformed run, or a colour slot the look lacks, that no item took | `createGenerator` refuses these ([Duotone](/guide/cutouts#duotone)) | `false` in place of `""` or `0`; a run of slots the look has, or `false`, in place of the other |
 
 ```js
 // in 0.4
@@ -220,13 +221,15 @@ roles: {
 - A look that has none of these keys isn't refused, and has the [default roles](/guide/colour#roles). `problems` may then list a stored design's colour with less than 1.5 contrast with its base.
 - `compose` and `options` write a design's colours as `colours`; code that reads `design.base` or `design.accents` reads `design.colours.base` and `design.colours.a` from new designs, or `gen.colours(design)` for the hex values of either form.
 
-0.4 refuses a look with either edit, so `previous` is made from the look as it was before them.
+0.4 refuses a look with `roles` or `clip`, so `previous` is made from the look as it was before the edits.
+
+When the listed differences are accepted, set the look's `moquette` to `"0.5"`. Until then, a look whose `moquette` is `"0.4"` needs `upgrading: true`.
 
 ### From 0.3 to 0.4
 
 A look from 0.3 needs the edits [from 0.4 to 0.5](#from-0-4-to-0-5) and those below. With them, every stored design draws as 0.3 drew it. They are shown with the [socials example](/examples/socials) as it was in 0.3. `lookBefore` is that look, with its fonts loaded, and `look` is a copy to edit.
 
-**1. Keep the 0.3 look.** Install 0.3 beside this version, as above, and keep the look as it is, as `lookBefore`. In `look`, write the `roles` that the error refusing it prints; this version makes no generator from it before that.
+**1. Keep the 0.3 look.** Install 0.3 beside this version, as above, and keep the look as it is, as `lookBefore`. In `look`, make the edits [from 0.4 to 0.5](#from-0-4-to-0-5), but leave the version for step 8. This version makes no generator from it before it has the `roles` that the error prints.
 
 **2. Correct image paths.** If an item names an image by a path with a `..` segment or a `\`, move the file into the collection's folder and correct the path. `parseCollection` and `draw` refuse such a path.
 
@@ -281,6 +284,7 @@ createGenerator(look).changesSince(items, previous).items;
 
 Run it again after each edit, until `items` is empty or holds only differences to accept. An item with a layout still in `layouts` has one of these:
 
+- A `subdivide` whose blocks hold something that reaches past them, and that lacks `clip: false`.
 - A cutout that shows an image and still lacks `content`. An image isn't `unread` once one cutout names it.
 - A `ref` inside a pattern that is itself drawn by a `ref`. In 0.3, `depth` counted every enclosing `ref`; now it counts those that drew the same pattern, so a `ref` 0.3 stopped may be drawn, and patterns that refer to each other nest deeper. Replace a `ref` that 0.3 always stopped with its `else`, or remove it if it has none; lower the `depth` of the others. A pattern reached at several nestings may need a copy for each.
 
@@ -291,6 +295,6 @@ Run it again after each edit, until `items` is empty or holds only differences t
 - `changes` returns `{ fixed, items }` in place of a list of items. Each entry of `items` has the lists `layouts`, `errors`, `unsized` and `problems`, and an item with problems is listed even when its drawings are equal ([Changing the look](/guide/collections#changing-the-look)).
 - `createGenerator` takes options as its second argument, so `looks.map(createGenerator)` is refused: write `looks.map((look) => createGenerator(look))`.
 
-**8. Set the version.** When the listed differences are accepted, set the look's `moquette` to `"0.4"`. 0.3 refuses a look with `moquette`, so `lookBefore` has none.
+**8. Set the version.** When the listed differences are accepted, set the look's `moquette` to `"0.5"`, the installed version. 0.3 refuses a look with `moquette`, so `lookBefore` has none.
 
 For a series kept in files, see [Upgrading in the CLI guide](/guide/cli#from-0-3-to-0-4).
