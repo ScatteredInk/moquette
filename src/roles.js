@@ -171,9 +171,10 @@ function rolesWritten(roles, { accents, rules, palette }, min) {
     Object.entries(out).sort(([x], [y]) => at(x) - at(y)),
   );
 }
-// why a palette has no design for the roles written for it, some of which 0.4 gave way on, as roleScheme refuses them. A
-// palette or role refused for another reason is told of once the roles are written
-function unmetBy(palette, roles) {
+// why a palette has no design for the roles written for it, some of which 0.4 gave way on, as roleScheme refuses them, and
+// what to do: colours enough without any `against` need a lower one. `where`: the variant, for the error. A palette or role
+// refused for another reason is told of once the roles are written
+function unmetBy(palette, roles, where = "") {
   try {
     rolesOf({ palette, roles });
   } catch {
@@ -182,7 +183,20 @@ function unmetBy(palette, roles) {
   try {
     roleScheme(palette, roles, true);
   } catch (e) {
-    return e.message.startsWith('role "') ? e.message : undefined;
+    if (!e.message.startsWith('role "')) return;
+    const why = `${where}${e.message}`;
+    if (!e.message.includes(" has no colour "))
+      return `The palette can't meet every against there, so lower the one it names: ${why}`;
+    const free = Object.entries(roles).map(([name, role]) => [
+      name,
+      isObject(role) ? { ...role, against: undefined } : role,
+    ]);
+    try {
+      roleScheme(palette, Object.fromEntries(free), true);
+    } catch {
+      return `The palette can't give every role there a colour: ${why}`;
+    }
+    return `The palette can't meet every against there together, so lower one: ${why}`;
   }
 }
 /** refuses a look, or a variant, that says its colours in the form of 0.4, with the roles to write in its place */
@@ -244,18 +258,14 @@ export function checkNotOldForm(look) {
             : colours,
         },
         roles,
+        `variant "${name}": `,
       );
-    unmet.push(why && `variant "${name}": ${why}`);
+    unmet.push(why);
   }
   if (parts.length)
     lines.push("Stored designs draw as they did with", ...parts);
   const first = unmet.find(Boolean);
-  if (first)
-    lines.push(
-      first.includes(" needs ")
-        ? `The palette can't meet every against there, so lower the one it names: ${first}`
-        : `The palette can't give every role there a colour: ${first}`,
-    );
+  if (first) lines.push(first);
   const numbered = [
     ...new Set(
       moved.flatMap((x) => Object.keys(x.palette?.fixed ?? {})).filter(isWhole),
@@ -907,10 +917,15 @@ export function roleScheme(palette, roles, spread, byDefault) {
     }),
     /**
      * A design in place of one check refuses, given by `compose(pinned)`, which keeps the colours pinned: for each role,
-     * its colour if that is one of the palette's and no earlier role's
+     * its colour if that is one of the palette's and no earlier role's. Those of roles this look fixes or lacks stay too
      */
     renew(design, compose) {
       const given = coloursLeft(design),
+        undrawn = Object.fromEntries(
+          Object.entries(given).filter(
+            ([name]) => !chosen.some((r) => r.name === name),
+          ),
+        ),
         colours = {};
       for (const { name } of chosen) {
         const c = own(given, name);
@@ -931,7 +946,7 @@ export function roleScheme(palette, roles, spread, byDefault) {
         ...last.slice(1).map((_, i) => last.slice(0, i + 2)),
       ])
         try {
-          return compose({ colours: without(gone) });
+          return compose({ colours: { ...undrawn, ...without(gone) } });
         } catch (e) {
           error = e;
         }
