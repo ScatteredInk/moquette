@@ -152,7 +152,7 @@ A pattern node that draws one shape, filled, outlined, or filled by its child. I
 | `mirror` | `'x'` or `'y'`, or a value |  | flip across the x or y axis |
 | `stroke` | colour slot, or a value |  | the outline's colour slot (default: the shape's `colour`) |
 | `strokeWidth` | number, or a value |  | draws the shape as an outline of this width, a fraction of the cell's shorter side |
-| `child` | pattern node, layout node, lookup, byVariant or byChoice |  | fills the shape in place of `colour` |
+| `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast |  | fills the shape in place of `colour` |
 
 ### `line`
 
@@ -177,7 +177,7 @@ A pattern node that draws its children in order, later ones on top. In code: [`l
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `children` | list of pattern node, layout node, lookup, byVariant or byChoice | required | the nodes, each drawn in the whole cell |
+| `children` | list of pattern node, layout node, lookup, byVariant, byChoice or byContrast | required | the nodes, each drawn in the whole cell |
 
 ### `repeat`
 
@@ -197,7 +197,7 @@ A pattern node that repeats its child in the cells of a lattice. In code: [`repe
 | `size` | number, or a value | `1` | a row cell's length, a fraction of the shorter side |
 | `of` | `'along'` |  | measures a row cell's `size` along the longer side |
 | `overlap` | `true` or `false` | `false` | overlaps row cells, so no seam shows |
-| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in each cell |
+| `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast | required | drawn in each cell |
 
 ### `concentric`
 
@@ -210,7 +210,7 @@ A pattern node that draws nested copies of its child, largest first. In code: [`
 | `step` | number, or a value |  | each copy's radius is the last's less this, a fraction of the shorter side |
 | `ratio` | number, or a value |  | each copy's radius is the last's times this, in place of `step` |
 | `count` | number, or a value | `200` | the most copies |
-| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in each copy |
+| `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast | required | drawn in each copy |
 
 ### `rays`
 
@@ -222,7 +222,7 @@ A pattern node that draws wedges from a point, each filled with a colour or hold
 | `count` | number, or a value | required | the number of wedges |
 | `from` | number, or a value | `0` | the first wedge's starting angle, in degrees |
 | `colour` | colour slot, or a value |  | each wedge's colour slot |
-| `child` | pattern node, layout node, lookup, byVariant or byChoice |  | fills each wedge in place of `colour` |
+| `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast |  | fills each wedge in place of `colour` |
 
 ### `turn`
 
@@ -231,7 +231,7 @@ A pattern node that rotates the frame, growing it to cover the cell. In code: [`
 | option | type | default | what it does |
 |---|---|---|---|
 | `angle` | number, or a value | required | degrees |
-| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in the turned frame |
+| `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast | required | drawn in the turned frame |
 
 ### `skew`
 
@@ -240,7 +240,7 @@ A pattern node that shears the frame along the longer side, growing it to cover 
 | option | type | default | what it does |
 |---|---|---|---|
 | `angle` | number, or a value | required | degrees |
-| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in the sheared frame |
+| `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast | required | drawn in the sheared frame |
 
 ### `subdivide`
 
@@ -255,7 +255,7 @@ A pattern node that splits the cell in two, recursively, and draws its child in 
 | `rule` | number | `0` | the width of a line on each cut, a fraction of the cell's shorter side |
 | `ruleColour` | colour slot | `'ink'` | the lines' colour slot |
 | `clip` | `true` or `false` | `true` | clips what is drawn in each block to the block |
-| `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in each block |
+| `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast | required | drawn in each block |
 
 ### `ref`
 
@@ -284,7 +284,7 @@ A layout node that cuts the region along x or y into parts. In code: [`split()`]
 | option | type | default | what it does |
 |---|---|---|---|
 | `axis` | `'x'` or `'y'` | required | the direction the parts run in |
-| `parts` | list of `[size, child]` or `[size, child, { min }]` | required | the parts, in order, each child a layout node, lookup, byVariant or byChoice |
+| `parts` | list of `[size, child]` or `[size, child, { min }]` | required | the parts, in order, each child a layout node, lookup, byVariant, byChoice or byContrast |
 | `rule` | `number \| boolean`, or a value | `0` | the width in px of a line on each cut |
 | `ruleColour` | colour slot | `'ink'` | the lines' colour slot |
 
@@ -315,7 +315,7 @@ A layout node that draws its children over the same region, in order. In code: [
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `children` | list of layout node, lookup, byVariant or byChoice | required | drawn in order over the region |
+| `children` | list of layout node, lookup, byVariant, byChoice or byContrast | required | drawn in order over the region |
 
 ### `edge`
 
@@ -345,7 +345,7 @@ A layout node: a region outlined by a shape. In code: [`cutout()`](api/functions
 | `strokeWidth` | number, or a value | `0` | the edge's width, in px |
 | `colour` | colour slot, or a value | `'base'` | fills the outline when there is no child, and no image or a contained one; `null` is the default |
 | `duotone` | list of two or more colour slots, `{ darkFirst: [slots] }` or a list of slots, or a value |  | recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours |
-| `child` | layout node, lookup, byVariant or byChoice |  | shown in the outline when no image covers it |
+| `child` | layout node, lookup, byVariant, byChoice or byContrast |  | shown in the outline when no image covers it |
 | `overprint` | `'inks'`, `'all'`, `false` or `null`, or a value | `false` | `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node. A cutout showing its image prints as one piece, with `'all'` only; one that overprints holds no text, which takes its own, and no other cutout with `content` |
 
 ### `panels`
@@ -417,7 +417,7 @@ A layout node that places its child at a position and size within the region. In
 |---|---|---|---|
 | `at` | point `[x, y]` | `[0, 0]` | the child's top-left corner, as fractions of the region |
 | `size` | point `[x, y]` | `[1, 1]` | the child's width and height, as fractions of the region |
-| `child` | layout node, lookup, byVariant or byChoice | required | drawn in the box at `at` and `size` |
+| `child` | layout node, lookup, byVariant, byChoice or byContrast | required | drawn in the box at `at` and `size` |
 
 ## Values
 
@@ -530,6 +530,17 @@ A value node that gives the entry of a table for the value the design holds for 
 | `name` | string | required | the choice's name in the look's `choices` |
 | `values` | object |  | the entries: each key one of the choice's values, each value its entry (default: each value itself) |
 | `otherwise` | any value |  | the entry of the values `values` leaves out; without it, `values` has an entry for every value |
+
+### `byContrast`
+
+A value node that gives `then` when two of the design's colours stand far enough apart, else `otherwise`. In code: [`byContrast()`](api/functions/byContrast.html). Explained in [Drawing by contrast](../guide/colour.html#drawing-by-contrast).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `role` | colour slot | required | a colour slot of the look |
+| `against` | object | required | one other colour slot, and the WCAG contrast ratio from 1 to 21 at which `then` is given, such as `{ "ink": 9 }` |
+| `then` | any value | required | the entry when the contrast between the two colours is at least the ratio |
+| `otherwise` | any value | required | the entry when it is less |
 
 ## Shapes
 

@@ -120,6 +120,10 @@ const GUIDE = {
     "../guide/variants.html#drawing-by-variant",
   ],
   byChoice: ["Drawing by choice", "../guide/choices.html#drawing-by-choice"],
+  byContrast: [
+    "Drawing by contrast",
+    "../guide/colour.html#drawing-by-contrast",
+  ],
   shapes: ["Shape library", "shapes.html"],
   parametric: ["Parametric shapes", "shapes.html#parametric-shapes"],
   builtInPatterns: ["Pattern library", "patterns.html"],
@@ -225,7 +229,8 @@ export function written(x) {
 const NAMED = {
   ColourSlot: "colour slot",
   Point: "point `[x, y]`",
-  RegionChild: "pattern node, layout node, lookup, byVariant or byChoice",
+  RegionChild:
+    "pattern node, layout node, lookup, byVariant, byChoice or byContrast",
   LayoutNode: "layout node",
   PatternNode: "pattern node",
   ValueNode: "value node",
@@ -292,7 +297,7 @@ export function readable(node) {
   if (ts.isUnionTypeNode(node)) {
     // a child's place: a layout node, or a table standing for one
     if (node.getText().replace(/\s+/g, "") === "LayoutNode|ValueNode")
-      return "layout node, lookup, byVariant or byChoice";
+      return "layout node, lookup, byVariant, byChoice or byContrast";
     const parts = node.types.map(readable);
     return parts.some((p) => p.includes(" or ")) ? code() : or(parts);
   }

@@ -349,9 +349,9 @@ test("every node that holds a region says what its region holds", () => {
   for (const [table, words] of [
     [
       PATTERN_OPTIONS,
-      "pattern node, layout node, lookup, byVariant or byChoice",
+      "pattern node, layout node, lookup, byVariant, byChoice or byContrast",
     ],
-    [LAYOUT_OPTIONS, "layout node, lookup, byVariant or byChoice"],
+    [LAYOUT_OPTIONS, "layout node, lookup, byVariant, byChoice or byContrast"],
   ])
     for (const kind of Object.keys(table)) {
       const section = page

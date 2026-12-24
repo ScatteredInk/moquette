@@ -5,6 +5,7 @@ import { hash, rng } from "./random.js";
 import { own, deepFreeze, optionsOf } from "./util.js";
 import {
   colourScheme,
+  contrast,
   hasColours,
   hashedColours,
   textColourOf,
@@ -59,7 +60,8 @@ import {
 import {
   checkChoices as checkNamedChoices,
   withChoiceTables,
-  forChoices,
+  forDesign,
+  contrastsIn,
   valuesAre,
 } from "./choices.js";
 import { versionMismatch } from "./version.js";
@@ -720,8 +722,8 @@ function generatorOf(look, inVariant = null) {
   const named = look.choices,
     choiceNames = Object.keys(named);
   // The look as written, and as one design draws it: every byChoice replaced by its entry for the design's value, or the
-  // choice's first value where the design has none of its own. For a draft, `pinned` replaces only those it holds. Those
-  // made are kept, as designs are drawn in many layouts and in turn
+  // choice's first value where the design has none of its own, and every byContrast by the entry its colours choose. For a
+  // draft, `pinned` replaces only those it holds. Those made are kept, as designs are drawn in many layouts and in turn
   const asWritten = {
     layouts,
     library,
@@ -735,10 +737,10 @@ function generatorOf(look, inVariant = null) {
     const key = JSON.stringify(choices);
     let one = made.get(key);
     if (!one) {
-      const shapes = forChoices(built, choices);
+      const shapes = forDesign(built, choices);
       one = {
-        layouts: forChoices(layouts, choices),
-        library: forChoices(library, choices),
+        layouts: forDesign(layouts, choices),
+        library: forDesign(library, choices),
         built: shapes,
         // a shape keeps its proportions when a shape this design draws in it does
         rigid:
@@ -764,9 +766,32 @@ function generatorOf(look, inVariant = null) {
         })
         .filter(([, v]) => v !== undefined),
     );
-  const lookOf = (design) => lookWith(choicesOf(design, true));
-  const shapesOf = (design, params) => {
-    const { built, rigid } = lookOf(design);
+  // what the byContrasts ask of a design's colours; one of a role the look lacks is refused where a layout reaches it
+  const contrasts = !coloured
+    ? []
+    : [...contrastsIn([layouts, ownPatterns, built])]
+        .map(([key, { role, against }]) => {
+          const [[other, least]] = Object.entries(against);
+          return { key, role, other, least };
+        })
+        .filter((c) => [c.role, c.other].every((r) => colourSlots.includes(r)));
+  const contrastsOf = (design) => {
+    if (!contrasts.length || choicesOnly(design)) return {};
+    const colours = scheme.slots(design, seedOf(design));
+    return Object.fromEntries(
+      contrasts.map(({ key, role, other, least }) => [
+        key,
+        contrast(colours[role], colours[other]) >= least ? "then" : "otherwise",
+      ]),
+    );
+  };
+  // every value a design decides, for lookWith
+  const decidedBy = (design) => ({
+    ...choicesOf(design, true),
+    ...contrastsOf(design),
+  });
+  const lookOf = (design) => lookWith(decidedBy(design));
+  const shapesOf = (design, params, { built, rigid } = lookOf(design)) => {
     return shapesFor(plainShapes, built, rigid, seedOf(design), params);
   };
   // motifs fill the open patterns' shape slot; windows are the shapes a cutout may take from the design
@@ -1185,7 +1210,7 @@ function generatorOf(look, inVariant = null) {
   // its motif before the choices, which may choose an entry that doesn't draw the motif
   const namedIn = (look, name) => {
     const pattern = patternNamed(name, library, motifs);
-    return look.choices ? forChoices(pattern, look.choices) : pattern;
+    return look.choices ? forDesign(pattern, look.choices) : pattern;
   };
   // The pattern that fills a region, drawn with a design: the one it chose for a slot, given the slot's name, or the one a
   // layout places directly, given { pattern: name }
@@ -1284,6 +1309,20 @@ function generatorOf(look, inVariant = null) {
     if (counted) throw new Error(`${counted[0]}: ${counted[1]}`);
   };
   checkCounts(reached, layouts);
+
+  // A byContrast of a role the look lacks: one in a layout or a pattern is refused with its names (namesIn), so one that is
+  // still reached is in a built shape
+  const checkCompared = (reached) => {
+    for (const { role, against } of reached.contrasts)
+      for (const r of [role, Object.keys(against)[0]]) {
+        const problem = colourProblem(r, "userShapes");
+        if (problem)
+          throw new Error(
+            `${problem[0]}: a built shape has a byContrast, and ${problem[1]}`,
+          );
+      }
+  };
+  for (const r of Object.values(layoutReads)) checkCompared(r);
 
   // the named choices items' designs hold: those the layouts without a fixed design reach, in their own options, in any
   // pattern their slots can choose and in the shapes either can draw
@@ -1386,20 +1425,23 @@ function generatorOf(look, inVariant = null) {
           ...shapeReachIn(look),
           windows: (slot) => [own(d.windows, slot)].filter(Boolean),
         },
-      ).choices;
+      );
     };
+    checkCompared(readsWith(decidedBy(d)));
     const but = (choice) => {
-      const { [choice]: _, ...others } = choicesOf(d, true);
+      const { [choice]: _, ...others } = decidedBy(d);
       return others;
     };
-    const missing = lacked.filter((c) => readsWith(but(c)).has(c));
+    const missing = lacked.filter((c) => readsWith(but(c)).choices.has(c));
     if (missing.length) {
       // of several, one that no value of another leaves unread: a choice is named before those it decides
       const first = missing.find((c) =>
         missing.every(
           (o) =>
             o === c ||
-            named[o].every((v) => readsWith({ ...but(c), [o]: v }).has(c)),
+            named[o].every((v) =>
+              readsWith({ ...but(c), [o]: v }).choices.has(c),
+            ),
         ),
       );
       throw isMissing(`${at}.choices.${first ?? missing[0]}`, "reaches");
@@ -1842,9 +1884,9 @@ function generatorOf(look, inVariant = null) {
     return design;
   }
 
-  // a node's keys in the look as written, through the byVariants resolved for this variant and the design's byChoices
+  // a node's keys in the look as written, through the byVariants resolved for this variant and what the design decides
   const keysAsWritten = (layouts) =>
-    inVariant || choiceNames.length
+    inVariant || choiceNames.length || contrasts.length
       ? (keys) => writtenKeys(layouts, keys)
       : undefined;
   // the alternative of a layout a design draws: the one it records, else the first; null for a layout without alternatives
@@ -1859,7 +1901,7 @@ function generatorOf(look, inVariant = null) {
   // A draft's reads of a layout, in the alternative `alt`, or in every alternative as one when alt is null: the entries
   // its lookups choose by the params given, the nodes whose `when` those params decide (all inside a `when` with a value
   // drawn at random), the children of cutouts whose image isn't given, and every pattern its slots allow
-  // Of a byChoice, every entry, or the one for the value `pinned` holds
+  // Of a byChoice, every entry, or the one for the value `pinned` holds; of a byContrast, both
   const draftFound = (name, alt, { params, content }, pinned = {}) => {
     const look = lookWith(pinned),
       l = look.layouts[name];
@@ -1877,34 +1919,35 @@ function generatorOf(look, inVariant = null) {
       ),
     );
   };
-  // The required fields a layout reads that `fields` ({ text, content, params }) don't give, and the params a lookup it
-  // reaches finds no entry for, as problems. With a design (filled), what it reaches: its alternative, the nodes whose
-  // `when` is true, the entries its lookups choose, the children of cutouts whose image isn't given, the
-  // patterns it chose (none with `noPatterns`, for geometry, and none in a look without a palette); without, a draft, what draftFound reads in every alternative. A design of layout
-  // choices only in a look with a palette is a draft with its alternative pinned
-  const missingIn = (id, name, design, fields, noPatterns = false) => {
-    // a layout with a fixed design reads nothing of the item
-    if (isFixed(name)) return [];
-    let alt = null,
-      found;
-    if (design && choicesOnly(design) && !noPatterns) {
-      const chosen = own(design.layouts, name);
-      if (
-        own(altReads, name) &&
-        chosen !== undefined &&
-        own(altReads[name], chosen)
-      )
-        alt = chosen;
-      found = draftFound(name, alt, fields, choicesOf(design, false));
-    } else if (design) {
-      alt = alternativeOf(name, design);
-      const { layouts, library, built } = lookOf(design);
-      found = designReads(alt === null ? layouts[name] : layouts[name][alt], {
+  // What a layout reads, and the alternative it is read in. With a design (filled), what it reaches: its alternative, the
+  // nodes whose `when` is true, the entries its lookups choose, the children of cutouts whose image isn't given and the
+  // patterns it chose (none in `placed`, the look geometry places, and none in a look without a palette); without, a draft,
+  // what draftFound reads in every alternative. A design of layout choices only in a look with a palette is a draft with its
+  // alternative pinned
+  const foundIn = (name, design, fields, placed = null) => {
+    if (design && choicesOnly(design) && !placed) {
+      const chosen = own(design.layouts, name),
+        alt =
+          own(altReads, name) &&
+          chosen !== undefined &&
+          own(altReads[name], chosen)
+            ? chosen
+            : null;
+      return {
+        alt,
+        found: draftFound(name, alt, fields, choicesOf(design, false)),
+      };
+    }
+    if (!design) return { alt: null, found: draftFound(name, null, fields) };
+    const alt = alternativeOf(name, design),
+      { layouts, library, built } = placed ?? lookOf(design);
+    return {
+      alt,
+      found: designReads(alt === null ? layouts[name] : layouts[name][alt], {
         seed: seedOf(design),
         params: fields.params || {},
         content: fields.content || {},
-        pattern: (s) =>
-          coloured && !noPatterns ? patternFor(design, s) : null,
+        pattern: (s) => (coloured && !placed ? patternFor(design, s) : null),
         library,
         shapes: {
           built,
@@ -1914,9 +1957,16 @@ function generatorOf(look, inVariant = null) {
             return w === undefined ? [] : [w];
           },
         },
-      });
-    } else found = draftFound(name, null, fields);
-    const out = [];
+      }),
+    };
+  };
+  // the required fields a layout reads (foundIn) that `fields` ({ text, content, params }) don't give, and the params a lookup
+  // it reaches finds no entry for, as problems
+  const missingIn = (id, name, design, fields, placed) => {
+    // a layout with a fixed design reads nothing of the item
+    if (isFixed(name)) return [];
+    const { alt, found } = foundIn(name, design, fields, placed),
+      out = [];
     for (const kind of KINDS)
       for (const [field, r] of found[kind])
         if (r.required && !isGiven(kind, own(fields[kind], field)))
@@ -2165,6 +2215,8 @@ function generatorOf(look, inVariant = null) {
         throw new Error(`${who}: its design doesn't fit ${here}: ${e.message}`);
       }
     }
+    // a byContrast is resolved by the design's colours, as draw resolves it, and nothing else of them is read
+    const look = lookOf(fixedDesign ?? item.design);
     // a window slot the design lacks is filled from its seed, as draw fills it
     const design = fixedDesign
       ? withoutColours(fixedDesign)
@@ -2176,8 +2228,7 @@ function generatorOf(look, inVariant = null) {
       ),
       params = over(item.params, opts.params, "params", false, "geometry");
     if (fixedDesign) [text, content, params] = [{}, {}, {}];
-    const look = lookOf(design),
-      l = own(look.layouts, name);
+    const l = own(look.layouts, name);
     if (!l) throw new Error(`"${name}" is not one of this generator's layouts`);
     let size;
     if (opts.size != null) {
@@ -2195,13 +2246,17 @@ function generatorOf(look, inVariant = null) {
     const alt = alternativeOf(name, design);
     const layout = alt === null ? l : l[alt];
     // what the design reaches, without patterns; missing text and images are placeholders, a missing required param throws
-    const missing = missingIn(
-      item.id,
-      name,
-      design,
-      { text, content, params },
-      true,
-    );
+    const fields = { text, content, params };
+    if (
+      coloured &&
+      !fixedDesign &&
+      choicesOnly(item.design) &&
+      foundIn(name, design, fields, look).found.contrasts.size
+    )
+      throw new Error(
+        `${who}: layout "${name}" has a byContrast, and the design holds only layout choices, so there are no colours to measure`,
+      );
+    const missing = missingIn(item.id, name, design, fields, look);
     if (missing.some((p) => p.kind === "params"))
       throw missingError(who, missing);
     const regions = [];
@@ -2220,7 +2275,7 @@ function generatorOf(look, inVariant = null) {
       writtenKeys: keysAsWritten(look.layouts),
       pattern: () => null,
       paintOpts: {
-        shapes: shapesOf(design, params || {}),
+        shapes: shapesOf(design, params || {}, look),
         params: params || {},
       },
       regions,

@@ -1,9 +1,9 @@
-// A look's named choices: names, each with the values it can take, and byChoice tables, which layouts, patterns and built
-// shapes read by the value a design holds. A look is drawn for one design with every byChoice replaced by its entry
-// (forChoices), as a variant's look has every byVariant replaced, so nothing that draws meets a byChoice.
+// What a look's layouts, patterns and built shapes read of a design: its named choices, each with the values it can take,
+// through byChoice tables, and its colours, through byContrast. A look is drawn for one design with each of these replaced
+// by its entry (forDesign), as a variant's look has every byVariant replaced, so nothing that draws meets one.
 
 import { isBuilt } from "./shapes.js";
-import { isByChoice, chosenKeys, markChosen } from "./values.js";
+import { isByChoice, isByContrast, chosenKeys, markChosen } from "./values.js";
 import { own } from "./util.js";
 
 const isObject = (x) =>
@@ -46,11 +46,15 @@ export function checkChoices(choices, checkName) {
 }
 
 // part of a look, each byChoice in it checked against the look's choices, and one without a table given the table of its
-// values, each itself. One whose form is wrong is left for checkConfig to refuse
-function withTables(x, path, choices) {
+// values, each itself. One whose form is wrong is left for checkConfig to refuse. Without a palette, a byContrast is refused
+function withTables(x, path, choices, coloured) {
   if (Array.isArray(x))
-    return x.map((y, i) => withTables(y, `${path}[${i}]`, choices));
+    return x.map((y, i) => withTables(y, `${path}[${i}]`, choices, coloured));
   if (!isObject(x)) return x;
+  if (isByContrast(x) && !coloured)
+    throw new Error(
+      `${path}: byContrast reads a design's colours, and the look has no palette`,
+    );
   if (isByChoice(x) && typeof x.name === "string" && x.name) {
     const values = own(choices, x.name),
       names = Object.keys(choices);
@@ -81,7 +85,7 @@ function withTables(x, path, choices) {
   return Object.fromEntries(
     Object.entries(x).map(([k, y]) => [
       k,
-      withTables(y, `${path}.${k}`, choices),
+      withTables(y, `${path}.${k}`, choices, coloured),
     ]),
   );
 }
@@ -94,7 +98,7 @@ export function withChoiceTables(look, choices) {
           Object.entries(all).map(([k, x]) => [k, f(x, `${name}.${k}`)]),
         )
       : all;
-  const table = (x, path) => withTables(x, path, choices);
+  const table = (x, path) => withTables(x, path, choices, look.palette != null);
   return {
     ...look,
     layouts: each(look.layouts, "layouts", table),
@@ -111,24 +115,38 @@ export function withChoiceTables(look, choices) {
   };
 }
 
+/** what a byContrast asks of a design's colours, as a key no named choice can have */
+const contrastKey = ({ role, against }) =>
+  JSON.stringify([role, ...Object.entries(against)[0]]);
+/** every byContrast in part of a look, by contrastKey: those that ask the same are answered as one */
+export function contrastsIn(x, out = new Map()) {
+  if (x === null || typeof x !== "object") return out;
+  if (isByContrast(x)) out.set(contrastKey(x), x);
+  for (const y of Object.values(x)) contrastsIn(y, out);
+  return out;
+}
+
 /**
- * Part of a look with each byChoice replaced by its entry for the value `given` holds for its choice, or its `otherwise`. A
- * byChoice whose choice isn't in `given` is kept, for a draft. What holds no byChoice is returned as it is, not copied
+ * Part of a look with each byChoice replaced by its entry for the value `given` holds for its choice, or its `otherwise`, and
+ * each byContrast by its `then` or `otherwise`, whichever `given` holds for its contrastKey. One `given` has nothing for is
+ * kept, for a draft. What holds neither is returned as it is, not copied
  */
-export function forChoices(x, given, keys = []) {
+export function forDesign(x, given, keys = []) {
   if (Array.isArray(x)) {
-    const out = x.map((y) => forChoices(y, given));
+    const out = x.map((y) => forDesign(y, given));
     return out.some((y, i) => y !== x[i]) ? out : x;
   }
   if (!isObject(x)) return x;
   // in a look made for one variant, this may itself be what a byVariant chose
   const at = [...keys, ...chosenKeys(x)];
+  const entry = isByContrast(x) ? own(given, contrastKey(x)) : undefined;
+  if (entry !== undefined) return forDesign(x[entry], given, [...at, entry]);
   const value = isByChoice(x) ? own(given, x.name) : undefined;
   if (value !== undefined)
     return Object.hasOwn(x.values, value)
-      ? forChoices(x.values[value], given, [...at, "values", value])
-      : forChoices(x.otherwise, given, [...at, "otherwise"]);
-  const entries = Object.entries(x).map(([k, y]) => [k, forChoices(y, given)]);
+      ? forDesign(x.values[value], given, [...at, "values", value])
+      : forDesign(x.otherwise, given, [...at, "otherwise"]);
+  const entries = Object.entries(x).map(([k, y]) => [k, forDesign(y, given)]);
   if (!keys.length && entries.every(([k, y]) => y === x[k])) return x;
   const out = Object.fromEntries(entries);
   if (at.length) markChosen(out, at);

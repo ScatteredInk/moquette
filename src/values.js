@@ -156,6 +156,21 @@ export function byChoice(name, values, otherwise) {
   return node;
 }
 
+/**
+ * One of two entries, chosen by how far one of the design's colours stands off another: `then` when the colour of `role`
+ * has at least the WCAG contrast given with that of another role, else `otherwise`. It is resolved from the design's
+ * colours alone, so only that entry is reached. It can be used wherever `lookup` can, `then` and `otherwise` being what a
+ * lookup's entries can be. In JSON, `{ value: 'byContrast', role, against, then, otherwise }`.
+ * @param {string} role  a colour slot
+ * @param {Record<string, number>} against  the other colour slot, and the contrast from 1 to 21, such as `{ ink: 9 }`
+ * @param {any} then
+ * @param {any} otherwise
+ * @returns {import('./types.js').ValueNode}
+ */
+export function byContrast(role, against, then, otherwise) {
+  return { value: "byContrast", role, against, then, otherwise };
+}
+
 /** whether a param's value can be looked up: a string, a number or a boolean */
 const scalar = (x) =>
   typeof x === "string" || typeof x === "boolean" || typeof x === "number";
@@ -209,19 +224,27 @@ export const isByChoice = (v) =>
   typeof v === "object" &&
   !Array.isArray(v) &&
   v.value === "byChoice";
-/** whether a value is a table: a lookup, a byVariant or a byChoice, which can stand for a node */
-export const isTable = (v) => isLookup(v) || isByVariant(v) || isByChoice(v);
-/** every entry of a table, `otherwise` included */
+export const isByContrast = (v) =>
+  v !== null &&
+  typeof v === "object" &&
+  !Array.isArray(v) &&
+  v.value === "byContrast";
+/** whether a value is chosen by the design, before anything is drawn: a byChoice or a byContrast */
+export const isByDesign = (v) => isByChoice(v) || isByContrast(v);
+/** whether a value is a table: a lookup, a byVariant, a byChoice or a byContrast, which can stand for a node */
+export const isTable = (v) => isLookup(v) || isByVariant(v) || isByDesign(v);
+/** every entry of a table, `then` and `otherwise` included */
 export const tableEntries = (v) => [
   ...(v.values && typeof v.values === "object" ? Object.values(v.values) : []),
+  ...(v.then === undefined ? [] : [v.then]),
   ...(v.otherwise === undefined ? [] : [v.otherwise]),
 ];
 
-// the nodes a byVariant or byChoice chose, in a look made for one variant (forVariant) or one design's choices (forChoices):
+// the nodes a byVariant, byChoice or byContrast chose, in a look made for one variant (forVariant) or design (forDesign):
 // node → the keys from the table to it, such as ["values", "art"], so errors and geometry name its place in the look as written
 const CHOSEN = new WeakMap();
 export const markChosen = (node, keys) => CHOSEN.set(node, keys);
-/** the keys from a byVariant or byChoice to the node it chose, or none for any other node */
+/** the keys from a byVariant, byChoice or byContrast to the node it chose, or none for any other node */
 export const chosenKeys = (node) => CHOSEN.get(node) ?? [];
 
 // what cycle and step count by: the names in a config, and the counters the patterns keep (i along the repetition,
@@ -264,6 +287,7 @@ export const VALUE_KINDS = [
   "lookup",
   "byVariant",
   "byChoice",
+  "byContrast",
 ];
 export const isValue = (v) =>
   v !== null &&

@@ -241,7 +241,7 @@ test("shape can be a value whose names are written in the look; a param and a na
   const bad = (shape, message) => refused(cutout({ shape }), message);
   bad(
     param("form"),
-    /layouts\.cover\.shape: cutout's shape must be a shape's name, or a value whose names are written in the look \(lookup, byVariant, byChoice, cycle, cycleBy, pick, once or shared\), not .*; a param can't give it/,
+    /layouts\.cover\.shape: cutout's shape must be a shape's name, or a value whose names are written in the look \(lookup, byVariant, byChoice, byContrast, cycle, cycleBy, pick, once or shared\), not .*; a param can't give it/,
   );
   bad(param("form", "square"), /a param can't give it/);
   bad(pick("square", param("form")), /a param can't give it/);

@@ -8,6 +8,7 @@ import {
   border,
   box,
   byChoice,
+  byContrast,
   byVariant,
   chance,
   cutout,
@@ -365,6 +366,33 @@ test("byChoice draws as its entry written in its place, wherever a lookup can st
       const at = (g) =>
         g.geometry(it, "cover").regions.map(({ path: _, ...r }) => r);
       assert.deepEqual(at(gen), at(plain), `${place}, ${mode}`);
+    }
+});
+
+test("byContrast draws as the entry the design's colours give, wherever a lookup can stand", () => {
+  const by = (values, otherwise) =>
+    byContrast("base", { paper: 4.5 }, values.one, values.two ?? otherwise);
+  for (const [place, made] of Object.entries(PLACES))
+    for (const [mode, base] of [
+      ["one", "navy"],
+      ["two", "natural"],
+    ]) {
+      const gen = createGenerator(look(made(by)));
+      const plain = createGenerator(
+        look(made((values, otherwise) => values[mode] ?? otherwise)),
+      );
+      const it = {
+        id: "x",
+        design: { ...design, base, accents: ["red", "pink"] },
+        params: { p: "u" },
+        text: { title: "Aerial history" },
+        content: { photo: PHOTO, wide: "w.png" },
+      };
+      assert.equal(drawn(gen, it), drawn(plain, it), `${place}, ${mode}`);
+      const at = (g) =>
+        g.geometry(it, "cover").regions.map(({ path: _, ...r }) => r);
+      assert.deepEqual(at(gen), at(plain), `${place}, ${mode}`);
+      assert.deepEqual(gen.problems(it), plain.problems(it));
     }
 });
 

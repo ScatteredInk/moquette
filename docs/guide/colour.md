@@ -77,6 +77,22 @@ The design's own random draw settles the rest. In a look with variants, the prev
 - `options` keeps every colour with `keep: ['colours']` and one role's with `keep: ['colours.base']`.
 - A variant's `roles` are laid over the look's: an entry replaces the role of that name, `null` takes it away, and a new name comes after the others. The look's `from` loses the colours the variant's `palette.colours` leaves out.
 
+## Drawing by contrast
+
+`byContrast(role, { other: n }, then, otherwise)` gives `then` when the design's colours in the slots `role` and `other` have a WCAG contrast ratio of at least `n`, else `otherwise`. In JSON it is `{ "value": "byContrast", "role": …, "against": { "ink": 9 }, "then": …, "otherwise": … }`.
+
+```js
+// ink over the whole title on a pale base; on a stronger one, only over the other inks
+text({ field: 'title', font: 'black', overprint: byContrast('base', { ink: 9 }, 'all', 'inks') })
+over(fill('field'), byContrast('a', { base: 3 }, anchor('title'), solid('paper')))
+```
+
+- It can be used wherever [`lookup`](/guide/layouts#choosing-by-an-item-s-params) can, in layouts, patterns and [built shapes](/reference/shapes#built-shapes). `then` and `otherwise` are both given, each what an entry of a lookup can be.
+- It reads the design's colours and nothing else, so a composed design, a stored one and one whose colours were chosen by hand are answered alike. The design records nothing for it.
+- `n` is a number from 1 to 21. `role` and `other` are colour slots of the look, in every variant that reaches it; otherwise the generator is refused, as is a look without a palette. As with any colour slot, that holds in a node that is never drawn too, such as one with `when: false`, an entry no param chooses or a pattern no slot can choose, but not in a built shape nothing draws.
+- Both entries are checked when the generator is made. Only the one given is reached: for an item with a design, `draw` and `problems` count its reads alone; `gen.reads`, and `problems` for a draft, count both entries'.
+- In [`geometry`](/guide/drawing#geometry), a node it gives has a path through `then` or `otherwise`.
+
 ## Assignment
 
 Without `roles`, colours are assigned by the loud colours and the rules.

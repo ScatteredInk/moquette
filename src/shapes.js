@@ -91,15 +91,15 @@ function checkShapeValue(v, path) {
   if (isTable(v)) {
     for (const [k, x] of Object.entries(isObject(v.values) ? v.values : {}))
       checkShapeValue(x, `${path}.values[${JSON.stringify(k)}]`);
-    if (v.otherwise !== undefined)
-      checkShapeValue(v.otherwise, `${path}.otherwise`);
+    for (const k of ["then", "otherwise"])
+      if (v[k] !== undefined) checkShapeValue(v[k], `${path}.${k}`);
     return;
   }
   fail(
     path,
     isValue(v) && v.value === "param"
       ? "a part's shape can't be a param: every shape a part can name must be known when the generator is made; use lookup"
-      : `a part's shape must be a shape's name, or a pick, lookup, byVariant, byChoice or once(…, key) of names, not ${JSON.stringify(v)}`,
+      : `a part's shape must be a shape's name, or a pick, lookup, byVariant, byChoice, byContrast or once(…, key) of names, not ${JSON.stringify(v)}`,
   );
 }
 
