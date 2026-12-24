@@ -457,7 +457,10 @@ function near(c, view, reach) {
 const shift = (view, dx, dy) =>
   view && [view[0] + dx, view[1] + dy, view[2] + dx, view[3] + dy];
 
-/** the extent of drawn SVG, read from its path data: generous for arcs (2r around the end point) and strokes */
+/**
+ * the extent of drawn SVG, read from its path data: generous for arcs (2r around the end point), curves (their
+ * control points) and strokes
+ */
 function drawnBounds(svg) {
   let x0 = Infinity,
     y0 = Infinity,
@@ -472,13 +475,13 @@ function drawnBounds(svg) {
   // each path's data, and its stroke width (half of which reaches beyond the path), read from the same tag
   for (const m of svg.matchAll(/<path d="([^"]+)"([^>]*)>/g)) {
     const pad = (Number(/stroke-width="([\d.]+)"/.exec(m[2])?.[1]) || 0) / 2;
-    for (const c of m[1].matchAll(/([MLA])([^MLAZ]*)/g)) {
+    for (const c of m[1].matchAll(/([MLACQ])([^MLACQZ]*)/g)) {
       const n = c[2]
         .trim()
         .split(/[\s,]+/)
         .map(Number);
       if (c[1] === "A") grow(n[5], n[6], 2 * n[0] + pad);
-      else grow(n[0], n[1], pad);
+      else for (let k = 0; k < n.length; k += 2) grow(n[k], n[k + 1], pad);
     }
   }
   for (const m of svg.matchAll(

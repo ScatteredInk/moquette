@@ -12,12 +12,18 @@ const NAMES = [
   "polygon(8)",
 ];
 
-// the page's example of a shape of your own, drawn in its unit box with the box's grid
+// the page's examples of a shape of your own, drawn in their unit box with the box's grid
 export const KITE = [
   ["M", 0, -0.5],
   ["L", 0.35, 0],
   ["L", 0, 0.5],
   ["L", -0.35, 0],
+  ["Z"],
+];
+const LEAF = [
+  ["M", 0, -0.5],
+  ["C", 0.45, -0.2, 0.35, 0.25, 0, 0.5],
+  ["C", -0.35, 0.25, -0.45, -0.2, 0, -0.5],
   ["Z"],
 ];
 function inBox(cmds) {
@@ -153,6 +159,7 @@ export default {
         ),
       })),
       kite: inBox(KITE),
+      leaf: inBox(LEAF),
       ...built(),
     };
   },

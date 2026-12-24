@@ -144,7 +144,10 @@ export function edgesOf(cmds, centres) {
         : arcCentre(at, p, c[1], c[2], c[3]);
       if (centre) out.push(...arcEdges(at, p, centre, c[3]));
       at = p;
-    }
+    } else
+      throw new Error(
+        "a shape with a curve ('C' or 'Q') can't be a part of a built shape, nor contain an image",
+      );
   });
   close();
   return out;

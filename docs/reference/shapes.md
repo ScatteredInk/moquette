@@ -4,7 +4,7 @@ import { data } from './shapes.data.js'
 
 # Shape library
 
-A shape is a closed outline drawn in a unit box, from -0.5 to 0.5 each way, made of straight lines and circular arcs. Patterns draw shapes by name, and layouts use them as the outlines of windows.
+A shape is a closed outline drawn in a unit box, from -0.5 to 0.5 each way, made of straight lines, circular arcs and curves. Patterns draw shapes by name, and layouts use them as the outlines of windows.
 
 ## Using a shape
 
@@ -37,6 +37,14 @@ userShapes: { kite: [['M', 0, -.5], ['L', .35, 0], ['L', 0, .5], ['L', -.35, 0],
 
 <figure class="kite" v-html="data.kite"></figure>
 
+`C` and `Q` are SVG's cubic and quadratic curves, so an outline from a font or a drawing program keeps its curves:
+
+```js
+userShapes: { leaf: [['M', 0, -.5], ['C', .45, -.2, .35, .25, 0, .5], ['C', -.35, .25, -.45, -.2, 0, -.5], ['Z']] }
+```
+
+<figure class="kite" v-html="data.leaf"></figure>
+
 Path commands are in a box from -.5 to .5 on each axis, x to the right and y down; the first command is `M`.
 
 | command | draws |
@@ -44,10 +52,14 @@ Path commands are in a box from -.5 to .5 on each axis, x to the right and y dow
 | `['M', x, y]` | starts an outline at (x, y) |
 | `['L', x, y]` | a straight line to (x, y) |
 | `['A', r, large, sweep, x, y]` | a circular arc of radius r to (x, y): `large` 1 takes the longer of the two arcs, 0 the shorter; `sweep` 1 runs clockwise, 0 anticlockwise |
+| `['C', x1, y1, x2, y2, x, y]` | a cubic curve to (x, y), pulled towards (x1, y1), then (x2, y2) |
+| `['Q', x1, y1, x, y]` | a quadratic curve to (x, y), pulled towards (x1, y1) |
 | `['Z']` | closes the outline |
 
 - A shape is filled by the nonzero rule: where outlines overlap, an area wound the same way stays filled, and only an area wound against its outline is a hole.
-- Circles, stars, polygons, hexagons and any shape containing arcs keep their proportions when a pattern stretches them; other shapes stretch to the cell.
+- Circles, stars, polygons, hexagons and any shape containing arcs keep their proportions when a pattern stretches them; other shapes, those with curves among them, stretch to the cell.
+- A curve is written to the SVG as the path gives it. The box that frames a shape's child is measured by where a curve runs, not by the points that pull it.
+- A shape with curves can't be a part of a built shape, and a cutout of one can't show its image with `fit: 'contain'`: drawing refuses both.
 
 ### Built shapes
 
