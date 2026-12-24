@@ -93,6 +93,7 @@ export const DEFAULTS = freeze({
     colour: "ink",
     light: "base",
     optional: false,
+    overprint: false,
   },
   // a built shape's parts
   part: { size: 1, at: [0.5, 0.5], rotate: 0, mirror: false, cut: false },

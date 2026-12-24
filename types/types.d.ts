@@ -686,7 +686,7 @@ export type CutoutNode = {
      */
     child?: ValueNode | LayoutNode | undefined;
     /**
-     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node. A cutout showing its image prints as one piece, with `'all'` only; one that overprints holds no text and no other cutout with `content`
+     * `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node. A cutout showing its image prints as one piece, with `'all'` only; one that overprints holds no text, which takes its own, and no other cutout with `content`
      */
     overprint?: Value<false | "inks" | "all" | null> | undefined;
     anchor?: string | undefined;
@@ -879,6 +879,10 @@ export type TextNode = {
      * turns the text to run along a tall region
      */
     rotate?: Value<0 | 90 | 270> | undefined;
+    /**
+     * `'inks'`: the inks of the lines and bars, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the text
+     */
+    overprint?: Value<false | "inks" | "all" | null> | undefined;
     anchor?: string | undefined;
     when?: Value<boolean> | undefined;
     opacity?: Value<number> | undefined;

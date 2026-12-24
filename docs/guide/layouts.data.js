@@ -90,6 +90,17 @@ over(
     260,
     "Tea and cake",
   ],
+  inks: [
+    `// title: 'Notes from the tea house'
+over(
+  solid('base'),
+  text({ field: 'title', font: 'display', case: 'upper', fit: 'fill', lines: 4, pad: .06, gap: -.12,
+         slight: ['and', 'from', 'of', 'the'], colour: cycleBy('line', 'b', 'c'), overprint: 'all' }),
+)`,
+    200,
+    260,
+    "Notes from the tea house",
+  ],
   overprint: [
     `over(
   solid('base'),

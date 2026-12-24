@@ -2219,6 +2219,7 @@ test("draw writes the library's SVG of a sleeve whose title fills its panel (#23
         slight: ["at", "for"],
         colour: { value: "cycle", by: "line", values: ["a", "b"] },
         bar: { value: "cycle", by: "line", values: [null, "c"] },
+        overprint: "inks",
       };
     },
   );
@@ -2242,6 +2243,7 @@ test("draw writes the library's SVG of a sleeve whose title fills its panel (#23
     );
     assert.equal(drawn.code, 0, drawn.err);
     assert.equal(drawn.out.trim(), g.draw(item, "sleeve").svg);
+    assert.ok(drawn.out.includes("<mask "));
     const title = g
       .geometry(item, "sleeve")
       .regions.find((r) => r.field === "title");

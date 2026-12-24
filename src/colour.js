@@ -25,19 +25,21 @@ export const contrast = (a, b) => {
 };
 
 /**
- * The colour of text: `colour` (default ink), or, with `on`, whichever of `colour` and `light` (default base) contrasts more
- * with `on`. Each is a colour slot, and `hexOf` gives its hex value. A text node and a generator's textColour both use it.
+ * The colour slot of text: `colour` (default ink), or, with `on`, whichever of `colour` and `light` (default base) contrasts
+ * more with `on`. Each is a colour slot, and `hexOf` gives its hex value. A text node and a generator's textColour both use it.
  */
-export const textColourOf = (
+export const textSlotOf = (
   hexOf,
   { on, colour = DEFAULTS.text.colour, light = DEFAULTS.text.light },
 ) => {
-  const dark = hexOf(colour);
-  if (on == null) return dark;
-  const lighter = hexOf(light),
+  if (on == null) return colour;
+  const dark = hexOf(colour),
+    lighter = hexOf(light),
     under = hexOf(on);
-  return contrast(lighter, under) > contrast(dark, under) ? lighter : dark;
+  return contrast(lighter, under) > contrast(dark, under) ? light : colour;
 };
+/** the hex value of the slot textSlotOf gives */
+export const textColourOf = (hexOf, opts) => hexOf(textSlotOf(hexOf, opts));
 
 /**
  * The hex colours of a cutout's duotone, from shadows to highlights: `run` holds colour slots, `{ darkFirst: [slots] }`,

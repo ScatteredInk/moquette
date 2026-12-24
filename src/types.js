@@ -338,7 +338,7 @@
  * @property {Value<ColourSlot>} [color]
  * @property {Value<Array<string | string[] | { darkFirst: string[] }> | false | null>} [duotone]  recolours the image through two or more colour slots, from shadows to highlights: `['ink', 'base', 'paper']`. `{ darkFirst: ['a', 'b'] }` gives its slots darkest first; the first or the last entry may be a list, of which the first slot with a contrast of at least 3 with the other end is used, else the one with the most; `false` or `null` leaves the image in its own colours
  * @property {LayoutNode | ValueNode} [child]  shown in the outline when no image covers it
- * @property {Value<'inks' | 'all' | false | null>} [overprint]  `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node. A cutout showing its image prints as one piece, with `'all'` only; one that overprints holds no text and no other cutout with `content`
+ * @property {Value<'inks' | 'all' | false | null>} [overprint]  `'inks'`: the inks, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the node. A cutout showing its image prints as one piece, with `'all'` only; one that overprints holds no text, which takes its own, and no other cutout with `content`
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
  * @property {Value<number>} [opacity]
@@ -418,6 +418,7 @@
  * @property {Value<ColourSlot | null>} [bar]  with `fit: 'fill'`, the colour slot of a bar across the whole region behind each line, counted as `colour` is; null for none
  * @property {Value<number>} [pad]  inset, a fraction of the region's shorter side, below .5
  * @property {Value<0 | 90 | 270>} [rotate]  turns the text to run along a tall region
+ * @property {Value<'inks' | 'all' | false | null>} [overprint]  `'inks'`: the inks of the lines and bars, every colour slot but `base`, multiply where they overlap; `'all'`: they also multiply with everything under the text
  * @property {string} [anchor]
  * @property {Value<boolean>} [when]
  * @property {Value<number>} [opacity]

@@ -524,7 +524,7 @@ test("a sheet cut round its text can't overprint, but a fill in it can", async (
   for (const child of [words, over(solid("a"), words)])
     assert.throws(
       () => make(sheet({ overprint: "inks" }, child), { p: two }, fonts),
-      /a cutout that overprints can't hold text \(layouts\.tile\.child.*\); give overprint to a fill in the cutout instead/,
+      /a cutout that overprints can't hold text \(layouts\.tile\.child.*\); give the text its own overprint, or a fill in the cutout, instead/,
     );
   const gen = make(
     sheet({}, over(fill("s", { overprint: "inks" }), words)),
