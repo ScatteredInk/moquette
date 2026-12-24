@@ -18,7 +18,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createGenerator as previousVersion } from "moquette-0.4";
-import { createGenerator, loadFont, parseCollection } from "../src/index.js";
+import {
+  createGenerator,
+  loadFont,
+  parseCollection,
+  version,
+} from "../src/index.js";
 import { listed } from "./listed.js";
 import { movedLook } from "./look-roles.js";
 
@@ -62,8 +67,10 @@ test("0.4.0's records with the roles the error prints: no stored design draws di
 test("the CLI guide's upgrade from 0.4, on 0.4.0's records", { skip }, (t) => {
   const dir = mkdtempSync(join(tmpdir(), "moquette-upgrade-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  copyFileSync(path(LOOK), join(dir, "records-0.4.json"));
-  copyFileSync(path(LOOK), join(dir, "records.json"));
+  // approved under 0.4, as an application or a designer may have written on it
+  const look = { ...JSON.parse(read(LOOK)), moquette: "0.4" };
+  for (const name of ["records-0.4.json", "records.json"])
+    writeFileSync(join(dir, name), JSON.stringify(look));
   copyFileSync(path(ITEMS), join(dir, "items.json"));
   for (const folder of ["fonts", "photos"])
     cpSync(path(`../examples/${folder}`), join(dir, folder), {
@@ -81,23 +88,24 @@ test("the CLI guide's upgrade from 0.4, on 0.4.0's records", { skip }, (t) => {
     .split("\n### ")[0];
   const module = /`previous\.mjs`[\s\S]*?```js\n([\s\S]*?)```/.exec(section)[1];
   writeFileSync(join(dir, "previous.mjs"), module);
-  const changes = () => {
+  const moquette = (...args) => {
     const r = spawnSync(
       process.execPath,
-      [
-        path("../bin/moquette.js"),
-        ...["changes", "records.json", "--items", "items.json"],
-        ...["--since", "./previous.mjs"],
-      ],
+      [path("../bin/moquette.js"), ...args],
       { cwd: dir, encoding: "utf8" },
     );
     return { code: r.status, out: r.stdout, err: r.stderr };
   };
+  const changes = (since = "./previous.mjs") =>
+    moquette(
+      ...["changes", "records.json", "--items", "items.json"],
+      ...["--since", since],
+    );
 
-  const refused = changes();
+  // the roles, printed whatever version the config names
+  const refused = changes("moquette-0.4");
   assert.equal(refused.code, 1);
   assert.match(refused.err, /^moquette changes: the look has palette\.loud, /);
-  const look = JSON.parse(read(LOOK));
   look.palette = { colours: look.palette.colours };
   look.roles = JSON.parse(/^roles: (\{\n[\s\S]*?\n\})/m.exec(refused.err)[1]);
   const save = () =>
@@ -106,6 +114,12 @@ test("the CLI guide's upgrade from 0.4, on 0.4.0's records", { skip }, (t) => {
   const same = changes();
   assert.equal(same.code, 0, same.err);
   assert.equal(same.out, "no item draws differently\n");
+
+  // with the installed version set, the other commands take the config
+  look.moquette = version.split(".").slice(0, 2).join(".");
+  save();
+  const lists = moquette("vocabulary", "records.json");
+  assert.equal(lists.code, 0, lists.err);
 
   // it compares: another ink is seen
   look.roles.ink = "#ff0000";

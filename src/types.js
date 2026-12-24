@@ -624,7 +624,7 @@
  * @property {Record<string, string[]>} [choices]  choices with names, one value of each for every design: each key a choice's name, each value the list of its values, such as `{ "treatment": ["black", "duo"] }`, read with byChoice
  * @property {Record<string, Variant>} [variants]  kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`.
  * @property {string} [defaultVariant]  the variant of an item that names none; without it, such an item is refused
- * @property {string} [moquette]  the major.minor version of moquette the look's designs were approved under, such as "0.4"
+ * @property {string} [moquette]  the major.minor version of moquette the look's designs were approved under, such as "0.5"
  */
 
 /**

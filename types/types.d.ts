@@ -1289,7 +1289,7 @@ export type GeneratorConfig = {
      */
     defaultVariant?: string | undefined;
     /**
-     * the major.minor version of moquette the look's designs were approved under, such as "0.4"
+     * the major.minor version of moquette the look's designs were approved under, such as "0.5"
      */
     moquette?: string | undefined;
 };

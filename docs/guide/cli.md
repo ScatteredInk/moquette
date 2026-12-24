@@ -13,7 +13,7 @@ The CLI requires Node 20+. Every command except `init` reads a **config file**:
 A config whose `moquette` names another version is refused, as `createGenerator` refuses it ([The look's version](/guide/designs#the-look-s-version)), by every command but `changes --since`. The message names the CLI's way through, `moquette changes <config> --items <file> --since <moquette>`, in place of `changesSince`:
 
 ```
-moquette draw: the look's designs were approved under moquette 0.3; this is 0.4: list the items that draw differently with moquette changes <config> --items <file> --since <moquette>, then set the look's moquette to "0.4"
+moquette draw: the look's designs were approved under moquette 0.4; this is 0.5: list the items that draw differently with moquette changes <config> --items <file> --since <moquette>, then set the look's moquette to "0.5"
 ```
 
 See [Upgrading](#upgrading). The CLI never writes a config.
@@ -225,10 +225,10 @@ moquette refit records.next.json --items items.json
 
 A config whose `moquette` names the version its designs were approved under is refused by a newer or older moquette ([The look's version](/guide/designs#the-look-s-version)). To move it to the installed version:
 
-1. Install the previous version beside this one: `npm install moquette-0.4@npm:moquette@0.4.0`.
+1. Install the previous version beside this one: `npm install moquette-0.4@npm:moquette@0.4.0`, or `moquette-0.3@npm:moquette@0.3.0` for a config from 0.3.
 2. Make the edits the installed version needs to draw the config as before, if any: for a config from 0.4, those in [From 0.4 to 0.5](#from-0-4-to-0-5); for one from 0.3, those in [From 0.3 to 0.4](#from-0-3-to-0-4) too.
 3. `moquette changes records.json --items items.json --since moquette-0.4 -o changes.html` lists the items that draw differently, and shows them drawn by both versions. If the config was edited, `--since` names a module that gives the previous version the config from before the edits, as below.
-4. Set the config's `moquette` to the installed version, such as `"0.4"`, before running any other command. Or keep the previous minor version pinned, with `moquette` unchanged.
+4. Set the config's `moquette` to the installed version, such as `"0.5"`, before running any other command. Or keep the previous minor version pinned, with `moquette` unchanged.
 
 The only edits made to a config during an upgrade are those that keep its drawings as they were. The new version's look features are adopted afterwards, as a look change checked with `changes` and applied with `refit`.
 
@@ -238,18 +238,18 @@ The edits are in [From 0.4 to 0.5](/guide/designs#from-0-4-to-0-5) in Designs an
 
 **1. Keep the 0.4 config.** Copy the config, as 0.4 draws it: `cp records.json records-0.4.json`.
 
-**2. Write the roles.** Any command prints them:
+**2. Write the roles.** `changes --since` prints them:
 
 ```sh
-moquette vocabulary records.json
-# moquette vocabulary: the look has palette.loud, palette.ink, palette.fixed: a look lists its colour roles, as roles, in their place
+moquette changes records.json --items items.json --since moquette-0.4
+# moquette changes: the look has palette.loud, palette.ink, palette.fixed: a look lists its colour roles, as roles, in their place
 # Stored designs draw as they did with
 # roles: {
 #   "base": {},
 #   …
 ```
 
-Put `roles` in `records.json`, and take out the keys the first line names.
+Put `roles` in `records.json`, and take out the keys the first line names. Make the other edits the config needs.
 
 **3. Give 0.4 its own config.** 0.4 refuses the edited config, so write a module, `previous.mjs`, that gives it the copy, with the fonts the CLI loaded:
 
@@ -268,11 +268,13 @@ moquette changes records.json --items items.json --since ./previous.mjs -o chang
 # no item draws differently
 ```
 
+**5. Set the version.** Set `"moquette": "0.5"` in `records.json`. Until then, the other commands refuse a config whose `moquette` is `"0.4"`.
+
 ### From 0.3 to 0.4
 
 The edits, and what the check doesn't see, are in [From 0.3 to 0.4](/guide/designs#from-0-3-to-0-4) in Designs and determinism. With files, using the [socials example](/examples/socials) as it was in 0.3:
 
-**1. Keep the 0.3 config.** Copy the config, as 0.3 draws it: `cp socials.json socials-0.3.json`. Then write its `roles` in `socials.json`, as from 0.4.
+**1. Keep the 0.3 config.** Copy the config, as 0.3 draws it: `cp socials.json socials-0.3.json`. Then make the edits [from 0.4 to 0.5](#from-0-4-to-0-5) in `socials.json`, but leave the version for step 6. `moquette changes socials.json --items items.json --since moquette-0.3` prints its `roles`.
 
 **2. Complete the items.** Lay on the items, in a copy of the items file if they aren't to be stored, what was given with `--text`, `--content` and `--param`.
 
@@ -305,7 +307,7 @@ moquette changes socials.json --items items.json --since ./previous.mjs -o chang
 # no item draws differently
 ```
 
-**6. Set the version.** Set `"moquette": "0.4"` in `socials.json`.
+**6. Set the version.** Set `"moquette": "0.5"` in `socials.json`.
 
 The commands also differ from 0.3's:
 
