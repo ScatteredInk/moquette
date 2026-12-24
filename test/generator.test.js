@@ -661,6 +661,16 @@ test("a border's strips can meet mitred, butted or at corner squares", () => {
   );
 });
 
+test("the colour slots are listed with the fixed colours last, one named with a number too", () => {
+  assert.throws(
+    () =>
+      createGenerator({
+        palette: { ...palette, fixed: { paper: "#f4ecd8", 2: "#222222" } },
+        layouts: { x: solid("bse") },
+      }),
+    /the colour slots are base, a, b, c, contrast, ink, 2, paper$/,
+  );
+});
 test("fixed colours are slots for patterns and layouts, and are never given to a design", () => {
   const g = createGenerator({
     ...config,

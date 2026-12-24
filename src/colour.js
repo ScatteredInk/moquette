@@ -1,6 +1,6 @@
 // Colour: arithmetic on hex colours, and how a generator uses the palette it is given. The palette is always the user's; the
-// scheme decides which colour is the base, which are accents, how many loud colours a design may carry, and what neighbours
-// may share.
+// scheme gives the colours their roles, such as the base, and decides which colour a design has in each, how many loud
+// colours it may carry, and what neighbours may share.
 
 import { shuffle } from "./random.js";
 import { own } from "./util.js";
@@ -83,7 +83,10 @@ const MAX_ACCENTS = 26;
 export const accentSlots = (n) =>
   Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
 
-/** The colour scheme for a palette: chooses each design's base and accents, and maps a design to its colour slots. */
+/**
+ * The colour scheme for a palette: its roles, each a colour slot. `roles` holds them in order: a hex value for one that is
+ * the same in every design, or {} for one a design has a palette colour for
+ */
 export function colourScheme(
   palette,
   accents = DEFAULTS.look.accents,
@@ -154,6 +157,12 @@ export function colourScheme(
         `fixed colour "${slot}" must be a hex colour like #1a1a1a`,
       );
   }
+  // a map, as an object lists names that are whole numbers first
+  const roles = new Map([
+    ...["base", ...accentSlots(accents), "contrast"].map((slot) => [slot, {}]),
+    ["ink", ink],
+    ...Object.entries(fixed),
+  ]);
   const LOUD = (palette.loud || []).filter((n) => names.includes(n)),
     QUIET = names.filter((n) => !LOUD.includes(n));
   const loud = (n) => LOUD.includes(n);
@@ -207,27 +216,19 @@ export function colourScheme(
       .sort((x, y) => far(y, taken) - far(x, taken) || (x < y ? -1 : 1))[0];
   }
 
-  return {
-    names,
-    ink,
-    hex,
-    rules: r,
-    accents,
-    /** every colour slot a pattern or layout may name: base, the accent slots, contrast, ink and the fixed colours */
-    slotNames: [
-      "base",
-      ...accentSlots(accents),
-      "contrast",
-      "ink",
-      ...Object.keys(fixed),
-    ],
-    /**
-     * choose base and accents for the n-th design composed with these colours, given what has been used and its neighbours:
-     * `before`, the design before it in the series, `prev`, the one before it with these colours (the same one, in a look
-     * without variants), and `near`, the hex value of the base of `before`, which may not be one of these colours
-     */
-    // Rb draws the base and Ra the accents: separate streams, so a pinned base doesn't shift the accents' draws
-    choose(Rb, Ra, n, used, { before, prev, near }, pinned = {}) {
+  /**
+   * Chooses the colours of a series' designs, one design at a time: a function that gives the next its base, accents and
+   * contrast, from its random streams `R(key)`, its neighbours and what is pinned. `before` is the design before it in the
+   * series, `prev` the one before it with these colours (the same one, in a look without variants), and `near` the hex
+   * value of the base of `before`, which may not be one of these colours
+   */
+  function composer() {
+    const used = new Set();
+    let n = 0;
+    return ({ R, before, prev, near, pinned = {} }) => {
+      // the base and the accents have separate streams, so a pinned base doesn't shift the accents' draws
+      const Rb = R("base"),
+        Ra = R("accents");
       if (pinned.accents) {
         if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents)
           throw new Error(`a design needs exactly ${accents} accents`);
@@ -287,8 +288,95 @@ export function colourScheme(
           coloursOf(before),
           keep,
         );
-      return { base, accents: acc };
-    },
+      used.add(base);
+      n++;
+      return {
+        base,
+        accents: acc,
+        contrast: pinned.contrast ?? contrastOf({ base, accents: acc }),
+      };
+    };
+  }
+
+  /** refuses a design whose colours aren't one of the palette's for each role, all of them different */
+  function check(design) {
+    hex(design.base);
+    if (!Array.isArray(design.accents) || design.accents.length !== accents)
+      throw new Error(
+        `a design needs exactly ${accents} accents${Array.isArray(design.accents) ? `; this one has ${design.accents.length}` : ""}`,
+      );
+    design.accents.forEach(hex);
+    if (new Set(design.accents).size !== design.accents.length)
+      throw new Error(
+        `a design's accents must be different colours; got ${design.accents.join(", ")}`,
+      );
+    if (design.accents.includes(design.base))
+      throw new Error(
+        `the design's base "${design.base}" is also one of its accents; a design's base and accents must be different colours`,
+      );
+    if (design.contrast != null) {
+      hex(design.contrast);
+      if (
+        design.contrast === design.base ||
+        design.accents.includes(design.contrast)
+      )
+        throw new Error(
+          `the design's contrast "${design.contrast}" is also its ${design.contrast === design.base ? "base" : "accent"}; a design's contrast must differ from its base and accents`,
+        );
+    }
+  }
+
+  /**
+   * A design in place of one check refuses, given by `compose(pinned)`, which keeps the colours pinned: with its base, its
+   * contrast and each accent in its place, as far as these are colours of the palette, all different
+   */
+  function renew(design, compose) {
+    const has = (c) => own(palette.colours, c) !== undefined;
+    const pins = {};
+    if (has(design.base)) pins.base = design.base;
+    if (design.contrast !== pins.base && has(design.contrast))
+      pins.contrast = design.contrast;
+    let fresh,
+      keptContrast = pins.contrast !== undefined;
+    try {
+      fresh = compose(pins);
+    } catch {
+      // the kept colours don't go together: they are chosen again
+      fresh = compose({});
+      keptContrast = false;
+    }
+    // each old accent of the palette stays in its place; the others are taken, in order, from the fresh design's
+    const old = Array.isArray(design.accents) ? design.accents : [];
+    const kept = [];
+    for (let i = 0; i < accents; i++)
+      kept.push(
+        typeof old[i] === "string" &&
+          has(old[i]) &&
+          old[i] !== fresh.base &&
+          (!keptContrast || old[i] !== fresh.contrast) &&
+          !kept.includes(old[i])
+          ? old[i]
+          : null,
+      );
+    const spare = fresh.accents.filter((c) => !kept.includes(c));
+    const out = { ...fresh, accents: kept.map((c) => c ?? spare.shift()) };
+    // a contrast that wasn't kept is derived from the accents as they are now
+    if (!keptContrast) out.contrast = contrastOf(out);
+    try {
+      check(out);
+      return out;
+    } catch {
+      return fresh;
+    }
+  }
+
+  return {
+    names,
+    hex,
+    roles,
+    check,
+    composer,
+    renew,
     /** the colour slot → hex map a design draws with */
     slots(design) {
       const out = { ...fixed, base: hex(design.base), ink };
