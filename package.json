@@ -58,6 +58,7 @@
     "esbuild": "0.28.2",
     "moquette-0.3": "npm:moquette@0.3.0",
     "moquette-0.4": "npm:moquette@0.4.0",
+    "moquette-0.5": "npm:moquette@0.5.0",
     "shiki": "2.5.0",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
