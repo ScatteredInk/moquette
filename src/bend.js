@@ -191,7 +191,8 @@ export function bendDrawing(svg, { move, finest, box, clip, newId, written }) {
       children.map((c) => write(c, from, box)).join("");
     switch (tag) {
       case "path": {
-        // a sharp corner of a stroke reaches up to four times half its width past the line
+        // a sharp corner of a stroke reaches up to four times half its width past the line, SVG's mitre limit; a square end
+        // reaches less. The straight lines drawn out of sight can make such corners
         const reach = 2 * Number(attrs["stroke-width"] ?? 0) + 0.5,
           d = bent(attrs.d, at, view, reach, "stroke-dasharray" in attrs);
         return d && `<path d="${d}"${attributes(attrs, ["d"])}/>`;

@@ -777,7 +777,12 @@ function bent(child, cell, ctx, frame, moves, finest) {
   return bendDrawing(svg, {
     move: (p) => {
       work(moves.length);
-      return move(p);
+      const to = move(p);
+      if (!to.every(Number.isFinite))
+        throw new Error(
+          `${placeOf(ctx)}: perturb moves a point beyond the largest number there is; give it a smaller strength`,
+        );
+      return to;
     },
     finest: finest * frame.scale,
     box,
