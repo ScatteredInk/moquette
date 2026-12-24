@@ -7,7 +7,7 @@
  * @param {import('./types.js').PngOptions} [opts]
  * @returns {Promise<Uint8Array>}  the PNG file's bytes
  * @throws {Error} (as a rejection) if `svg` isn't an SVG resvg can read, or its shapes reach too far outside the picture
- *   to be drawn whole at the width; if `options` has an unknown key or a `width`
+ *   to be drawn whole at the width, or resvg stops at it; if `options` has an unknown key or a `width`
  *   that isn't a whole number above 0; if the WebAssembly file can't be loaded, or isn't given as `wasm` in a browser;
  *   if an image can't be read or decoded (the message names its href)
  */

@@ -339,7 +339,7 @@ resvg limits how far a clipped, masked or faded group may reach outside the pict
 - Such a drawing takes longer: up to 12 times as long on the example looks with every fill faded, and up to 5 seconds. A strip of a layout made for a tall page can take far longer for its size: an 800 × 100 one of the concert poster takes 6 seconds.
 - What must fit on the canvas may cover up to 74 million pixels: the picture and each group that would lose something, with all it holds and the control points of its curves, or everything drawn if a group lies wholly past the limit. Near that, a 1000 × 1400 drawing takes 6 to 26 seconds and up to 1.9 GB of memory.
 - One that covers more is refused. The error gives a smaller `width` that will do; keeping a pattern's shapes nearer the picture also helps.
-- An SVG from elsewhere is measured only if it holds nothing but shapes, groups, images, clips, masks, gradients and colour filters. One with nested `<svg>`, `<text>`, `<style>`, comments or other filters is drawn as it is, and can lose part of the picture.
+- An SVG from elsewhere is measured only if it holds nothing but shapes, groups, images, clips, masks, gradients and colour filters. One with nested `<svg>`, `<text>`, `<style>`, comments or other filters, or whose root has `preserveAspectRatio`, a prefix (`<svg:svg>`) or no size and no `viewBox`, is drawn as it is, and can lose part of the picture, or be refused where resvg stops at it.
 
 ### Images
 
