@@ -59,7 +59,8 @@ function lower(a, b) {
 /**
  * The lines of a filling text `t` (a text node's options and text, as the layouts resolve them) in a room maxW by maxH,
  * inset by its pad in a region H high: each line's text `row` and glyphs `run`, `copy` (0 for the first), `width`,
- * `height`, `base` (its baseline's distance down the region), `stretch` and `fs`, its font size along the line
+ * `height`, `base` (its baseline's distance down the region), `stretch`, `fs`, its font size along the
+ * line, and `band`, where the bar behind it runs down the region, [from, to]
  */
 export function fillLines(t, { pad, maxW, maxH }, H) {
   const { font, tracking, gap, equal } = t;
@@ -155,14 +156,19 @@ export function fillLines(t, { pad, maxW, maxH }, H) {
   });
   const block =
     copies * sum(one.map((l) => l.height + l.after)) - one.at(-1).after;
-  let top = pad + { top: 0, middle: 0.5, bottom: 1 }[t.valign] * (maxH - block);
+  const count = copies * rows.length;
+  let from = 0,
+    top = pad + { top: 0, middle: 0.5, bottom: 1 }[t.valign] * (maxH - block);
   return Array.from({ length: copies }, (_, copy) => copy).flatMap((copy) =>
     one.map(({ after, ...line }, i) => {
-      if (equal)
-        top = (copy * rows.length + i) * share + (share - line.height) / 2;
-      const base = top + line.height;
+      const n = copy * rows.length + i + 1;
+      if (equal) top = from + (share - line.height) / 2;
+      const base = top + line.height,
+        to = n === count ? H : equal ? n * share : base + after / 2,
+        band = [from, to];
       top = base + after;
-      return { ...line, copy, base };
+      from = to;
+      return { ...line, copy, base, band };
     }),
   );
 }

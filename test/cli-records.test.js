@@ -2212,7 +2212,14 @@ test("draw writes the library's SVG of a sleeve whose title fills its panel (#23
     (_, n) => {
       if (n?.type !== "text" || n.field !== "title") return n;
       titles++;
-      return { ...n, fit: "fill", gap: 0.08, slight: ["at", "for"] };
+      return {
+        ...n,
+        fit: "fill",
+        gap: 0.08,
+        slight: ["at", "for"],
+        colour: { value: "cycle", by: "line", values: ["a", "b"] },
+        bar: { value: "cycle", by: "line", values: [null, "c"] },
+      };
     },
   );
   assert.equal(titles, 2, "one in each alternative");
@@ -2241,7 +2248,7 @@ test("draw writes the library's SVG of a sleeve whose title fills its panel (#23
     for (const { box } of title.lines)
       assert.ok(Math.abs(box[2] - title.box[2]) < 0.02);
     t.diagnostic(
-      `${item.id}: ${title.lines.map((l) => l.text).join(" / ")}, stretched ${title.lines[0].stretch}`,
+      `${item.id}: ${title.lines.map((l) => `${l.text} in ${l.colour}`).join(" / ")}, stretched ${title.lines[0].stretch}`,
     );
   }
 });

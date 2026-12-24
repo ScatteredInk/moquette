@@ -9,12 +9,13 @@ export function cycle(...values: any[]): import("./types.js").ValueNode;
 /**
  * Values in turn by another count: 'column' (in a single line of things, each ray, stripe or block in turn), 'row' a grid's row, 'checker' column plus row (alternating like a checkerboard), 'copy' each copy (a ring of
  * concentric, a copy of a symmetry), 'depth' the level of subdivide or ref recursion, 'orientation' whether a triangle in a
- * triangle grid points up (0) or down (1).
- * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'} by
+ * triangle grid points up (0) or down (1). In a text node's `colour` and `bar`, 'line' counts its lines, and 'copy' the copies
+ * of a text that fills its region.
+ * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'|'line'} by
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
-export function cycleBy(by: "column" | "row" | "checker" | "copy" | "depth" | "orientation", ...values: any[]): import("./types.js").ValueNode;
+export function cycleBy(by: "column" | "row" | "checker" | "copy" | "depth" | "orientation" | "line", ...values: any[]): import("./types.js").ValueNode;
 /**
  * A seeded random choice per cell.
  * @param {...any} values
@@ -32,10 +33,10 @@ export function range(min: number, max: number): import("./types.js").ValueNode;
  * Progression: from + increment × the count named by `by` (see cycleBy; default 'column').
  * @param {number | import('./types.js').ValueNode} from
  * @param {number} increment
- * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'} [by]
+ * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'|'line'} [by]
  * @returns {import('./types.js').ValueNode}
  */
-export function step(from: number | import("./types.js").ValueNode, increment: number, by?: "column" | "row" | "checker" | "copy" | "depth" | "orientation"): import("./types.js").ValueNode;
+export function step(from: number | import("./types.js").ValueNode, increment: number, by?: "column" | "row" | "checker" | "copy" | "depth" | "orientation" | "line"): import("./types.js").ValueNode;
 /**
  * True with the given probability, per cell.
  * @param {number} probability

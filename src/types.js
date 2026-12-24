@@ -399,7 +399,7 @@
  * @property {boolean} [optional]  a missing or empty field draws nothing
  * @property {Value<string>} [font]  a name in the look's `fonts` (default: the first)
  * @property {Value<number>} [size]  the cap height, a fraction of the region's height less padding
- * @property {Value<ColourSlot>} [colour]  the colour slot
+ * @property {Value<ColourSlot>} [colour]  the colour slot; `cycleBy('line', 'a', 'b')` gives the lines `a` and `b` in turn, and `cycleBy('copy', …)` the copies of a text with `fit: 'fill'`
  * @property {Value<ColourSlot>} [color]
  * @property {Value<ColourSlot>} [on]  the colour slot the text sits on
  * @property {Value<ColourSlot>} [light]  the alternative to `colour` on `on`
@@ -415,6 +415,7 @@
  * @property {Value<number | true | false>} [repeat]  with `fit: 'fill'`, `true` says the text as often as it takes to fill the region; a whole number from 1 to 360, at least so often; `false`, once
  * @property {Value<string[]>} [slight]  with `fit: 'fill'`, words that shouldn't have a line to themselves, such as `['a', 'of', 'the']`, whatever their case and punctuation
  * @property {Value<boolean>} [equal]  with `fit: 'fill'`, `true` shares the region's height equally between the lines, each stretched alone
+ * @property {Value<ColourSlot | null>} [bar]  with `fit: 'fill'`, the colour slot of a bar across the whole region behind each line, counted as `colour` is; null for none
  * @property {Value<number>} [pad]  inset, a fraction of the region's shorter side, below .5
  * @property {Value<0 | 90 | 270>} [rotate]  turns the text to run along a tall region
  * @property {string} [anchor]
@@ -447,7 +448,7 @@
  * A value node that gives its values in turn by a count. Made by cycle() and cycleBy().
  * @typedef {object} CycleNode
  * @property {'cycle'} value
- * @property {'column' | 'row' | 'checker' | 'copy' | 'depth' | 'orientation'} by  the counter the values turn by
+ * @property {'column' | 'row' | 'checker' | 'copy' | 'depth' | 'orientation' | 'line'} by  the counter the values turn by
  * @property {any[]} values  the values, in turn
  */
 
@@ -479,7 +480,7 @@
  * @property {'step'} value
  * @property {number | ValueNode} from  the first value
  * @property {number} increment  added for each count
- * @property {'column' | 'row' | 'checker' | 'copy' | 'depth' | 'orientation'} by  the counter `increment` is multiplied by
+ * @property {'column' | 'row' | 'checker' | 'copy' | 'depth' | 'orientation' | 'line'} by  the counter `increment` is multiplied by
  */
 
 /**
@@ -849,6 +850,7 @@
  * @property {[number, number, number, number]} box  [x, y, width, height]
  * @property {number} [fontSize]  in a text with `fit: 'fill'`, the line's font size, in px
  * @property {number} [stretch]  in a text with `fit: 'fill'`, how much taller than at `fontSize` its letters are drawn, upwards from the baseline
+ * @property {string} [colour]  the line's `colour`, a colour slot, when the node's counts lines or copies
  * @property {number} [copy]  in a text with `fit: 'fill'` said more than once, which repeat the line is in: `1` in the second copy, and none in the first
  */
 

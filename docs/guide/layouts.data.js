@@ -78,6 +78,18 @@ over(
     260,
     "Tea",
   ],
+  bars: [
+    `// title: 'Tea and cake'
+over(
+  solid('base'),
+  text({ field: 'title', font: 'display', case: 'upper', fit: 'fill', pad: .06,
+         equal: true, gap: .25, stretch: [.8, 2.2],
+         bar: cycleBy('line', 'b', null), colour: cycleBy('line', 'base', 'a') }),
+)`,
+    200,
+    260,
+    "Tea and cake",
+  ],
   overprint: [
     `over(
   solid('base'),

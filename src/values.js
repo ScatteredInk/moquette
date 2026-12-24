@@ -18,8 +18,9 @@ export function cycle(...values) {
 /**
  * Values in turn by another count: 'column' (in a single line of things, each ray, stripe or block in turn), 'row' a grid's row, 'checker' column plus row (alternating like a checkerboard), 'copy' each copy (a ring of
  * concentric, a copy of a symmetry), 'depth' the level of subdivide or ref recursion, 'orientation' whether a triangle in a
- * triangle grid points up (0) or down (1).
- * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'} by
+ * triangle grid points up (0) or down (1). In a text node's `colour` and `bar`, 'line' counts its lines, and 'copy' the copies
+ * of a text that fills its region.
+ * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'|'line'} by
  * @param {...any} values
  * @returns {import('./types.js').ValueNode}
  */
@@ -47,7 +48,7 @@ export function range(min, max) {
  * Progression: from + increment × the count named by `by` (see cycleBy; default 'column').
  * @param {number | import('./types.js').ValueNode} from
  * @param {number} increment
- * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'} [by]
+ * @param {'column'|'row'|'checker'|'copy'|'depth'|'orientation'|'line'} [by]
  * @returns {import('./types.js').ValueNode}
  */
 export function step(from, increment, by = "column") {
@@ -214,7 +215,7 @@ export const markChosen = (node, keys) => CHOSEN.set(node, keys);
 export const chosenKeys = (node) => CHOSEN.get(node) ?? [];
 
 // what cycle and step count by: the names in a config, and the counters the patterns keep (i along the repetition,
-// j the row, k the copy, d the depth, p the triangle's orientation)
+// j the row, k the copy, d the depth, p the triangle's orientation), or a layout's text (l the line, k the copy)
 export const COUNTS = {
   column: (x) => x.i,
   row: (x) => x.j,
@@ -222,6 +223,7 @@ export const COUNTS = {
   copy: (x) => x.k,
   depth: (x) => x.d,
   orientation: (x) => x.p,
+  line: (x) => x.l,
 };
 const counter = (v, kind) => {
   if (!Object.hasOwn(COUNTS, v.by ?? ""))

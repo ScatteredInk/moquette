@@ -76,7 +76,7 @@ export function border(opts: import("./types.js").BorderOptions): import("./type
 export function anchor(name: string): import("./types.js").LayoutNode;
 /**
  * Text from the drawn item's `text: { [field]: '…' }` (with draw's `options.text` laid over it), set in one of the generator's fonts and drawn as outlines:
- * `{ field, optional, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, stretch, gap, repeat, slight, equal, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
+ * `{ field, optional, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, stretch, gap, repeat, slight, equal, bar, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
  * The field is required unless `optional` is true; an optional field that is missing draws nothing.
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as

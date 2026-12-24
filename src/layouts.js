@@ -47,6 +47,7 @@ import { rgb, textColourOf, tonesOf } from "./colour.js";
 import { attr, own } from "./util.js";
 import {
   britishValue,
+  countsLines,
   duotoneProblem,
   gridProblem,
   overprintProblem,
@@ -155,7 +156,7 @@ export function anchor(name) {
 }
 /**
  * Text from the drawn item's `text: { [field]: '…' }` (with draw's `options.text` laid over it), set in one of the generator's fonts and drawn as outlines:
- * `{ field, optional, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, stretch, gap, repeat, slight, equal, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
+ * `{ field, optional, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, stretch, gap, repeat, slight, equal, bar, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
  * The field is required unless `optional` is true; an optional field that is missing draws nothing.
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
@@ -843,7 +844,7 @@ export function renderLayout(layout, w, h, env) {
           : "";
       }
       case "text":
-        return drawText(node, x, y, w, h, v, path, keys, region);
+        return drawText(node, x, y, w, h, path, keys, at);
       case "solid":
         return rect(x, y, w, h, colour(v("colour")), F);
       case "fill":
@@ -1763,20 +1764,11 @@ export function renderLayout(layout, w, h, env) {
           : t.align === "right"
             ? maxW - width
             : 0);
-      // the line's box from cap height to baseline, through the node's rotation
-      const [[ax, ay], [bx, by]] = [
-        [dx, base - height],
-        [dx + width, base],
-      ].map(([px, py]) => apply(frame, px, py));
       return {
         ...line,
         at: [dx, base],
-        box: [
-          Math.min(ax, bx),
-          Math.min(ay, by),
-          Math.max(ax, bx) - Math.min(ax, bx),
-          Math.max(ay, by) - Math.min(ay, by),
-        ],
+        // from cap height to baseline
+        box: boxOn(frame, dx, base - height, dx + width, base),
       };
     });
     return { pad, frame, lines };
@@ -1843,6 +1835,17 @@ export function renderLayout(layout, w, h, env) {
       return line;
     });
   }
+  /** a box in a text's own axes, from its corners, as it lies on the page: [x, y, width, height] */
+  const boxOn = (frame, x0, y0, x1, y1) => {
+    const [ax, ay] = apply(frame, x0, y0),
+      [bx, by] = apply(frame, x1, y1);
+    return [
+      Math.min(ax, bx),
+      Math.min(ay, by),
+      Math.max(ax, bx) - Math.min(ax, bx),
+      Math.max(ay, by) - Math.min(ay, by),
+    ];
+  };
   // the matrix onto the page from a text's own axes, along its lines and down them
   const textFrame = ({ turn }, x, y, w, h) =>
     turn === 90
@@ -1851,7 +1854,7 @@ export function renderLayout(layout, w, h, env) {
         ? mul(translate(x, y + h), rotate(270))
         : translate(x, y);
   /** draw a text node's field, set in its region, or in that of the cutout it sizes, as outlines; for geometry, fill in the node's region */
-  function drawText(node, x, y, w, h, v, path, keys, region) {
+  function drawText(node, x, y, w, h, path, keys, { ctx, v, region }) {
     const t = setTexts.get(path) ?? setText(node, [x, y, w, h], v, keys);
     if (region) {
       region.lines = [];
@@ -1860,6 +1863,14 @@ export function renderLayout(layout, w, h, env) {
     if (t.str === null) return "";
     const { frame, lines } = t,
       fills = t.fit === "fill";
+    // the slot `colour` or `bar` names for a line, which either may count by; null for none
+    const slotOf = (name, i) =>
+      resolve(
+        node[name] ?? null,
+        { ...ctx, idx: { ...ctx.idx, l: i, k: lines[i].copy ?? 0 } },
+        name,
+      );
+    const colourOf = (i) => slotOf("colour", i) ?? DEFAULTS.text.colour;
     if (region) {
       region.font = t.fontName;
       // a filling text's lines each have their own
@@ -1867,10 +1878,12 @@ export function renderLayout(layout, w, h, env) {
         region.fontSize = round(lines[0].fs);
         if (t.stretch !== 1) region.stretch = round6(t.stretch);
       }
-      region.lines = lines.map(({ row, box, fs, stretch, copy }) => ({
+      const counted = countsLines(node.colour);
+      region.lines = lines.map(({ row, box, fs, stretch, copy }, i) => ({
         text: row,
         box: roundBox(box),
         ...(fills && { fontSize: round(fs), stretch: round6(stretch) }),
+        ...(counted && { colour: colourOf(i) }),
         ...(copy && { copy }),
       }));
       if (t.missing) region.missing = true;
@@ -1878,9 +1891,18 @@ export function renderLayout(layout, w, h, env) {
     }
     // each glyph's outline is written once per drawing, in font units, in <defs>; each line is a group placed and scaled by one
     // transform, holding a <use> per glyph at its x in font units
-    const fill = textColour(v);
     let out = "";
-    for (const { run, at, fs, stretch } of lines) {
+    // the bars, under all the lines, each across the whole region
+    if (fills && node.bar !== undefined)
+      lines.forEach(({ band: [from, to] }, i) => {
+        const slot = slotOf("bar", i);
+        if (slot !== null)
+          out += rect(
+            ...boxOn(frame, 0, from, t.turn ? h : w, to),
+            colour(slot),
+          );
+      });
+    for (const [i, { run, at, fs, stretch }] of lines.entries()) {
       const k = fs / t.font.unitsPerEm;
       const uses = run.glyphs
         .map(({ id: g, x: gx }) => {
@@ -1895,7 +1917,7 @@ export function renderLayout(layout, w, h, env) {
           mul(translate(...at), scale(k, k * stretch)),
         )
           .map((n) => +n.toFixed(5))
-          .join(" ")})" fill="${fill}">${uses}</g>`;
+          .join(" ")})" fill="${textColour(colourOf(i), v)}">${uses}</g>`;
     }
     return out;
   }
@@ -1913,10 +1935,9 @@ export function renderLayout(layout, w, h, env) {
     }
     return glyphs.get(key)?.id ?? null;
   }
-  // the text node's colour: the rule a generator's textColour uses
-  const textColour = (v) => {
-    const dark = v("colour", DEFAULTS.text.colour),
-      on = v("on");
+  // a text node's colour, for the slot its `colour` names: the rule a generator's textColour uses
+  const textColour = (dark, v) => {
+    const on = v("on");
     return textColourOf(
       colour,
       on

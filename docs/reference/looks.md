@@ -374,7 +374,7 @@ A layout node that sets a field of the item's `text`. In code: [`text()`](api/fu
 | `optional` | `true` or `false` | `false` | a missing or empty field draws nothing |
 | `font` | string, or a value |  | a name in the look's `fonts` (default: the first) |
 | `size` | number, or a value | `.5` | the cap height, a fraction of the region's height less padding |
-| `colour` | colour slot, or a value | `'ink'` | the colour slot |
+| `colour` | colour slot, or a value | `'ink'` | the colour slot; `cycleBy('line', 'a', 'b')` gives the lines `a` and `b` in turn, and `cycleBy('copy', …)` the copies of a text with `fit: 'fill'` |
 | `on` | colour slot, or a value |  | the colour slot the text sits on |
 | `light` | colour slot, or a value | `'base'` | the alternative to `colour` on `on` |
 | `align` | `'left'`, `'centre'`, `'center'` or `'right'`, or a value | `'left'` | how the lines are aligned across the region |
@@ -389,6 +389,7 @@ A layout node that sets a field of the item's `text`. In code: [`text()`](api/fu
 | `repeat` | number, `true` or `false`, or a value | `true` | with `fit: 'fill'`, `true` says the text as often as it takes to fill the region; a whole number from 1 to 360, at least so often; `false`, once |
 | `slight` | list of string, or a value | `[]` | with `fit: 'fill'`, words that shouldn't have a line to themselves, such as `['a', 'of', 'the']`, whatever their case and punctuation |
 | `equal` | `true` or `false`, or a value | `false` | with `fit: 'fill'`, `true` shares the region's height equally between the lines, each stretched alone |
+| `bar` | colour slot or `null`, or a value |  | with `fit: 'fill'`, the colour slot of a bar across the whole region behind each line, counted as `colour` is; null for none |
 | `pad` | number, or a value | `0` | inset, a fraction of the region's shorter side, below .5 |
 | `rotate` | `0`, `90` or `270`, or a value | `0` | turns the text to run along a tall region |
 
@@ -412,7 +413,7 @@ A value node that gives its values in turn by a count. In code: [`cycle()`](api/
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `by` | `'column'`, `'row'`, `'checker'`, `'copy'`, `'depth'` or `'orientation'` | required | the counter the values turn by |
+| `by` | `'column'`, `'row'`, `'checker'`, `'copy'`, `'depth'`, `'orientation'` or `'line'` | required | the counter the values turn by |
 | `values` | list of any value | required | the values, in turn |
 
 ### `pick`
@@ -448,7 +449,7 @@ A value node that gives `from + increment ×` a count. In code: [`step()`](api/f
 |---|---|---|---|
 | `from` | number or value node | required | the first value |
 | `increment` | number | required | added for each count |
-| `by` | `'column'`, `'row'`, `'checker'`, `'copy'`, `'depth'` or `'orientation'` | required | the counter `increment` is multiplied by |
+| `by` | `'column'`, `'row'`, `'checker'`, `'copy'`, `'depth'`, `'orientation'` or `'line'` | required | the counter `increment` is multiplied by |
 
 ### `once`
 

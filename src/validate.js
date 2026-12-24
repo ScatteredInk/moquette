@@ -139,6 +139,7 @@ export const LAYOUT_OPTIONS = {
     "repeat",
     "slight",
     "equal",
+    "bar",
     "pad",
     "rotate",
   ],
@@ -1343,7 +1344,7 @@ const COLOUR_OPTIONS = {
   edge: ["colour"],
   cutout: ["colour", "stroke"],
   panels: ["ruleColour"],
-  text: ["colour", "on", "light"],
+  text: ["colour", "on", "light", "bar"],
 };
 // what null means for those of each type, as a message says it; solid and a duotone refuse it
 const NULLS = {
@@ -1393,7 +1394,11 @@ export function namesIn(
   for (const k of COLOUR_OPTIONS[node.type] || [])
     if (node[k] !== undefined)
       for (const c of leaves(node[k]))
-        out.colours.push([c, `${path}.${k}`, NULLS[node.type]]);
+        out.colours.push([
+          c,
+          `${path}.${k}`,
+          k === "bar" ? "none" : NULLS[node.type],
+        ]);
   if (node.type === "shape")
     for (const kind of leaves(node.kind))
       out.shapes.push([kind, `${path}.kind`]);
@@ -1452,7 +1457,10 @@ const NEEDS = {
   copy: ["copy"],
   depth: [],
   orientation: ["orientation"],
+  line: ["line"],
 };
+// a text node's options that count its lines and its copies
+const LINE_COUNTERS = { colour: ["line", "copy"], bar: ["line", "copy"] };
 const COUNTERS = ["column", "row", "copy", "orientation"];
 const both = (a, b) => a.filter((c) => b.includes(c));
 // the values an option may take: its constants, or any value at all when a param gives it without `otherwise`
@@ -1518,6 +1526,9 @@ function countProblem(v, path, have) {
   }
   return null;
 }
+
+/** whether a text node's colour counts its lines or copies */
+export const countsLines = (x) => countProblem(x, "", []) !== null;
 
 /**
  * The first value in a look that counts by a counter its context doesn't provide, wherever it is drawn, as [config path,
@@ -1616,7 +1627,13 @@ export function counterProblem(roots, library) {
         ? null
         : layout(node.otherwise, `${path}.otherwise`, have, place);
     }
-    const p = options(node, path, have, place);
+    const p = options(
+      node,
+      path,
+      have,
+      place,
+      node.type === "text" ? LINE_COUNTERS : {},
+    );
     if (p) return p;
     for (const [v, at] of placedIn(node)) {
       const c = countProblem(v, `${path}.${at}`, have);
