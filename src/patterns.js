@@ -945,6 +945,8 @@ function drawNode(node, cell, ctx) {
               M.report.length = said;
               ctx.budget.n = before;
               dropIds(ctx.ids, made);
+              // a cell that draws nothing is still a cell: the lattice repeats only if the cell a repeat away is empty too
+              if (!body) recs.push({ i: idx.i, j: idx.j ?? 0, e, f, sig: "" });
               continue;
             }
             const boxed = (out, cid) =>

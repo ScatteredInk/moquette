@@ -121,6 +121,7 @@ function periods(recs) {
 export function roll(M, recs, { seed, key, view, reach }) {
   if (recs.length < 2) return null;
   const ps = periods(recs);
+  const drawn = recs.filter((r) => r.out);
   if (!ps.length) return null;
   const [vx0, vy0, vx1, vy1] = view,
     short = Math.min(vx1 - vx0, vy1 - vy0),
@@ -139,7 +140,7 @@ export function roll(M, recs, { seed, key, view, reach }) {
     n = Math.max(1, Math.round(target / len));
   const V = [sign * n * way[0], sign * n * way[1]];
   // the cells the roll brings in: copies of drawn cells, a whole number of repeats away, that pass through the view
-  const all = recs.map((r) => ({ ...r }));
+  const all = drawn.map((r) => ({ ...r }));
   const have = new Set(recs.map((r) => `${r.i},${r.j}`));
   const span = ps.map((p) => Math.ceil(Math.hypot(...V) / p.len) + 1);
   const passes = (x, y, pad) => {
@@ -153,7 +154,7 @@ export function roll(M, recs, { seed, key, view, reach }) {
   };
   const [p, q] = ps,
     B = q ? span[1] : 0;
-  for (const r of recs)
+  for (const r of drawn)
     for (let a = -span[0]; a <= span[0]; a++)
       for (let b = -B; b <= B; b++) {
         if (!a && !b) continue;
@@ -176,8 +177,8 @@ export function roll(M, recs, { seed, key, view, reach }) {
     node: "repeat",
     motion: "roll",
     by: V.map(n2),
-    cells: recs.length,
-    copies: all.length - recs.length,
+    cells: drawn.length,
+    copies: all.length - drawn.length,
   });
   return wrap(
     M,
@@ -203,7 +204,8 @@ const turns = (b, B, W, step) => {
  * hexagonal cells turn in waves, by quarter or half turns (thirds for hexagons), which every drawing survives; other
  * cells dip as a pulse crosses them.
  */
-export function cells(M, recs, { seed, key, kind, N }) {
+export function cells(M, every, { seed, key, kind, N }) {
+  const recs = every.filter((r) => r.out);
   const plain = () => recs.map((r) => r.out).join("");
   if (!recs.length) return "";
   const at = (r) => `transform-origin:${n2(r.centre[0])}px ${n2(r.centre[1])}px`;
@@ -298,8 +300,9 @@ export function rings(M, rings, { sig, origin, covers, extra }) {
     for (let k = K; k < K + N; k++)
       s += wrap(
         M,
-        "from{transform:scale(0)}to{transform:none}",
-        origin_,
+        "to{transform:scale(1)}",
+        `${origin_};transform:scale(0)`, // nothing without the animation, so the still and reduced motion don't show it
+
         extra(k, rad(k - N)),
       );
     M.report.push({ node: "concentric", motion: "grow", rings: K, by: N });
