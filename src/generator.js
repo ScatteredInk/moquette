@@ -3,7 +3,12 @@
 
 import { hash, rng } from "./random.js";
 import { own, deepFreeze, optionsOf } from "./util.js";
-import { colourScheme, textColourOf } from "./colour.js";
+import {
+  colourScheme,
+  hasColours,
+  hashedColours,
+  textColourOf,
+} from "./colour.js";
 import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from "./catalogue.js";
 import {
   checkConfig,
@@ -246,11 +251,14 @@ const idPrefix = (given, name, design, w, h, opts) => {
     return String(given);
   }
   // the seed is hashed under 0.1's name, variant, so a design gives the same ids as it did in 0.1, with either name
-  const fields = Object.fromEntries(
-    PINNABLE.filter(
-      (k) => k !== "seed" && k !== "choices" && design[k] !== undefined,
-    ).map((k) => [k, design[k]]),
-  );
+  const fields = {
+    ...hashedColours(design),
+    ...Object.fromEntries(
+      ["patterns", "windows", "layouts"]
+        .filter((k) => design[k] !== undefined)
+        .map((k) => [k, design[k]]),
+    ),
+  };
   fields.variant = seedOf(design);
   // the named choices as stored, so a design that lacks one keeps its ids; not read in a look without choices
   if (opts.choices != null) fields.choices = opts.choices;
@@ -277,6 +285,7 @@ const idPrefix = (given, name, design, w, h, opts) => {
 // an item of composeSeeds: { seed, pinned }, or a bare string or number as its seed; items are numbered from 1 in
 // messages, as 0.1's compose did
 const PINNABLE = [
+  "colours",
   "base",
   "accents",
   "patterns",
@@ -353,6 +362,8 @@ const asItem = (item, i, withVariant) => {
   }
   return item;
 };
+// a design as geometry reads it: a design of layout choices only
+const withoutColours = ({ colours: _, base: __, ...design }) => design;
 const isObject = (x) =>
   x !== null && typeof x === "object" && !Array.isArray(x);
 const isId = (x) => typeof x === "string" && x !== "";
@@ -379,7 +390,7 @@ const DRAW_KEYS = [
 const PATHS_AS_WRITTEN = Symbol.for("moquette.draw.pathsAsWritten");
 // the parts of a design options can keep, as the design fields each fixes
 const PARTS = {
-  colours: ["base", "accents", "contrast"],
+  colours: ["colours", "base", "accents", "contrast"],
   patterns: ["patterns"],
   windows: ["windows"],
   layouts: ["layouts"],
@@ -1305,15 +1316,10 @@ function generatorOf(look, inVariant = null) {
     const d = fixed[name],
       at = `fixed.${name}${inVariant?.fixed[name].wrapped ? ".design" : ""}`;
     if (coloured) {
-      if (d.base == null) throw isMissing(`${at}.base`);
-      inField(`${at}.base`, () => scheme.hex(d.base));
-      if (d.accents == null) throw isMissing(`${at}.accents`);
-      if (Array.isArray(d.accents))
-        d.accents.forEach((c, i) => {
-          inField(`${at}.accents[${i}]`, () => scheme.hex(c));
-        });
-      if (d.contrast == null) throw isMissing(`${at}.contrast`);
-      inField(`${at}.contrast`, () => scheme.hex(d.contrast));
+      for (const [field, c] of inField(at, () => scheme.fields(d))) {
+        if (c == null) throw isMissing(`${at}.${field}`);
+        inField(`${at}.${field}`, () => scheme.hex(c));
+      }
       if (d.patterns == null) throw isMissing(`${at}.patterns`);
       if (isObject(d.patterns))
         for (const [slot, p] of Object.entries(d.patterns))
@@ -1581,7 +1587,7 @@ function generatorOf(look, inVariant = null) {
           R,
           before,
           prev,
-          near: before && lookHex(before.base),
+          hexOf: lookHex,
           pinned,
         });
         for (const slot of [...slots.patterns].sort())
@@ -1627,15 +1633,14 @@ function generatorOf(look, inVariant = null) {
       // the stream keeps 0.1's name, so each design gets the seed 0.1 gave it
       const designSeed = pinned.seed ?? Math.floor(R("variant")() * 1e6);
       // windows, layouts and choices are written only when the generator has window slots, layout alternatives or named choices
-      const design = coloured
-        ? { base: colours.base, accents: colours.accents, patterns: pats }
-        : {};
+      const { contrast, ...first } = colours ?? {};
+      const design = coloured ? { ...first, patterns: pats } : {};
       if (Object.keys(shp).length) design.windows = shp;
       design.seed = designSeed;
       if (Object.keys(lay).length) design.layouts = lay;
       if (designChoices.length) design.choices = values;
       // the contrast is stored, so a colour added to the palette later doesn't change it
-      if (coloured) design.contrast = colours.contrast;
+      if (contrast !== undefined) design.contrast = contrast;
       check(design);
       for (const [slot, p] of Object.entries(pats))
         tally(counts, `p:${slot}`, p);
@@ -1651,8 +1656,8 @@ function generatorOf(look, inVariant = null) {
   };
 
   // A design holds only layout choices (windows, layouts, seed and named choices) in a look without a palette, and, in a look with one, when
-  // it has no base: there it is a draft with those choices pinned
-  const choicesOnly = (design) => coloured && design.base == null;
+  // it has no colours: there it is a draft with those choices pinned
+  const choicesOnly = (design) => coloured && !hasColours(design);
 
   // A design with a choice for every pattern slot and window slot of this generator. A slot the design lacks (one the look
   // gained after the design was made) is filled from the design's seed alone, so the choice doesn't depend on the items
@@ -1731,10 +1736,7 @@ function generatorOf(look, inVariant = null) {
       return pins;
     }
     const design = filled(stored);
-    const pins = {};
-    if (coloured)
-      for (const k of PINNABLE)
-        if (design[k] !== undefined) pins[k] = design[k];
+    const pins = coloured ? scheme.pins(design) : {};
     pins.seed = seedOf(design);
     if (coloured)
       pins.patterns = Object.fromEntries(
@@ -1744,7 +1746,6 @@ function generatorOf(look, inVariant = null) {
       pins.windows = Object.fromEntries(
         [...slots.windows].map((slot) => [slot, design.windows[slot]]),
       );
-    else delete pins.windows;
     const lay = {};
     for (const [name, alts] of Object.entries(chosenAlternatives))
       if (alts) {
@@ -1752,9 +1753,7 @@ function generatorOf(look, inVariant = null) {
         lay[name] = alt !== undefined && alts.includes(alt) ? alt : alts[0];
       }
     if (Object.keys(lay).length) pins.layouts = lay;
-    else delete pins.layouts;
     if (Object.keys(values).length) pins.choices = values;
-    else delete pins.choices;
     return pins;
   };
 
@@ -1763,7 +1762,7 @@ function generatorOf(look, inVariant = null) {
    * has, or that no longer has alternatives, is ignored, and so is a pattern for a slot items' designs don't choose, such
    * as one no layout uses. A design may lack a pattern slot or window slot the generator has
    * (one the look gained after the design was made): draw fills it from the design's seed. Only the layout choices
-   * (windows, layouts, seed and named choices) are checked in a design without `base`, and in any design in a look without a
+   * (windows, layouts, seed and named choices) are checked in a design without colours, and in any design in a look without a
    * palette. A design may lack a named choice: it is drawn with the choice's first value. A choice no layout reaches for items'
    * designs isn't read.
    * In a look with variants, the design is checked against the variant `options.variant` names, or `defaultVariant`: its
@@ -1986,7 +1985,9 @@ function generatorOf(look, inVariant = null) {
       isObject(item) &&
       !Object.hasOwn(item, "id") &&
       !Object.hasOwn(item, "design") &&
-      ["base", "accents", "patterns"].some((k) => Object.hasOwn(item, k))
+      ["colours", "base", "accents", "patterns"].some((k) =>
+        Object.hasOwn(item, k),
+      )
     )
       throw new Error(
         "draw takes an item { id, design, … }; got a design: draw { id, design } in its place",
@@ -2153,8 +2154,8 @@ function generatorOf(look, inVariant = null) {
     }
     // a window slot the design lacks is filled from its seed, as draw fills it
     const design = fixedDesign
-      ? { ...fixedDesign, base: undefined }
-      : filled({ ...item.design, base: undefined });
+      ? withoutColours(fixedDesign)
+      : filled(withoutColours(item.design));
     if (isObject(opts.content)) checkContent(opts.content, who, "geometry");
     let text = over(item.text, opts.text, "text", true, "geometry"),
       content = plainContent(
@@ -2393,7 +2394,7 @@ function generatorOf(look, inVariant = null) {
     composer,
     filled,
     withChoices,
-    contrastOf: scheme?.contrastOf,
+    whole: scheme?.whole,
     renewal,
   };
   const { composeSeeds, compose, options, choose, refit } = seriesCalls({
@@ -2505,7 +2506,7 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
    * Gives every item of a collection that has no design one, composed after the items before it. In a look with `choices`,
    * a design holds a value of each choice its layouts, their patterns and shapes can read, spread along the series as a
    * slot's patterns are. An item that has a design
-   * is returned unchanged, and is context for the items after it. In a look with a palette, a design without `base` holds
+   * is returned unchanged, and is context for the items after it. In a look with a palette, a design without colours holds
    * only layout choices: its item is composed as a draft, with those choices pinned. Every stored design is checked against
    * this generator, wherever it is in the collection. Reads each item's `id` and `design` only, and in a look with
    * variants its `variant`, whose colours, accents, rules, patterns and slots its design is composed from; a design given as
@@ -2530,7 +2531,7 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
     // an item without a design, or with layout choices only in a look with a palette, is given one
     const draft = (item) =>
       item.design == null ||
-      (isObject(item.design) && coloured && item.design.base == null);
+      (isObject(item.design) && coloured && !hasColours(item.design));
     const added = collection.filter(draft).map((item) => item.id);
     if (options.strict && added.length)
       throw new Error(
@@ -2800,7 +2801,7 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
       const part = parts[n];
       if (
         item.design == null ||
-        (isObject(item.design) && item.design.base == null)
+        (isObject(item.design) && !hasColours(item.design))
       ) {
         out.push(item);
         continue;
@@ -2812,10 +2813,7 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
         fits = false;
       }
       if (fits) {
-        let design = part.withChoices(part.filled(item.design));
-        // a design without a contrast is given the one this generator derives for it
-        if (design.contrast == null)
-          design = { ...design, contrast: part.contrastOf(design) };
+        const design = part.whole(part.withChoices(part.filled(item.design)));
         out.push(design === item.design ? item : { ...item, design });
         continue;
       }
@@ -2947,7 +2945,7 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
     const stored = collection.filter(
       (item) =>
         item.design != null &&
-        !(isObject(item.design) && coloured && item.design.base == null),
+        !(isObject(item.design) && coloured && !hasColours(item.design)),
     );
     const fixedEntry = { layouts: [], errors: [], unsized: [] };
     // while no item is stored, the look is being set up and its fixed layouts aren't compared

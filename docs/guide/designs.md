@@ -17,6 +17,8 @@ interface Design {
 }
 ```
 
+A design can hold its colours by slot instead, as `colours: { base, a, b, c, contrast }`, in place of `base`, `accents` and `contrast`. Every call reads either form: a design draws the same in both, with the same default ids, and a stored design keeps the form it has. An entry for a slot the look lacks is kept and not drawn.
+
 Every field is a name or an integer, so a design can be stored as JSON or YAML and drawn again. `gen.check(design)` throws if the design names anything the generator doesn't have; see [Checking a design](/guide/concepts#checking-a-design).
 
 ## Seed
