@@ -807,7 +807,7 @@ export type TextNode = {
      */
     size?: Value<number> | undefined;
     /**
-     * the colour slot
+     * the colour slot; `cycleBy('line', 'a', 'b')` gives the lines `a` and `b` in turn, and `cycleBy('copy', …)` the copies of a text with `fit: 'fill'`
      */
     colour?: Value<ColourSlot> | undefined;
     color?: Value<ColourSlot> | undefined;
@@ -867,6 +867,10 @@ export type TextNode = {
      * with `fit: 'fill'`, `true` shares the region's height equally between the lines, each stretched alone
      */
     equal?: Value<boolean> | undefined;
+    /**
+     * with `fit: 'fill'`, the colour slot of a bar across the whole region behind each line, counted as `colour` is; null for none
+     */
+    bar?: Value<ColourSlot> | undefined;
     /**
      * inset, a fraction of the region's shorter side, below .5
      */
@@ -940,7 +944,7 @@ export type CycleNode = {
     /**
      * the counter the values turn by
      */
-    by: "column" | "row" | "checker" | "copy" | "depth" | "orientation";
+    by: "column" | "row" | "checker" | "copy" | "depth" | "orientation" | "line";
     /**
      * the values, in turn
      */
@@ -996,7 +1000,7 @@ export type StepNode = {
     /**
      * the counter `increment` is multiplied by
      */
-    by: "column" | "row" | "checker" | "copy" | "depth" | "orientation";
+    by: "column" | "row" | "checker" | "copy" | "depth" | "orientation" | "line";
 };
 /**
  * A value node decided once for the whole pattern, not per cell. Made by once().
@@ -1760,6 +1764,10 @@ export type TextLine = {
      * in a text with `fit: 'fill'`, how much taller than at `fontSize` its letters are drawn, upwards from the baseline
      */
     stretch?: number | undefined;
+    /**
+     * the line's `colour`, a colour slot, when the node's counts lines or copies
+     */
+    colour?: string | undefined;
     /**
      * in a text with `fit: 'fill'` said more than once, which repeat the line is in: `1` in the second copy, and none in the first
      */

@@ -5,12 +5,16 @@ import {
   createGenerator,
   loadFont,
   byVariant,
+  cycleBy,
   param,
   pick,
   over,
   split,
   solid,
   cutout,
+  fill,
+  ground,
+  repeat,
   text,
 } from "../src/index.js";
 
@@ -346,6 +350,183 @@ test("stretch on text of another fit: the height size gives, and a shorter line"
       .regions.find((r) => r.type === "text").box[2];
   };
   near(part(2), part(1) / 2);
+});
+
+// the fills of the lines, and of the bars with their boxes, as an SVG draws them
+const fillsOf = (svg) =>
+  [...svg.matchAll(/<g transform="[^"]*" fill="([^"]*)"><use/g)].map(
+    (m) => m[1],
+  );
+const barsOf = (svg) =>
+  [
+    ...svg.matchAll(
+      /<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)" fill="([^"]*)"/g,
+    ),
+  ]
+    .slice(1) // the base under the text
+    .map(([, x, y, w, h, colour]) => [colour, [x, y, w, h].map(Number)]);
+const drawn = (node, title, options) => {
+  const gen = make(node),
+    item = itemOf(gen, title);
+  return {
+    svg: gen.draw(item, "poster", options).svg,
+    hex: gen.colours(item.design),
+    region: gen.geometry(item, "poster").regions.find((r) => r.type === "text"),
+  };
+};
+
+test("a colour can count a text's lines, and a filling text's copies", () => {
+  const lines = drawn(
+    filling({ colour: cycleBy("line", "a", "b", "c") }),
+    "Still life with cup",
+  );
+  const turn = (hex, slots, count) =>
+    Array.from({ length: count }, (_, i) => hex[slots[i % slots.length]]);
+  const count = lines.region.lines.length;
+  assert.ok(count > 2);
+  assert.deepEqual(fillsOf(lines.svg), turn(lines.hex, ["a", "b", "c"], count));
+  assert.deepEqual(
+    lines.region.lines.map((l) => l.colour),
+    turn({ a: "a", b: "b", c: "c" }, ["a", "b", "c"], count),
+  );
+  // lines are counted on through the copies; copies one by one
+  const twice = { lines: 2, repeat: 3, stretch: [0.1, 9] };
+  const through = drawn(
+    filling({ ...twice, colour: cycleBy("line", "a", "b", "c") }),
+    "Red cup",
+  );
+  assert.deepEqual(
+    fillsOf(through.svg),
+    turn(through.hex, ["a", "b", "c"], through.region.lines.length),
+  );
+  const copied = drawn(
+    filling({ ...twice, colour: cycleBy("copy", "a", "b") }),
+    "Red cup",
+  );
+  assert.deepEqual(
+    copied.region.lines.map((l) => l.colour),
+    copied.region.lines.map((l) => ["a", "b"][(l.copy ?? 0) % 2]),
+  );
+  assert.ok(copied.region.lines.some((l) => l.colour === "b"));
+  // any fit counts its lines, and is in its first copy
+  const plain = (colour) =>
+    drawn(text({ field: "title", size: 0.1, colour }), TITLES.at(-1));
+  const wrapped = plain(cycleBy("line", "a", "b"));
+  assert.ok(wrapped.region.lines.length > 1);
+  assert.deepEqual(
+    fillsOf(wrapped.svg),
+    turn(wrapped.hex, ["a", "b"], wrapped.region.lines.length),
+  );
+  assert.deepEqual(
+    new Set(fillsOf(plain(cycleBy("copy", "a", "b")).svg)),
+    new Set([wrapped.hex.a]),
+  );
+  // null is the default colour, and a colour that counts nothing isn't given
+  assert.equal(fillsOf(plain(cycleBy("line", null, "b")).svg)[0], "#161616");
+  assert.ok(!("colour" in plain("a").region.lines[0]));
+});
+
+test("with `on`, each line takes its colour or `light`", () => {
+  const { svg, hex } = drawn(
+    filling({ colour: cycleBy("line", "base", "ink"), on: "base", light: "a" }),
+    "Still life with cup",
+  );
+  // the base can't be read on itself; ink on this base can
+  const [first, second] = fillsOf(svg);
+  assert.equal(first, hex.a);
+  assert.ok([hex.ink, hex.a].includes(second));
+});
+
+test("a bar crosses the region behind each line, halfway to its neighbours", () => {
+  const node = filling({ gap: 0.2, bar: cycleBy("line", "a", "b") }),
+    { svg, hex, region } = drawn(node, "Still life with cup"),
+    bars = barsOf(svg),
+    { lines } = region;
+  assert.equal(bars.length, lines.length);
+  let from = 0;
+  bars.forEach(([colour, [x, y, w, h]], i) => {
+    assert.equal(colour, hex[i % 2 ? "b" : "a"]);
+    assert.deepEqual([x, w], [0, W]);
+    near(y, from);
+    const { box } = lines[i],
+      below = lines[i + 1]?.box;
+    from = below ? (box[1] + box[3] + below[1]) / 2 : H;
+    near(y + h, from);
+  });
+  // under every line, and kept without the text
+  assert.ok(svg.lastIndexOf("<rect") < svg.indexOf("<use"));
+  const bare = drawn(node, "Still life with cup", { paintText: false }).svg;
+  assert.deepEqual(barsOf(bare), bars);
+  // null draws none
+  const other = drawn(
+    filling({ bar: cycleBy("line", "a", null) }),
+    "Still life with cup",
+  );
+  assert.equal(
+    barsOf(other.svg).length,
+    Math.ceil(other.region.lines.length / 2),
+  );
+  assert.equal(barsOf(drawn(filling({ bar: null }), "Cup").svg).length, 0);
+  // it isn't read with another fit, and an optional text that is missing has none
+  assert.equal(
+    barsOf(drawn(text({ field: "title", bar: "a" }), "Cup").svg).length,
+    0,
+  );
+  const gen = make(filling({ optional: true, bar: "a" }));
+  const { svg: none } = gen.draw(
+    gen.compose([{ id: "x" }]).collection[0],
+    "poster",
+  );
+  assert.equal(barsOf(none).length, 0);
+});
+
+test("with `equal`, a bar is its line's share; a turned text's bars cross its lines", () => {
+  const equal = { equal: true, gap: 0.25, stretch: [0.8, 1.1], bar: "a" };
+  const bars = barsOf(drawn(filling(equal), "Still life with cup").svg);
+  bars.forEach(([, [x, y, w, h]], i) => {
+    near(x, 0);
+    near(w, W);
+    near(y, (i * H) / bars.length);
+    near(h, H / bars.length);
+  });
+  const turned = barsOf(
+    drawn(filling({ ...equal, rotate: 90 }), "Still life with cup").svg,
+  );
+  turned.forEach(([, [x, y, w, h]], i) => {
+    near(y, 0);
+    near(h, H);
+    near(x + w, W - (i * W) / turned.length);
+  });
+});
+
+test("'line' and 'copy' count only in a text's colour and bar, whose slots are checked", () => {
+  const refused = (node, message, extra) =>
+    assert.throws(() => make(node, extra), message);
+  const line = cycleBy("line", "a", "b");
+  refused(
+    solid(line),
+    /cycle counts by "line", which isn't counted here; the counters here are depth$/,
+  );
+  refused(filling({ on: line }), /\.on\.by: cycle counts by "line"/);
+  refused(
+    filling({ size: cycleBy("copy", 1, 2) }),
+    /\.size\.by: cycle counts by "copy"/,
+  );
+  refused(
+    filling({ bar: cycleBy("column", "a", "b") }),
+    /\.bar\.by: .*the counters here are line, copy, depth$/,
+  );
+  refused(fill("p"), /patterns\.p\.child\.colour\.by: cycle counts by "line"/, {
+    patterns: { p: repeat({ symmetry: "c4" }, ground(line)) },
+  });
+  refused(
+    filling({ bar: "z" }),
+    /\.bar: "z" is not a colour slot here.*or null for none$/,
+  );
+  refused(
+    filling({ colour: cycleBy("line", "a", "z") }),
+    /\.colour: "z" is not a colour slot here.*or null for the default$/,
+  );
 });
 
 test("filling options are checked when the generator is made", () => {

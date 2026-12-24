@@ -69,7 +69,7 @@ gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, design }, 'sleeve');
 | `optional` | `false` | `true`: a missing or empty (`""`) field draws nothing. Otherwise the field is required: `draw` refuses an item without it (see [What a layout reads](#what-a-layout-reads)) |
 | `font` | the first font | name in `look.fonts`; an unknown name is refused when the generator is made. In a generator with no fonts, a text node with text to set is refused when drawn |
 | `size` | `.5` | cap height, as a fraction of the region's height (less padding) |
-| `colour` | `'ink'` | colour slot |
+| `colour` | `'ink'` | colour slot, or [one for each line](#a-colour-for-each-line) |
 | `on` | none | a colour slot the text sits on. The text takes `colour` or `light`, whichever contrasts more with it |
 | `light` | `'base'` | the light alternative for `on` |
 | `align` | `'left'` | `'left'`, `'centre'` or `'right'` |
@@ -116,8 +116,9 @@ With `fit: 'fill'`, each line is as wide as the region, so a short line is tall 
 | `gap` | `0` | the space between a line and the next, and between copies, as a fraction of the shorter line's height. A negative gap overlaps them; it is above −1 |
 | `slight` | none | words that shouldn't have a line to themselves, such as `['a', 'and', 'of', 'the']`, compared without case or punctuation. moquette has no list of its own |
 | `equal` | `false` | `true` shares the region's height equally between the lines |
+| `bar` | none | the colour slot of a bar behind each line (see [A colour for each line](#a-colour-for-each-line)) |
 
-- `size` and `leading` aren't read. `gap`, `repeat`, `slight` and `equal` aren't read with another `fit`.
+- `size` and `leading` aren't read. `gap`, `repeat`, `slight`, `equal` and `bar` aren't read with another `fit`.
 - Lines break between words only. For each number of lines, moquette tries the break whose lines are nearest each other in length, and the most even of those with the fewest lines of `slight` words. Among these and the numbers of copies it takes, in this order: a stretch within the limits, the fewest copies, the fewest lines of `slight` words only, and the stretch nearest 1. The same text, font and region are always set the same, and the design records nothing.
 - When nothing is within the limits, the nearest is taken and held at the limit. At the most, the lines stop short of the region's height, and `valign` places them; at the least, they are narrower than the region, and `align` places them. `align` and `valign` do nothing else.
 - The copies hold at most 5000 characters together, spaces not counted, or the fewest copies `repeat` asks for if that is more.
@@ -126,6 +127,19 @@ With `fit: 'fill'`, each line is as wide as the region, so a short line is tall 
 - A text of only spaces sets no line, and neither does one tracked so close that a line has no length.
 - A cutout with `size: 'auto'` goes round the lines of a filling text as round any text's. An `'auto'` split part can't be sized by one, as it has no length of its own, and is refused.
 - A `stretch` of `[least, most]` is refused with another `fit`.
+
+### A colour for each line
+
+A text's `colour` can count its lines, with any `fit`: `cycleBy('line', 'a', 'b')` gives them `a` and `b` in turn, from the first line and on through the copies. `cycleBy('copy', 'a', 'a', 'b')` counts the copies of a filling text: the third is in `b`. A filling text also takes `bar`, a colour slot for a bar across the whole region behind each line, counted in the same way, or `null` for none:
+
+<div class="example">
+<div v-html="ex.bars.code"></div>
+<div v-html="ex.bars.svg"></div>
+</div>
+
+- `'line'`, and `'copy'` outside a pattern, count in a text's `colour` and `bar` only; anywhere else in a layout they are refused when the generator is made. In a text that doesn't fill its region, every line is in the first copy.
+- With `on`, each line takes its `colour` or `light`, whichever contrasts more with `on`.
+- A bar runs from halfway to the line above to halfway to the line below, the first and last to the region's edges, `pad` included. With `equal`, it is the line's share. The bars are drawn under all the lines, and `paintText: false` keeps them.
 
 ## A region sized by its text
 
