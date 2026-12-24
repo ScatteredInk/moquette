@@ -12,8 +12,13 @@ import { movePath, writePath } from "./moved-path.js";
 const TOLERANCE = 0.15,
   PLACES = 1,
   STEP = 3;
-/** a step is this share of the smallest length a move varies over, or less */
-const SHARE = 1 / 4;
+/**
+ * a step is this share of the smallest length a move varies over, or less, but never under `LEAST` units: in a region a few
+ * units thin that length is a fraction of a unit, and the outline may be thousands of units long. What a move does within
+ * less than `LEAST` can be missed
+ */
+const SHARE = 1 / 4,
+  LEAST = 0.5;
 
 /* ── reading ── */
 const NUMBERS = { M: 2, L: 2, H: 1, V: 1, A: 7, C: 6, Q: 4 };
@@ -127,7 +132,10 @@ const grown = ([left, top, right, bottom], by) => [
  */
 export function bendDrawing(svg, { move, finest, box, clip, newId, written }) {
   const { root, ids } = elementsOf(svg);
-  const fit = { tolerance: TOLERANCE, step: Math.min(STEP, finest * SHARE) };
+  const fit = {
+    tolerance: TOLERANCE,
+    step: Math.max(LEAST, Math.min(STEP, finest * SHARE)),
+  };
   const [left, top] = box.map((n) => Math.floor(n) - 1),
     [right, bottom] = box.slice(2).map((n) => 1 - Math.floor(-n)),
     // what a film's mask, plate and filter cover
@@ -139,8 +147,20 @@ export function bendDrawing(svg, { move, finest, box, clip, newId, written }) {
   /** a path's data bent, where `reach` past what shows can still be seen; `bounds` is given the box of its points */
   const bent = (d, at, view, reach, dashed = false, bounds = null) => {
     const seen = grown(view, reach);
+    // a point moved farther outside what shows than its longer side, and `reach` more, is held at that distance, out of
+    // sight, and the outline isn't followed beyond. Dashes are measured along a line, so a dashed one is followed wherever it goes
+    const [x0, y0, x1, y1] = grown(
+      box,
+      Math.max(box[2] - box[0], box[3] - box[1]) + reach,
+    );
+    const held = dashed
+      ? move
+      : (p) => {
+          const [x, y] = move(p);
+          return [Math.min(Math.max(x, x0), x1), Math.min(Math.max(y, y0), y1)];
+        };
     let out = "";
-    for (const line of movePath(placed(pathCommands(d), at), move, fit)) {
+    for (const line of movePath(placed(pathCommands(d), at), held, fit)) {
       written(line.points.length);
       let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
       for (const [x, y] of line.points) {

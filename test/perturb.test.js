@@ -276,6 +276,30 @@ test("small, thin and empty regions draw or draw nothing", () => {
   assert.ok(drawn(perturb("stir", { strength: -90, at: [2, -1] }, dots)));
 });
 
+test("a long region a few units thin takes little of the work a drawing may do", () => {
+  // counted, not timed. `tilt` smears each disc over hundreds of units
+  const most = {
+    tine: 1.2e6,
+    comb: 1.2e6,
+    wave: 1.2e6,
+    stir: 1.2e6,
+    fisheye: 1.2e6,
+  };
+  for (const name of NAMES)
+    for (const [w, h] of [
+      [1, 300],
+      [600, 3],
+    ]) {
+      const budget = { n: 0 };
+      drawn(perturb(name, {}, dots), w, h, { budget });
+      const allowed = most[name] ?? 3.5e6;
+      assert.ok(
+        budget.work <= allowed,
+        `${name} ${w}×${h}: ${budget.work}, more than ${allowed}`,
+      );
+    }
+});
+
 test("bending past the limit on work is refused, naming the layout and the pattern", () => {
   // the count two bends together pass, and one doesn't, on top of work already done
   const one = { n: 0 };
