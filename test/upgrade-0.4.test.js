@@ -64,6 +64,55 @@ test("0.4.0's records with the roles the error prints: no stored design draws di
   );
 });
 
+test("designs 0.4.0 composed under their contrast: found and dealt with as the Designs guide says", () => {
+  const before = JSON.parse(read("./fixtures/examples-0.3/indigo.json"));
+  const { collection } = previousVersion(before).compose(
+    Array.from({ length: 30 }, (_, i) => ({ id: `item-${i}` })),
+  );
+  const look = movedLook(before),
+    gen = createGenerator(look);
+  assert.deepEqual(
+    gen.changesSince(collection, previousVersion(before)),
+    listed(),
+  );
+  const under = (g, items) =>
+    items
+      .flatMap((item) => g.problems(item))
+      .filter((p) => p.kind === "colour");
+  const low = under(gen, collection);
+  const first = Object.entries(low[0])
+    .map(([k, v]) => `${k}: ${typeof v === "string" ? `'${v}'` : v}`)
+    .join(", ");
+  assert.ok(read("../docs/guide/designs.md").includes(`{ ${first} }`), first);
+
+  // a lower `against`: nothing is listed, and nothing draws differently
+  const least = Math.min(...low.map((p) => p.contrast));
+  const roles = Object.fromEntries(
+    Object.entries(look.roles).map(([name, role]) => [
+      name,
+      role.against ? { against: { base: least } } : role,
+    ]),
+  );
+  const lower = createGenerator({ ...look, roles });
+  assert.deepEqual(under(lower, collection), []);
+  assert.deepEqual(gen.changes(collection, lower), listed());
+
+  // new colours, the rest of each design kept
+  let next = collection;
+  const ids = new Set(low.map((p) => p.item));
+  for (const id of ids) {
+    const keep = ["patterns", "windows", "layouts", "seed", "choices"];
+    const [design] = gen.options(next, id, { count: 1, keep });
+    next = gen.choose(next, id, design);
+  }
+  assert.deepEqual(under(gen, next), []);
+  const rest = ({ base, accents, contrast, colours, ...others }) => others;
+  collection.forEach((item, i) => {
+    assert.deepEqual(rest(next[i].design), rest(item.design));
+    assert.equal(next[i] === item, !ids.has(item.id));
+  });
+});
+
 test("the CLI guide's upgrade from 0.4, on 0.4.0's records", { skip }, (t) => {
   const dir = mkdtempSync(join(tmpdir(), "moquette-upgrade-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

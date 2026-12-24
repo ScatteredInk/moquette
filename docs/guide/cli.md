@@ -270,6 +270,21 @@ moquette changes records.json --items items.json --since ./previous.mjs -o chang
 
 **5. Set the version.** Set `"moquette": "0.5"` in `records.json`. Until then, the other commands refuse a config whose `moquette` is `"0.4"`.
 
+**6. Look for colours under their contrast.** 0.4 could give a design an accent with less contrast than the roles printed ask for ([Colours under their contrast](/guide/designs#colours-under-their-contrast)). It draws the same, so `changes --since` doesn't list it. `render`, `gallery` and `draw` warn of it, and refuse it with `--strict`. With designs 0.4 composed for `indigo.json`:
+
+```sh
+moquette render indigo.json --items items.json --strict -o out
+# moquette render: --strict: colours that don't keep to the look's roles; nothing was written:
+#   item "item-3": c kin has 1.01 against base, and needs 1.5
+#   …
+```
+
+There are three ways on:
+
+- Lower the role's `against` in the config, to the least contrast listed for it. No stored design's drawing changes; `compose` may give new designs as little contrast.
+- Give those designs new colours: take `base`, `accents` and `contrast` out of each one's `design` in the items file, then run `moquette compose indigo.json --items items.json`. It chooses their colours and patterns again, so they draw differently, and keeps the rest. The [library](/guide/designs#colours-under-their-contrast) can keep the patterns too.
+- Leave them, and don't use `--strict`. No drawing changes, and the warning stays.
+
 ### From 0.3 to 0.4
 
 The edits, and what the check doesn't see, are in [From 0.3 to 0.4](/guide/designs#from-0-3-to-0-4) in Designs and determinism. With files, using the [socials example](/examples/socials) as it was in 0.3:
@@ -307,7 +322,7 @@ moquette changes socials.json --items items.json --since ./previous.mjs -o chang
 # no item draws differently
 ```
 
-**6. Set the version.** Set `"moquette": "0.5"` in `socials.json`.
+**6. Set the version.** Set `"moquette": "0.5"` in `socials.json`. Then look for [colours under their contrast](#from-0-4-to-0-5), as in step 6 from 0.4.
 
 The commands also differ from 0.3's:
 
