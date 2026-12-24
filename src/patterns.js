@@ -30,6 +30,7 @@ import {
 } from "./geometry.js";
 import { mitreTips } from "./outline.js";
 import { DEFAULTS } from "./defaults.js";
+import * as motion from "./motion-hook.js";
 
 /* ── node constructors ── */
 /**
@@ -906,6 +907,116 @@ function drawNode(node, cell, ctx) {
         inner = { ...ctx, reuse: null, inLattice: true };
       let s = "";
       const reach = 1 + (node.bleed ?? DEFAULTS.repeat.bleed);
+      // SPIKE: the outermost lattice, moving. Every cell is drawn at the origin, as for reuse, and kept with its place
+      const M = motion.MOTION.on;
+      if (M && !ctx.inLattice && !ctx.still && !ctx.moving) {
+        const n0 = ctx.budget.n,
+          made0 = ctx.ids.order.length;
+        const pass = (still, open = false) => {
+          ctx.budget.n = n0;
+          dropIds(ctx.ids, made0);
+          const mreuse = { n: 0, seen: new Map() };
+          const recs = [];
+          for (const { cell: c, idx } of latticeCells(
+            node,
+            lattice,
+            cell,
+            ctx,
+          )) {
+            if (!near(c, ctx.view, reach)) continue;
+            // `open`: the lattice is one plain cell, so what it holds moves as if the lattice weren't there
+            const kc = open
+              ? child({ ...ctx, reuse: null }, "g", idx)
+              : { ...child(inner, "g", idx), still, moving: true };
+            const before = ctx.budget.n,
+              made = ctx.ids.order.length,
+              said = M.report.length;
+            const [e, f] = [round(c.m[4]), round(c.m[5])],
+              local = { ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] };
+            const body = drawCell(
+              local,
+              { ...kc, view: shift(kc.view, -e, -f), cellBlocks: { n: 0 } },
+              idx,
+            );
+            if (
+              !body ||
+              misses(drawnBounds(body, ctx.cut), shift(ctx.view, -e, -f))
+            ) {
+              M.report.length = said;
+              ctx.budget.n = before;
+              dropIds(ctx.ids, made);
+              continue;
+            }
+            const boxed = (out, cid) =>
+              clip
+                ? `<clipPath id="${cid}"><path d="${boxPath(grow(local, 0.25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>`
+                : out;
+            let ref = mreuse.seen.get(body),
+              out;
+            if (ref) {
+              ctx.budget.n = before;
+              dropIds(ctx.ids, made);
+              out = `<use href="#${ref.id}" x="${round(e - ref.e)}" y="${round(f - ref.f)}"/>`;
+            } else {
+              const name = (mreuse.n++).toString(36),
+                id = makeId(ctx.ids, name);
+              ref = { id, e, f };
+              mreuse.seen.set(body, ref);
+              out = `<g id="${id}" transform="translate(${e} ${f})">${boxed(writeBlockIds(body, ctx.ids, name), clip && makeId(ctx.ids, `${name}c`))}</g>`;
+            }
+            const [mx, my] = centreOf(c);
+            recs.push({
+              i: idx.i,
+              j: idx.j ?? 0,
+              e,
+              f,
+              sig: motion.sigOf(body),
+              ref,
+              out,
+              size: Math.hypot(c.w, c.h) * scaleOf(c.m),
+              centre: [
+                c.m[0] * mx + c.m[2] * my + c.m[4],
+                c.m[1] * mx + c.m[3] * my + c.m[5],
+              ],
+              squarish: Math.abs(c.w - c.h) < 0.02 * c.w,
+            });
+          }
+          return recs;
+        };
+        const env = {
+          seed: ctx.seed,
+          key: ctx.key,
+          view: ctx.view,
+          reach,
+          kind: lattice,
+          N,
+        };
+        const still = pass(true);
+        if (still.length === 1 && N === 1)
+          return pass(false, true)
+            .map((r) => r.out)
+            .join("");
+        const rolled = motion.roll(M, still, env);
+        if (rolled !== null) return rolled;
+        // no roll: what is in the cells moves, if anything in them can; else the cells themselves do
+        const mark = M.report.length,
+          rules = M.rules.size,
+          moving = M.moving;
+        const lively = pass(false);
+        // more than a couple of hundred things moving at once is too much for a phone, and for the eye
+        if (M.moving - moving > 200) {
+          M.report.length = mark;
+          M.moving = moving;
+          motion.forget(M, rules);
+        } else if (M.report.length > mark) {
+          const kinds = new Set(
+            M.report.splice(mark).map((r) => `${r.node}: ${r.motion}`),
+          );
+          M.report.push({ node: "repeat", motion: "within", kinds: [...kinds] });
+          return lively.map((r) => r.out).join("");
+        }
+        return motion.cells(M, pass(true), env);
+      }
       for (const { cell: c, idx } of latticeCells(node, lattice, cell, ctx)) {
         if (!near(c, ctx.view, reach)) continue; // a cell too far outside the region to show; nested lattices and recursion stop there
         const kc = child(inner, "g", idx);
@@ -983,6 +1094,73 @@ function drawNode(node, cell, ctx) {
       if (node.ratio === undefined && node.step === undefined)
         throw new Error("concentric needs a step or a ratio");
       let s = "";
+      // SPIKE: rings, moving
+      const M = motion.MOTION.on;
+      if (M && !ctx.still) {
+        const list = [];
+        let rr = r;
+        for (let k = 0; rr > floor && k < count; k++) {
+          list.push(rr);
+          const kc = child(ctx, "c", { i: k, k });
+          const next =
+            node.ratio !== undefined
+              ? rr * resolve(node.ratio, kc, "ratio")
+              : rr - resolve(node.step, kc, "step") * short(cell);
+          if (!(next < rr))
+            throw new Error("concentric copies must get smaller");
+          rr = next;
+        }
+        const ringAt = (k, radius, c = ctx) =>
+          draw(
+            node.child,
+            sub(cell, cx - radius, cy - radius, 2 * radius, 2 * radius),
+            child({ ...c, moving: true, still: true }, "c", { i: k, k }),
+          );
+        const sigs = new Map();
+        const sig = (k) => {
+          if (!sigs.has(k)) {
+            const before = ctx.budget.n,
+              made = ctx.ids.order.length;
+            const std = { w: 1000, h: 1000, m: IDENTITY };
+            sigs.set(
+              k,
+              motion.sigOf(
+                draw(
+                  node.child,
+                  std,
+                  child(
+                    {
+                      ...ctx,
+                      still: true,
+                      block: null,
+                      reuse: null,
+                      view: bounds(std),
+                    },
+                    "c",
+                    { i: k, k },
+                  ),
+                ),
+              ),
+            );
+            ctx.budget.n = before;
+            dropIds(ctx.ids, made);
+          }
+          return sigs.get(k);
+        };
+        return motion.rings(
+          M,
+          list.map((radius, k) => ({ r: radius, draw: (x) => ringAt(k, x) })),
+          {
+            sig,
+            origin: [
+              cell.m[0] * cx + cell.m[2] * cy + cell.m[4],
+              cell.m[1] * cx + cell.m[3] * cy + cell.m[5],
+            ],
+            covers: node.from === "cover",
+            extra: (k, radius) => (radius > 0 ? ringAt(k, radius) : ""),
+          },
+        );
+      }
       for (let k = 0; r > floor && k < count; k++) {
         const kc = child(ctx, "c", { i: k, k });
         s += draw(node.child, sub(cell, cx - r, cy - r, 2 * r, 2 * r), kc);
@@ -1015,6 +1193,49 @@ function drawNode(node, cell, ctx) {
         a0 = num("from", DEFAULTS.rays.from);
       if (!(n >= 1 && n <= MAX_RAYS))
         throw new Error(`rays needs a count from 1 to ${MAX_RAYS}`);
+      // SPIKE: a fan, moving
+      const M = motion.MOTION.on;
+      if (M && !ctx.still && !ctx.fan) {
+        const body = drawNode(node, cell, {
+          ...ctx,
+          fan: node,
+          moving: true,
+          still: true,
+        });
+        const before = ctx.budget.n,
+          made = ctx.ids.order.length;
+        const sigs = [];
+        for (let k = 0; k < n; k++) {
+          const kc = child(ctx, "y", { i: k, k });
+          if (node.child === undefined)
+            sigs.push(String(colourOf(node, "colour", kc)));
+          else {
+            const std = { w: 1000, h: (2000 * Math.tan(Math.PI / n)) || 1, m: IDENTITY };
+            sigs.push(
+              motion.sigOf(
+                draw(node.child, std, {
+                  ...kc,
+                  still: true,
+                  block: null,
+                  reuse: null,
+                  view: bounds(std),
+                }),
+              ),
+            );
+          }
+        }
+        ctx.budget.n = before;
+        dropIds(ctx.ids, made);
+        return motion.rays(M, body, {
+          sigs,
+          origin: [
+            cell.m[0] * cx + cell.m[2] * cy + cell.m[4],
+            cell.m[1] * cx + cell.m[3] * cy + cell.m[5],
+          ],
+          seed: ctx.seed,
+          key: ctx.key,
+        });
+      }
       if (node.child !== undefined) {
         // each wedge's frame is turned along its ray: x from the point along the middle of the wedge, as far as the
         // region's farthest corner, y across it, as wide as the wedge is there. A wedge of 180° or more holds nothing

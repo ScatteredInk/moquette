@@ -2,6 +2,7 @@
 // The library defines no surfaces of its own: spines, banners, cards and borders are all layouts a user writes.
 // Any node can carry `anchor: 'name'`, and draw() reports that region's box, e.g. where text can go.
 
+import { MOTION, textLine } from "./motion-hook.js";
 import {
   resolve,
   isLookup,
@@ -1937,7 +1938,14 @@ export function renderLayout(layout, w, h, env) {
               `<g transform="matrix(${m.map((n) => +n.toFixed(5)).join(" ")})" fill="${c}">${uses}</g>`,
           );
       // without paintText, each glyph still takes its id, so the rest of the drawing keeps its ids
-      if (env.paintText !== false) out += line;
+      if (env.paintText !== false)
+        out +=
+          MOTION.on && line
+            ? textLine(MOTION.on, line, [
+                frame[2] * fs * 0.45,
+                frame[3] * fs * 0.45,
+              ])
+            : line;
       else if (plating && line) out += hidden(line);
     }
     return out;
