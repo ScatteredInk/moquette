@@ -134,6 +134,11 @@ export const LAYOUT_OPTIONS = {
     "leading",
     "lines",
     "fit",
+    "stretch",
+    "gap",
+    "repeat",
+    "slight",
+    "equal",
     "pad",
     "rotate",
   ],
@@ -160,7 +165,7 @@ export const CHOICES = {
   "text.align": ["left", "centre", "right"],
   "text.valign": ["top", "middle", "bottom"],
   "text.case": ["none", "upper"],
-  "text.fit": ["shrink", "none"],
+  "text.fit": ["shrink", "none", "fill"],
   "text.rotate": [0, 90, 270],
   "shape.mirror": ["x", "y"],
   "line.mirror": ["x", "y"],
@@ -315,16 +320,39 @@ export const britishPalette = (p) =>
 // A text node's options are checked whatever their source: plain values when the generator is made, and every resolved
 // value (from a value node or a param) when the node is drawn. Colour slots and font names are checked where they're used.
 const isNumber = (x) => typeof x === "number" && Number.isFinite(x);
+const isAbove0 = (x) => isNumber(x) && x > 0;
 const TEXT_VALUES = {
-  size: [(x) => isNumber(x) && x > 0, "a number above 0"],
+  size: [isAbove0, "a number above 0"],
   tracking: [isNumber, "a number"],
-  leading: [(x) => isNumber(x) && x > 0, "a number above 0"],
+  leading: [isAbove0, "a number above 0"],
   lines: [(x) => Number.isInteger(x) && x >= 1, "a whole number, 1 or more"],
   pad: [
     (x) => isNumber(x) && x >= 0 && x < 0.5,
     "a number from 0 up to but not including 0.5",
   ],
+  stretch: [
+    (x) =>
+      isAbove0(x) ||
+      (Array.isArray(x) && x.length === 2 && x.every(isAbove0) && x[0] <= x[1]),
+    "a number above 0, or [least, most], both above 0 and least no more than most",
+  ],
+  gap: [(x) => isNumber(x) && x > -1, "a number above -1"],
+  repeat: [
+    (x) =>
+      typeof x === "boolean" || (Number.isInteger(x) && x >= 1 && x <= 360),
+    "true, false or a whole number from 1 to 360",
+  ],
+  slight: [
+    (x) => Array.isArray(x) && x.every((w) => typeof w === "string"),
+    "a list of words",
+  ],
+  equal: [(x) => typeof x === "boolean", "true or false"],
 };
+/** why a text that doesn't fill can't take a pair as its `stretch`, and why one that fills can't size a split part */
+export const STRETCH_PAIR =
+  "a stretch of [least, most] is for text with fit: 'fill'; give one number";
+export const UNMEASURED_FILL =
+  "a text with fit: 'fill' is as long as its region, so it has no length to size an 'auto' part by";
 /** why a node's `overprint` can't take a value, or null if it can */
 export const overprintProblem = (kind, x) =>
   x === false || x === null || OVERPRINTS.includes(x)
@@ -917,6 +945,7 @@ function autoPart(axis, child, path) {
         `${at}.rotate`,
         "a text node in an 'auto' part needs a constant rotate, so the direction of its lines is known",
       );
+    if (leaves(t.fit).includes("fill")) fail(`${at}.fit`, UNMEASURED_FILL);
     const along = !t.rotate ? "x" : "y";
     if (along !== axis)
       fail(
@@ -1247,6 +1276,14 @@ export function checkLayout(node, path, inPattern = false) {
           ? null
           : textOptionProblem(k, britishValue("text", k, w));
         if (problem) fail(`${path}.${k}`, problem);
+        // a fit given by a value may be 'fill': whether it is, the drawing says
+        if (
+          k === "stretch" &&
+          Array.isArray(w) &&
+          node.fit !== "fill" &&
+          !isValue(node.fit)
+        )
+          fail(`${path}.${k}`, STRETCH_PAIR);
       }
     } else checkOption(node.type, k, x, path);
   }

@@ -232,9 +232,10 @@ Each region has:
 | `pattern` | the pattern a `fill` or `border` [places directly](/guide/layouts#a-pattern-placed-directly), its name resolved; in a `panels` node's `slots`, `{ pattern }`. A name given by a value is left out when the node's `when` is false, and for a `fill` behind an image that covers its cutout when the item's params don't give it |
 | `grid` | a `fill`'s [grid](/guide/layouts#a-grid-over-a-region), `[columns, rows]`, its values resolved: with the region's `box`, `[x, y, w, h]`, its column lines are at `x + w * i / columns` and its row lines at `y + h * j / rows`. Left out where `pattern` is: a grid given by a value, when the node's `when` is false, and for a `fill` behind an image that covers its cutout when the item's params don't give one or give a wrong one |
 | `box` | `[x, y, width, height]`: the region the node is drawn in. For a `box` node, the box it places its child in; for a cutout, its size box, as its anchor: a square, or the rectangle a `size` of `[w, h]` or `'auto'` gives. A text in a cutout with `size: 'auto'` has the box of a cutout's child, below |
-| `lines` | a text node's lines, each `{ text, box }`: the text after `case`, and its box from cap height to baseline, turned with the node's `rotate`. `[]` when the node sets nothing |
+| `lines` | a text node's lines, each `{ text, box }`: the text after `case`, and its box from cap height to baseline, turned with the node's `rotate`. `[]` when the node sets nothing. In a text with [`fit: 'fill'`](/guide/layouts#text-that-fills-its-region), each line also has its `fontSize` and `stretch`, and from the second copy of a repeated text on, `copy`: `1`, `2`, … |
 | `font` | a text node's font, as its name in `look.fonts`. Given when the node sets text |
-| `fontSize` | a text node's font size in px, after fitting. Given when the node sets text |
+| `fontSize` | a text node's font size in px, after fitting. Given when the node sets text, except with `fit: 'fill'`, whose lines have their own |
+| `stretch` | how much taller than at `fontSize` a text node's letters are drawn, when that isn't 1 |
 | `rotate` | a text node's `rotate`: `0`, `90` or `270`. It says which edge of each line's box is the baseline: the bottom edge for `0`, the left edge for `90`, the right edge for `270` |
 | `outline` | a cutout's outline, as SVG path data. For a [built shape](/reference/shapes#built-shapes), the outline built for the design, its `shape` the shape's name; its parts are not regions. `""` for a shape whose area is empty, whose box is still its size box; as `draw` paints nothing inside it, it gives no regions inside it. `""` too for a cutout with `size: 'auto'` and no text to go round, whose box has no size and lies where the text would have started |
 | `transform` | in a cutout with a turn, the matrix that puts the region on the page ([Turned cutouts](#turned-cutouts)) |
@@ -262,7 +263,7 @@ gen.geometry(tide, 'picture').regions[3];
 - A missing required text field gives the lines of its field name, as `placeholders` sets them, and `missing: true`. A missing required image gives `missing: true`. Both are listed in `problems`. A missing required param throws, naming the item, the layout and every missing field, with `error.problems`.
 - A node whose `when` is false gives its region with the box it would have had and `when: false`, and no regions inside it.
 - A lookup in place of a child gives the regions of the node it chooses only, with a path through the lookup's `values` and key, or through `otherwise`: `['layouts', 'face', 'panel', 'children', 1, 'child', 'values', '12']`. The lookup has no region of its own.
-- Numbers are rounded to 2 decimal places, as anchors are; a `transform`'s to 6.
+- Numbers are rounded to 2 decimal places, as anchors are; a `transform`'s and a `stretch` to 6.
 - Geometry doesn't compose: an item without a design is refused, naming the item. It reads only the design's `windows`, `layouts`, `seed` and `choices`; a window slot the design lacks is filled as `draw` fills it. A design that holds only layout choices is accepted.
 - Its missing fields are those the design reaches, as for `draw`, without patterns: a param that only a pattern reads isn't needed. A param that matches no entry of a lookup on a layout node it reaches (standing for a child, in `when` or in an option), or in the parts of a reached cutout's shape, throws, as a missing param does; a lookup in a pattern isn't read.
 - `options` takes `size`, `text`, `content` and `params`, as `draw` does. Any other key is refused, naming it. Text nodes need the look's fonts.
@@ -308,6 +309,7 @@ const html = `<style>
 
 - The lines lie on the drawing's own to about a tenth of a pixel, turned with the sheet they sit on, and scale with the drawing.
 - `x` and the box's bottom edge are where a line's baseline starts, for a text whose `rotate` is `0`. For `90`, it starts at the box's top-left corner, `transform="translate(x y) rotate(90)"` on the `<text>`; for `270`, at its bottom-right corner, `translate(x + width, y + height) rotate(270)`.
+- Letters with a `stretch` are set at `fontSize` and scaled upwards from the baseline by it: `transform="translate(x y) scale(1 stretch)"` on the `<text>`, at the baseline's start. In a text with `fit: 'fill'` that is each line's own `fontSize` and `stretch`; `aria-hidden="true"` on the lines with a `copy` has the title read aloud once.
 - `geometry` doesn't give a text's `tracking`: write it as `letter-spacing`, in `em`.
 - HTML lines placed in the same boxes are less exact. Chrome moves each line of HTML text to a whole pixel, by a different amount for each line, so a line can lie about a pixel from where the drawing has it. In a drawing with no other text that may not matter. For HTML in a turned cutout, turn an element the size of the cutout's box by `matrix(a, b, c, d, 0, 0)`, the `transform`'s first four numbers, about its centre.
 

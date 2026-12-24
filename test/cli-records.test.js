@@ -2199,6 +2199,53 @@ test("draw cuts a sheet round each record's title, its pad from the lines, whate
   assert.notEqual(widths[0], widths[1]);
 });
 
+test("draw writes the library's SVG of a sleeve whose title fills its panel (#239 L19)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  let titles = 0;
+  look.layouts.sleeve = JSON.parse(
+    JSON.stringify(look.layouts.sleeve),
+    (_, n) => {
+      if (n?.type !== "text" || n.field !== "title") return n;
+      titles++;
+      return { ...n, fit: "fill", gap: 0.08, slight: ["at", "for"] };
+    },
+  );
+  assert.equal(titles, 2, "one in each alternative");
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  const fonts = Object.fromEntries(
+    Object.entries(look.fonts).map(([k, f]) => [k, loadFont(readFileSync(f))]),
+  );
+  const g = createGenerator({ ...look, fonts });
+  for (const item of parseCollection(original)) {
+    const drawn = moquette(
+      dir,
+      "draw",
+      "records.json",
+      "--layout",
+      "sleeve",
+      "--items",
+      "items.json",
+      "--item",
+      item.id,
+    );
+    assert.equal(drawn.code, 0, drawn.err);
+    assert.equal(drawn.out.trim(), g.draw(item, "sleeve").svg);
+    const title = g
+      .geometry(item, "sleeve")
+      .regions.find((r) => r.field === "title");
+    for (const { box } of title.lines)
+      assert.ok(Math.abs(box[2] - title.box[2]) < 0.02);
+    t.diagnostic(
+      `${item.id}: ${title.lines.map((l) => l.text).join(" / ")}, stretched ${title.lines[0].stretch}`,
+    );
+  }
+});
+
 test("a named choice for the disc's paper: compose stores it, changes lists the records that hold a value removed, and refit chooses again (#108 D8)", {
   skip,
 }, (t) => {

@@ -78,7 +78,8 @@ gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, design }, 'sleeve');
 | `tracking` | `0` | extra space between letters, as a fraction of the font size |
 | `leading` | `1.15` | line spacing, as a multiple of the font size |
 | `lines` | `3` | maximum number of lines; text wraps at spaces |
-| `fit` | `'shrink'` | reduce the size until the text fits `lines` and the region; `'none'` keeps the size and drops extra lines |
+| `fit` | `'shrink'` | reduce the size until the text fits `lines` and the region; `'none'` keeps the size and drops extra lines; `'fill'` fits the lines to the region (see [Text that fills its region](#text-that-fills-its-region)) |
+| `stretch` | `1` | how tall for its width a letter is drawn. At `1.4`, a word has the height `size` gives and 1 / 1.4 of its length, and it wraps, shrinks and sizes an `'auto'` part by that length. With `fit: 'fill'`, the limits |
 | `pad` | `0` | inset, as a fraction of the region's shorter side |
 | `rotate` | `0` | runs the text along a tall region, e.g. a book spine: `90` reads from top to bottom, `270` from bottom to top |
 
@@ -92,6 +93,39 @@ gen.draw({ id: 'heat-wave', text: { title: 'Heat Wave' }, design }, 'sleeve');
 - Glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional layout. Complex scripts and right-to-left text are not supported. Ligatures apply only where opentype.js supports the font's substitutions; otherwise the text is set one character at a time.
 - Newlines and other whitespace count as spaces. Lines break only where the text wraps.
 - With `fit: 'none'`, lines beyond `lines` are dropped without an error.
+
+## Text that fills its region
+
+With `fit: 'fill'`, each line is as wide as the region, so a short line is tall and a long one low. The lines are stacked from the top, and all the letters are stretched by the same amount until the last baseline is at the bottom. A text too short for that is said again, whole. Here is one layout with the titles "Notes from the tea house" and "Tea":
+
+<div class="example">
+<div v-html="ex.filling.code"></div>
+<div v-html="ex.filling.svg"></div>
+</div>
+
+<div class="example">
+<div v-html="ex.repeated.code"></div>
+<div v-html="ex.repeated.svg"></div>
+</div>
+
+| option | default | meaning |
+|---|---|---|
+| `lines` | `3` | the most lines in one copy of the text |
+| `stretch` | `[.85, 1.7]` | the least and the most a letter may be stretched: how tall for its width it is drawn, `1` as the font has it. One number is both |
+| `repeat` | `true` | the text is said as often as it takes to fill the region. A whole number from 1 to 360 is the fewest copies; `false` is one copy only |
+| `gap` | `0` | the space between a line and the next, and between copies, as a fraction of the shorter line's height. A negative gap overlaps them; it is above −1 |
+| `slight` | none | words that shouldn't have a line to themselves, such as `['a', 'and', 'of', 'the']`, compared without case or punctuation. moquette has no list of its own |
+| `equal` | `false` | `true` shares the region's height equally between the lines |
+
+- `size` and `leading` aren't read. `gap`, `repeat`, `slight` and `equal` aren't read with another `fit`.
+- Lines break between words only. For each number of lines, moquette tries the break whose lines are nearest each other in length, and the most even of those with the fewest lines of `slight` words. Among these and the numbers of copies it takes, in this order: a stretch within the limits, the fewest copies, the fewest lines of `slight` words only, and the stretch nearest 1. The same text, font and region are always set the same, and the design records nothing.
+- When nothing is within the limits, the nearest is taken and held at the limit. At the most, the lines stop short of the region's height, and `valign` places them; at the least, they are narrower than the region, and `align` places them. `align` and `valign` do nothing else.
+- The copies hold at most 5000 characters together, spaces not counted, or the fewest copies `repeat` asks for if that is more.
+- With `equal: true`, the lines share the region's whole height, and `pad` insets them at the sides only. Each line is in the middle of its share, as tall as the share less its gap (share ÷ (1 + `gap`)), and is stretched alone. moquette then avoids a line held at the most, which would be low in its share, before it counts copies; a line held at the least is narrower than the region.
+- A line is measured from cap height to baseline. Accents, descenders and lower-case letters reach past that, into the `pad`, the gap or the next line, and aren't clipped to the region. Lower case at the foot of a page needs a `pad`, or a `box` that stops short of it.
+- A text of only spaces sets no line, and neither does one tracked so close that a line has no length.
+- A cutout with `size: 'auto'` goes round the lines of a filling text as round any text's. An `'auto'` split part can't be sized by one, as it has no length of its own, and is refused.
+- A `stretch` of `[least, most]` is refused with another `fit`.
 
 ## A region sized by its text
 
@@ -113,7 +147,7 @@ spine: split('y', [
 - The text decides how the layout is divided, never the layout's size: `reads[layout].size` is the look's size.
 - An `'auto'` part is refused when the generator is made if it reaches no `text` node (through `over`, `box` and `split`), if a text node it reaches runs across the split's axis (its size is a fraction of its region across its lines), or if that text node's `rotate` isn't a constant. An `'auto'` part takes no `min`.
 
-A page can set the text itself, as SVG text on moquette's lines: `draw` with `paintText: false` leaves the glyphs out, and [geometry](/guide/drawing#geometry) gives each text region's lines, `font`, `fontSize` and `rotate` ([Setting the text in the page](/guide/drawing#setting-the-text-in-the-page)).
+A page can set the text itself, as SVG text on moquette's lines: `draw` with `paintText: false` leaves the glyphs out, and [geometry](/guide/drawing#geometry) gives each text region's lines, `font`, `fontSize`, `stretch` and `rotate` ([Setting the text in the page](/guide/drawing#setting-the-text-in-the-page)).
 
 ## Anchors
 

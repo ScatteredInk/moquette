@@ -844,9 +844,29 @@ export type TextNode = {
      */
     lines?: Value<number> | undefined;
     /**
-     * what happens to text that doesn't fit
+     * `'shrink'` makes text that doesn't fit smaller; `'none'` leaves out the lines beyond `lines`; `'fill'` sets each line as wide as the region, less padding, and stretches the letters until the lines fill its height, whatever `size` and `leading` are
      */
-    fit?: Value<"none" | "shrink"> | undefined;
+    fit?: Value<"fill" | "none" | "shrink"> | undefined;
+    /**
+     * how tall for its width a letter is drawn: `1` as the font has it. With `fit: 'fill'`, `[least, most]`, the limits, one number being both (default: `[.85, 1.7]` with `fit: 'fill'`, else `1`)
+     */
+    stretch?: Value<number | [number, number]> | undefined;
+    /**
+     * with `fit: 'fill'`, the space between two lines, a fraction of the shorter one's height; above −1, a negative one overlapping them
+     */
+    gap?: Value<number> | undefined;
+    /**
+     * with `fit: 'fill'`, `true` says the text as often as it takes to fill the region; a whole number from 1 to 360, at least so often; `false`, once
+     */
+    repeat?: Value<number | boolean> | undefined;
+    /**
+     * with `fit: 'fill'`, words that shouldn't have a line to themselves, such as `['a', 'of', 'the']`, whatever their case and punctuation
+     */
+    slight?: Value<string[]> | undefined;
+    /**
+     * with `fit: 'fill'`, `true` shares the region's height equally between the lines, each stretched alone
+     */
+    equal?: Value<boolean> | undefined;
     /**
      * inset, a fraction of the region's shorter side, below .5
      */
@@ -1732,6 +1752,18 @@ export type TextLine = {
      * [x, y, width, height]
      */
     box: [number, number, number, number];
+    /**
+     * in a text with `fit: 'fill'`, the line's font size, in px
+     */
+    fontSize?: number | undefined;
+    /**
+     * in a text with `fit: 'fill'`, how much taller than at `fontSize` its letters are drawn, upwards from the baseline
+     */
+    stretch?: number | undefined;
+    /**
+     * in a text with `fit: 'fill'` said more than once, which repeat the line is in: `1` in the second copy, and none in the first
+     */
+    copy?: number | undefined;
 };
 /**
  * One node a layout places. `path` is the list of keys that locate the node in the look, e.g.
@@ -1751,7 +1783,7 @@ export type TextLine = {
  * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant or a byChoice chooses has such a path too.
  * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
  * and `transform` puts them on the page.
- * Numbers are rounded to 2 decimal places, a `transform`'s to 6.
+ * Numbers are rounded to 2 decimal places, a `transform`'s and a `stretch` to 6.
  */
 export type Region = {
     path: Array<string | number>;
@@ -1802,9 +1834,13 @@ export type Region = {
      */
     font?: string | undefined;
     /**
-     * a text node's fitted font size, in px; given when the node sets text
+     * a text node's fitted font size, in px; given when the node sets text, except with `fit: 'fill'`, whose lines have their own
      */
     fontSize?: number | undefined;
+    /**
+     * how much taller than at `fontSize` a text node's letters are drawn, when that isn't 1; a text with `fit: 'fill'` gives it for each line
+     */
+    stretch?: number | undefined;
     /**
      * a text node's rotation: which edge of each line's box is its baseline
      */

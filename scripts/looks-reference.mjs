@@ -93,7 +93,13 @@ const GUIDE = {
   panels: ["Nodes", "../guide/layouts.html#nodes"],
   border: ["Borders", "../guide/layouts.html#borders"],
   anchor: ["Anchors", "../guide/layouts.html#anchors"],
-  text: ["Text", "../guide/layouts.html#text"],
+  text: [
+    ["Text", "../guide/layouts.html#text"],
+    [
+      "Text that fills its region",
+      "../guide/layouts.html#text-that-fills-its-region",
+    ],
+  ],
   box: ["Nodes", "../guide/layouts.html#nodes"],
   cycle: ["Values", "../guide/patterns.html#values"],
   pick: ["Values", "../guide/patterns.html#values"],
@@ -237,6 +243,7 @@ const NAMED = {
 const WORDS = {
   "[Value<number>, Value<number>] | Value<[number, number]>":
     "point `[x, y]`, or a value",
+  "Value<number | [number, number]>": "number or `[least, most]`, or a value",
   "Value<number | [number, number]> | [Value<number>, Value<number>]":
     "number or `[w, h]`, or a value",
   "Value<[number, number]> | [Value<number>, Value<number>]":
