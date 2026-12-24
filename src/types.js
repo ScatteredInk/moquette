@@ -939,15 +939,21 @@
  * `unread`: a field of the item's text, content or params that no layout reads. The item's variant is a problem of the kind
  * `variant`, with the field `variant`: `missing` when it names none and the look has no `defaultVariant`, `unmatched` when
  * the look doesn't have it, `unread` in a look without variants.
+ *
+ * `from` and `against`: a colour of the item's design that its role in the look doesn't allow, `from` when the role's `from`
+ * doesn't list it, `against` when it has too little contrast with another role's colour. The item draws with it.
  * @typedef {object} Problem
  * @property {string} item  the item's id
  * @property {string} [layout]  for a missing or unmatched field, the layout that reads it
  * @property {string} [alternative]  for a missing or unmatched field of a layout with alternatives, the alternative the
  *   design draws
- * @property {'text' | 'content' | 'params' | 'variant'} kind
- * @property {string} field
- * @property {any} [value]  for an unmatched param or variant, its value
- * @property {'missing' | 'unmatched' | 'unread'} problem
+ * @property {'text' | 'content' | 'params' | 'variant' | 'colour'} kind
+ * @property {string} field  for a colour, its role
+ * @property {any} [value]  for an unmatched param or variant, its value; for a colour, its name
+ * @property {'missing' | 'unmatched' | 'unread' | 'from' | 'against'} problem
+ * @property {string} [against]  for `against`, the role the colour has too little contrast with
+ * @property {number} [needs]  for `against`, the least contrast the look gives
+ * @property {number} [contrast]  for `against`, the contrast the colour has, rounded down to two decimals
  */
 
 /**
@@ -1007,6 +1013,7 @@
  * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), for an image with a `show` whose size it can't read (a plain URL from `images`, a header it can't read, a JPEG whose EXIF orientation isn't 1, a `data:` URL that isn't PNG, JPEG or GIF), and for a value in `options.content` checkCollection would refuse; in a look with variants, throws, naming the item and listing the variants, if the item names none and the look has no `defaultVariant`, or names one the look doesn't have; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
  * @property {(item: Item, layout: string, options?: GeometryOptions) => Geometry} geometry  what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing or a param matches no entry of a lookup on a layout node it reaches, and, as draw does, for the item's variant; throws, naming the key, if options has a key geometry doesn't have
  * @property {(design: Design, options?: VariantOption) => Record<string, string>} colours  the colour slot → hex map draw paints a design with: base, the accent slots, contrast (the derived one, for a design without one), ink and every fixed colour; in a look with variants, those of `options.variant`, or `defaultVariant`, and throws if there is neither; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
+ * @property {(options?: VariantOption) => Record<string, string | string[]>} roles  what each colour role can have: a role that is a hex colour, that colour; any other, the names of the palette's colours some design can have there (in a look without `roles`, every colour); in a look with variants, the roles of `options.variant`, or `defaultVariant`, and throws if there is neither; throws "the look has no palette" in a look without one
  * @property {(design: Design, options: TextColourOptions) => string} textColour  the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or both `colour` and `color` or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
  * @property {(item: Item) => Problem[]} problems  the item's missing fields and unmatched params, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against what its params reach in every alternative of each layout and every pattern its slots allow, and a design of layout choices only, in a look with a palette, against what its params reach in the alternative it names; a cutout's child is reached only when the item doesn't give the cutout's image; throws if the item's design doesn't fit
  * @property {Record<string, LayoutReads>} reads  layout name → what it reads from an item

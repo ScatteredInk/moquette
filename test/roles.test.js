@@ -522,3 +522,105 @@ test("a fixed design is written with colours, and checked for its colours only",
     /fixed\.card\.colours\.b is missing/,
   );
 });
+
+test("roles gives what each role can have, which against makes fewer than its from", () => {
+  const g = make({
+    roles: {
+      ...roles,
+      base: { from: [...pale, "navy"] },
+      a: { from: strong, against: { base: 9 } },
+    },
+  });
+  const can = g.roles();
+  assert.deepEqual(Object.keys(can), ["base", "a", "b", "paper", "ink"]);
+  assert.equal(can.ink, "#1b1b1f");
+  // a colour is listed exactly when it can be kept in a draft with the others' roles met
+  for (const [role, from] of [
+    ["base", [...pale, "navy"]],
+    ["a", strong],
+  ])
+    for (const c of from) {
+      const compose = () =>
+        g.compose([{ id: "x", design: { colours: { [role]: c }, seed: 1 } }]);
+      if (can[role].includes(c)) compose();
+      else assert.throws(compose, /leave a role none/, `${role} ${c}`);
+    }
+  assert.ok(!can.base.includes("navy") && !can.a.includes("brick"));
+  // the list is a copy
+  can.a.push("pink");
+  assert.ok(!g.roles().a.includes("pink"));
+  const v = make({
+    variants: { x: { roles: { a: { from: ["plum"] } } }, y: {} },
+    defaultVariant: "y",
+  });
+  assert.deepEqual(v.roles({ variant: "x" }).a, ["plum"]);
+  assert.deepEqual(v.roles().a, v.roles({ variant: "y" }).a);
+  assert.throws(() => g.roles({ of: "x" }), /roles has no option "of"/);
+  assert.throws(
+    () => createGenerator({ layouts: { x: solid("base") } }).roles(),
+    /the look has no palette/,
+  );
+});
+
+test("problems lists the colours of a stored design that don't keep to its roles, and changes lists the item", () => {
+  const was = make({ roles: { ...roles, base: {}, a: {} } }),
+    g = make();
+  const item = (c, more) => ({
+    id: "x",
+    design: { colours: c, patterns: { field: "flat" }, seed: 1, ...more },
+  });
+  const kept = item({ base: "butter", a: "navy", b: "plum" });
+  assert.deepEqual(g.problems(kept), []);
+  const hand = item({ base: "navy", a: "plum", b: "mint" });
+  const problems = [
+    {
+      item: "x",
+      kind: "colour",
+      field: "base",
+      value: "navy",
+      problem: "from",
+    },
+    {
+      item: "x",
+      kind: "colour",
+      field: "a",
+      value: "plum",
+      problem: "against",
+      against: "base",
+      needs: 3,
+      contrast: 1.23,
+    },
+  ];
+  assert.deepEqual(g.problems(hand), problems);
+  const { items } = was.changes([kept, { ...hand, id: "y" }], g);
+  assert.deepEqual(items, [
+    {
+      id: "y",
+      layouts: [],
+      errors: [],
+      unsized: [],
+      problems: problems.map((p) => ({ ...p, item: "y" })),
+    },
+  ]);
+  // a draft's colours aren't judged, and a role a design lacks is by the colour it is drawn with
+  assert.deepEqual(
+    g.problems({ id: "x", design: { colours: { base: "navy" }, seed: 1 } }),
+    [],
+  );
+  assert.deepEqual(g.problems(item({ base: "butter", a: "navy" })), []);
+  const few = make({ roles: { ...roles, b: { from: ["navy"] } } });
+  assert.deepEqual(
+    few
+      .problems(item({ base: "butter", a: "navy" }))
+      .map((p) => [p.field, p.problem]),
+    [["b", "from"]],
+  );
+  // any of a rhythm's lists counts
+  const turning = make({
+    roles: { ...roles, base: { from: [pale, ["navy"]], rhythm: [0] }, a: {} },
+  });
+  assert.deepEqual(
+    turning.problems(item({ base: "navy", a: "butter", b: "mint" })),
+    [],
+  );
+});

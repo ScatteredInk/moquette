@@ -2413,3 +2413,106 @@ test("a named choice for the disc's paper: compose stores it, changes lists the 
     stored.map((x) => ({ ...x.design, choices: { label: "small" } })),
   );
 });
+
+test("a look with roles: compose equals the library's, vocabulary prints what each role can have, stored designs draw the same, and colours outside the roles are warned of (#238)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  for (const [k, f] of Object.entries(look.fonts))
+    look.fonts[k] = join(EXAMPLES, f);
+  const before = JSON.parse(JSON.stringify(look));
+  const { loud, ink, fixed, colours } = look.palette;
+  const quiet = Object.keys(colours).filter((c) => !loud.includes(c));
+  look.palette = { colours };
+  look.roles = {
+    base: { from: [quiet, loud], rhythm: [0, 1] },
+    a: { against: { base: 1.5 } },
+    b: { against: { base: 1.5 } },
+    c: { against: { base: 1.5 } },
+    contrast: { against: { base: 1.5 } },
+    ink,
+    ...fixed,
+  };
+  const save = () =>
+    writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  save();
+  const made = ({ fonts, ...rest }) =>
+    createGenerator({
+      ...rest,
+      fonts: Object.fromEntries(
+        Object.entries(fonts).map(([k, f]) => [k, loadFont(readFileSync(f))]),
+      ),
+    });
+  const gen = made(look);
+  const compose = () =>
+    moquette(dir, "compose", "records.json", "--items", "items.json");
+  assert.equal(compose().code, 0);
+  const items = readFileSync(join(dir, "items.json"), "utf8");
+  assert.equal(
+    items,
+    formatCollection(gen.compose(parseCollection(original)).collection),
+  );
+
+  // designs stored with base, accents and contrast draw as they did
+  const stored = parseCollection(original).filter((x) => x.design);
+  const old = made(before);
+  const images = (path) => readFileSync(join(EXAMPLES, path));
+  for (const item of stored)
+    for (const layout of Object.keys(look.sizes))
+      assert.equal(
+        gen.draw(item, layout, { images }).svg,
+        old.draw(item, layout, { images }).svg,
+        `${item.id} ${layout}`,
+      );
+
+  const words = moquette(dir, "vocabulary", "records.json");
+  assert.equal(words.err, "");
+  assert.ok(
+    words.out.includes(`\nroles      base: ${gen.roles().base.join(", ")}\n`),
+  );
+  assert.match(words.out, /^ {11}ink: #2a1a12$/m);
+  assert.deepEqual(
+    JSON.parse(moquette(dir, "vocabulary", "records.json", "--json").out).roles,
+    gen.roles(),
+  );
+
+  // a base no design can have is warned of by every command, and stored colours by those that draw, or refused by --strict
+  look.roles.base = { from: ["cream", "tan", "chocolate"] };
+  look.roles.a = { from: ["cream", "sky"], against: { base: 6 } };
+  save();
+  const next = made(look);
+  assert.deepEqual(next.roles().base, ["chocolate"]);
+  const never =
+    /warning: colours no design can have in their role:\n {2}roles\.base\.from: cream, tan\n/;
+  assert.match(moquette(dir, "vocabulary", "records.json").err, never);
+  const [first] = stored;
+  const draw = (...more) =>
+    moquette(
+      dir,
+      "draw",
+      "records.json",
+      "--layout",
+      "sleeve",
+      "--items",
+      "items.json",
+      "--item",
+      first.id,
+      ...more,
+    );
+  const drawn = draw();
+  assert.equal(drawn.code, 0, drawn.err);
+  assert.match(drawn.err, never);
+  const [problem] = next.problems(first);
+  assert.equal(problem.kind, "colour");
+  assert.match(
+    drawn.err,
+    new RegExp(
+      `warning: colours that don't keep to the look's roles:\\n {2}item "${first.id}": ${problem.field} ${problem.value} `,
+    ),
+  );
+  const strict = draw("--strict");
+  assert.equal(strict.code, 1);
+  assert.match(strict.err, /--strict: colours that don't keep to the look's/);
+  assert.equal(strict.out, "");
+});

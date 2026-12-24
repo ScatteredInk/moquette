@@ -2272,6 +2272,9 @@ function generatorOf(look, inVariant = null) {
     const out = [];
     for (const name of Object.keys(layouts))
       out.push(...missingIn(item.id, name, design, fields));
+    if (coloured && design && !choicesOnly(design))
+      for (const p of scheme.problems(design, seedOf(design)))
+        out.push({ item: item.id, kind: "colour", ...p });
     for (const kind of KINDS)
       for (const field of Object.keys(fields[kind]))
         if (!anyRead[kind].has(field))
@@ -2352,6 +2355,20 @@ function generatorOf(look, inVariant = null) {
       );
     return scheme.slots(design, seedOf(design));
   };
+
+  /**
+   * What each colour role of the look can have: a role that is a hex colour, that colour; any other, the names of the
+   * palette's colours some design can have there, which `against` can make fewer than its `from`. In a look without
+   * `roles`, every colour of the palette.
+   * @param {import('./types.js').VariantOption} [opts]
+   * @returns {Record<string, string | string[]>} by role, in the look's order
+   * @throws {Error} in a look without a palette; in a look with variants, if there is no variant to give the roles of
+   */
+  function roles(opts) {
+    variantOption(opts, "roles");
+    if (!coloured) throw new Error(NO_PALETTE);
+    return scheme.takes();
+  }
 
   /**
    * The colours of a design, without drawing: the colour slot → hex map draw paints with (base, the accent slots, contrast,
@@ -2436,6 +2453,7 @@ function generatorOf(look, inVariant = null) {
     draw,
     geometry,
     colours,
+    roles,
     textColour,
     problems,
     reads,
@@ -3327,6 +3345,7 @@ function generatorWithVariants(look, variants) {
       drawing(item, name).geometry(item, name, opts),
     colours: (design, opts) =>
       inVariant(variantOption(opts, "colours"), "colours").colours(design),
+    roles: (opts) => inVariant(variantOption(opts, "roles"), "roles").roles(),
     textColour: (design, opts) =>
       inVariant(textColourOptions(opts).variant, "textColour").textColour(
         design,

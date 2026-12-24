@@ -20,6 +20,13 @@ See [Upgrading](#upgrading). The CLI never writes a config.
 
 [`examples/indigo.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/indigo.json) and [`examples/geometric.json`](https://github.com/ScatteredInk/moquette/blob/main/examples/geometric.json) are complete configs.
 
+Every command that reads a config warns on stderr of a colour listed in a role's [`from`](/guide/colour#roles) that no design can have there:
+
+```
+moquette compose: warning: colours no design can have in their role:
+  roles.a.from: orange, gold
+```
+
 **Errors:** a command that fails prints the error to stderr and exits with status 1. Usage errors also print the command's help.
 
 ## init
@@ -36,7 +43,7 @@ Writes a starter config (default `moquette.json`) with a palette, patterns, moti
 moquette vocabulary <config> [--json]
 ```
 
-Lists the colours, patterns (with open patterns expanded per motif), motifs, windows, fonts, layouts and slots, and the look's [named choices](/guide/choices), each on a line with its values, and [variants](/guide/variants), if it has any. `--json` prints `gen.vocabulary`, whose `choices` is `{}` and `variants` `[]` in a look without them.
+Lists the colours, what each [colour role](/guide/colour#roles) can have (for each variant, in a config with variants), patterns (with open patterns expanded per motif), motifs, windows, fonts, layouts and slots, and the look's [named choices](/guide/choices), each on a line with its values, and [variants](/guide/variants), if it has any. `--json` prints `gen.vocabulary`, whose `choices` is `{}` and `variants` `[]` in a look without them.
 
 ## The items file
 
@@ -110,12 +117,12 @@ Draws one item with its stored design, and prints one SVG or writes it with `-o`
 | `--param <name>=<value>` | value for `param(name)` and `lookup(name, …)` in the layout; numbers and `true`/`false` are converted; repeatable |
 | `--text <field>=<text>` | text for the layout's text nodes, kept as text; repeatable |
 | `--id <prefix>` | SVG id prefix |
-| `--strict` | also fail, writing nothing, if the item has fields no layout reads |
+| `--strict` | also fail, writing nothing, if the item has fields no layout reads, or colours that don't keep to the look's [roles](/guide/colour#roles) |
 | `-o, --out <file>` | output file |
 
 `--text`, `--content` and `--param` are laid over the item's `text`, `content` and `params` field by field, for this drawing only. The size is `--size`, else the item's `sizes[layout]`, else the config's `sizes[layout]`, as `draw` in the library takes it; with none, it is an error.
 
-An item missing a field the drawing requires is an error naming the item, the layout and every field, and the exit status is 1. Fields of the item that no layout reads are listed on stderr as a warning, as `gen.problems` reports them; with `--strict`, they are an error.
+An item missing a field the drawing requires is an error naming the item, the layout and every field, and the exit status is 1. Fields of the item that no layout reads, and colours of its design that don't keep to the look's [roles](/guide/colour#roles), are listed on stderr as warnings, as `gen.problems` reports them; with `--strict`, they are an error.
 
 ```sh
 moquette draw examples/indigo.json --items items.json --item first-post --layout poster -o poster.svg
@@ -132,8 +139,8 @@ Writes `<id>-<layout>.svg` for every item and every layout it has a size for, dr
 
 - A draft is drawn with the design `compose` gives it on this run, in the series' order, and a warning listing the drafts goes to stderr. The design isn't stored. A layout with a [fixed design](/guide/layouts#fixed-designs) is drawn with it, for drafts too.
 - A drawing that needs a field its item doesn't have is an error: the message lists every such drawing, with the item, the layout and the fields, the exit status is 1, and nothing is written.
-- Fields of the items that no layout reads are listed on stderr as a warning.
-- With `--strict`, a draft or a field no layout reads is an error: the message lists them, the exit status is 1, and nothing is written.
+- Fields of the items that no layout reads, and colours that don't keep to the look's [roles](/guide/colour#roles), are listed on stderr as warnings.
+- With `--strict`, a draft, a field no layout reads or a colour that doesn't keep to its role is an error: the message lists them, the exit status is 1, and nothing is written.
 - Items named by ids as arguments have no fields: they are drawn with placeholders ([Missing fields](/guide/drawing#missing-fields)).
 
 In file names, each run of characters other than ASCII letters, digits, `_`, `.` and `-` in an id or layout name becomes one `-`, and a `-` left at either end is dropped: `carte-été` becomes `carte--t`. Every layout, size and file name is checked, and every SVG drawn, before anything is written: an unknown layout, a missing size, or two ids that would share a file name, is an error.
