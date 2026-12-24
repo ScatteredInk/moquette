@@ -108,6 +108,7 @@ const GUIDE = {
   step: ["Values", "../guide/patterns.html#values"],
   once: ["Values", "../guide/patterns.html#values"],
   shared: ["Values", "../guide/patterns.html#values"],
+  among: ["Copies of a part", "shapes.html#copies-of-a-part"],
   param: ["Values", "../guide/patterns.html#values"],
   lookup: [
     "Choosing by an item's params",

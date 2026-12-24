@@ -59,6 +59,14 @@ export function once(value: any, key?: string): import("./types.js").ValueNode;
  */
 export function shared(value: any, key: string): import("./types.js").ValueNode;
 /**
+ * A number divided by how many copies a built shape's part has, for a width that shrinks as the copies grow: `among(5)` is 1
+ * with five copies and 1.25 with four. Only the `size` and `rotate` of a part with `copies` can hold it. In JSON,
+ * `{ value: 'among', of }`.
+ * @param {number | import('./types.js').ValueNode} value  a number, or a value that gives one
+ * @returns {import('./types.js').ValueNode}
+ */
+export function among(value: number | import("./types.js").ValueNode): import("./types.js").ValueNode;
+/**
  * A value the caller supplies at draw time (DrawOptions.params), or `otherwise` (itself a value) when it doesn't.
  * @param {string} name
  * @param {any} [otherwise]

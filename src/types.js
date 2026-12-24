@@ -37,7 +37,7 @@
 
 /**
  * A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`.
- * @typedef {{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'param' | 'lookup' | 'byVariant' | 'byChoice', [key: string]: any }} ValueNode
+ * @typedef {{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'among' | 'param' | 'lookup' | 'byVariant' | 'byChoice', [key: string]: any }} ValueNode
  */
 
 /**
@@ -502,6 +502,13 @@
  */
 
 /**
+ * A value node that gives a number divided by how many copies a built shape's part has. Made by among().
+ * @typedef {object} AmongNode
+ * @property {'among'} value
+ * @property {number | ValueNode} of  the number shared among the copies
+ */
+
+/**
  * A value node that gives one of the item's params. Made by param().
  * @typedef {object} ParamNode
  * @property {'param'} value
@@ -558,6 +565,8 @@
  * @property {Value<'x' | 'y' | false>} [mirror]  flips the part across its centre
  * @property {Value<boolean>} [cut]  true cuts the part from the area; false joins it
  * @property {Value<boolean>} [when]  false leaves the part out
+ * @property {Value<number>} [copies]  how many times the part is drawn, from 1 to 360, each copy turned a further 1/copies of a turn about the box's centre
+ * @property {boolean} [own]  true draws the random values of the built shape it names for this part alone
  * @property {string} [key]  names the part for its random values
  */
 

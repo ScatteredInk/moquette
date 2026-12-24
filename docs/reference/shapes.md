@@ -88,7 +88,7 @@ userShapes: {
   <figure v-for="s in data.built" :key="s.name"><div v-html="s.svg"></div><figcaption>{{ s.name }}</figcaption></figure>
 </div>
 
-A part is `{ shape, at, size, rotate, mirror, cut, when, key }`; any other key is refused.
+A part is `{ shape, at, size, rotate, mirror, cut, when, copies, own, key }`; any other key is refused.
 
 | option | default | meaning |
 |---|---|---|
@@ -99,6 +99,8 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, key }`; any other key i
 | `mirror` | | `'x'` or `'y'`, as on a pattern's `shape` |
 | `cut` | `false` | `true` cuts the part from the area; `false` joins it |
 | `when` | | the part is left out when it is false |
+| `copies` | | how many times the part is drawn round the box's centre, a whole number from 1 to 360 ([Copies of a part](#copies-of-a-part)) |
+| `own` | `false` | `true` draws the random values of the built shape it names for this part alone ([A draw of its own](#a-draw-of-its-own)); not a value |
 | `key` | | a string that names the part for its random values, in place of its place in `parts` |
 
 - A part is sized and mirrored first, then turned, then placed at `at`. A part whose `when` is false, or whose size is 0 or less, is left out.
@@ -109,35 +111,47 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, key }`; any other key i
 - A built shape keeps its proportions when any shape its parts can name does.
 - `createGenerator` checks every shape a part can name, including each entry of a `pick`, `lookup`, `byVariant` or `byChoice`, and refuses a built shape that reaches itself, naming the chain.
 - A built shape is used by name wherever a shape is: a pattern's `shape`, a cutout's `shape`, `motifs`, `windows` and open patterns, such as `tiles(club)`. It has no inline form.
-- Every time a built shape is drawn, each of its parts counts against the drawing's [limits](/guide/patterns#output) as a pattern node does, and a part that names a built shape counts that shape's parts as well. A part that is left out counts as one node.
+- Every time a built shape is drawn, each of its parts counts against the drawing's [limits](/guide/patterns#output) as a pattern node does, and a part that names a built shape counts that shape's parts as well. Each of a part's `copies` counts as a part. A part that is left out counts as one node.
+- Joining takes longer the more parts there are and the more they cross: a hundred thin petals round one centre take a tenth or two of a second as `copies` and about a second as parts written out, and 360 `copies` take about a second. A drawing whose shapes with curves, `copies` or `own` need more than about two seconds' work is refused with an error that names the shape. The work is counted, not timed, so the same drawing is refused on every machine. A shape of lines and arcs alone, without `copies` or `own`, has no such limit.
 - A built shape holds a child as any shape does, in a cutout or a pattern's `shape`, and the child is clipped to its outline, holes included. A cutout's `fill` is painted in the same box for every design: 1.2 × the cutout's size about its centre (for `[w, h]`, each side). Any other child, such as a `split`, is framed by the outline's bounding box at its drawn size, so a layout inside a built shape whose parts vary follows the outline from design to design.
 - The outline is the same in every JavaScript engine. Placing a part turns it with sine and cosine when `rotate` isn't a right angle, as `star(n,k)` and `polygon(n)` place their points; each point is then rounded to 6 decimal places, and the rest is worked out with arithmetic and square roots only. Points that round to the same place are one point, and an edge that passes that close to a point passes through it.
 
+#### Copies of a part
+
+`copies` places the part as its other options say, then draws it that many times, each copy turned a further 1/`copies` of a turn about the box's centre, clockwise, as `rotate` turns.
+
+- `copies` is a number, `pick`, `lookup`, `byVariant`, `byChoice`, `param` or `once(value, key)`, drawn once per design for the part. `createGenerator` refuses `range`, `chance` and any number that isn't whole; drawing refuses one a param gives.
+- Every other option is worked out for each copy, with random values of its own: `rotate: range(-7, 7)` turns each a little differently, and `when: chance(.9)` leaves out some. `once(value, key)` is still one value for the whole shape.
+- The copies are joined, or cut, where the part stands in `parts`. They are no counter, so `cycleBy('copy', …)` is refused in a part.
+- `among(value)` is the value divided by the number of copies: `among(5)` is 1 with five copies and 1.25 with four. It is for a width that shrinks as the copies grow. It takes a number or a value that gives one, and only the `size` and `rotate` of a part with `copies` can use it.
+
+#### A draw of its own
+
+A built shape named as a part is the same shape wherever one design draws it. With `own: true`, the part draws the shape it names, and those that one names in turn, with random values for that part alone. With `copies` as well, each copy is a draw of its own. On a part whose shape is a path, `own` does nothing. Two shapes that should match read a [named choice](/guide/choices#sharing-a-choice) instead.
+
 #### Values in parts
 
-A part's options other than `shape` and `key` can be `pick`, `range`, `chance`, `lookup`, `byVariant`, `byChoice`, `param` or `once(value, key)`. A shape belongs to the item, not to a cell, so `createGenerator` refuses `cycle`, `step`, `shared`, and `once` without a key, in a part.
+A part's options other than `shape`, `copies`, `own` and `key` can be `pick`, `range`, `chance`, `lookup`, `byVariant`, `byChoice`, `param` or `once(value, key)`. A shape belongs to the item, not to a cell, so `createGenerator` refuses `cycle`, `step`, `shared`, and `once` without a key, in a part.
 
 - `pick`, `range` and `chance` are drawn once per design, not per cell, from the design's seed. One design draws the same shape in every layout, cutout and pattern cell, and inside other shapes; the next design draws its own. `compose` and the design record nothing for a shape's parts.
-- A value's key is the design's seed, the built shape's name, the part's `key` or place, and the option (and for `at` and `[w, h]`, which number); a `key` of "1" is not the place 1. Adding a part after the others leaves the numbers of the others unchanged; to insert one before them, give the parts `key`s. Renaming a built shape redraws it.
+- A value's key is the design's seed, the built shape's name, the part's `key` or place, the copy's number for a part with `copies`, and the option (and for `at` and `[w, h]`, which number); a `key` of "1" is not the place 1. Adding a part after the others leaves the numbers of the others unchanged; to insert one before them, give the parts `key`s. Renaming a built shape redraws it, and so does adding `copies` to a part.
 - `once(value, key)` gives every part of the shape that uses the same key one value per design, so a random shape can be symmetrical, as the club's three leaves are. Its key is the design's seed, the shape's name and the `once` key, and it holds within that shape only, not across the design's layouts and patterns. Two built shapes that should draw the same form read a [named choice](/guide/choices#sharing-a-choice).
-- A built shape named as a part is keyed by its own name, so two parts that name the same built shape draw the same shape.
+- A built shape named as a part is keyed by its own name, so two parts that name the same built shape draw the same shape, unless one has `own: true`, whose key then comes before the shape's.
 
 #### An outline that varies
 
-The numbers in a shape's path are the same in every design, but a built shape can repeat one path in parts that vary. Here one petal, drawn from the box's centre to its top edge, is turned about the centre. Each petal has its own length and a small turn of its own, and the design picks the number of petals.
+The numbers in a shape's path are the same in every design, but a built shape can repeat one path in copies that vary. Here one petal, drawn from the box's centre to its top edge, is copied round the centre. The design picks the number of petals, `among` keeps their width in step with it, and each petal has its own length and a small turn of its own. `other` is a second bloom on the same design, with values of its own.
 
 ```js
-const bloom = (n) => ({ parts: Array.from({ length: n }, (_, i) => ({
-  shape: 'petal', size: [5 / n, range(.75, 1)], rotate: range((i - .1) * 360 / n, (i + .1) * 360 / n),
-})) })
-
 userShapes: {
   petal: [
     ['M', .05, 0], ['C', .05, -.12, .155, -.17, .155, -.3], ['C', .155, -.41, .086, -.5, 0, -.5],
     ['C', -.086, -.5, -.155, -.41, -.155, -.3], ['C', -.155, -.17, -.05, -.12, -.05, 0], ['Z'],
   ],
-  'bloom-4': bloom(4), 'bloom-5': bloom(5), 'bloom-6': bloom(6),
-  bloom: { parts: [{ shape: pick('bloom-4', 'bloom-5', 'bloom-6') }] },
+  bloom: { parts: [{
+    shape: 'petal', copies: pick(4, 5, 6, 7), rotate: range(-7, 7), size: [among(range(3.9, 4.7)), range(.72, 1)],
+  }] },
+  other: { parts: [{ shape: 'bloom', own: true }] },
 }
 ```
 

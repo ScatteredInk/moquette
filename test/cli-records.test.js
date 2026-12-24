@@ -445,6 +445,77 @@ test("draw draws a disc whose label is a built circle with a cut spindle hole, a
   assert.deepEqual(pixel(png, 240, 300), paper);
 });
 
+test("draw gives a mark of curved petals the outline the library gives it (#205 L15)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  const config = JSON.parse(readFileSync(CONFIG, "utf8"));
+  const font = join(EXAMPLES, "fonts", "Anton-Regular.ttf");
+  // the paper label becomes a flower: a petal with curves, copied round the centre as often as the design draws, and
+  // drawn for the label alone
+  config.userShapes = {
+    petal: [
+      ["M", 0.05, 0],
+      ["C", 0.05, -0.2, 0.2, -0.5, 0, -0.5],
+      ["Q", -0.2, -0.4, -0.05, 0],
+      ["Z"],
+    ],
+    flower: {
+      parts: [
+        {
+          shape: "petal",
+          copies: { value: "pick", values: [5, 6, 7] },
+          size: [
+            { value: "among", of: { value: "range", min: 8, max: 10 } },
+            { value: "range", min: 0.7, max: 1 },
+          ],
+        },
+      ],
+    },
+    label: { parts: [{ shape: "flower", own: true }] },
+  };
+  config.layouts.disc.children.find((c) => c.colour === "paper").shape =
+    "label";
+  writeFileSync(
+    join(dir, "flower.json"),
+    JSON.stringify({ ...config, fonts: { anton: font } }),
+  );
+  const gen = createGenerator({
+    ...config,
+    fonts: { anton: loadFont(readFileSync(font)) },
+  });
+  const outlines = parseCollection(original)
+    .slice(0, 3)
+    .map((item) => {
+      const r = moquette(
+        dir,
+        "draw",
+        "flower.json",
+        "--layout",
+        "disc",
+        "--items",
+        "items.json",
+        "--item",
+        item.id,
+        "-o",
+        "flower.svg",
+      );
+      assert.equal(r.code, 0, r.err);
+      const { outline } = gen
+        .geometry(item, "disc")
+        .regions.find((region) => region.shape === "label");
+      assert.match(outline, /C/);
+      assert.ok(
+        readFileSync(join(dir, "flower.svg"), "utf8").includes(
+          `d="${outline}"`,
+        ),
+        item.id,
+      );
+      return outline;
+    });
+  assert.equal(new Set(outlines).size, 3);
+});
+
 test("a fixed design: every record's inner sleeve is the same SVG, drafts included, and compose chooses nothing for it (#163 D13)", {
   skip,
 }, (t) => {

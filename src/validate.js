@@ -264,6 +264,7 @@ export const VALUE_OPTIONS = {
   step: ["from", "increment", "by"],
   once: ["of", "key"],
   shared: ["of", "key"],
+  among: ["of"],
   param: ["name", "otherwise"],
   lookup: ["name", "values", "otherwise"],
   byVariant: ["values", "otherwise"],
@@ -277,6 +278,7 @@ export const VALUE_REQUIRED = {
   step: ["from", "increment", "by"],
   once: ["of"],
   shared: ["of", "key"],
+  among: ["of"],
   param: ["name"],
   lookup: ["name", "values"],
   byVariant: ["values"],
@@ -526,11 +528,11 @@ const nodePath = (node, path) => {
   return path;
 };
 
-/** a value: a constant, an array of values, or a value node */
-export function checkValue(v, path) {
+/** a value: a constant, an array of values, or a value node; `copied` where among has copies to share a number among */
+export function checkValue(v, path, copied = false) {
   if (Array.isArray(v)) {
     v.forEach((x, i) => {
-      checkValue(x, `${path}[${i}]`);
+      checkValue(x, `${path}[${i}]`, copied);
     });
     return;
   }
@@ -541,6 +543,11 @@ export function checkValue(v, path) {
       `"${v.value}" is not a kind of value; use one of ${VALUE_KINDS.join(", ")}`,
     );
   if (!isValue(v)) return;
+  if (v.value === "among" && !copied)
+    fail(
+      path,
+      "among shares a number among the copies of a built shape's part: only the size and rotate of a part with copies can use it",
+    );
   checkKeys(
     v,
     v.value,
@@ -565,12 +572,13 @@ export function checkValue(v, path) {
   if (isTable(v)) {
     checkTable(v, path);
     for (const [k, x] of Object.entries(v.values))
-      checkValue(x, entryPath(path, k));
-    if (v.otherwise !== undefined) checkValue(v.otherwise, `${path}.otherwise`);
+      checkValue(x, entryPath(path, k), copied);
+    if (v.otherwise !== undefined)
+      checkValue(v.otherwise, `${path}.otherwise`, copied);
     return;
   }
   for (const [k, x] of Object.entries(v))
-    if (k !== "value") checkValue(x, `${path}.${k}`);
+    if (k !== "value") checkValue(x, `${path}.${k}`, copied);
 }
 
 /**
@@ -586,6 +594,7 @@ export function leaves(v) {
       return (Array.isArray(v.values) ? v.values : []).flatMap(leaves);
     case "once":
     case "shared":
+    case "among":
       return leaves(v.of);
     case "param":
       return v.otherwise === undefined ? [] : leaves(v.otherwise);

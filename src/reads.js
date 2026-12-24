@@ -68,7 +68,7 @@ const PER_CELL = ["cycle", "pick", "range", "chance", "step", "shared"];
 // values drawn at random
 const RANDOM = ["pick", "range", "chance"];
 /** whether a value holds a value drawn at random, or a byChoice a draft's design is still to choose */
-const random = (v) =>
+export const random = (v) =>
   Array.isArray(v)
     ? v.some(random)
     : isObject(v) &&
