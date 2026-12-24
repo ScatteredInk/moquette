@@ -506,6 +506,16 @@ export function colourScheme(
       return out;
     },
     /** a design with its contrast stored: its own or, without one, the one it is drawn with */
+    /** what each role can have: a fixed one its hex value, any other the palette's colours */
+    takes: () =>
+      Object.fromEntries(
+        [...roles].map(([name, role]) => [
+          name,
+          typeof role === "string" ? role : names.slice(),
+        ]),
+      ),
+    // the rules give way without a report
+    problems: () => [],
     whole(design) {
       if (coloursIn(design).contrast !== undefined) return design;
       const contrast = contrastOf(inOldForm(design));

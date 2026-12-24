@@ -1961,6 +1961,9 @@ export type Geometry = {
  * `unread`: a field of the item's text, content or params that no layout reads. The item's variant is a problem of the kind
  * `variant`, with the field `variant`: `missing` when it names none and the look has no `defaultVariant`, `unmatched` when
  * the look doesn't have it, `unread` in a look without variants.
+ *
+ * `from` and `against`: a colour of the item's design that its role in the look doesn't allow, `from` when the role's `from`
+ * doesn't list it, `against` when it has too little contrast with another role's colour. The item draws with it.
  */
 export type Problem = {
     /**
@@ -1976,13 +1979,28 @@ export type Problem = {
      * design draws
      */
     alternative?: string | undefined;
-    kind: "text" | "content" | "params" | "variant";
+    kind: "text" | "content" | "params" | "variant" | "colour";
+    /**
+     * for a colour, its role
+     */
     field: string;
     /**
-     * for an unmatched param or variant, its value
+     * for an unmatched param or variant, its value; for a colour, its name
      */
     value?: any;
-    problem: "missing" | "unmatched" | "unread";
+    problem: "missing" | "unmatched" | "unread" | "from" | "against";
+    /**
+     * for `against`, the role the colour has too little contrast with
+     */
+    against?: string | undefined;
+    /**
+     * for `against`, the least contrast the look gives
+     */
+    needs?: number | undefined;
+    /**
+     * for `against`, the contrast the colour has, rounded down to two decimals
+     */
+    contrast?: number | undefined;
 };
 /**
  * One field a layout reads. A text field is required unless every text node reading it is optional; an image, when a
@@ -2108,6 +2126,10 @@ export type Generator = {
      * the colour slot → hex map draw paints a design with: base, the accent slots, contrast (the derived one, for a design without one), ink and every fixed colour; in a look with variants, those of `options.variant`, or `defaultVariant`, and throws if there is neither; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
      */
     colours: (design: Design, options?: VariantOption) => Record<string, string>;
+    /**
+     * what each colour role can have: a role that is a hex colour, that colour; any other, the names of the palette's colours some design can have there (in a look without `roles`, every colour); in a look with variants, the roles of `options.variant`, or `defaultVariant`, and throws if there is neither; throws "the look has no palette" in a look without one
+     */
+    roles: (options?: VariantOption) => Record<string, string | string[]>;
     /**
      * the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or both `colour` and `color` or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
      */

@@ -304,18 +304,73 @@ export function roleScheme(palette, roles, spread) {
   };
 
   // a look in which no design is possible is refused, at any place of its rhythms
-  const seen = new Set(),
+  const seen = new Map(),
     beats = chosen.map((r) => r.rhythm.length),
     gcd = (a, b) => (b ? gcd(b, a % b) : a),
     places = beats.reduce((a, b) => (a * b) / gcd(a, b), 1);
   for (let n = 0; n < places; n++) {
     const lists = chosen.map((r) => r.rhythm[n % r.rhythm.length]).join();
     if (seen.has(lists)) continue;
-    seen.add(lists);
+    seen.set(lists, n);
     if (!possible({}, chosen, n))
       throw new Error(
         `${why({}, chosen, n)}${places > 1 ? ` (at place ${n + 1} of its rhythm)` : ""}`,
       );
+  }
+
+  // the colours some design can have in each role, looked for once, when first asked for
+  let canTake;
+  const takes = () => {
+    canTake ??= new Map(
+      chosen.map((role) => {
+        const others = chosen.filter((r) => r !== role);
+        const possibleAt = (c, n) =>
+          mayTake(role, {}, n).includes(c) &&
+          possible({ [role.name]: c }, others, n);
+        return [
+          role.name,
+          listAt(role).filter((c) =>
+            [...seen.values()].some((n) => possibleAt(c, n)),
+          ),
+        ];
+      }),
+    );
+    return Object.fromEntries(
+      Object.entries(roles).map(([name, role]) => [
+        name,
+        typeof role === "string" ? role : [...canTake.get(name)],
+      ]),
+    );
+  };
+
+  /**
+   * What a stored design's colours don't keep to, as `{ field, value, problem }`: the role, its colour, and 'from' for a
+   * colour none of its lists has, or 'against' with the role it is measured with, the contrast it needs and has. A role
+   * the design lacks is judged by the colour it is drawn with
+   */
+  function problems(design, seed) {
+    const colours = complete(read(design), seed);
+    return chosen.flatMap((role) => {
+      const field = role.name,
+        value = colours[field];
+      return [
+        ...(listAt(role).includes(value)
+          ? []
+          : [{ field, value, problem: "from" }]),
+        ...role.against
+          .map(([against, needs]) => ({
+            field,
+            value,
+            problem: "against",
+            against,
+            needs,
+            contrast: ratio(hex(value), hexIn(colours, against)),
+          }))
+          .filter(({ needs, contrast }) => contrast < needs)
+          // rounded down, so that it reads as less than the contrast needed
+          .map((p) => ({ ...p, contrast: Math.floor(p.contrast * 100) / 100 })),
+      ];
+    });
   }
 
   /** a design's colours, or those pinned for one, for this look's chosen roles; each is a colour, and no two are the same */
@@ -442,6 +497,8 @@ export function roleScheme(palette, roles, spread) {
     check: (design) => void complete(read(design), ""),
     composer,
     whole,
+    takes,
+    problems,
     /** the colour a design gives each chosen role, `[its field, the colour]`; one it lacks has none */
     fields(design) {
       const given = coloursIn(design);

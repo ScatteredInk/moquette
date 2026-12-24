@@ -66,6 +66,8 @@ Each role is a colour slot, by its name. Its value is a hex colour, the same in 
 The design's own random draw settles the rest. In a look with variants, the previous design is both the one before in the series and the one before in the variant, and uses and rhythms are counted within the variant.
 
 - `createGenerator` refuses a look in which no design is possible, at any place of its rhythms, with the role and what it needs: `role "a" needs 3 against base; no colour of its 6 reaches it on any base`. The palette needs no spare colour.
+- `gen.roles()` returns what each role can have: its hex colour, or the names of the colours some design can have there. `against` can make these fewer than `from`: with the look above and `against: { base: 7 }` on `a`, `gen.roles().a` is `['navy', 'plum']`. In a look with variants, `gen.roles({ variant })` returns a variant's.
+- `gen.problems(item)` lists the colours of a stored design that don't keep to the roles ([Missing fields](/guide/drawing#missing-fields)). They draw all the same.
 - `ink` is the default colour of text and rules, `contrast` of an `edge`, and `base` of a cutout and of a text's `light`. Without one of these roles, a node that leaves the option out is refused, naming it. `overprint` leaves `base` unprinted; without it, every colour multiplies.
 - A role can't be named with a whole number, such as `2`: JavaScript lists such names before others, and roles are filled in the order written.
 - `check` accepts a design when each role has a colour of the palette and no two are the same. It doesn't read `from` or `against`, so a colour chosen by hand stays.

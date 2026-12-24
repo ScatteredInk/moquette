@@ -39,7 +39,7 @@ Usage: moquette <command> [options]
 
 Commands:
   init [file]                 write a starter generator config to edit (default moquette.json)
-  vocabulary <config>         list the generator's colours, patterns, motifs, windows, layouts, fonts, slots, choices and variants
+  vocabulary <config>         list the generator's colours, roles, patterns, motifs, windows, layouts, fonts, slots, choices and variants
   compose <config> [id…]      give every item without a design one, and store it in the items file
   draw <config>               draw one item, or one design, into one layout as SVG
   render <config>             draw every item into every layout it has a size for, as files in a folder
@@ -89,7 +89,7 @@ reads are listed on stderr. A design given with --design is drawn with placehold
   --param <name=value>     a value for param() and lookup() in the layout; repeatable
   --text <field=text>      text for the layout's text nodes; repeatable
   --id <prefix>            id prefix, to keep two copies on one page apart
-  --strict                 also fail if the item has fields no layout reads
+  --strict                 also fail if the item has fields no layout reads, or its colours don't keep to the look's roles
   -o, --out <file>         write to a file instead of stdout`,
   render: `Usage: moquette render <config> (--items <file|-> | id…) -o <folder> [--layouts a,b] [--strict]
 
@@ -101,7 +101,8 @@ as arguments are drawn with placeholders for the fields they lack.
   --items <file|->     the series, as in compose
   --variant <name>     the variant of the items named by ids, as in compose
   --layouts <a,b>      only these layouts (default: every layout the item has a size for)
-  --strict             refuse items without a design, and items with fields no layout reads: list them and write nothing
+  --strict             refuse items without a design, with fields no layout reads or with colours that don't keep to the
+                       look's roles: list them and write nothing
   -o, --out <folder>   where to write`,
   gallery: `Usage: moquette gallery <config> [--items <file|-> | id…] [--count n] [--strict] [-o page.html]
 
@@ -113,7 +114,8 @@ given, are drawn with placeholders for the fields they lack.
   --items <file|->   the series, as in compose (default: n items, item-1, item-2, …)
   --count <n>        how many items when none are given (default 6)
   --variant <name>   the variant of the items named by ids or made here, as in compose
-  --strict           refuse items without a design, and items with fields no layout reads: list them and write nothing
+  --strict           refuse items without a design, with fields no layout reads or with colours that don't keep to the
+                       look's roles: list them and write nothing
   -o, --out <file>   write to a file instead of stdout`,
   changes: `Usage: moquette changes <config> (<new-config> | --since <moquette>) --items <file|-> [options]
 
@@ -251,7 +253,7 @@ const SINCE = "moquette changes <config> --items <file> --since <moquette>";
  * the library's createGenerator; a config whose moquette names another version is refused with the CLI's way through in
  * place of the library's
  */
-function generatorOf(config) {
+function generatorOf(config, command, io) {
   if (config.moquette !== undefined) {
     const mismatch = versionMismatch(config.moquette);
     if (mismatch)
@@ -262,7 +264,47 @@ function generatorOf(config) {
         ),
       );
   }
-  return createGenerator(config);
+  const gen = createGenerator(config);
+  const never = neverTaken(config, gen);
+  if (never.length)
+    io.stderr.write(
+      `moquette ${command}: warning: colours no design can have in their role:\n  ${never.join("\n  ")}\n`,
+    );
+  return gen;
+}
+/** the colours a role's `from` lists that no design can have, a line for each list of a config's roles and its variants' */
+function neverTaken({ roles, variants }, gen) {
+  if (!gen.vocabulary.colours.length) return [];
+  const kinds = Object.entries(variants ?? {});
+  const line = (path, from, taken) => {
+    const never = [...new Set(from.flat())].filter(
+      (c) => !taken.some((list) => list.includes(c)),
+    );
+    return never.length ? [`${path}.from: ${never.join(", ")}`] : [];
+  };
+  const can = (role, variant) => gen.roles({ variant })[role];
+  const lists = (given) =>
+    Object.entries(given ?? {}).filter(([, role]) => role?.from);
+  return [
+    ...lists(roles).flatMap(([name, { from }]) => {
+      // the variants that take the look's own role
+      const taking = kinds.filter(([, v]) => v.roles?.[name] === undefined);
+      return kinds.length && !taking.length
+        ? []
+        : line(
+            `roles.${name}`,
+            from,
+            kinds.length
+              ? taking.map(([variant]) => can(name, variant))
+              : [can(name)],
+          );
+    }),
+    ...kinds.flatMap(([variant, v]) =>
+      lists(v.roles).flatMap(([name, { from }]) =>
+        line(`variants.${variant}.roles.${name}`, from, [can(name, variant)]),
+      ),
+    ),
+  ];
 }
 
 /** the series: from --items (a file, or - for stdin), else items named by the ids given as arguments */
@@ -417,10 +459,10 @@ function drawAll(gen, jobs) {
   return svgs;
 }
 /**
- * The fields of the items no layout reads, written to stderr as warnings; with --strict, an error listing them. Items the
- * CLI made have only the variant --variant gives them
+ * The fields of the items no layout reads, and the colours of their designs that don't keep to the look's roles, written
+ * to stderr as warnings; with --strict, an error listing them. Items the CLI made have only the variant --variant gives them
  */
-function unread(
+function warnOf(
   gen,
   items,
   values,
@@ -428,20 +470,26 @@ function unread(
   io,
   nameOf = ({ id }) => `item ${JSON.stringify(id)}`,
 ) {
-  const lines = items.flatMap((item) => {
-    const found = gen
-      .problems(item)
-      .filter((p) => p.problem === "unread")
-      .map(problemField);
-    return found.length ? [`${nameOf(item)}: ${found.join(", ")}`] : [];
-  });
-  if (!lines.length) return;
-  if (values.strict)
-    throw new Error(
-      `--strict: fields no layout reads; nothing was written:\n  ${lines.join("\n  ")}`,
+  const found = items.map((item) => [nameOf(item), gen.problems(item)]);
+  const listed = (what, is, written) => {
+    const lines = found.flatMap(([name, problems]) => {
+      const its = problems.filter(is).map(written);
+      return its.length ? [`${name}: ${its.join(", ")}`] : [];
+    });
+    if (!lines.length) return;
+    if (values.strict)
+      throw new Error(
+        `--strict: ${what}; nothing was written:\n  ${lines.join("\n  ")}`,
+      );
+    io.stderr.write(
+      `moquette ${command}: warning: ${what}:\n  ${lines.join("\n  ")}\n`,
     );
-  io.stderr.write(
-    `moquette ${command}: warning: fields no layout reads:\n  ${lines.join("\n  ")}\n`,
+  };
+  listed("fields no layout reads", (p) => p.problem === "unread", problemField);
+  listed(
+    "colours that don't keep to the look's roles",
+    (p) => p.kind === "colour",
+    colourProblem,
   );
 }
 const parseSize = (given) => {
@@ -546,9 +594,16 @@ async function previousOf(since, look, io) {
 /** the field of a problem: `text.title`, or `variant` */
 const problemField = ({ kind, field }) =>
   kind === "variant" ? kind : `${kind}.${field}`;
+/** a colour that doesn't keep to its role */
+const colourProblem = ({ problem, field, value, against, needs, contrast }) =>
+  problem === "from"
+    ? `${field} ${value} is not in its from`
+    : `${field} ${value} has ${contrast} against ${against}, and needs ${needs}`;
 /** a problem of an item changes lists, on one line */
 const problemLine = (p) =>
-  `${p.problem}: ${problemField(p)}${p.value !== undefined ? ` ${JSON.stringify(p.value)}` : ""}${p.layout !== undefined ? ` in ${JSON.stringify(p.layout)}${p.alternative !== undefined ? ` (${p.alternative})` : ""}` : ""}`;
+  p.kind === "colour"
+    ? `colour: ${colourProblem(p)}`
+    : `${p.problem}: ${problemField(p)}${p.value !== undefined ? ` ${JSON.stringify(p.value)}` : ""}${p.layout !== undefined ? ` in ${JSON.stringify(p.layout)}${p.alternative !== undefined ? ` (${p.alternative})` : ""}` : ""}`;
 /** the lines of `fixed` or of one item's entry in changes' or changesSince's result, headed by `head` */
 function changeLines(head, { layouts, errors, unsized, problems = [] }) {
   const lines = [];
@@ -710,14 +765,39 @@ const COMMANDS = {
       allowPositionals: true,
       options: { json: { type: "boolean" } },
     });
-    const v = generatorOf(await loadConfig(positionals[0], io)).vocabulary;
-    if (values.json) return write(io, null, compact(v));
+    const gen = generatorOf(
+        await loadConfig(positionals[0], io),
+        "vocabulary",
+        io,
+      ),
+      v = gen.vocabulary;
+    // by variant, in a config with variants
+    const roles = !v.colours.length
+      ? {}
+      : v.variants.length
+        ? Object.fromEntries(
+            v.variants.map((variant) => [variant, gen.roles({ variant })]),
+          )
+        : gen.roles();
+    if (values.json) return write(io, null, compact({ ...v, roles }));
     const line = (k, list) => `${k.padEnd(10)} ${list.join(", ")}`;
     write(
       io,
       null,
       [
         line("colours", v.colours),
+        // a line for each role, headed once
+        ...(v.variants.length
+          ? Object.entries(roles).flatMap(([variant, its]) =>
+              Object.entries(its).map(([name, can]) => [
+                `${variant}.${name}`,
+                can,
+              ]),
+            )
+          : Object.entries(roles)
+        ).map(([name, can], i) =>
+          line(i ? "" : "roles", [`${name}: ${[can].flat().join(", ")}`]),
+        ),
         line("patterns", v.patterns),
         line("motifs", v.motifs),
         line("windows", v.windows),
@@ -742,10 +822,10 @@ const COMMANDS = {
       options: { items: { type: "string" }, variant: { type: "string" } },
     });
     const [file, ...ids] = positionals;
-    const gen = generatorOf(await loadConfig(file, io));
+    const gen = generatorOf(await loadConfig(file, io), "compose", io);
     const items = someItems(await loadItems(values, ids, io), values);
     if (!items.length) throw new UsageError("give some ids, or --items");
-    if (!values.items) unread(gen, items, values, "compose", io);
+    if (!values.items) warnOf(gen, items, values, "compose", io);
     const { collection, added } = gen.compose(items);
     // a file is the series: its drafts get designs, written back; from stdin or arguments, the collection is printed
     if (!values.items || values.items === "-")
@@ -777,7 +857,7 @@ const COMMANDS = {
       },
     });
     const config = await loadConfig(positionals[0], io),
-      gen = generatorOf(config);
+      gen = generatorOf(config, "draw", io);
     if (!values.layout) throw new UsageError("give --layout");
     checkLayout(config, values.layout);
     if (values.design && (values.items || values.item))
@@ -820,7 +900,7 @@ const COMMANDS = {
     // a design given alone is drawn with placeholders, and has only the variant --variant gives it; an item of the series
     // is checked for fields no layout reads
     if (values.design)
-      unread(
+      warnOf(
         gen,
         [cliItem("cli", values)],
         values,
@@ -828,7 +908,7 @@ const COMMANDS = {
         io,
         () => "the design",
       );
-    else unread(gen, [item], values, "draw", io);
+    else warnOf(gen, [item], values, "draw", io);
     const { svg } = drawItem(
       gen,
       item,
@@ -865,7 +945,7 @@ const COMMANDS = {
     });
     const [file, ...ids] = positionals;
     const config = await loadConfig(file, io),
-      gen = generatorOf(config);
+      gen = generatorOf(config, "render", io);
     if (!values.out) throw new UsageError("give a folder with -o");
     const items = someItems(await loadItems(values, ids, io), values);
     if (!items.length) throw new UsageError("give some ids, or --items");
@@ -876,7 +956,7 @@ const COMMANDS = {
     for (const item of items) if (!names) layoutsOf(config, item);
     // items named by ids as arguments are the CLI's, drawn with placeholders
     const placeholders = !values.items;
-    unread(gen, items, values, "render", io);
+    warnOf(gen, items, values, "render", io);
     const images = imagesOf(values, io);
     const files = new Map(),
       jobs = [];
@@ -918,7 +998,7 @@ const COMMANDS = {
     });
     const [file, ...ids] = positionals;
     const config = await loadConfig(file, io),
-      gen = generatorOf(config);
+      gen = generatorOf(config, "gallery", io);
     let items = someItems(await loadItems(values, ids, io), values);
     // items named by ids as arguments, or made here, are the CLI's, drawn with placeholders
     const placeholders = !values.items;
@@ -931,7 +1011,7 @@ const COMMANDS = {
       );
     }
     for (const item of items) layoutsOf(config, item);
-    unread(gen, items, values, "gallery", io);
+    warnOf(gen, items, values, "gallery", io);
     const rows = forDrawing(gen, items, values, "gallery", io).map((item) => ({
       item,
       layouts: layoutsOf(config, item),
@@ -986,8 +1066,8 @@ const COMMANDS = {
     const items = await loadItems(values, [], io);
     if (values.since === undefined) {
       const next = await loadConfig(nextFile, io);
-      before = ["current", generatorOf(config), config];
-      after = ["new", generatorOf(next), next];
+      before = ["current", generatorOf(config, "changes", io), config];
+      after = ["new", generatorOf(next, "changes", io), next];
       result = before[1].changes(items, after[1], { sizes });
     } else {
       const gen = createGenerator(config, { upgrading: true });
@@ -1046,7 +1126,7 @@ const COMMANDS = {
     });
     if (positionals.length > 1)
       throw new UsageError("give one config: the new one");
-    const gen = generatorOf(await loadConfig(positionals[0], io));
+    const gen = generatorOf(await loadConfig(positionals[0], io), "refit", io);
     if (!values.items) throw new UsageError("give the series with --items");
     const text = await readText(values.items, io);
     let items;

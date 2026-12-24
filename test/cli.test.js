@@ -71,7 +71,10 @@ test("vocabulary lists what the generator can use", async () => {
   assert.match(text.out, /^layouts +poster, card-front/m);
   assert.match(text.out, /^fonts +/m);
   const json = await cli(["vocabulary", EXAMPLE, "--json"]);
-  assert.deepEqual(JSON.parse(json.out), gen.vocabulary);
+  assert.deepEqual(JSON.parse(json.out), {
+    ...gen.vocabulary,
+    roles: gen.roles(),
+  });
 });
 
 // a series as an items file: drafts and an item with a stored design, as formatCollection writes it
@@ -1098,7 +1101,10 @@ test("a .cjs config is loaded as a module", async () => {
   );
   const r = await cli(["vocabulary", "gen.cjs", "--json"], { cwd: dir });
   assert.equal(r.code, 0, r.err);
-  assert.deepEqual(JSON.parse(r.out), gen.vocabulary);
+  assert.deepEqual(JSON.parse(r.out), {
+    ...gen.vocabulary,
+    roles: gen.roles(),
+  });
 });
 
 test("an item is named in messages by its id, or by its place from 0, as the library names it", async () => {
