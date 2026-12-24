@@ -633,9 +633,10 @@
 
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output. A design without
- * `base` holds only layout choices (`windows`, `layouts`, `seed` and `choices`): in a look with a palette, its item is a draft with
+ * colours holds only layout choices (`windows`, `layouts`, `seed` and `choices`): in a look with a palette, its item is a draft with
  * those choices pinned; in a look without a palette, every design is one, and is whole.
  * @typedef {object} Design
+ * @property {Record<string, string>} [colours]  colour slot → colour name, for `base`, each accent slot and `contrast`, in place of `base`, `accents` and `contrast`; an entry for a slot the look lacks is kept and not drawn
  * @property {string} [base]  the base colour's name
  * @property {string[]} [accents]  accent colour names, in slot order a, b, c …
  * @property {Record<string, string>} [patterns]  pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
@@ -994,7 +995,7 @@
  * @property {(design: Design, options: TextColourOptions) => string} textColour  the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or both `colour` and `color` or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
  * @property {(item: Item) => Problem[]} problems  the item's missing fields and unmatched params, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against what its params reach in every alternative of each layout and every pattern its slots allow, and a design of layout choices only, in a look with a palette, against what its params reach in the alternative it names; a cutout's child is reached only when the item doesn't give the cutout's image; throws if the item's design doesn't fit
  * @property {Record<string, LayoutReads>} reads  layout name → what it reads from an item
- * @property {(design: Design, options?: VariantOption) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without `base`, and any design in a look without a palette, is checked for its layout choices only. In a look with variants, the design is checked against `options.variant`, or `defaultVariant`: its colours, number of accents and the patterns of the slots the variant reaches; throws, listing the variants, if there is neither
+ * @property {(design: Design, options?: VariantOption) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if two of its base, accents and contrast are the same colour, or if it holds both `colours` and any of these. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without colours, and any design in a look without a palette, is checked for its layout choices only. In a look with variants, the design is checked against `options.variant`, or `defaultVariant`: its colours, number of accents and the patterns of the slots the variant reaches; throws, listing the variants, if there is neither
  * @property {(name: string) => string} hex  a palette colour's hex value; throws "the look has no palette" in a look without one
  * @property {Vocabulary} vocabulary
  */

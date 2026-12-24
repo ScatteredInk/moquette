@@ -1318,10 +1318,14 @@ export type CreateGeneratorOptions = {
 };
 /**
  * The choices for one item. JSON-serialisable; drawing the same design again gives identical output. A design without
- * `base` holds only layout choices (`windows`, `layouts`, `seed` and `choices`): in a look with a palette, its item is a draft with
+ * colours holds only layout choices (`windows`, `layouts`, `seed` and `choices`): in a look with a palette, its item is a draft with
  * those choices pinned; in a look without a palette, every design is one, and is whole.
  */
 export type Design = {
+    /**
+     * colour slot → colour name, for `base`, each accent slot and `contrast`, in place of `base`, `accents` and `contrast`; an entry for a slot the look lacks is kept and not drawn
+     */
+    colours?: Record<string, string> | undefined;
     /**
      * the base colour's name
      */
@@ -2088,7 +2092,7 @@ export type Generator = {
      */
     reads: Record<string, LayoutReads>;
     /**
-     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if its base is also one of its accents, or if its contrast is its base or one of its accents. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without `base`, and any design in a look without a palette, is checked for its layout choices only. In a look with variants, the design is checked against `options.variant`, or `defaultVariant`: its colours, number of accents and the patterns of the slots the variant reaches; throws, listing the variants, if there is neither
+     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if two of its base, accents and contrast are the same colour, or if it holds both `colours` and any of these. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without colours, and any design in a look without a palette, is checked for its layout choices only. In a look with variants, the design is checked against `options.variant`, or `defaultVariant`: its colours, number of accents and the patterns of the slots the variant reaches; throws, listing the variants, if there is neither
      */
     check: (design: Design, options?: VariantOption) => Design;
     /**

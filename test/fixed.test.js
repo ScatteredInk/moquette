@@ -269,6 +269,10 @@ test("a fixed design names only what the look has, refused when the generator is
     refusal({ ...back, accents: ["lemon", "mauve", "white"] }),
     /^fixed\.back\.accents\[1\]: .*mauve/,
   );
+  assert.equal(
+    refusal({ ...back, accents: [null, "mauve", "white"] }),
+    `fixed.back.accents[0]: "null" is not a colour in this palette`,
+  );
   assert.match(
     refusal({ ...back, contrast: "mauve" }),
     /^fixed\.back\.contrast: .*mauve/,

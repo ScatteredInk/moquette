@@ -53,7 +53,7 @@ A collection is a list of items. The order of the list is the series' order, the
 
 Each design is composed from the designs of the items before it, so items after it never change it. `gen.compose(collection, { strict })` gives each draft a design this way, and returns `{ collection, added }`: a new collection in which every item has a design, and the ids of the items given one, in the series' order.
 
-- An item that has a design is returned unchanged; its design is the context for the items after it. In a look with a palette, a design without `base` holds only layout choices: its item is composed as a draft, with those choices kept (see [Designs](#designs)), and is listed in `added`.
+- An item that has a design is returned unchanged; its design is the context for the items after it. In a look with a palette, a design without colours holds only layout choices: its item is composed as a draft, with those choices kept (see [Designs](#designs)), and is listed in `added`.
 - Composing items after stored designs gives the designs that composing all the items in one call gives.
 - Every stored design is checked with `check`, wherever it is in the collection.
 - `compose` refuses a collection that isn't a list, an item that isn't an object, an unknown key, a missing, empty or repeated id, and a design that isn't an object. It doesn't check the values of `text`, `content`, `params` and `sizes`; `checkCollection` does.
@@ -70,6 +70,7 @@ Composing spreads choices across the series: patterns, window shapes, layout alt
 - doesn't have a list of exactly `look.accents` accents (default 3), or repeats an accent;
 - has a base that is also one of its accents;
 - has a contrast that is its base or one of its accents;
+- has `colours` with no colour for `base` or an accent slot, or the same colour for two slots, or has both `colours` and `base`, `accents` or `contrast`;
 - has no `patterns` object, or a pattern that `look.slots` doesn't allow for its slot;
 - has `windows`, `layouts` or `choices` that isn't an object;
 - holds a value that one of the look's [named choices](/guide/choices) doesn't have;
@@ -78,7 +79,7 @@ Composing spreads choices across the series: patterns, window shapes, layout alt
 
 In a look with [variants](/guide/variants#the-item-s-variant), `gen.check(design, { variant })` checks a design against one of them.
 
-A design without `base`, and any design in a look without a palette, holds only layout choices: `check` checks its `windows`, `layouts`, `seed` and `choices`, and reads no other field.
+A design without colours, and any design in a look without a palette, holds only layout choices: `check` checks its `windows`, `layouts`, `seed` and `choices`, and reads no other field.
 
 A choice nothing uses is ignored: a pattern for a slot items' designs don't choose, an alternative for a layout the look doesn't have or that has no alternatives, and a value for a named choice the look doesn't have or no layout reaches. A design that names a pattern for a slot no layout fills still fits after that pattern is removed from the look or given `choice: false`. `refit` leaves such an entry on a design it keeps.
 
@@ -134,6 +135,7 @@ A design records the choices for one item:
 | `layouts` | layout name → alternative name; only for layouts with alternatives |
 | `seed` | integer that seeds every other number |
 | `contrast` | colour name for the `contrast` slot; `compose` and `options` store the one they derive. A design without it (saved before 0.2), or with `null`, draws with the contrast derived from the palette, until `refit` stores it |
+| `colours` | in place of `base`, `accents` and `contrast`: colour slot → colour name, as in `{ "base": "burnt", "a": "denim", "b": "chocolate", "c": "pink", "contrast": "sky" }` |
 
 For example, one release from the [records example](/examples/records):
 
@@ -150,11 +152,11 @@ For example, one release from the [records example](/examples/records):
 
 A design is JSON-serialisable. Drawing it again with the same generator, layout, size, text, content and params gives the same SVG. See [Designs and determinism](/guide/designs).
 
-### A design without `base`
+### A design without colours
 
-A design without `base` holds only layout choices: `windows`, `layouts`, `seed` and `choices`, for example `{ "seed": 986781, "layouts": { "sleeve": "right" } }`. A look without a palette composes such designs. In a look with a palette, its item is a draft with those choices kept:
+A design without colours holds only layout choices: `windows`, `layouts`, `seed` and `choices`, for example `{ "seed": 986781, "layouts": { "sleeve": "right" } }`. A look without a palette composes such designs. In a look with a palette, its item is a draft with those choices kept:
 
-| call | with a design without `base` |
+| call | with a design without colours |
 |---|---|
 | `compose` | composes the item as a draft, keeping the design's seed, alternatives, window shapes and named choices; `strict: true` refuses it |
 | `options` | every design keeps its seed, alternatives, window shapes and named choices; `keep: ['colours']` and `keep: ['patterns']` are refused |

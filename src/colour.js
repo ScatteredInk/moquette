@@ -79,9 +79,67 @@ export const DEFAULT_RULES = RULES;
 
 // accent slots are named by single letters, so a design has at most 26 accents
 const MAX_ACCENTS = 26;
+const slotOf = (i) => String.fromCharCode(97 + i);
 /** accent slot names: a, b, c, … z */
 export const accentSlots = (n) =>
-  Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
+  Array.from({ length: n }, (_, i) => slotOf(i));
+
+/* ── a design's colours ── */
+// a design holds a colour for each role as `colours`, role → colour name; one stored before 0.5, as `base`, `accents` (the
+// roles a, b, c …) and `contrast`
+const OLD_FORM = ["base", "accents", "contrast"];
+
+/** a design's colours, or those pinned for one, by role: only the roles it gives a colour, `{}` for none */
+export function coloursIn(design) {
+  if (design.colours == null) {
+    const { base, accents, contrast } = design;
+    return Object.fromEntries(
+      Object.entries({
+        base,
+        ...(Array.isArray(accents) &&
+          Object.fromEntries(accents.map((c, i) => [slotOf(i), c]))),
+        contrast,
+      }).filter(([, c]) => c != null),
+    );
+  }
+  const both = OLD_FORM.filter((k) => design[k] != null);
+  if (both.length)
+    throw new Error(
+      `a design has both "colours" and "${both.join('", "')}", an earlier form of the same: keep one`,
+    );
+  if (typeof design.colours !== "object" || Array.isArray(design.colours))
+    throw new Error("a design's colours must be an object: { role: colour }");
+  return Object.fromEntries(
+    Object.entries(design.colours).filter(([, c]) => c != null),
+  );
+}
+
+/** whether a design holds its colours, in either form */
+export const hasColours = (design) =>
+  design.colours != null || design.base != null;
+
+/**
+ * The fields a design's colours are hashed as in a drawing's ids: as stored in the earlier form, and in that form too for
+ * `colours` whose roles are the ones it can hold, so that a design gives the same ids in either
+ */
+export function hashedColours(design) {
+  if (design.colours == null)
+    return Object.fromEntries(
+      OLD_FORM.filter((k) => design[k] !== undefined).map((k) => [
+        k,
+        design[k],
+      ]),
+    );
+  const { base, contrast, ...others } = coloursIn(design),
+    slots = accentSlots(Object.keys(others).length);
+  return base !== undefined && slots.every((s) => Object.hasOwn(others, s))
+    ? {
+        base,
+        accents: slots.map((s) => others[s]),
+        ...(contrast !== undefined && { contrast }),
+      }
+    : { colours: design.colours };
+}
 
 /**
  * The colour scheme for a palette: its roles, each a colour slot. `roles` holds them in order: a hex value for one that is
@@ -219,13 +277,14 @@ export function colourScheme(
   /**
    * Chooses the colours of a series' designs, one design at a time: a function that gives the next its base, accents and
    * contrast, from its random streams `R(key)`, its neighbours and what is pinned. `before` is the design before it in the
-   * series, `prev` the one before it with these colours (the same one, in a look without variants), and `near` the hex
-   * value of the base of `before`, which may not be one of these colours
+   * series, `prev` the one before it with these colours (the same one, in a look without variants), and `hexOf` the hex
+   * value of a colour of `before`, which may not be one of these colours
    */
   function composer() {
     const used = new Set();
     let n = 0;
-    return ({ R, before, prev, near, pinned = {} }) => {
+    return ({ R, before, prev, hexOf, pinned: given = {} }) => {
+      const pinned = inOldForm(given);
       // the base and the accents have separate streams, so a pinned base doesn't shift the accents' draws
       const Rb = R("base"),
         Ra = R("accents");
@@ -263,12 +322,13 @@ export function colourScheme(
           for (const d of [before, prev])
             if (d && pool.some((c) => c !== d.base))
               pool = pool.filter((c) => c !== d.base);
-        if (before)
+        if (before) {
+          const near = hexOf(before.base);
           pool.sort(
             (a, b) =>
               dist(hex(b), near) - dist(hex(a), near) || (a < b ? -1 : 1),
           );
-        else pool = shuffle(pool, Rb);
+        } else pool = shuffle(pool, Rb);
         base = pool[Math.floor(Rb() * Math.min(3, pool.length))];
       } else {
         hex(base);
@@ -298,8 +358,38 @@ export function colourScheme(
     };
   }
 
+  // a design's colours, or those pinned, as `base`, `accents` and `contrast`: `colours` for the roles of this palette
+  const inOldForm = (design) => {
+    if (design.colours == null) return design;
+    const { base, contrast, ...others } = coloursIn(design),
+      acc = accentSlots(accents).map((slot) => own(others, slot));
+    return {
+      base,
+      contrast,
+      ...((!accents || acc.some((c) => c !== undefined)) && { accents: acc }),
+    };
+  };
+
   /** refuses a design whose colours aren't one of the palette's for each role, all of them different */
   function check(design) {
+    if (design.colours != null) {
+      const given = coloursIn(design),
+        holder = new Map();
+      for (const role of ["base", ...accentSlots(accents), "contrast"]) {
+        const c = own(given, role);
+        // a design without a contrast is given one
+        if (c === undefined && role === "contrast") continue;
+        if (c === undefined)
+          throw new Error(`the design's colours have none for "${role}"`);
+        hex(c);
+        if (holder.has(c))
+          throw new Error(
+            `the design's colours give "${c}" to both "${holder.get(c)}" and "${role}"; each role has a colour of its own`,
+          );
+        holder.set(c, role);
+      }
+      return;
+    }
     hex(design.base);
     if (!Array.isArray(design.accents) || design.accents.length !== accents)
       throw new Error(
@@ -330,7 +420,8 @@ export function colourScheme(
    * A design in place of one check refuses, given by `compose(pinned)`, which keeps the colours pinned: with its base, its
    * contrast and each accent in its place, as far as these are colours of the palette, all different
    */
-  function renew(design, compose) {
+  function renew(stored, compose) {
+    const design = inOldForm(stored);
     const has = (c) => own(palette.colours, c) !== undefined;
     const pins = {};
     if (has(design.base)) pins.base = design.base;
@@ -378,14 +469,48 @@ export function colourScheme(
     composer,
     renew,
     /** the colour slot → hex map a design draws with */
-    slots(design) {
-      const out = { ...fixed, base: hex(design.base), ink };
+    slots(stored) {
+      const design = inOldForm(stored),
+        out = { ...fixed, base: hex(design.base), ink };
       accentSlots(accents).forEach((slot, i) => {
         out[slot] = hex(design.accents[i]);
       });
       out.contrast = hex(design.contrast ?? contrastOf(design));
       return out;
     },
-    contrastOf,
+    /** a design with its contrast stored: its own or, without one, the one it is drawn with */
+    whole(design) {
+      if (coloursIn(design).contrast !== undefined) return design;
+      const contrast = contrastOf(inOldForm(design));
+      return design.colours == null
+        ? { ...design, contrast }
+        : { ...design, colours: { ...design.colours, contrast } };
+    },
+    /** the fields of a design that fix its colours while others are composed */
+    pins: ({ colours, base, accents, contrast }) =>
+      colours != null
+        ? { colours }
+        : { base, accents, ...(contrast != null && { contrast }) },
+    /** the colours a design gives, each `[its field, the colour]`; one it lacks has none */
+    fields(design) {
+      if (design.colours != null) {
+        const given = coloursIn(design);
+        return ["base", ...accentSlots(accents), "contrast"].map((role) => [
+          `colours.${role}`,
+          own(given, role),
+        ]);
+      }
+      const { base, accents: acc, contrast } = design;
+      return [
+        ["base", base],
+        ...(Array.isArray(acc)
+          ? // only the whole list can be missing: null in it is no colour of the palette
+            acc.map((c, i) => [`accents[${i}]`, String(c)])
+          : acc == null
+            ? [["accents", acc]]
+            : []),
+        ["contrast", contrast],
+      ];
+    },
   };
 }
