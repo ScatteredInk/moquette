@@ -1,5 +1,6 @@
 // Renders in real browsers and compares the hashes with the snapshots the tests pin: every built-in pattern
 // (test/catalogue.snapshot.json), and the example configs' layouts with their designs and text (test/draw.snapshot.json).
+// It checks that src/sums.js gives the bits the tests pin (test/sums-bits.js).
 // It also runs changesSince on the records example against moquette 0.3.0, bundled from its alias moquette-0.3, which
 // lists nothing. The look is compared without its picture layout, whose cutout `content` moquette 0.3 can't read, and
 // moquette 0.3 is given its colours in the form it reads (test/look-roles.js).
@@ -10,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium, firefox, webkit } from "playwright";
 import { inputs, digest } from "../test/draw-render.js";
+import { CHECKSUMS } from "../test/sums-bits.js";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const catalogueSnapshot = JSON.parse(
@@ -27,12 +29,14 @@ import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))}
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
+import { checksums } from ${JSON.stringify(here("../test/sums-bits.js"))};
 import { createGenerator as previousVersion } from "moquette-0.3";
 const colours = { base: '#1d2a6b', a: '#ff9f1c', b: '#f2ee6a', c: '#e0368a', ink: '#000000' };
 const SIZES = [[160, 160], [50, 160], [480, 20], [1200, 300]];
 const names = Object.keys(PATTERNS).map((n) => (isOpen(n) ? n + '(triangle)' : n));
 window.renderPatterns = () => Object.fromEntries(names.map((name) => [name,
   SIZES.map(([w, h]) => paint(fit(patternNamed(name), w, h), region(0, 0, w, h), { colours, seed: name, id: 'r', patterns: PATTERNS, shapes: PATTERN_SHAPES }))]));
+window.checksums = checksums;
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 window.changesSince = (config, collection, fonts) => {
   const { picture, ...layouts } = config.layouts;
@@ -60,14 +64,14 @@ const fonts64 = Object.fromEntries(
 );
 
 let failed = 0;
-const compare = (browser, what, renders, snapshot) => {
+const compare = (browser, what, renders, snapshot, hash = digest) => {
   const missing = Object.keys(snapshot).filter((k) => !(k in renders));
   for (const k of missing) {
     failed++;
-    console.error(`${browser}: ${what} ${k} was not drawn`);
+    console.error(`${browser}: ${what} ${k} is missing`);
   }
   for (const [name, svgs] of Object.entries(renders)) {
-    const got = digest(svgs);
+    const got = hash(svgs);
     if (got !== snapshot[name]) {
       failed++;
       console.error(
@@ -90,9 +94,11 @@ for (const type of [chromium, firefox, webkit]) {
     ([c, r, f]) => window.changesSince(c, r, f),
     [configs.records, records, fonts64],
   );
+  const sums = await page.evaluate(() => window.checksums());
   await browser.close();
   compare(type.name(), "patterns", patterns, catalogueSnapshot);
   compare(type.name(), "layouts", drawn, drawSnapshot);
+  compare(type.name(), "sums", sums, CHECKSUMS, (checksum) => checksum);
   if (
     listed.items.length ||
     Object.values(listed.fixed).some((list) => list.length)
