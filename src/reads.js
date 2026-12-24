@@ -266,6 +266,8 @@ function patternReads(node, reads, env, seen) {
       shapeReads(n, reads, params, env.shapes ?? NO_SHAPES);
   for (const [k, x] of Object.entries(node))
     if (k === "child" || k === "children") regionReads(x, reads, env, seen);
+    // a perturbation's settings are values, whatever they are called
+    else if (k === "settings") valueReads(x, reads, params);
     else patternReads(x, reads, env, seen);
 }
 

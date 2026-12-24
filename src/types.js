@@ -243,6 +243,26 @@
 /** The options of ref(). @typedef {Omit<RefNode, 'type' | 'name'>} RefOptions */
 
 /**
+ * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
+ * `false`, or a value that gives one. A place is a fraction of the region's width and height, a length a fraction of its
+ * shorter side, and an angle in degrees, clockwise.
+ * @typedef {Record<string, Value<number | boolean | [number, number]> | [Value<number>, Value<number>]>} PerturbationSettings
+ */
+
+/**
+ * A pattern node that bends what its child draws by a perturbation of the library, clipped to the cell. Nested, the inner
+ * is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to the child. Made
+ * by perturb().
+ * @typedef {object} PerturbNode
+ * @property {'perturb'} type
+ * @property {string} name  the perturbation's name, below
+ * @property {PerturbationSettings} [settings]  the settings that differ from its defaults
+ * @property {RegionChild} child  what is bent
+ * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
+ */
+
+/**
  * Options every layout node takes.
  * @typedef {object} LayoutOptions
  * @property {string} [anchor]  reports the node's box from draw under this name
@@ -984,6 +1004,7 @@
  * @property {string[]} fonts
  * @property {{ patterns: string[], windows: string[] }} slots  the pattern slots and window slots items' designs choose: those the layouts use, but for those only layouts with a fixed design reach
  * @property {Record<string, string[]>} choices  the look's named choices, each with its values; `{}` in a look without them
+ * @property {string[]} perturbations  the perturbations `perturb` takes
  * @property {string[]} variants  the look's variants, `[]` in a look without them; in a look with them, the other lists cover every variant
  */
 

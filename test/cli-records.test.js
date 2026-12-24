@@ -2522,3 +2522,111 @@ test("a look with roles: compose equals the library's, vocabulary prints what ea
     "moquette vocabulary: warning: colours no design can have in their role:\n  variants.two.roles.base.from: cream\n",
   );
 });
+
+test("a sleeve bent by a perturbation: compose stores no more than before, render writes the library's SVG, and changes lists what a strength changes (#263 L20)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  const items = parseCollection(readFileSync(RECORDS, "utf8")).map(
+    ({ images, content, ...item }) => item,
+  );
+  const drafts = items.map(({ design, ...item }) => item);
+  delete look.layouts.picture;
+  delete look.sizes.picture;
+  // every pattern a sleeve may choose is stirred, by as much as the item's param says
+  const bentBy = (otherwise) => ({
+    ...look,
+    patterns: Object.fromEntries(
+      Object.entries(look.patterns).map(([name, child]) => [
+        name,
+        {
+          type: "perturb",
+          name: "stir",
+          settings: {
+            strength: { value: "param", name: "stirred", otherwise },
+          },
+          child,
+        },
+      ]),
+    ),
+  });
+  const save = (name, config) =>
+    writeFileSync(join(dir, name), JSON.stringify(config));
+  const loaded = (config) =>
+    createGenerator({
+      ...config,
+      fonts: Object.fromEntries(
+        Object.entries(config.fonts).map(([k, f]) => [
+          k,
+          loadFont(readFileSync(join(EXAMPLES, f))),
+        ]),
+      ),
+    });
+  save("plain.json", look);
+  save("still.json", bentBy(0));
+  save("bent.json", bentBy(60));
+
+  // the perturbation takes nothing from the choices, and adds none
+  const composed = ["plain.json", "bent.json"].map((config) => {
+    writeFileSync(join(dir, "items.json"), formatCollection(drafts));
+    const r = moquette(dir, "compose", config, "--items", "items.json");
+    assert.equal(r.code, 0, r.err);
+    return readFileSync(join(dir, "items.json"), "utf8");
+  });
+  assert.equal(composed[1], composed[0]);
+  const stored = parseCollection(composed[0]);
+
+  const r = moquette(
+    dir,
+    "render",
+    "bent.json",
+    "--items",
+    "items.json",
+    "-o",
+    "out",
+  );
+  assert.equal(r.code, 0, r.err);
+  const written = files(join(dir, "out"));
+  const gen = loaded(bentBy(60)),
+    still = loaded(bentBy(0)),
+    plain = loaded(look);
+  for (const item of stored) {
+    const { svg } = gen.draw(item, "sleeve");
+    const file = written.find(
+      (f) => f.includes(item.id) && f.includes("sleeve") && f.endsWith(".svg"),
+    );
+    assert.equal(readFileSync(join(dir, "out", file), "utf8"), `${svg}\n`);
+    assert.equal(
+      still.draw(item, "sleeve").svg,
+      plain.draw(item, "sleeve").svg,
+    );
+    assert.notEqual(svg, plain.draw(item, "sleeve").svg);
+  }
+
+  const changes = (next) =>
+    moquette(dir, "changes", "plain.json", next, "--items", "items.json");
+  const none = changes("still.json");
+  assert.equal(none.err, "");
+  assert.ok(!none.out.includes(stored[0].id), none.out);
+  assert.ok(changes("bent.json").out.includes(stored[0].id));
+
+  assert.match(
+    moquette(dir, "vocabulary", "bent.json").out,
+    /^perturbations tine, comb, wave, stir, fisheye, tilt$/m,
+  );
+  save("wrong.json", {
+    ...look,
+    patterns: {
+      ...look.patterns,
+      fan: { type: "perturb", name: "combe", child: look.patterns.fan },
+    },
+  });
+  const wrong = moquette(dir, "vocabulary", "wrong.json");
+  assert.equal(wrong.code, 1);
+  assert.match(
+    wrong.err,
+    /patterns\.fan\.name: "combe" is not a perturbation; the library has tine/,
+  );
+});

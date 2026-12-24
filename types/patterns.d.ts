@@ -91,11 +91,21 @@ export function subdivide(opts: import("./types.js").SubdivideOptions, child: im
  */
 export function ref(name: import("./types.js").Value<string>, opts: import("./types.js").RefOptions): import("./types.js").PatternNode;
 /**
+ * bend what the child draws by a perturbation of moquette's library, given by its name, with the settings that differ from
+ * its defaults; nested, the inner is made first. At a strength of 0 the child is drawn as it is without the node
+ * @param {string} name
+ * @param {import('./types.js').PerturbationSettings} settings
+ * @param {import('./types.js').RegionChild} child
+ * @returns {import('./types.js').PatternNode}
+ */
+export function perturb(name: string, settings: import("./types.js").PerturbationSettings, child: import("./types.js").RegionChild): import("./types.js").PatternNode;
+/**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
- * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth }`; `layout(node,
- * cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the drawing starts at, and
- * `depth` the refs around it
+ * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth, where,
+ * named, bend }`; `layout(node, cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the
+ * drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the drawing and the pattern's
+ * name, for errors; `bend` false draws what a perturb holds unbent
  */
 export function paint(pattern: any, cell: any, opts: any): string;
 export namespace WALLPAPER {

@@ -29,6 +29,8 @@ import {
   pastCell,
 } from "./geometry.js";
 import { mitreTips } from "./outline.js";
+import { bendDrawing, pathCommands } from "./bend.js";
+import { frameOf, movePoint, movesOf } from "./moves.js";
 import { DEFAULTS } from "./defaults.js";
 
 /* ── node constructors ── */
@@ -153,6 +155,18 @@ export function ref(name, opts) {
   return { type: "ref", name, ...opts };
 }
 
+/**
+ * bend what the child draws by a perturbation of moquette's library, given by its name, with the settings that differ from
+ * its defaults; nested, the inner is made first. At a strength of 0 the child is drawn as it is without the node
+ * @param {string} name
+ * @param {import('./types.js').PerturbationSettings} settings
+ * @param {import('./types.js').RegionChild} child
+ * @returns {import('./types.js').PatternNode}
+ */
+export function perturb(name, settings, child) {
+  return { type: "perturb", name, settings, child };
+}
+
 /** wallpaper groups as lattice + symmetry shorthands */
 export const WALLPAPER = {
   p4m: ["square", "d4"],
@@ -175,6 +189,10 @@ const MAX_CELLS = 20000;
 // drawing takes
 const MAX_NODES = 250000,
   MAX_VISITS = 10 * MAX_NODES;
+// the most work one drawing may do in bending, across every perturbation and film: WRITTEN for each point an outline is fitted
+// to and one for each move a point goes through. It is roughly two or three seconds, and two to four megabytes of SVG
+const MAX_WORK = 40000000,
+  WRITTEN = 10;
 const MAX_SYMMETRY = 360,
   MAX_RAYS = 3600;
 /** the deepest recursion subdivide and ref may ask for */
@@ -492,14 +510,9 @@ function drawnBounds(svg, mitred = false) {
   for (const m of svg.matchAll(/<path d="([^"]+)"([^>]*)>/g)) {
     const width = Number(/stroke-width="([\d.]+)"/.exec(m[2])?.[1]) || 0,
       pad = width * (mitred && m[2].includes('fill="none"') ? 2 : 0.5);
-    for (const c of m[1].matchAll(/([MLACQ])([^MLACQZ]*)/g)) {
-      const n = c[2]
-        .trim()
-        .split(/[\s,]+/)
-        .map(Number);
-      if (c[1] === "A") grow(n[5], n[6], 2 * n[0] + pad);
+    for (const [letter, ...n] of pathCommands(m[1]))
+      if (letter === "A") grow(n[3], n[4], 2 * n[0] + pad);
       else for (let k = 0; k < n.length; k += 2) grow(n[k], n[k + 1], pad);
-    }
   }
   for (const m of svg.matchAll(
     /<use href="#[^"]+" x="(-?[\d.]+)" y="(-?[\d.]+)"/g,
@@ -528,6 +541,21 @@ function colourOf(node, name, ctx) {
   return hex;
 }
 
+// the kinds of pattern node that draw, other than a perturb and those `fit` makes: a pattern may be any of these
+const PATTERN_TYPES = new Set([
+  "ground",
+  "shape",
+  "line",
+  "layers",
+  "repeat",
+  "concentric",
+  "rays",
+  "turn",
+  "skew",
+  "subdivide",
+  "ref",
+  "perturb",
+]);
 // the kinds of layout node, which a pattern's regions may hold: a generator's draw draws them with ctx.layout
 const LAYOUT_TYPES = new Set([
   "split",
@@ -590,6 +618,8 @@ const clipTo = (d, body, ctx) => (body ? clipGroup(freshId(ctx), d, body) : "");
 // how much larger than a block its clip is on each side, in page pixels, and what is taken for rounding
 const BLOCK_EDGE = 0.25,
   ROUNDING = 1e-6;
+// the clip of a block, of a bent drawing's region and of a lattice cell: larger than its box, so that neighbours overlap and
+// no seam shows between them
 const blockClip = (cell) => grow(cell, BLOCK_EDGE);
 // the nodes that draw within the region they are given; a shape and a line are measured (leavesBlock)
 const KEEPS_IN = new Set([
@@ -598,6 +628,7 @@ const KEEPS_IN = new Set([
   "subdivide",
   "ref",
   "strip",
+  "faded",
   "shape",
   "line",
 ]);
@@ -613,14 +644,12 @@ function leaving(ctx, write) {
 /** whether a box, `pad` page pixels larger on every side, or one of the points (on the page) reaches past a block's clip */
 const leavesBlock = (block, box, pad, points = []) =>
   pastCell(block.cell, box, pad, points) > BLOCK_EDGE + ROUNDING;
-// In a lattice cell that later cells may copy, a block's clip is numbered in the cell, as `<0>`, which no SVG holds, so
-// that alike cells are written alike; writeBlockIds puts the ids in where the cell is written
-const clipBlock = (cell, body, ctx) => {
-  const d = boxPath(blockClip(cell));
-  return ctx.cellBlocks
-    ? clipGroup(`<${ctx.cellBlocks.n++}>`, d, body)
-    : clipTo(d, body, ctx);
-};
+// In a lattice cell that later cells may copy, the clip of a block, or of a bent drawing, is numbered in the cell, as `<0>`,
+// which no SVG holds, so that alike cells are written alike; writeBlockIds puts the ids in where the cell is written
+const clipId = (ctx) =>
+  ctx.cellBlocks ? `<${ctx.cellBlocks.n++}>` : freshId(ctx);
+const clipBlock = (cell, body, ctx) =>
+  body && clipGroup(clipId(ctx), boxPath(blockClip(cell)), body);
 const writeBlockIds = (body, ids, name) => {
   const made = new Map();
   return body.replace(/<(\d+)>/g, (_, n) => {
@@ -642,25 +671,120 @@ function draw(node, cell, ctx) {
       );
     return leaving(ctx, (c) => ctx.layout(node, cell, c));
   }
+  if (node.type === "perturb") return drawPerturb(node, cell, ctx);
   countNode(ctx.budget);
   if (node.when !== undefined && !resolve(node.when, ctx, "when")) return "";
-  const whole = (c) =>
+  return faded(node, ctx, (c) =>
     KEEPS_IN.has(node.type)
       ? drawNode(node, cell, c)
-      : leaving(c, (inner) => drawNode(node, cell, inner));
-  if (node.opacity === undefined) return whole(ctx);
+      : leaving(c, (inner) => drawNode(node, cell, inner)),
+  );
+}
+/** what `write` draws of a node, given its context, faded as one piece as its `opacity` says */
+function faded(node, ctx, write) {
+  if (node.opacity === undefined) return write(ctx);
   const opacity = drawnOpacity(
     checkNumber(node.type, "opacity", resolve(node.opacity, ctx, "opacity")),
   );
-  if (opacity > 0) return fade(whole(ctx), opacity);
+  if (opacity > 0) return fade(write(ctx), opacity);
   // at 0 the node is still drawn, so it is refused where it would be at 1, but no later cell is a <use> of one inside it,
   // and its block isn't clipped for it
-  whole({
+  write({
     ...ctx,
     reuse: ctx.reuse && { n: 0, seen: new Map() },
     block: ctx.block && { ...ctx.block },
   });
   return "";
+}
+
+/* ── perturbations ── */
+/** a layer's own key: a perturb has none, and is seen through to its child's */
+const keyOf = (node) =>
+  node?.type === "perturb" ? keyOf(node.child) : node?.key;
+/**
+ * A perturb, with every one nested in it with no node between them: their moves are gathered into one list, the innermost's
+ * first, and each point is moved once through it. Moving nothing, the child is drawn in the node's place, before anything is
+ * counted or clipped. Neither the node nor the list adds to the child's key
+ */
+function drawPerturb(node, cell, ctx) {
+  const nodes = [];
+  let child = node,
+    strip = ctx.strip;
+  // a table that chooses the child, and what fits a pattern to a strip, don't come between two perturbations
+  for (;;) {
+    if (isLookup(child)) child = lookupChosen(child, ctx.params).node;
+    else if (child?.type === "strip") {
+      strip = true;
+      child = child.child;
+    } else if (child?.type === "perturb") {
+      if (child.when !== undefined && !resolve(child.when, ctx, "when"))
+        return "";
+      nodes.unshift(child);
+      child = child.child;
+    } else break;
+  }
+  const refuse = (message) => {
+    throw new Error(`${placeOf(ctx)}: ${message}`);
+  };
+  const frame = frameOf(cell),
+    { moves, finest } = movesOf(nodes, frame, ctx, refuse),
+    // the pass of an overprinting node that only finds its inks needs nothing bent
+    bends = moves.length > 0 && ctx.bend !== false;
+  if (bends) for (const _ of nodes) countNode(ctx.budget);
+  let write = (c) => {
+    const inner = strip === c.strip ? c : { ...c, strip };
+    return bends
+      ? leaving(inner, (own) => bent(child, cell, own, frame, moves, finest))
+      : draw(child, cell, inner);
+  };
+  for (const one of nodes) {
+    const within = write;
+    write = (c) => faded(one, c, within);
+  }
+  return write(ctx);
+}
+/** where a pattern node stands, for errors: `layout "cover": patterns.marbled` */
+const placeOf = ({ where, named }) =>
+  [where, named === undefined ? "a pattern" : `patterns.${named}`]
+    .filter(Boolean)
+    .join(": ");
+/** what `child` draws in a cell, bent, and clipped to the cell unless what is drawn there is clipped to it already */
+function bent(child, cell, ctx, frame, moves, finest) {
+  if (!frame) return ""; // a region with no area
+  const whole = cell === ctx.painted,
+    shown = blockClip(cell),
+    box = whole ? ctx.view : bounds(shown);
+  // a cell that only touches what shows shows nothing: its clip's quarter pixel lies under the cell beside it
+  if (!near(cell, ctx.view, 0)) return "";
+  // A bend pulls in what lies beyond the region, so the child is drawn past it, as far as twice its shorter side. Its ids are
+  // its own, as every clip is given a new one, and so are its cells, which are bent one by one
+  const past = 2 * frame.scale,
+    svg = draw(child, cell, {
+      ...ctx,
+      view: [box[0] - past, box[1] - past, box[2] + past, box[3] + past],
+      reuse: ctx.reuse && { n: 0, seen: new Map() },
+      cellBlocks: null,
+      ids: { prefix: "c", n: 0, made: new Set(), order: [] },
+    });
+  const work = (n) => {
+    ctx.budget.work = (ctx.budget.work ?? 0) + n;
+    if (ctx.budget.work > MAX_WORK)
+      throw new Error(
+        `${ctx.where ? `${ctx.where}: ` : ""}bending passes the limit on work for one drawing (40,000,000)${ctx.named === undefined ? "" : `, at patterns.${ctx.named}`}; lower across or depth, or bend less of the drawing`,
+      );
+  };
+  const move = movePoint(frame, moves);
+  return bendDrawing(svg, {
+    move: (p) => {
+      work(moves.length);
+      return move(p);
+    },
+    finest: finest * frame.scale,
+    box,
+    clip: whole || cell === ctx.clipped ? null : boxPath(shown),
+    newId: () => clipId(ctx),
+    written: (points) => work(WRITTEN * points),
+  });
 }
 /** a pattern node, drawn whole */
 function drawNode(node, cell, ctx) {
@@ -683,13 +807,10 @@ function drawNode(node, cell, ctx) {
     // a layer's randomness is keyed by its position, or by its own `key` if it has one, so layers can be added without repainting others
     case "layers":
       return node.children
-        .map((k, n) =>
-          draw(
-            k,
-            cell,
-            nested(ctx, `.${k && k.key !== undefined ? k.key : n}`),
-          ),
-        )
+        .map((k, n) => {
+          const key = keyOf(k);
+          return draw(k, cell, nested(ctx, `.${key === undefined ? n : key}`));
+        })
         .join("");
     case "shape":
     case "line": {
@@ -909,6 +1030,7 @@ function drawNode(node, cell, ctx) {
       for (const { cell: c, idx } of latticeCells(node, lattice, cell, ctx)) {
         if (!near(c, ctx.view, reach)) continue; // a cell too far outside the region to show; nested lattices and recursion stop there
         const kc = child(inner, "g", idx);
+        if (clip) kc.clipped = c;
         // the nodes of a drawing that is left out, or written as a <use>, are not counted against MAX_NODES, and its ids
         // are free
         const before = ctx.budget.n,
@@ -937,7 +1059,12 @@ function drawNode(node, cell, ctx) {
           local = { ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] };
         const body = drawCell(
           local,
-          { ...kc, view: shift(kc.view, -e, -f), cellBlocks: { n: 0 } },
+          {
+            ...kc,
+            view: shift(kc.view, -e, -f),
+            cellBlocks: { n: 0 },
+            clipped: clip ? local : kc.clipped,
+          },
           idx,
         );
         if (misses(drawnBounds(body, ctx.cut), shift(ctx.view, -e, -f))) {
@@ -1165,6 +1292,7 @@ function drawNode(node, cell, ctx) {
             ...cc,
             idx: { d, i: leaf++ },
             block,
+            clipped: clips ? c : ctx.clipped,
           });
           return inBlock(c, clips && block.clip ? clipBlock(c, out, ctx) : out);
         }
@@ -1199,6 +1327,9 @@ function drawNode(node, cell, ctx) {
     }
     case "strip":
       return draw(node.child, cell, { ...ctx, strip: true });
+    // `fit`'s: a drawing faded by a perturb round one that is faded itself
+    case "faded":
+      return draw(node.child, cell, ctx);
     case "ref": {
       // the name can be a value, resolved in each region
       const name = v("name");
@@ -1225,6 +1356,7 @@ function drawNode(node, cell, ctx) {
         return node.else ? draw(node.else, cell, ctx) : "";
       return draw(target, cell, {
         ...nested(ctx, "@"),
+        named: name,
         depth,
         refs: new Map(ctx.refs).set(name, level),
         nest: nestedTo((ctx.nest || 0) + 1),
@@ -1291,6 +1423,7 @@ export function usesGrid(node, library, params = null, seen = new Set()) {
       : uses(lookupEntry(node, params).node);
   if (node?.type === "subdivide") return true;
   if (node?.type === "layers") return node.children.some(uses);
+  if (node?.type === "perturb") return uses(node.child);
   if (node?.type !== "ref") return false;
   return (
     uses(node.else) ||
@@ -1364,6 +1497,7 @@ export function flows(node) {
   if (["repeat", "skew", "turn", "subdivide", "ref"].includes(node.type))
     return true;
   if (node.type === "layers") return node.children.some(flows);
+  if (node.type === "perturb") return flows(node.child);
   return false;
 }
 /**
@@ -1375,9 +1509,20 @@ export const fit = (pattern, w, h, gridded = false) => {
   const aspect = Math.max(w, h) / Math.min(w, h);
   if (!gridded && !flows(pattern)) {
     if (!(aspect > 3)) return pattern;
-    const { opacity, ...tile } = pattern;
-    const tiled = row({ size: 1, clip: true }, tile); // each tile clipped to its square
-    return opacity === undefined ? tiled : { ...tiled, opacity }; // the tiles overlap, so they are faded as one
+    // the tiles overlap, so they are faded as one: by the pattern's opacity, and by that of each perturb round it
+    const fades = [];
+    const whole = (node) => {
+      const { opacity, ...tile } = node;
+      if (opacity !== undefined) fades.unshift(opacity);
+      return tile.type === "perturb" && PATTERN_TYPES.has(tile.child?.type)
+        ? { ...tile, child: whole(tile.child) }
+        : tile;
+    };
+    const tiled = row({ size: 1, clip: true }, whole(pattern)); // each tile clipped to its square
+    if (fades.length) tiled.opacity = fades[0];
+    return fades
+      .slice(1)
+      .reduce((child, opacity) => ({ type: "faded", child, opacity }), tiled);
   }
   return aspect > 5 ? { type: "strip", child: pattern } : pattern;
 };
@@ -1385,9 +1530,10 @@ export const fit = (pattern, w, h, gridded = false) => {
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
- * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth }`; `layout(node,
- * cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the drawing starts at, and
- * `depth` the refs around it
+ * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth, where,
+ * named, bend }`; `layout(node, cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the
+ * drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the drawing and the pattern's
+ * name, for errors; `bend` false draws what a perturb holds unbent
  */
 export function paint(pattern, cell, opts) {
   const {
@@ -1418,11 +1564,17 @@ export function paint(pattern, cell, opts) {
     ids: { prefix: id, n: 0, made: new Set(), order: [] },
     // the layout node drawn in a region, given by a generator's draw; and the nesting a slot's pattern starts at
     layout: opts.layout,
+    where: opts.where,
+    named: opts.named,
+    bend: opts.bend,
   };
   if (opts.nest) ctx.nest = opts.nest;
   if (opts.depth) ctx.depth = opts.depth;
   if (opts.refs) ctx.refs = opts.refs;
-  ctx.view = bounds({ m: IDENTITY, ...cell });
-  const body = draw(pattern, { m: IDENTITY, ...cell }, ctx);
-  return `<clipPath id="${id}"><path d="${clip || boxPath({ m: IDENTITY, ...cell })}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
+  // the whole region, which is clipped here
+  const painted = { m: IDENTITY, ...cell };
+  ctx.view = bounds(painted);
+  ctx.painted = painted;
+  const body = draw(pattern, painted, ctx);
+  return `<clipPath id="${id}"><path d="${clip || boxPath(painted)}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
 }

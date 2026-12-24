@@ -71,7 +71,7 @@
     "lint": "biome lint",
     "format": "biome format --write",
     "test:engines": "node --test && bun test && deno test --no-check --allow-read --allow-write --allow-env --allow-run test/",
-    "snapshot": "node test/catalogue-render.js --refresh && node test/draw-render.js --refresh",
+    "snapshot": "node test/catalogue-render.js --refresh && node test/draw-render.js --refresh && node test/perturb-render.js --refresh-perturb",
     "gallery": "node examples/review.mjs",
     "types": "node scripts/types.mjs",
     "reference": "node scripts/looks-reference.mjs",

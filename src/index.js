@@ -35,6 +35,7 @@ export {
   skew,
   subdivide,
   ref,
+  perturb,
 } from "./patterns.js";
 export {
   split,
@@ -137,6 +138,8 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').SkewNode} SkewNode */
 /** @typedef {import('./types.js').SubdivideNode} SubdivideNode */
 /** @typedef {import('./types.js').RefNode} RefNode */
+/** @typedef {import('./types.js').PerturbNode} PerturbNode */
+/** @typedef {import('./types.js').PerturbationSettings} PerturbationSettings */
 /** @typedef {import('./types.js').SplitNode} SplitNode */
 /** @typedef {import('./types.js').FillNode} FillNode */
 /** @typedef {import('./types.js').SolidNode} SolidNode */

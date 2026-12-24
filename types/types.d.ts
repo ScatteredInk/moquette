@@ -482,6 +482,34 @@ export type SubdivideOptions = Omit<SubdivideNode, "type" | "child">;
  */
 export type RefOptions = Omit<RefNode, "type" | "name">;
 /**
+ * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
+ * `false`, or a value that gives one. A place is a fraction of the region's width and height, a length a fraction of its
+ * shorter side, and an angle in degrees, clockwise.
+ */
+export type PerturbationSettings = Record<string, Value<number | boolean | [number, number]> | [Value<number>, Value<number>]>;
+/**
+ * A pattern node that bends what its child draws by a perturbation of the library, clipped to the cell. Nested, the inner
+ * is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to the child. Made
+ * by perturb().
+ */
+export type PerturbNode = {
+    type: "perturb";
+    /**
+     * the perturbation's name, below
+     */
+    name: string;
+    /**
+     * the settings that differ from its defaults
+     */
+    settings?: PerturbationSettings | undefined;
+    /**
+     * what is bent
+     */
+    child: RegionChild;
+    when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
+};
+/**
  * Options every layout node takes.
  */
 export type LayoutOptions = {
@@ -550,7 +578,7 @@ export type FillNode = {
     /**
      * `[columns, rows]`, whole numbers from 1 to 64: a grid over the region, its lines evenly spaced. A `subdivide` that divides the region cuts along it; other patterns draw as they do without one
      */
-    grid?: Value<[number, number]> | [Value<number>, Value<number>] | undefined;
+    grid?: [Value<number>, Value<number>] | Value<[number, number]> | undefined;
     /**
      * applies the strip rules in a long thin region
      */
@@ -636,11 +664,11 @@ export type CutoutNode = {
     /**
      * the outline's centre, as fractions of the region; refused with `size: 'auto'`
      */
-    at?: Value<[number, number]> | [Value<number>, Value<number>] | undefined;
+    at?: [Value<number>, Value<number>] | Value<[number, number]> | undefined;
     /**
      * the outline's diameter, a fraction of the region's shorter side; or `[w, h]`, fractions of the region's width and height, for a shape that doesn't keep its proportions; or `'auto'`, sized by the text the cutout holds, with the text's `pad` round its lines
      */
-    size?: "auto" | [Value<number>, Value<number>] | Value<number | [number, number]> | undefined;
+    size?: [Value<number>, Value<number>] | "auto" | Value<number | [number, number]> | undefined;
     /**
      * degrees clockwise about the outline's centre; turns everything in the cutout
      */
@@ -1141,7 +1169,7 @@ export type ShapePart = {
     /**
      * the part's centre, as fractions of the box from its top-left corner
      */
-    at?: Value<[number, number]> | [Value<number>, Value<number>] | undefined;
+    at?: [Value<number>, Value<number>] | Value<[number, number]> | undefined;
     /**
      * a fraction of the box, or [w, h]
      */
@@ -2037,6 +2065,10 @@ export type Vocabulary = {
      * the look's named choices, each with its values; `{}` in a look without them
      */
     choices: Record<string, string[]>;
+    /**
+     * the perturbations `perturb` takes
+     */
+    perturbations: string[];
     /**
      * the look's variants, `[]` in a look without them; in a look with them, the other lists cover every variant
      */
