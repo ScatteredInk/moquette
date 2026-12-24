@@ -144,7 +144,7 @@ export function subdivide(opts, child) {
 }
 /**
  * draw a named pattern here (recursion when it names itself): `{ depth, else }`; the name can be a value whose results are
- * written in the look (lookup, byVariant, byChoice, cycle, cycleBy, pick, once, shared), resolved in each region
+ * written in the look (lookup, byVariant, byChoice, byContrast, cycle, cycleBy, pick, once, shared), resolved in each region
  * @param {import('./types.js').Value<string>} name
  * @param {import('./types.js').RefOptions} opts
  * @returns {import('./types.js').PatternNode}
@@ -1236,7 +1236,7 @@ function drawNode(node, cell, ctx) {
 
 /**
  * The names a ref's name can give: a name, or the names of a value whose results are written in the look (lookup,
- * byVariant, byChoice, cycle, cycleBy, pick, once, shared). With `params`, a lookup outside per-cell values gives only the entry it chooses. `bad` is
+ * byVariant, byChoice, byContrast, cycle, cycleBy, pick, once, shared). With `params`, a lookup outside per-cell values gives only the entry it chooses. `bad` is
  * called with anything else found in their place
  */
 export function refNames(v, opts = {}, cell = false) {
@@ -1246,6 +1246,7 @@ export function refNames(v, opts = {}, cell = false) {
     switch (v.value) {
       case "byVariant":
       case "byChoice":
+      case "byContrast":
         return each(tableEntries(v), cell);
       case "lookup": {
         if (opts.params != null && !cell) {

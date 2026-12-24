@@ -80,7 +80,7 @@ export type Value<T> = T | ValueNode;
  * A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`.
  */
 export type ValueNode = {
-    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "among" | "param" | "lookup" | "byVariant" | "byChoice";
+    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "among" | "param" | "lookup" | "byVariant" | "byChoice" | "byContrast";
     [key: string]: any;
 };
 /**
@@ -99,7 +99,7 @@ export type LayoutNode = {
     [key: string]: any;
 };
 /**
- * What a pattern's region holds: a pattern node, a layout node, or a lookup(), byVariant() or byChoice() whose entries and `otherwise` are either.
+ * What a pattern's region holds: a pattern node, a layout node, or a lookup(), byVariant(), byChoice() or byContrast() whose entries, `then` and `otherwise` included, are either.
  */
 export type RegionChild = PatternNode | LayoutNode | ValueNode;
 /**
@@ -552,7 +552,7 @@ export type SplitNode = {
      */
     axis: "x" | "y";
     /**
-     * the parts, in order, each child a layout node, lookup, byVariant or byChoice
+     * the parts, in order, each child a layout node, lookup, byVariant, byChoice or byContrast
      */
     parts: SplitPart[];
     /**
@@ -1133,6 +1133,29 @@ export type ByChoiceNode = {
      * the entry of the values `values` leaves out; without it, `values` has an entry for every value
      */
     otherwise?: any;
+};
+/**
+ * A value node that gives `then` when two of the design's colours stand far enough apart, else `otherwise`. Made by
+ * byContrast().
+ */
+export type ByContrastNode = {
+    value: "byContrast";
+    /**
+     * a colour slot of the look
+     */
+    role: ColourSlot;
+    /**
+     * one other colour slot, and the WCAG contrast ratio from 1 to 21 at which `then` is given, such as `{ "ink": 9 }`
+     */
+    against: Record<string, number>;
+    /**
+     * the entry when the contrast between the two colours is at least the ratio
+     */
+    then: any;
+    /**
+     * the entry when it is less
+     */
+    otherwise: any;
 };
 /**
  * A shape as path commands in a box from -.5 to .5 on each axis, x to the right and y down; the first command is `M`.
@@ -1847,7 +1870,7 @@ export type TextLine = {
  * region behind an image that covers the cutout. Otherwise a `fill` child has the 1.2 × `size` box its pattern is painted
  * in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
- * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant or a byChoice chooses has such a path too.
+ * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant, a byChoice or a byContrast chooses has such a path too.
  * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
  * and `transform` puts them on the page.
  * Numbers are rounded to 2 decimal places, a `transform`'s and a `stretch` to 6.

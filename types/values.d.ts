@@ -108,3 +108,15 @@ export function byVariant(values: Record<string, any>, otherwise?: any): import(
  * @returns {import('./types.js').ValueNode}
  */
 export function byChoice(name: string, values?: Record<string, any>, otherwise?: any): import("./types.js").ValueNode;
+/**
+ * One of two entries, chosen by how far one of the design's colours stands off another: `then` when the colour of `role`
+ * has at least the WCAG contrast given with that of another role, else `otherwise`. It is resolved from the design's
+ * colours alone, so only that entry is reached. It can be used wherever `lookup` can, `then` and `otherwise` being what a
+ * lookup's entries can be. In JSON, `{ value: 'byContrast', role, against, then, otherwise }`.
+ * @param {string} role  a colour slot
+ * @param {Record<string, number>} against  the other colour slot, and the contrast from 1 to 21, such as `{ ink: 9 }`
+ * @param {any} then
+ * @param {any} otherwise
+ * @returns {import('./types.js').ValueNode}
+ */
+export function byContrast(role: string, against: Record<string, number>, then: any, otherwise: any): import("./types.js").ValueNode;

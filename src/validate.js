@@ -8,6 +8,8 @@ import {
   isLookup,
   isTable,
   isByChoice,
+  isByContrast,
+  isByDesign,
   tableEntries,
   chosenKeys,
   COUNTS,
@@ -269,6 +271,7 @@ export const VALUE_OPTIONS = {
   lookup: ["name", "values", "otherwise"],
   byVariant: ["values", "otherwise"],
   byChoice: ["name", "values", "otherwise"],
+  byContrast: ["role", "against", "then", "otherwise"],
 };
 export const VALUE_REQUIRED = {
   cycle: ["by", "values"],
@@ -283,6 +286,7 @@ export const VALUE_REQUIRED = {
   lookup: ["name", "values"],
   byVariant: ["values"],
   byChoice: ["name"],
+  byContrast: ["role", "against", "then", "otherwise"],
 };
 
 // Both spellings are accepted for every British/American pair; configs are normalised to the British spelling once,
@@ -494,7 +498,7 @@ function checkKeys(node, kind, allowed, required, path, what) {
     if (node[k] === undefined) fail(path, `${what} "${kind}" needs "${k}"`);
 }
 
-// where a table (a lookup, a byVariant or a byChoice) may stand for a node, for messages
+// where a table (a lookup, a byVariant, a byChoice or a byContrast) may stand for a node, for messages
 const tablePlaces = ({ value }) =>
   `a ${value} can stand for a node's child, a split part's child, or an entry of over or layers`;
 /** a table's keys, the name of a lookup or byChoice included: a key is never `type` or `value`, so a table is never taken for a node */
@@ -506,6 +510,7 @@ function checkTable(v, path) {
       `${path}.name`,
       "a byChoice's name must be the name of one of the look's choices",
     );
+  if (isByContrast(v)) return checkContrast(v, path);
   if (!isObject(v.values))
     fail(
       `${path}.values`,
@@ -518,8 +523,37 @@ function checkTable(v, path) {
         `a ${v.value}'s table can't have the key "${k}", which marks a node`,
       );
 }
+/** a byContrast's two colour slots and the contrast between them, each written as it is, never a value */
+function checkContrast({ role, against }, path) {
+  if (typeof role !== "string" || !role)
+    fail(
+      `${path}.role`,
+      "a byContrast's role must be the name of a colour slot",
+    );
+  if (!isObject(against) || Object.keys(against).length !== 1)
+    fail(
+      `${path}.against`,
+      "a byContrast's against must be one colour slot and a contrast, such as { ink: 9 }",
+    );
+  const [[other, min]] = Object.entries(against);
+  if (!(isNumber(min) && min >= 1 && min <= 21))
+    fail(
+      `${path}.against.${other}`,
+      "must be a contrast ratio, a number from 1 to 21",
+    );
+}
 const entryPath = (path, k) => `${path}.values[${JSON.stringify(k)}]`;
-/** the path of a node in the look as written: through each byVariant or byChoice that chose it, in a look made for one variant or one design's choices */
+// a table's entries, `then` and `otherwise` included, each with its config path
+const branchesOf = (node, path) => [
+  ...Object.entries(isObject(node.values) ? node.values : {}).map(([k, e]) => [
+    e,
+    entryPath(path, k),
+  ]),
+  ...["then", "otherwise"]
+    .filter((k) => node[k] !== undefined)
+    .map((k) => [node[k], `${path}.${k}`]),
+];
+/** the path of a node in the look as written: through each byVariant, byChoice or byContrast that chose it, in a look made for one variant or one design */
 const nodePath = (node, path) => {
   const keys = chosenKeys(node);
   for (let i = 0; i < keys.length; i++)
@@ -571,10 +605,7 @@ export function checkValue(v, path, copied = false) {
     );
   if (isTable(v)) {
     checkTable(v, path);
-    for (const [k, x] of Object.entries(v.values))
-      checkValue(x, entryPath(path, k), copied);
-    if (v.otherwise !== undefined)
-      checkValue(v.otherwise, `${path}.otherwise`, copied);
+    for (const [x, at] of branchesOf(v, path)) checkValue(x, at, copied);
     return;
   }
   for (const [k, x] of Object.entries(v))
@@ -601,6 +632,7 @@ export function leaves(v) {
     case "lookup":
     case "byVariant":
     case "byChoice":
+    case "byContrast":
       return tableEntries(v).flatMap(leaves);
     case "step":
       return [...leaves(v.from), v.increment];
@@ -630,6 +662,7 @@ function givenLeaves(v) {
     case "lookup":
     case "byVariant":
     case "byChoice":
+    case "byContrast":
       return tableEntries(v).flatMap(givenLeaves);
     case "step":
       return givenLeaves(v.from);
@@ -666,23 +699,19 @@ function duotoneRuns(v, path) {
         return duotoneRuns(v.otherwise, `${path}.otherwise`);
       case "byVariant":
       case "byChoice":
+      case "byContrast":
       case "lookup":
-        return [
-          ...Object.entries(v.values).flatMap(([k, x]) =>
-            duotoneRuns(x, entryPath(path, k)),
-          ),
-          ...duotoneRuns(v.otherwise, `${path}.otherwise`),
-        ];
+        return branchesOf(v, path).flatMap(([x, at]) => duotoneRuns(x, at));
     }
   return [[v, path]];
 }
 
 /**
- * What an option is written as: itself, or each entry of a byChoice, which is resolved before anything is drawn, so a
- * constant in it is checked as one written in its place
+ * What an option is written as: itself, or each entry of a byChoice or byContrast, which is resolved before anything is
+ * drawn, so a constant in it is checked as one written in its place
  */
 const writtenIn = (x) =>
-  isByChoice(x) ? tableEntries(x).flatMap(writtenIn) : [x];
+  isByDesign(x) ? tableEntries(x).flatMap(writtenIn) : [x];
 
 function checkChoice(kind, k, x, path) {
   const choices = CHOICES[`${kind}.${k}`];
@@ -695,7 +724,7 @@ function checkChoice(kind, k, x, path) {
         );
     return;
   }
-  if (isByChoice(x)) {
+  if (isByDesign(x)) {
     // false and null, which turn an option off, are left to the drawing, as in a lookup
     for (const w of writtenIn(x))
       if (w !== false && w !== null) checkChoice(kind, k, w, path);
@@ -812,7 +841,7 @@ function checkName(v, path, what, kind) {
     bad: (x) =>
       fail(
         path,
-        `${what} must be a ${kind}'s name, or a value whose names are written in the look (lookup, byVariant, byChoice, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
+        `${what} must be a ${kind}'s name, or a value whose names are written in the look (lookup, byVariant, byChoice, byContrast, cycle, cycleBy, pick, once or shared), not ${JSON.stringify(x)}${isValue(x) && x.value === "param" ? "; a param can't give it" : ""}`,
       ),
   });
 }
@@ -833,10 +862,7 @@ function checkRegionChild(node, path) {
       "value",
     );
     checkTable(node, path);
-    for (const [k, e] of Object.entries(node.values))
-      checkRegionChild(e, entryPath(path, k));
-    if (node.otherwise !== undefined)
-      checkRegionChild(node.otherwise, `${path}.otherwise`);
+    for (const [e, at] of branchesOf(node, path)) checkRegionChild(e, at);
     return;
   }
   if (isObject(node) && Object.hasOwn(LAYOUT_OPTIONS, node.type))
@@ -917,16 +943,6 @@ export function checkPattern(node, path) {
     } else checkOption(node.type, k, x, path);
   }
 }
-
-// a table's entries and `otherwise`, each with its config path
-const branchesOf = (node, path) =>
-  Object.entries(isObject(node.values) ? node.values : {})
-    .map(([k, e]) => [e, entryPath(path, k)])
-    .concat(
-      node.otherwise === undefined
-        ? []
-        : [[node.otherwise, `${path}.otherwise`]],
-    );
 
 /**
  * An 'auto' part of a split along `axis`: it must reach a text node, through over, box and split, and every text node it
@@ -1062,10 +1078,7 @@ function checkChild(node, path, inPattern) {
     "value",
   );
   checkTable(node, path);
-  for (const [k, e] of Object.entries(node.values))
-    checkChild(e, entryPath(path, k), inPattern);
-  if (node.otherwise !== undefined)
-    checkChild(node.otherwise, `${path}.otherwise`, inPattern);
+  for (const [e, at] of branchesOf(node, path)) checkChild(e, at, inPattern);
 }
 
 /** the key of a pattern placed directly: a plain name, given only with `pattern` */
@@ -1265,7 +1278,7 @@ export function checkLayout(node, path, inPattern = false) {
         fail(`${path}.optional`, "must be true or false");
     } else if (node.type === "cutout" && k === "shape" && isValue(x))
       checkName(x, `${path}.shape`, "cutout's shape", "shape");
-    else if (k === "corner" && isByChoice(x)) {
+    else if (k === "corner" && isByDesign(x)) {
       checkValue(x, `${path}.corner`);
       for (const w of writtenIn(x))
         if (isObject(w) && typeof w.type === "string")
@@ -1415,6 +1428,26 @@ function defaultSlots(node) {
   }
   return [];
 }
+/** adds the two colour slots a byContrast compares, each with its config path */
+function comparedIn(v, path, out) {
+  if (isByContrast(v))
+    out.push(
+      [v.role, `${path}.role`],
+      [Object.keys(v.against)[0], `${path}.against`],
+    );
+}
+/** adds those of every byContrast in a node's option; a node inside it has its own options read apart */
+function compared(x, path, out) {
+  if (Array.isArray(x))
+    x.forEach((y, i) => {
+      compared(y, `${path}[${i}]`, out);
+    });
+  else if (isTable(x)) {
+    comparedIn(x, path, out);
+    for (const [y, at] of branchesOf(x, path)) compared(y, at, out);
+  } else if (isObject(x) && typeof x.type !== "string")
+    for (const [k, y] of Object.entries(x)) compared(y, `${path}.${k}`, out);
+}
 /**
  * The names a pattern or layout uses, each with its config path: colour slots, shape kinds, patterns it draws with `ref`,
  * patterns its layout nodes place directly, and fonts; `pairs`, the shapes each cutout sized [w, h] can name, null for a
@@ -1439,14 +1472,13 @@ export function namesIn(
   path = nodePath(node, path);
   // a table standing for a layout node: the names of each of its entries and its otherwise
   if (isTable(node)) {
-    for (const [k, e] of Object.entries(
-      isObject(node.values) ? node.values : {},
-    ))
-      namesIn(e, entryPath(path, k), out);
-    if (node.otherwise !== undefined)
-      namesIn(node.otherwise, `${path}.otherwise`, out);
+    comparedIn(node, path, out.colours);
+    for (const [e, at] of branchesOf(node, path)) namesIn(e, at, out);
     return out;
   }
+  for (const [k, x] of Object.entries(node))
+    if (!["child", "children", "else"].includes(k))
+      compared(x, `${path}.${k}`, out.colours);
   for (const k of COLOUR_OPTIONS[node.type] || [])
     if (node[k] !== undefined)
       for (const c of leaves(node[k]))
@@ -1560,13 +1592,11 @@ function countProblem(v, path, have) {
   }
   if (!isValue(v)) return null;
   if (isTable(v)) {
-    for (const [k, x] of Object.entries(isObject(v.values) ? v.values : {})) {
-      const p = countProblem(x, entryPath(path, k), have);
+    for (const [x, at] of branchesOf(v, path)) {
+      const p = countProblem(x, at, have);
       if (p) return p;
     }
-    return v.otherwise === undefined
-      ? null
-      : countProblem(v.otherwise, `${path}.otherwise`, have);
+    return null;
   }
   if (
     (v.value === "cycle" || v.value === "step") &&
@@ -1618,15 +1648,11 @@ export function counterProblem(roots, library) {
       return layout(node, path, have, place);
     path = nodePath(node, path);
     if (isTable(node)) {
-      for (const [k, e] of Object.entries(
-        isObject(node.values) ? node.values : {},
-      )) {
-        const q = pattern(e, entryPath(path, k), have, place);
+      for (const [e, at] of branchesOf(node, path)) {
+        const q = pattern(e, at, have, place);
         if (q) return q;
       }
-      return node.otherwise === undefined
-        ? null
-        : pattern(node.otherwise, `${path}.otherwise`, have, place);
+      return null;
     }
     let own = {},
       inner = have;
@@ -1678,13 +1704,11 @@ export function counterProblem(roots, library) {
     if (!isObject(node)) return null;
     path = nodePath(node, path);
     if (isTable(node)) {
-      for (const [k, e] of Object.entries(node.values || {})) {
-        const q = layout(e, entryPath(path, k), have, place);
+      for (const [e, at] of branchesOf(node, path)) {
+        const q = layout(e, at, have, place);
         if (q) return q;
       }
-      return node.otherwise === undefined
-        ? null
-        : layout(node.otherwise, `${path}.otherwise`, have, place);
+      return null;
     }
     const p = options(
       node,
@@ -1706,7 +1730,7 @@ export function counterProblem(roots, library) {
       }
     }
     if (
-      isByChoice(node.corner) ||
+      isByDesign(node.corner) ||
       (isObject(node.corner) && typeof node.corner.type === "string")
     ) {
       const q = pattern(node.corner, `${path}.corner`, [], null);

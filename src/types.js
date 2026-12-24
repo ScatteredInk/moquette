@@ -50,7 +50,7 @@
 
 /**
  * A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`.
- * @typedef {{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'among' | 'param' | 'lookup' | 'byVariant' | 'byChoice', [key: string]: any }} ValueNode
+ * @typedef {{ value: 'cycle' | 'pick' | 'range' | 'step' | 'chance' | 'once' | 'shared' | 'among' | 'param' | 'lookup' | 'byVariant' | 'byChoice' | 'byContrast', [key: string]: any }} ValueNode
  */
 
 /**
@@ -64,7 +64,7 @@
  */
 
 /**
- * What a pattern's region holds: a pattern node, a layout node, or a lookup(), byVariant() or byChoice() whose entries and `otherwise` are either.
+ * What a pattern's region holds: a pattern node, a layout node, or a lookup(), byVariant(), byChoice() or byContrast() whose entries, `then` and `otherwise` included, are either.
  * @typedef {PatternNode | LayoutNode | ValueNode} RegionChild
  */
 
@@ -276,7 +276,7 @@
  * @typedef {object} SplitNode
  * @property {'split'} type
  * @property {'x' | 'y'} axis  the direction the parts run in
- * @property {SplitPart[]} parts  the parts, in order, each child a layout node, lookup, byVariant or byChoice
+ * @property {SplitPart[]} parts  the parts, in order, each child a layout node, lookup, byVariant, byChoice or byContrast
  * @property {Value<number | boolean>} [rule]  the width in px of a line on each cut
  * @property {ColourSlot} [ruleColour]  the lines' colour slot
  * @property {ColourSlot} [ruleColor]
@@ -554,6 +554,17 @@
  * @property {string} name  the choice's name in the look's `choices`
  * @property {Record<string, any>} [values]  the entries: each key one of the choice's values, each value its entry (default: each value itself)
  * @property {any} [otherwise]  the entry of the values `values` leaves out; without it, `values` has an entry for every value
+ */
+
+/**
+ * A value node that gives `then` when two of the design's colours stand far enough apart, else `otherwise`. Made by
+ * byContrast().
+ * @typedef {object} ByContrastNode
+ * @property {'byContrast'} value
+ * @property {ColourSlot} role  a colour slot of the look
+ * @property {Record<string, number>} against  one other colour slot, and the WCAG contrast ratio from 1 to 21 at which `then` is given, such as `{ "ink": 9 }`
+ * @property {any} then  the entry when the contrast between the two colours is at least the ratio
+ * @property {any} otherwise  the entry when it is less
  */
 
 /**
@@ -896,7 +907,7 @@
  * region behind an image that covers the cutout. Otherwise a `fill` child has the 1.2 × `size` box its pattern is painted
  * in, and any other child the outline's bounding box, with the regions inside it. Nothing inside a pattern has a region.
  * A node a lookup chooses has a path through the lookup's `values` and its key, or through `otherwise`, e.g.
- * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant or a byChoice chooses has such a path too.
+ * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant, a byChoice or a byContrast chooses has such a path too.
  * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
  * and `transform` puts them on the page.
  * Numbers are rounded to 2 decimal places, a `transform`'s and a `stretch` to 6.

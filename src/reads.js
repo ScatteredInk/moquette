@@ -9,6 +9,8 @@ import {
   isValue,
   isLookup,
   isByChoice,
+  isByContrast,
+  isByDesign,
   isTable,
   lookupEntry,
   resolve,
@@ -32,13 +34,15 @@ const constant = (v) =>
  * an empty record of reads: kind → field → { required, otherwise: [the `otherwise` of each read that has one] }; a param
  * also has `values` (the keys of the lookups reading it, null when none does), `open` (a read that isn't a lookup without
  * `otherwise`), `noDefault` (a lookup with `otherwise` reads it) and `unmatched` ({ value } of a reached lookup without
- * `otherwise` that no key matches). And `choices`, the named choices the byChoices reached read, which aren't the item's
+ * `otherwise` that no key matches). And, not the item's, `choices`, the
+ * named choices the byChoices reached read, and `contrasts`, the byContrasts reached
  */
 export const newReads = () => ({
   text: new Map(),
   content: new Map(),
   params: new Map(),
   choices: new Set(),
+  contrasts: new Set(),
 });
 const record = (reads, kind, field) =>
   reads[kind].get(field) ||
@@ -67,13 +71,13 @@ const addKeys = (r, keys) => {
 const PER_CELL = ["cycle", "pick", "range", "chance", "step", "shared"];
 // values drawn at random
 const RANDOM = ["pick", "range", "chance"];
-/** whether a value holds a value drawn at random, or a byChoice a draft's design is still to choose */
+/** whether a value holds a value drawn at random, or one a draft's design is still to choose, a byChoice or byContrast */
 export const random = (v) =>
   Array.isArray(v)
     ? v.some(random)
     : isObject(v) &&
       ((isValue(v) && RANDOM.includes(v.value)) ||
-        isByChoice(v) ||
+        isByDesign(v) ||
         Object.values(v).some(random));
 
 /**
@@ -100,12 +104,13 @@ function lookupReads(v, reads, params, cell) {
 }
 
 /**
- * What a table reads and the entries it reaches: a lookup's (lookupReads); or, for a byChoice, every entry, and the choice. A
+ * What a table reads and the entries it reaches: a lookup's (lookupReads); or, for a byChoice or byContrast, every entry, and what chooses it. A
  * design's are resolved before it is read, so one is met only in a look as a whole or for a draft
  */
 function tableReads(v, reads, params, cell) {
   if (isLookup(v)) return lookupReads(v, reads, params, cell);
   if (isByChoice(v)) reads.choices.add(v.name);
+  if (isByContrast(v)) reads.contrasts.add(v);
   return tableEntries(v);
 }
 
@@ -510,6 +515,7 @@ export function unionReads(list) {
   const out = newReads();
   for (const reads of list) {
     for (const name of reads.choices) out.choices.add(name);
+    for (const v of reads.contrasts) out.contrasts.add(v);
     for (const kind of KINDS)
       for (const [field, r] of reads[kind]) {
         const o = record(out, kind, field);

@@ -20,6 +20,7 @@ export {
   lookup,
   byVariant,
   byChoice,
+  byContrast,
 } from "./values.js";
 export {
   ground,

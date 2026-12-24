@@ -265,7 +265,7 @@ gen.geometry(tide, 'picture').regions[3];
 - A node whose `when` is false gives its region with the box it would have had and `when: false`, and no regions inside it.
 - A lookup in place of a child gives the regions of the node it chooses only, with a path through the lookup's `values` and key, or through `otherwise`: `['layouts', 'face', 'panel', 'children', 1, 'child', 'values', '12']`. The lookup has no region of its own.
 - Numbers are rounded to 2 decimal places, as anchors are; a `transform`'s and a `stretch` to 6.
-- Geometry doesn't compose: an item without a design is refused, naming the item. It reads only the design's `windows`, `layouts`, `seed` and `choices`; a window slot the design lacks is filled as `draw` fills it. A design that holds only layout choices is accepted.
+- Geometry doesn't compose: an item without a design is refused, naming the item. It reads only the design's `windows`, `layouts`, `seed` and `choices`; a window slot the design lacks is filled as `draw` fills it. Its colours are read only to resolve a [`byContrast`](/guide/colour#drawing-by-contrast). A design that holds only layout choices is accepted, except in a layout that reaches a `byContrast`: it has no colours to measure, and the error names the layout.
 - Its missing fields are those the design reaches, as for `draw`, without patterns: a param that only a pattern reads isn't needed. A param that matches no entry of a lookup on a layout node it reaches (standing for a child, in `when` or in an option), or in the parts of a reached cutout's shape, throws, as a missing param does; a lookup in a pattern isn't read.
 - `options` takes `size`, `text`, `content` and `params`, as `draw` does. Any other key is refused, naming it. Text nodes need the look's fonts.
 

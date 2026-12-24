@@ -92,7 +92,7 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, copies, own, key }`; an
 
 | option | default | meaning |
 |---|---|---|
-| `shape` | | a shape's name: built-in, parametric, or one of the look's own, including another built shape. A name, `pick`, `lookup`, `byVariant`, `byChoice` or `once(value, key)`; not `param` |
+| `shape` | | a shape's name: built-in, parametric, or one of the look's own, including another built shape. A name, `pick`, `lookup`, `byVariant`, `byChoice`, `byContrast` or `once(value, key)`; not `param` |
 | `at` | `[.5, .5]` | the part's centre, as fractions of the box from its top-left corner, as a cutout's `at`. Each number can be a value, or the whole point one value that gives `[x, y]`, such as `pick([.3, .5], [.7, .5])` |
 | `size` | `1` | a fraction of the box, or `[w, h]`; a value can give either. `[w, h]` only when no shape the part can name keeps its proportions: `createGenerator` refuses one written or given by a value's entries, and drawing refuses one a param gives |
 | `rotate` | `0` | degrees about the part's centre |
@@ -109,7 +109,7 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, copies, own, key }`; an
 - The result is clipped to the box: where a part crosses the box's edge, the shape has a straight edge there. Parts that touch at a single point stay separate pieces, and a shape may have several pieces and holes. A shape whose area is empty draws nothing, nor anything it holds, and `geometry` gives no regions inside it.
 - A stroke follows the whole outline: the outer edges and the edges of every hole, with no line where joined parts overlap.
 - A built shape keeps its proportions when any shape its parts can name does.
-- `createGenerator` checks every shape a part can name, including each entry of a `pick`, `lookup`, `byVariant` or `byChoice`, and refuses a built shape that reaches itself, naming the chain.
+- `createGenerator` checks every shape a part can name, including each entry of a `pick`, `lookup`, `byVariant`, `byChoice` or `byContrast`, and refuses a built shape that reaches itself, naming the chain.
 - A built shape is used by name wherever a shape is: a pattern's `shape`, a cutout's `shape`, `motifs`, `windows` and open patterns, such as `tiles(club)`. It has no inline form.
 - Every time a built shape is drawn, each of its parts counts against the drawing's [limits](/guide/patterns#output) as a pattern node does, and a part that names a built shape counts that shape's parts as well. Each of a part's `copies` counts as a part. A part that is left out counts as one node.
 - Joining takes longer the more parts there are and the more they cross: a hundred thin petals round one centre take a tenth or two of a second as `copies` and about a second as parts written out, and 360 `copies` take about a second. A drawing whose shapes with curves, `copies` or `own` need more than about two seconds' work is refused with an error that names the shape. The work is counted, not timed, so the same drawing is refused on every machine. A larger `size`, or an item's params, can add work, so in a look near the limit one item can be drawn and another refused. A shape of lines and arcs alone, without `copies` or `own`, has no such limit.
@@ -120,7 +120,7 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, copies, own, key }`; an
 
 `copies` places the part as its other options say, then draws it that many times, each copy turned a further 1/`copies` of a turn about the box's centre, clockwise, as `rotate` turns.
 
-- `copies` is a number, `pick`, `lookup`, `byVariant`, `byChoice`, `param` or `once(value, key)`, drawn once per design for the part. `createGenerator` refuses `range`, `chance` and any number that isn't whole; drawing refuses one a param gives.
+- `copies` is a number, `pick`, `lookup`, `byVariant`, `byChoice`, `byContrast`, `param` or `once(value, key)`, drawn once per design for the part. `createGenerator` refuses `range`, `chance` and any number that isn't whole; drawing refuses one a param gives.
 - Every other option is worked out for each copy, with random values of its own: `rotate: range(-7, 7)` turns each a little differently, and `when: chance(.9)` leaves out some. `once(value, key)` is still one value for the whole shape.
 - The copies are joined, or cut, where the part stands in `parts`. They are no counter, so `cycleBy('copy', …)` is refused in a part.
 - `among(value)` is the value divided by the number of copies: `among(5)` is 1 with five copies and 1.25 with four. It is for a width that shrinks as the copies grow. It takes a number or a value that gives one, but not another `among`, and only the `size` and `rotate` of a part with `copies` can use it.
@@ -131,7 +131,7 @@ A built shape named as a part is the same shape wherever one design draws it. Wi
 
 #### Values in parts
 
-A part's options other than `shape`, `copies`, `own` and `key` can be `pick`, `range`, `chance`, `lookup`, `byVariant`, `byChoice`, `param` or `once(value, key)`. A shape belongs to the item, not to a cell, so `createGenerator` refuses `cycle`, `step`, `shared`, and `once` without a key, in a part.
+A part's options other than `shape`, `copies`, `own` and `key` can be `pick`, `range`, `chance`, `lookup`, `byVariant`, `byChoice`, `byContrast`, `param` or `once(value, key)`. A shape belongs to the item, not to a cell, so `createGenerator` refuses `cycle`, `step`, `shared`, and `once` without a key, in a part.
 
 - `pick`, `range` and `chance` are drawn once per design, not per cell, from the design's seed. One design draws the same shape in every layout, cutout and pattern cell, and inside other shapes; the next design draws its own. `compose` and the design record nothing for a shape's parts.
 - A value's key is the design's seed, the built shape's name, the part's `key` or place, the copy's number for a part with `copies`, and the option (and for `at` and `[w, h]`, which number); a `key` of "1" is not the place 1. Adding a part after the others leaves the numbers of the others unchanged; to insert one before them, give the parts `key`s. Renaming a built shape redraws it, and so does adding `copies` to a part.
