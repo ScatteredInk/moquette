@@ -41,7 +41,7 @@ The spine is paper, split from top to bottom: the title, set vertically, takes w
 
 ### Text
 
-Everything is set in Gloock. The title takes the book's base colour and the author its accent, so the type is printed in the same two inks as the pattern. `rotate: 90` turns the spine's text to run down it.
+Everything is set in Gloock. The title takes the book's colour `base` and the author its colour `a`, so the type is printed in the same two inks as the pattern. `rotate: 90` turns the spine's text to run down it.
 
 <details class="excerpt"><summary>the font and the title's box in books.json</summary><div v-html="data.booksParts.title"></div></details>
 
@@ -49,13 +49,13 @@ Everything is set in Gloock. The title takes the book's base colour and the auth
 
 ### Two inks
 
-`accents: 1` gives each design a base colour and a single accent, so every book is printed in two inks on the same paper. `fixed` makes the paper the same on every book. `rules.minContrast` lowers the contrast the two inks need against each other, so closer pairs of inks are allowed.
+The look has two roles whose colours are chosen for each design, `base` and `a`, so every book is printed in two inks. `paper` is a hex colour, the same on every book. `a` needs only a little contrast with `base`, so close pairs of inks are allowed.
 
-<details class="excerpt"><summary>the accents, palette and rules in books.json</summary><div v-html="data.booksParts.palette"></div></details>
+<details class="excerpt"><summary>the palette and roles in books.json</summary><div v-html="data.booksParts.palette"></div></details>
 
 ### Moiré patterns
 
-Every pattern is two constructions, one in each ink, laid over each other; where their lines cross, the interference is the image. In `moire`, one set of rings is centred above the middle in the base colour, and a second set, in the accent, is centred low and to one side, picked for each design.
+Every pattern is two constructions, one in each ink, laid over each other; where their lines cross, the interference is the image. In `moire`, one set of rings is centred above the middle in the colour `base`, and a second set, in the colour `a`, is centred low and to one side, picked for each design.
 
 <details class="excerpt"><summary>the moire pattern in books.json</summary><div v-html="data.booksParts.moire"></div></details>
 

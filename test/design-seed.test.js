@@ -15,20 +15,21 @@ const renamed = (design) =>
   Object.fromEntries(
     Object.entries(design).map(([k, v]) => [k === "variant" ? "seed" : k, v]),
   );
-// a composed design without the contrast compose stores, to compare with a design 0.1 composed
-const plain = ({ contrast, ...design }) => design;
 const DRAWN = JSON.parse(
   readFileSync(new URL("fixtures/draw-0.1.1.json", import.meta.url), "utf8"),
 );
 // drawings that differ from 0.1.1's on purpose, each for a fix listed in CHANGELOG.md: name/layout → the issue and the line
 const SHIPPO =
   "#5, CHANGELOG: the built-in `lens` shape and `shippo` pattern use √2 exactly";
+const CONTRAST =
+  "#238: a design saved before 0.2, without a contrast, is drawn with one chosen from its seed";
 const CHANGED = {
   "indigo/poster": SHIPPO,
   "indigo/card-back": SHIPPO,
   "indigo/badge": SHIPPO,
   "indigo/banner": SHIPPO,
   "indigo/tile": SHIPPO,
+  "geometric/tile": CONTRAST,
 };
 // layouts added to the examples since 0.1.1, which it didn't draw
 const ADDED = ["records/picture"];
@@ -116,25 +117,27 @@ test("a design with both seed and variant is refused, naming both", () => {
   );
 });
 
-test("compose writes seed, with the numbers 0.1 composed", () => {
+test("compose writes seed, the number 0.1 composed as variant", () => {
   for (const [name, { ids, designs }] of Object.entries(FIXTURE)) {
     const { collection } = createGenerator(load(name)).compose(
       ids.map((id) => ({ id })),
     );
     assert.deepEqual(
-      collection.map((item) => plain(item.design)),
-      designs.map(renamed),
+      collection.map((item) => item.design.seed),
+      designs.map((d) => d.variant),
       name,
     );
-    for (const item of collection) assert.ok(item.design.contrast, name);
+    assert.ok(
+      collection.every((item) => !("variant" in item.design)),
+      name,
+    );
   }
 });
 
-test("compose returns a stored design with variant unchanged, and composes the items after it as before", () => {
+test("compose returns a stored design with variant unchanged, and composes the items after it as after one with seed", () => {
   for (const [name, { ids, designs }] of Object.entries(FIXTURE)) {
     const gen = createGenerator(load(name));
-    for (const stored of [(d) => d, renamed]) {
-      // the first half stored, as 0.1.1 composed them (with variant) or renamed; the rest without designs
+    const [as011, asNow] = [(d) => d, renamed].map((stored) => {
       const given = ids.map((id, n) =>
         n < 6 ? { id, design: stored(structuredClone(designs[n])) } : { id },
       );
@@ -143,23 +146,9 @@ test("compose returns a stored design with variant unchanged, and composes the i
       assert.deepEqual(given, before, name);
       assert.deepEqual(added, ids.slice(6), name);
       for (let n = 0; n < 6; n++) assert.equal(collection[n], given[n], name);
-      assert.deepEqual(
-        collection.slice(6).map((item) => plain(item.design)),
-        designs.slice(6).map(renamed),
-        name,
-      );
-    }
-    // a stored design between items without one is context, as it was
-    const middle = ids.map((id, n) =>
-      n === 5 ? { id, design: designs[n] } : { id },
-    );
-    const out = gen.compose(middle).collection;
-    assert.equal(out[5], middle[5]);
-    assert.deepEqual(
-      out.map((item, n) => (n === 5 ? item.design : plain(item.design))),
-      designs.map((d, n) => (n === 5 ? d : renamed(d))),
-      name,
-    );
+      return collection.slice(6);
+    });
+    assert.deepEqual(as011, asNow, name);
   }
 });
 
@@ -168,7 +157,7 @@ test("a pinned variant is read as the seed", () => {
   const [design] = FIXTURE.records.designs;
   const [a] = composeSeeds(gen, [{ seed: "x", pinned: design }]);
   const [b] = composeSeeds(gen, [{ seed: "x", pinned: renamed(design) }]);
-  assert.deepEqual(plain(a), renamed(design));
+  assert.equal(a.seed, design.variant);
   assert.deepEqual(b, a);
 });
 

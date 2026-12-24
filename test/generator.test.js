@@ -26,6 +26,7 @@ import {
   subdivide,
 } from "../src/index.js";
 import { composeSeeds } from "../src/generator.js";
+import { accentRoles, formerDesign } from "./look-roles.js";
 
 // the designs compose gives items with these ids; composeSeeds, which the CLI uses, takes seeds and pinned fields
 const designsOf = (g, ids) =>
@@ -54,21 +55,8 @@ const palette = {
     warmgrey: "#bcb0a2",
     white: "#ffffff",
   },
-  loud: [
-    "red",
-    "vermilion",
-    "orange",
-    "yellow",
-    "magenta",
-    "blue",
-    "green",
-    "violet",
-    "teal",
-    "cyan",
-    "lime",
-  ],
-  ink: "#000000",
 };
+const inks = { ink: "#000000" };
 const layouts = {
   spine: over(
     split(
@@ -115,6 +103,7 @@ const layouts = {
 };
 const config = {
   palette,
+  roles: accentRoles(3, inks),
   layouts,
   motifs: ["triangle", "quarter", "diamond", "circle", "arch"],
   patterns: [
@@ -173,8 +162,7 @@ test("a new item leaves earlier designs unchanged", () => {
 
 test("composeSeeds: pinned fields win, and a pinned design still counts as a neighbour", () => {
   const pinned = {
-    base: "navy",
-    accents: ["lemon", "pink", "mint"],
+    colours: { base: "navy", a: "lemon", b: "pink", c: "mint" },
     patterns: { primary: "tiles(arch)" },
     windows: { window: "diamond" },
     seed: 7,
@@ -184,14 +172,13 @@ test("composeSeeds: pinned fields win, and a pinned design still counts as a nei
     { seed: "b", pinned },
     { seed: "c" },
   ]);
-  assert.equal(out[1].base, "navy");
-  assert.deepEqual(out[1].accents, ["lemon", "pink", "mint"]);
+  const { contrast: _, ...kept } = out[1].colours;
+  assert.deepEqual(kept, pinned.colours);
   assert.equal(out[1].patterns.primary, "tiles(arch)");
   assert.equal(out[1].windows.window, "diamond");
   assert.equal(out[1].seed, 7);
-  assert.notEqual(out[2].base, "navy");
-  for (const c of out[2].accents)
-    assert.ok(![out[1].base, ...out[1].accents].includes(c));
+  for (const c of Object.values(out[2].colours))
+    assert.ok(!Object.values(kept).includes(c));
 });
 
 test("composeSeeds: one item at a time, pinning the designs before it, gives the designs of one call", () => {
@@ -228,14 +215,20 @@ test("composeSeeds: one item at a time, pinning the designs before it, gives the
 test("neighbours share no colours, backgrounds do not repeat early, and slots change pattern from one design to the next", () => {
   const out = designsOf(gen, items(8));
   out.forEach((L, i) => {
-    assert.equal(L.accents.length, 3);
+    assert.deepEqual(Object.keys(L.colours), [
+      "base",
+      "a",
+      "b",
+      "c",
+      "contrast",
+    ]);
     if (!i) return;
-    for (const c of L.accents)
-      assert.ok(![out[i - 1].base, ...out[i - 1].accents].includes(c));
+    const before = Object.values(out[i - 1].colours);
+    for (const c of Object.values(L.colours)) assert.ok(!before.includes(c));
     for (const role of ["primary", "secondary", "trim"])
       assert.notEqual(L.patterns[role], out[i - 1].patterns[role]);
   });
-  assert.equal(new Set(out.map((L) => L.base)).size, 8);
+  assert.equal(new Set(out.map((L) => L.colours.base)).size, 8);
 });
 
 test("every pattern slot and window slot the layouts use is filled", () => {
@@ -314,24 +307,25 @@ test("names outside the generator are refused", () => {
   assert.throws(
     () =>
       gen.draw(
-        { id: "item", design: { ...L, accents: ["red", "blue"] } },
+        { id: "item", design: { ...L, colours: { base: "teel" } } },
         "spine",
         { size: [60, 300] },
       ),
-    /exactly 3 accents/,
+    /"teel" is not a colour/,
   );
 });
 
-test("a design whose base is also one of its accents is refused", () => {
+test("a design with one colour in two roles is refused", () => {
   const [L] = designsOf(gen, items(1));
-  const clash = { ...L, accents: [L.base, ...L.accents.slice(1)] };
+  const { base } = L.colours;
+  const clash = { ...L, colours: { ...L.colours, a: base } };
   assert.throws(
     () => gen.check(clash),
-    new RegExp(`the design's base "${L.base}" is also one of its accents`),
+    new RegExp(`colours give "${base}" to both "base" and "a"`),
   );
   assert.throws(
     () => gen.draw({ id: "item", design: clash }, "spine", { size: [60, 300] }),
-    /base and accents must be different colours/,
+    /each role has a colour of its own/,
   );
   assert.throws(
     () =>
@@ -341,7 +335,7 @@ test("a design whose base is also one of its accents is refused", () => {
           pinned: { base: "navy", accents: ["red", "navy", "teal"] },
         },
       ]),
-    /the design's base "navy" is also one of its accents/,
+    /colours give "navy" to both "base" and "b"/,
   );
 });
 
@@ -404,48 +398,23 @@ test("anchors report where a region landed", () => {
   assert.deepEqual(anchors.window, { x: 30, y: 20, w: 140, h: 140 });
 });
 
-test("a palette below the minimum is refused, saying how many colours it needs", () => {
+test("a palette with too few colours for the roles is refused", () => {
   const small = {
-    colours: Object.fromEntries(Object.entries(palette.colours).slice(0, 5)),
+    colours: Object.fromEntries(Object.entries(palette.colours).slice(0, 4)),
   };
   assert.throws(
     () => createGenerator({ ...config, palette: small }),
-    /at least 6 colours for 3 accents.*has 5/,
+    /role "\w+" /,
   );
   assert.doesNotThrow(() =>
     createGenerator({
       ...config,
       palette: small,
-      accents: 2,
+      roles: { base: {}, a: {}, b: {} },
       patterns: ["dots", "checker"],
       layouts: { divider: fill("trim") },
     }),
   );
-});
-
-test("accents are a whole number from 0 to 26, one per slot a to z", () => {
-  const big = {
-    colours: Object.fromEntries(
-      Array.from({ length: 30 }, (_, i) => [
-        `c${i}`,
-        `#${(i * 8).toString(16).padStart(2, "0")}4080`,
-      ]),
-    ),
-  };
-  const plain = { plain: solid("base") };
-  const g = createGenerator({
-    palette: big,
-    layouts: plain,
-    accents: 26,
-    rules: { minContrast: 1 },
-  });
-  const [L] = designsOf(g, items(1));
-  assert.equal(L.accents.length, 26);
-  for (const n of [27, -1, 2.5, "3"])
-    assert.throws(
-      () => createGenerator({ palette: big, layouts: plain, accents: n }),
-      /accents must be a whole number from 0 to 26 \(accent slots a to z\)/,
-    );
 });
 
 test("open patterns need shapes, and every chosen pattern must exist", () => {
@@ -528,8 +497,7 @@ test("a generator can take its own patterns, shapes and layout alternatives", ()
 
 test("designs match a fixed snapshot", () => {
   const out = designsOf(gen, items(4)).map((L) => [
-    L.base,
-    ...L.accents,
+    ...Object.values(L.colours),
     L.patterns.primary,
     L.windows.window,
     L.seed,
@@ -539,6 +507,7 @@ test("designs match a fixed snapshot", () => {
   for (const spread of [true, false]) {
     const g = createGenerator({
       palette,
+      roles: accentRoles(3, inks),
       patterns: ["dots", "checker"],
       spread,
       layouts: { card: { a: fill("p"), b: fill("q"), c: solid("base") } },
@@ -553,17 +522,18 @@ test("designs match a fixed snapshot", () => {
 });
 const SNAPSHOT = [
   [
-    "peach",
-    "coolgrey",
-    "blue",
-    "vermilion",
+    "cyan",
+    "lemon",
+    "red",
+    "violet",
+    "yellow",
     "tiles(circle)",
     "quarter",
     459713,
   ],
-  ["green", "lemon", "yellow", "mint", "dots", "circle", 151774],
-  ["pink", "navy", "white", "red", "seigaiha", "diamond", 774404],
-  ["navy", "cyan", "coolgrey", "green", "zigzag", "arch", 667435],
+  ["lime", "navy", "green", "teal", "mint", "dots", "circle", 151774],
+  ["lemon", "magenta", "blue", "red", "white", "seigaiha", "diamond", 774404],
+  ["green", "yellow", "orange", "pink", "teal", "zigzag", "arch", 667435],
 ];
 
 test("choices are spread evenly over a sequence", () => {
@@ -645,7 +615,7 @@ test("a border's strips can meet mitred, butted or at corner squares", () => {
   assert.match(
     svgs[2],
     new RegExp(
-      `<rect x="0" y="0" width="14" height="14" fill="${palette.colours[L.accents[0]]}"`,
+      `<rect x="0" y="0" width="14" height="14" fill="${palette.colours[L.colours.a]}"`,
     ),
   );
   assert.throws(
@@ -661,25 +631,29 @@ test("a border's strips can meet mitred, butted or at corner squares", () => {
   );
 });
 
-test("the colour slots are listed with the fixed colours last, one named with a number too", () => {
+test("the colour slots are listed in the order the roles are written", () => {
   assert.throws(
     () =>
       createGenerator({
-        palette: { ...palette, fixed: { paper: "#f4ecd8", 2: "#222222" } },
+        palette,
+        roles: accentRoles(3, { paper: "#f4ecd8", label: "#222222" }),
         layouts: { x: solid("bse") },
       }),
-    /the colour slots are base, a, b, c, contrast, ink, 2, paper$/,
+    /the colour slots are base, a, b, c, contrast, ink, paper, label$/,
   );
 });
 test("fixed colours are slots for patterns and layouts, and are never given to a design", () => {
   const g = createGenerator({
     ...config,
-    palette: { ...palette, fixed: { vinyl: "#1a1a1a", paper: "#f4f1ea" } },
+    roles: accentRoles(3, { vinyl: "#1a1a1a", paper: "#f4f1ea" }),
     layouts: { ...layouts, plate: solid("paper") },
   });
   for (const L of designsOf(g, items(12)))
     assert.ok(
-      ![L.base, ...L.accents].some((c) => ["vinyl", "paper"].includes(c)),
+      !["vinyl", "paper"].some(
+        (c) =>
+          Object.hasOwn(L.colours, c) || Object.values(L.colours).includes(c),
+      ),
     );
   const [L] = designsOf(g, items(1));
   assert.match(
@@ -690,15 +664,7 @@ test("fixed colours are slots for patterns and layouts, and are never given to a
     () =>
       createGenerator({
         ...config,
-        palette: { ...palette, fixed: { base: "#000000" } },
-      }),
-    /uses the name of a colour slot/,
-  );
-  assert.throws(
-    () =>
-      createGenerator({
-        ...config,
-        palette: { ...palette, fixed: { vinyl: "black" } },
+        roles: accentRoles(3, { vinyl: "black" }),
       }),
     /must be a hex colour/,
   );
@@ -720,7 +686,7 @@ test("a cutout can show its content image in duotone, from two of the design's c
     size: [200, 200],
     content: { photo: "/p.jpg" },
   }).svg;
-  const [ink, a] = [palette.ink, g.hex(L.accents[0])].map((h) =>
+  const [ink, a] = [inks.ink, g.hex(L.colours.a)].map((h) =>
     [1, 3, 5].map(
       (i) => Math.round((parseInt(h.slice(i, i + 2), 16) / 255) * 1000) / 1000,
     ),
@@ -967,7 +933,7 @@ test("American spellings are accepted, and both spellings of one key are refused
   );
   assert.match(
     brit.draw({ id: "item", design: L }, "ruled", { size: [100, 100] }).svg,
-    new RegExp(brit.hex(L.accents[2])),
+    new RegExp(brit.hex(L.colours.c)),
   );
   assert.throws(
     () =>
@@ -1001,7 +967,11 @@ test("user shapes and patterns may not reuse built-in names", () => {
 });
 
 test("without shapes, the default patterns leave out open patterns", () => {
-  const g = createGenerator({ palette, layouts: { plain: fill("primary") } });
+  const g = createGenerator({
+    palette,
+    roles: accentRoles(3, inks),
+    layouts: { plain: fill("primary") },
+  });
   assert.ok(g.vocabulary.patterns.length > 0);
   assert.ok(!g.vocabulary.patterns.some((p) => p.includes("(")));
 });
@@ -1017,7 +987,7 @@ test("stroke and strokeWidth draw outlines on shapes and cutouts", () => {
   const [L] = designsOf(g, items(1));
   assert.match(
     g.draw({ id: "item", design: L }, "ring", { size: [100, 100] }).svg,
-    new RegExp(`fill="none" stroke="${g.hex(L.accents[2])}" stroke-width="3"`),
+    new RegExp(`fill="none" stroke="${g.hex(L.colours.c)}" stroke-width="3"`),
   );
 });
 
@@ -1121,6 +1091,7 @@ test("names from the object prototype are not mistaken for shapes, colours, patt
 test("panel cuts never cross, whatever the jitter, and split part sizes must be 0 or more", () => {
   const g = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots", "checker"],
     layouts: { run: panels({ slots: ["p"], count: { 0: 4 }, jitter: 0.9 }) },
   });
@@ -1142,6 +1113,7 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
   const make = (part) => () =>
     createGenerator({
       palette,
+      roles: accentRoles(3, inks),
       layouts: {
         l: split("x", [
           [part, fill("p")],
@@ -1162,6 +1134,7 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
     () =>
       createGenerator({
         palette,
+        roles: accentRoles(3, inks),
         layouts: { l: panels({ slots: ["p"], jitter: -0.1 }) },
       }),
     /layouts\.l\.jitter: panels's jitter must be 0 or more/,
@@ -1169,6 +1142,7 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
   // a size from a param is checked when it is drawn
   const p = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots"],
     layouts: {
       l: split("x", [
@@ -1189,6 +1163,7 @@ test("panel cuts never cross, whatever the jitter, and split part sizes must be 
   // a part left with no length draws nothing, for every built-in pattern
   const zero = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     motifs: ["triangle"],
     layouts: {
       l: split("x", [
@@ -1300,17 +1275,18 @@ test("colour slots, shapes, refs and fonts in patterns and layouts are checked w
   // fixed colours are slots; null draws nothing
   assert.doesNotThrow(
     make({
-      palette: { ...palette, fixed: { paper: "#ffffff" } },
+      palette: { ...palette },
+      roles: accentRoles(3, { paper: "#ffffff" }),
       layouts: { ...layouts, x: solid("paper") },
       patterns: { dots: true, mine: ground(pick(null, "a")) },
     }),
   );
 });
 
-test("with fewer than 3 accents, the default patterns leave out built-ins that need more, and naming one is refused", () => {
+test("without the roles b and c, the default patterns leave out built-ins that need them, and naming one is refused", () => {
   const one = createGenerator({
     palette,
-    accents: 1,
+    roles: accentRoles(1, inks),
     layouts: { l: fill("p") },
   });
   assert.ok(one.vocabulary.patterns.length > 0);
@@ -1323,11 +1299,11 @@ test("with fewer than 3 accents, the default patterns leave out built-ins that n
     () =>
       createGenerator({
         palette,
-        accents: 1,
+        roles: accentRoles(1, inks),
         patterns: ["zigzag"],
         layouts: { l: fill("p") },
       }),
-    /patterns: the built-in pattern "zigzag" can't be drawn by this generator \(patterns\.zigzag\.children\[0\]\.colour: "b" is not a colour slot here.*\); leave it out, or give the generator more accents/,
+    /patterns: the built-in pattern "zigzag" can't be drawn by this generator \(patterns\.zigzag\.children\[0\]\.colour: "b" is not a colour slot here.*\); leave it out, or give the look that role/,
   );
 });
 
@@ -1404,7 +1380,8 @@ test("American spellings are aliased only in the options that take them, never i
   );
   const fixed = createGenerator({
     ...config,
-    palette: { ...palette, fixed: { miter: "#123456" } },
+    palette: { ...palette },
+    roles: accentRoles(3, { miter: "#123456" }),
     layouts: { l: solid("miter") },
   });
   assert.match(
@@ -1417,8 +1394,8 @@ test("American spellings are aliased only in the options that take them, never i
   const named = createGenerator({
     palette: {
       colors: { ...palette.colours, color: "#123456" },
-      fixed: { color: "#654321" },
     },
+    roles: accentRoles(3, { color: "#654321" }),
     patterns: { dots: true, colors: ground("color") },
     slots: { color: ["colors"] },
     layouts: { colors: { color: over(solid("color"), fill("color")) } },
@@ -1521,7 +1498,7 @@ test("options read as they are refuse value nodes, and number options refuse oth
   );
 });
 
-test("the config itself is checked: its keys, the types of its parts, slots and rules", () => {
+test("the config itself is checked: its keys, the types of its parts, slots and roles", () => {
   const make = (extra) => () => createGenerator({ ...config, ...extra });
   assert.throws(
     make({ layout: {} }),
@@ -1548,12 +1525,12 @@ test("the config itself is checked: its keys, the types of its parts, slots and 
     /slots\.trim must be a list of pattern names/,
   );
   assert.throws(
-    make({ rules: { rythm: [1, 0] } }),
-    /rules has "rythm"; the rules are rhythm, maxLoudAccents, minContrast, neighboursShare/,
+    make({ roles: { base: { rythm: [0] } } }),
+    /roles\.base has "rythm"; a role has from, against, rhythm/,
   );
   assert.throws(
-    make({ rules: { rhythm: [] } }),
-    /rules\.rhythm must be a list of 0s and 1s, at least one/,
+    make({ accents: 3 }),
+    /the look has accents: a look lists its colour roles/,
   );
   assert.throws(make({ spread: "yes" }), /spread must be true or false/);
   assert.throws(
@@ -1612,6 +1589,7 @@ test("a pattern with choice: false is refused as one wherever a slot's pattern i
   };
   const look = {
     palette,
+    roles: accentRoles(3, inks),
     patterns,
     motifs: ["circle"],
     layouts: { l: fill("p"), back: fill("p") },
@@ -1650,17 +1628,12 @@ test("a pattern with choice: false is refused as one wherever a slot's pattern i
 test("designs write windows only when the layouts have window slots; check tolerates a removed layout and refuses a malformed design clearly", () => {
   const plain = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots", "checker"],
     layouts: { l: fill("p") },
   });
   const [L] = designsOf(plain, items(1));
-  assert.deepEqual(Object.keys(L), [
-    "base",
-    "accents",
-    "patterns",
-    "seed",
-    "contrast",
-  ]);
+  assert.deepEqual(Object.keys(L), ["colours", "patterns", "seed"]);
   assert.doesNotThrow(() =>
     plain.draw(
       { id: "item", design: { ...L, layouts: { removed: "tall" } } },
@@ -1675,7 +1648,7 @@ test("designs write windows only when the layouts have window slots; check toler
     undefined,
   );
   assert.throws(
-    () => plain.check({ ...L, patterns: undefined }),
+    () => plain.check({ ...formerDesign(L), patterns: undefined }),
     /a design needs patterns: \{ pattern slot: pattern name \}/,
   );
   assert.throws(
@@ -1729,7 +1702,18 @@ test("default ids differ for drawings that differ in design, text, content or pa
   const base = prefix(L, {});
   // two designs with the same seed drawn into the same layout at the same size
   assert.notEqual(
-    prefix({ ...L, contrast: L.contrast === "white" ? "navy" : "white" }, {}),
+    prefix(
+      {
+        ...L,
+        colours: {
+          ...L.colours,
+          contrast: Object.keys(palette.colours).find(
+            (c) => !Object.values(L.colours).includes(c),
+          ),
+        },
+      },
+      {},
+    ),
     base,
   );
   assert.notEqual(
@@ -1759,6 +1743,7 @@ test("default ids differ for drawings that differ in design, text, content or pa
   // layout names that become the same once characters an id can't hold are replaced
   const two = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots"],
     layouts: {
       表: fill("p"),
@@ -1778,83 +1763,34 @@ test("default ids differ for drawings that differ in design, text, content or pa
   assert.equal(prefix({ ...L, note: "kept with the design" }, {}), base);
 });
 
-test("pinned accents are never drawn as the base", () => {
+test("a pinned colour is never drawn in another role", () => {
   const g = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots"],
     layouts: { l: fill("p") },
   });
-  for (let i = 0; i < 300; i++) {
-    const [d] = composeSeeds(g, [
-      { seed: `s${i}`, pinned: { accents: ["navy", "white", "red"] } },
-    ]);
-    assert.ok(!d.accents.includes(d.base), `seed s${i}: base ${d.base}`);
-  }
-  // with every loud colour pinned as an accent, a design on a loud beat takes a quiet base
-  const small = createGenerator({
-    palette: {
-      colours: {
-        a: "#111111",
-        b: "#eeeeee",
-        c: "#d9452b",
-        d: "#c99a2e",
-        e: "#7fa7c9",
-        f: "#22356b",
-      },
-      loud: ["c", "d"],
-    },
-    patterns: ["dots"],
-    layouts: { l: fill("p") },
-  });
-  const out = composeSeeds(
-    small,
-    Array.from({ length: 8 }, (_, i) => ({
-      seed: `s${i}`,
-      pinned: { accents: ["c", "d", "a"] },
-    })),
-  );
-  for (const d of out) assert.ok(["b", "e", "f"].includes(d.base), d.base);
-});
-
-test("a pinned contrast is never drawn as the base or an accent", () => {
-  const g = createGenerator({
-    palette,
-    patterns: ["dots"],
-    layouts: { l: fill("p") },
-  });
-  const out = composeSeeds(
-    g,
-    Array.from({ length: 300 }, (_, i) => ({
-      seed: `s${i}`,
-      pinned: { contrast: "navy" },
-    })),
-  );
-  for (const d of out)
-    assert.ok(
-      d.base !== "navy" && !d.accents.includes("navy") && d.contrast === "navy",
-      JSON.stringify(d),
-    );
-});
-
-test("a design's accents must be different colours", () => {
-  assert.throws(
-    () =>
-      composeSeeds(gen, [
-        { seed: "a", pinned: { accents: ["navy", "navy", "red"] } },
-      ]),
-    /a design's accents must be different colours; got navy, navy, red/,
-  );
-  const [L] = designsOf(gen, items(1));
-  assert.throws(
-    () =>
-      gen.check({ ...L, accents: [L.accents[0], L.accents[0], L.accents[1]] }),
-    /a design's accents must be different colours/,
-  );
+  for (const pinned of [
+    { a: "navy", b: "white", c: "red" },
+    { contrast: "navy" },
+  ])
+    for (let i = 0; i < 300; i++) {
+      const [{ colours }] = composeSeeds(g, [
+        { seed: `s${i}`, pinned: { colours: pinned } },
+      ]);
+      assert.deepEqual({ ...colours, ...pinned }, colours);
+      assert.equal(new Set(Object.values(colours)).size, 5, `seed s${i}`);
+    }
 });
 
 test("panels' count, recursion depths, concentric's from, dashes and sizes are checked when the generator is made", () => {
   const make = (l) => () =>
-    createGenerator({ palette, patterns: ["dots"], layouts: { l } });
+    createGenerator({
+      palette,
+      roles: accentRoles(3, inks),
+      patterns: ["dots"],
+      layouts: { l },
+    });
   const count =
     /layouts\.l\.count: must map minimum lengths to panel counts, e\.g\. \{ 0: 2, 600: 3 \}/;
   for (const c of [
@@ -1892,6 +1828,7 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
   const own = (p) => () =>
     createGenerator({
       palette,
+      roles: accentRoles(3, inks),
       patterns: { mine: p },
       layouts: { l: fill("p") },
     });
@@ -1910,6 +1847,7 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
   // the deepest recursion allowed ends with a limit, not a stack overflow
   const deep = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: {
       mine: {
         type: "subdivide",
@@ -1985,6 +1923,7 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
   const drawn = (dash) => {
     const g = createGenerator({
       palette,
+      roles: accentRoles(3, inks),
       patterns: {
         mine: line(
           [
@@ -2064,21 +2003,39 @@ test("panels' count, recursion depths, concentric's from, dashes and sizes are c
 
 test("a generator with pattern slots and nothing to fill them is refused when it is made; text with no fonts is refused when drawn", () => {
   assert.throws(
-    () => createGenerator({ palette, accents: 0, layouts: { l: fill("p") } }),
-    /the layouts have pattern slots \(p\), but no built-in pattern can be drawn by this generator: every built-in pattern needs accent slots \(it has 0\)/,
+    () =>
+      createGenerator({
+        palette,
+        roles: accentRoles(0, inks),
+        layouts: { l: fill("p") },
+      }),
+    /the layouts have pattern slots \(p\), but no built-in pattern can be drawn by this generator: every built-in pattern needs the colour slots "base" and "a"/,
   );
   assert.throws(
-    () => createGenerator({ palette, patterns: [], layouts: { l: fill("p") } }),
+    () =>
+      createGenerator({
+        palette,
+        roles: accentRoles(3, inks),
+        patterns: [],
+        layouts: { l: fill("p") },
+      }),
     /the layouts have pattern slots \(p\), but patterns gives none to choose/,
   );
   assert.throws(
-    () => createGenerator({ palette, patterns: {}, layouts: { l: fill("p") } }),
+    () =>
+      createGenerator({
+        palette,
+        roles: accentRoles(3, inks),
+        patterns: {},
+        layouts: { l: fill("p") },
+      }),
     /patterns gives none to choose/,
   );
   assert.throws(
     () =>
       createGenerator({
         palette,
+        roles: accentRoles(3, inks),
         patterns: { cell: { pattern: ground("a"), choice: false } },
         layouts: { l: fill("p") },
       }),
@@ -2089,7 +2046,7 @@ test("a generator with pattern slots and nothing to fill them is refused when it
     designsOf(
       createGenerator({
         palette,
-        accents: 0,
+        roles: accentRoles(0, inks),
         layouts: { l: solid("base") },
       }),
       items(2),
@@ -2097,6 +2054,7 @@ test("a generator with pattern slots and nothing to fill them is refused when it
   );
   const g = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     layouts: {
       l: over(solid("base"), box({}, text({ field: "t" }))),
       alt: { a: solid("base"), b: text({ field: "t" }) },
@@ -2127,6 +2085,7 @@ test("numbers resolved at draw time are checked, so no NaN reaches the SVG", () 
   const mine = (p) => {
     const g = createGenerator({
       palette,
+      roles: accentRoles(3, inks),
       patterns: { mine: p },
       layouts: { l: fill("p") },
     });
@@ -2191,7 +2150,12 @@ test("numbers resolved at draw time are checked, so no NaN reaches the SVG", () 
     /a lattice needs "aspect" above 0/,
   );
   const lay = (l) => {
-    const g = createGenerator({ palette, patterns: ["dots"], layouts: { l } });
+    const g = createGenerator({
+      palette,
+      roles: accentRoles(3, inks),
+      patterns: ["dots"],
+      layouts: { l },
+    });
     // the params are the item's: a param given as null in draw's options would be left out
     return (params) =>
       g.draw({ id: "item", design: designsOf(g, items(1))[0], params }, "l", {
@@ -2275,6 +2239,7 @@ test("numbers resolved at draw time are checked, so no NaN reaches the SVG", () 
 test("names from the object prototype are ordinary names in params, slots, content, pins and designs", () => {
   const g = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots", "checker"],
     layouts: {
       l: over(
@@ -2310,6 +2275,7 @@ test("names from the object prototype are ordinary names in params, slots, conte
   );
   const p = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: {
       dots: true,
       mine: shape("circle", { colour: "a", size: param("toString", 0.5) }),
@@ -2326,6 +2292,7 @@ test("names from the object prototype are ordinary names in params, slots, conte
   // a design's windows, for a cutout shaped by the design
   const w = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots"],
     motifs: ["circle"],
     layouts: { l: cutout({ windowSlot: "constructor" }) },
@@ -2348,6 +2315,7 @@ test("names from the object prototype are ordinary names in params, slots, conte
 test("params, text and content are read as plain objects; a number param must be a number", () => {
   const g = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: {
       dots: true,
       mine: shape("circle", { colour: "a", size: param("s", 0.5) }),
@@ -2383,6 +2351,7 @@ test("params, text and content are read as plain objects; a number param must be
 test("carpet draws in a border, in panels and in a strip without reaching the node limit", () => {
   const g = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     layouts: {
       card: over(fill("p"), border({ slot: "edge" })),
       run: panels({ slots: ["p"], count: { 0: 5 } }),
@@ -2441,6 +2410,7 @@ test("pinned patterns, windows and layouts must be objects", () => {
 test("an edge with no thickness writes no rect", () => {
   const g = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots"],
     layouts: {
       l: edge({ thickness: param("t", 0.1), side: param("s", "left") }),
@@ -2461,7 +2431,12 @@ test("a value counting by a counter its context doesn't provide is refused when 
   const make =
     (patterns, l = fill("p")) =>
     () =>
-      createGenerator({ palette, patterns, layouts: { l } });
+      createGenerator({
+        palette,
+        roles: accentRoles(3, inks),
+        patterns,
+        layouts: { l },
+      });
   const by = (b) => ground({ value: "cycle", by: b, values: ["a", "b"] });
   // a single row of cells counts only column
   assert.throws(

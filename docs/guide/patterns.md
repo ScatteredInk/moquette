@@ -307,7 +307,7 @@ createGenerator({
 
 - Every pattern given is a choice for every pattern slot; `look.slots` limits a slot to some of them. A pattern that can draw a slot again, through `fill`, `ref`, a pattern placed directly or other slots' patterns, is not a choice for that slot; a slot left with no choices is refused when the generator is made.
 - Using `'$motif'` makes the pattern open; designs record it as `kites(diamond)` and so on.
-- Patterns can use only the colour slots the generator defines: `base`, the accent slots, `contrast`, `ink`, and the palette's `fixed` colours. An unknown colour slot, shape, `ref` target or pattern placed directly is refused when the generator is made.
+- Patterns can use only the colour slots the generator defines: the look's [roles](/guide/colour#roles). An unknown colour slot, shape, `ref` target or pattern placed directly is refused when the generator is made.
 - The [Pattern library](/reference/patterns) shows the source of every built-in pattern.
 
 ## Output

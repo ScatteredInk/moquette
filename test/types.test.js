@@ -107,9 +107,13 @@ test("the declarations type-check a TypeScript consumer", {
   writeFileSync(
     join(dir, "use.ts"),
     `
-import { createGenerator, fill, border, shape, text, split, solid, edge, SHAPES, PATTERNS, star, polygon, hankin, checkCollection, parseCollection, formatCollection, type Design, type GeneratorConfig, type ShapeCommands, type PatternNode, type Font, type Item, type Collection, type ComposeResult, type DesignPart, type LookChange, type LookChanges, type VersionChanges, type FixedChange, type ChangeError, type RefitResult } from '${root.replace(/\\/g, "/")}types/index.js';
+import { createGenerator, fill, border, shape, text, split, solid, edge, SHAPES, PATTERNS, DEFAULT_ROLES, star, polygon, hankin, checkCollection, parseCollection, formatCollection, type Design, type GeneratorConfig, type ColourRole, type ShapeCommands, type PatternNode, type Font, type Item, type Collection, type ComposeResult, type DesignPart, type LookChange, type LookChanges, type VersionChanges, type FixedChange, type ChangeError, type RefitResult } from '${root.replace(/\\/g, "/")}types/index.js';
 const config: GeneratorConfig = { palette: { colours: { a: '#000000' } }, layouts: { edge: border({ thickness: 10, slot: 'trim' }), divider: fill('trim') } };
 const gen = createGenerator(config);
+const roles: Record<string, ColourRole | string> = { base: { from: [['a'], ['a']], rhythm: [0, 1] }, a: { against: { base: 1.5 } }, ink: '#000000' };
+const withRoles: GeneratorConfig = { ...config, roles };
+// @ts-expect-error: accents went with 0.5
+const accents: GeneratorConfig = { ...config, accents: 2 };
 const item: Item = { id: 'x', text: { title: 'X' }, sizes: { divider: [100, 10] }, data: { slug: 'x' } };
 const result: ComposeResult = gen.compose([item], { strict: false });
 const designs: Design[] = result.collection.map((i) => i.design as Design);
@@ -157,13 +161,13 @@ shape('circle', { colour: 'a', strokeWidth: .1 });
 // the documented American spellings
 const us: GeneratorConfig = { palette: { colors: { a: '#000000' } }, sizes: { banner: [1200, 300] },
   layouts: { banner: split('x', [[.5, solid('a')], ['*', edge({ color: 'b' })]], { ruleColor: 'ink' }), edge: border({ slot: 'trim', join: 'miter' }), t: text({ field: 't', align: 'center', color: 'a' }) } };
-const square: ShapeCommands = SHAPES.square, dots: PatternNode = PATTERNS.dots, kite: ShapeCommands = star(5, 2), hex: ShapeCommands = polygon(6);
+const first: ColourRole = DEFAULT_ROLES.a, square: ShapeCommands = SHAPES.square, dots: PatternNode = PATTERNS.dots, kite: ShapeCommands = star(5, 2), hex: ShapeCommands = polygon(6);
 const strand: Array<[number, number]> = hankin(6, 60);
 // @ts-expect-error: star takes numbers
 star('5', 2);
 declare const font: Font;
 const run: number = font.glyphRun('Hi').glyphs[0].id + font.glyphOutline(1).length;
-export { svg, added, read, chosen, listed, renewed, colours, title, pinned, us, square, dots, kite, hex, strand, run };
+export { svg, added, read, chosen, withRoles, accents, listed, renewed, colours, title, pinned, us, square, dots, kite, hex, strand, run };
 `,
   );
   const r = spawnSync(
@@ -200,7 +204,6 @@ test("the package entry exports the documented API; lower-level functions are in
     "contrast",
     "WALLPAPER",
     "LATTICES",
-    "DEFAULT_RULES",
   ]) {
     assert.equal(main[name], undefined, `${name} is not in the main entry`);
     assert.ok(unstable[name] !== undefined, `${name} is in moquette/unstable`);
@@ -209,7 +212,8 @@ test("the package entry exports the documented API; lower-level functions are in
     Object.isFrozen(main.PATTERNS) &&
       Object.isFrozen(main.PATTERNS.dots) &&
       Object.isFrozen(main.SHAPES) &&
-      Object.isFrozen(unstable.DEFAULT_RULES),
+      Object.isFrozen(main.DEFAULT_ROLES) &&
+      Object.isFrozen(main.DEFAULT_ROLES.a.against),
   );
 });
 

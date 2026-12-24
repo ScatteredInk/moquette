@@ -21,6 +21,7 @@ import {
 import { createGenerator as previous } from "moquette-0.3";
 import { drawings } from "./draw-cases.js";
 import { inputs } from "./draw-render.js";
+import { accentRoles, formerLook } from "./look-roles.js";
 
 // Every id in a drawing is unique, and every reference in it leads to one of them. The ids are those moquette 0.3 gave,
 // apart from the ones that were already in the drawing
@@ -34,24 +35,24 @@ const palette = {
     rose: "#e7a4a0",
     plum: "#5b2a4e",
   },
-  ink: "#141414",
-  fixed: { paper: "#f6f0e1" },
 };
+const inks = { ink: "#141414", paper: "#f6f0e1" };
 /** one drawing of a layout whose slot `p` holds `pattern`; `patterns` are the look's others */
 const drawn = (
   pattern,
   layout,
   size,
-  { id = "t", patterns = {}, make = createGenerator, seed = "one" } = {},
+  { id = "t", patterns = {}, make = createGenerator, item } = {},
 ) => {
   const gen = make({
     palette,
+    roles: accentRoles(3, inks),
     patterns: { ...patterns, face: pattern },
     slots: { p: ["face"] },
     layouts: { tile: layout },
     sizes: { tile: size },
   });
-  const [item] = gen.compose([{ id: seed }]).collection;
+  item ??= gen.compose([{ id: "one" }]).collection[0];
   return gen.draw(item, "tile", { id }).svg;
 };
 const idsOf = (svg) => [...svg.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]);
@@ -200,6 +201,7 @@ for (const [p, pattern] of Object.entries(mixed))
     for (const [l, [layout, size]] of Object.entries(layouts)) {
       const gen = createGenerator({
         palette,
+        roles: accentRoles(3, inks),
         patterns: { face: pattern, small: dot },
         slots: { p: ["face"], q: ["small"] },
         layouts: { tile: layout },
@@ -213,6 +215,17 @@ for (const [p, pattern] of Object.entries(mixed))
 
 const lattice = repeat({ across: 5, clip: true }, dot);
 const sizes = { square: [600, 600], strip: [1500, 30], panel: [100, 380] };
+// two designs stored by moquette 0.3
+const stored = [3, 8].map((seed, i) => ({
+  id: "one",
+  design: {
+    base: ["navy", "rose"][i],
+    accents: ["ochre", "sage", "vermilion"],
+    contrast: "plum",
+    patterns: { p: "face" },
+    seed,
+  },
+}));
 // patterns moquette 0.3 can draw, each with the sizes at which 0.3 used an id twice
 const before = {
   dots: [repeat({ across: 40 }, dot), []],
@@ -241,9 +254,10 @@ const before = {
 for (const [p, [pattern, clashes]] of Object.entries(before))
   test(`a drawing keeps the ids moquette 0.3 gave it, unless two were the same: ${p}`, () => {
     for (const [l, size] of Object.entries(sizes))
-      for (const seed of ["one", "two"]) {
-        const was = drawn(pattern, fill("p"), size, { make: previous, seed });
-        const now = drawn(pattern, fill("p"), size, { seed });
+      for (const item of stored) {
+        const make = (look) => previous(formerLook(look));
+        const was = drawn(pattern, fill("p"), size, { make, item });
+        const now = drawn(pattern, fill("p"), size, { item });
         checkIds(now, `${p}, ${l}`);
         const clashed = clashes.includes(l);
         assert.equal(repeated(was).length > 0, clashed, `${p}, ${l}, in 0.3`);

@@ -18,6 +18,7 @@ import {
 } from "../src/index.js";
 import { pixel } from "./pixel.js";
 import { listed as result } from "./listed.js";
+import { accentRoles } from "./look-roles.js";
 
 const base = {
   palette: {
@@ -29,9 +30,13 @@ const base = {
       teal: "#0fa3a3",
       grey: "#777777",
     },
-    ink: "#161616",
-    fixed: { white: "#ffffff", black: "#000000", green: "#00ff00" },
   },
+  roles: accentRoles(3, {
+    ink: "#161616",
+    white: "#ffffff",
+    black: "#000000",
+    green: "#00ff00",
+  }),
   patterns: ["dots", "stripes"],
   sizes: { card: [400, 400] },
 };

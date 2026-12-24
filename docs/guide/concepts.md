@@ -59,7 +59,7 @@ Each design is composed from the designs of the items before it, so items after 
 - `compose` refuses a collection that isn't a list, an item that isn't an object, an unknown key, a missing, empty or repeated id, and a design that isn't an object. It doesn't check the values of `text`, `content`, `params` and `sizes`; `checkCollection` does.
 - With `strict: true`, a draft is an error and nothing is composed. In a look with a palette, so is a design that holds only layout choices.
 
-Composing spreads choices across the series: patterns, window shapes, layout alternatives and [named choices](/guide/choices#composing) are used evenly, and neighbouring items get different colours. See [Spread](/guide/designs#spread) and [Colour](/guide/colour#assignment).
+Composing spreads choices across the series: patterns, window shapes, layout alternatives and [named choices](/guide/choices#composing) are used evenly, and neighbouring items get different colours. See [Spread](/guide/designs#spread) and [Colour](/guide/colour#choosing).
 
 ## Checking a design
 
@@ -67,10 +67,8 @@ Composing spreads choices across the series: patterns, window shapes, layout alt
 
 - isn't an object;
 - names a colour, pattern, shape or layout alternative the generator doesn't have;
-- doesn't have a list of exactly `look.accents` accents (default 3), or repeats an accent;
-- has a base that is also one of its accents;
-- has a contrast that is its base or one of its accents;
-- has `colours` with no colour for `base` or an accent slot, or the same colour for two slots, or has both `colours` and `base`, `accents` or `contrast`;
+- has the same colour for two [roles](/guide/colour#roles), or lacks a role and holds every colour of the palette;
+- has both `colours` and `base`, `accents` or `contrast`, the [form of designs stored before 0.5](/guide/designs#format);
 - has no `patterns` object, or a pattern that `look.slots` doesn't allow for its slot;
 - has `windows`, `layouts` or `choices` that isn't an object;
 - holds a value that one of the look's [named choices](/guide/choices) doesn't have;
@@ -83,11 +81,11 @@ A design without colours, and any design in a look without a palette, holds only
 
 A choice nothing uses is ignored: a pattern for a slot items' designs don't choose, an alternative for a layout the look doesn't have or that has no alternatives, and a value for a named choice the look doesn't have or no layout reaches. A design that names a pattern for a slot no layout fills still fits after that pattern is removed from the look or given `choice: false`. `refit` leaves such an entry on a design it keeps.
 
-A design may lack a pattern slot or window slot the generator has; `draw` fills it from the design's seed. A named choice it lacks is drawn as the choice's first value. `compose`, `draw`, `options`, `choose` and `refit` check designs with `check` and add no rules of their own. `gen.vocabulary` lists the names a generator accepts.
+A design may lack a colour role, pattern slot or window slot the generator has; `draw` fills it from the design's seed. A named choice it lacks is drawn as the choice's first value. `compose`, `draw`, `options`, `choose` and `refit` check designs with `check` and add no rules of their own. `gen.vocabulary` lists the names a generator accepts.
 
 ## Palette and colour slots
 
-The palette maps colour names to hex values. Patterns and layouts never use colour names; they use **colour slots**, such as `base` and the accents `a`, `b` and `c`, and each design assigns palette colours to them. See [Colour](/guide/colour).
+The palette maps colour names to hex values. Patterns and layouts never use colour names; they use **colour slots**, such as `base`, `a` and `ink`. The look's `roles` list its slots, and each design assigns palette colours to them. See [Colour](/guide/colour).
 
 ### A look without a palette
 
@@ -100,7 +98,7 @@ sketch.geometry(item, 'sleeve');                      // { size, alternative, an
 sketch.draw(item, 'sleeve');                          // Error: the look has no palette
 ```
 
-- `createGenerator` checks only what geometry needs: `layouts`, `fonts`, shapes (`motifs`, `windows`, `userShapes` and the shapes layouts name) and `sizes`. Colour slots (including the palette's `fixed`), `patterns` and `slots` are kept, but neither checked nor read.
+- `createGenerator` checks only what geometry needs: `layouts`, `fonts`, shapes (`motifs`, `windows`, `userShapes` and the shapes layouts name) and `sizes`. `patterns` and `slots` are kept, but neither checked nor read. `roles` is refused, in the look and in a variant, since its colours come from the palette.
 - `compose` gives each draft its layout choices only: `windows`, `layouts`, `seed` and the `choices` layouts and shapes read. Such a design is a whole design: `strict: true` accepts it.
 - `compose`, `geometry`, `reads`, `problems`, `check`, `choose`, `changes` and `changesSince` work. `problems` reads no patterns, so a param that only a pattern reads is listed as unread. `changes` and `changesSince` compare geometry.
 - `options`, `draw`, `refit`, `hex`, `colours` and `textColour` throw "the look has no palette".
@@ -128,25 +126,20 @@ A design records the choices for one item:
 
 | field | content |
 |---|---|
-| `base` | colour name |
-| `accents` | colour names, in slot order `a`, `b`, `c` … |
+| `colours` | colour role → colour name |
 | `patterns` | pattern slot → pattern name |
 | `windows` | window slot (e.g. `window`) → shape name, for cutouts shaped by the design |
 | `layouts` | layout name → alternative name; only for layouts with alternatives |
 | `seed` | integer that seeds every other number |
-| `contrast` | colour name for the `contrast` slot; `compose` and `options` store the one they derive. A design without it (saved before 0.2), or with `null`, draws with the contrast derived from the palette, until `refit` stores it |
-| `colours` | in place of `base`, `accents` and `contrast`: colour slot → colour name, as in `{ "base": "burnt", "a": "denim", "b": "chocolate", "c": "pink", "contrast": "sky" }` |
 
 For example, one release from the [records example](/examples/records):
 
 ```json
 {
-  "base": "burnt",
-  "accents": ["denim", "chocolate", "pink"],
+  "colours": { "base": "burnt", "a": "denim", "b": "chocolate", "c": "pink" },
   "patterns": { "primary": "petals", "secondary": "grille", "grooves": "grooves" },
   "layouts": { "sleeve": "right" },
-  "seed": 922094,
-  "contrast": "sky"
+  "seed": 922094
 }
 ```
 
@@ -173,5 +166,5 @@ Each layout choice is drawn from its own stream of the item's id, so a design co
 
 ## Names and spelling
 
-- Option names and values use British spelling; the American spelling is accepted too. Keys of pattern, layout and value nodes: `colour`/`color`, `ruleColour`/`ruleColor`. The palette's own key: `colours`/`colors`. Values: text's `align` `'centre'`/`'center'` and border's `join` `'mitre'`/`'miter'`. Names of layouts, alternatives, patterns, slots, colours, fixed colours, fonts, shapes, anchors and fields are used as given.
+- Option names and values use British spelling; the American spelling is accepted too. Keys of pattern, layout and value nodes: `colour`/`color`, `ruleColour`/`ruleColor`. The palette's own key: `colours`/`colors`. Values: text's `align` `'centre'`/`'center'` and border's `join` `'mitre'`/`'miter'`. Names of layouts, alternatives, patterns, slots, colours, roles, fonts, shapes, anchors and fields are used as given.
 - A user shape or pattern may not have the name of a built-in shape or pattern. Its name uses letters, digits, `_`, `-` and `.`.

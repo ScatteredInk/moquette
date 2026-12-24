@@ -6,18 +6,16 @@ A design holds one item's choices as names and one number, so it draws the same 
 
 ```ts
 interface Design {
-  base: string;                      // colour name
-  accents: string[];                 // colour names, slots a, b, c …
+  colours: Record<string, string>;   // role → colour name, for each role the look chooses a colour for
   patterns: Record<string, string>;  // pattern slot → pattern ("dots", "tiles(triangle)")
   windows?: Record<string, string>;  // window slot → shape, for cutouts shaped by the design
   layouts?: Record<string, string>;  // layout → alternative, for layouts with alternatives
   choices?: Record<string, string>;  // named choice → value, for a look with choices
   seed: number;                      // integer seed for every other number
-  contrast?: string;                 // contrast colour; compose stores the one it derives
 }
 ```
 
-A design can hold its colours by slot instead, as `colours: { base, a, b, c, contrast }`, in place of `base`, `accents` and `contrast`. Every call reads either form: a design draws the same in both, with the same default ids, and a stored design keeps the form it has. An entry for a slot the look lacks is kept and not drawn.
+A design stored before 0.5 holds its colours as `base`, `accents` (a list, for the roles `a`, `b`, `c` …) and `contrast`, in place of `colours`. Every call reads either form: a design draws the same in both, with the same default ids, and a stored design keeps the form it has until `refit` gives it a colour. An entry for a role the look lacks is kept and not drawn.
 
 Every field is a name or an integer, so a design can be stored as JSON or YAML and drawn again. `gen.check(design)` throws if the design names anything the generator doesn't have; see [Checking a design](/guide/concepts#checking-a-design).
 
@@ -25,11 +23,11 @@ Every field is a name or an integer, so a design can be stored as JSON or YAML a
 
 A design's `seed` is a whole number that seeds every detail the design doesn't name: layout proportions and pattern details. It is kept in the design, so the details stay with the design wherever it is stored.
 
-In 0.2, `compose` writes `seed`; moquette 0.1 wrote the same number as `variant`. A design with a whole-number `variant` and no `seed` is read as having that seed by `check`, `draw`, `compose` and every other call that reads designs, and draws the same. `compose` and `formatCollection` return such a design unchanged. A design with both `seed` and `variant` is refused.
+moquette 0.1 wrote the same number as `variant`. A design with a whole-number `variant` and no `seed` is read as having that seed by `check`, `draw`, `compose` and every other call that reads designs, and draws the same. `compose` and `formatCollection` return such a design unchanged. A design with both `seed` and `variant` is refused.
 
 ## Slots a design lacks
 
-When a design lacks a slot that `draw` fills from its seed, `compose` and `options` use the filled choice for the items after it. See [Adding a layout](/guide/collections#adding-a-layout).
+When a design lacks a slot or a role that `draw` fills from its seed, `compose` and `options` use the filled choice for the items after it. See [Adding a layout](/guide/collections#adding-a-layout).
 
 A [named choice](/guide/choices) a design lacks is drawn as the choice's first value.
 
@@ -38,7 +36,7 @@ A [named choice](/guide/choices) a design lacks is drawn as the choice's first v
 `draw(item, layout, options)` depends only on:
 
 - the design;
-- the generator's palette, patterns, motifs, windows and layouts;
+- the generator's palette, roles, patterns, motifs, windows and layouts;
 - the layout name and size;
 - in a look with [variants](/guide/variants), the item's `variant`;
 - the item's `text`, `content` and `params` with the options' laid over them, the `id` option (not the item's `id`), the `minCell` option, and the generator's fonts.
@@ -50,28 +48,28 @@ The output doesn't depend on the time or on what else has been drawn. It is desi
 - **Seeded randomness:** a 32-bit seed (FNV-1a) feeds a mulberry32 generator. The seed for each random value is built from the design's `seed`, the slot (or the `key`, else the name, of a pattern [placed directly](/guide/layouts#a-pattern-placed-directly)), the node's path in the pattern, the cell's index and the option name. Changing one part of a pattern therefore doesn't change random values elsewhere.
 - **Rounding:** coordinates are rounded to two decimal places, so tiny floating-point differences between engines almost never change the output.
 - **Exact rotations:** right-angle rotations use exact values, not `Math.cos`.
-- **Ordering:** no sorting depends on engine behaviour. Colour distances are exact integers, and shuffles use Fisher-Yates with the seeded generator.
+- **Ordering:** no sorting depends on engine behaviour. Shuffles use Fisher-Yates with the seeded generator.
 
 **Limits.** `Math.sin`, `Math.cos`, `Math.tan`, `Math.hypot` and `**` are approximated by each engine, and the ECMAScript specification allows the results to differ in the last bit. Rounding hides such differences except when a coordinate falls exactly on a rounding boundary, which is rare but possible.
 
 
 ## Spread
 
-By default, for each pattern slot, window slot, layout with alternatives and [named choice](/guide/choices), `compose` picks among the options used least by the earlier items, never repeating the previous item's choice when another exists. The design's random draw breaks ties. Over a series, every option is used before any is used again: a slot with six patterns gives six different patterns to the first six items.
+By default, for each pattern slot, window slot, layout with alternatives and [named choice](/guide/choices), `compose` picks among the options used least by the earlier items, never repeating the previous item's choice when another exists. The design's random draw breaks ties. Over a series, every option is used before any is used again: a slot with six patterns gives six different patterns to the first six items. A role's colours are spread in the same way, as far as the look's [roles](/guide/colour#choosing) allow.
 
 `spread` is on by default. With `spread: false` in the look, `compose` picks at random among all options except the previous item's choice.
 
 ## Stability of a series
 
-A stored design stays as it is when items are added, removed or reordered, or their text changes: see [Composing](/guide/concepts#composing). A draft's design can change when the items before it change, because each design avoids the colours of the one before it and is spread against the choices before it. Storing the design keeps it.
+A stored design stays as it is when items are added, removed or reordered, or their text changes: see [Composing](/guide/concepts#composing). A draft's design can change when the items before it change, because each design differs from the one before it where it can and is spread against the choices before it. Storing the design keeps it.
 
 ## Stability under look changes
 
-Each choice in a design is drawn from its own random stream, keyed by the item's id and the name of what is chosen: the base, the accents, each pattern slot, each window slot, each layout's alternatives, each named choice, and the design's seed.
+Each choice in a design is drawn from its own random stream, keyed by the item's id and the name of what is chosen: each colour role, each pattern slot, each window slot, each layout's alternatives, each named choice, and the design's seed.
 
 A stored design names its choices, and a change to the look leaves them as they are. Its drawings change where the look draws what it names differently, such as a changed pattern or layout, and it can't be drawn when it names something the look no longer has. `changes` lists such items and `refit` applies the change; see [Changing the look](/guide/collections#changing-the-look).
 
-A stored design names its contrast colour too, so adding a colour to the palette changes no stored design's drawing. A design saved before 0.2 has no `contrast` and draws with the one derived from the palette, which an added colour can change, until `refit` stores the contrast it derives with the look it runs with.
+A stored design names the colour of every role, so adding a colour to the palette changes no stored design's drawing. A design that lacks a role, one the look has gained or `contrast` in a design saved before 0.2, draws with a colour chosen from its seed, which a change to the palette or the role can change, until `refit` stores it.
 
 For a draft, which is composed again at each run:
 
@@ -83,7 +81,7 @@ For a draft, which is composed again at each run:
 | a named choice's values changed | that choice can change, and through the spread rule so can the same choice in later designs |
 | a layout removed | the choices for slots no other layout uses are dropped; the rest are unchanged |
 | a pattern added to or removed from a slot's choices, or `patterns`, `motifs`, `windows` changed | that slot's choice can change, and through the spread rule so can the same slot in later designs |
-| palette colours, `loud`, `accents` or `rules` changed | colours can change |
+| palette colours or `roles` changed | colours can change |
 
 ## Changes between versions
 
@@ -119,23 +117,23 @@ To move a series to a new version, install it with the previous version beside i
 
 | | previous version under an alias |
 |---|---|
-| npm | `npm install moquette-0.3@npm:moquette@0.3.0`, which writes `"moquette-0.3": "npm:moquette@0.3.0"` in `package.json` |
-| Bun | `bun add moquette-0.3@npm:moquette@0.3.0` |
-| Deno | `import { createGenerator } from 'npm:moquette@0.3.0'` |
-| a browser bundle | the alias installed with npm; the bundler resolves `moquette-0.3` as any other package |
+| npm | `npm install moquette-0.4@npm:moquette@0.4.0`, which writes `"moquette-0.4": "npm:moquette@0.4.0"` in `package.json` |
+| Bun | `bun add moquette-0.4@npm:moquette@0.4.0` |
+| Deno | `import { createGenerator } from 'npm:moquette@0.4.0'` |
+| a browser bundle | the alias installed with npm; the bundler resolves `moquette-0.4` as any other package |
 
 `gen.changesSince(collection, previous, { sizes })` returns `{ fixed, items }`: it lists the stored items whose drawings differ between `previous`, a generator from the previous version, and `gen`:
 
 - `previous` is made from the look as the previous version drew it. A version refuses a look with options added after it, so keep that look, for example from version control.
 - `gen` is made from the same look with the edits this version needs to draw it as before. [From 0.4 to 0.5](#from-0-4-to-0-5) and [From 0.3 to 0.4](#from-0-3-to-0-4) list them. A look that needs none is given to both.
 
-With the [records example](/examples/records)'s look and collection as they were in 0.3, which need no edits:
+With the [records example](/examples/records)'s collection, its look as it was in 0.4, `lookBefore`, and the same look with its [roles](#from-0-4-to-0-5), `look`:
 
 ```js
-import { createGenerator as previousVersion } from 'moquette-0.3';
+import { createGenerator as previousVersion } from 'moquette-0.4';
 import { createGenerator } from 'moquette';
 
-const previous = previousVersion(look);
+const previous = previousVersion(lookBefore);
 const records = createGenerator(look);   // for a look whose moquette names the previous version: { upgrading: true }
 records.changesSince(collection, previous);
 // { fixed: { layouts: [], errors: [], unsized: [] }, items: [] }
@@ -186,6 +184,7 @@ These edits keep a look's drawings as 0.4 drew them. `changesSince` lists the it
 
 | 0.4 | 0.5 | edit |
 |---|---|---|
+| a look had `accents`, `rules` and the palette's `loud`, `ink` and `fixed`, and `compose` chose a base, accents and a contrast colour | a look lists its colour slots as [`roles`](/guide/colour#roles), and `createGenerator` refuses the others | the `roles` that the error prints for the look, in their place |
 | what a block of `subdivide` holds could run over the blocks beside it | it is clipped to the block, unless the `subdivide` has `clip: false` ([Recursion](/guide/patterns#recursion)) | `clip: false` on each `subdivide` whose blocks hold something that reaches past them, such as a turned pattern or a shape larger than its block |
 
 ```js
@@ -195,13 +194,39 @@ subdivide({ depth: 4 }, turn(30, row({ size: .1 }, ground(cycle('a', 'b')))))
 subdivide({ depth: 4, clip: false }, turn(30, row({ size: .1 }, ground(cycle('a', 'b')))))
 ```
 
-0.4 refuses a look with this edit, so `previous` is made from the look as it was before it.
+The error gives a look the roles with which its stored designs draw as they did, ids included. For the [records example](/examples/records) as it was in 0.4:
+
+```js
+// in 0.4
+palette: { colours: { … }, loud: ['burnt', 'mustard', …], ink: '#2a1a12', fixed: { vinyl: '#161412', groove: '#2c2926', paper: '#f4ecd8' } }
+// the same drawings in 0.5
+palette: { colours: { … } },
+roles: {
+  base: {},
+  a: { against: { base: 1.5 } },
+  b: { against: { base: 1.5 } },
+  c: { against: { base: 1.5 } },
+  contrast: {},
+  ink: '#2a1a12',
+  vinyl: '#161412',
+  groove: '#2c2926',
+  paper: '#f4ecd8',
+}
+```
+
+- The edit leaves drafts to be composed in other colours. `loud`, `rules.rhythm`, `maxLoudAccents` and `neighboursShare` have no place in it: the error names those the look had. A `from`, a `rhythm` or another `against` says which colours a role may have, and when ([Colour](/guide/colour#roles)). Adding them changes no stored design's drawing.
+- Where the palette had no colour that met `minContrast`, 0.4 chose one under it. The roles printed ask for more than such a palette can give; the error says so, with the role and what it needs, and `createGenerator` refuses them until that `against` is lower. Stored designs draw the same whatever the `against`.
+- `changesSince` lists a design saved before 0.2 without a contrast colour, in the layouts that draw it: the role `contrast` has a colour chosen from the design's seed.
+- A look that has none of these keys isn't refused, and has the [default roles](/guide/colour#roles). `problems` may then list a stored design's colour with less than 1.5 contrast with its base.
+- `compose` and `options` write a design's colours as `colours`; code that reads `design.base` or `design.accents` reads `design.colours.base` and `design.colours.a` from new designs, or `gen.colours(design)` for the hex values of either form.
+
+0.4 refuses a look with either edit, so `previous` is made from the look as it was before them.
 
 ### From 0.3 to 0.4
 
-0.4 makes a generator from any look 0.3 accepts, and draws every stored design 0.3 draws, but for the differences below. They are shown with the [socials example](/examples/socials) as it was in 0.3. `lookBefore` is that look, with its fonts loaded, and `look` is a copy to edit.
+A look from 0.3 needs the edits [from 0.4 to 0.5](#from-0-4-to-0-5) and those below. With them, every stored design draws as 0.3 drew it. They are shown with the [socials example](/examples/socials) as it was in 0.3. `lookBefore` is that look, with its fonts loaded, and `look` is a copy to edit.
 
-**1. Keep the 0.3 look.** Install 0.3 beside this version, as above, and keep the look as it is, as `lookBefore`.
+**1. Keep the 0.3 look.** Install 0.3 beside this version, as above, and keep the look as it is, as `lookBefore`. In `look`, write the `roles` that the error refusing it prints; this version makes no generator from it before that.
 
 **2. Correct image paths.** If an item names an image by a path with a `..` segment or a `\`, move the file into the collection's folder and correct the path. `parseCollection` and `draw` refuse such a path.
 
@@ -247,7 +272,7 @@ Any other `unread` field changes no drawing.
 **6. Compare.** `lookBefore` is given to 0.3, and `look` to this version:
 
 ```js
-const previous = previousVersion(lookBefore);   // 0.3 refuses look: a cutout there has no option "content"
+const previous = previousVersion(lookBefore);   // 0.3 refuses look: it has no roles, and a cutout has no option "content"
 createGenerator(look).changesSince(items, previous).items;
 // []
 // without the content edit:

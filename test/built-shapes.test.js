@@ -25,6 +25,7 @@ import {
 import { shapesFor, checkBuiltShapes } from "../src/shapes.js";
 import { pixel } from "./pixel.js";
 import { SHAPES } from "../src/geometry.js";
+import { accentRoles } from "./look-roles.js";
 
 // Shapes built from other shapes: `userShapes` entries `{ parts: [...] }`, each part placed in the unit box and joined to
 // the area or cut from it, in order. The fixtures are the deck's suits: a spade made from a heart turned over and a stem,
@@ -78,9 +79,8 @@ const palette = {
     sage: "#9db39a",
     plum: "#5b2a4e",
   },
-  ink: "#141414",
-  fixed: { paper: "#f6f0e1", red: "#a8182a" },
 };
+const inks = { ink: "#141414", paper: "#f6f0e1", red: "#a8182a" };
 const S = 300;
 // a look without a palette, laying out one cutout of each named shape at size 1, so outlines are in a 300px box
 const sketch = (userShapes, names = Object.keys(userShapes), extra = {}) =>
@@ -143,6 +143,7 @@ test("joins and cuts work whichever way the outlines are wound; a cut leaves its
 
   const look = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: shapes,
     layouts: {
       card: over(
@@ -227,6 +228,7 @@ test("a built shape is clipped to its box, with a straight edge where a part cro
   // the child is painted in 1.2 × the cutout's size, as for a shape inside its box
   const look = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: {
       edge: { parts: [{ shape: "circle", at: [0.9, 0.5], size: 0.6 }] },
     },
@@ -365,6 +367,7 @@ test("random values are drawn once per design from its seed: two seeds draw diff
 test("on one design, a cutout's club and a pattern cell's club are the same club", () => {
   const look = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: SUITS,
     patterns: {
       pips: layers(ground("base"), shape("club", { colour: "a" })),
@@ -497,6 +500,7 @@ test("a part's when, cut, size of 0 and a shape that ends up empty", () => {
   assert.deepEqual(region.box, [0, 0, 300, 300]);
   const look = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: {
       none: {
         parts: [
@@ -526,6 +530,7 @@ test("a part's when, cut, size of 0 and a shape that ends up empty", () => {
 test("a cutout's stroke follows the whole outline, with no line inside joined parts; patterns stretch a built shape only when it can stretch", () => {
   const look = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: {
       ...SUITS,
       cross: {
@@ -589,12 +594,14 @@ test("a look's own command shapes, used alone, draw as before", () => {
   };
   const plain = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: { heart: HEART },
     layouts,
     sizes: { card: [S, S] },
   });
   const both = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: SUITS,
     layouts,
     sizes: { card: [S, S] },
@@ -721,6 +728,7 @@ test("a part is sized and mirrored, then turned, then placed; a turned circle ke
 // square for kings only (by a param), and a dot on about half the cards (by chance, so it can't be resolved)
 const readsLook = (extra = {}) => ({
   palette,
+  roles: accentRoles(3, inks),
   userShapes: {
     ...SUITS,
     seal: { parts: [{ shape: "circle", size: param("seal") }] },
@@ -913,6 +921,7 @@ test("reads for drafts and windows: a draft reaches every window, a design its o
   // an open pattern's motif: for a draft every motif, for a design its own
   const open = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: { seal: { parts: [{ shape: "circle", size: param("seal") }] } },
     motifs: ["circle", "seal"],
     patterns: { tiles: true },
@@ -1160,6 +1169,7 @@ for (const [k, cases] of Object.entries(nudged))
 test("keep: ['seed'] keeps a design's built shapes; keep: ['windows'] keeps only the window's name", () => {
   const look = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: SUITS,
     windows: ["club", "circle"],
     patterns: ["dots", "stripes"],
@@ -1199,6 +1209,7 @@ test("keep: ['seed'] keeps a design's built shapes; keep: ['windows'] keeps only
 test("changes lists the items an edit to a built shape redraws", () => {
   const lookWith = (spade) => ({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: { ...SUITS, spade },
     layouts: {
       card: over(
@@ -1297,6 +1308,7 @@ test("reads: a built shape reached only inside a pattern's region, in a cutout o
   const seal = { parts: [{ shape: "circle", size: param("seal") }] };
   const gen = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: { seal },
     patterns: {
       // a cutout in each cell of a lattice
@@ -1333,6 +1345,7 @@ test("a built shape with a hole, holding a layout, leaves the hole unfilled, in 
   ]);
   const look = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes: SUITS,
     patterns: {
       held: layers(ground("paper"), shape("open-heart", { size: 1 }, halves)),
@@ -1412,6 +1425,7 @@ const OVER = /this drawing would write more than 250000 pattern nodes/;
 const latticeOf = (userShapes, cell, across = 50, size = 500) => {
   const gen = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     userShapes,
     motifs: ["motif"],
     patterns: {
@@ -1500,6 +1514,7 @@ test("the limits count a built shape's parts in a cutout outside any pattern, an
     const top = `level${levels - 1}`;
     const gen = createGenerator({
       palette,
+      roles: accentRoles(3, inks),
       userShapes: deep(levels),
       windows: [top],
       layouts: {
@@ -1558,7 +1573,7 @@ test("built shapes' parts count against the visited limit, in lattice cells writ
   );
 });
 
-test("a built shape's error comes after those of the look's colours and rules", () => {
+test("a built shape's error comes after those of the look's colours and roles", () => {
   // a look with several mistakes reports the same one first
   const bad = { parts: [{ shape: "circle", size: cycle(1, 2) }] };
   const colours = {
@@ -1570,9 +1585,9 @@ test("a built shape's error comes after those of the look's colours and rules", 
     f: "#1d2444",
   };
   for (const [more, message] of [
-    [{ accents: "x" }, /^Error: accents must be a whole number/],
+    [{ roles: { base: "zz" } }, /^Error: roles\.base must be a hex colour/],
     [{ palette: { colours: { a: "zz" } } }, /^Error: colour "a" must be a hex/],
-    [{ rules: { x: 1 } }, /^Error: rules has "x"/],
+    [{ accents: 2 }, /^Error: the look has accents: /],
     [
       { userShapes: { a: [["Q"]], s: bad } },
       /^Error: shape "a" must be a list/,

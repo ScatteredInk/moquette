@@ -19,6 +19,7 @@ import {
   ref,
 } from "../src/index.js";
 import { listed as result } from "./listed.js";
+import { accentRoles } from "./look-roles.js";
 
 // what layouts read from an item: gen.reads, draw's missing fields and placeholders, gen.problems, and changes
 const font = loadFont(
@@ -35,13 +36,14 @@ const palette = {
     teal: "#0fa3a3",
     black: "#161616",
   },
-  ink: "#161616",
 };
+const inks = { ink: "#161616" };
 // a card: the title, an optional subtitle and a photo shown only when params.photo is true; a profile: a headshot with no
 // pattern to draw without it; a programme with two alternatives that read different fields; a band whose pattern reads
 // a param in one of the slot's patterns
 const look = (layouts) => ({
   palette,
+  roles: accentRoles(3, inks),
   fonts: { display: font },
   windows: ["circle"],
   patterns: {
@@ -130,6 +132,7 @@ test("reads states what each layout reads, in the look's order, and whether it i
   // a param read once without otherwise is required; a default only when every read gives the same constant
   const g = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     layouts: {
       l: split("y", [
         [param("a", 0.5), solid("base")],
@@ -294,6 +297,7 @@ test("a param is needed where the design reaches it: every read in a reached nod
   // a param in a pattern is needed only by the designs that chose that pattern for the slot
   const patterned = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: {
       dots: true,
       needy: layers(

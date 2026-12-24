@@ -45,12 +45,22 @@
       "yellow": "#ffd23f",
       "green": "#16c172",
       "stone": "#d9dbe3"
-    },
-    "loud": ["blue", "pink", "tangerine", "violet", "green"],
-    "ink": "#14141f",
-    "fixed": { "paper": "#ffffff" }
+    }
   },
-  "rules": { "minContrast": 1.6 },
+  "roles": {
+    "base": {
+      "from": [
+        ["lime", "cyan", "night", "white", "yellow", "stone"],
+        ["blue", "pink", "tangerine", "violet", "green"]
+      ],
+      "rhythm": [0, 1, 0, 0, 1, 0, 1, 0]
+    },
+    "a": { "against": { "base": 1.6 } },
+    "b": { "against": { "base": 1.6 } },
+    "c": { "against": { "base": 1.6 } },
+    "ink": "#14141f",
+    "paper": "#ffffff"
+  },
   "fonts": { "barlow": "fonts/Barlow-Black.ttf" },
   "slots": { "primary": ["route", "volumes", "panels", "macro"], "photo": ["blank"], "mark": ["badge"] },
   "patterns": {

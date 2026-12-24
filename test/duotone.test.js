@@ -18,6 +18,7 @@ import {
 } from "../src/index.js";
 import { tonesOf } from "../src/colour.js";
 import { pixel } from "./pixel.js";
+import { accentRoles } from "./look-roles.js";
 
 const HEX = {
   red: "#dd3333",
@@ -38,12 +39,10 @@ const design = {
   seed: 1,
 };
 const look = (layout) => ({
-  accents: 2,
   palette: {
     colours,
-    ink,
-    fixed: { paper, black: "#000000", white: "#ffffff" },
   },
+  roles: accentRoles(2, { ink, paper, black: "#000000", white: "#ffffff" }),
   sizes: { cover: [256, 256] },
   layouts: { cover: layout },
 });
@@ -125,7 +124,8 @@ test("darkFirst sorts by luminance, and equal luminances keep the order written"
   // #0000ff has the lower luminance, though its channels sum to more than #4a4a00's
   const g = createGenerator({
     ...look(picture([{ darkFirst: ["olive", "blue"] }])),
-    palette: { colours, ink, fixed: { olive: "#4a4a00", blue: "#0000ff" } },
+    palette: { colours },
+    roles: accentRoles(3, { ink, olive: "#4a4a00", blue: "#0000ff" }),
   });
   const drawn = (gen) =>
     tables(
@@ -303,7 +303,7 @@ test("an entry of a run can't be a value, nor can a value that gives no run", ()
 });
 
 test("without a palette, a malformed run is refused and its slots aren't checked", () => {
-  const { palette, accents, ...plain } = look(picture(["ink", "nope"]));
+  const { palette, roles, ...plain } = look(picture(["ink", "nope"]));
   createGenerator(plain);
   assert.throws(
     () => createGenerator({ ...plain, layouts: { cover: picture(["ink"]) } }),

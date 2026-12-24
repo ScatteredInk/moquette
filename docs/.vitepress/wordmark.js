@@ -39,7 +39,12 @@ const PALETTE = {
     pink: "#ff8fb1",
     orange: "#ff9f1c",
   },
-  loud: ["red", "blue", "yellow", "orange"],
+};
+const ROLES = {
+  base: {},
+  a: { against: { base: 1.5 } },
+  b: { against: { base: 1.5 } },
+  c: { against: { base: 1.5 } },
   ink: "#161616",
 };
 const LETTER_PATTERNS = [
@@ -84,7 +89,7 @@ function glyphPath(rows, x0, u) {
 export const letterPath = (ch, x, y, u, fill) =>
   `<path transform="translate(${x} ${y})" d="${glyphPath(GLYPHS[ch], 0, u)}" fill="${fill}"/>`;
 
-// the letters of MOQUETTE, as stored designs: base, accents, pattern and seed for each letter in turn
+// the letters of MOQUETTE, as stored designs: base, then a, b and c, pattern and seed for each letter in turn
 const LETTERS = [
   ["teal", ["red", "black", "yellow"], "truchet", 197575],
   ["red", ["blue", "pink", "orange"], "checker", 612020],
@@ -118,6 +123,7 @@ export function wordmark({
 } = {}) {
   const gen = createGenerator({
     palette: PALETTE,
+    roles: ROLES,
     patterns: LETTER_PATTERNS,
     layouts: { letter: { type: "fill", slot: "letter" } },
   });
@@ -129,8 +135,12 @@ export function wordmark({
     L
       ? {
           design: {
-            base: L[i][0],
-            accents: L[i][1],
+            colours: {
+              base: L[i][0],
+              a: L[i][1][0],
+              b: L[i][1][1],
+              c: L[i][1][2],
+            },
             patterns: { letter: L[i][2] },
             seed: L[i][3],
           },
@@ -148,14 +158,8 @@ export function wordmark({
       w = rows[0].length * u,
       h = rows.length * u,
       design = designs[i];
-    const colours = {
-      base: gen.hex(design.base),
-      a: gen.hex(design.accents[0]),
-      b: gen.hex(design.accents[1]),
-      c: gen.hex(design.accents[2]),
-      ink: PALETTE.ink,
-      contrast: gen.hex(design.accents[0]),
-    };
+    const own = gen.colours(design),
+      colours = { ...own, contrast: own.a };
     body += paint(patternNamed(design.patterns.letter), region(x, 0, w, h), {
       colours,
       seed: String(design.seed),
@@ -176,6 +180,7 @@ export function strip(
 ) {
   const gen = createGenerator({
     palette: PALETTE,
+    roles: ROLES,
     patterns: [pattern],
     layouts: { strip: { type: "fill", slot: "strip" } },
     sizes: { strip: [w, h] },

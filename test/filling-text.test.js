@@ -20,6 +20,7 @@ import {
   toPng,
 } from "../src/index.js";
 import { pixelRows } from "./pixel.js";
+import { accentRoles } from "./look-roles.js";
 
 // Text with fit: 'fill': each line as wide as its region, stacked and stretched to fill its height; and `stretch` on text
 // of another fit. The fixture is a poster, 740 × 1050
@@ -37,8 +38,8 @@ const palette = {
     teal: "#0fa3a3",
     black: "#161616",
   },
-  ink: "#161616",
 };
+const fixedColours = { ink: "#161616" };
 const filling = (more = {}) =>
   text({
     field: "title",
@@ -52,6 +53,7 @@ const filling = (more = {}) =>
 const make = (node, extra = {}) =>
   createGenerator({
     palette,
+    roles: accentRoles(3, fixedColours),
     fonts: { display: font },
     layouts: { poster: over(solid("base"), node) },
     sizes: { poster: [W, H] },
@@ -664,7 +666,6 @@ const times = (...inks) =>
 /** draws a layout in those inks, and gives the SVG, the PNG's rows and how many of its pixels have a colour */
 const printed = async (node, title, options = {}) => {
   const gen = make(node, {
-    accents: 2,
     palette: {
       colours: {
         butter: STOCK,
@@ -673,8 +674,8 @@ const printed = async (node, title, options = {}) => {
         kelly: "#67b346",
         cobalt: "#1f6fe0",
       },
-      ink: "#161616",
     },
+    roles: accentRoles(2, { ink: "#161616" }),
   });
   const item = {
     id: "n1",

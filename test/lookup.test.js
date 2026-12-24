@@ -21,6 +21,7 @@ import {
   concentric,
   cycleBy,
 } from "../src/index.js";
+import { accentRoles } from "./look-roles.js";
 
 // lookup(name, values, otherwise): an entry of a table chosen by one of the item's params, as a value and in place of a
 // layout node's child. The fixture is a small deck of cards: each card holds only its suit and rank; a table of ranks
@@ -72,6 +73,13 @@ const index = box(
   },
   text({ field: "index", font: "index", colour: suitColour }),
 );
+const INKS = {
+  ink: "#141414",
+  paper: "#f6f0e1",
+  red: "#a8182a",
+  gold: "#e3a92b",
+  deep: "#1d2f5a",
+};
 const deckLook = () => ({
   palette: {
     colours: {
@@ -83,14 +91,8 @@ const deckLook = () => ({
       rose: "#e7a4a0",
       plum: "#5b2a4e",
     },
-    ink: "#141414",
-    fixed: {
-      paper: "#f6f0e1",
-      red: "#a8182a",
-      gold: "#e3a92b",
-      deep: "#1d2f5a",
-    },
   },
+  roles: accentRoles(3, INKS),
   userShapes: { spade: SPADE, heart: HEART },
   fonts: { index: font },
   patterns: {
@@ -192,6 +194,7 @@ test("lookup gives the entry whose key is the param's value as text, else otherw
   // numbers and booleans match the key that is their text form; a key of 12 is the text "12"
   const look = (colour) => ({
     palette: deckLook().palette,
+    roles: deckLook().roles,
     layouts: { tile: solid(colour) },
     sizes: { tile: [10, 10] },
   });
@@ -306,6 +309,7 @@ test("lookups nest: an entry's lookup is reached only for that entry", () => {
   // a nested lookup in a value: true only for the queen of hearts
   const g = createGenerator({
     palette: deckLook().palette,
+    roles: deckLook().roles,
     layouts: {
       tile: over(solid("ink"), {
         ...solid("red"),
@@ -378,6 +382,7 @@ test("reads gives each param's lookup keys in values, in order, and closed when 
   const reads = (layout) =>
     createGenerator({
       palette: deckLook().palette,
+      roles: deckLook().roles,
       layouts: { tile: layout },
     }).reads.tile.params;
   // whole numbers written plainly first, ascending; the rest in the order given, across lookups, each once
@@ -487,6 +492,7 @@ test("a lookup's entry is chosen from params alone; under pick, every entry coun
   const g = (colour) =>
     createGenerator({
       palette: deckLook().palette,
+      roles: deckLook().roles,
       layouts: { tile: solid(colour) },
       sizes: { tile: [10, 10] },
     });
@@ -552,6 +558,7 @@ test("a draft's when that reads only params is resolved; one with a value drawn 
   const g = (when) =>
     createGenerator({
       palette: deckLook().palette,
+      roles: deckLook().roles,
       fonts: { index: font },
       layouts: {
         tile: over(
@@ -602,6 +609,7 @@ test("geometry gives the chosen child's regions, and throws for an unmatched loo
   const g = (layout) =>
     createGenerator({
       palette: deckLook().palette,
+      roles: deckLook().roles,
       fonts: { index: font },
       layouts: { tile: layout },
       sizes: { tile: [100, 100] },
@@ -653,6 +661,7 @@ test("geometry gives the chosen child's regions, and throws for an unmatched loo
 test("an 'auto' split part's need is the chosen entry's", () => {
   const g = createGenerator({
     palette: deckLook().palette,
+    roles: deckLook().roles,
     fonts: { index: font },
     layouts: {
       tile: split("x", [
@@ -720,6 +729,7 @@ test("createGenerator refuses a lookup where it can't stand, and a table key tha
   const make = (layouts, patterns) =>
     createGenerator({
       palette: deckLook().palette,
+      roles: deckLook().roles,
       fonts: { index: font },
       layouts,
       patterns,
@@ -829,6 +839,7 @@ test("createGenerator refuses a lookup where it can't stand, and a table key tha
 test("a look without a lookup gives the reads it gave before, and a draft still reads inside a when drawn at random", () => {
   const g = createGenerator({
     palette: deckLook().palette,
+    roles: deckLook().roles,
     fonts: { index: font },
     layouts: {
       tile: over(

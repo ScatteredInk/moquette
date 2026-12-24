@@ -1,9 +1,9 @@
 /**
  * The colours designs are drawn in.
  */
-export type Palette = PaletteOptions & (PaletteColours | {
+export type Palette = PaletteColours | {
     colors: Record<string, string>;
-});
+};
 /**
  * The colours of a Palette.
  */
@@ -12,44 +12,6 @@ export type PaletteColours = {
      * the colours: each key a colour's name, each value its hex, such as `{ "cream": "#f4f1ea" }`
      */
     colours: Record<string, string>;
-};
-/**
- * The parts of a Palette besides its colours.
- */
-export type PaletteOptions = {
-    /**
-     * the colours that are loud, by name
-     */
-    loud?: string[] | undefined;
-    /**
-     * hex colour for rules and outlines
-     */
-    ink?: string | undefined;
-    /**
-     * colours of the look itself, never chosen as a design's base or accents: each key a name, each value its hex
-     */
-    fixed?: Record<string, string> | undefined;
-};
-/**
- * Rules for assigning palette colours to a design's colour slots.
- */
-export type ColourRules = {
-    /**
-     * 1 = a loud base, 0 = a quiet one, cycled through the series in order
-     */
-    rhythm?: number[] | undefined;
-    /**
-     * loud accents allowed on a quiet base
-     */
-    maxLoudAccents?: number | undefined;
-    /**
-     * WCAG contrast an accent should have against the base
-     */
-    minContrast?: number | undefined;
-    /**
-     * may a design reuse its predecessor's colours as accents?
-     */
-    neighboursShare?: boolean | undefined;
 };
 /**
  * A colour role: a hex colour, the same in every design, or a role whose colour is chosen for each design.
@@ -103,7 +65,7 @@ export type LayoutNode = {
  */
 export type RegionChild = PatternNode | LayoutNode | ValueNode;
 /**
- * a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null: in a pattern's paint (ground, shape, line, rays), to draw nothing; for a rule's colour, ink; for a layout node's other colours, the option's default
+ * a colour slot, one of the look's roles (without `roles`: base, a, b, c, contrast and ink), or null: in a pattern's paint (ground, shape, line, rays), to draw nothing; for a rule's colour, ink; for a layout node's other colours, the option's default
  */
 export type ColourSlot = string | null;
 /**
@@ -1229,14 +1191,6 @@ export type Variant = {
      */
     roles?: Record<string, ColourRole | null> | undefined;
     /**
-     * accent colours per design
-     */
-    accents?: number | undefined;
-    /**
-     * colour rules, laid over the look's rule by rule
-     */
-    rules?: ColourRules | undefined;
-    /**
      * the patterns its designs choose from, a list of names from the look's
      */
     patterns?: string[] | undefined;
@@ -1257,18 +1211,6 @@ export type VariantPalette = {
      * the colours its designs use, a list of names from the look's (`colors` is accepted)
      */
     colours?: string[] | undefined;
-    /**
-     * the colours that are loud (default: the look's, without those the variant leaves out)
-     */
-    loud?: string[] | undefined;
-    /**
-     * hex colour for rules and outlines
-     */
-    ink?: string | undefined;
-    /**
-     * hex values for fixed colours the look names, laid over the look's name by name
-     */
-    fixed?: Record<string, string> | undefined;
 };
 /**
  * The options of a call that takes a design without its item.
@@ -1292,7 +1234,7 @@ export type GeneratorConfig = {
      */
     layouts: Record<string, LayoutNode | Record<string, LayoutNode>>;
     /**
-     * the patterns designs may use: a list of built-in names, such as `["dots", "zigzag"]`, or an object, each key a pattern's name, each value `true` (the built-in pattern), a pattern node or `{ pattern, choice }` (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use accent slots beyond `accents`)
+     * the patterns designs may use: a list of built-in names, such as `["dots", "zigzag"]`, or an object, each key a pattern's name, each value `true` (the built-in pattern), a pattern node or `{ pattern, choice }` (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use colour slots the look lacks)
      */
     patterns?: string[] | Record<string, true | PatternNode | {
         pattern: PatternNode;
@@ -1319,17 +1261,9 @@ export type GeneratorConfig = {
      */
     userShapes?: UserShapes | undefined;
     /**
-     * the colour slots, in place of `accents`, `rules` and the palette's `loud`, `ink` and `fixed`: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }`
+     * the colour slots, chosen in the order written: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }` (default: `base`, `a`, `b`, `c`, `contrast` and `ink`, black, the middle four at least 1.5 against `base`)
      */
     roles?: Record<string, ColourRole> | undefined;
-    /**
-     * accent colours per design, 0 to 26
-     */
-    accents?: number | undefined;
-    /**
-     * colour rules
-     */
-    rules?: ColourRules | undefined;
     /**
      * spreads choices evenly over the series
      */
@@ -1375,15 +1309,15 @@ export type CreateGeneratorOptions = {
  */
 export type Design = {
     /**
-     * colour slot → colour name, for `base`, each accent slot and `contrast`, in place of `base`, `accents` and `contrast`; an entry for a slot the look lacks is kept and not drawn; in a look with `roles`, for each role whose colour is chosen. With `colours` and no `patterns`, a design is a draft that keeps them
+     * role → colour name, for each of the look's roles whose colour is chosen; an entry for a role the look lacks is kept and not drawn, and a role without one is drawn with a colour chosen from the seed. With `colours` and no `patterns`, a design is a draft that keeps them
      */
     colours?: Record<string, string> | undefined;
     /**
-     * the base colour's name
+     * in a design stored before 0.5, which has no `colours`: the colour of the role `base`
      */
     base?: string | undefined;
     /**
-     * accent colour names, in slot order a, b, c …
+     * in such a design, the colours of the roles `a`, `b`, `c` … in turn
      */
     accents?: string[] | undefined;
     /**
@@ -1407,7 +1341,7 @@ export type Design = {
      */
     seed: number;
     /**
-     * the contrast colour's name. compose and options store it on every design they make: the palette colour, other than the base and accents, furthest from them, or, with options' keep: ['colours'], the kept design's contrast. A design without it (saved before 0.2), or with null, is drawn with that derived colour
+     * in such a design, the colour of the role `contrast`
      */
     contrast?: string | undefined;
 };
@@ -1495,9 +1429,8 @@ export type ComposeResult = {
     added: string[];
 };
 /**
- * A part of a design that a generator's options can keep: `colours` (base, accents and contrast), `patterns`, `windows`,
- * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. In a look with
- * `roles`, also one role's colour, such as `colours.base`. `colors` is accepted for `colours`.
+ * A part of a design that a generator's options can keep: `colours` (every role's), one role's colour, such as `colours.base`, `patterns`, `windows`,
+ * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. `colors` is accepted for `colours`.
  */
 export type DesignPart = "colours" | "colors" | "patterns" | "windows" | "layouts" | "seed" | "choices" | `choices.${string}` | `colours.${string}`;
 /**
@@ -2122,7 +2055,7 @@ export type Generator = {
      */
     options: (collection: Collection, id: string, options?: OptionsOptions) => Design[];
     /**
-     * a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
+     * a new collection with `design` stored on the item; a new id is added at `at`, the end by default; an item whose design lacks `patterns`, such as one that holds only some colours, is a draft, which compose gives the rest; throws if the design doesn't pass check
      */
     choose: (collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection;
     /**
@@ -2134,7 +2067,7 @@ export type Generator = {
      */
     changesSince: (collection: Collection, previous: Generator, options?: ChangesSinceOptions) => VersionChanges;
     /**
-     * applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks, the first value of each named choice it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
+     * applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks, the first value of each named choice it lacks and the colour drawn for each role it lacks, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
      */
     refit: (collection: Collection) => RefitResult;
     /**
@@ -2146,11 +2079,11 @@ export type Generator = {
      */
     geometry: (item: Item, layout: string, options?: GeometryOptions) => Geometry;
     /**
-     * the colour slot → hex map draw paints a design with: base, the accent slots, contrast (the derived one, for a design without one), ink and every fixed colour; in a look with variants, those of `options.variant`, or `defaultVariant`, and throws if there is neither; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
+     * the colour slot → hex map draw paints a design with, one for each of the look's roles; in a look with variants, those of `options.variant`, or `defaultVariant`, and throws if there is neither; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
      */
     colours: (design: Design, options?: VariantOption) => Record<string, string>;
     /**
-     * what each colour role can have: a role that is a hex colour, that colour; any other, the names of the palette's colours some design can have there (in a look without `roles`, every colour); in a look with variants, the roles of `options.variant`, or `defaultVariant`, and throws if there is neither; throws "the look has no palette" in a look without one
+     * what each colour role can have: a role that is a hex colour, that colour; any other, the names of the palette's colours some design can have there; in a look with variants, the roles of `options.variant`, or `defaultVariant`, and throws if there is neither; throws "the look has no palette" in a look without one
      */
     roles: (options?: VariantOption) => Record<string, string | string[]>;
     /**
@@ -2166,7 +2099,7 @@ export type Generator = {
      */
     reads: Record<string, LayoutReads>;
     /**
-     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if two of its base, accents and contrast are the same colour, or if it holds both `colours` and any of these. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without colours, and any design in a look without a palette, is checked for its layout choices only. In a look with variants, the design is checked against `options.variant`, or `defaultVariant`: its colours, number of accents and the patterns of the slots the variant reaches; throws, listing the variants, if there is neither
+     * returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if two of its roles have the same colour, or if it holds both `colours` and any of `base`, `accents` and `contrast`. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without colours, and any design in a look without a palette, is checked for its layout choices only. In a look with variants, the design is checked against `options.variant`, or `defaultVariant`: its roles' colours and the patterns of the slots the variant reaches; throws, listing the variants, if there is neither
      */
     check: (design: Design, options?: VariantOption) => Design;
     /**

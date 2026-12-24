@@ -28,6 +28,7 @@ import {
   ref,
 } from "../src/index.js";
 import { listed as result } from "./listed.js";
+import { formerLook } from "./look-roles.js";
 
 const font = loadFont(
   readFileSync(new URL("../examples/fonts/Anton-Regular.ttf", import.meta.url)),
@@ -62,9 +63,7 @@ const layouts = {
   ),
 };
 const back = {
-  base: "navy",
-  accents: ["lemon", "pink", "white"],
-  contrast: "red",
+  colours: { base: "navy", a: "lemon", b: "pink", c: "white", contrast: "red" },
   patterns: { backfield: "tiles(circle)", shared: "dots" },
   windows: { backwindow: "hexagon" },
   seed: 7,
@@ -112,7 +111,7 @@ test("items' designs don't choose a slot only a layout with a fixed design reach
   const a = stored(),
     b = stored(plain);
   for (const [i, { design }] of a.entries()) {
-    assert.equal(design.base, b[i].design.base);
+    assert.equal(design.colours.base, b[i].design.colours.base);
     assert.equal(design.patterns.band, b[i].design.patterns.band);
     assert.equal(design.windows.window, b[i].design.windows.window);
   }
@@ -261,21 +260,28 @@ test("reads and problems find nothing in a fixed layout", () => {
 });
 
 test("a fixed design names only what the look has, refused when the generator is made, naming the layout and the field", () => {
+  const colour = (some) => ({
+    ...back,
+    colours: { ...back.colours, ...some },
+  });
   assert.match(
-    refusal({ ...back, base: "mauve" }),
-    /^fixed\.back\.base: .*mauve/,
-  );
-  assert.match(
-    refusal({ ...back, accents: ["lemon", "mauve", "white"] }),
-    /^fixed\.back\.accents\[1\]: .*mauve/,
+    refusal(colour({ base: "mauve" })),
+    /^fixed\.back\.colours\.base: .*mauve/,
   );
   assert.equal(
-    refusal({ ...back, accents: [null, "mauve", "white"] }),
-    `fixed.back.accents[0]: "null" is not a colour in this palette`,
+    refusal(colour({ a: ["lemon"] })),
+    `fixed.back: a design's colours.a must be the name of a colour, not ["lemon"]`,
   );
+  // one written with base, accents and contrast is read by role
+  const { colours: _colours, ...rest } = back;
   assert.match(
-    refusal({ ...back, contrast: "mauve" }),
-    /^fixed\.back\.contrast: .*mauve/,
+    refusal({
+      ...rest,
+      base: "navy",
+      accents: ["lemon", "mauve", "white"],
+      contrast: "red",
+    }),
+    /^fixed\.back\.colours\.b: .*mauve/,
   );
   assert.equal(
     refusal({ ...back, patterns: { ...back.patterns, backfield: "waves" } }),
@@ -290,15 +296,8 @@ test("a fixed design names only what the look has, refused when the generator is
     refusal(back, { slots: { backfield: ["stripes"] } }),
     `fixed.back.patterns.backfield: "tiles(circle)" isn't one of the patterns allowed for "backfield"`,
   );
-  // the rules check has for a design: accents, all different from the base
-  assert.equal(
-    refusal({ ...back, accents: ["lemon", "pink"] }),
-    "fixed.back: a design needs exactly 3 accents; this one has 2",
-  );
-  assert.match(
-    refusal({ ...back, accents: ["lemon", "navy", "white"] }),
-    /^fixed\.back: the design's base "navy" is also one of its accents/,
-  );
+  // the rules check has for a design: colours all different
+  assert.match(refusal(colour({ b: "navy" })), /^fixed\.back: .*"navy"/);
   // an alternative the layout doesn't have
   const alternatives = (design) =>
     refusal(design, {
@@ -324,13 +323,13 @@ test("a fixed design names only what the look has, refused when the generator is
   );
   assert.equal(
     refusal("navy"),
-    "fixed.back must be a design: { base, accents, contrast, patterns, windows, layouts, seed }",
+    "fixed.back must be a design: { colours, patterns, windows, layouts, seed }",
   );
   // removing a colour the fixed design names is refused, not renewed
   const { navy: _, ...fewer } = colours;
   assert.match(
     refusal(back, { palette: { colours: fewer } }),
-    /^fixed\.back\.base: /,
+    /^fixed\.back\.colours\.base: /,
   );
 });
 
@@ -339,11 +338,18 @@ test("a fixed design is given in full: a missing choice is refused, naming it", 
     const { [k]: _, ...rest } = back;
     return rest;
   };
-  for (const k of ["base", "accents", "contrast", "patterns", "seed"])
+  for (const k of ["patterns", "seed"])
     assert.equal(
       refusal(without(k)),
       `fixed.back.${k} is missing: a fixed design gives every choice its layout draws`,
     );
+  for (const k of ["base", "b", "contrast"]) {
+    const { [k]: _, ...colours } = back.colours;
+    assert.equal(
+      refusal({ ...back, colours }),
+      `fixed.back.colours.${k} is missing: a fixed design gives every choice its layout draws`,
+    );
+  }
   assert.equal(
     refusal({ ...back, patterns: { shared: "dots" } }),
     "fixed.back.patterns.backfield is missing: a fixed design gives every choice its layout draws",
@@ -678,5 +684,8 @@ test("changesSince compares a fixed layout once; moquette 0.3 doesn't know fixed
     result([], { unsized: ["back"] }),
   );
   // a previous version is never given `fixed`: its look is upgraded without it
-  assert.throws(() => previousVersion(look()), /the look has "fixed"/);
+  assert.throws(
+    () => previousVersion(formerLook(look())),
+    /the look has "fixed"/,
+  );
 });

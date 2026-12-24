@@ -17,6 +17,7 @@ import {
   shape,
 } from "../src/index.js";
 import { listed } from "./listed.js";
+import { formerLook } from "./look-roles.js";
 
 const colours = {
   red: "#e63946",
@@ -31,8 +32,8 @@ const colours = {
 const layouts = { one: fill("field"), two: fill("grid"), three: solid("a") };
 const sizes = { one: [40, 40], two: [40, 40], three: [40, 40] };
 const back = {
-  base: "red",
-  accents: ["teal", "navy", "lemon"],
+  base: "navy",
+  accents: ["red", "teal", "lemon"],
   contrast: "white",
   patterns: { grid: "grid" },
   seed: 7,
@@ -249,7 +250,7 @@ for (const { call, run, names, problems } of CALLS) {
     const before = make({ sizes: noThree, fixed });
     const after = make({
       sizes: noThree,
-      fixed: { ...fixed, two: { ...back, accents: ["pink", "navy", "lemon"] } },
+      fixed: { ...fixed, two: { ...back, accents: ["pink", "teal", "lemon"] } },
     });
     assert.deepEqual(
       run(before, after, collection),
@@ -335,8 +336,8 @@ test("changesSince: a layout the look of 0.3, 0.4 or this version has but doesn'
     'the previous version\'s look gives "two" no fixed design: compare the look without `fixed` first, then add it and check "two" with `changes`';
   const lacking = `the previous version's look has no layout "two"`;
   for (const [version, older] of [
-    ["0.3", previousVersion],
-    ["0.4", version04],
+    ["0.3", (look) => previousVersion(formerLook(look))],
+    ["0.4", (look) => version04(formerLook(look))],
     ["this version", createGenerator],
   ]) {
     const without = older(look());
@@ -358,7 +359,10 @@ test("changesSince: a layout the look of 0.3, 0.4 or this version has but doesn'
   }
   // 0.4 fixes layouts too
   assert.deepEqual(
-    current.changesSince(stored, version04(look({ fixed: { two: design } }))),
+    current.changesSince(
+      stored,
+      version04(formerLook(look({ fixed: { two: design } }))),
+    ),
     listed(),
   );
   // in a look with variants and no defaultVariant, a layout that isn't fixed is refused for its variant
@@ -525,7 +529,9 @@ test("the records series moved from 0.3, its look with a layout and a fixed desi
   const { picture, ...before } = records.layouts;
   const patterns = structuredClone(records.patterns);
   patterns.rainbow.children[1].step.of.min = 0.12;
-  const previous = previousVersion({ ...records, layouts: before, patterns });
+  const previous = previousVersion(
+    formerLook({ ...records, layouts: before, patterns }),
+  );
   const one = read("../examples/records.collection.json").filter(
     ({ id }) => id === "telephone-exchange",
   );
@@ -558,7 +564,16 @@ test("the records series moved from 0.3, its look with a layout and a fixed desi
   // a look change that alters only inner's fixed design
   const next = createGenerator({
     ...look,
-    fixed: { inner: { ...inner.fixed.inner, base: "teal", contrast: "cream" } },
+    fixed: {
+      inner: {
+        ...inner.fixed.inner,
+        colours: {
+          ...inner.fixed.inner.colours,
+          base: "teal",
+          contrast: "cream",
+        },
+      },
+    },
   });
   assert.deepEqual(createGenerator(look).changes(one, next), {
     fixed: { layouts: ["inner"], errors: [], unsized: [] },

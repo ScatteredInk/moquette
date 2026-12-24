@@ -12,6 +12,7 @@ import {
 import { checkShape, extent, outlineBox } from "../src/geometry.js";
 import { paint, region } from "../src/patterns.js";
 import { pixel } from "./pixel.js";
+import { accentRoles } from "./look-roles.js";
 
 // Curves in a path: ['C', x1, y1, x2, y2, x, y] and ['Q', x1, y1, x, y]
 const PETAL = [
@@ -35,14 +36,13 @@ const palette = {
     navy: "#1d2f5a",
     sage: "#9db39a",
   },
-  ink: "#141414",
-  fixed: { signal: "#ff0000" },
 };
+const inks = { ink: "#141414", signal: "#ff0000" };
 const S = 100;
 const look = (layout, more = {}) =>
   createGenerator({
     palette,
-    accents: 2,
+    roles: accentRoles(2, inks),
     userShapes: shapes,
     layouts: { l: layout },
     sizes: { l: [S, S] },

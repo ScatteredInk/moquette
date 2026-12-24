@@ -80,20 +80,19 @@ Every pattern in this look is written in `patterns`, in the same grammar as the 
 
 ### Colours
 
-Patterns never name colours: they use the colour slots `base`, `a`, `b` and `c`. For each design, the generator assigns a colour from `colours` to each slot, so the same pattern comes out in different colours on every release. `fixed` colours are the same on every release and are never assigned to a slot: the layouts and patterns name them directly, as the disc does with `"colour": "vinyl"`.
+Patterns never name colours: they use the colour slots `base`, `a`, `b` and `c`. `roles` says which colours of the palette each may have. For each design, `compose` chooses one for each, so the same pattern comes out in different colours on every release. A role given as a hex colour is the same on every release, as the `vinyl` of the disc is.
 
-<details class="excerpt"><summary>the palette in records.json</summary><div v-html="data.recordsParts.palette"></div></details>
+<details class="excerpt"><summary>the palette and roles in records.json</summary><div v-html="data.recordsParts.palette"></div></details>
 
 ### Spreading choices across the series
 
 `compose` makes each release's choices with the releases before it in mind, so that a run looks varied and neighbours differ.
 
 - **Patterns and panel side.** Each release gets the pattern, and the panel side, used least by the releases before it, so a run uses them all before repeating one.
-- **Loud or quiet base.** `loud` in the palette marks the strong colours. Releases follow a set rhythm of loud and quiet bases (quiet, loud, quiet, quiet, loud, quiet, loud, quiet, then again), so strong releases are spaced out.
-- **Base colour.** A colour of the right kind that hasn't yet been a base, chosen from those furthest from the previous release's base. Once every colour of that kind has been a base, it starts again.
-- **Accents.** Never the previous release's base or accents, and each must stand out against the base. A loud base takes at most one loud accent.
+- **Quiet or strong base.** The role `base` has two lists of colours, quiet ones and strong ones, and a `rhythm` that says which is used for each release in turn, so strong releases are spaced out.
+- **Colours.** Each role gets, of the colours it may have, the one it has had least, and not the one it had on the release before. `a`, `b` and `c` must each stand out against the base: `"against": { "base": 1.5 }`.
 
-The rules can be changed in the look's `rules`; see [Colour](/guide/colour).
+See [Colour](/guide/colour#choosing).
 
 ## The look
 

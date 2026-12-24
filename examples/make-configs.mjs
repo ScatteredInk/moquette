@@ -55,9 +55,32 @@ out("records", {
       brick: "#a8322a",
       forest: "#2e4a2c",
     },
-    loud: ["burnt", "mustard", "teal", "denim", "brick"],
+  },
+  roles: {
+    // three designs in eight have a base from the second list
+    base: {
+      from: [
+        [
+          "chocolate",
+          "cream",
+          "avocado",
+          "plum",
+          "tan",
+          "sky",
+          "pink",
+          "forest",
+        ],
+        ["burnt", "mustard", "teal", "denim", "brick"],
+      ],
+      rhythm: [0, 1, 0, 0, 1, 0, 1, 0],
+    },
+    a: { against: { base: 1.5 } },
+    b: { against: { base: 1.5 } },
+    c: { against: { base: 1.5 } },
     ink: "#2a1a12",
-    fixed: { vinyl: "#161412", groove: "#2c2926", paper: "#f4ecd8" },
+    vinyl: "#161412",
+    groove: "#2c2926",
+    paper: "#f4ecd8",
   },
   fonts: { anton: "fonts/Anton-Regular.ttf" },
   // stripes only ever fill the block above the type, and nothing else does
@@ -390,7 +413,6 @@ const rings = (at, step, colour) =>
 const stripes = (angle, size, colour) =>
   turn(angle, row({ size }, ground(cycle(null, colour))));
 out("books", {
-  accents: 1,
   palette: {
     colours: {
       blue: "#0a6fbd",
@@ -403,11 +425,21 @@ out("books", {
       burgundy: "#914e72",
       black: "#222222",
     },
-    loud: ["red", "orange", "green"],
-    ink: "#222222",
-    fixed: { paper: "#f5f2ea", canvas: "#e4d9c4" },
   },
-  rules: { minContrast: 1.3 },
+  roles: {
+    // three designs in eight have a base from the second list
+    base: {
+      from: [
+        ["blue", "federal", "teal", "purple", "burgundy", "black"],
+        ["red", "orange", "green"],
+      ],
+      rhythm: [0, 1, 0, 0, 1, 0, 1, 0],
+    },
+    a: { against: { base: 1.3 } },
+    ink: "#222222",
+    paper: "#f5f2ea",
+    canvas: "#e4d9c4",
+  },
   fonts: { gloock: "fonts/Gloock-Regular.ttf" },
   userShapes: { ant, "tote-body": toteBody, "tote-handles": toteHandles },
   slots: {
@@ -701,11 +733,22 @@ const social = (() => {
         green: "#16c172",
         stone: "#d9dbe3",
       },
-      loud: ["blue", "pink", "tangerine", "violet", "green"],
-      ink: "#14141f",
-      fixed: { paper: "#ffffff" },
     },
-    rules: { minContrast: 1.6 },
+    roles: {
+      // three designs in eight have a base from the second list
+      base: {
+        from: [
+          ["lime", "cyan", "night", "white", "yellow", "stone"],
+          ["blue", "pink", "tangerine", "violet", "green"],
+        ],
+        rhythm: [0, 1, 0, 0, 1, 0, 1, 0],
+      },
+      a: { against: { base: 1.6 } },
+      b: { against: { base: 1.6 } },
+      c: { against: { base: 1.6 } },
+      ink: "#14141f",
+      paper: "#ffffff",
+    },
     fonts: { barlow: "fonts/Barlow-Black.ttf" },
     slots: {
       primary: ["route", "volumes", "panels", "macro"],
@@ -1055,7 +1098,6 @@ const concerts = (() => {
     );
   }
   return {
-    accents: 1,
     palette: {
       colours: {
         // inks
@@ -1075,20 +1117,24 @@ const concerts = (() => {
         heather: "#e3dbe4",
         sky: "#d8e3ea",
       },
-      loud: [
-        "oxblood",
-        "prussian",
-        "bottle",
-        "umber",
-        "aubergine",
-        "slate",
-        "teal",
-      ],
-      ink: "#1d1c1a",
-      fixed: { paper: "#faf8f3" },
     },
-    // every base is an ink, and the accent must contrast with it by 6: so the accent is always a stock
-    rules: { rhythm: [1], minContrast: 6 },
+    roles: {
+      // every base is an ink, and the accent has a contrast of 6 with it: so the accent is always a stock
+      base: {
+        from: [
+          "oxblood",
+          "prussian",
+          "bottle",
+          "umber",
+          "aubergine",
+          "slate",
+          "teal",
+        ],
+      },
+      a: { against: { base: 6 } },
+      ink: "#1d1c1a",
+      paper: "#faf8f3",
+    },
     fonts: FONTS,
     userShapes: {
       tall: [

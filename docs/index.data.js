@@ -66,8 +66,8 @@ function grammar() {
         sky: "#7fa7c9",
         coal: "#14161b",
       },
-      ink: "#14161b",
     },
+    roles: { base: {}, a: {}, b: {}, c: {}, ink: "#14161b" },
     patterns: { stars: varied },
     layouts: {
       card: split(
@@ -88,8 +88,7 @@ function grammar() {
   const item = {
     id: "grammar",
     design: {
-      base: "navy",
-      accents: ["amber", "cream", "red"],
+      colours: { base: "navy", a: "amber", b: "cream", c: "red" },
       patterns: { main: "stars" },
       seed: 77207,
     },

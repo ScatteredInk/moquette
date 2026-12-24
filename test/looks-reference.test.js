@@ -25,7 +25,6 @@ import { CONFIG_KEYS } from "../src/generator.js";
 import { ITEM_KEYS } from "../src/collection.js";
 import { PART_KEYS } from "../src/shapes.js";
 import { COUNTS } from "../src/values.js";
-import { DEFAULT_RULES } from "../src/colour.js";
 import { ROLE_KEYS } from "../src/roles.js";
 import {
   typedefs,
@@ -168,12 +167,11 @@ function sameKeys(name, keys, required) {
     );
 }
 
-test("the look's, an item's, the rules' and a built shape part's typedefs have the keys the code accepts", {
+test("the look's, an item's, a role's and a built shape part's typedefs have the keys the code accepts", {
   skip: !node,
 }, () => {
   sameKeys("GeneratorConfig", CONFIG_KEYS, ["layouts"]);
   sameKeys("Item", ITEM_KEYS, ["id"]);
-  sameKeys("ColourRules", Object.keys(DEFAULT_RULES), []);
   sameKeys("ChosenRole", ROLE_KEYS, []);
   sameKeys("ShapePart", PART_KEYS, ["shape"]);
   assert.throws(
@@ -240,8 +238,6 @@ const GROUPS = {
   layout: ["LayoutOptions", "## Layout nodes"],
   part: ["ShapePart", "### `userShapes`"],
   look: ["GeneratorConfig", "## The look"],
-  palette: ["PaletteOptions", "### `palette`"],
-  rules: ["ColourRules", "### `rules`"],
 };
 /** a group's or a node kind's typedef and section */
 const homeOf = (kind) =>
@@ -280,16 +276,12 @@ test("the page gives every default in the table the drawing code reads, and the 
 test("the palette's typedefs have the keys the code reads", {
   skip: !node,
 }, () => {
-  // the code reads colours (or colors), loud, ink and fixed, and ignores other keys
+  // the code reads colours (or colors), and ignores other keys
   assert.deepEqual(
-    sorted(
-      [...defs.PaletteColours.props, ...defs.PaletteOptions.props].map(
-        (p) => p.name,
-      ),
-    ),
-    sorted(["colours", "loud", "ink", "fixed"]),
+    defs.PaletteColours.props.map((p) => p.name),
+    ["colours"],
   );
-  for (const p of [...defs.PaletteColours.props, ...defs.PaletteOptions.props])
+  for (const p of defs.PaletteColours.props)
     assert.ok(p.doc, `palette's ${p.name} has no description`);
 });
 

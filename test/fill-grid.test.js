@@ -29,6 +29,7 @@ import {
   subdivide,
   ref,
 } from "../src/index.js";
+import { accentRoles } from "./look-roles.js";
 
 const INK = "#111111";
 const colours = {
@@ -52,8 +53,8 @@ const spots = repeat(
 
 const make = (layout, patterns, { size = [740, 714], ...extra } = {}) =>
   createGenerator({
-    accents: 2,
-    palette: { colours, ink: INK },
+    palette: { colours },
+    roles: accentRoles(2, { ink: INK }),
     patterns,
     layouts: { page: layout },
     sizes: { page: size },

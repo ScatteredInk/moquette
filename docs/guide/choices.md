@@ -57,7 +57,7 @@ cutout({ shape: byChoice('form'), size: .6, colour: 'a' }) // choices: { form: [
 
 ## Sharing a choice
 
-Two shapes that read one choice have the same form, and each keeps its own random values. Here the accent is cut from the same form as the big piece, at an angle of its own:
+Two shapes that read one choice have the same form, and each keeps its own random values. Here the smaller piece is cut from the same form as the big piece, at an angle of its own:
 
 ```js
 choices: { form: ['petal', 'wave', 'leaf'] },

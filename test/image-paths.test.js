@@ -16,6 +16,7 @@ import {
 } from "../src/index.js";
 import { pixel } from "./pixel.js";
 import { listed as result } from "./listed.js";
+import { accentRoles } from "./look-roles.js";
 
 const look = {
   palette: {
@@ -27,8 +28,8 @@ const look = {
       teal: "#0fa3a3",
       black: "#161616",
     },
-    ink: "#161616",
   },
+  roles: accentRoles(3, { ink: "#161616" }),
   patterns: ["dots", "stripes"],
   layouts: {
     // the cover is required (no child); the back is optional, drawn as a pattern without it
@@ -370,11 +371,15 @@ test("changes and changesSince write each path as itself and read no file (rule 
 });
 
 test("a layout with a fixed design reads no image path, with or without images, a draft included (D13 rule 5)", () => {
-  const { base, accents, contrast, seed } = design;
+  const { colours, seed } = design;
   const fixed = createGenerator({
     ...look,
     fixed: {
-      plain: { base, accents, contrast, patterns: { primary: "dots" }, seed },
+      plain: {
+        colours,
+        patterns: { primary: "dots" },
+        seed,
+      },
     },
   });
   const { asked, images } = store({ "images/a.png": png, "b.png": png });

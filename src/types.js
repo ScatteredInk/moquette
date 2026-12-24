@@ -3,30 +3,13 @@
 
 /**
  * The colours designs are drawn in.
- * @typedef {PaletteOptions & (PaletteColours | { colors: Record<string, string> })} Palette
+ * @typedef {PaletteColours | { colors: Record<string, string> }} Palette
  */
 
 /**
  * The colours of a Palette.
  * @typedef {object} PaletteColours
  * @property {Record<string, string>} colours  the colours: each key a colour's name, each value its hex, such as `{ "cream": "#f4f1ea" }`
- */
-
-/**
- * The parts of a Palette besides its colours.
- * @typedef {object} PaletteOptions
- * @property {string[]} [loud]  the colours that are loud, by name
- * @property {string} [ink]  hex colour for rules and outlines
- * @property {Record<string, string>} [fixed]  colours of the look itself, never chosen as a design's base or accents: each key a name, each value its hex
- */
-
-/**
- * Rules for assigning palette colours to a design's colour slots.
- * @typedef {object} ColourRules
- * @property {number[]} [rhythm]  1 = a loud base, 0 = a quiet one, cycled through the series in order
- * @property {number} [maxLoudAccents]  loud accents allowed on a quiet base
- * @property {number} [minContrast]  WCAG contrast an accent should have against the base
- * @property {boolean} [neighboursShare]  may a design reuse its predecessor's colours as accents?
  */
 
 /**
@@ -68,7 +51,7 @@
  * @typedef {PatternNode | LayoutNode | ValueNode} RegionChild
  */
 
-/** a colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null: in a pattern's paint (ground, shape, line, rays), to draw nothing; for a rule's colour, ink; for a layout node's other colours, the option's default @typedef {string | null} ColourSlot */
+/** a colour slot, one of the look's roles (without `roles`: base, a, b, c, contrast and ink), or null: in a pattern's paint (ground, shape, line, rays), to draw nothing; for a rule's colour, ink; for a layout node's other colours, the option's default @typedef {string | null} ColourSlot */
 /**
  * A matrix `[a, b, c, d, e, f]`, as SVG's `matrix(a b c d e f)`, about the drawing's top-left corner
  * @typedef {[number, number, number, number, number, number]} Matrix
@@ -606,8 +589,6 @@
  * everything else.
  * @typedef {object} Variant
  * @property {Record<string, ColourRole | null>} [roles]  colour roles, laid over the look's: each replaces the look's role of that name, null takes the role away, and a new name is added after the others
- * @property {number} [accents]  accent colours per design
- * @property {ColourRules} [rules]  colour rules, laid over the look's rule by rule
  * @property {string[]} [patterns]  the patterns its designs choose from, a list of names from the look's
  * @property {Record<string, string[]>} [slots]  the patterns a slot may choose from, laid over the look's slot by slot; a list of the look's loses the patterns the variant leaves out
  * @property {VariantPalette} [palette]  its colours
@@ -617,9 +598,6 @@
  * The colours of a Variant, chosen from the look's palette.
  * @typedef {object} VariantPalette
  * @property {string[]} [colours]  the colours its designs use, a list of names from the look's (`colors` is accepted)
- * @property {string[]} [loud]  the colours that are loud (default: the look's, without those the variant leaves out)
- * @property {string} [ink]  hex colour for rules and outlines
- * @property {Record<string, string>} [fixed]  hex values for fixed colours the look names, laid over the look's name by name
  */
 
 /**
@@ -633,15 +611,13 @@
  * @typedef {object} GeneratorConfig
  * @property {Palette} [palette]  the colours designs are drawn in; without one, a look is laid out but not drawn
  * @property {Record<string, LayoutNode | Record<string, LayoutNode>>} layouts  the layouts: each key a layout's name, each value a layout node, or an object of alternatives, such as `{ "left": …, "right": … }`, one of which each design records
- * @property {string[] | Record<string, true | PatternNode | { pattern: PatternNode, choice: boolean }>} [patterns]  the patterns designs may use: a list of built-in names, such as `["dots", "zigzag"]`, or an object, each key a pattern's name, each value `true` (the built-in pattern), a pattern node or `{ pattern, choice }` (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use accent slots beyond `accents`)
+ * @property {string[] | Record<string, true | PatternNode | { pattern: PatternNode, choice: boolean }>} [patterns]  the patterns designs may use: a list of built-in names, such as `["dots", "zigzag"]`, or an object, each key a pattern's name, each value `true` (the built-in pattern), a pattern node or `{ pattern, choice }` (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use colour slots the look lacks)
  * @property {string[]} [motifs]  shapes that fill open patterns' motif
  * @property {string[]} [windows]  shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens)
  * @property {Record<string, Font>} [fonts]  the fonts `text` nodes set text in: each key a font's name, each value a font from loadFont
  * @property {Record<string, string[]>} [slots]  the patterns a slot may choose from: each key a pattern slot, each value a list of patterns, such as `{ "trim": ["dots", "zigzag"] }`
  * @property {UserShapes} [userShapes]  the look's own shapes
- * @property {Record<string, ColourRole>} [roles]  the colour slots, in place of `accents`, `rules` and the palette's `loud`, `ink` and `fixed`: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }`
- * @property {number} [accents]  accent colours per design, 0 to 26
- * @property {ColourRules} [rules]  colour rules
+ * @property {Record<string, ColourRole>} [roles]  the colour slots, chosen in the order written: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }` (default: `base`, `a`, `b`, `c`, `contrast` and `ink`, black, the middle four at least 1.5 against `base`)
  * @property {boolean} [spread]  spreads choices evenly over the series
  * @property {Record<string, [number, number]>} [sizes]  the size each layout is drawn at, unless the item or the call gives one: each key a layout's name, each value its `[width, height]`
  * @property {Record<string, Design | FixedInVariant>} [fixed]  the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives. In a look with variants, a value is `{ variant, design }`, or a design for `defaultVariant`
@@ -662,15 +638,15 @@
  * colours holds only layout choices (`windows`, `layouts`, `seed` and `choices`): in a look with a palette, its item is a draft with
  * those choices pinned; in a look without a palette, every design is one, and is whole.
  * @typedef {object} Design
- * @property {Record<string, string>} [colours]  colour slot → colour name, for `base`, each accent slot and `contrast`, in place of `base`, `accents` and `contrast`; an entry for a slot the look lacks is kept and not drawn; in a look with `roles`, for each role whose colour is chosen. With `colours` and no `patterns`, a design is a draft that keeps them
- * @property {string} [base]  the base colour's name
- * @property {string[]} [accents]  accent colour names, in slot order a, b, c …
+ * @property {Record<string, string>} [colours]  role → colour name, for each of the look's roles whose colour is chosen; an entry for a role the look lacks is kept and not drawn, and a role without one is drawn with a colour chosen from the seed. With `colours` and no `patterns`, a design is a draft that keeps them
+ * @property {string} [base]  in a design stored before 0.5, which has no `colours`: the colour of the role `base`
+ * @property {string[]} [accents]  in such a design, the colours of the roles `a`, `b`, `c` … in turn
  * @property {Record<string, string>} [patterns]  pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
  * @property {Record<string, string>} [windows]  window slot (e.g. "window") → shape name, for cutouts shaped by the design
  * @property {Record<string, string>} [layouts]  layout name → chosen alternative, for layouts that have alternatives
  * @property {Record<string, string> | null} [choices]  the look's named choices → the value of each; a choice left out is drawn as its first value
  * @property {number} seed  integer seed for all other numbers (layout proportions, pattern details)
- * @property {string} [contrast]  the contrast colour's name. compose and options store it on every design they make: the palette colour, other than the base and accents, furthest from them, or, with options' keep: ['colours'], the kept design's contrast. A design without it (saved before 0.2), or with null, is drawn with that derived colour
+ * @property {string} [contrast]  in such a design, the colour of the role `contrast`
  */
 
 /**
@@ -719,9 +695,8 @@
  */
 
 /**
- * A part of a design that a generator's options can keep: `colours` (base, accents and contrast), `patterns`, `windows`,
- * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. In a look with
- * `roles`, also one role's colour, such as `colours.base`. `colors` is accepted for `colours`.
+ * A part of a design that a generator's options can keep: `colours` (every role's), one role's colour, such as `colours.base`, `patterns`, `windows`,
+ * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. `colors` is accepted for `colours`.
  * @typedef {'colours' | 'colors' | 'patterns' | 'windows' | 'layouts' | 'seed' | 'choices' | `choices.${string}` | `colours.${string}`} DesignPart
  */
 
@@ -1017,18 +992,18 @@
  * @typedef {object} Generator
  * @property {(collection: Collection, options?: ComposeOptions) => ComposeResult} compose  gives every item without a design one (in a look with a palette, also every item whose design holds only layout choices, with those choices pinned), composed after the items before it; reads each item's `id` and `design` only, and its `variant` in a look with variants, and doesn't change the collection given
  * @property {(collection: Collection, id: string, options?: OptionsOptions) => Design[]} options  up to `count` distinct designs for one item, each composed after the items before it; the same arguments give the same designs, and nothing is stored; throws "the look has no palette" in a look without one
- * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; throws if the design doesn't pass check
+ * @property {(collection: Collection, id: string, design: Design, options?: ChooseOptions) => Collection} choose  a new collection with `design` stored on the item; a new id is added at `at`, the end by default; an item whose design lacks `patterns`, such as one that holds only some colours, is a draft, which compose gives the rest; throws if the design doesn't pass check
  * @property {(collection: Collection, next: Generator, options?: ChangesOptions) => LookChanges} changes  the stored items whose drawings `next`, a generator with a changed look, would change (their geometry, when either look has no palette), as `{ fixed, items }`: for each listed item, the layouts that differ, those either can't draw and those with no size, and its problems; `fixed` lists the same for the layouts both looks give a fixed design, compared once when the collection holds a stored design; changes nothing
  * @property {(collection: Collection, previous: Generator, options?: ChangesSinceOptions) => VersionChanges} changesSince  the stored items whose drawings differ between `previous`, a generator from the version of moquette their designs were drawn with (0.2 or later), made from the look as that version drew it, and this generator, made from the same look with the edits this version needs, if any, each drawn as stored in every layout at the size this generator resolves and at each size in `options.sizes` (their geometry, in a look without a palette), as `{ fixed, items }`: for each listed item, the layouts that differ, those either can't draw and those with no size; `fixed` lists the same for the layouts this look gives a fixed design, compared once when the collection holds a stored design; skips drafts and, in a look with a palette, designs of layout choices only; throws for a 0.1 generator; changes nothing
- * @property {(collection: Collection) => RefitResult} refit  applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks, the first value of each named choice it lacks and, if it has no contrast, the one this generator derives, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
+ * @property {(collection: Collection) => RefitResult} refit  applies a look change (throws "the look has no palette" in a look without one): leaves a design of layout choices only as it is, keeps every stored design this generator can draw, storing the choices filled in for slots it lacks, the first value of each named choice it lacks and the colour drawn for each role it lacks, and gives a new design, composed in its place, to each it can't draw, keeping every choice it accepts
  * @property {(item: Item, layout: string, options?: DrawOptions) => DrawResult} draw  render an item with its design into a named layout, filling a pattern slot or window slot the design lacks from its seed; throws, naming the item, if it has no design, a design of layout choices only, or no size for the layout; throws, naming the item, the layout and every field, with `error.problems`, if a required field the drawing reaches is missing (with `placeholders`, only a param), or a param matches no entry of a lookup it reaches (with `placeholders` too); throws, naming the item, the image and the path, for a path beside the collection that `images` doesn't read (no `images`, an error, nothing, or bytes that aren't PNG, JPEG or GIF), for an image with a `show` whose size it can't read (a plain URL from `images`, a header it can't read, a JPEG whose EXIF orientation isn't 1, a `data:` URL that isn't PNG, JPEG or GIF), and for a value in `options.content` checkCollection would refuse; in a look with variants, throws, naming the item and listing the variants, if the item names none and the look has no `defaultVariant`, or names one the look doesn't have; throws, naming the key, if options has a key draw doesn't have; throws "the look has no palette" in a look without one
  * @property {(item: Item, layout: string, options?: GeometryOptions) => Geometry} geometry  what a layout places for an item, as data, without drawing: each region with its box, text lines and cutout outlines, the anchors and the alternative drawn; equal to draw with `placeholders: true`; reads only the design's layout choices and needs no palette; throws, naming the item, if it has no design or no size for the layout, and if a required param is missing or a param matches no entry of a lookup on a layout node it reaches, and, as draw does, for the item's variant; throws, naming the key, if options has a key geometry doesn't have
- * @property {(design: Design, options?: VariantOption) => Record<string, string>} colours  the colour slot → hex map draw paints a design with: base, the accent slots, contrast (the derived one, for a design without one), ink and every fixed colour; in a look with variants, those of `options.variant`, or `defaultVariant`, and throws if there is neither; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
- * @property {(options?: VariantOption) => Record<string, string | string[]>} roles  what each colour role can have: a role that is a hex colour, that colour; any other, the names of the palette's colours some design can have there (in a look without `roles`, every colour); in a look with variants, the roles of `options.variant`, or `defaultVariant`, and throws if there is neither; throws "the look has no palette" in a look without one
+ * @property {(design: Design, options?: VariantOption) => Record<string, string>} colours  the colour slot → hex map draw paints a design with, one for each of the look's roles; in a look with variants, those of `options.variant`, or `defaultVariant`, and throws if there is neither; throws if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
+ * @property {(options?: VariantOption) => Record<string, string | string[]>} roles  what each colour role can have: a role that is a hex colour, that colour; any other, the names of the palette's colours some design can have there; in a look with variants, the roles of `options.variant`, or `defaultVariant`, and throws if there is neither; throws "the look has no palette" in a look without one
  * @property {(design: Design, options: TextColourOptions) => string} textColour  the hex colour a `text` node with the same `on`, `colour` and `light` draws in: `colour` (default ink), or `light` (default base) if that contrasts more with `on`; throws if `on` is missing, if options has another key or both `colour` and `color` or a value isn't a colour slot, if the design doesn't pass check or holds only layout choices; throws "the look has no palette" in a look without one
  * @property {(item: Item) => Problem[]} problems  the item's missing fields and unmatched params, layout by layout, and the fields no layout reads; an item with a design is checked against what its design reaches, a draft against what its params reach in every alternative of each layout and every pattern its slots allow, and a design of layout choices only, in a look with a palette, against what its params reach in the alternative it names; a cutout's child is reached only when the item doesn't give the cutout's image; throws if the item's design doesn't fit
  * @property {Record<string, LayoutReads>} reads  layout name → what it reads from an item
- * @property {(design: Design, options?: VariantOption) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if two of its base, accents and contrast are the same colour, or if it holds both `colours` and any of these. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without colours, and any design in a look without a palette, is checked for its layout choices only. In a look with variants, the design is checked against `options.variant`, or `defaultVariant`: its colours, number of accents and the patterns of the slots the variant reaches; throws, listing the variants, if there is neither
+ * @property {(design: Design, options?: VariantOption) => Design} check  returns the design; throws if it names a colour, pattern, shape or layout the generator doesn't have, if two of its roles have the same colour, or if it holds both `colours` and any of `base`, `accents` and `contrast`. A pattern for a slot items' designs don't choose isn't read. A design may lack a pattern slot or window slot the generator has; draw fills it from the design's seed. A design without colours, and any design in a look without a palette, is checked for its layout choices only. In a look with variants, the design is checked against `options.variant`, or `defaultVariant`: its roles' colours and the patterns of the slots the variant reaches; throws, listing the variants, if there is neither
  * @property {(name: string) => string} hex  a palette colour's hex value; throws "the look has no palette" in a look without one
  * @property {Vocabulary} vocabulary
  */

@@ -1,5 +1,5 @@
 // The built-in patterns, by name, written as plain data with the grammar's constructors.
-// Colour slots: base, a, b, c (accents), ink. An open pattern uses the shape '$motif', which the generator's motifs fill: "tiles(triangle)".
+// They use the colour slots of the default roles: base, a, b, c and ink. An open pattern uses the shape '$motif', which the generator's motifs fill: "tiles(triangle)".
 
 import { cycle, cycleBy, pick, range, step, chance, once } from "./values.js";
 import { hankin, checkShape } from "./geometry.js";

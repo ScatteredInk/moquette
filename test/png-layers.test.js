@@ -23,6 +23,7 @@ import {
   cutout,
 } from "../src/index.js";
 import { pixelRows } from "./pixel.js";
+import { accentRoles } from "./look-roles.js";
 
 /** a PNG's size and its pixels, each [r, g, b, a] */
 const pixels = (png) => {
@@ -158,13 +159,13 @@ const palette = {
     rose: "#e7a4a0",
     plum: "#5b2a4e",
   },
-  ink: "#141414",
-  fixed: { white: "#ffffff" },
 };
+const inks = { ink: "#141414", white: "#ffffff" };
 /** the pixels of a layout's drawing at a size, its slot `s` filled with `pattern` */
 const drawn = async (layout, pattern, size) => {
   const gen = createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: typeof pattern === "string" ? [pattern] : { p: pattern },
     slots: { s: [typeof pattern === "string" ? pattern : "p"] },
     layouts: { strip: over(solid("white"), layout) },
@@ -270,6 +271,7 @@ test("a strip without opacity is drawn whole: burst, and a pattern's region fill
   const whole = async (patterns, size) => {
     const gen = createGenerator({
       palette,
+      roles: accentRoles(3, inks),
       patterns,
       slots: { s: [Object.keys(patterns)[0]], q: ["dots"] },
       layouts: { strip: fill("s") },

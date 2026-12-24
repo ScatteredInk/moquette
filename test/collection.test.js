@@ -28,14 +28,6 @@ const load = (name) => {
     );
   return config;
 };
-const EXAMPLES = [
-  "records",
-  "books",
-  "socials",
-  "concerts",
-  "indigo",
-  "geometric",
-];
 const gen = createGenerator(load("geometric"));
 // a six-colour palette uses up its bases within a short series, so the base cycle starts again
 const small = createGenerator({
@@ -65,6 +57,11 @@ const deepFreeze = (x) => {
 };
 // a whole collection of 30 items, every one with its design
 const series = (g = gen, n = 30) => g.compose(drafts(ids(n))).collection;
+
+const withBase = (design, base) => ({
+  ...design,
+  colours: { ...design.colours, base },
+});
 
 test("a collection is checked, naming the item", () => {
   const design = series(gen, 1)[0].design;
@@ -232,42 +229,6 @@ test("a collection is written one item per line, its design last, and read back 
     /parseCollection takes JSON text/,
   );
 });
-
-// test/fixtures/compose-0.1.1.json: the designs moquette 0.1.1's compose(items) gave for these configs and seeds, which name
-// the seed `variant`
-for (const name of EXAMPLES)
-  test(`with no stored designs, compose gives the designs 0.1's compose gives for the same ids: ${name}`, () => {
-    const fixture = JSON.parse(
-      readFileSync(
-        new URL("fixtures/compose-0.1.1.json", import.meta.url),
-        "utf8",
-      ),
-    );
-    const { ids: list, designs } = fixture[name];
-    const g = createGenerator(load(name));
-    const { collection, added } = g.compose(drafts(list));
-    // the same designs, each with the contrast 0.1 derived when drawing it stored as `contrast`
-    assert.deepEqual(
-      designsOf(collection).map(({ contrast, ...d }) => d),
-      designs.map(({ variant, ...d }) => ({ ...d, seed: variant })),
-      name,
-    );
-    designsOf(collection).forEach((d, n) => {
-      for (const layout of g.vocabulary.layouts) {
-        // the item: every text field the layout reads, holding its own name
-        const text = Object.fromEntries(
-          Object.keys(g.reads[layout].text).map((f) => [f, f]),
-        );
-        const drawn = (design) =>
-          g.draw({ id: "x", design, text }, layout, {
-            size: [200, 150],
-            id: "x",
-          }).svg;
-        assert.equal(drawn(d), drawn(designs[n]), `${name} ${n} ${layout}`);
-      }
-    });
-    assert.deepEqual(added, list, name);
-  });
 
 test("compose returns a new collection and the ids it gave designs, in the series' order, and changes nothing given", () => {
   const whole = series(gen, 6);
@@ -449,7 +410,7 @@ test("a collection built from the items' own records behaves as one read from a 
 
 test("a stored design is checked against the look when items after it are composed, naming the item", () => {
   const whole = series(gen, 3);
-  const bad = { ...whole[1].design, base: "teel" };
+  const bad = withBase(whole[1].design, "teel");
   assert.throws(
     () =>
       gen.compose([whole[0], { id: whole[1].id, design: bad }, { id: "new" }]),
@@ -459,7 +420,7 @@ test("a stored design is checked against the look when items after it are compos
 
 test("every stored design is checked, wherever it is: the same collection passes or fails in any order", () => {
   const whole = series(gen, 3);
-  const bad = { id: whole[1].id, design: { ...whole[1].design, base: "teel" } };
+  const bad = { id: whole[1].id, design: withBase(whole[1].design, "teel") };
   const message =
     /item "item-2": its design doesn't fit this generator: "teel" is not a colour/;
   // after the last item without a design

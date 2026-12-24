@@ -8,6 +8,7 @@ import { createGenerator as previousVersion } from "moquette-0.3";
 import { createGenerator, loadFont, version } from "../src/index.js";
 import { versionMismatch } from "../src/version.js";
 import { listed as result } from "./listed.js";
+import { formerLook } from "./look-roles.js";
 
 const examples = (p) => new URL(`../examples/${p}`, import.meta.url);
 // the records look without its picture layout, whose cutout names its image with `content`, which moquette 0.3 can't read
@@ -116,7 +117,7 @@ test("createGenerator refuses a look from another version unless upgrading", () 
 
 test("changesSince against moquette 0.3.0 lists nothing for the records", () => {
   const current = createGenerator(records);
-  const previous = previousVersion(records);
+  const previous = previousVersion(formerLook(records));
   assert.deepEqual(current.changesSince(collection, previous), result());
   assert.deepEqual(
     current.changesSince(collection, previous, {
@@ -148,7 +149,10 @@ test("changesSince lists the items whose drawings differ, with the layouts", () 
   ]);
   // 0.3.0 with the changed look, and this copy with it
   assert.deepEqual(
-    current.changesSince(collection, previousVersion(changedRainbow())),
+    current.changesSince(
+      collection,
+      previousVersion(formerLook(changedRainbow())),
+    ),
     expected,
   );
   assert.deepEqual(
@@ -182,7 +186,10 @@ test("changesSince lists an item either version can't draw, saying which", () =>
     errors: [{ error: theirs.errors[0].error }],
     unsized: [],
   });
-  const [mine] = withRed.changesSince(items, previousVersion(records)).items;
+  const [mine] = withRed.changesSince(
+    items,
+    previousVersion(formerLook(records)),
+  ).items;
   assert.match(
     mine.errors[0].error,
     /^the previous version can't draw its design: "red" is not a colour in this palette/,
@@ -191,7 +198,7 @@ test("changesSince lists an item either version can't draw, saying which", () =>
   const big = { ...first, text: { ...first.text, title: 7 } };
   const [drawn] = createGenerator(records).changesSince(
     [big],
-    previousVersion(records),
+    previousVersion(formerLook(records)),
   ).items;
   assert.equal(drawn.errors[0].layout, "sleeve");
   assert.match(
@@ -214,11 +221,11 @@ test("changesSince skips drafts and designs of layout choices only, and doesn't 
     },
   ];
   assert.deepEqual(
-    current.changesSince(items, previousVersion(records)),
+    current.changesSince(items, previousVersion(formerLook(records))),
     result(),
   );
   assert.deepEqual(
-    current.changesSince(items, previousVersion(changedRainbow())),
+    current.changesSince(items, previousVersion(formerLook(changedRainbow()))),
     result([{ id: "telephone-exchange", layouts: ["sleeve", "disc"] }]),
   );
 });
@@ -226,16 +233,20 @@ test("changesSince skips drafts and designs of layout choices only, and doesn't 
 test("changesSince lists a layout with no size as unsized", () => {
   const { sizes, ...unsized } = records;
   const current = createGenerator(unsized);
-  const previous = previousVersion(unsized);
+  const previous = previousVersion(formerLook(unsized));
   assert.deepEqual(
     current.changesSince(collection, previous),
     result(collection.map(({ id }) => ({ id, unsized: ["sleeve", "disc"] }))),
   );
   // the other layouts are still compared
   assert.deepEqual(
-    current.changesSince(collection, previousVersion(changedRainbow()), {
-      sizes: { sleeve: [[600, 600]] },
-    }),
+    current.changesSince(
+      collection,
+      previousVersion(formerLook(changedRainbow())),
+      {
+        sizes: { sleeve: [[600, 600]] },
+      },
+    ),
     result(
       collection.map(({ id }) => ({
         id,
@@ -250,9 +261,13 @@ test("changesSince lists a layout with no size as unsized", () => {
   const sized = collection.map((item) => ({ ...item, sizes: sizes }));
   assert.deepEqual(current.changesSince(sized, previous), result());
   assert.deepEqual(
-    current.changesSince(collection, previousVersion(changedRainbow()), {
-      sizes: { sleeve: [[600, 600]], disc: [[600, 600]] },
-    }),
+    current.changesSince(
+      collection,
+      previousVersion(formerLook(changedRainbow())),
+      {
+        sizes: { sleeve: [[600, 600]], disc: [[600, 600]] },
+      },
+    ),
     result([{ id: "telephone-exchange", layouts: ["sleeve", "disc"] }]),
   );
 });
@@ -276,7 +291,7 @@ test("changesSince refuses a generator from moquette 0.1, and anything else that
       message:
         "changesSince compares with the previous version: give it a generator from that version's createGenerator",
     });
-  const previous = previousVersion(records);
+  const previous = previousVersion(formerLook(records));
   assert.throws(
     () => current.changesSince(collection, previous, { size: [1, 1] }),
     {
@@ -304,7 +319,7 @@ test("changesSince refuses a generator from moquette 0.1, and anything else that
 });
 
 test("changesSince compares geometry in a look without a palette", () => {
-  const { palette, ...sketch } = records;
+  const { palette, roles, ...sketch } = records;
   const current = createGenerator(sketch);
   const items = current.compose(
     collection.map(({ design, ...item }) => item),
@@ -314,7 +329,7 @@ test("changesSince compares geometry in a look without a palette", () => {
     result(),
   );
   // a changed pattern changes no geometry
-  const { palette: _, ...changed } = changedRainbow();
+  const { palette: _, roles: __, ...changed } = changedRainbow();
   assert.deepEqual(
     current.changesSince(items, createGenerator(changed)),
     result(),

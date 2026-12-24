@@ -28,6 +28,9 @@ import {
 import { paint } from "../src/unstable.js";
 import { createGenerator as previous } from "moquette-0.4";
 import { pixel, pixelRows } from "./pixel.js";
+import { accentRoles, formerLook } from "./look-roles.js";
+
+const previousOf = (look) => previous(formerLook(look));
 
 // A block of subdivide keeps what it holds: it is clipped where something in it can leave it, and written as before,
 // byte for byte, where nothing can
@@ -40,7 +43,6 @@ const drawn = (
   { layout = fill("s"), make = createGenerator, id = "t", ...more } = {},
 ) =>
   make({
-    accents: 2,
     palette: {
       colours: {
         pink: "#ff48b0",
@@ -49,8 +51,8 @@ const drawn = (
         teal: "#00838a",
         gold: "#bb8b41",
       },
-      ink: "#1b1b1f",
     },
+    roles: accentRoles(2, { ink: "#1b1b1f" }),
     patterns: {
       p,
       flat: { pattern: ground("a"), choice: false },
@@ -199,7 +201,7 @@ test("a block that nothing leaves is written as before, byte for byte", () => {
     ),
   })) {
     const p = halves(child, { rule: 0.02 });
-    assert.equal(drawn(p), drawn(p, { make: previous }), name);
+    assert.equal(drawn(p), drawn(p, { make: previousOf }), name);
   }
   assert.equal(
     drawn(halves(lookup("k", { x: ground("a") }))),
@@ -209,7 +211,7 @@ test("a block that nothing leaves is written as before, byte for byte", () => {
     { across: 3 },
     subdivide({ depth: 2 }, shape("hexagon", { size: 0.9 }, turn(30, dots))),
   );
-  assert.equal(drawn(cells), drawn(cells, { make: previous }));
+  assert.equal(drawn(cells), drawn(cells, { make: previousOf }));
   // in a turned and in a sheared frame too, where a block's edges fall on no pixel
   for (const frame of [turn, skew]) {
     const p = frame(
@@ -219,7 +221,7 @@ test("a block that nothing leaves is written as before, byte for byte", () => {
         shape("square", { stretch: true, colour: cycle("a", "b") }),
       ),
     );
-    assert.equal(drawn(p), drawn(p, { make: previous }), frame.name);
+    assert.equal(drawn(p), drawn(p, { make: previousOf }), frame.name);
   }
 });
 
@@ -264,7 +266,7 @@ test("the clip changes no random value, and later clips are numbered on", () => 
   const paths = (svg) => svg.match(/<path d="[^"]*A[^>]*>/g);
   const svg = drawn(p);
   assert.ok(clips(svg).length > 2);
-  assert.deepEqual(paths(svg), paths(drawn(p, { make: previous })));
+  assert.deepEqual(paths(svg), paths(drawn(p, { make: previousOf })));
   const after = layers(
     halves(turn(30, ground("a"))),
     shape("circle", { size: 0.4 }, ground("b")),
@@ -509,7 +511,7 @@ test("with clip: false every block is written as in 0.4, byte for byte", () => {
     "in a shape": (clip) => shape("circle", {}, halves(screen, clip)),
   })) {
     const svg = drawn(p({ clip: false }));
-    assert.equal(svg, drawn(p({}), { make: previous }), name);
+    assert.equal(svg, drawn(p({}), { make: previousOf }), name);
     assert.notEqual(svg, drawn(p({})), `${name}, clipped`);
     assert.equal(drawn(p({ clip: true })), drawn(p({})), name);
   }

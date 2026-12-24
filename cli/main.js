@@ -159,7 +159,12 @@ function starter() {
         sky: "#7fa7c9",
         charcoal: "#25262b",
       },
-      loud: ["tomato", "mustard", "teal"],
+    },
+    roles: {
+      base: {},
+      a: { against: { base: 1.5 } },
+      b: { against: { base: 1.5 } },
+      c: { against: { base: 1.5 } },
       ink: "#111111",
     },
     patterns: ["dots", "checker", "zigzag", "stripes", "tiles", "seigaiha"],

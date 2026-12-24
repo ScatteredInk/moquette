@@ -20,7 +20,7 @@ The library runs in Node 20+, Bun, Deno and browsers; the CLI needs Node 20+.
 
 <div v-html="data.create"></div>
 
-`createGenerator` throws if the palette has fewer than `accents + 3` colours (default 6), if the look has an unknown key, if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target, or if the layouts have pattern slots and the generator has no patterns to choose; the error gives the path in the look. It also refuses a look whose `moquette` names another version: see [The look's version](/guide/designs#the-look-s-version).
+`createGenerator` throws if the look has an unknown key, if a pattern or layout names an unknown pattern, shape, colour slot, font or `ref` target, or if the layouts have pattern slots and the generator has no patterns to choose; the error gives the path in the look. It also refuses a look whose `moquette` names another version: see [The look's version](/guide/designs#the-look-s-version).
 
 ## Compose a collection
 
@@ -50,7 +50,7 @@ Save the collection between runs, so that each item keeps its design. On the nex
 
 <div v-html="data.file"></div>
 
-Alternatively, build the collection at each run from the items' own records, with each record holding its design, for example in a post's frontmatter. The first post's design:
+Alternatively, build the collection at each run from the items' own records, with each record holding its design, for example in a post's frontmatter. The first post's design, whose `colours` are those of the look's [colour roles](/guide/colour#roles), here the default ones:
 
 <div v-html="data.saved"></div>
 

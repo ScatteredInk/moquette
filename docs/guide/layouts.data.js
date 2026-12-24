@@ -13,11 +13,10 @@ const palette = {
     matcha: "#7a9a4a",
     sakura: "#e9b2b5",
   },
-  ink: "#14161b",
 };
+const roles = { base: {}, a: {}, b: {}, c: {}, ink: "#14161b" };
 const design = {
-  base: "kinari",
-  accents: ["indigo", "shu", "kin"],
+  colours: { base: "kinari", a: "indigo", b: "shu", c: "kin" },
   patterns: { primary: "seigaiha", secondary: "dots", trim: "zigzag" },
   windows: { window: "hexagon" },
   seed: 7,
@@ -137,6 +136,7 @@ export default {
     for (const [name, [code, w, h, title = ""]] of Object.entries(EXAMPLES)) {
       const gen = lib.createGenerator({
         palette,
+        roles,
         patterns: ["seigaiha", "dots", "zigzag"],
         windows: ["hexagon"],
         fonts: { display },

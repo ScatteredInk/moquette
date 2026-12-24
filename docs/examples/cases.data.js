@@ -137,10 +137,8 @@ async function recordsParts() {
           mustard: raw.palette.colours.mustard,
           "…": CUT,
         },
-        loud: raw.palette.loud,
-        ink: raw.palette.ink,
-        fixed: raw.palette.fixed,
       },
+      roles: raw.roles,
     }),
   };
 }
@@ -285,11 +283,8 @@ async function socialsParts() {
           pink: raw.palette.colours.pink,
           "…": CUT,
         },
-        loud: raw.palette.loud,
-        ink: raw.palette.ink,
-        fixed: raw.palette.fixed,
       },
-      rules: raw.rules,
+      roles: raw.roles,
       slots: raw.slots,
     }),
   };
@@ -313,8 +308,7 @@ async function concertsParts() {
     sizes: { swatch: [200, 126] },
   });
   const d = {
-    base: "prussian",
-    accents: ["sky"],
+    colours: { base: "prussian", a: "sky" },
     patterns: { primary: "stave" },
     seed: 408479,
   };
@@ -339,7 +333,6 @@ async function concertsParts() {
     metre: await json({ patterns: { metre: raw.patterns.metre, "…": CUT } }),
     notation,
     palette: await json({
-      accents: raw.accents,
       palette: {
         colours: {
           oxblood: raw.palette.colours.oxblood,
@@ -348,10 +341,8 @@ async function concertsParts() {
           bone: raw.palette.colours.bone,
           mint: raw.palette.colours.mint,
         },
-        loud: raw.palette.loud,
-        fixed: raw.palette.fixed,
       },
-      rules: raw.rules,
+      roles: raw.roles,
     }),
     fonts: await json({ fonts: raw.fonts }),
   };
@@ -394,18 +385,14 @@ async function booksParts() {
     spine: await json({ spine: raw.layouts.spine }),
     title: await json({ fonts: raw.fonts, "…": CUT, box: titleBox }),
     palette: await json({
-      accents: raw.accents,
       palette: {
         colours: {
           blue: raw.palette.colours.blue,
           federal: raw.palette.colours.federal,
           "…": CUT,
         },
-        loud: raw.palette.loud,
-        ink: raw.palette.ink,
-        fixed: raw.palette.fixed,
       },
-      rules: raw.rules,
+      roles: raw.roles,
     }),
     moire: await json({ patterns: { moire: raw.patterns.moire, "…": CUT } }),
     moirePics: moire,

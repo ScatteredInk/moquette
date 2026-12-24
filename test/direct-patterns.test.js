@@ -27,6 +27,7 @@ import {
   rays,
   ref,
 } from "../src/index.js";
+import { accentRoles } from "./look-roles.js";
 
 const colours = {
   red: "#e63946",
@@ -378,7 +379,7 @@ test("a pattern the look can't draw is refused, naming the node; without a palet
   at(
     fill({ pattern: "asanoha" }),
     /layouts\.a\.pattern: the built-in pattern "asanoha" can't be drawn by this generator \(patterns\.asanoha.*"b" is not a colour slot/,
-    { accents: 1, patterns: { plain: ground("a") } },
+    { roles: accentRoles(1), patterns: { plain: ground("a") } },
   );
   // and a pattern of the look's own
   at(

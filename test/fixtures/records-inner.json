@@ -12,9 +12,7 @@
   },
   "fixed": {
     "inner": {
-      "base": "cream",
-      "accents": ["chocolate", "tan", "burnt"],
-      "contrast": "teal",
+      "colours": { "base": "cream", "a": "chocolate", "b": "tan", "c": "burnt", "contrast": "teal" },
       "patterns": { "sleevefield": "grille", "sleevelabel": "fan" },
       "seed": 1
     }
