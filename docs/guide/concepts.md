@@ -164,10 +164,10 @@ A design without colours holds only layout choices: `windows`, `layouts`, `seed`
 | `check`, `choose` | accept it, checking only its layout choices |
 | `geometry` | gives its geometry, which reads only layout choices |
 | `draw` | refuses it, as it refuses a draft |
-
-A design with `colours`, a `seed` and no `patterns` is such a draft too, and also keeps its colours.
 | `changes`, `changesSince` | skip it |
 | `refit` | leaves it as it is |
+
+A design with `colours`, a `seed` and no `patterns` is such a draft too, and also keeps its colours.
 
 Each layout choice is drawn from its own stream of the item's id, so a design composed without a palette has the seed, alternatives, window shapes and named choices the same item gets once the palette is added.
 
