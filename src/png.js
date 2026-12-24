@@ -150,7 +150,10 @@ const roomier = (svg, { tag, x, y, w, h }, box, right, bottom) => {
     preserveAspectRatio: "none",
   };
   const root = tag
-    .replace(/\s(?:viewBox|width|height|preserveAspectRatio)="[^"]*"/g, "")
+    .replace(
+      /\s(?:viewBox|width|height|preserveAspectRatio)\s*=\s*(?:"[^"]*"|'[^']*')/g,
+      "",
+    )
     .replace(
       /^<svg/,
       `<svg${Object.entries(set)
@@ -164,16 +167,63 @@ const roomier = (svg, { tag, x, y, w, h }, box, right, bottom) => {
   };
 };
 
-/** the root tag of an SVG whose width and height are its viewBox's, as `draw` writes it, and its viewBox; or null */
-const rootOf = (svg) => {
-  const tag = svg.match(/<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/)?.[0] ?? "";
-  const [, x, y, w, h] =
+/**
+ * An SVG with its root as `draw` writes it, its width and height those of its viewBox, and that root's tag and viewBox:
+ * { svg, tag, x, y, w, h, size }, `size` being its own [width, height]; or null for a root that isn't read, such as one
+ * written with a prefix. A root of another size
+ * gets the viewBox that shows the same picture: what it holds is scaled to fit, and centred. `resvg` holds the SVG
+ */
+const rootOf = (parse, svg, resvg) => {
+  const tag = svg.match(/<[^!?](?:[^>"']|"[^"]*"|'[^']*')*>/)?.[0] ?? "";
+  if (!/^<svg[\s/>]/.test(tag)) return null;
+  const [, vx, vy, vw, vh] =
     tag
       .match(/\sviewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/)
       ?.map(Number) ?? [];
-  return tag.includes(` width="${w}"`) && tag.includes(` height="${h}"`)
-    ? { tag, x, y, w, h }
-    : null;
+  if (tag.includes(` width="${vw}"`) && tag.includes(` height="${vh}"`))
+    return { svg, tag, x: vx, y: vy, w: vw, h: vh, size: [vw, vh] };
+  if (/\spreserveAspectRatio\s*=/.test(tag)) return null;
+  // resvg's own reading of the size and viewBox, unrounded, from the root alone; a root with neither takes its size from
+  // what it holds, and isn't read
+  const alone = (t) => {
+    try {
+      const reading = parse(t.replace(/\/?>$/, "/>")),
+        written = reading.toString();
+      reading.free();
+      return written;
+    } catch {
+      return null;
+    }
+  };
+  const [, width, height, x, y, w, h] =
+    alone(tag)
+      ?.match(
+        /^<svg width="([^"]+)" height="([^"]+)" viewBox="(\S+) (\S+) (\S+) ([^"]+)"/,
+      )
+      ?.map(Number) ?? [];
+  if (Math.round(width) !== resvg.width || Math.round(height) !== resvg.height)
+    return null;
+  const scale = Math.min(width / w, height / h),
+    [across, down] = [width / scale, height / scale],
+    root = {
+      x: x - (across - w) / 2,
+      y: y - (down - h) / 2,
+      w: across,
+      h: down,
+    };
+  const same = tag
+    .replace(/\s(?:viewBox|width|height)\s*=\s*(?:"[^"]*"|'[^']*')/g, "")
+    .replace(
+      /^<svg/,
+      `<svg viewBox="${root.x} ${root.y} ${across} ${down}" width="${across}" height="${down}"`,
+    );
+  if (!alone(same)) return null;
+  return {
+    svg: svg.replace(tag, () => same),
+    tag: same,
+    ...root,
+    size: [width, height],
+  };
 };
 
 /**
@@ -203,15 +253,18 @@ const stops = (Resvg, svg, right, bottom) => {
  * off part of the picture from the layers in it, and a layer wholly outside the limit stops resvg with an error. No layer
  * meets the limit on a canvas at least half as large as everything drawn. An SVG that can't be measured is drawn as it is
  */
-const withRoom = (Resvg, resvg, svg, width) => {
-  const root = rootOf(svg),
-    layers = root && layersOf(svg);
-  if (!layers) return null;
-  const { x, y, w, h } = root;
-  // resvg's own rounding of the picture's size
-  const right = width ?? Math.round(w),
-    bottom = Math.round(h * (width === undefined ? 1 : width / w));
+const withRoom = (Resvg, resvg, given, width) => {
   const parse = (s) => new Resvg(s, NO_FONTS);
+  const root = rootOf(parse, given, resvg),
+    layers = root && layersOf(root.svg);
+  if (!layers) return null;
+  const { svg, x, y, w, h } = root;
+  // resvg's own rounding of the picture's size, which it scales in single precision
+  const scaled = Math.fround(root.size[1] * Math.fround(width / root.size[0]));
+  const [right, bottom] =
+    width === undefined
+      ? [resvg.width, resvg.height]
+      : [width, Math.round(scaled)];
   // on each axis, where a box begins and ends, in sizes of the picture; 4 px more, as a layer is a few pixels larger than
   // what it holds
   const reach = (box) =>
@@ -227,7 +280,12 @@ const withRoom = (Resvg, resvg, svg, width) => {
   const cuts = (box) => reach(box).some(([from]) => from < -1);
   const nestedMayStop = (box) =>
     reach(box).some(([from, to]) => to > 2 + Math.min(from, 0));
-  const all = drawnBox(parse, svg, layers.growth, resvg);
+  const all = drawnBox(
+    parse,
+    svg,
+    layers.growth,
+    svg === given ? resvg : undefined,
+  );
   if (!cuts(all) && !nestedMayStop(all)) return null;
   const { holders, others } = layers,
     held =
@@ -266,7 +324,7 @@ const isWidth = (w) => Number.isInteger(w) && w > 0;
  * @param {import('./types.js').PngOptions} [opts]
  * @returns {Promise<Uint8Array>}  the PNG file's bytes
  * @throws {Error} (as a rejection) if `svg` isn't an SVG resvg can read, or its shapes reach too far outside the picture
- *   to be drawn whole at the width; if `options` has an unknown key or a `width`
+ *   to be drawn whole at the width, or resvg stops at it; if `options` has an unknown key or a `width`
  *   that isn't a whole number above 0; if the WebAssembly file can't be loaded, or isn't given as `wasm` in a browser;
  *   if an image can't be read or decoded (the message names its href)
  */
@@ -303,6 +361,7 @@ export async function toPng(svg, opts = {}) {
     resvg.free();
     resvg = new Resvg(larger.svg, { ...NO_FONTS, crop: larger.crop });
   }
+  let stopped = false;
   try {
     const wanted = resvg
       .imagesToResolve()
@@ -333,13 +392,21 @@ export async function toPng(svg, opts = {}) {
         );
       }
     });
-    const image = resvg.render();
+    let image;
+    try {
+      image = resvg.render();
+    } catch {
+      stopped = true;
+      throw new Error(
+        "toPng can't draw this SVG: resvg stopped at it, as it does at a clipped, masked or faded group that lies far outside the picture",
+      );
+    }
     try {
       return image.asPng();
     } finally {
       image.free();
     }
   } finally {
-    resvg.free();
+    if (!stopped) resvg.free(); // one that stopped can't be freed
   }
 }

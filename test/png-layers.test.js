@@ -442,6 +442,123 @@ test("an SVG with what isn't measured is drawn as it is", async () => {
     );
 });
 
+test("an SVG drawn larger or smaller than its viewBox is as whole as one that isn't", async () => {
+  // groups of a pattern's cells past the right and the bottom edge, which stop resvg at twice the size
+  const group = (n, x, y, w) =>
+    `<g transform="translate(${x} ${y})"><clipPath id="c${n}">${rect(w, w, "red")}</clipPath><g clip-path="url(#c${n})">${rect(w, w, "blue")}</g></g>`;
+  const inner = clipped(
+    300,
+    220,
+    `${rect(150, 220, "red")}${group(1, 313.38, -129.46, 55.54)}${group(2, 294.14, 311.57, 20.25)}`,
+  );
+  const own = svgOf(300, 220, inner),
+    sized = (attributes) =>
+      own.replace('viewBox="0 0 300 220" width="300" height="220"', attributes);
+  for (const width of [150, 600, 900])
+    assert.deepEqual(
+      await toPng(
+        sized(
+          `viewBox="0 0 300 220" width="${width}" height="${(width * 220) / 300}"`,
+        ),
+      ),
+      await toPng(own, { width }),
+      `at ${width}`,
+    );
+  // without a width and height, or a viewBox, an SVG is as large as the other says
+  assert.deepEqual(
+    await toPng(sized('viewBox="0 0 300 220"')),
+    await toPng(own),
+  );
+  assert.deepEqual(
+    await toPng(sized('width="300" height="220"')),
+    await toPng(own),
+  );
+  // nor is one of these stopped at a group far outside
+  for (const root of ['viewBox="0 0 200 25"', 'width="200" height="25"'])
+    await allOf(
+      svgOf(
+        200,
+        25,
+        clipped(
+          200,
+          25,
+          `${rect(200, 25, "red")}<g opacity=".5">${dot(900, 10)}</g>`,
+        ),
+      ).replace('viewBox="0 0 200 25" width="200" height="25"', root),
+      [255, 0, 0, 255],
+      root,
+    );
+  // in a wider root, the picture is in the middle
+  const wide = pixels(
+    await toPng(sized('viewBox="0 0 300 220" width="800" height="440"')),
+  );
+  assert.deepEqual([wide.w, wide.h], [800, 440]);
+  assert.deepEqual(wide.at(98, 220), [0, 0, 0, 0]);
+  assert.deepEqual(wide.at(102, 220), [255, 0, 0, 255]);
+  assert.deepEqual(wide.at(398, 220), [255, 0, 0, 255]);
+  assert.deepEqual(wide.at(402, 220), [0, 0, 0, 0]);
+});
+
+test("a PNG drawn on a larger canvas is as high as one that isn't, whatever the SVG's own size", async () => {
+  const size = async (svg, options) => {
+    const { w, h } = pixels(await toPng(svg, options));
+    return [w, h];
+  };
+  for (const [own, width, want] of [
+    ['width="250.5" height="125.25"', undefined, [251, 125]],
+    ['width="250.5" height="125.25"', 640, [640, 320]],
+    ['width="50mm" height="25mm"', 640, [640, 320]],
+    ['width="200.4" height="99.6"', 640, [640, 318]],
+    ['width="70%"', 640, [640, 457]],
+    ["width = '300' height='90'", 77, [77, 23]],
+  ])
+    for (const more of ["", `<g opacity=".5">${dot(1900, 10)}</g>`]) {
+      const svg = svgOf(
+        200,
+        100,
+        clipped(200, 100, rect(200, 100, "red") + more),
+      );
+      assert.deepEqual(
+        await size(svg.replace('width="200" height="100"', own), { width }),
+        want,
+        `${own} at ${width}${more && ", with a group far outside"}`,
+      );
+    }
+  // the scale is rounded as resvg rounds it: 396 × 116 / 96 is 478.5
+  const tall = (more) =>
+    svgOf(96, 396, clipped(96, 396, rect(96, 396, "red") + more));
+  for (const more of ["", `<g opacity=".5">${dot(1900, 10)}</g>`])
+    assert.deepEqual(await size(tall(more), { width: 116 }), [116, 479]);
+});
+
+test("an SVG whose root has a prefix is drawn as it is", async () => {
+  const prefixed = (inner) =>
+    `<svg:svg xmlns:svg="http://www.w3.org/2000/svg" viewBox="0 0 40 20">${inner}</svg:svg>`;
+  const square = '<svg:rect width="40" height="20" fill="red"';
+  await allOf(
+    prefixed(`<svg:g opacity=".5">${square}/></svg:g>`),
+    [255, 0, 0, 128],
+    "a faded group",
+  );
+  await allOf(
+    prefixed(
+      `<svg:mask id="m">${square.replace("red", "white")}/></svg:mask>${square} mask="url(#m)"/>`,
+    ),
+    [255, 0, 0, 255],
+    "a mask",
+  );
+});
+
+test("an SVG that isn't measured and stops resvg is refused, saying why, and the next is drawn", async () => {
+  const far = `<g opacity=".5">${dot(900, 10)}</g>`,
+    svg = svgOf(200, 25, clipped(200, 25, rect(200, 25, "red") + far));
+  await assert.rejects(
+    toPng(svg.replace("</svg>", "<style>.a{fill:red}</style></svg>")),
+    /toPng can't draw this SVG: resvg stopped at it, as it does at a clipped, masked or faded group that lies far outside the picture/,
+  );
+  await allOf(svg, [255, 0, 0, 255], "the next");
+});
+
 test("a masked group and a filter with a region of its own are measured", async () => {
   const filter = `<filter id="f" filterUnits="userSpaceOnUse" x="-1" y="-300" width="202" height="326"><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter>`;
   await allOf(
