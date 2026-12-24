@@ -579,3 +579,32 @@ test('a design\'s contrast of "" fails check, compose and draw', () => {
   assert.throws(() => gen.compose(stored), message);
   assert.throws(() => gen.draw(stored[2], "spine"), message);
 });
+
+test("refit keeps a base and a contrast that name a colour as a number", () => {
+  const numbered = createGenerator({
+    palette: {
+      colours: {
+        1: "#e63946",
+        2: "#2a9d8f",
+        navy: "#1d3557",
+        lemon: "#f4e04d",
+        pink: "#ff8fab",
+      },
+    },
+    accents: 2,
+    layouts: { face: solid("base") },
+  });
+  const refitted = (design) =>
+    numbered.refit([{ id: "x", design: { patterns: {}, seed: 1, ...design } }])
+      .collection[0].design;
+  const kept = refitted({
+    base: 1,
+    accents: ["gone", "navy"],
+    contrast: "lemon",
+  });
+  assert.deepEqual([kept.base, kept.contrast], [1, "lemon"]);
+  assert.equal(
+    refitted({ base: "navy", accents: ["gone", "pink"], contrast: 2 }).contrast,
+    2,
+  );
+});

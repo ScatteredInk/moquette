@@ -674,7 +674,7 @@ function generatorOf(look, inVariant = null) {
     spread = DEFAULTS.look.spread,
   } = look;
   const scheme = coloured ? colourScheme(palette, accents, rules) : null;
-  const colourSlots = coloured ? scheme.slotNames : null;
+  const colourSlots = coloured ? [...scheme.roles.keys()] : null;
 
   // the look's own shapes: path commands, or built from other shapes ({ parts }), worked out for each design when drawn
   const userShapes = {},
@@ -1557,14 +1557,13 @@ function generatorOf(look, inVariant = null) {
   const lookHex = (name) =>
     inVariant ? inVariant.colours[name] : scheme.hex(name);
   const composer = () => {
-    const used = new Set(),
+    const choose = scheme?.composer(),
       counts = new Map(),
       seen = (key) =>
         spread
           ? counts.get(key) || counts.set(key, new Map()).get(key)
           : undefined;
-    let n = 0,
-      prev;
+    let prev;
     return ({ seed, pinned = {} }, before) => {
       // every choice draws from its own stream, keyed by the seed and what is being chosen, so adding a pattern slot, a window slot or
       // a layout with alternatives to the look leaves every other choice of every design as it was
@@ -1575,18 +1574,16 @@ function generatorOf(look, inVariant = null) {
           own(prev?.[field], key),
         ];
       // without a palette, a design holds only layout choices: each comes from its own stream, as it does with one
-      let base, acc;
+      let colours;
       const pats = {};
       if (coloured) {
-        ({ base, accents: acc } = scheme.choose(
-          R("base"),
-          R("accents"),
-          n,
-          used,
-          { before, prev, near: before && lookHex(before.base) },
+        colours = choose({
+          R,
+          before,
+          prev,
+          near: before && lookHex(before.base),
           pinned,
-        ));
-        used.add(base);
+        });
         for (const slot of [...slots.patterns].sort())
           pats[slot] = pickFrom(
             R(`pattern:${slot}`),
@@ -1630,14 +1627,15 @@ function generatorOf(look, inVariant = null) {
       // the stream keeps 0.1's name, so each design gets the seed 0.1 gave it
       const designSeed = pinned.seed ?? Math.floor(R("variant")() * 1e6);
       // windows, layouts and choices are written only when the generator has window slots, layout alternatives or named choices
-      const design = coloured ? { base, accents: acc, patterns: pats } : {};
+      const design = coloured
+        ? { base: colours.base, accents: colours.accents, patterns: pats }
+        : {};
       if (Object.keys(shp).length) design.windows = shp;
       design.seed = designSeed;
       if (Object.keys(lay).length) design.layouts = lay;
       if (designChoices.length) design.choices = values;
       // the contrast is stored, so a colour added to the palette later doesn't change it
-      if (coloured)
-        design.contrast = pinned.contrast ?? scheme.contrastOf(design);
+      if (coloured) design.contrast = colours.contrast;
       check(design);
       for (const [slot, p] of Object.entries(pats))
         tally(counts, `p:${slot}`, p);
@@ -1647,7 +1645,6 @@ function generatorOf(look, inVariant = null) {
         tally(counts, `l:${name}`, a);
       for (const [name, value] of Object.entries(values))
         tally(counts, `c:${name}`, value);
-      n++;
       prev = design;
       return design;
     };
@@ -1784,30 +1781,7 @@ function generatorOf(look, inVariant = null) {
   }
   // a design's colours and patterns
   function checkColours(design) {
-    scheme.hex(design.base);
-    if (!Array.isArray(design.accents) || design.accents.length !== accents)
-      throw new Error(
-        `a design needs exactly ${accents} accents${Array.isArray(design.accents) ? `; this one has ${design.accents.length}` : ""}`,
-      );
-    design.accents.forEach(scheme.hex);
-    if (new Set(design.accents).size !== design.accents.length)
-      throw new Error(
-        `a design's accents must be different colours; got ${design.accents.join(", ")}`,
-      );
-    if (design.accents.includes(design.base))
-      throw new Error(
-        `the design's base "${design.base}" is also one of its accents; a design's base and accents must be different colours`,
-      );
-    if (design.contrast != null) {
-      scheme.hex(design.contrast);
-      if (
-        design.contrast === design.base ||
-        design.accents.includes(design.contrast)
-      )
-        throw new Error(
-          `the design's contrast "${design.contrast}" is also its ${design.contrast === design.base ? "base" : "accent"}; a design's contrast must differ from its base and accents`,
-        );
-    }
+    scheme.check(design);
     if (!isObject(design.patterns))
       throw new Error(
         "a design needs patterns: { pattern slot: pattern name }",
@@ -2298,10 +2272,10 @@ function generatorOf(look, inVariant = null) {
     return out;
   }
 
-  // A new design for a stored design this generator can't draw, given by `composeWith(pinned)` in the item's place, keeping every choice of the old
-  // design this generator still accepts: its seed, each layout's alternative, each window slot's shape, each pattern
-  // slot's pattern, each named choice's value, its base and contrast, and each accent in its place. Only what it can't
-  // accept is chosen again; a named choice it lacks has its first value
+  // A new design for a stored design this generator can't draw, given by `composeWith(pinned)` in the item's place, keeping
+  // every choice of the old design this generator still accepts: its seed, each layout's alternative, each window slot's
+  // shape, each pattern slot's pattern, each named choice's value, and its colours (scheme.renew). Only what it can't accept
+  // is chosen again; a named choice it lacks has its first value
   const renewal = (design, composeWith) => {
     const keeps = (f) => {
       try {
@@ -2345,46 +2319,9 @@ function generatorOf(look, inVariant = null) {
           ])
           .filter(([name, value]) => named[name].includes(value)),
       );
-    if (keeps(() => scheme.hex(design.base))) pins.base = design.base;
-    if (
-      design.contrast &&
-      design.contrast !== pins.base &&
-      keeps(() => scheme.hex(design.contrast))
-    )
-      pins.contrast = design.contrast;
-    let fresh,
-      keptContrast = pins.contrast !== undefined;
-    try {
-      fresh = composeWith(pins);
-    } catch {
-      // the kept colours don't go together: they are chosen again
-      const { base, contrast, ...rest } = pins;
-      fresh = composeWith(rest);
-      keptContrast = false;
-    }
-    // each old accent this generator accepts stays in its place; the others are taken, in order, from the fresh design's
-    const old = Array.isArray(design.accents) ? design.accents : [];
-    const kept = [];
-    for (let i = 0; i < accents; i++) {
-      const c = old[i];
-      kept.push(
-        typeof c === "string" &&
-          keeps(() => scheme.hex(c)) &&
-          c !== fresh.base &&
-          (!keptContrast || c !== fresh.contrast) &&
-          !kept.includes(c)
-          ? c
-          : null,
-      );
-    }
-    const spare = fresh.accents.filter((c) => !kept.includes(c));
-    const design2 = {
-      ...fresh,
-      accents: kept.map((c) => c ?? spare.shift()),
-    };
-    // a contrast that wasn't kept is derived from the accents as they are now
-    if (!keptContrast) design2.contrast = scheme.contrastOf(design2);
-    return keeps(() => check(design2)) ? design2 : fresh;
+    return scheme.renew(design, (colours) =>
+      composeWith({ ...pins, ...colours }),
+    );
   };
 
   // the colour slot → hex map of a design, checked as draw checks it; `who` names the call in errors
