@@ -83,6 +83,20 @@ test("the whole image lies inside the outline, centred, at its proportions (rule
   near(at({ shape: "square", size: [1, 0.25] }, [80, 20]), [0, 150, 400, 100]);
 });
 
+test("a design's window with curves shows the whole image inside its curve", () => {
+  // a hill whose curve reaches from its foot at 0.3 to a top at -0.3
+  const hill = [["M", -0.4, 0.3], ["Q", 0, -0.9, 0.4, 0.3], ["Z"]];
+  const { gen, design } = made(
+    cutout({ content: "p", fit: "contain", size: 1 }),
+    { userShapes: { hill }, windows: ["hill"] },
+  );
+  const item = { id: "a", content: { p: "a.png" }, design };
+  const [x, y, w, h] = rectOf(gen.draw(item, "card", sized(5, 5)).svg);
+  // the largest square on the hill's foot: at a height s its width is 0.8√(1 - s / 0.6), which is s at 0.428
+  near([w, h, x + w / 2, y + h], [171.3, 171.3, 200, 320], 0.5);
+  assert.match(gen.geometry(item, "card").regions[0].outline, /Q/);
+});
+
 test("cover is the default, and draws the same with fit written (rules 6, 25)", () => {
   const content = { p: "https://example.com/a.png" };
   const [plain, written] = [{}, { fit: "cover" }].map((fit) => {

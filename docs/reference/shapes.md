@@ -59,7 +59,6 @@ Path commands are in a box from -.5 to .5 on each axis, x to the right and y dow
 - A shape is filled by the nonzero rule: where outlines overlap, an area wound the same way stays filled, and only an area wound against its outline is a hole.
 - Circles, stars, polygons, hexagons and any shape containing arcs keep their proportions when a pattern stretches them; other shapes, those with curves among them, stretch to the cell.
 - A curve is written to the SVG as the path gives it. The box that frames a shape's child is measured by where a curve runs, not by the points that pull it.
-- A shape with curves can't be a part of a built shape, and a cutout of one can't show its image with `fit: 'contain'`: drawing refuses both.
 
 ### Built shapes
 
@@ -104,6 +103,7 @@ A part is `{ shape, at, size, rotate, mirror, cut, when, key }`; any other key i
 
 - A part is sized and mirrored first, then turned, then placed at `at`. A part whose `when` is false, or whose size is 0 or less, is left out.
 - A part's area is what its shape fills on its own. A part joined later fills an earlier hole.
+- Curves are joined, cut and clipped as lines and arcs are, and the outline keeps them as curves, written as `C`. A curve nothing crosses is exact. One that is crossed is written again between its crossings, and runs within 1/1000 of the box of the curve in the path, its ends included; a built shape named as a part, and crossed again there, can add as much again. Curves that pass within 1/1000 of the box of each other may be taken to touch or to miss.
 - The result is clipped to the box: where a part crosses the box's edge, the shape has a straight edge there. Parts that touch at a single point stay separate pieces, and a shape may have several pieces and holes. A shape whose area is empty draws nothing, nor anything it holds, and `geometry` gives no regions inside it.
 - A stroke follows the whole outline: the outer edges and the edges of every hole, with no line where joined parts overlap.
 - A built shape keeps its proportions when any shape its parts can name does.
@@ -127,18 +127,15 @@ A part's options other than `shape` and `key` can be `pick`, `range`, `chance`, 
 The numbers in a shape's path are the same in every design, but a built shape can repeat one path in parts that vary. Here one petal, drawn from the box's centre to its top edge, is turned about the centre. Each petal has its own length and a small turn of its own, and the design picks the number of petals.
 
 ```js
-const outline = [
-  [.05, 0], [.068, -.08], [.108, -.16], [.141, -.23], [.155, -.3], [.145, -.37],
-  [.124, -.42], [.093, -.46], [.059, -.485], [.027, -.497], [0, -.5], [-.027, -.497],
-  [-.059, -.485], [-.093, -.46], [-.124, -.42], [-.145, -.37], [-.155, -.3], [-.141, -.23],
-  [-.108, -.16], [-.068, -.08], [-.05, 0],
-]
 const bloom = (n) => ({ parts: Array.from({ length: n }, (_, i) => ({
   shape: 'petal', size: [5 / n, range(.75, 1)], rotate: range((i - .1) * 360 / n, (i + .1) * 360 / n),
 })) })
 
 userShapes: {
-  petal: [['M', ...outline[0]], ...outline.slice(1).map((p) => ['L', ...p]), ['Z']],
+  petal: [
+    ['M', .05, 0], ['C', .05, -.12, .155, -.17, .155, -.3], ['C', .155, -.41, .086, -.5, 0, -.5],
+    ['C', -.086, -.5, -.155, -.41, -.155, -.3], ['C', -.155, -.17, -.05, -.12, -.05, 0], ['Z'],
+  ],
   'bloom-4': bloom(4), 'bloom-5': bloom(5), 'bloom-6': bloom(6),
   bloom: { parts: [{ shape: pick('bloom-4', 'bloom-5', 'bloom-6') }] },
 }
@@ -148,5 +145,5 @@ userShapes: {
   <figure v-for="s in data.blooms" :key="s.name"><div v-html="s.svg"></div><figcaption>{{ s.name }}</figcaption></figure>
 </div>
 
-- The petal is made of straight lines because `size: [w, h]` can't size a shape with arcs.
+- `size: [w, h]` can size the petal because it has curves and no arcs.
 - Parts are placed, sized, turned, mirrored and cut whole. A path's own numbers can't be values: `createGenerator` refuses them, so one point of an outline can't move on its own.

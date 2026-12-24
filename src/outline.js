@@ -1,12 +1,14 @@
-// Outlines: joining and cutting areas bounded by lines and circular arcs, for shapes built from other shapes.
+// Outlines: joining and cutting areas bounded by lines, circular arcs and curves, for shapes built from other shapes.
 //
-// An area is a set of edges, each a line or a circular arc, with the area on its left: (-dy, dx) of its direction. The
-// edges of an area and of a part are split at the points of the 6-place grid they pass through: their ends, and where
-// they cross. The pieces make a planar graph, whose faces are traced and given winding numbers face by face, and a piece
-// is kept where the result is inside on one side of it and outside on the other, turned so that the result is on its
-// left. The pieces kept are linked into closed outlines. Every point is rounded to 6 decimal places, and after that the
-// working uses only + − × ÷ and square roots, which every JavaScript engine rounds alike, so an outline is the same in
-// every engine.
+// An area is a set of edges, each a line or a circular arc, with the area on its left: (-dy, dx) of its direction. A curve
+// is a chain of lines close to it, each knowing which part of the curve it stands for. The edges of an area and of a part
+// are split at the points of the 6-place grid they pass through: their ends, and where they cross. The pieces make a planar
+// graph, whose faces are traced and given winding numbers face by face, and a piece is kept where the result is inside on
+// one side of it and outside on the other, turned so that the result is on its left. The pieces kept are linked into closed
+// outlines. Every point is rounded to 6 decimal places, and after that the working uses only + − × ÷ and square roots,
+// which every JavaScript engine rounds alike, so an outline is the same in every engine.
+
+import { cubicOf } from "./geometry.js";
 
 /** a number rounded to 6 decimal places, never -0 */
 export const round6 = (n) => {
@@ -47,16 +49,138 @@ const mod4 = (a) => {
 };
 
 /* ── edges ──
-   { a, b, arc } with a and b points [x, y]; arc is null for a line, else { cx, cy, r, ccw }, ccw true when the centre is
-   on the left of the direction of travel (SVG's sweep flag 1). Arcs are at most a quarter turn, within one quadrant of
-   their centre, so each is monotone in x and in y. */
+   { a, b, arc, curve } with a and b points [x, y]; arc is null for a line, else { cx, cy, r, ccw }, ccw true when the
+   centre is on the left of the direction of travel (SVG's sweep flag 1). Arcs are at most a quarter turn, within one
+   quadrant of their centre, so each is monotone in x and in y. A line that stands for a piece of a curve has `curve`:
+   { cubic, from, to, start, end }, the whole curve's four points, the piece's ends along it (from 0 to 1) and the line's
+   ends as made. */
 
 const line = (a, b) => ({ a, b, arc: null });
 const reversed = (e) => ({
   a: e.b,
   b: e.a,
   arc: e.arc && { ...e.arc, ccw: !e.arc.ccw },
+  curve: e.curve && {
+    cubic: e.curve.cubic,
+    from: e.curve.to,
+    to: e.curve.from,
+    start: e.curve.end,
+    end: e.curve.start,
+  },
 });
+
+/* ── curves ──
+   A curve is joined and cut as lines between points along it, and the lines left of it in an outline are written as one
+   curve again (commandsOf). */
+
+// how far a line may run from the piece of a curve it stands for, in the unit box: a corner lies on two such lines, so with
+// its rounding it is within 1/1000 of both curves
+const FLAT = 0.0009;
+// a curve that needs more lines than this is halved, so that only its pieces near the box take many
+const LINES = 8;
+// and at most this many times, for numbers too large to tell its points apart
+const HALVINGS = 40;
+
+/** A cubic curve's two halves, [x0, y0, … x3, y3] each: the same points whichever way the curve runs */
+function halves(c) {
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  const [p0, p1, p2, p3] = [0, 2, 4, 6].map((i) => [c[i], c[i + 1]]);
+  const a = mid(p0, p1),
+    b = mid(p1, p2),
+    d = mid(p2, p3),
+    ab = mid(a, b),
+    bd = mid(b, d),
+    m = mid(ab, bd);
+  return [[p0, a, ab, m].flat(), [m, bd, d, p3].flat()];
+}
+
+/** The point i steps of n along a cubic curve: to the last digit the same as n - i steps along the curve run backwards */
+const pointOf = (c, i, n) => {
+  const t = i / n,
+    u = (n - i) / n;
+  return [0, 1].map(
+    (o) =>
+      u * u * u * c[o] +
+      t * t * t * c[o + 6] +
+      3 * (u * t) * (u * c[o + 2] + t * c[o + 4]),
+  );
+};
+
+/**
+ * A cubic curve as lines, each within FLAT of its piece of the curve, measured at the same place along both. A piece wholly
+ * farther than `reach` from the box's centre along an axis is one line: an area clipped to the box is the same with it.
+ */
+function curveEdges(cubic, reach) {
+  const out = [];
+  let start = [cubic[0], cubic[1]];
+  const walk = (c, from, to, left) => {
+    const xs = [c[0], c[2], c[4], c[6]],
+      ys = [c[1], c[3], c[5], c[7]];
+    const outside = [xs, ys].some(
+      (n) => Math.min(...n) > reach || Math.max(...n) < -reach,
+    );
+    // over n equal steps, a curve strays from its lines by at most an eighth of its second derivative, which is largest at
+    // an end, over n²
+    const bend = (i) => {
+      const x = c[i] + c[i + 4] - 2 * c[i + 2],
+        y = c[i + 1] + c[i + 5] - 2 * c[i + 3];
+      return 0.75 * Math.sqrt(x * x + y * y);
+    };
+    const n =
+      outside || !left
+        ? 1
+        : Math.max(1, Math.ceil(Math.sqrt(Math.max(bend(0), bend(2)) / FLAT)));
+    if (n > LINES) {
+      const [a, b] = halves(c),
+        half = (from + to) / 2;
+      walk(a, from, half, left - 1);
+      walk(b, half, to, left - 1);
+      return;
+    }
+    const at = (i) => from + ((to - from) * i) / n;
+    for (let i = 1; i <= n; i++) {
+      const end = pointOf(c, i, n).map(round6);
+      if (!same(start, end))
+        out.push({
+          ...line(start, end),
+          curve: { cubic, from: at(i - 1), to: at(i), start, end },
+        });
+      start = end;
+    }
+  };
+  walk(cubic, 0, 1, HALVINGS);
+  return out;
+}
+
+/** how far along its curve, from 0 to 1, a point of an edge lies */
+function placeOn({ from, to, start, end }, p) {
+  const dx = end[0] - start[0],
+    dy = end[1] - start[1],
+    t = ((p[0] - start[0]) * dx + (p[1] - start[1]) * dy) / (dx * dx + dy * dy);
+  return from + (to - from) * Math.min(1, Math.max(0, t));
+}
+
+/**
+ * The piece of a cubic curve between two places along it, either way, as a command from the point a to the point b. The
+ * points that pull it move as its ends do, so it runs no farther from the curve than they lie
+ */
+function curveCommand(cubic, from, to, a, b) {
+  // the curve's blossom: at (t, t, t) its point at t, and the piece's four points at the mixtures of `from` and `to`
+  const at = (r, s, t) =>
+    [0, 1].map((o) => {
+      const mix = (p, q, w) => p * (1 - w) + q * w;
+      const [p0, p1, p2, p3] = [0, 2, 4, 6].map((i) => cubic[i + o]);
+      const u = mix(p1, p2, r);
+      return mix(mix(mix(p0, p1, r), u, s), mix(u, mix(p2, p3, r), s), t);
+    });
+  const pulled = (p, end, q) => [0, 1].map((o) => round6(p[o] + q[o] - end[o]));
+  return [
+    "C",
+    ...pulled(at(from, from, to), at(from, from, from), a),
+    ...pulled(at(from, to, to), at(to, to, to), b),
+    ...b,
+  ];
+}
 
 /**
  * The centre and radius of the SVG arc from s to e, as SVG finds them; a radius too small to reach is grown, as SVG grows
@@ -113,13 +237,14 @@ function arcEdges(s, e, [cx, cy, r], sweep) {
 }
 
 /**
- * Shape commands (['M', x, y], ['L', x, y], ['A', r, large, sweep, x, y], ['Z']) as edges. Each subpath is closed, as
- * filling closes it. `centres`, when given, holds each arc's centre by its command's place, so a centre needn't be found
- * again from rounded ends.
+ * Shape commands (['M', x, y], ['L', x, y], ['A', r, large, sweep, x, y], ['C', …], ['Q', …], ['Z']) as edges. Each
+ * subpath is closed, as filling closes it. `centres`, when given, holds each arc's centre by its command's place, so a centre
+ * needn't be found again from rounded ends. Curves are followed closely within `reach` of the box's centre along each axis.
  * @param {Array<Array<string|number>>} cmds
  * @param {Array<[number, number] | null>} [centres]
+ * @param {number} [reach]
  */
-export function edgesOf(cmds, centres) {
+export function edgesOf(cmds, centres, reach = Infinity) {
   const out = [];
   let start = null,
     at = null;
@@ -144,10 +269,10 @@ export function edgesOf(cmds, centres) {
         : arcCentre(at, p, c[1], c[2], c[3]);
       if (centre) out.push(...arcEdges(at, p, centre, c[3]));
       at = p;
-    } else
-      throw new Error(
-        "a shape with a curve ('C' or 'Q') can't be a part of a built shape, nor contain an image",
-      );
+    } else {
+      out.push(...curveEdges(cubicOf(...at, c), reach));
+      at = c.slice(-2);
+    }
   });
   close();
   return out;
@@ -163,8 +288,8 @@ export function centresOf(cmds) {
   return cmds.map((c) => {
     if (c[0] === "M") start = at = [c[1], c[2]];
     else if (c[0] === "Z") at = start;
-    else if (c[0] === "L") at = [c[1], c[2]];
-    else if (c[0] === "A") {
+    else if (c[0] !== "A") at = c.slice(-2);
+    else {
       const p = [c[4], c[5]],
         centre = arcCentre(at, p, c[1], c[2], c[3]);
       at = p;
@@ -196,16 +321,36 @@ function onArc(e, p) {
   const s = ccw ? 1 : -1;
   return s * cross(ax, ay, px, py) > 0 && s * cross(px, py, bx, by) > 0;
 }
-// the edges' bounding boxes, grown by a cell, overlap
-function boxesMeet(e, f) {
-  const lo = (x, y) => Math.min(x, y) - 2 * G,
-    hi = (x, y) => Math.max(x, y) + 2 * G;
-  return !(
-    hi(e.a[0], e.b[0]) < lo(f.a[0], f.b[0]) ||
-    hi(f.a[0], f.b[0]) < lo(e.a[0], e.b[0]) ||
-    hi(e.a[1], e.b[1]) < lo(f.a[1], f.b[1]) ||
-    hi(f.a[1], f.b[1]) < lo(e.a[1], e.b[1])
-  );
+// an edge's bounding box, grown by a cell: [x0, y0, x1, y1]
+const grownBox = ({ a, b }) => [
+  Math.min(a[0], b[0]) - 2 * G,
+  Math.min(a[1], b[1]) - 2 * G,
+  Math.max(a[0], b[0]) + 2 * G,
+  Math.max(a[1], b[1]) + 2 * G,
+];
+const boxesMeet = (p, q) =>
+  p[2] >= q[0] && q[2] >= p[0] && p[3] >= q[1] && q[3] >= p[1];
+/**
+ * Which of `others` each box meets, as their places in order: boxes in order of their left sides, so each is tried only
+ * against those that begin before it ends. Boxes no wider than `widest` that begin further left end before it begins
+ */
+function meeting(boxes, others) {
+  const order = others
+      .map((_, i) => i)
+      .sort((i, j) => others[i][0] - others[j][0]),
+    widest = others.reduce((w, b) => Math.max(w, b[2] - b[0]), 0);
+  return boxes.map((box) => {
+    let low = 0;
+    for (let high = order.length; low < high; ) {
+      const mid = (low + high) >> 1;
+      if (others[order[mid]][0] < box[0] - widest) low = mid + 1;
+      else high = mid;
+    }
+    const found = [];
+    for (; low < order.length && others[order[low]][0] <= box[2]; low++)
+      if (boxesMeet(box, others[order[low]])) found.push(order[low]);
+    return found.sort((i, j) => i - j);
+  });
 }
 // arcs on circles within TOL in centre and radius are on one circle: they don't cross, and the ends of each split the other
 const sameCircle = (e, f) =>
@@ -336,12 +481,13 @@ function split(edges) {
     add(e.a);
     add(e.b);
   }
-  const cut = edges.map(() => []);
-  for (let i = 0; i < edges.length; i++)
-    for (let j = i + 1; j < edges.length; j++) {
+  const cut = edges.map(() => []),
+    boxes = edges.map(grownBox);
+  meeting(boxes, boxes).forEach((met, i) => {
+    for (const j of met) {
+      if (j <= i) continue;
       const e = edges[i],
         f = edges[j];
-      if (!boxesMeet(e, f)) continue;
       for (const m of crossings(e, f)) {
         const p = add(m);
         // rounding may carry a crossing near an edge's end past it: the crossing is then that end
@@ -354,15 +500,14 @@ function split(edges) {
             merges.push([p, dist2(p, g.a) < dist2(p, g.b) ? g.a : g.b]);
       }
     }
-  const all = [...points.values()];
+  });
+  const all = [...points.values()],
+    near = meeting(
+      boxes,
+      all.map((p) => [...p, ...p]),
+    );
   edges.forEach((e, i) => {
-    const x0 = Math.min(e.a[0], e.b[0]) - 2 * G,
-      x1 = Math.max(e.a[0], e.b[0]) + 2 * G,
-      y0 = Math.min(e.a[1], e.b[1]) - 2 * G,
-      y1 = Math.max(e.a[1], e.b[1]) + 2 * G;
-    for (const p of all)
-      if (p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 && passes(e, p))
-        cut[i].push(p);
+    for (const n of near[i]) if (passes(e, all[n])) cut[i].push(all[n]);
     // on one circle with another arc, it is split at that arc's ends
     if (e.arc)
       for (const f of edges)
@@ -605,23 +750,23 @@ function combine(a, b, op) {
     for (const e of list) {
       const p = [round6(e.a[0]), round6(e.a[1])],
         q = [round6(e.b[0]), round6(e.b[1])];
-      if (!same(p, q)) tagged.push({ a: p, b: q, arc: e.arc, set });
+      if (!same(p, q)) tagged.push({ ...e, a: p, b: q, set });
     }
   const pieces = split(tagged),
     ids = groups(pieces);
   // each edge once, with the pieces of each area along it: +1 for each one its way, -1 for each against it
   const edges = [];
   pieces.forEach((e, i) => {
-    if (!edges[ids[i]])
-      edges[ids[i]] = { e: { a: e.a, b: e.b, arc: e.arc }, along: [0, 0] };
+    if (!edges[ids[i]]) edges[ids[i]] = { e, along: [0, 0] };
     const g = edges[ids[i]];
     g.along[e.set] += same(e.a, g.e.a) ? 1 : -1;
   });
-  // half-edges: 2i runs along edge i, 2i + 1 against it; each point's half-edges leaving it, turning to the left
+  // half-edges: 2i runs along edge i, 2i + 1 against it; each point's half-edges leaving it, turning to the left. The
+  // pieces' ends are the points split made, one object for each, so a point is its own key
   const half = edges.flatMap(({ e }) => [e, reversed(e)]),
     out = new Map();
   half.forEach((h, i) => {
-    const k = keyOf(h.a);
+    const k = h.a;
     if (!out.has(k)) out.set(k, []);
     out.get(k).push(i);
   });
@@ -644,7 +789,7 @@ function combine(a, b, op) {
       face[h] = id;
       list.push(h);
       const twin = h ^ 1,
-        about = out.get(keyOf(half[twin].a));
+        about = out.get(half[twin].a);
       h = about[(place[twin] - 1 + about.length) % about.length];
     }
     faces.push(list);
@@ -652,11 +797,15 @@ function combine(a, b, op) {
   // groups of connected points
   const root = new Map();
   const find = (k) => {
-    while (root.get(k) !== k) k = root.get(k);
+    // each step also shortens the way for the next, as a curve's points are a long chain
+    while (root.get(k) !== k) {
+      root.set(k, root.get(root.get(k)));
+      k = root.get(k);
+    }
     return k;
   };
   for (const k of out.keys()) root.set(k, k);
-  for (const { e } of edges) root.set(find(keyOf(e.a)), find(keyOf(e.b)));
+  for (const { e } of edges) root.set(find(e.a), find(e.b));
   // each group's outer face: the one whose outline, with the area on its left, encloses the least, wound the other way
   // round. (Its leftmost point needn't be a point of the graph: an arc between two points may bulge past both.)
   const enclosed = faces.map((list) =>
@@ -674,7 +823,7 @@ function combine(a, b, op) {
   );
   const outer = new Map();
   faces.forEach((list, f) => {
-    const g = find(keyOf(half[list[0]].a)),
+    const g = find(half[list[0]].a),
       o = outer.get(g);
     if (o === undefined || enclosed[f] < enclosed[o]) outer.set(g, f);
   });
@@ -687,7 +836,7 @@ function combine(a, b, op) {
     const w = [0, 0],
       m = [-v[0], v[1]];
     edges.forEach(({ e, along }) => {
-      if (find(keyOf(e.a)) === g) return;
+      if (find(e.a) === g) return;
       const mirrored = {
         a: [-e.a[0], e.a[1]],
         b: [-e.b[0], e.b[1]],
@@ -727,8 +876,8 @@ function combine(a, b, op) {
   // every point has as many edges leaving as arriving, or the outline wouldn't close
   const balance = new Map();
   for (const e of result) {
-    balance.set(keyOf(e.a), (balance.get(keyOf(e.a)) ?? 0) + 1);
-    balance.set(keyOf(e.b), (balance.get(keyOf(e.b)) ?? 0) - 1);
+    balance.set(e.a, (balance.get(e.a) ?? 0) + 1);
+    balance.set(e.b, (balance.get(e.b) ?? 0) - 1);
   }
   for (const n of balance.values()) if (n !== 0) return null;
   return result;
@@ -760,6 +909,7 @@ export function booleanOp(a, b, op) {
   if (made) return made;
   for (const [dx, dy] of NUDGES) {
     const moved = b.map((e) => ({
+      ...e,
       a: [round6(e.a[0] + dx), round6(e.a[1] + dy)],
       b: [round6(e.b[0] + dx), round6(e.b[1] + dy)],
       arc: e.arc && { ...e.arc, cx: e.arc.cx + dx, cy: e.arc.cy + dy },
@@ -822,8 +972,16 @@ function loops(edges) {
   return out;
 }
 
-// whether two edges in turn continue as one: a line along the same line, or an arc along the same circle and way
+// whether two edges in turn continue as one: a line along the same line, an arc along the same circle and way, or parts of
+// one curve that follow each other along it
 function continues(e, f) {
+  if (e.curve || f.curve) {
+    const [p, q] = [e.curve, f.curve];
+    return (
+      p?.cubic === q?.cubic &&
+      (p.to === q.from || (p.from === q.from && p.to === q.to))
+    );
+  }
   if (!e.arc !== !f.arc) return false;
   if (!e.arc) {
     const d1x = e.b[0] - e.a[0],
@@ -847,8 +1005,9 @@ function turnOf(arc, a, b) {
 
 /**
  * Edges with the area on their left as shape commands: one closed subpath per outline. Lines along one line are joined,
- * and arcs along one circle up to three eighths of a turn each, so that no arc is near a half turn, whose centre the rounded ends would place poorly. The commands carry each arc's centre as `centres`, by the
- * command's place, for `edgesOf`.
+ * and arcs along one circle up to three eighths of a turn each, so that no arc is near a half turn, whose centre the rounded
+ * ends would place poorly; the lines that stand for a curve are written as that curve. The commands carry each arc's centre
+ * as `centres`, by the command's place, for `edgesOf`.
  */
 export function commandsOf(edges) {
   const out = [],
@@ -862,6 +1021,9 @@ export function commandsOf(edges) {
       if (e.a[0] < f[0] || (e.a[0] === f[0] && e.a[1] < f[1])) first = i;
     });
     const loop = [...found.slice(first), ...found.slice(0, first)];
+    // not from the middle of a curve, which would be written in two
+    while (loop[0].curve && continues(loop[loop.length - 1], loop[0]))
+      loop.unshift(loop.pop());
     // join edges that continue one another
     const runs = [];
     for (const e of loop) {
@@ -871,8 +1033,10 @@ export function commandsOf(edges) {
         continues(last, e) &&
         (!e.arc || turnOf(e.arc, last.a, e.b) <= 1.5)
       )
-        runs[runs.length - 1] = { ...last, b: e.b };
-      else runs.push(e);
+        runs[runs.length - 1] = e.curve
+          ? { ...e, a: last.a, from: last.from }
+          : { ...last, b: e.b };
+      else runs.push(e.curve ? { ...e, from: placeOn(e.curve, e.a) } : e);
     }
     out.push(["M", runs[0].a[0], runs[0].a[1]]);
     centres.push(null);
@@ -880,6 +1044,10 @@ export function commandsOf(edges) {
       if (e.arc) {
         out.push(["A", round6(e.arc.r), 0, e.arc.ccw ? 1 : 0, e.b[0], e.b[1]]);
         centres.push([e.arc.cx, e.arc.cy]);
+      } else if (e.curve) {
+        const to = placeOn(e.curve, e.b);
+        out.push(curveCommand(e.curve.cubic, e.from, to, e.a, e.b));
+        centres.push(null);
       } else {
         out.push(["L", e.b[0], e.b[1]]);
         centres.push(null);

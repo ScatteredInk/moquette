@@ -4,7 +4,8 @@
 // rectangles. That distance changes no faster than the point moves, so a cell of the outline's box can be left out when
 // its middle's rectangle, grown by the cell's reach, isn't larger than the largest found. The cells left are split and
 // examined in turn, always in the same order, and after the points are rounded to 6 decimal places the working uses only
-// + − × ÷ and square roots, so the rectangle is the same in every JavaScript engine.
+// + − × ÷ and square roots, so the rectangle is the same in every JavaScript engine. A curve is taken as the lines close
+// to it that outline.js joins, so it can pass the rectangle's edge by 1/1000 of the shape's box.
 
 import { booleanOp, edgesOf } from "./outline.js";
 import { placeShape } from "./shapes.js";

@@ -239,6 +239,9 @@ export function checkBuiltShapes(built, shapes) {
 
 /* ── drawing ── */
 
+// how far from a built shape's centre its parts matter: to the edge of the box, which clips them, and a little beyond
+const REACH = 0.501;
+
 // a resolved number, checked and rounded
 function numberOf(x, path, what) {
   if (!isNumber(x))
@@ -370,7 +373,7 @@ export function shapesFor(shapes, built, rigid, seed, params) {
       });
       area = booleanOp(
         area,
-        edgesOf(placed, centres),
+        edgesOf(placed, centres, REACH),
         cut ? (a, b) => a && !b : (a, b) => a || b,
       );
     });
@@ -415,7 +418,10 @@ export function placeShape(
           flip ? 1 - c[3] : c[3],
           ...pt(c[4], c[5]),
         ];
-      return [c[0], ...pt(c[1], c[2])];
+      // a line's end, or a curve's points
+      const points = [];
+      for (let k = 1; k < c.length; k += 2) points.push(...pt(c[k], c[k + 1]));
+      return [c[0], ...points];
     }),
     centres: given.map((c) => c && pt(c[0], c[1])),
   };

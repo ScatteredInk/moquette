@@ -215,6 +215,31 @@ test("a circle's diameter is the diagonal, a diamond is twice each way, and any 
   near([t[2] * r[2], t[3] * r[3]], [w, h], 0.05);
 });
 
+test("a shape with curves goes round the text, stretched, in draw and in geometry", () => {
+  const leaf = [
+    ["M", 0, -0.5],
+    ["C", 0.45, -0.2, 0.35, 0.25, 0, 0.5],
+    ["C", -0.35, 0.25, -0.45, -0.2, 0, -0.5],
+    ["Z"],
+  ];
+  const { cut: sheet } = placed(auto(title()));
+  const { cut, draw } = placed(
+    auto(title(), { shape: "leaf", stroke: "ink", strokeWidth: 2 }),
+    {},
+    { userShapes: { leaf } },
+  );
+  // the largest square in the leaf, stretched with it, is the text's rectangle
+  const [bx, by, bw, bh] = cut.box,
+    r = largestInside(leaf, 1, 1);
+  near(
+    [bx + bw / 2 + r[0] * bw, by + bh / 2 + r[1] * bh, r[2] * bw, r[3] * bh],
+    sheet.box,
+    0.05,
+  );
+  assert.match(cut.outline, /^M[^MZ]*C[^MZ]*C[^MZ]*Z$/);
+  assert.ok(draw().includes(`<path d="${cut.outline}"`));
+});
+
 test("the outline cuts off no letter, and the sheet reaches to its edge, in the PNG", async () => {
   const rowsOf = async (svg) => pixelRows(await toPng(svg));
   const at = (rows, x, y) => {

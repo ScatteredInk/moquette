@@ -178,13 +178,3 @@ test("a path takes C and Q with finite numbers, and no other curve", () => {
   // numbers are constants, not values
   refused(["Q", { value: "range", min: 0, max: 1 }, 0, 1, 1]);
 });
-
-test("a built shape doesn't take a shape with curves", () => {
-  const { gen, item } = drawn(cutout({ shape: "x", colour: "a" }), {
-    userShapes: { ...shapes, x: { parts: [{ shape: "petal" }] } },
-  });
-  assert.throws(
-    () => gen.draw(item, "l"),
-    /a shape with a curve \('C' or 'Q'\) can't be a part of a built shape/,
-  );
-});

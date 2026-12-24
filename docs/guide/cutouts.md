@@ -95,7 +95,7 @@ cutout({ shape: 'circle', content: 'sleeve', fit: 'contain' }, fill('primary'))
 ```
 
 - Behind the image the cutout is drawn as it is without one: its child, else its `colour`. `colour: null` is the default, `'base'`, as in any cutout; an empty `over()` as the child leaves nothing behind the image. The order is child or colour, image, stroke. `duotone` recolours the image only.
-- The image is upright in the cutout, turning with it, and no edge of the outline enters it, the edges of holes included; it can touch the outline. An image that names a part, `{ src, show }`, has that part placed so, and nothing round the part shows.
+- The image is upright in the cutout, turning with it, and no edge of the outline enters it, the edges of holes included; it can touch the outline, and a curve of the outline can pass its edge by 1/1000 of the shape's box. An image that names a part, `{ src, show }`, has that part placed so, and nothing round the part shows.
 - The image is centred on the outline's bounding box when an image there is within 1% of the largest possible: in a circle or a square it is in the middle. Otherwise it goes where the largest fits: in a disc with a bite it moves away from the bite. The search for that place is bounded, so in an outline of many narrow pieces, or for a very long image, it can stop at a smaller one. Every engine draws the same.
 - An empty outline, or one no image fits in, shows no image.
 - `draw` needs the image's width and height. It reads them from the image's bytes, or takes them from `images`, and throws without them ([The size of an image](/guide/drawing#the-size-of-an-image)).
