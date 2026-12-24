@@ -1,0 +1,524 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  createGenerator,
+  cutout,
+  edge,
+  fill,
+  ground,
+  layers,
+  over,
+  shape,
+  solid,
+  split,
+  text,
+} from "../src/index.js";
+import { contrast } from "../src/colour.js";
+import { composeSeeds } from "../src/generator.js";
+
+// A look that lists its colour roles, and how a design's colours are chosen by them
+const colours = {
+  butter: "#ffe08a",
+  mint: "#bfe8cf",
+  shell: "#f6d9d0",
+  navy: "#1b2a5e",
+  brick: "#a63d2f",
+  plum: "#5b2a52",
+  forest: "#1f5a3c",
+};
+const pale = ["butter", "mint", "shell"],
+  strong = ["navy", "brick", "plum", "forest"];
+const roles = {
+  base: { from: pale },
+  a: { from: strong, against: { base: 3 } },
+  b: { against: { base: 3 } },
+  paper: "#f4ecd8",
+  ink: "#1b1b1f",
+};
+const look = (more) => ({
+  palette: { colours },
+  patterns: {
+    flat: ground("a"),
+    spot: layers(ground("base"), shape("circle", { colour: "b" })),
+  },
+  layouts: { card: over(solid("base"), fill("field")) },
+  sizes: { card: [30, 40] },
+  roles,
+  ...more,
+});
+const make = (more) => createGenerator(look(more));
+const drafts = (n, more) =>
+  Array.from({ length: n }, (_, i) => ({ id: `item-${i}`, ...more?.(i) }));
+const designs = (g, items) => g.compose(items).collection.map((x) => x.design);
+const refused = (more, message) => assert.throws(() => make(more), message);
+
+test("a design's colours keep to its roles, each a colour of its own, and are stored by role", () => {
+  const g = make();
+  const all = designs(g, drafts(60));
+  for (const d of all) {
+    assert.deepEqual(Object.keys(d), ["colours", "patterns", "seed"]);
+    assert.deepEqual(Object.keys(d.colours), ["base", "a", "b"]);
+    const { base, a, b } = d.colours;
+    assert.equal(new Set([base, a, b]).size, 3);
+    assert.ok(pale.includes(base) && strong.includes(a));
+    for (const c of [a, b])
+      assert.ok(contrast(colours[c], colours[base]) >= 3, `${c} on ${base}`);
+  }
+  assert.deepEqual(g.colours(all[0]), {
+    paper: "#f4ecd8",
+    ink: "#1b1b1f",
+    base: colours[all[0].colours.base],
+    a: colours[all[0].colours.a],
+    b: colours[all[0].colours.b],
+  });
+  assert.deepEqual(designs(g, drafts(60)), all);
+});
+
+test("a role's colours differ from the design before's and are used evenly, unless spread is false", () => {
+  const count = (all, role) => {
+    const n = {};
+    for (const d of all) n[d.colours[role]] = (n[d.colours[role]] ?? 0) + 1;
+    return Object.values(n);
+  };
+  const all = designs(make(), drafts(60));
+  for (const role of ["base", "a"]) {
+    for (let i = 1; i < all.length; i++)
+      assert.notEqual(all[i].colours[role], all[i - 1].colours[role]);
+    const used = count(all, role);
+    assert.ok(Math.max(...used) - Math.min(...used) <= 2, `${used}`);
+  }
+  const loose = count(designs(make({ spread: false }), drafts(60)), "a");
+  assert.ok(Math.max(...loose) - Math.min(...loose) > 2, `${loose}`);
+});
+
+test("a colour is passed over when it would leave a later role none", () => {
+  // the base takes navy only if another role can still have a colour, and a can only be navy
+  const g = make({
+    roles: {
+      ...roles,
+      base: { from: ["butter", "navy"] },
+      a: { from: ["navy", "butter"], against: { base: 1.5 } },
+      b: { from: ["navy", "plum"] },
+    },
+  });
+  for (const { colours: c } of designs(g, drafts(20)))
+    assert.deepEqual(
+      [c.base, c.a, c.b].includes("plum"),
+      true,
+      JSON.stringify(c),
+    );
+  const tight = make({
+    roles: {
+      ...roles,
+      base: {},
+      a: { from: ["navy"] },
+      b: { from: ["butter"] },
+    },
+  });
+  for (const { colours: c } of designs(tight, drafts(20)))
+    assert.ok(!["navy", "butter"].includes(c.base));
+});
+
+test("rhythms turn between lists by place, and keep step", () => {
+  const g = make({
+    roles: {
+      ...roles,
+      base: { from: [pale, strong], rhythm: [0, 1] },
+      a: { from: [strong, pale], rhythm: [0, 1], against: { base: 2 } },
+      b: {},
+    },
+  });
+  designs(g, drafts(12)).forEach(({ colours: c }, i) => {
+    assert.equal(pale.includes(c.base), i % 2 === 0);
+    assert.equal(pale.includes(c.a), i % 2 === 1);
+  });
+});
+
+test("a look in which no design is possible is refused, with the need that can't be met", () => {
+  refused(
+    { roles: { ...roles, a: { from: pale, against: { base: 3 } } } },
+    /^Error: role "a" needs 3 against base; no colour of its 3 reaches it on any base$/,
+  );
+  refused(
+    { roles: { ...roles, a: { from: pale, against: { ink: 20 } } } },
+    /^Error: role "a" needs 20 against ink; no colour of its 3 reaches it$/,
+  );
+  refused(
+    { roles: { ...roles, base: { from: ["navy"] }, a: { from: ["navy"] } } },
+    /^Error: role "a" /,
+  );
+  refused(
+    {
+      roles: {
+        ...roles,
+        base: { from: [pale, strong], rhythm: [0, 1] },
+        a: { from: strong, against: { base: 3 } },
+      },
+    },
+    /^Error: role "a" needs 3 against base; .* \(at place 2 of its rhythm\)$/,
+  );
+  // as many roles as colours is enough
+  const { butter, navy } = colours;
+  const g = make({
+    palette: { colours: { butter, navy } },
+    patterns: { flat: ground("a") },
+    roles: { base: {}, a: {} },
+  });
+  assert.equal(designs(g, drafts(4)).length, 4);
+});
+
+test("the form of roles is checked", () => {
+  const role = (a, message) => refused({ roles: { ...roles, a } }, message);
+  refused({ roles: [] }, /^Error: roles must be an object of role:/);
+  role(null, /^Error: roles\.a must be a hex colour like #1d2a6b, or \{ from/);
+  role("navy", /^Error: roles\.a must be a hex colour/);
+  role({ form: [] }, /^Error: roles\.a has "form"; a role has from, against/);
+  role({ from: [] }, /^Error: roles\.a\.from must be a list .* at least one$/);
+  role(
+    { from: ["pink"] },
+    /roles\.a\.from: "pink" is not one of the palette's/,
+  );
+  role({ from: pale, rhythm: [0] }, /roles\.a\.from must be a list of lists/);
+  role({ from: [pale], rhythm: [1] }, /roles\.a\.rhythm must be a list of/);
+  role({ against: { base: 0 } }, /roles\.a\.against\.base must be a contrast/);
+  role(
+    { against: { b: 2 } },
+    /roles\.a\.against: "b" isn't written before "a"/,
+  );
+  role(
+    { against: { a: 2 } },
+    /roles\.a\.against: "a" isn't written before "a"/,
+  );
+  role(
+    { against: { c: 2 } },
+    /roles\.a\.against: the look has no role "c"; its/,
+  );
+  for (const name of ["2", "10"])
+    refused(
+      { roles: { ...roles, [name]: "#ffffff" } },
+      new RegExp(`roles\\.${name}: a role can't be named with a whole number`),
+    );
+  make({ roles: { ...roles, "07": "#ffffff", "2x": "#ffffff" } });
+});
+
+test("roles aren't mixed with what they take the place of", () => {
+  const instead = (more, names) =>
+    refused(more, (e) => e.message.includes(`take the place of ${names}:`));
+  instead({ accents: 2 }, "accents");
+  instead(
+    { rules: {}, palette: { colours, ink: "#000000" } },
+    "rules, palette.ink",
+  );
+  instead(
+    { variants: { x: { palette: { loud: [] } } }, defaultVariant: "x" },
+    "variants.x.palette.loud",
+  );
+});
+
+test("a node that relies on a role the look lacks is refused, naming it", () => {
+  const { ink: _, ...noInk } = roles;
+  const { base: __, ...noBase } = {
+    ...roles,
+    a: { from: strong },
+    b: {},
+    ink: "#1b1b1f",
+  };
+  const missing = (layout, slot, option, rest = noInk) =>
+    refused(
+      { roles: rest, patterns: { flat: ground("a") }, layouts: { x: layout } },
+      (e) =>
+        e.message.startsWith(
+          `layouts.x.${option}: the default, "${slot}", is not a colour slot here`,
+        ),
+    );
+  missing(text({ field: "title" }), "ink", "colour");
+  missing(edge({}), "contrast", "colour");
+  missing(cutout({ content: "photo" }), "base", "colour", noBase);
+  missing(
+    text({ field: "title", on: "a", colour: "ink" }),
+    "base",
+    "light",
+    noBase,
+  );
+  const halves = [
+    ["*", solid("a")],
+    ["*", solid("b")],
+  ];
+  missing(split("x", halves, { rule: 2 }), "ink", "ruleColour");
+  make({ roles: noInk, layouts: { x: split("x", halves) } });
+  make({ roles: noInk, layouts: { x: text({ field: "title", colour: "a" }) } });
+  // a built-in pattern whose slots the look lacks isn't among its patterns, and is refused when named
+  refused(
+    {
+      roles: { ink: "#000000", a: {} },
+      patterns: ["dots"],
+      layouts: { x: fill("f") },
+    },
+    /the built-in pattern "dots" can't be drawn .* or give the look that role$/,
+  );
+});
+
+test("without a base, overprint multiplies every colour", () => {
+  const g = make({
+    roles: { stock: { from: pale }, a: { from: strong } },
+    patterns: { p: layers(ground("stock"), shape("circle", { colour: "a" })) },
+    layouts: { x: over(solid("stock"), fill("f", { overprint: "inks" })) },
+    sizes: { x: [40, 40] },
+  });
+  const [item] = g.compose(drafts(1)).collection;
+  const { stock, a } = item.design.colours;
+  const { svg } = g.draw(item, "x");
+  for (const c of [stock, a])
+    assert.ok(svg.includes(`fill="${colours[c]}" mask=`), c);
+});
+
+test("a design fits when each role has a colour of the palette and no two are the same; from and against aren't read", () => {
+  const g = make();
+  const fits = (c) =>
+    g.check({ colours: c, patterns: { field: "flat" }, seed: 1 });
+  const hand = { base: "navy", a: "plum", b: "mint", old: "butter" };
+  assert.deepEqual(fits(hand).colours, hand);
+  assert.throws(
+    () => fits({ base: "navy", a: "navy", b: "mint" }),
+    /the design's colours give "navy" to both "base" and "a"/,
+  );
+  assert.throws(
+    () => fits({ base: "pink", a: "navy" }),
+    /"pink" is not a colour/,
+  );
+  // today's fields are read as the roles base, a, b … and contrast
+  const stored = {
+    base: "navy",
+    accents: ["plum", "mint"],
+    patterns: { field: "spot" },
+    seed: 1,
+  };
+  assert.equal(
+    g.draw({ id: "x", design: stored }, "card").svg,
+    g.draw(
+      {
+        id: "x",
+        design: {
+          colours: { base: "navy", a: "plum", b: "mint" },
+          patterns: { field: "spot" },
+          seed: 1,
+        },
+      },
+      "card",
+    ).svg,
+  );
+});
+
+test("a role a stored design lacks is given a colour from its seed, which refit stores", () => {
+  const g = make();
+  const item = (c, seed = 7) => ({
+    id: "x",
+    design: { colours: c, patterns: { field: "spot" }, seed },
+  });
+  for (let seed = 1; seed < 20; seed++) {
+    const lacking = item({ base: "butter", a: "navy" }, seed);
+    const { collection, renewed } = g.refit([lacking]);
+    assert.deepEqual(renewed, []);
+    const { b } = collection[0].design.colours;
+    assert.ok(contrast(colours[b], colours.butter) >= 3 && b !== "navy");
+    assert.equal(g.colours(lacking.design).b, colours[b]);
+    assert.deepEqual(g.refit(collection).collection, collection);
+  }
+  // its own colours leave b none that stands off them: it still draws, in a colour it doesn't hold
+  const { a: _, ...few } = colours;
+  const g2 = createGenerator(
+    look({
+      palette: { colours: few },
+      roles: { ...roles, b: { from: pale, against: { ink: 5 } } },
+    }),
+  );
+  const held = item({ base: "butter", a: "mint" });
+  assert.equal(g2.colours(held.design).b, colours.shell);
+  const forced = createGenerator(
+    look({ roles: { ...roles, b: { from: ["navy"] } } }),
+  );
+  const taken = item({ base: "butter", a: "navy" });
+  assert.ok(
+    !["butter", "navy"].some(
+      (c) => forced.colours(taken.design).b === colours[c],
+    ),
+  );
+  // only a palette with no colour left refuses it
+  const full = createGenerator(
+    look({
+      palette: { colours: { butter: colours.butter, navy: colours.navy } },
+      patterns: { spot: ground("a") },
+      roles: { base: {}, a: {} },
+      layouts: { card: fill("field") },
+    }),
+  );
+  assert.throws(
+    () =>
+      full.check({
+        colours: { base: "gone", a: "navy" },
+        patterns: {},
+        seed: 1,
+      }),
+    /"gone" is not a colour/,
+  );
+});
+
+test("a draft's colours are kept, and the others go with them; it is refused when they can't", () => {
+  const g = make();
+  const [kept] = designs(g, [
+    { id: "x", design: { colours: { b: "navy" }, seed: 3 } },
+  ]);
+  assert.equal(kept.colours.b, "navy");
+  assert.equal(kept.seed, 3);
+  assert.ok(kept.colours.a !== "navy" && kept.patterns.field);
+  // a colour kept isn't held to its own from
+  const outside = { base: "navy", a: "butter" };
+  const [other] = designs(g, [
+    { id: "x", design: { colours: outside, seed: 3 } },
+  ]);
+  assert.deepEqual({ ...other.colours, ...outside }, other.colours);
+  assert.throws(
+    () =>
+      g.compose([{ id: "x", design: { colours: { base: "navy" }, seed: 3 } }]),
+    /^Error: item "x": the colours kept, base navy, leave a role none: role "a" needs 3 against base; no colour of its 4 reaches it$/,
+  );
+});
+
+test("one role's colour is kept, in a draft or pinned, whichever way against is written", () => {
+  for (const roles of [
+    { base: {}, a: { against: { base: 3 } }, b: { against: { a: 1.5 } } },
+    { a: {}, b: { against: { a: 1.5 } }, base: { against: { a: 3 } } },
+  ]) {
+    const g = make({ roles });
+    for (const role of ["base", "a", "b"])
+      for (const colour of ["navy", "butter"]) {
+        const kept = { colours: { [role]: colour } };
+        const [, drafted] = designs(g, [
+          { id: "one" },
+          { id: "two", design: { ...kept, seed: 7 } },
+        ]);
+        const [, pinned] = composeSeeds(g, ["one", { seed: 7, pinned: kept }]);
+        for (const { colours: held } of [drafted, pinned]) {
+          assert.equal(held[role], colour);
+          assert.equal(new Set(Object.values(held)).size, 3);
+          const by = (x, y) => contrast(colours[held[x]], colours[held[y]]);
+          assert.ok(by("a", "base") >= 3 && by("a", "b") >= 1.5);
+        }
+      }
+  }
+});
+
+test("options keeps every role's colour, or one", () => {
+  const g = make();
+  const { collection } = g.compose(drafts(5));
+  const own = collection[2].design.colours;
+  const keep = (...parts) =>
+    g
+      .options(collection, "item-2", { keep: parts, count: 8 })
+      .map((d) => d.colours);
+  for (const c of keep("colours")) assert.deepEqual(c, own);
+  const some = keep("colours.a");
+  for (const c of some) assert.equal(c.a, own.a);
+  assert.ok(some.length);
+  assert.throws(
+    () => keep("colours.ink"),
+    /options can't keep "colours\.ink": no colour is chosen for a role "ink"; those chosen are base, a, b$/,
+  );
+});
+
+test("refit keeps each role's colour the palette still has", () => {
+  const { collection } = make().compose(drafts(12));
+  const { navy: _, ...fewer } = colours;
+  const from = strong.filter((c) => c !== "navy");
+  const next = make({
+    palette: { colours: fewer },
+    roles: { ...roles, a: { from, against: { base: 3 } } },
+  });
+  const { collection: after, renewed } = next.refit(collection);
+  assert.ok(renewed.length);
+  after.forEach((item, i) => {
+    const was = collection[i].design.colours,
+      now = item.design.colours;
+    for (const role of ["base", "a", "b"])
+      if (was[role] !== "navy") assert.equal(now[role], was[role]);
+      else assert.notEqual(now[role], "navy");
+  });
+});
+
+test("a variant's roles are laid over the look's", () => {
+  const g = make({
+    patterns: undefined,
+    variants: {
+      plain: { roles: { b: null, a: { from: ["plum", "brick"] }, tab: {} } },
+      few: { palette: { colours: ["butter", "mint", "navy", "plum"] } },
+    },
+  });
+  const items = drafts(20, (i) => ({ variant: i % 3 ? "plain" : "few" }));
+  const all = designs(g, items);
+  all.forEach(({ colours: c }, i) => {
+    if (i % 3) {
+      assert.deepEqual(Object.keys(c), ["base", "a", "tab"]);
+      assert.ok(["plum", "brick"].includes(c.a));
+    } else {
+      // the look's lists lose the colours the variant leaves out
+      assert.deepEqual(Object.keys(c), ["base", "a", "b"]);
+      assert.ok(["butter", "mint"].includes(c.base));
+      assert.ok(["navy", "plum"].includes(c.a));
+    }
+    // neither the design before in the series nor the one before in the variant, while another is free
+    if (i && i % 3) assert.notEqual(c.a, all[i - 1].colours.a);
+  });
+  // a role only some variants have keeps nothing in the others
+  assert.equal(
+    g.options(g.compose(items).collection, "item-0", { keep: ["colours.tab"] })
+      .length > 0,
+    true,
+  );
+  const variant = (v, message) =>
+    refused({ variants: { v }, defaultVariant: "v" }, message);
+  variant(
+    {
+      palette: { colours: ["butter", "mint", "navy"] },
+      roles: { a: { from: ["plum"] } },
+    },
+    /variant "v": variants\.v\.roles\.a\.from: "plum" is not one of the variant's colours$/,
+  );
+  variant(
+    { palette: { colours: ["butter", "mint", "shell"] } },
+    /variant "v": role "a" has no colour to take/,
+  );
+  variant(
+    { roles: { 3: "#ffffff" } },
+    /roles\.3: a role can't be named with a/,
+  );
+  variant({ roles: { base: null } }, /variant "v": .*"base"/);
+});
+
+test("a pattern no variant draws is refused only if none can", () => {
+  const with_ = (slot) => ({
+    patterns: { flat: ground("a"), other: ground(slot) },
+    variants: {
+      x: { patterns: ["flat"] },
+      y: { patterns: ["flat"], roles: { tab: {} } },
+    },
+  });
+  make(with_("tab"));
+  refused(with_("tob"), /patterns\.other\.colour: "tob" is not a colour slot/);
+});
+
+test("a fixed design is written with colours, and checked for its colours only", () => {
+  const fixed = {
+    card: {
+      colours: { base: "navy", a: "plum", b: "mint" },
+      patterns: { field: "spot" },
+      seed: 1,
+    },
+  };
+  const g = make({ fixed });
+  assert.ok(g.draw({ id: "x" }, "card").svg.includes(colours.navy));
+  const { b: _, ...lacks } = fixed.card.colours;
+  refused(
+    { fixed: { card: { ...fixed.card, colours: lacks } } },
+    /fixed\.card\.colours\.b is missing/,
+  );
+});

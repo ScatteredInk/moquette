@@ -164,6 +164,8 @@ A design without colours holds only layout choices: `windows`, `layouts`, `seed`
 | `check`, `choose` | accept it, checking only its layout choices |
 | `geometry` | gives its geometry, which reads only layout choices |
 | `draw` | refuses it, as it refuses a draft |
+
+A design with `colours`, a `seed` and no `patterns` is such a draft too, and also keeps its colours.
 | `changes`, `changesSince` | skip it |
 | `refit` | leaves it as it is |
 

@@ -19,7 +19,7 @@ palette: {
 
 `palette` is optional: a look without one gives geometry and no drawings ([A look without a palette](/guide/concepts#a-look-without-a-palette)). Adding a palette to such a look leaves every design's layout choices, and so every geometry, as they were.
 
-The palette must contain at least `accents + 3` colours: the base, the accents, the contrast and one spare, so that consecutive designs can differ. `createGenerator` throws with the required number otherwise.
+Without [`roles`](#roles), the palette must contain at least `accents + 3` colours: the base, the accents, the contrast and one spare, so that consecutive designs can differ. `createGenerator` throws with the required number otherwise.
 
 ## Colour slots
 
@@ -34,7 +34,50 @@ The palette must contain at least `accents + 3` colours: the base, the accents, 
 
 A pattern or layout that names a colour slot the generator doesn't define is refused by `createGenerator`. A slot that arrives through `param()` is checked when it is drawn.
 
+## Roles
+
+A look can list its colour slots itself, as `roles`, in place of `accents`, `rules` and the palette's `loud`, `ink` and `fixed`:
+
+```js
+palette: { colours: { butter: '#ffe08a', mint: '#bfe8cf', navy: '#1b2a5e', brick: '#a63d2f', plum: '#5b2a52' } },
+roles: {
+  base: { from: ['butter', 'mint'] },   // the stock: one of two pale colours
+  a: { against: { base: 3 } },          // an ink that stands off it
+  b: { against: { base: 3 } },
+  paper: '#f4ecd8',                     // the same on every design
+  ink: '#1b1b1f',
+}
+```
+
+Each role is a colour slot, by its name. Its value is a hex colour, the same in every design, or an object: the slot's colour is chosen from the palette for each design and stored in it, as `colours: { base: 'butter', a: 'navy', b: 'plum' }`.
+
+| key | default | meaning |
+|---|---|---|
+| `from` | every colour of the palette | the names of the colours the role may take |
+| `against` | none | `{ role: ratio }`: the least WCAG contrast ratio, from 1 to 21, between the role's colour and another role's. The other is a hex colour or is written earlier |
+| `rhythm` | none | the list of `from` used at each place in the series, in turn. `from` is then a list of lists, counted from 0: `{ from: [pale, strong], rhythm: [0, 0, 1] }` gives a strong colour to every third design. Roles with rhythms of one length keep step |
+
+`compose` fills a draft's roles in the order written. A role takes a colour of its `from` that no other role of the design has, that meets every `against`, and that leaves each later role a colour. These always hold. Among such colours it prefers, in this order:
+
+1. one that isn't the previous design's colour in that role;
+2. the one the role has used least so far in the series, unless `spread` is false;
+3. one the previous design has in no other role.
+
+The design's own random draw settles the rest. In a look with variants, the previous design is both the one before in the series and the one before in the variant, and uses and rhythms are counted within the variant.
+
+- `createGenerator` refuses a look in which no design is possible, at any place of its rhythms, with the role and what it needs: `role "a" needs 3 against base; no colour of its 6 reaches it on any base`. The palette needs no spare colour.
+- `ink` is the default colour of text and rules, `contrast` of an `edge`, and `base` of a cutout and of a text's `light`. Without one of these roles, a node that leaves the option out is refused, naming it. `overprint` leaves `base` unprinted; without it, every colour multiplies.
+- A role can't be named with a whole number, such as `2`: JavaScript lists such names before others, and roles are filled in the order written.
+- `check` accepts a design when each role has a colour of the palette and no two are the same. It doesn't read `from` or `against`, so a colour chosen by hand stays.
+- A stored design that lacks a role is drawn with a colour chosen for it from the design's seed, one that meets the role's `against` if there is one, and `refit` stores it.
+- A design with `colours`, a `seed` and no `patterns`, such as `{ colours: { a: 'navy' }, seed: 7 }`, is a draft: `compose` keeps those colours and chooses the other roles' colours to go with them. It throws, naming the role, when they leave a role none.
+- `options` keeps every colour with `keep: ['colours']` and one role's with `keep: ['colours.base']`.
+- A variant's `roles` are laid over the look's: an entry replaces the role of that name, `null` takes it away, and a new name comes after the others. The look's `from` loses the colours the variant's `palette.colours` leaves out.
+
 ## Assignment
+
+Without `roles`, colours are assigned by the loud colours and the rules.
+
 
 `compose` assigns colours to each draft's design, in the series' order:
 

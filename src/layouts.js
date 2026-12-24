@@ -1371,7 +1371,7 @@ export function renderLayout(layout, w, h, env) {
         : "";
     }
     if (node.content !== undefined && !content && env.placeholders) {
-      const ink = colour("ink");
+      const ink = own(colours, "ink") ?? "#000000";
       return piece(
         ink,
         () =>

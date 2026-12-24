@@ -16,6 +16,7 @@ A look: the argument to `createGenerator`.
 | `fonts` | object |  | the fonts `text` nodes set text in: each key a font's name, each value a font from loadFont. Explained in [Text](../guide/layouts.html#text). |
 | `slots` | object |  | the patterns a slot may choose from: each key a pattern slot, each value a list of patterns, such as `{ "trim": ["dots", "zigzag"] }`. Explained in [Slots](../guide/layouts.html#slots). |
 | `userShapes` | [object](#usershapes) |  | the look's own shapes. Explained in [Your own shapes](shapes.html#your-own-shapes). |
+| `roles` | object |  | the colour slots, in place of `accents`, `rules` and the palette's `loud`, `ink` and `fixed`: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }`. Explained in [Roles](../guide/colour.html#roles). |
 | `accents` | number | `3` | accent colours per design, 0 to 26. Explained in [Colour slots](../guide/colour.html#colour-slots). |
 | `rules` | [rules](#rules) |  | colour rules. Explained in [Rules](../guide/colour.html#rules). |
 | `spread` | `true` or `false` | `true` | spreads choices evenly over the series. Explained in [Spread](../guide/designs.html#spread). |
@@ -37,6 +38,16 @@ The colours designs are drawn in.
 | `ink` | string | `'#000000'` | hex colour for rules and outlines |
 | `fixed` | object |  | colours of the look itself, never chosen as a design's base or accents: each key a name, each value its hex |
 
+### `roles`
+
+A colour role: a hex colour, the same in every design, or a role whose colour is chosen for each design. Explained in [Roles](../guide/colour.html#roles).
+
+| key | type | default | what it does |
+|---|---|---|---|
+| `from` | list of string or list of list of string |  | the palette colours it may take, by name (default: every colour of the palette, in a variant of the variant's); with `rhythm`, several such lists |
+| `against` | object |  | the least WCAG contrast its colour has with other roles' colours: each key a role that is a hex colour or is listed earlier, each value a ratio from 1 to 21, such as `{ "base": 1.5 }` |
+| `rhythm` | list of number |  | which list of `from` it takes a colour from, counted from 0, cycled through the series in order |
+
 ### `rules`
 
 Rules for assigning palette colours to a design's colour slots.
@@ -54,6 +65,7 @@ One variant of a look: settings of its own, in place of the look's. What it leav
 
 | key | type | default | what it does |
 |---|---|---|---|
+| `roles` | object |  | colour roles, laid over the look's: each replaces the look's role of that name, null takes the role away, and a new name is added after the others |
 | `accents` | number |  | accent colours per design |
 | `rules` | [rules](#rules) |  | colour rules, laid over the look's rule by rule |
 | `patterns` | list of string |  | the patterns its designs choose from, a list of names from the look's |

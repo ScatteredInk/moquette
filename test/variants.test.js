@@ -333,7 +333,7 @@ test("a variant's settings are checked, naming the variant", () => {
     refused({ [name]: {} }, /can't be named/);
   refused(
     withArt({ fonts: {} }),
-    /^variants\.art has "fonts"; a variant has accents, rules, patterns, slots, palette/,
+    /^variants\.art has "fonts"; a variant has roles, accents, rules, patterns, slots, palette/,
   );
   refused(
     withArt({ palette: [] }),

@@ -30,6 +30,19 @@
  */
 
 /**
+ * A colour role: a hex colour, the same in every design, or a role whose colour is chosen for each design.
+ * @typedef {string | ChosenRole} ColourRole
+ */
+
+/**
+ * A colour role whose colour is chosen from the palette for each design.
+ * @typedef {object} ChosenRole
+ * @property {string[] | string[][]} [from]  the palette colours it may take, by name (default: every colour of the palette, in a variant of the variant's); with `rhythm`, several such lists
+ * @property {Record<string, number>} [against]  the least WCAG contrast its colour has with other roles' colours: each key a role that is a hex colour or is listed earlier, each value a ratio from 1 to 21, such as `{ "base": 1.5 }`
+ * @property {number[]} [rhythm]  which list of `from` it takes a colour from, counted from 0, cycled through the series in order
+ */
+
+/**
  * A value: a constant, or a value node.
  * @template T
  * @typedef {T | ValueNode} Value
@@ -581,6 +594,7 @@
  * One variant of a look: settings of its own, in place of the look's. What it leaves out is the look's, and so is
  * everything else.
  * @typedef {object} Variant
+ * @property {Record<string, ColourRole | null>} [roles]  colour roles, laid over the look's: each replaces the look's role of that name, null takes the role away, and a new name is added after the others
  * @property {number} [accents]  accent colours per design
  * @property {ColourRules} [rules]  colour rules, laid over the look's rule by rule
  * @property {string[]} [patterns]  the patterns its designs choose from, a list of names from the look's
@@ -614,6 +628,7 @@
  * @property {Record<string, Font>} [fonts]  the fonts `text` nodes set text in: each key a font's name, each value a font from loadFont
  * @property {Record<string, string[]>} [slots]  the patterns a slot may choose from: each key a pattern slot, each value a list of patterns, such as `{ "trim": ["dots", "zigzag"] }`
  * @property {UserShapes} [userShapes]  the look's own shapes
+ * @property {Record<string, ColourRole>} [roles]  the colour slots, in place of `accents`, `rules` and the palette's `loud`, `ink` and `fixed`: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }`
  * @property {number} [accents]  accent colours per design, 0 to 26
  * @property {ColourRules} [rules]  colour rules
  * @property {boolean} [spread]  spreads choices evenly over the series
@@ -636,7 +651,7 @@
  * colours holds only layout choices (`windows`, `layouts`, `seed` and `choices`): in a look with a palette, its item is a draft with
  * those choices pinned; in a look without a palette, every design is one, and is whole.
  * @typedef {object} Design
- * @property {Record<string, string>} [colours]  colour slot → colour name, for `base`, each accent slot and `contrast`, in place of `base`, `accents` and `contrast`; an entry for a slot the look lacks is kept and not drawn
+ * @property {Record<string, string>} [colours]  colour slot → colour name, for `base`, each accent slot and `contrast`, in place of `base`, `accents` and `contrast`; an entry for a slot the look lacks is kept and not drawn; in a look with `roles`, for each role whose colour is chosen. With `colours` and no `patterns`, a design is a draft that keeps them
  * @property {string} [base]  the base colour's name
  * @property {string[]} [accents]  accent colour names, in slot order a, b, c …
  * @property {Record<string, string>} [patterns]  pattern slot → pattern name ("dots", or "tiles(triangle)" for an open pattern)
@@ -694,9 +709,9 @@
 
 /**
  * A part of a design that a generator's options can keep: `colours` (base, accents and contrast), `patterns`, `windows`,
- * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. `colors` is accepted
- * for `colours`.
- * @typedef {'colours' | 'colors' | 'patterns' | 'windows' | 'layouts' | 'seed' | 'choices' | `choices.${string}`} DesignPart
+ * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. In a look with
+ * `roles`, also one role's colour, such as `colours.base`. `colors` is accepted for `colours`.
+ * @typedef {'colours' | 'colors' | 'patterns' | 'windows' | 'layouts' | 'seed' | 'choices' | `choices.${string}` | `colours.${string}`} DesignPart
  */
 
 /**

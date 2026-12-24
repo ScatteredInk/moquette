@@ -9,6 +9,7 @@ import {
   hashedColours,
   textColourOf,
 } from "./colour.js";
+import { checkNoOther, listsRoles, roleScheme, rolesOf } from "./roles.js";
 import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from "./catalogue.js";
 import {
   checkConfig,
@@ -399,7 +400,8 @@ const PARTS = {
 };
 const PART_ALIASES = { colors: "colours" };
 // options keeps one named choice as this and its name
-const ONE_CHOICE = "choices.";
+const ONE_CHOICE = "choices.",
+  ONE_COLOUR = "colours.";
 const isSize = (s) =>
   Array.isArray(s) &&
   s.length === 2 &&
@@ -458,6 +460,7 @@ export const CONFIG_KEYS = [
   "fonts",
   "slots",
   "userShapes",
+  "roles",
   "accents",
   "rules",
   "spread",
@@ -633,6 +636,10 @@ export function createGenerator(look, opts = {}) {
           patterns: undefined,
           slots: undefined,
         };
+  if (look.palette != null && listsRoles(look)) {
+    checkNoOther(look);
+    look = { ...look, roles: rolesOf(look) };
+  }
   for (const name of Object.keys(look.userShapes || {})) {
     if (
       Object.hasOwn(SHAPES, name) ||
@@ -684,7 +691,11 @@ function generatorOf(look, inVariant = null) {
     rules,
     spread = DEFAULTS.look.spread,
   } = look;
-  const scheme = coloured ? colourScheme(palette, accents, rules) : null;
+  const scheme = !coloured
+    ? null
+    : look.roles !== undefined
+      ? roleScheme(palette, look.roles, spread)
+      : colourScheme(palette, accents, rules);
   const colourSlots = coloured ? [...scheme.roles.keys()] : null;
 
   // the look's own shapes: path commands, or built from other shapes ({ parts }), worked out for each design when drawn
@@ -778,14 +789,14 @@ function generatorOf(look, inVariant = null) {
   // Every name a pattern or layout uses is checked now, so a misspelt colour slot, shape or ref fails here rather than when a
   // design first picks that pattern. A problem is [config path, message].
   // `none` is what null means there, when it can be given (see namesIn).
-  const colourProblem = (c, path, none) =>
+  const colourProblem = (c, path, none, isDefault) =>
     c == null ||
     c === false ||
     (typeof c === "string" && colourSlots.includes(c))
       ? null
       : [
           path,
-          `${JSON.stringify(c)} is not a colour slot here; the colour slots are ${colourSlots.join(", ")}${none ? `, or null for ${none}` : ""}`,
+          `${isDefault ? `the default, ${JSON.stringify(c)},` : JSON.stringify(c)} is not a colour slot here; the colour slots are ${colourSlots.join(", ")}${none ? `, or null for ${none}` : ""}`,
         ];
   const shapeProblem = (kind, path) => {
     if (kind === "$motif") return null;
@@ -803,8 +814,8 @@ function generatorOf(look, inVariant = null) {
       : isRigid(kind, shapeCommands(kind, plainShapes));
   const problemOf = (names, seen) => {
     if (coloured)
-      for (const [c, path, none] of names.colours) {
-        const p = colourProblem(c, path, none);
+      for (const [c, path, none, isDefault] of names.colours) {
+        const p = colourProblem(c, path, none, isDefault);
         if (p) return p;
       }
     for (const [kind, path] of names.shapes) {
@@ -903,7 +914,7 @@ function generatorOf(look, inVariant = null) {
       if (Object.hasOwn(ownPatterns, p))
         throw new Error(`${problem[0]}: ${problem[1]}`);
       throw new Error(
-        `patterns: the built-in pattern "${p}" can't be drawn by this generator (${problem[0]}: ${problem[1]}); leave it out${/colour slot/.test(problem[1]) ? ", or give the generator more accents" : ""}`,
+        `patterns: the built-in pattern "${p}" can't be drawn by this generator (${problem[0]}: ${problem[1]}); leave it out${/colour slot/.test(problem[1]) ? (look.roles === undefined ? ", or give the generator more accents" : ", or give the look that role") : ""}`,
       );
     }
   };
@@ -1022,7 +1033,7 @@ function generatorOf(look, inVariant = null) {
         `the layouts have pattern slots (${slotList}), but patterns gives none to choose${helpers.size ? " (each has choice: false)" : ""}; give the generator patterns`,
       );
     throw new Error(
-      `the layouts have pattern slots (${slotList}), but no built-in pattern can be drawn by this generator: every built-in pattern needs accent slots (it has ${accents})${motifs.length ? "" : " or motifs"}; give it more accents, or patterns of its own`,
+      `the layouts have pattern slots (${slotList}), but no built-in pattern can be drawn by this generator: every built-in pattern needs ${look.roles === undefined ? `accent slots (it has ${accents})` : 'the colour slots "base" and "a"'}${motifs.length ? "" : " or motifs"}; give it ${look.roles === undefined ? "more accents" : "those roles"}, or patterns of its own`,
     );
   }
   for (const slot of slots.patterns)
@@ -1656,7 +1667,7 @@ function generatorOf(look, inVariant = null) {
   };
 
   // A design holds only layout choices (windows, layouts, seed and named choices) in a look without a palette, and, in a look with one, when
-  // it has no colours: there it is a draft with those choices pinned
+  // it has no colours, or no patterns with them: there it is a draft with those choices pinned
   const choicesOnly = (design) => coloured && !hasColours(design);
 
   // A design with a choice for every pattern slot and window slot of this generator. A slot the design lacks (one the look
@@ -1720,6 +1731,7 @@ function generatorOf(look, inVariant = null) {
       if (!designChoices.includes(name)) delete values[name];
     if (choicesOnly(stored)) {
       const pins = { seed: seedOf(stored) };
+      if (stored.colours != null) pins.colours = stored.colours;
       const windows = Object.fromEntries(
         [...slots.windows]
           .filter((slot) => own(stored.windows, slot) !== undefined)
@@ -1736,7 +1748,7 @@ function generatorOf(look, inVariant = null) {
       return pins;
     }
     const design = filled(stored);
-    const pins = coloured ? scheme.pins(design) : {};
+    const pins = coloured ? scheme.pins(design, seedOf(design)) : {};
     pins.seed = seedOf(design);
     if (coloured)
       pins.patterns = Object.fromEntries(
@@ -1776,6 +1788,7 @@ function generatorOf(look, inVariant = null) {
     if (!isObject(design))
       throw new Error("a design must be an object, as compose returns");
     if (coloured && !choicesOnly(design)) checkColours(design);
+    else if (coloured && design.colours != null) scheme.check(design);
     return checkChoices(design);
   }
   // a design's colours and patterns
@@ -2070,7 +2083,7 @@ function generatorOf(look, inVariant = null) {
       path: alt === null ? ["layouts", name] : ["layouts", name, alt],
       design,
       seed: seedOf(design),
-      colours: scheme.slots(design),
+      colours: scheme.slots(design, seedOf(design)),
       params: params || {},
       content: content || {},
       text: text || {},
@@ -2337,7 +2350,7 @@ function generatorOf(look, inVariant = null) {
       throw new Error(
         `${who}: the design holds only layout choices, so it has no colours: give a design with compose`,
       );
-    return scheme.slots(design);
+    return scheme.slots(design, seedOf(design));
   };
 
   /**
@@ -2394,12 +2407,13 @@ function generatorOf(look, inVariant = null) {
     composer,
     filled,
     withChoices,
-    whole: scheme?.whole,
+    whole: (design) => scheme.whole(design, seedOf(design)),
     renewal,
   };
   const { composeSeeds, compose, options, choose, refit } = seriesCalls({
     coloured,
     choices: named,
+    roles: scheme?.chosen ?? [],
     partOf: () => part,
   });
   const { changes, changesSince } = comparisonCalls({
@@ -2452,6 +2466,7 @@ function generatorOf(look, inVariant = null) {
       layoutReads,
       altReads,
       drawn,
+      roles: scheme?.chosen ?? [],
       // checks patterns no variant's slots reach with this variant's accents
       checkRest: (list) => {
         checkListed(list.filter((p) => !helpers.has(p)));
@@ -2472,16 +2487,18 @@ function generatorOf(look, inVariant = null) {
 /**
  * The calls that compose a series: composeSeeds, compose, options, choose and refit. `partOf(variant, who)` gives the part of the
  * generator that composes the items of a variant, or refuses it, naming `who`; a look without variants has one part, and
- * `variants` is absent. `coloured`: whether the look has a palette; `choices`: its named choices, name → values.
+ * `variants` is absent. `coloured`: whether the look has a palette; `choices`: its named choices, name → values; `roles`: the
+ * colour roles it lists that are chosen for each design, in any variant.
  */
-function seriesCalls({ coloured, choices, variants, partOf }) {
+function seriesCalls({ coloured, choices, roles, variants, partOf }) {
   // an item as composeSeeds takes it, without what is pinned
   const seedOfItem = ({ id, variant }) =>
     variants ? { seed: id, variant } : { seed: id };
 
   // Designs, composed oldest first: each depends only on the items before it, so a new item never changes an earlier
-  // design. Anything pinned wins, and a pinned design still counts as a neighbour
-  function composeSeeds(items) {
+  // design. Anything pinned wins, and a pinned design still counts as a neighbour. `names` are the items in errors about
+  // colours pinned that leave a role none
+  function composeSeeds(items, names) {
     if (!Array.isArray(items))
       throw new Error(
         'compose takes an array of items, e.g. [{ seed: "first-post" }]',
@@ -2497,7 +2514,11 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
     return items.map((item, i) => {
       const part = parts[i];
       if (!composers.has(part)) composers.set(part, part.composer());
-      before = composers.get(part)(item, before);
+      try {
+        before = composers.get(part)(item, before);
+      } catch (e) {
+        throw names ? new Error(`${names[i]}: ${e.message}`) : e;
+      }
       return before;
     });
   }
@@ -2558,7 +2579,10 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
       ...seedOfItem(item),
       ...(item.design != null && { pinned: parts[n].pinsOf(item.design) }),
     }));
-    const designs = composeSeeds(seeds);
+    const designs = composeSeeds(
+      seeds,
+      collection.map((item, n) => itemName(item, n)),
+    );
     return {
       collection: collection.map((item, n) =>
         draft(item) ? { ...item, design: designs[n] } : item,
@@ -2651,6 +2675,15 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
           );
         return p;
       }
+      // one role's colour, "colours.base"
+      if (typeof p === "string" && p.startsWith(ONE_COLOUR) && roles.length) {
+        const role = p.slice(ONE_COLOUR.length);
+        if (!roles.includes(role))
+          throw new Error(
+            `options can't keep ${JSON.stringify(p)}: no colour is chosen for a role "${role}"; those chosen are ${roles.join(", ")}`,
+          );
+        return p;
+      }
       if (typeof p !== "string" || !Object.hasOwn(PARTS, p))
         throw new Error(
           `options can't keep ${JSON.stringify(part) ?? String(part)}; the parts are ${Object.keys(PARTS).join(", ")}`,
@@ -2681,7 +2714,7 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
       // a design of layout choices only pins those it holds; it has no colours or patterns to keep
       Object.assign(kept, part.pinsOf(from));
       for (const p of parts)
-        if (p === "colours" || p === "patterns")
+        if (p === "patterns" || (/^colours\b/.test(p) && from.colours == null))
           throw new Error(
             `options: the design of ${name} holds only layout choices, so it has no ${p} to keep`,
           );
@@ -2698,6 +2731,10 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
             value = own(pins.choices, choice);
           if (value !== undefined)
             kept.choices = { ...kept.choices, [choice]: value };
+        } else if (p.startsWith(ONE_COLOUR)) {
+          const role = p.slice(ONE_COLOUR.length),
+            c = own(pins.colours, role);
+          if (c !== undefined) kept.colours = { ...kept.colours, [role]: c };
         } else
           for (const k of PARTS[p])
             if (pins[k] !== undefined) kept[k] = pins[k];
@@ -2711,16 +2748,19 @@ function seriesCalls({ coloured, choices, variants, partOf }) {
     const out = [];
     const seen = new Set();
     for (let i = 0; out.length < count && i < count * 8; i++) {
-      const design = composeSeeds([
-        ...context,
-        {
-          ...seedOfItem({
-            id: `~${roll}~${i}`,
-            variant: item?.variant ?? variant,
-          }),
-          pinned: kept,
-        },
-      ]).pop();
+      const design = composeSeeds(
+        [
+          ...context,
+          {
+            ...seedOfItem({
+              id: `~${roll}~${i}`,
+              variant: item?.variant ?? variant,
+            }),
+            pinned: kept,
+          },
+        ],
+        [...context, item].map(() => `options: ${name}`),
+      ).pop();
       const key = JSON.stringify(design);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -3182,12 +3222,22 @@ function generatorWithVariants(look, variants) {
   const accentsOf = (name) =>
     look.variants[name].accents ?? look.accents ?? DEFAULTS.look.accents;
   const most = variants.reduce((a, b) => (accentsOf(b) > accentsOf(a) ? b : a));
+  const rest = named.filter((p) => !parts.some(({ drawn }) => drawn.has(p)));
   try {
-    IN_VARIANT.get(each[most]).checkRest(
-      named.filter((p) => !parts.some(({ drawn }) => drawn.has(p))),
-    );
+    IN_VARIANT.get(each[most]).checkRest(rest);
   } catch (e) {
-    throw new Error(`variant "${most}": ${e.message}`);
+    // with roles of its own, another variant may draw one this can't
+    const drawable = (p) =>
+      variants.some((name) => {
+        try {
+          IN_VARIANT.get(each[name]).checkRest([p]);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+    if (!rest.every(drawable))
+      throw new Error(`variant "${most}": ${e.message}`);
   }
 
   /** the generator of the variant `name`, or of `defaultVariant`; `who` names the item or the call */
@@ -3240,6 +3290,7 @@ function generatorWithVariants(look, variants) {
   const { composeSeeds, compose, options, choose, refit } = seriesCalls({
     coloured,
     choices: look.choices,
+    roles: [...new Set(parts.flatMap(({ roles }) => roles))],
     variants,
     partOf: (name, who) => IN_VARIANT.get(inVariant(name, who)).part,
   });
