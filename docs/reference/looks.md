@@ -240,6 +240,7 @@ A pattern node that splits the cell in two, recursively, and draws its child in 
 | `stop` | `true` or `false`, or a value | `false` | true stops splitting a block, from level `min` |
 | `rule` | number | `0` | the width of a line on each cut, a fraction of the cell's shorter side |
 | `ruleColour` | colour slot | `'ink'` | the lines' colour slot |
+| `clip` | `true` or `false` | `true` | clips what is drawn in each block to the block |
 | `child` | pattern node, layout node, lookup, byVariant or byChoice | required | drawn in each block |
 
 ### `ref`

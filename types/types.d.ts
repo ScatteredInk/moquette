@@ -434,6 +434,10 @@ export type SubdivideNode = {
     ruleColour?: ColourSlot | undefined;
     ruleColor?: ColourSlot | undefined;
     /**
+     * clips what is drawn in each block to the block
+     */
+    clip?: boolean | undefined;
+    /**
      * drawn in each block
      */
     child: RegionChild;

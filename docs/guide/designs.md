@@ -125,7 +125,7 @@ To move a series to a new version, install it with the previous version beside i
 `gen.changesSince(collection, previous, { sizes })` returns `{ fixed, items }`: it lists the stored items whose drawings differ between `previous`, a generator from the previous version, and `gen`:
 
 - `previous` is made from the look as the previous version drew it. A version refuses a look with options added after it, so keep that look, for example from version control.
-- `gen` is made from the same look with the edits this version needs to draw it as before. [From 0.3 to 0.4](#from-0-3-to-0-4) lists them. A look that needs none is given to both.
+- `gen` is made from the same look with the edits this version needs to draw it as before. [From 0.4 to 0.5](#from-0-4-to-0-5) and [From 0.3 to 0.4](#from-0-3-to-0-4) list them. A look that needs none is given to both.
 
 With the [records example](/examples/records)'s look and collection as they were in 0.3, which need no edits:
 
@@ -177,6 +177,23 @@ The only edits made to a look during an upgrade are those that keep its drawings
 - sizes that aren't the item's, the look's or in `sizes`;
 - drafts;
 - image files: each path is written as itself, so a file that `images` can't read isn't found, and an image in a cutout with `fit: 'contain'` is placed as if it were square.
+
+### From 0.4 to 0.5
+
+These edits keep a look's drawings as 0.4 drew them. `changesSince` lists the items that need them:
+
+| 0.4 | 0.5 | edit |
+|---|---|---|
+| what a block of `subdivide` holds could run over the blocks beside it | it is clipped to the block, unless the `subdivide` has `clip: false` ([Recursion](/guide/patterns#recursion)) | `clip: false` on each `subdivide` whose blocks hold something that reaches past them, such as a turned pattern or a shape larger than its block |
+
+```js
+// in 0.4
+subdivide({ depth: 4 }, turn(30, row({ size: .1 }, ground(cycle('a', 'b')))))
+// the same drawing in 0.5
+subdivide({ depth: 4, clip: false }, turn(30, row({ size: .1 }, ground(cycle('a', 'b')))))
+```
+
+0.4 refuses a look with this edit, so `previous` is made from the look as it was before it.
 
 ### From 0.3 to 0.4
 

@@ -40,6 +40,38 @@ const det = (m) => m[0] * m[3] - m[1] * m[2];
 /** how much a matrix scales lengths (exact for similarities) */
 export const scaleOf = (m) => Math.sqrt(Math.abs(det(m)));
 
+/**
+ * How far past a cell's sides a box reaches, in page pixels, or below 0 when it lies inside. The box is given as a cell too,
+ * and taken `pad` pixels larger on every side. `points`, on the page, are measured with it
+ */
+export const pastCell = ({ w, h, m }, box, pad = 0, points = []) => {
+  // how many pixels apart, across its sides, a cell's lines are for each unit of x, and of y
+  const pitch = (n) => {
+    const u = Math.hypot(n[0], n[1]),
+      v = Math.hypot(n[2], n[3]);
+    return [Math.abs(det(n)) / v, Math.abs(det(n)) / u];
+  };
+  const [bx, by] = pitch(box.m),
+    [gx, gy] = [pad / bx, pad / by],
+    [px, py] = pitch(m),
+    d = det(m);
+  let past = -Infinity;
+  for (const [x, y] of [
+    apply(box.m, -gx, -gy),
+    apply(box.m, box.w + gx, -gy),
+    apply(box.m, box.w + gx, box.h + gy),
+    apply(box.m, -gx, box.h + gy),
+    ...points,
+  ]) {
+    const dx = x - m[4],
+      dy = y - m[5],
+      along = ((m[3] * dx - m[2] * dy) / d) * px,
+      down = ((m[0] * dy - m[1] * dx) / d) * py;
+    past = Math.max(past, -along, along - w * px, -down, down - h * py);
+  }
+  return past;
+};
+
 /* ── shapes: closed paths of lines, circular arcs and curves in the unit box [-.5, .5]² ──
    commands: ['M', x, y], ['L', x, y], ['A', r, large, sweep, x, y], ['C', x1, y1, x2, y2, x, y], ['Q', x1, y1, x, y],
    ['Z'] */

@@ -70,7 +70,16 @@ export const PATTERN_OPTIONS = {
   rays: ["at", "count", "from", "colour", "child"],
   turn: ["angle", "child"],
   skew: ["angle", "child"],
-  subdivide: ["ratio", "depth", "min", "stop", "rule", "ruleColour", "child"],
+  subdivide: [
+    "ratio",
+    "depth",
+    "min",
+    "stop",
+    "rule",
+    "ruleColour",
+    "clip",
+    "child",
+  ],
   ref: ["name", "depth", "else"],
 };
 export const PATTERN_REQUIRED = {
@@ -185,13 +194,15 @@ export const PLAIN = {
   repeat: ["bleed", "group", "of", "overlap", "clip"],
   concentric: ["at"],
   rays: ["at"],
-  subdivide: ["depth", "min", "rule", "ruleColour"],
+  subdivide: ["depth", "min", "rule", "ruleColour", "clip"],
   ref: ["depth"],
   fill: ["strip"],
   cutout: ["windowSlot", "fit"],
   panels: ["count"],
   box: ["at", "size"],
 };
+// plain options that are true or false, checked here
+const BOOLEANS = { subdivide: ["clip"] };
 // options that take numbers (as constants, or from value nodes whose constants are numbers); some also take a word or a boolean
 const NUMBERS = {
   shape: ["size", "rotate", "strokeWidth"],
@@ -716,6 +727,11 @@ function checkOption(kind, k, x, path) {
     fail(
       `${path}.${k}`,
       `${kind}'s ${k} can't be a value node; give it as a plain value`,
+    );
+  if (BOOLEANS[kind]?.includes(k) && typeof x !== "boolean")
+    fail(
+      `${path}.${k}`,
+      `${kind}'s ${k} must be true or false, not ${JSON.stringify(x)}`,
     );
   if (POINTS[kind]?.includes(k)) {
     for (const point of leaves(x)) {

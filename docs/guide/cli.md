@@ -219,7 +219,7 @@ moquette refit records.next.json --items items.json
 A config whose `moquette` names the version its designs were approved under is refused by a newer or older moquette ([The look's version](/guide/designs#the-look-s-version)). To move it to the installed version:
 
 1. Install the previous version beside this one: `npm install moquette-0.3@npm:moquette@0.3.0`.
-2. Make the edits the installed version needs to draw the config as before, if any: for a config from 0.3, those in [From 0.3 to 0.4](#from-0-3-to-0-4).
+2. Make the edits the installed version needs to draw the config as before, if any: for a config from 0.4, those in [From 0.4 to 0.5](/guide/designs#from-0-4-to-0-5); for one from 0.3, those in [From 0.3 to 0.4](#from-0-3-to-0-4) too.
 3. `moquette changes records.json --items items.json --since moquette-0.3 -o changes.html` lists the items that draw differently, and shows them drawn by both versions. If the config was edited, `--since` names a module that gives the previous version the config from before the edits, as below.
 4. Set the config's `moquette` to the installed version, such as `"0.4"`, before running any other command. Or keep the previous minor version pinned, with `moquette` unchanged.
 

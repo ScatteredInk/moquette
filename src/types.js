@@ -218,6 +218,7 @@
  * @property {number} [rule]  the width of a line on each cut, a fraction of the cell's shorter side
  * @property {ColourSlot} [ruleColour]  the lines' colour slot
  * @property {ColourSlot} [ruleColor]
+ * @property {boolean} [clip]  clips what is drawn in each block to the block
  * @property {RegionChild} child  drawn in each block
  * @property {Value<boolean>} [when]
  * @property {Value<number>} [opacity]
