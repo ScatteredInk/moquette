@@ -1,4 +1,5 @@
 // Each layout example's code is shown on the Layouts page and evaluated here, drawn with one fixed design.
+import { readFileSync } from "node:fs";
 import { run, lib, fluid, highlight } from "../.vitepress/render.js";
 
 const palette = {
@@ -55,6 +56,28 @@ const EXAMPLES = {
     200,
     260,
   ],
+  filling: [
+    `// title: 'Notes from the tea house'
+over(
+  solid('base'),
+  text({ field: 'title', font: 'display', case: 'upper', fit: 'fill', lines: 4,
+         pad: .06, gap: .06, slight: ['and', 'from', 'of', 'the'], colour: 'b' }),
+)`,
+    200,
+    260,
+    "Notes from the tea house",
+  ],
+  repeated: [
+    `// title: 'Tea'
+over(
+  solid('base'),
+  text({ field: 'title', font: 'display', case: 'upper', fit: 'fill', lines: 4,
+         pad: .06, gap: .06, slight: ['and', 'from', 'of', 'the'], colour: 'b' }),
+)`,
+    200,
+    260,
+    "Tea",
+  ],
   overprint: [
     `over(
   solid('base'),
@@ -83,17 +106,27 @@ const EXAMPLES = {
 export default {
   async load() {
     const out = {};
-    for (const [name, [code, w, h]] of Object.entries(EXAMPLES)) {
+    const display = lib.loadFont(
+      readFileSync(
+        new URL("../../examples/fonts/Anton-Regular.ttf", import.meta.url),
+      ),
+    );
+    for (const [name, [code, w, h, title = ""]] of Object.entries(EXAMPLES)) {
       const gen = lib.createGenerator({
         palette,
         patterns: ["seigaiha", "dots", "zigzag"],
         windows: ["hexagon"],
+        fonts: { display },
         layouts: { x: run(code) },
         sizes: { x: [w, h] },
       });
-      const { svg, anchors } = gen.draw({ id: name, design }, "x", {
-        id: name,
-      });
+      const { svg, anchors } = gen.draw(
+        { id: name, text: { title }, design },
+        "x",
+        {
+          id: name,
+        },
+      );
       out[name] = {
         code: await highlight(code),
         svg: fluid(svg),

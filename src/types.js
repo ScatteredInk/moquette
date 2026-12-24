@@ -409,7 +409,12 @@
  * @property {Value<number>} [tracking]  extra space between letters, a fraction of the font size
  * @property {Value<number>} [leading]  line spacing, a multiple of the font size
  * @property {Value<number>} [lines]  the most lines; text wraps at spaces, and newlines count as spaces
- * @property {Value<'shrink' | 'none'>} [fit]  what happens to text that doesn't fit
+ * @property {Value<'shrink' | 'none' | 'fill'>} [fit]  `'shrink'` makes text that doesn't fit smaller; `'none'` leaves out the lines beyond `lines`; `'fill'` sets each line as wide as the region, less padding, and stretches the letters until the lines fill its height, whatever `size` and `leading` are
+ * @property {Value<number | [number, number]>} [stretch]  how tall for its width a letter is drawn: `1` as the font has it. With `fit: 'fill'`, `[least, most]`, the limits, one number being both (default: `[.85, 1.7]` with `fit: 'fill'`, else `1`)
+ * @property {Value<number>} [gap]  with `fit: 'fill'`, the space between two lines, a fraction of the shorter one's height; above −1, a negative one overlapping them
+ * @property {Value<number | true | false>} [repeat]  with `fit: 'fill'`, `true` says the text as often as it takes to fill the region; a whole number from 1 to 360, at least so often; `false`, once
+ * @property {Value<string[]>} [slight]  with `fit: 'fill'`, words that shouldn't have a line to themselves, such as `['a', 'of', 'the']`, whatever their case and punctuation
+ * @property {Value<boolean>} [equal]  with `fit: 'fill'`, `true` shares the region's height equally between the lines, each stretched alone
  * @property {Value<number>} [pad]  inset, a fraction of the region's shorter side, below .5
  * @property {Value<0 | 90 | 270>} [rotate]  turns the text to run along a tall region
  * @property {string} [anchor]
@@ -842,6 +847,9 @@
  * @typedef {object} TextLine
  * @property {string} text
  * @property {[number, number, number, number]} box  [x, y, width, height]
+ * @property {number} [fontSize]  in a text with `fit: 'fill'`, the line's font size, in px
+ * @property {number} [stretch]  in a text with `fit: 'fill'`, how much taller than at `fontSize` its letters are drawn, upwards from the baseline
+ * @property {number} [copy]  in a text with `fit: 'fill'` said more than once, which repeat the line is in: `1` in the second copy, and none in the first
  */
 
 /**
@@ -862,7 +870,7 @@
  * `[…, "child", "values", "12"]`; the lookup has no region of its own. A node a byVariant or a byChoice chooses has such a path too.
  * In a cutout with `rotate` or `mirror`, boxes, lines and outlines, the cutout's own included, are given before the turn,
  * and `transform` puts them on the page.
- * Numbers are rounded to 2 decimal places, a `transform`'s to 6.
+ * Numbers are rounded to 2 decimal places, a `transform`'s and a `stretch` to 6.
  * @typedef {object} Region
  * @property {Array<string | number>} path
  * @property {string} type  the node's type: split, fill, solid, over, edge, cutout, panels, border, anchor, text or box
@@ -876,7 +884,8 @@
  * @property {[number, number, number, number]} box  [x, y, width, height]
  * @property {TextLine[]} [lines]  a text node's lines; `[]` when it sets nothing
  * @property {string} [font]  a text node's font, as its name in the look's `fonts`; given when the node sets text
- * @property {number} [fontSize]  a text node's fitted font size, in px; given when the node sets text
+ * @property {number} [fontSize]  a text node's fitted font size, in px; given when the node sets text, except with `fit: 'fill'`, whose lines have their own
+ * @property {number} [stretch]  how much taller than at `fontSize` a text node's letters are drawn, when that isn't 1; a text with `fit: 'fill'` gives it for each line
  * @property {0 | 90 | 270} [rotate]  a text node's rotation: which edge of each line's box is its baseline
  * @property {string} [outline]  a cutout's outline, as SVG path data
  * @property {Matrix} [transform]  in a cutout with `rotate` or `mirror`, the matrix that puts the region on the page

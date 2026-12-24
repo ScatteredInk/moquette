@@ -42,6 +42,7 @@ import {
 } from "./geometry.js";
 import { round6 } from "./outline.js";
 import { largestInside } from "./contain.js";
+import { fillLines } from "./filling.js";
 import { rgb, textColourOf, tonesOf } from "./colour.js";
 import { attr, own } from "./util.js";
 import {
@@ -51,6 +52,8 @@ import {
   overprintProblem,
   textOptionProblem,
   toneSlots,
+  STRETCH_PAIR,
+  UNMEASURED_FILL,
 } from "./validate.js";
 import { DEFAULTS } from "./defaults.js";
 
@@ -152,11 +155,12 @@ export function anchor(name) {
 }
 /**
  * Text from the drawn item's `text: { [field]: '…' }` (with draw's `options.text` laid over it), set in one of the generator's fonts and drawn as outlines:
- * `{ field, optional, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
+ * `{ field, optional, font, size, colour, on, light, align, valign, case, tracking, leading, lines, fit, stretch, gap, repeat, slight, equal, pad, rotate }`; with `on` (a colour slot), the text takes `colour` or `light`, whichever contrasts more with it.
  * The field is required unless `optional` is true; an optional field that is missing draws nothing.
  * Limits: glyphs are set left to right with the font's kerning and ligatures, without complex shaping or bidirectional
  * layout, so complex scripts and right-to-left text aren't supported. Newlines and other whitespace in the text count as
- * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error.
+ * spaces; lines break only where the text wraps. With `fit: 'none'`, lines beyond `lines` are dropped without an error. With
+ * `fit: 'fill'`, each line is as wide as the region, and the letters are stretched until the lines fill its height.
  * @param {import('./types.js').TextOptions} opts
  * @returns {import('./types.js').LayoutNode}
  */
@@ -175,6 +179,8 @@ export function box(opts, child) {
 
 // the longest text a field may hold: fitting re-lays the text many times, so very long text would be slow
 const MAX_TEXT = 2000;
+// how tall for its width a filling text's letters may be drawn, at least and at most, unless its node says
+const FILL_STRETCH = [0.85, 1.7];
 const LAYOUT_NODES = [
   "split",
   "fill",
@@ -1636,14 +1642,27 @@ export function renderLayout(layout, w, h, env) {
       if (problem) throw new Error(`text "${node.field}": ${problem}`);
       return value;
     };
+    const fit = opt("fit", DEFAULTS.text.fit),
+      fills = fit === "fill",
+      stretch = opt("stretch", fills ? FILL_STRETCH : 1);
+    if (Array.isArray(stretch) && !fills)
+      throw new Error(`text "${node.field}": ${STRETCH_PAIR}`);
     return {
+      fit,
+      stretch,
+      // read only where they are used
+      ...(fills && {
+        gap: opt("gap", DEFAULTS.text.gap),
+        repeat: opt("repeat", DEFAULTS.text.repeat),
+        slight: opt("slight", DEFAULTS.text.slight),
+        equal: opt("equal", DEFAULTS.text.equal),
+      }),
       textCase: opt("case", DEFAULTS.text.case),
       turn: opt("rotate", DEFAULTS.text.rotate),
       padFraction: opt("pad", DEFAULTS.text.pad),
       most: opt("lines", DEFAULTS.text.lines),
       leading: opt("leading", DEFAULTS.text.leading),
       tracking: opt("tracking", DEFAULTS.text.tracking),
-      fit: opt("fit", DEFAULTS.text.fit),
       size: opt("size", DEFAULTS.text.size),
       valign: opt("valign", DEFAULTS.text.valign),
       align: opt("align", DEFAULTS.text.align),
@@ -1698,12 +1717,14 @@ export function renderLayout(layout, w, h, env) {
    */
   function textNeed(node, across, v, keys) {
     const t = textOf(node, v, keys);
+    if (t.fit === "fill")
+      throw new Error(`text "${node.field}": ${UNMEASURED_FILL}`);
     if (t.str === null) return 0;
     const line = t.str.split(/\s+/).join(" ");
     // the line's length per px of cap height (a line's advance is proportional to its font size)
-    const perCap = t.font.layout(line, fontSize(t, 1), {
-      tracking: t.tracking,
-    }).advance;
+    const perCap =
+      t.font.layout(line, fontSize(t, 1), { tracking: t.tracking }).advance /
+      t.stretch;
     const p = t.padFraction,
       // letters tracked closer than their widths can run backwards: the line then has no length
       A = Math.min(Math.max(0, t.size * perCap), MOST_NEED);
@@ -1722,15 +1743,47 @@ export function renderLayout(layout, w, h, env) {
       : { ...t, ...setLines(t, ...room) };
   }
   /**
-   * A text's lines, set in the region (x, y) w by h: wrapped, fitted and aligned. `{ fs, pad, frame, lines }`: the font
-   * size; the pad, in px; the matrix onto the page from the text's own axes, along its lines and down them; and each line's text `row`, its
-   * glyphs `run`, `at`, its baseline's start in those axes, and its `box` on the page, [x, y, width, height], from cap
-   * height to baseline
+   * A text's lines, set in the region (x, y) w by h: wrapped, fitted and aligned. `{ pad, frame, lines }`: the pad, in px;
+   * the matrix onto the page from the text's own axes, along its lines and down them; and each line, as wrapLines or
+   * fillLines gives it, with `at`, its baseline's start in those axes, and its `box` on
+   * the page, [x, y, width, height], from cap height to baseline
    */
   function setLines(t, x, y, w, h) {
-    const { str, font, turn, leading, tracking, fit, size, valign, align } = t;
-    const [W, H] = turn ? [h, w] : [w, h];
-    const { pad, maxW, maxH } = textRoom(t, W, H);
+    const [W, H] = t.turn ? [h, w] : [w, h],
+      room = textRoom(t, W, H),
+      { pad, maxW } = room;
+    const frame = textFrame(t, x, y, w, h);
+    const set = t.fit === "fill" ? fillLines(t, room, H) : wrapLines(t, room);
+    const lines = set.map((line) => {
+      const { width, height, base } = line;
+      const dx =
+        pad +
+        (t.align === "centre"
+          ? (maxW - width) / 2
+          : t.align === "right"
+            ? maxW - width
+            : 0);
+      // the line's box from cap height to baseline, through the node's rotation
+      const [[ax, ay], [bx, by]] = [
+        [dx, base - height],
+        [dx + width, base],
+      ].map(([px, py]) => apply(frame, px, py));
+      return {
+        ...line,
+        at: [dx, base],
+        box: [
+          Math.min(ax, bx),
+          Math.min(ay, by),
+          Math.max(ax, bx) - Math.min(ax, bx),
+          Math.max(ay, by) - Math.min(ay, by),
+        ],
+      };
+    });
+    return { pad, frame, lines };
+  }
+  /** the lines of a text that doesn't fill its region, as fillLines gives them */
+  function wrapLines(t, { pad, maxW, maxH }) {
+    const { str, font, leading, tracking, fit, size, stretch, valign } = t;
     let cap = size * maxH;
     const wrap = (fs) => {
       const out = [];
@@ -1740,7 +1793,7 @@ export function renderLayout(layout, w, h, env) {
           continue;
         }
         const tryLine = `${out[out.length - 1]} ${word}`;
-        if (font.layout(tryLine, fs, { tracking }).advance > maxW)
+        if (font.layout(tryLine, fs, { tracking }).advance / stretch > maxW)
           out.push(word);
         else out[out.length - 1] = tryLine;
       }
@@ -1751,7 +1804,7 @@ export function renderLayout(layout, w, h, env) {
       const fs = fontSize(t, cap),
         rows = wrap(fs);
       const widest = Math.max(
-        ...rows.map((r) => font.layout(r, fs, { tracking }).advance),
+        ...rows.map((r) => font.layout(r, fs, { tracking }).advance / stretch),
       );
       const height = cap + (rows.length - 1) * fs * leading;
       set = { fs, rows, cap };
@@ -1775,37 +1828,20 @@ export function renderLayout(layout, w, h, env) {
         : valign === "bottom"
           ? maxH - block
           : 0);
-    const frame = textFrame(t, x, y, w, h);
-    const lines = shown.map((row) => {
+    return shown.map((row) => {
       const run = font.glyphRun(row, { tracking }),
-        advance = run.advance * (fs / font.unitsPerEm);
-      const dx =
-        pad +
-        (align === "centre"
-          ? (maxW - advance) / 2
-          : align === "right"
-            ? maxW - advance
-            : 0);
-      // the line's box from cap height to baseline, through the node's rotation
-      const [[ax, ay], [bx, by]] = [
-        [dx, base - set.cap],
-        [dx + advance, base],
-      ].map(([px, py]) => apply(frame, px, py));
-      const line = {
-        row,
-        run,
-        at: [dx, base],
-        box: [
-          Math.min(ax, bx),
-          Math.min(ay, by),
-          Math.max(ax, bx) - Math.min(ax, bx),
-          Math.max(ay, by) - Math.min(ay, by),
-        ],
-      };
+        line = {
+          row,
+          run,
+          width: (run.advance * (fs / font.unitsPerEm)) / stretch,
+          height: set.cap,
+          base,
+          stretch,
+          fs: fs / stretch,
+        };
       base += lineH;
       return line;
     });
-    return { fs, pad, frame, lines };
   }
   // the matrix onto the page from a text's own axes, along its lines and down them
   const textFrame = ({ turn }, x, y, w, h) =>
@@ -1822,23 +1858,30 @@ export function renderLayout(layout, w, h, env) {
       region.rotate = t.turn;
     }
     if (t.str === null) return "";
-    const { fs, frame, lines } = t;
+    const { frame, lines } = t,
+      fills = t.fit === "fill";
     if (region) {
       region.font = t.fontName;
-      region.fontSize = round(fs);
-      region.lines = lines.map(({ row, box }) => ({
+      // a filling text's lines each have their own
+      if (!fills) {
+        region.fontSize = round(lines[0].fs);
+        if (t.stretch !== 1) region.stretch = round6(t.stretch);
+      }
+      region.lines = lines.map(({ row, box, fs, stretch, copy }) => ({
         text: row,
         box: roundBox(box),
+        ...(fills && { fontSize: round(fs), stretch: round6(stretch) }),
+        ...(copy && { copy }),
       }));
       if (t.missing) region.missing = true;
       return "";
     }
     // each glyph's outline is written once per drawing, in font units, in <defs>; each line is a group placed and scaled by one
     // transform, holding a <use> per glyph at its x in font units
-    const k = fs / t.font.unitsPerEm,
-      fill = textColour(v);
+    const fill = textColour(v);
     let out = "";
-    for (const { run, at } of lines) {
+    for (const { run, at, fs, stretch } of lines) {
+      const k = fs / t.font.unitsPerEm;
       const uses = run.glyphs
         .map(({ id: g, x: gx }) => {
           const ref = glyphRef(t.fontName, t.font, g);
@@ -1849,7 +1892,7 @@ export function renderLayout(layout, w, h, env) {
       if (uses && env.paintText !== false)
         out += `<g transform="matrix(${mul(
           frame,
-          mul(translate(...at), scale(k)),
+          mul(translate(...at), scale(k, k * stretch)),
         )
           .map((n) => +n.toFixed(5))
           .join(" ")})" fill="${fill}">${uses}</g>`;

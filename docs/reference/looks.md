@@ -366,7 +366,7 @@ A layout node: an empty region that only reports its box, under its `anchor`. In
 
 ### `text`
 
-A layout node that sets a field of the item's `text`. In code: [`text()`](api/functions/text.html). Explained in [Text](../guide/layouts.html#text).
+A layout node that sets a field of the item's `text`. In code: [`text()`](api/functions/text.html). Explained in [Text](../guide/layouts.html#text) and [Text that fills its region](../guide/layouts.html#text-that-fills-its-region).
 
 | option | type | default | what it does |
 |---|---|---|---|
@@ -383,7 +383,12 @@ A layout node that sets a field of the item's `text`. In code: [`text()`](api/fu
 | `tracking` | number, or a value | `0` | extra space between letters, a fraction of the font size |
 | `leading` | number, or a value | `1.15` | line spacing, a multiple of the font size |
 | `lines` | number, or a value | `3` | the most lines; text wraps at spaces, and newlines count as spaces |
-| `fit` | `'shrink'` or `'none'`, or a value | `'shrink'` | what happens to text that doesn't fit |
+| `fit` | `'shrink'`, `'none'` or `'fill'`, or a value | `'shrink'` | `'shrink'` makes text that doesn't fit smaller; `'none'` leaves out the lines beyond `lines`; `'fill'` sets each line as wide as the region, less padding, and stretches the letters until the lines fill its height, whatever `size` and `leading` are |
+| `stretch` | number or `[least, most]`, or a value |  | how tall for its width a letter is drawn: `1` as the font has it. With `fit: 'fill'`, `[least, most]`, the limits, one number being both (default: `[.85, 1.7]` with `fit: 'fill'`, else `1`) |
+| `gap` | number, or a value | `0` | with `fit: 'fill'`, the space between two lines, a fraction of the shorter one's height; above −1, a negative one overlapping them |
+| `repeat` | number, `true` or `false`, or a value | `true` | with `fit: 'fill'`, `true` says the text as often as it takes to fill the region; a whole number from 1 to 360, at least so often; `false`, once |
+| `slight` | list of string, or a value | `[]` | with `fit: 'fill'`, words that shouldn't have a line to themselves, such as `['a', 'of', 'the']`, whatever their case and punctuation |
+| `equal` | `true` or `false`, or a value | `false` | with `fit: 'fill'`, `true` shares the region's height equally between the lines, each stretched alone |
 | `pad` | number, or a value | `0` | inset, a fraction of the region's shorter side, below .5 |
 | `rotate` | `0`, `90` or `270`, or a value | `0` | turns the text to run along a tall region |
 
