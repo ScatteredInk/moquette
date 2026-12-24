@@ -11,6 +11,48 @@ moquette follows semantic versioning, with one addition for rendered output, whi
 
 The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output; a release that changes them says so here.
 
+## 0.5.0 - 2026-12-24
+
+Composed designs change: `compose` and `options` choose each design's colours by role. Patterns, windows, layout alternatives and seeds are chosen as in 0.4.0. Rendered SVG of stored designs is the same as 0.4.0's, default ids included, once the look has the `roles` its refusal prints, except for a `subdivide` with something in a block that reaches past it, now clipped unless it has `clip: false`, and for a design saved before 0.2 without a contrast colour, which draws another. `test/draw.snapshot.json` changes in every entry, because its designs are composed in the test and have other colours; the designs 0.4.0 composed there draw the same. `test/catalogue.snapshot.json` is unchanged. To upgrade a look, see [From 0.4 to 0.5](https://scatteredink.github.io/moquette/guide/designs#from-0-4-to-0-5).
+
+### Changed
+
+- **Breaking:** List a look's colours as `roles`, each a hex colour or the colours it may take (`from`), the contrast it needs with others (`against`) and a `rhythm`; refuse `accents`, `rules`, `palette.loud`, `palette.ink` and `palette.fixed`, with an error that prints the `roles` to write ([#251](https://github.com/ScatteredInk/moquette/pull/251), [#255](https://github.com/ScatteredInk/moquette/pull/255), [#256](https://github.com/ScatteredInk/moquette/pull/256))
+- **Breaking:** Store the colours `compose` and `options` choose as `colours`, role to colour, in place of `base`, `accents` and `contrast`, which are still read ([#250](https://github.com/ScatteredInk/moquette/pull/250), [#255](https://github.com/ScatteredInk/moquette/pull/255))
+- **Breaking:** Refuse a look whose palette can't give every design the contrast its roles need; 0.4 chose colours with less ([#251](https://github.com/ScatteredInk/moquette/pull/251), [#253](https://github.com/ScatteredInk/moquette/pull/253), [#255](https://github.com/ScatteredInk/moquette/pull/255))
+- **Breaking:** Refuse with `--strict`, in `moquette draw`, `render` and `gallery`, a stored design's colours that don't keep to their roles; without it, list them on stderr ([#252](https://github.com/ScatteredInk/moquette/pull/252))
+- **Breaking:** Refuse in `createGenerator` a `duotone` of `""` or `0`, which 0.4 took as none, and a malformed run or an unknown colour slot in a value there, which 0.4 refused only when drawn ([#212](https://github.com/ScatteredInk/moquette/pull/212))
+- **Breaking:** Refuse unknown options in `check` and `colours`, which 0.4 ignored ([#213](https://github.com/ScatteredInk/moquette/pull/213))
+- Clip what a block of `subdivide` holds to the block; `clip: false` draws it as 0.4 did ([#241](https://github.com/ScatteredInk/moquette/pull/241))
+- Ignore a stored design's pattern for a slot designs don't choose; `check` refused the design if the look lacked the pattern ([#207](https://github.com/ScatteredInk/moquette/pull/207))
+
+### Added
+
+- Add `gen.roles`, what each colour role can have, also in `moquette vocabulary`, and `DEFAULT_ROLES`, the roles of a look that lists none; list in `problems` and `changes` the stored colours that don't keep to their roles ([#252](https://github.com/ScatteredInk/moquette/pull/252), [#255](https://github.com/ScatteredInk/moquette/pull/255))
+- Accept a draft that holds some of its colours, and `colours.<role>` in `options`' `keep` ([#251](https://github.com/ScatteredInk/moquette/pull/251), [#255](https://github.com/ScatteredInk/moquette/pull/255), [#257](https://github.com/ScatteredInk/moquette/pull/257))
+- Add `byContrast(role, { other: n }, then, otherwise)`, to choose a value or a node by the contrast of two of a design's colours ([#254](https://github.com/ScatteredInk/moquette/pull/254))
+- Add `variants` and `defaultVariant` to a look, `variant` to an item, and `byVariant`, to draw the items of a series with colours, roles, patterns and slots of their own; the CLI takes `--variant` ([#213](https://github.com/ScatteredInk/moquette/pull/213), [#218](https://github.com/ScatteredInk/moquette/pull/218), [#220](https://github.com/ScatteredInk/moquette/pull/220))
+- Add `choices` to a look, named choices a design holds, `byChoice`, to draw by one, and `choices` and `choices.<name>` in `options`' `keep` ([#222](https://github.com/ScatteredInk/moquette/pull/222), [#227](https://github.com/ScatteredInk/moquette/pull/227), [#228](https://github.com/ScatteredInk/moquette/pull/228))
+- Add `pattern` and `key` to `fill`, `border` and the `slots` of `panels`, to place a pattern without a slot ([#210](https://github.com/ScatteredInk/moquette/pull/210))
+- Add `opacity` to every node that draws, in layouts and patterns ([#215](https://github.com/ScatteredInk/moquette/pull/215))
+- Add `overprint` to `fill`, `cutout`, `panels`, `border` and `text`, to print colours over each other or over everything under the node ([#232](https://github.com/ScatteredInk/moquette/pull/232), [#233](https://github.com/ScatteredInk/moquette/pull/233), [#247](https://github.com/ScatteredInk/moquette/pull/247))
+- Add `grid` to `fill`, lines that the cuts of a `subdivide` keep to ([#216](https://github.com/ScatteredInk/moquette/pull/216))
+- Accept a cutout `size` of `[w, h]` or `'auto'`, the size of the text it holds, and a value as its `shape`, `at` and `size`; add `rotate` and `mirror` ([#214](https://github.com/ScatteredInk/moquette/pull/214), [#225](https://github.com/ScatteredInk/moquette/pull/225))
+- Add `fit: 'contain'` to `cutout`, to draw a whole image inside its shape ([#219](https://github.com/ScatteredInk/moquette/pull/219))
+- Accept a `duotone` of more than two colour slots, and `{ darkFirst: [...] }` in one, to order slots by darkness ([#212](https://github.com/ScatteredInk/moquette/pull/212))
+- Add `fit: 'fill'` to `text`, to set each line as wide as the region, and `stretch`, to draw letters taller for their width ([#243](https://github.com/ScatteredInk/moquette/pull/243))
+- Accept `cycleBy('line', ...)` in a text's `colour`, to colour it line by line, and add `bar`, a bar behind each line of a text with `fit: 'fill'` ([#245](https://github.com/ScatteredInk/moquette/pull/245), [#247](https://github.com/ScatteredInk/moquette/pull/247))
+- Accept curves, `C` and `Q`, in the paths of `userShapes` and in shapes built from them ([#240](https://github.com/ScatteredInk/moquette/pull/240), [#242](https://github.com/ScatteredInk/moquette/pull/242))
+- Add `copies` and `own` to the parts of a built shape, to repeat a part and to draw a shape anew, and `among`, to divide a size or a turn by the number of copies ([#246](https://github.com/ScatteredInk/moquette/pull/246), [#249](https://github.com/ScatteredInk/moquette/pull/249))
+
+### Fixed
+
+- Draw whole in `toPng` an SVG with clipped or faded parts that reach far outside the picture, which stopped it or lost rows and columns, and refuse one too large to draw whole ([#226](https://github.com/ScatteredInk/moquette/pull/226), [#235](https://github.com/ScatteredInk/moquette/pull/235), [#236](https://github.com/ScatteredInk/moquette/pull/236), [#244](https://github.com/ScatteredInk/moquette/pull/244))
+- Stop quietly in the CLI when the program reading its output closes it on macOS ([#223](https://github.com/ScatteredInk/moquette/pull/223))
+- Say in `changesSince` why a fixed layout wasn't compared ([#224](https://github.com/ScatteredInk/moquette/pull/224))
+- Say what `null` means in the error for an unknown colour slot ([#229](https://github.com/ScatteredInk/moquette/pull/229))
+- Say in the error for a pattern with `choice: false` in a slot why it is refused ([#231](https://github.com/ScatteredInk/moquette/pull/231))
+
 ## 0.4.0 - 2026-12-22
 
 No change to composed designs. Rendered SVG is the same as 0.3.0's, ids included, except for images, for what the CLI draws in place of missing fields, for a `ref` drawn inside a `ref` to another pattern, and for drawings in which 0.3.0 repeated an id: see the image, placeholder, `ref` and id lines. `test/draw.snapshot.json` adds `records/picture` and `records/disc-framed`, and changes every other entry but `indigo/favicon` and `geometric/favicon`, because the tests now draw items with other text and params, which the default ids hash; 0.3.0 draws the same SVG for those items. `test/catalogue.snapshot.json` is unchanged. To upgrade a look, see [From 0.3 to 0.4](https://scatteredink.github.io/moquette/guide/designs#from-0-3-to-0-4).
