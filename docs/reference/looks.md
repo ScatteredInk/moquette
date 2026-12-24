@@ -99,6 +99,8 @@ A shape built from other shapes, `{ parts: [ … ] }`: each part is placed in th
 | `mirror` | `'x'`, `'y'` or `false`, or a value | `false` | flips the part across its centre |
 | `cut` | `true` or `false`, or a value | `false` | true cuts the part from the area; false joins it |
 | `when` | `true` or `false`, or a value |  | false leaves the part out |
+| `copies` | number, or a value |  | how many times the part is drawn, from 1 to 360, each copy turned a further 1/copies of a turn about the box's centre |
+| `own` | `true` or `false` | `false` | true draws the random values of the built shape it names for this part alone |
 | `key` | string |  | names the part for its random values |
 
 ## Colour slots
@@ -470,6 +472,14 @@ A value node decided once per lattice cell and key. In code: [`shared()`](api/fu
 |---|---|---|---|
 | `of` | any value | required | the value decided |
 | `key` | string | required | nodes in the same cell with the same key get the same value |
+
+### `among`
+
+A value node that gives a number divided by how many copies a built shape's part has. In code: [`among()`](api/functions/among.html). Explained in [Copies of a part](shapes.html#copies-of-a-part).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `of` | number or value node | required | the number shared among the copies |
 
 ### `param`
 

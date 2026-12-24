@@ -5,6 +5,8 @@
 import { resolve, isValue, isTable } from "./values.js";
 import { checkValue, leaves } from "./validate.js";
 import { rotate, apply, isRigid, shapeCommands } from "./geometry.js";
+import { countNode } from "./patterns.js";
+import { random } from "./reads.js";
 import {
   round6,
   edgesOf,
@@ -23,10 +25,15 @@ export const PART_KEYS = [
   "mirror",
   "cut",
   "when",
+  "copies",
+  "own",
   "key",
 ];
 // values a part can't hold: they count cells, and a shape belongs to the item, not to a cell
 const CELL_VALUES = ["cycle", "step", "shared"];
+// values that aren't whole numbers, which a part's copies can't hold
+const NOT_WHOLE = ["range", "chance"];
+const MAX_COPIES = 360;
 
 const isObject = (x) =>
   x !== null && typeof x === "object" && !Array.isArray(x);
@@ -44,25 +51,27 @@ function checkOnceKey(v, path) {
       "a shape's part can use once only with a key, once(value, key): a shape belongs to the item, not to a cell",
     );
 }
-// a value inside a part: no counted or per-cell value, and a once only with a key
-function checkPartValue(v, path) {
+// every value node in a value, each with its path
+function* valuesIn(v, path) {
   if (Array.isArray(v)) {
-    v.forEach((x, i) => {
-      checkPartValue(x, `${path}[${i}]`);
-    });
+    for (const [i, x] of v.entries()) yield* valuesIn(x, `${path}[${i}]`);
     return;
   }
   if (!isObject(v)) return;
-  if (isValue(v)) {
+  if (isValue(v)) yield [v, path];
+  for (const [k, x] of Object.entries(v))
+    if (k !== "value") yield* valuesIn(x, `${path}.${k}`);
+}
+// a value inside a part: no counted or per-cell value, and a once only with a key
+function checkPartValue(value, path) {
+  for (const [v, at] of valuesIn(value, path)) {
     if (CELL_VALUES.includes(v.value))
       fail(
-        path,
+        at,
         `a shape's part can't use ${v.value}: a shape belongs to the item, not to a cell`,
       );
-    if (v.value === "once") checkOnceKey(v, path);
+    if (v.value === "once") checkOnceKey(v, at);
   }
-  for (const [k, x] of Object.entries(v))
-    if (k !== "value") checkPartValue(x, `${path}.${k}`);
 }
 
 // a part's shape: a name, or a pick, table or keyed once of names
@@ -102,6 +111,15 @@ function checkNumbers(v, path, what) {
       fail(path, `${what} must be a number, not ${JSON.stringify(leaf)}`);
 }
 
+// how many copies a part has
+function checkCopies(n, path) {
+  if (!(Number.isInteger(n) && n >= 1 && n <= MAX_COPIES))
+    fail(
+      path,
+      `a part's copies must be a whole number from 1 to ${MAX_COPIES}, not ${JSON.stringify(n)}`,
+    );
+}
+
 // a pair of numbers, [x, y] or [w, h], whose parts may be values; or, where `single`, a number
 function checkPair(v, path, what, single) {
   if (Array.isArray(v)) {
@@ -134,7 +152,7 @@ export function checkBuilt(name, spec) {
     if (!isObject(part))
       fail(
         at,
-        "a part must be an object: { shape, at, size, rotate, mirror, cut, when, key }",
+        "a part must be an object: { shape, at, size, rotate, mirror, cut, when, copies, own, key }",
       );
     for (const k of Object.keys(part))
       if (!PART_KEYS.includes(k))
@@ -147,11 +165,37 @@ export function checkBuilt(name, spec) {
     checkValue(part.shape, `${at}.shape`);
     if (part.key !== undefined && typeof part.key !== "string")
       fail(`${at}.key`, "a part's key must be a string, not a value");
-    for (const k of ["at", "size", "rotate", "mirror", "cut", "when"]) {
+    for (const k of [
+      "at",
+      "size",
+      "rotate",
+      "mirror",
+      "cut",
+      "when",
+      "copies",
+    ]) {
       if (part[k] === undefined) continue;
+      const copied =
+        part.copies !== undefined && (k === "size" || k === "rotate");
       checkPartValue(part[k], `${at}.${k}`);
-      checkValue(part[k], `${at}.${k}`);
+      checkValue(part[k], `${at}.${k}`, copied);
+      for (const [v, path] of valuesIn(part[k], `${at}.${k}`)) {
+        if (v.value === "among")
+          checkNumbers(v.of, `${path}.of`, "among's value");
+        if (k === "copies" && NOT_WHOLE.includes(v.value))
+          fail(
+            path,
+            `a part's copies can't use ${v.value}, which doesn't give a whole number; use pick`,
+          );
+      }
     }
+    if (part.copies !== undefined)
+      for (const leaf of leaves(part.copies)) checkCopies(leaf, `${at}.copies`);
+    if (part.own !== undefined && typeof part.own !== "boolean")
+      fail(
+        `${at}.own`,
+        `a part's own must be true or false, not ${isValue(part.own) ? "a value" : JSON.stringify(part.own)}`,
+      );
     // at: [x, y], or one value that gives [x, y]
     if (part.at !== undefined)
       for (const point of Array.isArray(part.at) ? [part.at] : leaves(part.at))
@@ -241,6 +285,8 @@ export function checkBuiltShapes(built, shapes) {
 
 // how far from a built shape's centre its parts matter: to the edge of the box, which clips them, and a little beyond
 const REACH = 0.501;
+// the most work a drawing's curves, copies and parts with `own` can take to join, as booleanOp counts it: about two seconds'
+const MAX_WORK = 1.5e7;
 
 // a resolved number, checked and rounded
 function numberOf(x, path, what) {
@@ -262,38 +308,98 @@ function numberOf(x, path, what) {
  */
 export function shapesFor(shapes, built, rigid, seed, params) {
   const out = { ...shapes },
-    cache = {};
-  const outline = (name) => {
-    if (Object.hasOwn(cache, name)) return cache[name];
+    cache = {},
+    // the parts worked out for the drawing, held to its limit: parts with `own` can have the same shape made many times
+    made = { n: 0, work: 0 };
+  // a built shape's outline. `scope` begins the keys of its random values: empty, or a part's own key, for a part with `own`
+  const outline = (name, scope = "") => {
+    const id = scope + name;
+    if (Object.hasOwn(cache, id)) return cache[id];
     let parts = 0;
-    const cmds = commandsOf(buildEdges(name, (n) => (parts += n)));
+    const cmds = commandsOf(buildEdges(name, scope, (n) => (parts += n)));
     cmds.rigid = rigid[name];
     // the nodes drawing it counts against the limits: each of its parts, and the parts of the built shapes they name
     cmds.parts = parts;
-    cache[name] = cmds;
+    cache[id] = cmds;
     return cmds;
   };
-  // a built shape's area, as edges in its unit box; `count` is given the number of parts it draws
-  const buildEdges = (name, count) => {
-    let area = [];
-    built[name].parts.forEach((part, i) => {
-      count(1);
+  // each part of a built shape, once for each of its copies: its path, what its values are resolved in, and how far the copy
+  // is turned about the box's centre
+  function* copiesOf(name, scope) {
+    for (const [i, part] of built[name].parts.entries()) {
       // the part by its key or its place, which can't be mistaken for each other, after the shape's name, which can't
       // hold a "|"
       const path = `userShapes.${name}.parts[${i}]`,
-        key = `userShapes|${name}|${part.key === undefined ? `place ${i}` : `key ${JSON.stringify(part.key)}`}`;
-      // random values: the design's seed, the shape's name, the part's key or place and the option; a keyed once, the
-      // design's seed, the shape's name and its own key
+        key = `${scope}userShapes|${name}|${part.key === undefined ? `place ${i}` : `key ${JSON.stringify(part.key)}`}`;
+      // random values: the design's seed, the shape's name, the part's key or place, its copy's number if it has `copies`,
+      // and the option; a keyed once, the design's seed, the shape's name and its own key
       const ctx = {
         seed: String(seed),
         key,
         pkey: key,
         idx: {},
         params,
-        okey: `userShapes|${name}#`,
+        okey: `${scope}userShapes|${name}#`,
       };
+      // a `when` without a random value is the same for every copy; a part it leaves out needs no number of them
+      const out =
+        part.when !== undefined &&
+        !random(part.when) &&
+        !resolve(part.when, ctx, "when");
+      if (part.copies === undefined || out) {
+        yield { part, path, ctx, spin: 0 };
+        continue;
+      }
+      const copies = resolve(part.copies, ctx, "copies");
+      checkCopies(copies, `${path}.copies`);
+      for (let n = 0; n < copies; n++) {
+        const own = `${key}|copy ${n}`;
+        yield {
+          part,
+          path,
+          ctx: { ...ctx, key: own, pkey: own, copies },
+          spin: (n * 360) / copies,
+        };
+      }
+    }
+  }
+  // a built shape's area, as edges in its unit box; `count` is given the number of parts it draws
+  const buildEdges = (name, scope, count) => {
+    let area = [],
+      // the areas of the copies in a row that are joined, or cut, waiting to be so together
+      copied = [],
+      cutting = false,
+      // shapes of lines and arcs without copies or `own` are held to no limit but the number of their parts
+      limited = scope !== "";
+    const worked = (n) => {
+      if (limited) made.work += n;
+      if (made.work > MAX_WORK)
+        throw new Error(
+          `userShapes.${name}: its parts take too much work to join; use fewer parts or copies, or parts that cross each other less`,
+        );
+    };
+    const join = (edges, cut) => {
+      const op = cut ? (a, b) => a && !b : (a, b) => a || b;
+      area = booleanOp(area, edges, op, worked);
+    };
+    // copies are joined in pairs, then the pairs in pairs, and so on: far less work than one after another
+    const joinCopied = () => {
+      while (copied.length > 1)
+        copied = copied.flatMap((edges, i) => {
+          if (i % 2) return [];
+          const next = copied[i + 1];
+          return [
+            next ? booleanOp(edges, next, (a, b) => a || b, worked) : edges,
+          ];
+        });
+      if (copied.length) join(copied[0], cutting);
+      copied = [];
+    };
+    for (const { part, path, ctx, spin } of copiesOf(name, scope)) {
+      count(1);
+      countNode(made);
       const v = (k, dflt, as = k) => resolve(part[k] ?? dflt, ctx, as);
-      if (part.when !== undefined && !v("when")) return;
+      if (part.when !== undefined && !v("when")) continue;
       const kind = v("shape");
       if (typeof kind !== "string")
         throw new Error(
@@ -332,9 +438,9 @@ export function shapesFor(shapes, built, rigid, seed, params) {
               "a part's size",
             ),
         [sw, sh] = wh ?? [one, one];
-      if (!(sw > 0 && sh > 0)) return;
+      if (!(sw > 0 && sh > 0)) continue;
       const cmds = Object.hasOwn(built, kind)
-        ? outline(kind)
+        ? outline(kind, part.own ? `${ctx.key}|` : scope)
         : shapeCommands(kind, shapes);
       if (cmds.parts) count(cmds.parts);
       if (wh && (cmds.rigid ?? isRigid(kind, cmds)))
@@ -343,7 +449,12 @@ export function shapesFor(shapes, built, rigid, seed, params) {
         );
       const point = pair("at", DEFAULTS.part.at, ["x", "y"]);
       if (!point) throw new Error(`${path}.at: must be a point: [x, y]`);
-      const [ax, ay] = point;
+      // a copy is the part as placed, turned about the box's centre
+      const [ax, ay] = spin
+        ? apply(rotate(spin), point[0] - 0.5, point[1] - 0.5).map(
+            (n) => n + 0.5,
+          )
+        : point;
       const turn = numberOf(
         v("rotate", DEFAULTS.part.rotate),
         `${path}.rotate`,
@@ -367,18 +478,22 @@ export function shapesFor(shapes, built, rigid, seed, params) {
       const { placed, centres } = placeShape(cmds, {
         sx: mirror === "x" ? -sw : sw,
         sy: mirror === "y" ? -sh : sh,
-        turn,
+        turn: turn + spin,
         ax,
         ay,
       });
-      area = booleanOp(
-        area,
-        edgesOf(placed, centres, REACH),
-        cut ? (a, b) => a && !b : (a, b) => a || b,
-      );
-    });
+      const edges = edgesOf(placed, centres, REACH);
+      limited ||= part.copies !== undefined || edges.some((e) => e.curve);
+      if (part.copies === undefined || cut !== cutting) joinCopied();
+      if (part.copies === undefined) join(edges, cut);
+      else {
+        copied.push(edges);
+        cutting = cut;
+      }
+    }
+    joinCopied();
     // clipped to the box
-    return booleanOp(area, BOX, (a, b) => a && b);
+    return booleanOp(area, BOX, (a, b) => a && b, worked);
   };
   for (const name of Object.keys(built))
     Object.defineProperty(out, name, {

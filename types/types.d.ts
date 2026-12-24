@@ -59,7 +59,7 @@ export type Value<T> = T | ValueNode;
  * A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`.
  */
 export type ValueNode = {
-    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "param" | "lookup" | "byVariant" | "byChoice";
+    value: "cycle" | "pick" | "range" | "step" | "chance" | "once" | "shared" | "among" | "param" | "lookup" | "byVariant" | "byChoice";
     [key: string]: any;
 };
 /**
@@ -1039,6 +1039,16 @@ export type SharedNode = {
     key: string;
 };
 /**
+ * A value node that gives a number divided by how many copies a built shape's part has. Made by among().
+ */
+export type AmongNode = {
+    value: "among";
+    /**
+     * the number shared among the copies
+     */
+    of: number | ValueNode;
+};
+/**
  * A value node that gives one of the item's params. Made by param().
  */
 export type ParamNode = {
@@ -1146,6 +1156,14 @@ export type ShapePart = {
      * false leaves the part out
      */
     when?: Value<boolean> | undefined;
+    /**
+     * how many times the part is drawn, from 1 to 360, each copy turned a further 1/copies of a turn about the box's centre
+     */
+    copies?: Value<number> | undefined;
+    /**
+     * true draws the random values of the built shape it names for this part alone
+     */
+    own?: boolean | undefined;
     /**
      * names the part for its random values
      */

@@ -84,6 +84,16 @@ export function shared(value, key) {
   return { value: "shared", of: value, key };
 }
 /**
+ * A number divided by how many copies a built shape's part has, for a width that shrinks as the copies grow: `among(5)` is 1
+ * with five copies and 1.25 with four. Only the `size` and `rotate` of a part with `copies` can hold it. In JSON,
+ * `{ value: 'among', of }`.
+ * @param {number | import('./types.js').ValueNode} value  a number, or a value that gives one
+ * @returns {import('./types.js').ValueNode}
+ */
+export function among(value) {
+  return { value: "among", of: value };
+}
+/**
  * A value the caller supplies at draw time (DrawOptions.params), or `otherwise` (itself a value) when it doesn't.
  * @param {string} name
  * @param {any} [otherwise]
@@ -249,6 +259,7 @@ export const VALUE_KINDS = [
   "step",
   "once",
   "shared",
+  "among",
   "param",
   "lookup",
   "byVariant",
@@ -261,9 +272,9 @@ export const isValue = (v) =>
   VALUE_KINDS.includes(v.value);
 
 /**
- * Resolve a value in a context: `{ seed, key, pkey, idx, params, okey }`.
+ * Resolve a value in a context: `{ seed, key, pkey, idx, params, okey, copies }`.
  * key identifies the cell (path plus index), pkey the node regardless of cell (for once()); okey, when given, scopes a
- * keyed once (a built shape's, to that shape).
+ * keyed once (a built shape's, to that shape). copies is how many copies a built shape's part has, for among().
  */
 export function resolve(v, ctx, name) {
   if (!isValue(v)) return v;
@@ -300,6 +311,12 @@ export function resolve(v, ctx, name) {
       );
     case "shared":
       return resolve(v.of, { ...ctx, key: `${ctx.ckey ?? ""}#` }, v.key);
+    case "among": {
+      const n = resolve(v.of, ctx, name);
+      if (typeof n !== "number")
+        throw new Error(`among needs a number, not ${JSON.stringify(n)}`);
+      return n / ctx.copies;
+    }
     case "param": {
       const given = own(ctx.params, v.name);
       if (given !== undefined) return given;

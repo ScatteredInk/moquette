@@ -15,6 +15,7 @@ export {
   chance,
   once,
   shared,
+  among,
   param,
   lookup,
   byVariant,

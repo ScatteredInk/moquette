@@ -41,7 +41,7 @@ function inBox(cmds) {
 }
 
 // the built shapes on the page, drawn by geometry: a cutout of each, and those that vary for several designs
-const { range, once, pick, cutout, createGenerator } = lib;
+const { among, range, once, pick, cutout, createGenerator } = lib;
 const HEART = [
   ["M", 0, 0.425],
   ["L", -0.4, -0.005],
@@ -50,14 +50,6 @@ const HEART = [
   ["Z"],
 ];
 const leaf = () => once(range(0.38, 0.44), "leaf");
-// a petal from the box's centre to its top edge, and blooms of 4 to 6 of them
-const bloom = (n) => ({
-  parts: Array.from({ length: n }, (_, i) => ({
-    shape: "petal",
-    size: [5 / n, range(0.75, 1)],
-    rotate: range(((i - 0.1) * 360) / n, ((i + 0.1) * 360) / n),
-  })),
-});
 const BUILT = {
   heart: HEART,
   spade: {
@@ -89,14 +81,21 @@ const BUILT = {
     ["C", -0.155, -0.17, -0.05, -0.12, -0.05, 0],
     ["Z"],
   ],
-  "bloom-4": bloom(4),
-  "bloom-5": bloom(5),
-  "bloom-6": bloom(6),
-  bloom: { parts: [{ shape: pick("bloom-4", "bloom-5", "bloom-6") }] },
+  bloom: {
+    parts: [
+      {
+        shape: "petal",
+        copies: pick(4, 5, 6, 7),
+        rotate: range(-7, 7),
+        size: [among(range(3.9, 4.7)), range(0.72, 1)],
+      },
+    ],
+  },
+  other: { parts: [{ shape: "bloom", own: true }] },
 };
 function built() {
   const S = 120,
-    names = ["spade", "open-heart", "club", "bloom"];
+    names = ["spade", "open-heart", "club", "bloom", "other"];
   const gen = createGenerator({
     userShapes: BUILT,
     layouts: Object.fromEntries(
@@ -120,7 +119,12 @@ function built() {
       { name: "open-heart", svg: svg(items[0], "open-heart") },
       ...designs("club", 3),
     ],
-    blooms: designs("bloom", 5),
+    blooms: items.slice(0, 3).flatMap((item, i) =>
+      ["bloom", "other"].map((name) => ({
+        name: `${name}, design ${i + 1}`,
+        svg: svg(item, name),
+      })),
+    ),
   };
 }
 

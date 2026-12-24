@@ -103,7 +103,14 @@ export const DEFAULTS = freeze({
     overprint: false,
   },
   // a built shape's parts
-  part: { size: 1, at: [0.5, 0.5], rotate: 0, mirror: false, cut: false },
+  part: {
+    size: 1,
+    at: [0.5, 0.5],
+    rotate: 0,
+    mirror: false,
+    cut: false,
+    own: false,
+  },
   // the look
   look: { accents: 3, spread: true },
   palette: { ink: "#000000" },

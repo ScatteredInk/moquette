@@ -330,11 +330,15 @@ const grownBox = ({ a, b }) => [
 ];
 const boxesMeet = (p, q) =>
   p[2] >= q[0] && q[2] >= p[0] && p[3] >= q[1] && q[3] >= p[1];
+// what an edge takes to join, in edges tried against each other
+const BASE = 20;
 /**
  * Which of `others` each box meets, as their places in order: boxes in order of their left sides, so each is tried only
- * against those that begin before it ends. Boxes no wider than `widest` that begin further left end before it begins
+ * against those that begin before it ends. Boxes no wider than `widest` that begin further left end before it begins.
+ * `count`, when given, is told the work: for each box, how many it meets, a sixteenth of how
+ * many it is tried against, and BASE more for the edge itself.
  */
-function meeting(boxes, others) {
+function meeting(boxes, others, count) {
   const order = others
       .map((_, i) => i)
       .sort((i, j) => others[i][0] - others[j][0]),
@@ -346,9 +350,11 @@ function meeting(boxes, others) {
       if (others[order[mid]][0] < box[0] - widest) low = mid + 1;
       else high = mid;
     }
-    const found = [];
+    const found = [],
+      first = low;
     for (; low < order.length && others[order[low]][0] <= box[2]; low++)
       if (boxesMeet(box, others[order[low]])) found.push(order[low]);
+    count?.(BASE + found.length + (low - first) / 16);
     return found.sort((i, j) => i - j);
   });
 }
@@ -468,7 +474,7 @@ function along(e, p) {
  * A crossing that rounding carried past an edge's end is that end: the two points are one, the first of them in x then y,
  * and a piece whose ends become one is dropped.
  */
-function split(edges) {
+function split(edges, count) {
   const points = new Map(),
     merges = [];
   const add = (p) => {
@@ -483,7 +489,7 @@ function split(edges) {
   }
   const cut = edges.map(() => []),
     boxes = edges.map(grownBox);
-  meeting(boxes, boxes).forEach((met, i) => {
+  meeting(boxes, boxes, count).forEach((met, i) => {
     for (const j of met) {
       if (j <= i) continue;
       const e = edges[i],
@@ -505,14 +511,17 @@ function split(edges) {
     near = meeting(
       boxes,
       all.map((p) => [...p, ...p]),
+      count,
     );
   edges.forEach((e, i) => {
     for (const n of near[i]) if (passes(e, all[n])) cut[i].push(all[n]);
     // on one circle with another arc, it is split at that arc's ends
-    if (e.arc)
+    if (e.arc) {
+      count?.(edges.length / 16);
       for (const f of edges)
         if (f !== e && f.arc && sameCircle(e, f))
           for (const p of [f.a, f.b]) if (within(e, p)) cut[i].push(p);
+    }
   });
   // a crossing and the end it was carried past are one point
   const parent = new Map(all.map((p) => [keyOf(p), keyOf(p)]));
@@ -741,7 +750,7 @@ function round(list) {
  * pieces of each area along it. Each group of connected pieces has an outer face, beside its leftmost point, whose winding
  * numbers come from a ray to the left through the other groups. So the sides of every piece agree, by construction.
  */
-function combine(a, b, op) {
+function combine(a, b, op, count) {
   const tagged = [];
   for (const [set, list] of [
     [0, a],
@@ -752,7 +761,7 @@ function combine(a, b, op) {
         q = [round6(e.b[0]), round6(e.b[1])];
       if (!same(p, q)) tagged.push({ ...e, a: p, b: q, set });
     }
-  const pieces = split(tagged),
+  const pieces = split(tagged, count),
     ids = groups(pieces);
   // each edge once, with the pieces of each area along it: +1 for each one its way, -1 for each against it
   const edges = [];
@@ -835,6 +844,7 @@ function combine(a, b, op) {
       start = faces[f0][0];
     const w = [0, 0],
       m = [-v[0], v[1]];
+    count?.(edges.length / 8);
     edges.forEach(({ e, along }) => {
       if (find(e.a) === g) return;
       const mirrored = {
@@ -901,11 +911,12 @@ const NUDGES = [
  * The area two areas make, as edges: `a` and `b` are lists of edges, each filled by the nonzero rule, and `op` says
  * whether a point is in the result from whether it is in `a` and in `b`. Where points of the two lie so close together,
  * a step of the grid apart, that their pieces can't be laid out in the plane, `b` is moved by a step or two of the grid
- * and the area made again; drawn at any size, that is far less than the rounding of path data.
+ * and the area made again; drawn at any size, that is far less than the rounding of path data. `count`, when given, is told
+ * the work as it is done, a number that is the same in every engine; it can throw to stop it.
  * @throws {Error} if no such area closes, which would draw a wrong outline
  */
-export function booleanOp(a, b, op) {
-  const made = combine(a, b, op);
+export function booleanOp(a, b, op, count) {
+  const made = combine(a, b, op, count);
   if (made) return made;
   for (const [dx, dy] of NUDGES) {
     const moved = b.map((e) => ({
@@ -914,7 +925,7 @@ export function booleanOp(a, b, op) {
       b: [round6(e.b[0] + dx), round6(e.b[1] + dy)],
       arc: e.arc && { ...e.arc, cx: e.arc.cx + dx, cy: e.arc.cy + dy },
     }));
-    const again = combine(a, moved, op);
+    const again = combine(a, moved, op, count);
     if (again) return again;
   }
   throw new Error(
