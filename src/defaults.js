@@ -50,7 +50,14 @@ export const DEFAULTS = freeze({
   },
   concentric: { count: 200 },
   rays: { at: [0.5, 0.5], from: 0 },
-  subdivide: { ratio: 0.5, min: 1, rule: 0, ruleColour: "ink", stop: false },
+  subdivide: {
+    ratio: 0.5,
+    min: 1,
+    rule: 0,
+    ruleColour: "ink",
+    stop: false,
+    clip: true,
+  },
   // layout nodes
   fill: { strip: true, overprint: false },
   split: { rule: 0, ruleColour: "ink" },

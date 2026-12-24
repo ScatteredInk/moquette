@@ -26,7 +26,9 @@ import {
   pathData,
   lineData,
   outlineBox,
+  pastCell,
 } from "./geometry.js";
+import { mitreTips } from "./outline.js";
 import { DEFAULTS } from "./defaults.js";
 
 /* ── node constructors ── */
@@ -131,7 +133,8 @@ export function skew(angle, child) {
   return { type: "skew", angle, child };
 }
 /**
- * split in two across the longer side and recurse: `{ ratio, depth, min, stop, rule, ruleColour }`
+ * split in two across the longer side and recurse: `{ ratio, depth, min, stop, rule, ruleColour, clip }`; what the child
+ * draws in a block is clipped to the block, unless `clip` is false
  * @param {import('./types.js').SubdivideOptions} opts
  * @param {import('./types.js').RegionChild} child
  * @returns {import('./types.js').PatternNode}
@@ -186,6 +189,11 @@ const nestedTo = (n) => {
   return n;
 };
 const short = (c) => Math.min(c.w, c.h);
+/** the box round a line's points, [x0, y0, x1, y1] */
+const pointsBox = (points) => {
+  const [xs, ys] = [0, 1].map((k) => points.map((p) => p[k]));
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
 const centreOf = (c) => c.c || [c.w / 2, c.h / 2];
 const sub = (cell, x, y, w, h) => ({ w, h, m: mul(cell.m, translate(x, y)) });
 const boxPath = (cell) =>
@@ -454,14 +462,22 @@ function near(c, view, reach) {
     y0 - pad < view[3]
   );
 }
+/** the part of the view a box covers */
+const meet = (view, b) => [
+  Math.max(view[0], b[0]),
+  Math.max(view[1], b[1]),
+  Math.min(view[2], b[2]),
+  Math.min(view[3], b[3]),
+];
 const shift = (view, dx, dy) =>
   view && [view[0] + dx, view[1] + dy, view[2] + dx, view[3] + dy];
 
 /**
- * the extent of drawn SVG, read from its path data: generous for arcs (2r around the end point), curves (their
- * control points) and strokes
+ * the extent of drawn SVG, read from its path data: generous for arcs (2r around the end point) and curves (their
+ * control points). A stroke reaches half its width; in a block, `mitred`, an outline or a line is allowed the 4 times that
+ * of SVG's mitre limit
  */
-function drawnBounds(svg) {
+function drawnBounds(svg, mitred = false) {
   let x0 = Infinity,
     y0 = Infinity,
     x1 = -Infinity,
@@ -474,7 +490,8 @@ function drawnBounds(svg) {
   };
   // each path's data, and its stroke width (half of which reaches beyond the path), read from the same tag
   for (const m of svg.matchAll(/<path d="([^"]+)"([^>]*)>/g)) {
-    const pad = (Number(/stroke-width="([\d.]+)"/.exec(m[2])?.[1]) || 0) / 2;
+    const width = Number(/stroke-width="([\d.]+)"/.exec(m[2])?.[1]) || 0,
+      pad = width * (mitred && m[2].includes('fill="none"') ? 2 : 0.5);
     for (const c of m[1].matchAll(/([MLACQ])([^MLACQZ]*)/g)) {
       const n = c[2]
         .trim()
@@ -545,10 +562,10 @@ export function countParts(cmds, budget) {
   for (let i = 0; i < (cmds.parts ?? 0); i++) countNode(budget);
 }
 // The ids inside one painted pattern: `<paint id>-<name>`, where a name is a reused cell's number, that number and `c` for
-// its clip, or `k` and a number for any other clip, all in base 36. The same name can come from two of these (cell 20's
-// clip and clip 12 are both `kc`), so every id is made here: a name already in the drawing gets a `_`, which no name holds,
-// so it never takes a later one's place. The numbers don't depend on it, so a drawing whose names all differ holds them as
-// they are
+// its clip, that number, `b` and a number for the clip of a block in it, or `k` and a number for any other clip, all in
+// base 36. The same name can come from two of these (cell 20's clip and clip 12 are both `kc`), so every id is made here: a
+// name already in the drawing gets a `_`, which no name holds, so it never takes a later one's place. The numbers don't
+// depend on it, so a drawing whose names all differ holds them as they are
 const makeId = (ids, name) => {
   let id = `${ids.prefix}-${name}`;
   while (ids.made.has(id)) id += "_";
@@ -561,11 +578,55 @@ const dropIds = (ids, count) => {
   while (ids.order.length > count) ids.made.delete(ids.order.pop());
 };
 const freshId = ({ ids }) => makeId(ids, `k${(ids.n++).toString(36)}`);
+const clipGroup = (id, d, body) =>
+  `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
 /** a drawing clipped to SVG path data; nothing when there is nothing to clip */
-const clipTo = (d, body, ctx) => {
-  if (!body) return "";
-  const id = freshId(ctx);
-  return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
+const clipTo = (d, body, ctx) => (body ? clipGroup(freshId(ctx), d, body) : "");
+
+/* ── blocks: what subdivide leaves, clipped (unless its `clip` is false) only where something in one can leave it ──
+   `ctx.block` is the block a node is drawn straight in, { cell, clip }, with `clip` set once something drawn there can leave
+   it. It is null in a frame or an outline of its own. In one that can leave the block, `view` is cut down to the block
+   (`cut`), so lattice cells that can't show in it are left out. */
+// how much larger than a block its clip is on each side, in page pixels, and what is taken for rounding
+const BLOCK_EDGE = 0.25,
+  ROUNDING = 1e-6;
+const blockClip = (cell) => grow(cell, BLOCK_EDGE);
+// the nodes that draw within the region they are given; a shape and a line are measured (leavesBlock)
+const KEEPS_IN = new Set([
+  "ground",
+  "layers",
+  "subdivide",
+  "ref",
+  "strip",
+  "shape",
+  "line",
+]);
+/** what `write` draws, given its context, where it can leave the block: the block is clipped if that is anything */
+function leaving(ctx, write) {
+  const { block } = ctx;
+  if (!block) return write(ctx);
+  const view = meet(ctx.view, bounds(blockClip(block.cell)));
+  const out = write({ ...ctx, block: null, view, cut: true });
+  if (out) block.clip = true;
+  return out;
+}
+/** whether a box, `pad` page pixels larger on every side, or one of the points (on the page) reaches past a block's clip */
+const leavesBlock = (block, box, pad, points = []) =>
+  pastCell(block.cell, box, pad, points) > BLOCK_EDGE + ROUNDING;
+// In a lattice cell that later cells may copy, a block's clip is numbered in the cell, as `<0>`, which no SVG holds, so
+// that alike cells are written alike; writeBlockIds puts the ids in where the cell is written
+const clipBlock = (cell, body, ctx) => {
+  const d = boxPath(blockClip(cell));
+  return ctx.cellBlocks
+    ? clipGroup(`<${ctx.cellBlocks.n++}>`, d, body)
+    : clipTo(d, body, ctx);
+};
+const writeBlockIds = (body, ids, name) => {
+  const made = new Map();
+  return body.replace(/<(\d+)>/g, (_, n) => {
+    if (!made.has(n)) made.set(n, makeId(ids, `${name}b${(+n).toString(36)}`));
+    return made.get(n);
+  });
 };
 
 function draw(node, cell, ctx) {
@@ -579,18 +640,27 @@ function draw(node, cell, ctx) {
       throw new Error(
         `a layout node ("${node.type}") in a pattern's region is drawn only by a generator's draw`,
       );
-    return ctx.layout(node, cell, ctx);
+    return leaving(ctx, (c) => ctx.layout(node, cell, c));
   }
   countNode(ctx.budget);
   if (node.when !== undefined && !resolve(node.when, ctx, "when")) return "";
-  if (node.opacity === undefined) return drawNode(node, cell, ctx);
+  const whole = (c) =>
+    KEEPS_IN.has(node.type)
+      ? drawNode(node, cell, c)
+      : leaving(c, (inner) => drawNode(node, cell, inner));
+  if (node.opacity === undefined) return whole(ctx);
   const opacity = drawnOpacity(
     checkNumber(node.type, "opacity", resolve(node.opacity, ctx, "opacity")),
   );
-  // at 0 the node is still drawn, so it is refused where it would be at 1, but no later cell is a <use> of one inside it
-  const reuse =
-    ctx.reuse && opacity === 0 ? { n: 0, seen: new Map() } : ctx.reuse;
-  return fade(drawNode(node, cell, { ...ctx, reuse }), opacity);
+  if (opacity > 0) return fade(whole(ctx), opacity);
+  // at 0 the node is still drawn, so it is refused where it would be at 1, but no later cell is a <use> of one inside it,
+  // and its block isn't clipped for it
+  whole({
+    ...ctx,
+    reuse: ctx.reuse && { n: 0, seen: new Map() },
+    block: ctx.block && { ...ctx.block },
+  });
+  return "";
 }
 /** a pattern node, drawn whole */
 function drawNode(node, cell, ctx) {
@@ -640,6 +710,25 @@ function drawNode(node, cell, ctx) {
         sx = size * cell.w;
         sy = size * cell.h;
       }
+      // a box in the units of the shape or line as it is drawn, sized, turned and mirrored: a cell
+      const sized = ([x0, y0, x1, y1]) => {
+        const kx = mir === "x" ? -sx : sx,
+          ky = mir === "y" ? -sy : sy,
+          xs = [x0 * kx, x1 * kx],
+          ys = [y0 * ky, y1 * ky],
+          x = Math.min(...xs),
+          y = Math.min(...ys);
+        return {
+          w: Math.max(...xs) - x,
+          h: Math.max(...ys) - y,
+          m: mul(cell.m, mul(translate(cx, cy), mul(rot, translate(x, y)))),
+        };
+      };
+      // drawn as one that leaves its block, if it is in one and `leaves`
+      const measured = (leaves, write) =>
+        ctx.block && leaves()
+          ? leaving(ctx, write)
+          : write({ ...ctx, block: null });
       if (node.type === "line") {
         const m = mul(
           cell.m,
@@ -663,10 +752,20 @@ function drawNode(node, cell, ctx) {
         const dashes = dash?.length
           ? ` stroke-dasharray="${dash.map((d) => round(d * scaleOf(m))).join(" ")}"${(node.dashOffset ?? DEFAULTS.line.dashOffset) ? ` stroke-dashoffset="${round(num("dashOffset") * scaleOf(m))}"` : ""}`
           : "";
-        return piece(
-          c,
+        const width = Math.max(
+          1,
+          num("width", DEFAULTS.line.width) * scaleOf(m),
+        );
+        // twice the width round the points holds the line's caps and joins
+        return measured(
           () =>
-            `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(Math.max(1, num("width", DEFAULTS.line.width) * scaleOf(m)))}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : DEFAULTS.line.cap}" stroke-linejoin="miter"${dashes}/>`,
+            leavesBlock(ctx.block, sized(pointsBox(node.points)), 2 * width),
+          () =>
+            piece(
+              c,
+              () =>
+                `<path d="${lineData(node.points, m)}" fill="none" stroke="${c}" stroke-width="${round(width)}" stroke-linecap="${CAPS.has(node.cap) ? node.cap : DEFAULTS.line.cap}" stroke-linejoin="miter"${dashes}/>`,
+            ),
         );
       }
       const kind = v("kind"),
@@ -683,6 +782,17 @@ function drawNode(node, cell, ctx) {
       );
       const sw =
         node.strokeWidth === undefined ? undefined : num("strokeWidth");
+      // Whether it leaves its block: a filled shape and a child's clip reach a quarter pixel past the outline, as the
+      // block's clip does past the block; a stroke half its width, and farther at its corners
+      const leaves = (stroked, solid) => {
+        const box = sized(outlineBox(cmds)),
+          half = (sw * short(cell) * scaleOf(cell.m)) / 2;
+        return (
+          (solid && pastCell(ctx.block.cell, box) > ROUNDING) ||
+          (stroked &&
+            leavesBlock(ctx.block, box, half, mitreTips(cmds, m, half)))
+        );
+      };
       if (filled) {
         // the child's frame: the outline's bounding box at its drawn size, turned, mirrored and stretched with the shape
         const [x0, y0, x1, y1] = outlineBox(cmds),
@@ -716,30 +826,41 @@ function drawNode(node, cell, ctx) {
           m,
           mul(translate(mx, my), mul(scale(kx, ky), translate(-mx, -my))),
         );
-        let out = clipTo(
-          pathData(cmds, grown),
-          draw(node.child, frame, nested(ctx, "^")),
-          ctx,
-        );
         // the edge, over the child, in stroke, else colour
         const ec =
           node.stroke !== undefined ? colourOf(node, "stroke", ctx) : c;
-        if (sw > 0 && ec)
-          out += piece(
-            ec,
-            () =>
-              `<path d="${pathData(cmds, m)}" fill="none" stroke="${ec}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`,
-          );
-        return out;
+        const edged = sw > 0 && ec;
+        return measured(
+          () => leaves(edged, true),
+          (inner) => {
+            const out = clipTo(
+              pathData(cmds, grown),
+              draw(node.child, frame, nested(inner, "^")),
+              ctx,
+            );
+            return edged
+              ? out +
+                  piece(
+                    ec,
+                    () =>
+                      `<path d="${pathData(cmds, m)}" fill="none" stroke="${ec}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`,
+                  )
+              : out;
+          },
+        );
       }
       if (sw !== undefined && sw <= 0) return ""; // an outline with no width draws nothing
       const sc =
         sw && node.stroke !== undefined ? colourOf(node, "stroke", ctx) : c;
-      return piece(sw ? sc : c, () =>
-        sw
-          ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${sc}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`
-          : // a hairline of the fill colour closes the antialiasing seams where shapes in neighbouring cells meet
-            `<path d="${pathData(cmds, m)}" fill="${c}" stroke="${c}" stroke-width=".5"/>`,
+      return measured(
+        () => leaves(sw && sc, !sw),
+        () =>
+          piece(sw ? sc : c, () =>
+            sw
+              ? `<path d="${pathData(cmds, m)}" fill="none" stroke="${sc}" stroke-width="${round(sw * short(cell) * scaleOf(cell.m))}" stroke-linejoin="miter"/>`
+              : // a hairline of the fill colour closes the antialiasing seams where shapes in neighbouring cells meet
+                `<path d="${pathData(cmds, m)}" fill="${c}" stroke="${c}" stroke-width=".5"/>`,
+          ),
       );
     }
     case "repeat": {
@@ -805,7 +926,7 @@ function drawNode(node, cell, ctx) {
         const fresh = () => freshId(ctx);
         if (!reuse) {
           const out = drawCell(c, kc, idx);
-          if (!ctx.inLattice && misses(drawnBounds(out), ctx.view)) {
+          if (!ctx.inLattice && misses(drawnBounds(out, ctx.cut), ctx.view)) {
             uncount();
             continue;
           } // drawn, but wholly outside the region
@@ -816,10 +937,10 @@ function drawNode(node, cell, ctx) {
           local = { ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] };
         const body = drawCell(
           local,
-          { ...kc, view: shift(kc.view, -e, -f) },
+          { ...kc, view: shift(kc.view, -e, -f), cellBlocks: { n: 0 } },
           idx,
         );
-        if (misses(drawnBounds(body), shift(ctx.view, -e, -f))) {
+        if (misses(drawnBounds(body, ctx.cut), shift(ctx.view, -e, -f))) {
           uncount();
           continue;
         } // drawn, but wholly outside the region
@@ -837,7 +958,7 @@ function drawNode(node, cell, ctx) {
         const name = (reuse.n++).toString(36),
           id = makeId(ctx.ids, name);
         reuse.seen.set(body, { id, e, f });
-        s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(body, local, clip && makeId(ctx.ids, `${name}c`))}</g>`;
+        s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(writeBlockIds(body, ctx.ids, name), local, clip && makeId(ctx.ids, `${name}c`))}</g>`;
       }
       return s;
     }
@@ -991,6 +1112,7 @@ function drawNode(node, cell, ctx) {
         )
       )
         throw new Error(`subdivide needs a depth from 1 to ${MAX_DEPTH}`);
+      const clips = node.clip ?? DEFAULTS.subdivide.clip;
       const rule = node.rule || DEFAULTS.subdivide.rule,
         lw = rule ? rule * short(cell) : 0,
         ink = lw
@@ -1000,12 +1122,22 @@ function drawNode(node, cell, ctx) {
         throw new Error(
           `"${node.ruleColour || DEFAULTS.subdivide.ruleColour}" is not a colour slot here`,
         );
+      // a block divided further is clipped where something it is divided into reaches past it: a line along a cut, or a
+      // block of a `ratio` outside 0 to 1
+      const inBlock = (part, body) => {
+        const { block } = ctx;
+        if (block && body && leavesBlock(block, part, 0)) block.clip = true;
+        return body;
+      };
       const bar = (c, x, y, w, h) =>
         lw
-          ? piece(
-              ink,
-              () =>
-                `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>`,
+          ? inBlock(
+              sub(c, x, y, w, h),
+              piece(
+                ink,
+                () =>
+                  `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), c.m)}" fill="${ink}"/>`,
+              ),
             )
           : "";
       let leaf = 0;
@@ -1026,8 +1158,16 @@ function drawNode(node, cell, ctx) {
           tiny ||
           (d >= (node.min ?? DEFAULTS.subdivide.min) &&
             resolve(node.stop ?? DEFAULTS.subdivide.stop, cc, "stop"))
-        )
-          return draw(node.child, c, { ...cc, idx: { d, i: leaf++ } });
+        ) {
+          // with `clip: false`, what the child draws can leave the block this node is in, if any, so that one stays its block
+          const block = clips ? { cell: c, clip: false } : ctx.block;
+          const out = draw(node.child, c, {
+            ...cc,
+            idx: { d, i: leaf++ },
+            block,
+          });
+          return inBlock(c, clips && block.clip ? clipBlock(c, out, ctx) : out);
+        }
         const r = checkNumber(
           "subdivide",
           "ratio",

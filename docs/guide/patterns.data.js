@@ -55,6 +55,10 @@ const EXAMPLES = {
 )`,
   subdivide: `subdivide({ depth: 5, min: 2, ratio: range(.3, .7), stop: chance(.4), rule: .03 },
   ground(pick('b', 'b', 'b', 'a', 'c', 'base')))`,
+  overrun: `subdivide({ depth: 3, min: 2, stop: chance(.4), rule: .03, clip: false }, layers(
+  ground(cycle('b', 'base')),
+  turn(30, row({ size: .1 }, ground(cycle('a', null)))),
+))`,
   recursion: `const patterns = {
   carpet: layers(ground('b'), repeat({ lattice: 'square', across: 3 }, layers(
     ref('carpet', { depth: 2,

@@ -75,7 +75,8 @@ export function turn(angle: import("./types.js").Value<number>, child: import(".
  */
 export function skew(angle: import("./types.js").Value<number>, child: import("./types.js").RegionChild): import("./types.js").PatternNode;
 /**
- * split in two across the longer side and recurse: `{ ratio, depth, min, stop, rule, ruleColour }`
+ * split in two across the longer side and recurse: `{ ratio, depth, min, stop, rule, ruleColour, clip }`; what the child
+ * draws in a block is clipped to the block, unless `clip` is false
  * @param {import('./types.js').SubdivideOptions} opts
  * @param {import('./types.js').RegionChild} child
  * @returns {import('./types.js').PatternNode}

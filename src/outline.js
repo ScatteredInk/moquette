@@ -8,7 +8,7 @@
 // outlines. Every point is rounded to 6 decimal places, and after that the working uses only + − × ÷ and square roots,
 // which every JavaScript engine rounds alike, so an outline is the same in every engine.
 
-import { cubicOf } from "./geometry.js";
+import { apply, cubicOf } from "./geometry.js";
 
 /** a number rounded to 6 decimal places, never -0 */
 export const round6 = (n) => {
@@ -932,6 +932,58 @@ function tangentAt(e, end) {
     vy = e.arc.cy - p[1];
   // turned a quarter turn from the centre's direction: the centre is on the left of travel when ccw
   return e.arc.ccw ? [vy, -vx] : [-vy, vx];
+}
+/** the direction of a curve at its start or its end: towards the nearest of its points that isn't there */
+function curveHeading(c, end) {
+  const points = [0, 2, 4, 6].map((i) => [c[i], c[i + 1]]);
+  if (end) points.reverse();
+  const [p] = points,
+    q = points.find((o) => !same(o, p));
+  return end ? [p[0] - q[0], p[1] - q[1]] : [q[0] - p[0], q[1] - p[1]];
+}
+/**
+ * The points on the page a stroke along shape commands reaches at its mitred corners, under the matrix `m`, `half` its
+ * width to each side. A corner sharper than SVG's mitre limit of 4 is cut off, within `half` of the outline
+ */
+export function mitreTips(cmds, m, half) {
+  const tips = [];
+  // the direction an edge leaves its start or arrives at its end, on the page: at the ends of a curve the curve's own, as
+  // the lines that stand for it are a few degrees off, which moves the tip of a sharp corner
+  const heading = (e, end) => {
+    const [x, y] =
+        e.curve && (end ? e.curve.to === 1 : e.curve.from === 0)
+          ? curveHeading(e.curve.cubic, end)
+          : tangentAt(e, end),
+      dx = m[0] * x + m[2] * y,
+      dy = m[1] * x + m[3] * y,
+      l = Math.hypot(dx, dy);
+    return [dx / l, dy / l];
+  };
+  // each subpath by itself, round which its edges run; after a Z the next begins where that one did
+  const subpaths = [];
+  for (const c of cmds) {
+    if (c[0] === "M") subpaths.push([c]);
+    else if (c[0] === "Z") subpaths.push([subpaths.at(-1)[0]]);
+    else subpaths.at(-1).push(c);
+  }
+  for (const edges of subpaths.map((path) => edgesOf(path)))
+    edges.forEach((e, i) => {
+      const next = edges[(i + 1) % edges.length];
+      // the lines of one curve meet in no corner
+      if (e.curve && continues(e, next)) return;
+      const [ux, uy] = heading(e, true),
+        [vx, vy] = heading(next, false);
+      // how far the tip is from the corner, in half widths: 1 along a line, more the sharper the corner
+      const reach = Math.sqrt(2 / (1 + ux * vx + uy * vy)),
+        ox = ux - vx,
+        oy = uy - vy,
+        l = Math.hypot(ox, oy);
+      if (!(reach <= 4 && l > EPS)) return;
+      const [x, y] = apply(m, e.b[0], e.b[1]),
+        k = (half * reach) / l;
+      tips.push([x + ox * k, y + oy * k]);
+    });
+  return tips;
 }
 const curvature = (e) => (!e.arc ? 0 : (e.arc.ccw ? 1 : -1) / e.arc.r);
 

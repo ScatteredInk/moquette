@@ -39,7 +39,7 @@ Stretching keeps curved shapes, stars, polygons and hexagons in proportion; othe
 
 ## Values
 
-Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule` and `ruleColour`; ref's `depth`; and the `at` arrays, whose elements can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. `opacity` is kept from 0 to 1 in the same way. A shape without a child whose `strokeWidth` is 0 or less is not drawn; a shape with a child draws the child without an edge.
+Most settings accept a constant or a value node. These take plain values only: repeat's `bleed`, `group`, `of`, `overlap` and `clip`; shape's `stretch`; line's `cap`; subdivide's `depth`, `min`, `rule`, `ruleColour` and `clip`; ref's `depth`; and the `at` arrays, whose elements can be values. Number settings must be numbers. Thicknesses, sizes, stroke widths and rules can't be given below 0; one that a value node or param resolves below 0 counts as 0. `opacity` is kept from 0 to 1 in the same way. A shape without a child whose `strokeWidth` is 0 or less is not drawn; a shape with a child draws the child without an edge.
 
 | value | result |
 |---|---|
@@ -199,7 +199,7 @@ Copies made by a symmetry share the cell's random values, so a symmetric cell st
 
 ## Regions
 
-A region is the part of a drawing a node gives its child. It has a **frame**, a rectangle with its own axes in which sizes and lattices are measured, and a shape or a wedge also has an **outline** that clips the child.
+A region is the part of a drawing a node gives its child. It has a **frame**, a rectangle with its own axes in which sizes and lattices are measured, and a shape, a wedge or a block of `subdivide` also has an **outline** that clips the child (a block's doesn't with [`clip: false`](#recursion)).
 
 | node | its child's regions |
 |---|---|
@@ -227,7 +227,7 @@ patterns: {
 **Frames and outlines:**
 - A shape's child is framed by the outline's bounding box at its drawn size, turned, mirrored and stretched with the shape: in `shape('hexagon', { size: .5 }, child)` in a 100 × 100 cell, the frame is 43.3 × 50.
 - A wedge's frame is turned along its ray. x runs from the ray's point along the middle of the wedge, for one length for every wedge: the distance from the point to the region's farthest corner. y runs across, as wide as the wedge is at that length. A wedge of 180° or more (`count` 1 or 2) holds nothing.
-- The child is clipped to the outline grown by a quarter pixel on each side of its box, so neighbouring shapes and wedges meet without a seam. With a child, a shape or wedge needs no `colour`. A shape's `strokeWidth` draws its edge over the child, in `stroke`, else `colour`; with neither, or a `strokeWidth` of 0 or less, it draws no edge. Without a child, both draw as before.
+- The child is clipped to the outline grown by a quarter pixel on each side of its box, so neighbouring shapes, wedges and blocks meet without a seam. The other regions don't clip: a lattice's cells do with `clip: true`, and what `turn`, `skew` and `concentric` hold reaches as far as the outline round them. With a child, a shape or wedge needs no `colour`. A shape's `strokeWidth` draws its edge over the child, in `stroke`, else `colour`; with neither, or a `strokeWidth` of 0 or less, it draws no edge. Without a child, both draw as before.
 
 **Counters.** A region's child gets its counters from the nearest node that gives them: `repeat`'s cells give its lattice's counters, plus `copy` when its symmetry makes copies; `concentric`'s copies and `rays`' wedges give `column` and `copy`; `subdivide`'s blocks give `column`. `layers`, `turn`, `skew`, `shape`, `ref` and layout nodes pass on what they were given, and `depth` works everywhere.
 
@@ -243,7 +243,11 @@ layers(ground('base'), lookup('suit', { spade: shape('spade', { colour: 'ink' })
 
 ## Recursion
 
-- `subdivide({ ratio, depth, min, stop, rule, ruleColour }, child)` splits a cell in two across its longer side and recurses into each half. A cell stops splitting at `depth` (a whole number from 1 to 64), when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels (twice `minCell`). `child` fills the cells that are left; `rule` draws a line of that width (a fraction of the first cell's shorter side) along each cut. When the layout lays a [grid](/guide/layouts#a-grid-over-a-region) over the region, the cuts keep to its lines. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
+- `subdivide({ ratio, depth, min, stop, rule, ruleColour, clip }, child)` splits a cell in two across its longer side and recurses into each half. A cell stops splitting at `depth` (a whole number from 1 to 64), when `stop` resolves true (once at least `min` levels deep), or when it is smaller than two pixels (twice `minCell`). `child` fills the cells that are left, the blocks. `rule` draws a line of that width (a fraction of the first cell's shorter side) along each cut, over the blocks. When the layout lays a [grid](/guide/layouts#a-grid-over-a-region) over the region, the cuts keep to its lines. Inside `child`, `depth` counts the levels and `column` numbers the blocks in drawing order, so `ground(cycle('a', 'b', 'c'))` gives neighbouring blocks different colours.
+- `clip` on a `subdivide` is `true` or `false`:
+  - `true`, the default: what `child` draws in a block is clipped to the block, so a turned screen in one doesn't reach the next.
+  - `false`: blocks clip nothing. What reaches past one is drawn over the blocks and rules drawn before it, and under those drawn after.
+  - Each `subdivide` has its own setting. One with `clip: false` in a block of one that clips runs over its own blocks, and is cut at the edge of the block that holds it.
 - `ref(name, { depth, else })` draws the named pattern in the current cell. `name` can be a value whose results are written in the look, resolved in each region: `ref(cycle('stripes', 'dots'), { depth: 1 })` draws stripes and dots in turn by column, and `ref(lookup('suit', { spade: 'stripes', heart: 'dots' }), { depth: 1 })` chooses by the item's params. `lookup`, `byVariant`, `byChoice`, `cycle`, `cycleBy`, `pick`, `once` and `shared` can give it; a `param` can't. Every name it can give must be a pattern. A pattern that refers to itself, directly or through other patterns (a ref recurses when any name it can give can reach it), is drawn inside itself up to `depth` times (a whole number from 1 to 64) or until the cell is smaller than two pixels (twice `minCell`); after that, `else` is drawn. Patterns that refer to each other in a loop are each drawn up to their `depth` times, so a loop through several patterns nests that many levels for each pattern in it, within the limits below. Other patterns are drawn at any size and are not stopped by `depth`. The `depth` counter that `cycleBy('depth', …)` reads is not the same count: it counts every enclosing `ref`, whatever it names (1 for the first), or the `subdivide` level, so `cycleBy('depth', …)` varies colours or sizes by level.
 - Grounds that meet at fractional coordinates show antialiasing seams between them. A ground laid beneath the recursion, as in the `ref` example below, hides them.
 
@@ -252,6 +256,13 @@ layers(ground('base'), lookup('suit', { spade: shape('spade', { colour: 'ink' })
 <div v-html="ex.subdivide.code"></div>
 
 <div v-html="ex.subdivide.svg"></div>
+</div>
+
+<div class="example">
+
+<div v-html="ex.overrun.code"></div>
+
+<div v-html="ex.overrun.svg"></div>
 </div>
 
 <div class="example">
@@ -299,8 +310,9 @@ createGenerator({
 
 ## Output
 
-**Limits.** One drawing may write at most 250,000 pattern nodes across all its patterns, counting the layout nodes in their regions, the slot patterns those draw and the parts of built shapes, not counting lattice cells drawn outside the region or written as copies of an identical cell, and may visit at most 2,500,000; a symmetry has at most 360 copies, `rays` at most 3600 rays, a lattice at most 20,000 cells, and `subdivide` levels and `ref`s may nest at most 256 deep in total. Beyond these, drawing stops with an error that says which limit was reached. Each part of a built shape counts every time the shape is drawn, in a pattern or a cutout, with the parts of the built shapes it names. The limits bound the output's size, not drawing time: a pattern whose identical lattice cells each hold a large body is counted once per cell written, so it can stay within them and still take tens of seconds to draw.
+**Limits.** One drawing may write at most 250,000 pattern nodes across all its patterns, counting the layout nodes in their regions, the slot patterns those draw and the parts of built shapes, not counting lattice cells drawn outside the region or the clipped block that holds them, or written as copies of an identical cell, and may visit at most 2,500,000; a symmetry has at most 360 copies, `rays` at most 3600 rays, a lattice at most 20,000 cells, and `subdivide` levels and `ref`s may nest at most 256 deep in total. Beyond these, drawing stops with an error that says which limit was reached. Each part of a built shape counts every time the shape is drawn, in a pattern or a cutout, with the parts of the built shapes it names. The limits bound the output's size, not drawing time: a pattern whose identical lattice cells each hold a large body is counted once per cell written, so it can stay within them and still take tens of seconds to draw.
 
 - Coordinates are rounded to two decimal places, and right-angle rotations use exact values.
 - Filled shapes, and grounds inside `subdivide`, carry a 0.5-unit outline in their own colour, which closes antialiasing seams between neighbouring cells.
-- Within the outermost lattice, identical cells are written once and repeated with `<use>`, and cells drawn wholly outside the region are omitted.
+- Within the outermost lattice, identical cells are written once and repeated with `<use>`. Lattice cells drawn wholly outside the region, or the clipped block of `subdivide` that holds the lattice, are omitted.
+- Unless its `clip` is `false`, a block of `subdivide` is written with a clip only if something in it can reach past the block. It has none when it holds only `ground`s, shapes and lines whose box, with their stroke, lies within it, and further blocks.
