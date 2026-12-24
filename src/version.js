@@ -4,7 +4,7 @@
  * The installed version of moquette, such as "0.5.0".
  * @type {string}
  */
-export const version = "0.4.0";
+export const version = "0.5.0";
 
 // major.minor, as a look's `moquette` holds it
 const MAJOR_MINOR = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
