@@ -180,8 +180,12 @@ export function checkBuilt(name, spec) {
       checkPartValue(part[k], `${at}.${k}`);
       checkValue(part[k], `${at}.${k}`, copied);
       for (const [v, path] of valuesIn(part[k], `${at}.${k}`)) {
-        if (v.value === "among")
+        if (v.value === "among") {
           checkNumbers(v.of, `${path}.of`, "among's value");
+          for (const [inner, within] of valuesIn(v.of, `${path}.of`))
+            if (inner.value === "among")
+              fail(within, "among can't be inside another among");
+        }
         if (k === "copies" && NOT_WHOLE.includes(v.value))
           fail(
             path,
@@ -373,10 +377,12 @@ export function shapesFor(shapes, built, rigid, seed, params) {
       limited = scope !== "";
     const worked = (n) => {
       if (limited) made.work += n;
-      if (made.work > MAX_WORK)
+      if (made.work > MAX_WORK) {
+        const own = scope !== "" || built[name].parts.some((part) => part.own);
         throw new Error(
-          `userShapes.${name}: its parts take too much work to join; use fewer parts or copies, or parts that cross each other less`,
+          `userShapes.${name}: its parts take too much work to join; use fewer parts or copies, ${own ? "own on fewer parts, " : ""}or parts that cross each other less`,
         );
+      }
     };
     const join = (edges, cut) => {
       const op = cut ? (a, b) => a && !b : (a, b) => a || b;
