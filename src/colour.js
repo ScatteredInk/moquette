@@ -109,14 +109,28 @@ export function coloursIn(design) {
     );
   if (typeof design.colours !== "object" || Array.isArray(design.colours))
     throw new Error("a design's colours must be an object: { role: colour }");
-  return Object.fromEntries(
-    Object.entries(design.colours).filter(([, c]) => c != null),
-  );
+  const given = Object.entries(design.colours).filter(([, c]) => c != null);
+  for (const [role, c] of given)
+    if (typeof c !== "string")
+      throw new Error(
+        `a design's colours.${role} must be the name of a colour, not ${JSON.stringify(c)}`,
+      );
+  return Object.fromEntries(given);
 }
 
-/** whether a design holds its colours, in either form */
+/** the colours to keep of a design check refuses: those of coloursIn, but none when they can't be read, and only names */
+export const coloursLeft = (design) => {
+  const { colours } = design;
+  if (colours === null || typeof colours !== "object" || Array.isArray(colours))
+    return colours == null ? coloursIn(design) : {};
+  return Object.fromEntries(
+    Object.entries(colours).filter(([, c]) => typeof c === "string"),
+  );
+};
+
+/** whether a design is whole, its colours chosen; one with `colours` and no `patterns` is a draft that keeps them */
 export const hasColours = (design) =>
-  design.colours != null || design.base != null;
+  design.colours != null ? design.patterns != null : design.base != null;
 
 /**
  * The fields a design's colours are hashed as in a drawing's ids: as stored in the earlier form, and in that form too for
@@ -139,6 +153,20 @@ export function hashedColours(design) {
         ...(contrast !== undefined && { contrast }),
       }
     : { colours: design.colours };
+}
+
+/** the hex value of a palette's colour by its name, for a palette whose colours are checked */
+export function paletteHex(palette) {
+  if (!palette || typeof palette.colours !== "object")
+    throw new Error('a palette needs colours: { name: "#rrggbb", … }');
+  for (const [name, hex] of Object.entries(palette.colours))
+    if (!/^#[0-9a-f]{6}$/i.test(hex))
+      throw new Error(`colour "${name}" must be a hex colour like #1d2a6b`);
+  return (name) => {
+    const hex = own(palette.colours, name);
+    if (!hex) throw new Error(`"${name}" is not a colour in this palette`);
+    return hex;
+  };
 }
 
 /**
@@ -177,22 +205,13 @@ export function colourScheme(
       `accents must be a whole number from 0 to ${MAX_ACCENTS} (accent slots a to z); got ${JSON.stringify(accents)}`,
     );
   }
-  if (!palette || typeof palette.colours !== "object")
-    throw new Error('a palette needs colours: { name: "#rrggbb", … }');
-  const names = Object.keys(palette.colours);
-  for (const n of names)
-    if (!/^#[0-9a-f]{6}$/i.test(palette.colours[n]))
-      throw new Error(`colour "${n}" must be a hex colour like #1d2a6b`);
+  const hex = paletteHex(palette),
+    names = Object.keys(palette.colours);
   const need = accents + 3;
   if (names.length < need)
     throw new Error(
       `a palette needs at least ${need} colours for ${accents} accents (base, accents, contrast and one spare); this one has ${names.length}`,
     );
-  const hex = (n) => {
-    const v = own(palette.colours, n);
-    if (!v) throw new Error(`"${n}" is not a colour in this palette`);
-    return v;
-  };
   for (const n of palette.loud || []) hex(n);
   const ink = palette.ink || DEFAULTS.palette.ink;
   if (!/^#[0-9a-f]{6}$/i.test(ink))
@@ -291,6 +310,11 @@ export function colourScheme(
       if (pinned.accents) {
         if (!Array.isArray(pinned.accents) || pinned.accents.length !== accents)
           throw new Error(`a design needs exactly ${accents} accents`);
+        const lacks = pinned.accents.indexOf(undefined);
+        if (given.colours != null && lacks >= 0)
+          throw new Error(
+            `the colours pinned have no "${slotOf(lacks)}"; accents are pinned all together`,
+          );
         pinned.accents.forEach(hex);
         if (new Set(pinned.accents).size !== accents)
           throw new Error(
@@ -421,7 +445,10 @@ export function colourScheme(
    * contrast and each accent in its place, as far as these are colours of the palette, all different
    */
   function renew(stored, compose) {
-    const design = inOldForm(stored);
+    const design =
+      stored.colours == null
+        ? stored
+        : inOldForm({ colours: coloursLeft(stored) });
     const has = (c) => own(palette.colours, c) !== undefined;
     const pins = {};
     if (has(design.base)) pins.base = design.base;

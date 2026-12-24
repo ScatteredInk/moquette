@@ -52,6 +52,27 @@ export type ColourRules = {
     neighboursShare?: boolean | undefined;
 };
 /**
+ * A colour role: a hex colour, the same in every design, or a role whose colour is chosen for each design.
+ */
+export type ColourRole = string | ChosenRole;
+/**
+ * A colour role whose colour is chosen from the palette for each design.
+ */
+export type ChosenRole = {
+    /**
+     * the palette colours it may take, by name (default: every colour of the palette, in a variant of the variant's); with `rhythm`, several such lists
+     */
+    from?: string[] | string[][] | undefined;
+    /**
+     * the least WCAG contrast its colour has with other roles' colours: each key a role that is a hex colour or is listed earlier, each value a ratio from 1 to 21, such as `{ "base": 1.5 }`
+     */
+    against?: Record<string, number> | undefined;
+    /**
+     * which list of `from` it takes a colour from, counted from 0, cycled through the series in order
+     */
+    rhythm?: number[] | undefined;
+};
+/**
  * A value: a constant, or a value node.
  */
 export type Value<T> = T | ValueNode;
@@ -1181,6 +1202,10 @@ export type UserShapes = Record<string, ShapeCommands | BuiltShape>;
  */
 export type Variant = {
     /**
+     * colour roles, laid over the look's: each replaces the look's role of that name, null takes the role away, and a new name is added after the others
+     */
+    roles?: Record<string, ColourRole | null> | undefined;
+    /**
      * accent colours per design
      */
     accents?: number | undefined;
@@ -1271,6 +1296,10 @@ export type GeneratorConfig = {
      */
     userShapes?: UserShapes | undefined;
     /**
+     * the colour slots, in place of `accents`, `rules` and the palette's `loud`, `ink` and `fixed`: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }`
+     */
+    roles?: Record<string, ColourRole> | undefined;
+    /**
      * accent colours per design, 0 to 26
      */
     accents?: number | undefined;
@@ -1323,7 +1352,7 @@ export type CreateGeneratorOptions = {
  */
 export type Design = {
     /**
-     * colour slot → colour name, for `base`, each accent slot and `contrast`, in place of `base`, `accents` and `contrast`; an entry for a slot the look lacks is kept and not drawn
+     * colour slot → colour name, for `base`, each accent slot and `contrast`, in place of `base`, `accents` and `contrast`; an entry for a slot the look lacks is kept and not drawn; in a look with `roles`, for each role whose colour is chosen. With `colours` and no `patterns`, a design is a draft that keeps them
      */
     colours?: Record<string, string> | undefined;
     /**
@@ -1444,10 +1473,10 @@ export type ComposeResult = {
 };
 /**
  * A part of a design that a generator's options can keep: `colours` (base, accents and contrast), `patterns`, `windows`,
- * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. `colors` is accepted
- * for `colours`.
+ * `layouts`, `seed`, `choices` (every named choice) or one named choice, such as `choices.treatment`. In a look with
+ * `roles`, also one role's colour, such as `colours.base`. `colors` is accepted for `colours`.
  */
-export type DesignPart = "colours" | "colors" | "patterns" | "windows" | "layouts" | "seed" | "choices" | `choices.${string}`;
+export type DesignPart = "colours" | "colors" | "patterns" | "windows" | "layouts" | "seed" | "choices" | `choices.${string}` | `colours.${string}`;
 /**
  * Options of a generator's options.
  */

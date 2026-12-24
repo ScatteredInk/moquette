@@ -1387,10 +1387,39 @@ const NULLS = {
   border: "the default",
   text: "the default",
 };
+// the slot a node draws in when an option isn't given or is null, as [option, slot], for the nodes that then use one
+function defaultSlots(node) {
+  const drawn = (v, all) => possible(v, [all]).some(Boolean);
+  switch (node.type) {
+    case "subdivide":
+    case "split":
+    case "panels":
+      return drawn(node.rule, true)
+        ? [["ruleColour", DEFAULTS[node.type].ruleColour]]
+        : [];
+    case "edge":
+      return [["colour", DEFAULTS.edge.colour]];
+    case "cutout":
+      return node.child === undefined
+        ? [["colour", DEFAULTS.cutout.colour]]
+        : [];
+    case "border":
+      return possible(node.join, ["corner"]).includes("corner")
+        ? [["corner", DEFAULTS.border.corner]]
+        : [];
+    case "text":
+      return [
+        ["colour", DEFAULTS.text.colour],
+        ...(drawn(node.on, true) ? [["light", DEFAULTS.text.light]] : []),
+      ];
+  }
+  return [];
+}
 /**
  * The names a pattern or layout uses, each with its config path: colour slots, shape kinds, patterns it draws with `ref`,
  * patterns its layout nodes place directly, and fonts; `pairs`, the shapes each cutout sized [w, h] can name, null for a
- * window; and `grids`, the fills with a grid. A colour slot also has what null means there, unless null is refused (NULLS).
+ * window; and `grids`, the fills with a grid. A colour slot also has what null means there, unless null is refused (NULLS),
+ * and whether it is the option's default, which the node leaves it to.
  * Constants inside value nodes count; a param's value can't be known until it is drawn.
  */
 export function namesIn(
@@ -1426,6 +1455,9 @@ export function namesIn(
           `${path}.${k}`,
           k === "bar" ? "none" : NULLS[node.type],
         ]);
+  for (const [k, slot] of defaultSlots(node))
+    if (node[k] === undefined || writtenIn(node[k]).includes(null))
+      out.colours.push([slot, `${path}.${k}`, null, true]);
   if (node.type === "shape")
     for (const kind of leaves(node.kind))
       out.shapes.push([kind, `${path}.kind`]);

@@ -26,6 +26,7 @@ import { ITEM_KEYS } from "../src/collection.js";
 import { PART_KEYS } from "../src/shapes.js";
 import { COUNTS } from "../src/values.js";
 import { DEFAULT_RULES } from "../src/colour.js";
+import { ROLE_KEYS } from "../src/roles.js";
 import {
   typedefs,
   nodeTypedef,
@@ -173,6 +174,7 @@ test("the look's, an item's, the rules' and a built shape part's typedefs have t
   sameKeys("GeneratorConfig", CONFIG_KEYS, ["layouts"]);
   sameKeys("Item", ITEM_KEYS, ["id"]);
   sameKeys("ColourRules", Object.keys(DEFAULT_RULES), []);
+  sameKeys("ChosenRole", ROLE_KEYS, []);
   sameKeys("ShapePart", PART_KEYS, ["shape"]);
   assert.throws(
     () => moquette.createGenerator({}),

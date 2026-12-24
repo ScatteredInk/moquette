@@ -5,10 +5,18 @@
 import { isBuilt } from "./shapes.js";
 import { isByVariant, chosenKeys, markChosen } from "./values.js";
 import { britishPalette } from "./validate.js";
+import { variantRoles } from "./roles.js";
 import { own } from "./util.js";
 
 // the settings a variant may hold, and those of its palette
-const VARIANT_KEYS = ["accents", "rules", "patterns", "slots", "palette"];
+const VARIANT_KEYS = [
+  "roles",
+  "accents",
+  "rules",
+  "patterns",
+  "slots",
+  "palette",
+];
 const PALETTE_KEYS = ["colours", "loud", "ink", "fixed"];
 
 const isObject = (x) =>
@@ -220,6 +228,13 @@ export function variantLook(look, name, names, fixed) {
     out.rules = { ...look.rules, ...v.rules };
   }
   out.palette = paletteFor(look.palette, v.palette, `${path}.palette`);
+  if (look.roles !== undefined)
+    out.roles = variantRoles(
+      look.roles,
+      v.roles,
+      Object.keys(out.palette.colours),
+      `${path}.roles`,
+    );
   if (v.patterns !== undefined) {
     const unchosen =
       isNameList(v.patterns) &&

@@ -38,6 +38,7 @@ magazine.draw({ id: 'aerial-history', variant: 'research', design }, 'cover', { 
 
 | setting | in place of the look's |
 |---|---|
+| `roles` | each [role](/guide/colour#roles) the variant gives; `null` takes the role away, and a new name is added after the others |
 | `accents` | the number of accents |
 | `rules` | each [rule](/guide/colour#rules) the variant gives; the others are the look's |
 | `patterns` | the list: names of the look's patterns |
@@ -54,7 +55,7 @@ magazine.draw({ id: 'aerial-history', variant: 'research', design }, 'cover', { 
 
 When the generator is made, each variant is checked as a look of its own, and an error names the variant:
 
-- it has at least `accents + 3` colours;
+- it has at least `accents + 3` colours or, with `roles`, a design is possible;
 - its layouts, and the patterns its slots can choose or its layouts place directly, use only the colour slots it has: `c` can stand in the cover of a variant with three accents when the others have two;
 - each slot its layouts reach has a pattern to choose.
 

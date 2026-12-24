@@ -10,6 +10,7 @@ import {
   over,
   solid,
 } from "../src/index.js";
+import { composeSeeds } from "../src/generator.js";
 
 // A design's colours by role, `colours`, and as designs were stored before: base, accents and contrast
 const example = (name) => {
@@ -230,6 +231,10 @@ test("a design is refused with both forms, a colour twice or a role without one"
     /give "navy" to both "base" and "b"/,
   );
   refused({ ...rest, colours: { ...colours, a: "mauve" } }, /"mauve" is not/);
+  refused(
+    { ...rest, colours: { ...colours, a: ["navy"] } },
+    /colours\.a must be the name of a colour, not \["navy"\]/,
+  );
   refused({ ...rest, colours: { base: "navy", a: "red" } }, /none for "b"/);
 });
 
@@ -237,5 +242,88 @@ test("draw says so when it is given a design with colours in place of an item", 
   assert.throws(
     () => createGenerator(look).draw(byRole(old), "card"),
     /draw takes an item .* got a design/,
+  );
+});
+
+test("colours pinned by role compose as those pinned as base, accents and contrast", () => {
+  const gen = createGenerator(look);
+  const composed = (pinned) =>
+    composeSeeds(gen, ["one", { seed: "two", pinned }, "three"]);
+  const { base, accents, contrast } = old;
+  const [a, b] = accents;
+  for (const [pins, colours] of [
+    [{ base }, { base }],
+    [{ contrast }, { contrast }],
+    [{ accents }, { a, b }],
+    [
+      { base, accents, contrast },
+      { contrast, b, a, base },
+    ],
+  ])
+    assert.deepEqual(composed({ colours }), composed(pins));
+  assert.throws(
+    () => composed({ colours: { a: "red" } }),
+    /the colours pinned have no "b"; accents are pinned all together/,
+  );
+});
+
+test("in a look with variants, a design in either form is composed after, checked and drawn alike", () => {
+  const gen = createGenerator({
+    ...look,
+    variants: {
+      plain: {},
+      few: {
+        accents: 1,
+        palette: { colours: ["navy", "red", "ochre", "teal"] },
+      },
+    },
+    layouts: {
+      card: over(
+        solid("base"),
+        edge(),
+        cutout({ shape: "circle", colour: "a" }),
+      ),
+    },
+    sizes: { card: [30, 40] },
+  });
+  const drafts = Array.from({ length: 9 }, (_, i) => ({
+    id: `i${i}`,
+    variant: i % 2 ? "few" : "plain",
+  }));
+  const { collection } = gen.compose(drafts);
+  const mixed = (form) =>
+    collection.map((item, i) =>
+      i % 3
+        ? item
+        : i === 6
+          ? drafts[i]
+          : { ...item, design: form(item.design) },
+    );
+  const [today, roles] = [mixed((d) => d), mixed(byRole)];
+  for (const [i, item] of roles.entries())
+    if (item.design)
+      assert.equal(gen.draw(item, "card").svg, gen.draw(today[i], "card").svg);
+  assert.deepEqual(
+    gen.compose(roles).collection[6],
+    gen.compose(today).collection[6],
+  );
+  assert.throws(
+    () => gen.check(byRole({ ...old, base: "sage" }), { variant: "few" }),
+    /"sage" is not a colour in this palette/,
+  );
+});
+
+test("refit keeps what it can of colours that can't be read", () => {
+  const gen = createGenerator(look);
+  const design = byRole(old);
+  const [item] = gen.refit([
+    {
+      id: "x",
+      design: { ...design, colours: { ...design.colours, contrast: ["teal"] } },
+    },
+  ]).collection;
+  assert.deepEqual(
+    [item.design.base, item.design.accents],
+    [old.base, old.accents],
   );
 });
