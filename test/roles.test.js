@@ -346,6 +346,22 @@ variants.x.roles: {
     }),
     /\nThe palette can't give every role there a colour: role "b" has no colour left: [^\n]*$/,
   );
+  // colours enough, but each stands off one other at most
+  assert.match(
+    refusal({
+      accents: 2,
+      rules: { minContrast: 3.5 },
+      palette: {
+        colours: {
+          black: "#000000",
+          soot: "#050505",
+          slate: "#5f5f5f",
+          grey: "#656565",
+        },
+      },
+    }),
+    /\nThe palette can't meet every against there together, so lower one: role "b" has no colour left: [^\n]*$/,
+  );
   assert.equal(
     refusal({
       roles: { stock: {}, ink: "#000000" },
@@ -1114,7 +1130,7 @@ test("a role takes, of the colours it has used least, the one least often with t
   }
 });
 
-test("compose and options keep a colour of a role the variant fixes or takes away, undrawn", () => {
+test("compose, options and refit keep a colour of a role the variant fixes or takes away, undrawn", () => {
   const g = make({
     roles: { ...roles, sheet: {} },
     variants: {
@@ -1133,5 +1149,12 @@ test("compose and options keep a colour of a role the variant fixes or takes awa
       count: 1,
     });
     assert.deepEqual(kept, made);
+    const stale = {
+      ...collection[0],
+      design: { ...collection[0].design, patterns: { field: "gone" } },
+    };
+    const { collection: refitted, renewed } = g.refit([stale]);
+    assert.deepEqual(renewed, ["x"]);
+    assert.deepEqual(refitted[0].design.colours, made);
   }
 });

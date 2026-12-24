@@ -1217,8 +1217,7 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
   const old = parseCollection(before).find(
     (item) => item.id === "for-auntie-lorna",
   ).design;
-  // the look has no role contrast, so the renewed design has none
-  delete old.contrast;
+  // its contrast colour stays too, though the look has no role contrast
   assert.deepEqual(formerDesign(renewed), {
     ...old,
     patterns: { ...old.patterns, primary: renewed.patterns.primary },
