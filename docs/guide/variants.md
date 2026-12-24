@@ -10,17 +10,19 @@ A series can hold several kinds of item that differ in colour and pattern but sh
 const magazine = createGenerator({
   palette: {
     colours: { pink: '#e8488a', red: '#d8322a', …, natural: '#e9dfc8', blush: '#f0d3cc' },
-    loud: ['pink', 'red'],
-    ink: '#1b1b1f',
-    fixed: { paper: '#f4efe4', white: '#ffffff' },
   },
-  accents: 2,
-  rules: { minContrast: 2.2 },
+  roles: {
+    base: {},
+    a: { against: { base: 2.2 } },
+    b: { against: { base: 2.2 } },
+    ink: '#1b1b1f',
+    paper: '#f4efe4',
+    white: '#ffffff',
+  },
   variants: {
     art: {
-      accents: 3,
-      palette: { colours: ['navy', 'red', …], loud: ['navy', 'red'], ink: '#17171b', fixed: { paper: '#f5efe2' } },
-      rules: { minContrast: 1.25, rhythm: [1] },
+      palette: { colours: ['navy', 'red', …] },
+      roles: { base: { from: ['navy', 'red'] }, c: { against: { base: 1.25 } }, ink: '#17171b', paper: '#f5efe2' },
     },
     tools: { palette: { colours: ['pink', 'yellow', …] } },
     research: { palette: { colours: ['natural', 'blush', …] }, slots: { field: ['cells', 'spots'] } },
@@ -39,29 +41,24 @@ magazine.draw({ id: 'aerial-history', variant: 'research', design }, 'cover', { 
 | setting | in place of the look's |
 |---|---|
 | `roles` | each [role](/guide/colour#roles) the variant gives; `null` takes the role away, and a new name is added after the others |
-| `accents` | the number of accents |
-| `rules` | each [rule](/guide/colour#rules) the variant gives; the others are the look's |
 | `patterns` | the list: names of the look's patterns |
 | `slots` | the list of each slot the variant gives; the others are the look's |
 | `palette.colours` | the list: names of the look's colours, each once, in the order used in composing |
-| `palette.loud` | the list |
-| `palette.ink` | the colour |
-| `palette.fixed` | the value of each fixed colour the variant gives; the others are the look's |
 
-- What a variant leaves out is the look's. The look's `loud`, and its list of patterns for a slot, lose the colours and patterns the variant leaves out.
-- A variant can't add a colour, a pattern or a fixed colour, or give a colour of the palette another value.
+- What a variant leaves out is the look's. A `from` of the look's roles, and its list of patterns for a slot, lose the colours and patterns the variant leaves out.
+- A variant can't add a colour or a pattern, or give a colour of the palette another value. A `from` of its own can't name a colour it leaves out.
 - A variant's list of patterns limits what its slots can choose. A pattern the look names itself, through `ref` or [placed directly](/guide/layouts#a-pattern-placed-directly), is drawn in every variant, listed or not. A pattern with `choice: false` can't be listed.
 - A variant can't be named `type` or `value`.
 
 When the generator is made, each variant is checked as a look of its own, and an error names the variant:
 
-- it has at least `accents + 3` colours or, with `roles`, a design is possible;
-- its layouts, and the patterns its slots can choose or its layouts place directly, use only the colour slots it has: `c` can stand in the cover of a variant with three accents when the others have two;
+- a design is possible with its roles and colours;
+- its layouts, and the patterns its slots can choose or its layouts place directly, use only the colour slots it has: `c` can stand in the cover of a variant with a role `c` when the others have none;
 - each slot its layouts reach has a pattern to choose.
 
-A pattern no variant can draw is checked in the variant with the highest number of accents. The look's own `accents`, `rules` and `palette` are checked only as part of each variant.
+A pattern no variant can draw is checked in the variant with the most roles. The look's own `roles` and `palette` are checked only as part of each variant.
 
-In [a look without a palette](/guide/concepts#a-look-without-a-palette), a variant's settings are neither checked nor read. Its name still counts, for `byVariant`.
+In [a look without a palette](/guide/concepts#a-look-without-a-palette), a variant can't have `roles`, and its other settings are neither checked nor read. Its name still counts, for `byVariant`.
 
 ## The item's variant
 
@@ -82,13 +79,13 @@ magazine.colours(design, { variant: 'research' });
 magazine.textColour(design, { on: 'base', variant: 'research' });
 ```
 
-A design fits a variant when its base, accents and contrast are the variant's colours, it has the variant's number of accents, and its patterns are allowed for the slots the variant reaches. A pattern it holds for any other slot isn't read.
+A design fits a variant when its colours for the variant's roles are the variant's colours, no two the same, and its patterns are allowed for the slots the variant reaches. A colour it holds for any other role, or a pattern for any other slot, isn't read.
 
 A look without variants doesn't read an item's `variant`, or the `variant` option. In any look, the three calls refuse an option they don't have; `check` and `colours` ignore a second argument that isn't an object, so `designs.map(gen.check)` runs.
 
 ## Composing
 
-`compose` gives each item a design from its variant's colours, accents, rules, patterns and slots, with a pattern and a window only for the slots the variant's layouts reach:
+`compose` gives each item a design from its variant's colours, roles, patterns and slots, with a pattern and a window only for the slots the variant's layouts reach:
 
 ```js
 const { collection } = magazine.compose([
@@ -98,10 +95,9 @@ const { collection } = magazine.compose([
 ]);
 ```
 
-- The [rhythm](/guide/colour#assignment) of loud and quiet bases, the bases already used and the [spread](/guide/designs#spread) of patterns, windows, alternatives and named choices are counted within the variant.
+- The rhythms of [roles](/guide/colour#roles), and the [spread](/guide/designs#spread) of each role's colours, patterns, windows, alternatives and named choices, are counted within the variant.
 - A pattern, window or alternative differs from that of the item before it in the series, and from that of the item before it in its variant. When it can't differ from both, it differs from the first.
-- Accents leave out the colours of both, unless the variant's `neighboursShare` is true. When too few colours are left, those of the item before it in its variant are used again first.
-- The base is chosen far from that of the item before it in the series. When that item is of another variant, neither its base nor that of the item before in the variant is used while another is free. A neighbour's base is taken when it is the last one of its kind, loud or quiet, that the variant hasn't used.
+- A role's colour also differs from both items' where it can, as [Choosing](/guide/colour#choosing) says.
 - A series of one variant is composed as a look with that variant's settings composes it.
 
 `options` and `choose` use the item's variant. For a new item they take it as an option, and `choose` stores it. For an item in the collection the option is refused:
@@ -140,7 +136,7 @@ In a look with variants, a layout's [fixed design](/guide/layouts#fixed-designs)
 
 ```js
 fixed: {
-  masthead: { variant: 'art', design: { base: 'navy', accents: ['red', 'yellow', 'pink'], … } },
+  masthead: { variant: 'art', design: { colours: { base: 'navy', a: 'red', b: 'yellow', c: 'pink' }, … } },
 },
 ```
 

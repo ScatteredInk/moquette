@@ -24,7 +24,7 @@ A layout is a tree of nodes. It divides a surface into regions and fills them wi
 - **`fill`** fills its region with the design's pattern for a slot: the wall (`primary`), and the photo's slot when there is no photo.
 - **`cutout`** draws a shape, here the rounded `tile`, and shows a pattern or an image through it: the photo.
 - **`box`** places a child region inside its parent, by position and size: the route tag, placed for each format.
-- **`solid`** fills its region with one colour: the tag's white card and its accent stripe.
+- **`solid`** fills its region with one colour: the tag's white card and its coloured stripe.
 - **`split`** divides its region along an axis into parts: the tag, from stripe to site name.
 - **`text`** sets one field of the item's `text` in its region: the title, the site's name and the mark's initial.
 - **`anchor`** marks an empty region and reports its position from `draw`: the gap between the title and the site's name, for placing anything else there.
@@ -37,7 +37,7 @@ Each post is drawn in the formats the social sites ask for: `card` for link prev
 
 ### The route tag
 
-Climbing gyms label their routes with a tag, and each post has one: a white card with a stripe across the top in the post's first accent, then the title and the site's name below, in Barlow Black. The tag is the same node in every format.
+Climbing gyms label their routes with a tag, and each post has one: a white card with a stripe across the top in the post's colour `a`, then the title and the site's name below, in Barlow Black. The tag is the same node in every format.
 
 <details class="excerpt"><summary>the route tag in socials.json</summary><div v-html="data.socialsParts.tag"></div></details>
 
@@ -59,7 +59,7 @@ Holds are the grips bolted to a climbing wall. The look defines shapes that look
 
 ### Wall patterns
 
-Each pattern draws a climbing wall. `route` covers it with a grid of bolt holes, then places holds on a brick lattice over them. A value can be a shape's name, so each hold's `kind` is a `pick` among the holds, and its size and turn are picked too; `chance` leaves some places empty. Every hold takes the accent `a`, as a route's holds share one colour.
+Each pattern draws a climbing wall. `route` covers it with a grid of bolt holes, then places holds on a brick lattice over them. A value can be a shape's name, so each hold's `kind` is a `pick` among the holds, and its size and turn are picked too; `chance` leaves some places empty. Every hold takes the colour `a`, as a route's holds share one colour.
 
 <details class="excerpt"><summary>the route pattern in socials.json</summary><div v-html="data.socialsParts.route"></div></details>
 
@@ -67,15 +67,15 @@ Each pattern draws a climbing wall. `route` covers it with a grid of bolt holes,
 
 ### Photos
 
-A post with a photo shows it in a `cutout` shaped like `tile`, a rounded square defined in `userShapes` like the holds. The cutout names the image with `content: 'photo'`, and the post's item gives it, `content: { photo: url }`; the cutout is drawn only when `param('photo')` is true. `duotone` turns the photo into two colours: its darks become `ink` and its lights the first of the accents that stands out against ink.
+A post with a photo shows it in a `cutout` shaped like `tile`, a rounded square defined in `userShapes` like the holds. The cutout names the image with `content: 'photo'`, and the post's item gives it, `content: { photo: url }`; the cutout is drawn only when `param('photo')` is true. `duotone` turns the photo into two colours: its darks become `ink` and its lights the first of `a`, `b` and `c` that stands out against ink.
 
 <details class="excerpt"><summary>the photo cutout in socials.json</summary><div v-html="data.socialsParts.photo"></div></details>
 
 ### Colours and slots
 
-The palette is bright, with white `paper` fixed for the tags. `rules.minContrast` raises the contrast the accents need against the base, so the holds stand out from the wall. `slots` keeps the wall patterns for `primary`, a plain ground for the photo's slot, and the grid of holes for the mark.
+The palette is bright, with white `paper` the same on every tag. `against` gives `a`, `b` and `c` a least contrast with the base, so the holds stand out from the wall. `slots` keeps the wall patterns for `primary`, a plain ground for the photo's slot, and the grid of holes for the mark.
 
-<details class="excerpt"><summary>the palette, rules and slots in socials.json</summary><div v-html="data.socialsParts.palette"></div></details>
+<details class="excerpt"><summary>the palette, roles and slots in socials.json</summary><div v-html="data.socialsParts.palette"></div></details>
 
 Photos from Unsplash (Unsplash License): [Corentin Bruneau](https://unsplash.com/photos/xpkVVBbVk9U), [Ryunosuke Kikuno](https://unsplash.com/photos/XSEazbZB0WY), [Derick Anies](https://unsplash.com/photos/ZHsG61qr5ak).
 

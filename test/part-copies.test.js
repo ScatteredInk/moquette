@@ -21,6 +21,7 @@ import {
 } from "../src/index.js";
 import { resolve } from "../src/values.js";
 import { checkBuiltShapes, shapesFor } from "../src/shapes.js";
+import { accentRoles } from "./look-roles.js";
 
 // A built shape's parts drawn several times round its centre (copies), a number shared among them (among) and a part that
 // draws the shape it names with random values of its own (own)
@@ -62,12 +63,12 @@ const palette = {
     navy: "#1d2f5a",
     sage: "#9db39a",
   },
-  ink: "#141414",
 };
+const inks = { ink: "#141414" };
 const look = (built, layouts, more = {}) =>
   createGenerator({
     palette,
-    accents: 2,
+    roles: accentRoles(2, inks),
     userShapes: { ...plain, ...built },
     layouts,
     sizes: Object.fromEntries(

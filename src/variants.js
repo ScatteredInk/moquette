@@ -8,16 +8,8 @@ import { britishPalette } from "./validate.js";
 import { variantRoles } from "./roles.js";
 import { own } from "./util.js";
 
-// the settings a variant may hold, and those of its palette
-const VARIANT_KEYS = [
-  "roles",
-  "accents",
-  "rules",
-  "patterns",
-  "slots",
-  "palette",
-];
-const PALETTE_KEYS = ["colours", "loud", "ink", "fixed"];
+// the settings a variant may hold
+const VARIANT_KEYS = ["roles", "patterns", "slots", "palette"];
 
 const isObject = (x) =>
   x !== null && typeof x === "object" && !Array.isArray(x);
@@ -137,56 +129,24 @@ const checkNames = (list, path, from, what) => {
 export const notAChoice = (name) =>
   `"${name}" has choice: false, so it isn't a choice for a slot; a layout or a pattern can place it directly`;
 
-// a variant's palette, laid over the look's: `colours` names the look's, `fixed` gives values to its fixed colours, and
-// `loud`, when it is the look's, loses the colours the variant leaves out
+// a variant's palette: the look's, or those of its colours the variant names; an empty one says nothing
 const paletteFor = (look, given, path) => {
-  if (given === undefined) return look;
-  if (!isObject(given))
+  if (given === undefined || (isObject(given) && !Object.keys(given).length))
+    return look;
+  const { colours, ...others } = isObject(given) ? britishPalette(given) : {};
+  if (!colours || Object.keys(others).length)
     throw new Error(
-      `${path} must be an object: { ${PALETTE_KEYS.join(", ")} }`,
+      `${path} must be an object: { colours: [names of the look's colours] }`,
     );
-  const v = britishPalette(given);
-  for (const k of Object.keys(v))
-    if (!PALETTE_KEYS.includes(k))
-      throw new Error(
-        `${path} has "${k}"; a variant's palette has ${PALETTE_KEYS.join(", ")}`,
-      );
-  const out = { ...look };
-  if (v.colours !== undefined) {
-    const all = isObject(look.colours) ? look.colours : {};
-    checkNames(v.colours, `${path}.colours`, Object.keys(all), "colours");
-    const twice = v.colours.find((n, i) => v.colours.indexOf(n) !== i);
-    if (twice !== undefined)
-      throw new Error(`${path}.colours lists "${twice}" twice`);
-    out.colours = Object.fromEntries(v.colours.map((n) => [n, all[n]]));
-    if (Array.isArray(look.loud))
-      out.loud = look.loud.filter(
-        (n) => !Object.hasOwn(all, n) || v.colours.includes(n),
-      );
-  }
-  if (v.loud !== undefined) {
-    if (!isNameList(v.loud))
-      throw new Error(`${path}.loud must be a list of colour names`);
-    out.loud = v.loud;
-  }
-  if (v.ink !== undefined) {
-    if (typeof v.ink !== "string")
-      throw new Error(`${path}.ink must be a hex colour`);
-    out.ink = v.ink;
-  }
-  if (v.fixed !== undefined) {
-    if (!isObject(v.fixed))
-      throw new Error(`${path}.fixed must be an object of name: hex colour`);
-    const names = Object.keys(look.fixed || {});
-    checkNames(
-      Object.keys(v.fixed),
-      `${path}.fixed`,
-      names,
-      `fixed colours${names.length ? `, ${names.join(", ")}` : ""}`,
-    );
-    out.fixed = { ...look.fixed, ...v.fixed };
-  }
-  return out;
+  const all = isObject(look.colours) ? look.colours : {};
+  checkNames(colours, `${path}.colours`, Object.keys(all), "colours");
+  const twice = colours.find((n, i) => colours.indexOf(n) !== i);
+  if (twice !== undefined)
+    throw new Error(`${path}.colours lists "${twice}" twice`);
+  return {
+    ...look,
+    colours: Object.fromEntries(colours.map((n) => [n, all[n]])),
+  };
 };
 
 /**
@@ -221,20 +181,13 @@ export function variantLook(look, name, names, fixed) {
       ]),
     );
   if (look.palette == null) return { look: out, inherited: new Set() };
-  if (v.accents !== undefined) out.accents = v.accents;
-  if (v.rules !== undefined) {
-    if (!isObject(v.rules))
-      throw new Error(`${path}.rules must be an object of rule: value`);
-    out.rules = { ...look.rules, ...v.rules };
-  }
   out.palette = paletteFor(look.palette, v.palette, `${path}.palette`);
-  if (look.roles !== undefined)
-    out.roles = variantRoles(
-      look.roles,
-      v.roles,
-      Object.keys(out.palette.colours),
-      `${path}.roles`,
-    );
+  out.roles = variantRoles(
+    look.roles,
+    v.roles,
+    Object.keys(out.palette.colours),
+    `${path}.roles`,
+  );
   if (v.patterns !== undefined) {
     const unchosen =
       isNameList(v.patterns) &&

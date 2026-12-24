@@ -29,8 +29,10 @@ import {
 } from "../src/index.js";
 import { contrast } from "../src/colour.js";
 import { pixel } from "./pixel.js";
+import { createGenerator as former04 } from "moquette-0.4";
 import { createGenerator as rainbowOf } from "./fixtures/moquette-0.3-rainbow/index.js";
 import { listed as result } from "./listed.js";
+import { formerDesign, formerLook } from "./look-roles.js";
 
 const BIN = fileURLToPath(new URL("../bin/moquette.js", import.meta.url));
 const CONFIG = fileURLToPath(
@@ -621,7 +623,7 @@ test("a fixed design: every record's inner sleeve is the same SVG, drafts includ
 
   // a fixed design naming a colour the palette lacks is refused, and nothing is drawn
   const missing = structuredClone(look);
-  missing.fixed.inner.base = "lilac";
+  missing.fixed.inner.colours.base = "lilac";
   writeFileSync(join(dir, "missing.json"), JSON.stringify(missing));
   const refused = moquette(
     dir,
@@ -637,7 +639,7 @@ test("a fixed design: every record's inner sleeve is the same SVG, drafts includ
     "missing.svg",
   );
   assert.equal(refused.code, 1);
-  assert.match(refused.err, /fixed\.inner\.base: .*lilac/);
+  assert.match(refused.err, /fixed\.inner\.colours\.base: .*lilac/);
   assert.ok(!existsSync(join(dir, "missing.svg")));
   t.diagnostic(`a fixed design with base "lilac": ${refused.err.trim()}`);
 });
@@ -1083,7 +1085,8 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
   );
   t.diagnostic(`"moquette": "${other}": ${refused.err.trim()}`);
 
-  // run from the repository, the moquette-0.3 alias in its devDependencies is the previous version
+  // run from the repository, a module gives the previous version, moquette 0.3.0, the look as it takes it
+  const former = "./test/fixtures/former-0.3.js";
   const since = moquette(
     ROOT,
     "changes",
@@ -1091,11 +1094,11 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
     "--items",
     items,
     "--since",
-    "moquette-0.3",
+    former,
   );
   assert.equal(since.code, 0, since.err);
   assert.equal(since.out, "no item draws differently\n");
-  t.diagnostic(`changes --since moquette-0.3: ${since.out.trim()}`);
+  t.diagnostic(`changes --since ${former}: ${since.out.trim()}`);
 
   // a fixture package by its path: 0.3 with the rainbow pattern's step changed
   const fixture = "./test/fixtures/moquette-0.3-rainbow";
@@ -1214,7 +1217,9 @@ test("changes and refit: a version upgrade and a look edit, seen and applied fro
   const old = parseCollection(before).find(
     (item) => item.id === "for-auntie-lorna",
   ).design;
-  assert.deepEqual(renewed, {
+  // the look has no role contrast, so the renewed design has none
+  delete old.contrast;
+  assert.deepEqual(formerDesign(renewed), {
     ...old,
     patterns: { ...old.patterns, primary: renewed.patterns.primary },
   });
@@ -1638,7 +1643,7 @@ test("draw and render show the whole of an image on the disc's paper label, with
     );
   }
   // above the image, the label's paper
-  const paper = look.palette.fixed.paper;
+  const paper = look.roles.paper;
   const above = pixel(png, 300, Math.floor(y - 10));
   t.diagnostic(`above the image: ${above}; paper is ${paper}`);
   assert.deepEqual(
@@ -1911,7 +1916,7 @@ test("records of two variants: compose, changes and refit equal the library's, a
   skip,
 }, (t) => {
   const dir = scratch(t);
-  // reissues: two accents from six colours on their own paper; the others as they are
+  // reissues: colours from six colours on their own paper; the others as they are
   const look = JSON.parse(readFileSync(CONFIG, "utf8"));
   for (const [name, f] of Object.entries(look.fonts))
     look.fonts[name] = join(EXAMPLES, f);
@@ -1925,8 +1930,8 @@ test("records of two variants: compose, changes and refit equal the library's, a
   };
   const six = ["cream", "tan", "sky", "chocolate", "forest", "denim"];
   const reissue = {
-    palette: { colours: six, fixed: { paper: "#ffffff" } },
-    rules: { rhythm: [0] },
+    palette: { colours: six },
+    roles: { base: {}, paper: "#ffffff" },
   };
   const gen = config("records.json", reissue);
   const file = join(dir, "items.json");
@@ -1959,8 +1964,7 @@ test("records of two variants: compose, changes and refit equal the library's, a
   );
   for (const { variant, design } of stored)
     if (variant === "reissue")
-      for (const c of [design.base, ...design.accents])
-        assert.ok(six.includes(c), c);
+      assert.ok(Object.values(design.colours).every((c) => six.includes(c)));
 
   // render draws each in its variant
   const rendered = run("render", "records.json", "-o", "out");
@@ -1975,7 +1979,7 @@ test("records of two variants: compose, changes and refit equal the library's, a
   // changes: another ink for reissues lists them alone, as the library does
   const next = config("next.json", {
     ...reissue,
-    palette: { ...reissue.palette, ink: "#000000" },
+    roles: { ...reissue.roles, ink: "#000000" },
   });
   const listed = run("changes", "records.json", "next.json", "--json");
   assert.equal(listed.code, 0, listed.err);
@@ -2421,30 +2425,16 @@ test("a look with roles: compose equals the library's, vocabulary prints what ea
   const look = JSON.parse(readFileSync(CONFIG, "utf8"));
   for (const [k, f] of Object.entries(look.fonts))
     look.fonts[k] = join(EXAMPLES, f);
-  const before = JSON.parse(JSON.stringify(look));
-  const { loud, ink, fixed, colours } = look.palette;
-  const quiet = Object.keys(colours).filter((c) => !loud.includes(c));
-  look.palette = { colours };
-  look.roles = {
-    base: { from: [quiet, loud], rhythm: [0, 1] },
-    a: { against: { base: 1.5 } },
-    b: { against: { base: 1.5 } },
-    c: { against: { base: 1.5 } },
-    contrast: { against: { base: 1.5 } },
-    ink,
-    ...fixed,
-  };
   const save = () =>
     writeFileSync(join(dir, "records.json"), JSON.stringify(look));
   save();
-  const made = ({ fonts, ...rest }) =>
-    createGenerator({
-      ...rest,
-      fonts: Object.fromEntries(
-        Object.entries(fonts).map(([k, f]) => [k, loadFont(readFileSync(f))]),
-      ),
-    });
-  const gen = made(look);
+  const loaded = ({ fonts, ...rest }) => ({
+    ...rest,
+    fonts: Object.fromEntries(
+      Object.entries(fonts).map(([k, f]) => [k, loadFont(readFileSync(f))]),
+    ),
+  });
+  const gen = createGenerator(loaded(look));
   const compose = () =>
     moquette(dir, "compose", "records.json", "--items", "items.json");
   assert.equal(compose().code, 0);
@@ -2456,7 +2446,7 @@ test("a look with roles: compose equals the library's, vocabulary prints what ea
 
   // designs stored with base, accents and contrast draw as they did
   const stored = parseCollection(original).filter((x) => x.design);
-  const old = made(before);
+  const old = former04(formerLook(loaded(look)));
   const images = (path) => readFileSync(join(EXAMPLES, path));
   for (const item of stored)
     for (const layout of Object.keys(look.sizes))
@@ -2481,7 +2471,7 @@ test("a look with roles: compose equals the library's, vocabulary prints what ea
   look.roles.base = { from: ["cream", "tan", "chocolate"] };
   look.roles.a = { from: ["cream", "sky"], against: { base: 6 } };
   save();
-  const next = made(look);
+  const next = createGenerator(loaded(look));
   assert.deepEqual(next.roles().base, ["chocolate"]);
   const never =
     /warning: colours no design can have in their role:\n {2}roles\.base\.from: cream, tan\n/;

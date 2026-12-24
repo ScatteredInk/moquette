@@ -10,15 +10,13 @@ A look: the argument to `createGenerator`.
 |---|---|---|---|
 | `palette` | [palette](#palette) |  | the colours designs are drawn in; without one, a look is laid out but not drawn. Explained in [Palette](../guide/colour.html#palette) and [A look without a palette](../guide/concepts.html#a-look-without-a-palette). |
 | `layouts` | object | required | the layouts: each key a layout's name, each value a layout node, or an object of alternatives, such as `{ "left": …, "right": … }`, one of which each design records. Explained in [Layouts](../guide/layouts.html). |
-| `patterns` | list of string or object |  | the patterns designs may use: a list of built-in names, such as `["dots", "zigzag"]`, or an object, each key a pattern's name, each value `true` (the built-in pattern), a pattern node or `{ pattern, choice }` (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use accent slots beyond `accents`). Explained in [Adding your own](../guide/patterns.html#adding-your-own). |
+| `patterns` | list of string or object |  | the patterns designs may use: a list of built-in names, such as `["dots", "zigzag"]`, or an object, each key a pattern's name, each value `true` (the built-in pattern), a pattern node or `{ pattern, choice }` (default: every built-in pattern this generator can draw, leaving out open ones when there are no motifs and ones that use colour slots the look lacks). Explained in [Adding your own](../guide/patterns.html#adding-your-own). |
 | `motifs` | list of string |  | shapes that fill open patterns' motif. Explained in [Patterns](../guide/concepts.html#patterns). |
 | `windows` | list of string |  | shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens). Explained in [Using a shape](shapes.html#using-a-shape). |
 | `fonts` | object |  | the fonts `text` nodes set text in: each key a font's name, each value a font from loadFont. Explained in [Text](../guide/layouts.html#text). |
 | `slots` | object |  | the patterns a slot may choose from: each key a pattern slot, each value a list of patterns, such as `{ "trim": ["dots", "zigzag"] }`. Explained in [Slots](../guide/layouts.html#slots). |
 | `userShapes` | [object](#usershapes) |  | the look's own shapes. Explained in [Your own shapes](shapes.html#your-own-shapes). |
-| `roles` | object |  | the colour slots, in place of `accents`, `rules` and the palette's `loud`, `ink` and `fixed`: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }`. Explained in [Roles](../guide/colour.html#roles). |
-| `accents` | number | `3` | accent colours per design, 0 to 26. Explained in [Colour slots](../guide/colour.html#colour-slots). |
-| `rules` | [rules](#rules) |  | colour rules. Explained in [Rules](../guide/colour.html#rules). |
+| `roles` | object |  | the colour slots, chosen in the order written: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }` (default: `base`, `a`, `b`, `c`, `contrast` and `ink`, black, the middle four at least 1.5 against `base`). Explained in [Roles](../guide/colour.html#roles). |
 | `spread` | `true` or `false` | `true` | spreads choices evenly over the series. Explained in [Spread](../guide/designs.html#spread). |
 | `sizes` | object |  | the size each layout is drawn at, unless the item or the call gives one: each key a layout's name, each value its `[width, height]`. Explained in [Size](../guide/drawing.html#size). |
 | `fixed` | object |  | the designs layouts are drawn with on every item: each key a layout's name, each value a design; items' designs don't choose the slots only such layouts reach, or their alternatives. In a look with variants, a value is `{ variant, design }`, or a design for `defaultVariant`. Explained in [Fixed designs](../guide/layouts.html#fixed-designs). |
@@ -34,9 +32,6 @@ The colours designs are drawn in.
 | key | type | default | what it does |
 |---|---|---|---|
 | `colours` | object | required | the colours: each key a colour's name, each value its hex, such as `{ "cream": "#f4f1ea" }` |
-| `loud` | list of string |  | the colours that are loud, by name |
-| `ink` | string | `'#000000'` | hex colour for rules and outlines |
-| `fixed` | object |  | colours of the look itself, never chosen as a design's base or accents: each key a name, each value its hex |
 
 ### `roles`
 
@@ -48,17 +43,6 @@ A colour role: a hex colour, the same in every design, or a role whose colour is
 | `against` | object |  | the least WCAG contrast its colour has with other roles' colours: each key a role that is a hex colour or is listed earlier, each value a ratio from 1 to 21, such as `{ "base": 1.5 }` |
 | `rhythm` | list of number |  | which list of `from` it takes a colour from, counted from 0, cycled through the series in order |
 
-### `rules`
-
-Rules for assigning palette colours to a design's colour slots.
-
-| key | type | default | what it does |
-|---|---|---|---|
-| `rhythm` | list of number | `[0, 1, 0, 0, 1, 0, 1, 0]` | 1 = a loud base, 0 = a quiet one, cycled through the series in order |
-| `maxLoudAccents` | number | `2` | loud accents allowed on a quiet base |
-| `minContrast` | number | `1.5` | WCAG contrast an accent should have against the base |
-| `neighboursShare` | `true` or `false` | `false` | may a design reuse its predecessor's colours as accents? |
-
 ### `variants`
 
 One variant of a look: settings of its own, in place of the look's. What it leaves out is the look's, and so is everything else. Explained in [Variants](../guide/variants.html).
@@ -66,8 +50,6 @@ One variant of a look: settings of its own, in place of the look's. What it leav
 | key | type | default | what it does |
 |---|---|---|---|
 | `roles` | object |  | colour roles, laid over the look's: each replaces the look's role of that name, null takes the role away, and a new name is added after the others |
-| `accents` | number |  | accent colours per design |
-| `rules` | [rules](#rules) |  | colour rules, laid over the look's rule by rule |
 | `patterns` | list of string |  | the patterns its designs choose from, a list of names from the look's |
 | `slots` | object |  | the patterns a slot may choose from, laid over the look's slot by slot; a list of the look's loses the patterns the variant leaves out |
 | `palette` | object, below |  | its colours |
@@ -77,9 +59,6 @@ One variant of a look: settings of its own, in place of the look's. What it leav
 | key | type | default | what it does |
 |---|---|---|---|
 | `colours` | list of string |  | the colours its designs use, a list of names from the look's (`colors` is accepted) |
-| `loud` | list of string |  | the colours that are loud (default: the look's, without those the variant leaves out) |
-| `ink` | string |  | hex colour for rules and outlines |
-| `fixed` | object |  | hex values for fixed colours the look names, laid over the look's name by name |
 
 ### `userShapes`
 
@@ -117,7 +96,7 @@ A shape built from other shapes, `{ parts: [ … ] }`: each part is placed in th
 
 ## Colour slots
 
-A colour slot (base, a, b, c …, contrast, ink, or a fixed colour), or null: in a pattern's paint (ground, shape, line, rays), to draw nothing; for a rule's colour, ink; for a layout node's other colours, the option's default. Explained in [Colour slots](../guide/colour.html#colour-slots).
+A colour slot, one of the look's roles (without `roles`: base, a, b, c, contrast and ink), or null: in a pattern's paint (ground, shape, line, rays), to draw nothing; for a rule's colour, ink; for a layout node's other colours, the option's default. Explained in [Colour slots](../guide/colour.html#roles).
 
 ## Pattern nodes
 

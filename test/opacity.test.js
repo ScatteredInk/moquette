@@ -38,6 +38,7 @@ import {
   ref,
 } from "../src/index.js";
 import { pixel } from "./pixel.js";
+import { accentRoles } from "./look-roles.js";
 
 // `opacity` fades a node, drawn whole, as one piece: on every node that draws, in layouts and in patterns
 const palette = {
@@ -50,8 +51,12 @@ const palette = {
     rose: "#e7a4a0",
     plum: "#5b2a4e",
   },
+};
+const inks = {
   ink: "#141414",
-  fixed: { paper: "#ffffff", red: "#ff0000", blue: "#0000ff" },
+  paper: "#ffffff",
+  red: "#ff0000",
+  blue: "#0000ff",
 };
 const font = loadFont(
   readFileSync(
@@ -61,6 +66,7 @@ const font = loadFont(
 const make = (layout, patterns = {}, extra = {}) =>
   createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: { plain: ground("blue"), ...patterns },
     slots: { face: [Object.keys(patterns)[0] ?? "plain"] },
     layouts: { tile: layout },

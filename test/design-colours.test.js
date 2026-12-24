@@ -11,6 +11,7 @@ import {
   solid,
 } from "../src/index.js";
 import { composeSeeds } from "../src/generator.js";
+import { accentRoles, formerDesign } from "./look-roles.js";
 
 // A design's colours by role, `colours`, and as designs were stored before: base, accents and contrast
 const example = (name) => {
@@ -30,11 +31,11 @@ const palette = {
     sage: "#9db39a",
     rose: "#e7a4a0",
   },
-  ink: "#141414",
 };
+const inks = { ink: "#141414" };
 const look = {
   palette,
-  accents: 2,
+  roles: accentRoles(2, inks),
   patterns: { flat: ground("a") },
   layouts: {
     card: over(
@@ -86,9 +87,10 @@ test("a design gives the same drawings, ids and colours with its colours in eith
 test("the examples' stored designs draw the same by role", () => {
   for (const name of ["records", "socials"]) {
     const { look, items } = example(name);
-    const { palette, patterns, motifs, windows, slots } = look;
+    const { palette, roles, patterns, motifs, windows, slots } = look;
     const gen = createGenerator({
       palette,
+      roles,
       patterns,
       motifs,
       windows,
@@ -129,7 +131,7 @@ test("a series is composed, and options and refit answer, alike after either for
   );
   const next = collection.map((item) => ({
     ...item,
-    design: byRole(item.design),
+    design: formerDesign(item.design),
   }));
   const draft = { id: "new" };
   assert.deepEqual(
@@ -154,7 +156,7 @@ test("a series is composed, and options and refit answer, alike after either for
   const cut = createGenerator({
     ...look,
     palette: { colours: others },
-    accents: 1,
+    roles: accentRoles(1),
   });
   const cutOld = createGenerator({ ...look, palette: { colours: others } });
   assert.deepEqual(
@@ -173,9 +175,13 @@ test("refit stores a missing contrast with the colours by role", () => {
   const { contrast: _, ...without } = old;
   const refitted = (design) =>
     gen.refit([{ id: "x", design }]).collection[0].design;
-  assert.deepEqual(refitted(byRole(without)), byRole(refitted(without)));
+  assert.deepEqual(refitted(without), refitted(byRole(without)));
 
-  const bare = { ...look, accents: 0, patterns: { flat: ground("base") } },
+  const bare = {
+      ...look,
+      roles: accentRoles(0),
+      patterns: { flat: ground("base") },
+    },
     { a: _a, b: _b, contrast: _c, ...colours } = byRole(old).colours,
     item = { id: "x", design: { ...byRole(old), colours } };
   assert.equal(
@@ -212,7 +218,7 @@ test("a fixed design holds its colours by role, given in full", () => {
   );
 });
 
-test("a design is refused with both forms, a colour twice or a role without one", () => {
+test("a design is refused with both forms, or a colour twice", () => {
   const gen = createGenerator(look);
   const refused = (design, message) =>
     assert.throws(() => gen.check(design), message);
@@ -235,7 +241,7 @@ test("a design is refused with both forms, a colour twice or a role without one"
     { ...rest, colours: { ...colours, a: ["navy"] } },
     /colours\.a must be the name of a colour, not \["navy"\]/,
   );
-  refused({ ...rest, colours: { base: "navy", a: "red" } }, /none for "b"/);
+  assert.ok(gen.check({ ...rest, colours: { base: "navy", a: "red" } }));
 });
 
 test("draw says so when it is given a design with colours in place of an item", () => {
@@ -261,10 +267,7 @@ test("colours pinned by role compose as those pinned as base, accents and contra
     ],
   ])
     assert.deepEqual(composed({ colours }), composed(pins));
-  assert.throws(
-    () => composed({ colours: { a: "red" } }),
-    /the colours pinned have no "b"; accents are pinned all together/,
-  );
+  assert.equal(composed({ colours: { a: "red" } })[1].colours.a, "red");
 });
 
 test("in a look with variants, a design in either form is composed after, checked and drawn alike", () => {
@@ -273,8 +276,8 @@ test("in a look with variants, a design in either form is composed after, checke
     variants: {
       plain: {},
       few: {
-        accents: 1,
         palette: { colours: ["navy", "red", "ochre", "teal"] },
+        roles: accentRoles(1),
       },
     },
     layouts: {
@@ -299,7 +302,7 @@ test("in a look with variants, a design in either form is composed after, checke
           ? drafts[i]
           : { ...item, design: form(item.design) },
     );
-  const [today, roles] = [mixed((d) => d), mixed(byRole)];
+  const [today, roles] = [mixed(formerDesign), mixed((d) => d)];
   for (const [i, item] of roles.entries())
     if (item.design)
       assert.equal(gen.draw(item, "card").svg, gen.draw(today[i], "card").svg);
@@ -323,7 +326,7 @@ test("refit keeps what it can of colours that can't be read", () => {
     },
   ]).collection;
   assert.deepEqual(
-    [item.design.base, item.design.accents],
-    [old.base, old.accents],
+    { ...item.design.colours, contrast: undefined },
+    { ...design.colours, contrast: undefined },
   );
 });

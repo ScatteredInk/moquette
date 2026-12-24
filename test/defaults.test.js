@@ -8,7 +8,6 @@ import {
   VALUE_OPTIONS,
 } from "../src/validate.js";
 import { PART_KEYS } from "../src/shapes.js";
-import { DEFAULT_RULES } from "../src/unstable.js";
 import { createGenerator } from "../src/index.js";
 
 // the table's keys that aren't node kinds
@@ -47,8 +46,6 @@ test("the look's defaults name keys a look accepts, and give the same as leaving
   const given = createGenerator({
     ...look,
     ...DEFAULTS.look,
-    palette: { ...look.palette, ...DEFAULTS.palette },
-    rules: { ...DEFAULTS.rules },
   });
   const left = createGenerator(look);
   const designs = (gen) =>
@@ -56,15 +53,6 @@ test("the look's defaults name keys a look accepts, and give the same as leaving
       .compose(["a", "b", "c", "d", "e", "f"].map((id) => ({ id })))
       .collection.map((item) => item.design);
   assert.deepEqual(designs(given), designs(left));
-  // the ink a design draws with: text whose dark and light colour are both ink
-  const ink = (gen) =>
-    gen.textColour(designs(gen)[0], {
-      on: "base",
-      colour: "ink",
-      light: "ink",
-    });
-  assert.equal(ink(given), ink(left));
-  assert.equal(DEFAULTS.rules, DEFAULT_RULES);
 });
 
 // The drawing code reads its defaults from the table. The scan looks, in every source file, for a literal (a number,

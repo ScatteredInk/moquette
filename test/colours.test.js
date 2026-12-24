@@ -9,6 +9,7 @@ import {
   edge,
   text,
 } from "../src/index.js";
+import { accentRoles, formerDesign } from "./look-roles.js";
 
 // a design's colours and the colour of text, without drawing: equal to what draw paints
 const SLOTS = ["paper", "base", "ink", "a", "b", "c", "contrast"];
@@ -27,7 +28,8 @@ for (const on of SLOTS)
 const defined = (o) =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 const look = {
-  palette: { ...geometric.palette, fixed: { paper: "#ffffff" } },
+  palette: { ...geometric.palette },
+  roles: accentRoles(3, { paper: "#ffffff" }),
   fonts: { anton },
   layouts: {
     slots: over(...SLOTS.map((s) => solid(s))),
@@ -45,10 +47,15 @@ const designs = gen
   .compose(Array.from({ length: 12 }, (_, i) => ({ id: `post-${i}` })))
   .collection.map((item) => item.design);
 // the same designs stored without a contrast, and with a null one
-const variants = designs.flatMap((d) => {
-  const { contrast, ...without } = d;
-  return [d, without, { ...d, contrast: null }];
+const without = ({ colours: { contrast: _, ...colours }, ...d }) => ({
+  ...d,
+  colours,
 });
+const variants = designs.flatMap((d) => [
+  d,
+  without(d),
+  { ...formerDesign(d), contrast: null },
+]);
 const fills = (svg) =>
   [...svg.matchAll(/<rect [^>]*fill="([^"]*)"/g)].map((m) => m[1]);
 const textFills = (svg) =>
@@ -69,17 +76,16 @@ test("colours equals the fills draw paints for every slot, base and contrast", (
     assert.equal(colours.base, base);
     assert.equal(colours.contrast, contrast);
     assert.equal(colours.paper, "#ffffff");
-    assert.equal(colours.ink, look.palette.ink);
+    assert.equal(colours.ink, look.roles.ink);
   }
 });
 
-test("a design without a contrast is given the derived one, as draw gives it", () => {
+test("a design without a contrast is given one from its seed, the one refit stores", () => {
   for (const d of designs) {
-    const { contrast, ...without } = d;
-    assert.equal(gen.colours(without).contrast, gen.hex(d.contrast));
+    const [item] = gen.refit([{ id: "x", design: without(d) }]).collection;
     assert.equal(
-      gen.colours({ ...d, contrast: null }).contrast,
-      gen.hex(d.contrast),
+      gen.colours(without(d)).contrast,
+      gen.hex(item.design.colours.contrast),
     );
   }
 });
@@ -142,28 +148,26 @@ test("textColour's options", () => {
 test("colours and textColour refuse designs as draw does", () => {
   const [d] = designs;
   const choices = { seed: d.seed };
+  const given = (some) => ({ ...d, colours: { ...d.colours, ...some } });
   for (const [call, who] of [
     [(x) => gen.colours(x), "colours"],
     [(x) => gen.textColour(x, { on: "base" }), "textColour"],
   ]) {
     assert.throws(() => call(choices), {
-      message: `${who}: the design holds only layout choices, so it has no colours: give a design with compose`,
+      message: `${who}: the design holds only layout choices, so its colours aren't chosen yet: give a design with compose`,
     });
-    assert.throws(() => call({ ...d, base: "mauve" }), {
+    assert.throws(() => call(given({ base: "mauve" })), {
       message: new RegExp(`^${who}: the design doesn't fit this generator: `),
     });
     assert.throws(() => call(null), {
       message: `${who}: the design doesn't fit this generator: a design must be an object, as compose returns`,
     });
-    assert.throws(
-      () => call({ ...d, accents: [d.base, ...d.accents.slice(1)] }),
-      {
-        message: new RegExp(`^${who}: `),
-      },
-    );
+    assert.throws(() => call(given({ a: d.colours.base })), {
+      message: new RegExp(`^${who}: `),
+    });
   }
   // a look without a palette
-  const { palette, ...rest } = look;
+  const { palette, roles, ...rest } = look;
   const sketch = createGenerator(rest);
   const [item] = sketch.compose([{ id: "x" }]).collection;
   assert.throws(() => sketch.colours(item.design), {

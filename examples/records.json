@@ -14,10 +14,23 @@
       "pink": "#e59a8c",
       "brick": "#a8322a",
       "forest": "#2e4a2c"
+    }
+  },
+  "roles": {
+    "base": {
+      "from": [
+        ["chocolate", "cream", "avocado", "plum", "tan", "sky", "pink", "forest"],
+        ["burnt", "mustard", "teal", "denim", "brick"]
+      ],
+      "rhythm": [0, 1, 0, 0, 1, 0, 1, 0]
     },
-    "loud": ["burnt", "mustard", "teal", "denim", "brick"],
+    "a": { "against": { "base": 1.5 } },
+    "b": { "against": { "base": 1.5 } },
+    "c": { "against": { "base": 1.5 } },
     "ink": "#2a1a12",
-    "fixed": { "vinyl": "#161412", "groove": "#2c2926", "paper": "#f4ecd8" }
+    "vinyl": "#161412",
+    "groove": "#2c2926",
+    "paper": "#f4ecd8"
   },
   "fonts": { "anton": "fonts/Anton-Regular.ttf" },
   "slots": {

@@ -12,6 +12,7 @@ import {
   fill,
   param,
 } from "../src/index.js";
+import { accentRoles } from "./look-roles.js";
 
 // draw(item, layout, options): the item holds its design, text, content, params and sizes; options hold one drawing's values
 const font = loadFont(
@@ -28,8 +29,8 @@ const palette = {
     teal: "#0fa3a3",
     black: "#161616",
   },
-  ink: "#161616",
 };
+const inks = { ink: "#161616" };
 const sleeve = over(
   solid("base"),
   split("y", [
@@ -46,6 +47,7 @@ const sleeve = over(
 );
 const gen = createGenerator({
   palette,
+  roles: accentRoles(3, inks),
   patterns: ["dots", "stripes"],
   fonts: { display: font },
   layouts: { sleeve, disc: sleeve, label: sleeve },
@@ -203,6 +205,7 @@ test("the size is options.size, else the item's sizes[layout], else the look's; 
   // the look's sizes are copied when the generator is made
   const config = {
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots"],
     fonts: { display: font },
     layouts: { sleeve },

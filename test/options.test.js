@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createGenerator, fill, over, solid, cutout } from "../src/index.js";
 import { composeSeeds } from "../src/generator.js";
+import { accentRoles, formerDesign } from "./look-roles.js";
 
 const palette = {
   colours: {
@@ -18,10 +19,10 @@ const palette = {
     coolgrey: "#a3adbb",
     white: "#ffffff",
   },
-  loud: ["red", "orange", "yellow", "green", "teal", "blue", "violet"],
 };
 const gen = createGenerator({
   palette,
+  roles: accentRoles(3),
   motifs: ["triangle", "circle", "diamond"],
   patterns: ["dots", "checker", "zigzag", "target", "tiles"],
   layouts: {
@@ -37,12 +38,16 @@ const ids = (n) => Array.from({ length: n }, (_, i) => `post-${i}`);
 const series = (n) =>
   gen.compose(ids(n).map((id) => ({ id, text: { title: id } }))).collection;
 const PARTS = {
-  colours: ["base", "accents", "contrast"],
+  colours: ["colours"],
   patterns: ["patterns"],
   windows: ["windows"],
   layouts: ["layouts"],
   seed: ["seed"],
 };
+const withColours = (design, some) => ({
+  ...design,
+  colours: { ...design.colours, ...some },
+});
 const pick = (design, parts) =>
   Object.fromEntries(
     parts
@@ -124,18 +129,13 @@ test("keep fixes the listed parts in every option, from the stored design", () =
 
 test("keep takes the parts from current when it is given, as in a design not stored yet", () => {
   const c = series(8);
-  const base = c[4].design.accents.includes("teal")
-    ? c[4].design.base
-    : c[4].design.base === "teal"
-      ? "navy"
-      : "teal";
-  const current = { ...c[4].design, base };
+  const base = Object.keys(palette.colours).find(
+    (k) => !Object.values(c[4].design.colours).includes(k),
+  );
+  const current = withColours(c[4].design, { base });
   gen.check(current);
   const opts = gen.options(c, "post-4", { current, keep: ["colours"] });
-  for (const d of opts) {
-    assert.equal(d.base, base);
-    assert.deepEqual(d.accents, current.accents);
-  }
+  for (const d of opts) assert.deepEqual(d.colours, current.colours);
   // current for a new item
   for (const d of gen.options(c, "new", {
     current,
@@ -146,7 +146,10 @@ test("keep takes the parts from current when it is given, as in a design not sto
       pick(current, ["seed", "patterns"]),
     );
   assert.throws(
-    () => gen.options(c, "post-4", { current: { ...current, base: "nope" } }),
+    () =>
+      gen.options(c, "post-4", {
+        current: withColours(current, { base: "nope" }),
+      }),
     /options: the current design of item "post-4" doesn't fit this generator: /,
   );
 });
@@ -218,6 +221,7 @@ test("fewer than count options are returned when the look can't make more distin
   assert.deepEqual(one[0], c[2].design);
   const tiny = createGenerator({
     palette,
+    roles: accentRoles(3),
     patterns: ["dots"],
     layouts: { l: fill("p") },
   });
@@ -263,7 +267,9 @@ test("options' arguments are checked", () => {
     /appears twice/,
   );
   const bad = c.map((item, n) =>
-    n === 2 ? { ...item, design: { ...item.design, base: "nope" } } : item,
+    n === 2
+      ? { ...item, design: withColours(item.design, { base: "nope" }) }
+      : item,
   );
   // every stored design is checked, as compose checks it, even one after the item
   assert.throws(
@@ -332,7 +338,7 @@ test("choose refuses a design that fails check, naming the item, and adds no rul
   const d = c[1].design;
   for (const [design, message] of [
     [
-      { ...d, base: "nope" },
+      withColours(d, { base: "nope" }),
       /choose: the design for item "post-1" doesn't fit this generator: /,
     ],
     [
@@ -348,46 +354,44 @@ test("choose refuses a design that fails check, naming the item, and adds no rul
   assert.deepEqual(gen.choose(c, "post-1", own)[1].design, own);
 });
 
-test("a design whose contrast is its base or one of its accents fails check, compose, draw, choose and options", () => {
+test("a design with a colour in two roles fails check, compose, draw, choose and options", () => {
   const c = series(4);
   const d = c[2].design;
-  const other = Object.keys(palette.colours).find(
-    (k) => k !== d.base && !d.accents.includes(k),
-  );
-  gen.check({ ...d, contrast: other });
-  for (const contrast of [d.base, d.accents[1]]) {
-    const bad = { ...d, contrast };
-    const what = contrast === d.base ? "base" : "accent";
-    const message = new RegExp(
-      `the design's contrast "${contrast}" is also its ${what}; a design's contrast must differ from its base and accents`,
-    );
-    assert.throws(() => gen.check(bad), message);
-    const stored = c.map((item, n) =>
-      n === 2 ? { ...item, design: bad } : item,
-    );
-    assert.throws(
-      () => gen.compose(stored),
-      /item "post-2": its design doesn't fit this generator: the design's contrast/,
-    );
-    assert.throws(
-      () => gen.draw(stored[2], "cover"),
-      /item "post-2": its design doesn't fit this generator: the design's contrast/,
-    );
-    assert.throws(
-      () => gen.choose(c, "post-2", bad),
-      /choose: the design for item "post-2" doesn't fit this generator: the design's contrast/,
-    );
-    assert.throws(
-      () => gen.options(c, "post-2", { current: bad }),
-      /options: the current design of item "post-2" doesn't fit this generator: the design's contrast/,
-    );
-  }
+  const { base, b } = d.colours;
+  for (const [role, contrast] of [
+    ["base", base],
+    ["b", b],
+  ])
+    for (const form of [(x) => x, formerDesign]) {
+      const bad = form(withColours(d, { contrast }));
+      const twice = `the design's colours give "${contrast}" to both "${role}" and "contrast"`;
+      const message = (before) => (e) => e.message.startsWith(before + twice);
+      assert.throws(() => gen.check(bad), message(""));
+      const stored = c.map((item, n) =>
+        n === 2 ? { ...item, design: bad } : item,
+      );
+      const item = `item "post-2": its design doesn't fit this generator: `;
+      assert.throws(() => gen.compose(stored), message(item));
+      assert.throws(() => gen.draw(stored[2], "cover"), message(item));
+      assert.throws(
+        () => gen.choose(c, "post-2", bad),
+        message(
+          `choose: the design for item "post-2" doesn't fit this generator: `,
+        ),
+      );
+      assert.throws(
+        () => gen.options(c, "post-2", { current: bad }),
+        message(
+          `options: the current design of item "post-2" doesn't fit this generator: `,
+        ),
+      );
+    }
   // a contrast of "" is refused, as any name that isn't a colour in the palette
   assert.throws(
     () =>
       gen.options(c, "post-2", {
         keep: ["colours"],
-        current: { ...d, contrast: "" },
+        current: withColours(d, { contrast: "" }),
       }),
     /^Error: options: the current design of item "post-2" doesn't fit this generator: "" is not a colour in this palette$/,
   );
@@ -395,8 +399,8 @@ test("a design whose contrast is its base or one of its accents fails check, com
   assert.throws(
     () =>
       composeSeeds(gen, [
-        { seed: "a", pinned: { accents: d.accents, contrast: d.accents[0] } },
+        { seed: "a", pinned: { colours: { b, contrast: b } } },
       ]),
-    /the design's contrast/,
+    /the design's colours give/,
   );
 });

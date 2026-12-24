@@ -14,6 +14,7 @@ import {
 } from "../src/index.js";
 import { composeSeeds } from "../src/generator.js";
 import { listed as result } from "./listed.js";
+import { accentRoles, formerDesign } from "./look-roles.js";
 
 // changes(collection, next) lists the items a look change would alter; next.refit(collection) applies it
 const colours = {
@@ -79,10 +80,15 @@ const gained = config({
   sizes: { ...sizes, banner: [300, 60], badge: [80, 80] },
 });
 const gain = createGenerator(gained);
-// the contrast a generator derives for a design without one: the one compose stores
-const derived = (g, { contrast, ...rest }) =>
-  composeSeeds(g, [{ seed: "x", pinned: rest }]).pop().contrast;
-const usesRed = (d) => [d.base, ...d.accents, d.contrast].includes("red");
+const usesRed = (d) => Object.values(d.colours).includes("red");
+const withColours = (item, some) => ({
+  ...item,
+  design: { ...item.design, colours: { ...item.design.colours, ...some } },
+});
+const withoutContrast = ({ design, ...item }) => {
+  const { contrast: _, ...colours } = design.colours;
+  return { ...item, design: { ...design, colours } };
+};
 // every drawing of every item, with the default SVG ids
 const drawings = (g, collection) =>
   collection.flatMap((item) =>
@@ -155,9 +161,7 @@ test("a layout the new look doesn't have counts as a change", () => {
 
 test("an item the current look can't draw is listed with an error saying so", () => {
   const c = series(4);
-  const bad = c.map((x, n) =>
-    n === 1 ? { ...x, design: { ...x.design, base: "nope" } } : x,
-  );
+  const bad = c.map((x, n) => (n === 1 ? withColours(x, { base: "nope" }) : x));
   const found = gen.changes(bad, more);
   assert.deepEqual(
     found.items.map((f) => f.id),
@@ -365,31 +369,24 @@ test("refit keeps every design the look can draw and renews the rest in place, k
     fewer.check(now.design);
     for (const k of ["seed", "patterns", "windows", "layouts"])
       assert.deepEqual(now.design[k], was.design[k], k);
-    // the base and every other accent are kept in place; only red is chosen again
-    if (was.design.base !== "red")
-      assert.equal(now.design.base, was.design.base);
-    was.design.accents.forEach((c, i) => {
-      if (c !== "red" && c !== now.design.base)
-        assert.equal(now.design.accents[i], c);
-    });
-    // the stored contrast is kept when the look still has it; otherwise it is derived from the new base and accents
-    if (was.design.contrast !== "red")
-      assert.equal(now.design.contrast, was.design.contrast);
-    else assert.equal(now.design.contrast, derived(fewer, now.design));
-    // a new base is the one composed in its place, with the kept contrast: after the items before it, as refit left them
-    if (was.design.base === "red") {
-      const context = collection
-        .slice(0, n)
-        .map((x) => ({ seed: x.id, pinned: x.design }));
-      const { base, accents, contrast, ...rest } = was.design;
-      assert.equal(
-        now.design.base,
-        composeSeeds(fewer, [
-          ...context,
-          { seed: was.id, pinned: { ...rest, contrast } },
-        ]).pop().base,
-      );
-    }
+    // every other colour is kept in its role; only red is chosen again
+    for (const [role, colour] of Object.entries(was.design.colours))
+      if (colour !== "red")
+        assert.equal(now.design.colours[role], colour, role);
+    // the new colour is the one composed in its place, after the items before it, as refit left them
+    const context = collection
+      .slice(0, n)
+      .map((x) => ({ seed: x.id, pinned: x.design }));
+    const kept = Object.fromEntries(
+      Object.entries(was.design.colours).filter(([, c]) => c !== "red"),
+    );
+    assert.deepEqual(
+      now.design.colours,
+      composeSeeds(fewer, [
+        ...context,
+        { seed: was.id, pinned: { ...was.design, colours: kept } },
+      ]).pop().colours,
+    );
   });
   // the same inputs give the same result, and the result lists nothing more
   assert.deepEqual(fewer.refit(c), { collection, renewed });
@@ -423,28 +420,9 @@ test("removing a pattern renews only the slots that used it", () => {
     for (const [slot, p] of Object.entries(was.patterns))
       if (p === "dots") assert.notEqual(now.design.patterns[slot], "dots");
       else assert.equal(now.design.patterns[slot], p, slot);
-    for (const k of ["base", "accents", "seed", "windows", "layouts"])
+    for (const k of ["colours", "seed", "windows", "layouts"])
       assert.deepEqual(now.design[k], was[k], k);
   });
-});
-
-test("removing an accent colour keeps the base and the other accents in place", () => {
-  const c = series();
-  const users = c.filter(
-    (x) => x.design.accents.includes("red") && x.design.base !== "red",
-  );
-  assert.ok(users.length > 0);
-  const { collection } = fewer.refit(c);
-  for (const x of users) {
-    const now = collection.find((y) => y.id === x.id).design;
-    assert.equal(now.base, x.design.base);
-    x.design.accents.forEach((col, i) => {
-      if (col === "red") assert.ok(!x.design.accents.includes(now.accents[i]));
-      else assert.equal(now.accents[i], col);
-    });
-    for (const k of ["patterns", "seed", "windows", "layouts"])
-      assert.deepEqual(now[k], x.design[k], k);
-  }
 });
 
 test("a change to the new look's sizes is a change, for the layouts whose drawings it changes", () => {
@@ -520,60 +498,42 @@ test("measure: 30 items; a colour added changes nothing; a slot gained, applied,
   assert.ok(gain.changes(c, plus).items.length > 0);
 });
 
-test("a stored design without contrast keeps its drawing, ids included, until refit stores the contrast", () => {
-  const c = series(20);
-  const old = c.map(({ design: { contrast, ...d }, ...x }) => ({
-    ...x,
-    design: d,
-  }));
+test("a stored design without contrast is drawn with the one refit stores, and keeps its ids until then", () => {
+  const old = series(20).map(withoutContrast);
+  const { collection, renewed } = gen.refit(old);
+  assert.deepEqual(renewed, []);
   // the same image as with the contrast stored; its default ids hash the design as it is, without contrast
-  // (test/draw-0.1.1.js compares such drawings, ids included, with 0.1.1's)
   for (const [n, x] of old.entries())
     for (const name of gen.vocabulary.layouts) {
       assert.equal(
         gen.draw(x, name, { id: "a" }).svg,
-        gen.draw(c[n], name, { id: "a" }).svg,
+        gen.draw(collection[n], name, { id: "a" }).svg,
       );
-      assert.notEqual(gen.draw(x, name).svg, gen.draw(c[n], name).svg);
+      assert.notEqual(gen.draw(x, name).svg, gen.draw(collection[n], name).svg);
     }
   // compose and changes leave it without one
   assert.equal(gen.compose(old).collection[3], old[3]);
   assert.deepEqual(gen.changes(old, gen), result());
-  // refit stores the contrast it derives, with its own palette
-  const { collection, renewed } = gen.refit(old);
-  assert.deepEqual(renewed, []);
-  assert.deepEqual(collection, c);
-  for (const [n, x] of more.refit(old).collection.entries())
-    assert.equal(x.design.contrast, derived(more, old[n].design));
-});
-
-test("a design's contrast of null is absent: refit stores the one draw derives", () => {
-  const c = series(20);
-  const old = c.map((x) => ({ ...x, design: { ...x.design, contrast: null } }));
-  const { collection, renewed } = gen.refit(old);
-  assert.deepEqual(renewed, []);
-  assert.deepEqual(collection, c);
-  for (const [n, x] of collection.entries()) {
-    assert.equal(x.design.contrast, derived(gen, old[n].design));
-    for (const name of gen.vocabulary.layouts)
+  // stored with base and accents, it is drawn with the same, and so with a contrast of null
+  for (const [n, x] of old.entries())
+    for (const design of [
+      formerDesign(x.design),
+      { ...formerDesign(x.design), contrast: null },
+    ])
       assert.equal(
-        gen.draw(x, name, { id: "a" }).svg,
-        gen.draw(old[n], name, { id: "a" }).svg,
+        gen.refit([{ ...x, design }]).collection[0].design.colours.contrast,
+        collection[n].design.colours.contrast,
       );
-  }
-  for (const [n, x] of more.refit(old).collection.entries())
-    assert.equal(x.design.contrast, derived(more, old[n].design));
 });
 
 test('a design\'s contrast of "" fails check, compose and draw', () => {
   const c = series(4);
-  const bad = { ...c[2].design, contrast: "" };
-  assert.throws(() => gen.check(bad), {
+  const stored = c.map((item, n) =>
+    n === 2 ? withColours(item, { contrast: "" }) : item,
+  );
+  assert.throws(() => gen.check(stored[2].design), {
     message: '"" is not a colour in this palette',
   });
-  const stored = c.map((item, n) =>
-    n === 2 ? { ...item, design: bad } : item,
-  );
   const message =
     /^Error: item "post-3": its design doesn't fit this generator: "" is not a colour in this palette$/;
   assert.throws(() => gen.compose(stored), message);
@@ -591,7 +551,7 @@ test("refit keeps a base and a contrast that name a colour as a number", () => {
         pink: "#ff8fab",
       },
     },
-    accents: 2,
+    roles: accentRoles(2),
     layouts: { face: solid("base") },
   });
   const refitted = (design) =>
@@ -602,9 +562,10 @@ test("refit keeps a base and a contrast that name a colour as a number", () => {
     accents: ["gone", "navy"],
     contrast: "lemon",
   });
-  assert.deepEqual([kept.base, kept.contrast], [1, "lemon"]);
+  assert.deepEqual([kept.colours.base, kept.colours.contrast], ["1", "lemon"]);
   assert.equal(
-    refitted({ base: "navy", accents: ["gone", "pink"], contrast: 2 }).contrast,
-    2,
+    refitted({ base: "navy", accents: ["gone", "pink"], contrast: 2 }).colours
+      .contrast,
+    "2",
   );
 });

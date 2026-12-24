@@ -1149,7 +1149,7 @@ const withoutPetals = (look) => {
   return next;
 };
 const PREVIOUS = fileURLToPath(
-  new URL("../node_modules/moquette-0.3", import.meta.url),
+  new URL("./fixtures/former-0.3.js", import.meta.url),
 );
 function recordsIn(look = RECORDS_LOOK, next = withoutPetals(look)) {
   const cwd = mkdtempSync(join(tmpdir(), "cc-"));
@@ -1432,7 +1432,7 @@ test("refit writes the new look's designs into the file, or from stdin prints th
 });
 
 test("refit fails in a look without a palette, with the library's message", async () => {
-  const { palette, ...sketch } = RECORDS_LOOK;
+  const { palette, roles, ...sketch } = RECORDS_LOOK;
   const cwd = recordsIn(sketch, sketch);
   const r = await cli(["refit", "records.next.json", "--items", "items.json"], {
     cwd,
@@ -1447,7 +1447,6 @@ test("changes --since lists an item this version can't draw for a missing field,
   const items = join(dir, "notitle.json");
   writeFileSync(items, RECORDS_TEXT.replace('"title":"Second Shift",', ""));
   const page = join(dir, "changes.html");
-  // from the repository, where the moquette-0.3 alias is installed
   const r = await cli(
     [
       "changes",
@@ -1455,7 +1454,7 @@ test("changes --since lists an item this version can't draw for a missing field,
       "--items",
       items,
       "--since",
-      "moquette-0.3",
+      PREVIOUS,
       "-o",
       page,
     ],
@@ -1483,7 +1482,7 @@ test("changes --since lists an item this version can't draw for a missing field,
 });
 
 test("changes -o shows only the current look for a design a new look without a palette can't draw, as refit can't renew it", async () => {
-  const { palette, ...sketch } = RECORDS_LOOK;
+  const { palette, roles, ...sketch } = RECORDS_LOOK;
   const next = structuredClone(sketch);
   delete next.layouts.sleeve.right;
   const cwd = recordsIn(RECORDS_LOOK, next);

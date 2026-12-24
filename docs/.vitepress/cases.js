@@ -95,8 +95,7 @@ export function mark() {
   const config = loadExample("socials"),
     gen = lib.createGenerator(config);
   const design = {
-    base: "blue",
-    accents: ["pink", "lime", "night"],
+    colours: { base: "blue", a: "pink", b: "lime", c: "night" },
     patterns: { primary: "route", photo: "blank", mark: "badge" },
     seed: 1,
   };
@@ -233,22 +232,25 @@ export function howItWorks(pick = "For Auntie Lorna") {
     ...config,
     palette: {
       colours: greys,
+    },
+    roles: {
+      base: {},
+      a: {},
+      b: {},
+      c: {},
       ink: "#8f887b",
-      fixed: {
-        vinyl: "#c9c2b2",
-        groove: "#c9c2b2",
-        paper: "#ece8de",
-        slot: "#ddd7ca",
-        label: "#8f887b",
-        edge: "#a39d90",
-      },
+      vinyl: "#c9c2b2",
+      groove: "#c9c2b2",
+      paper: "#ece8de",
+      slot: "#ddd7ca",
+      label: "#8f887b",
+      edge: "#a39d90",
     },
     layouts: blank(config.layouts),
   });
   // a stored design in the greys, with the release's sleeve alternative
   const plain = {
-    base: "g1",
-    accents: ["g2", "g3", "g4"],
+    colours: { base: "g1", a: "g2", b: "g3", c: "g4" },
     patterns: {},
     layouts: design.layouts,
     seed: 113365,
@@ -294,17 +296,9 @@ const labeller = (font) => {
   return (t, x, y, { cap = 12, colour = "#3c3c43", align = "left" } = {}) => {
     const gen = lib.createGenerator({
       palette: {
-        colours: {
-          a: "#111111",
-          b: "#222222",
-          c: "#eeeeee",
-          d: "#dddddd",
-          e: "#777777",
-          f: "#999999",
-        },
-        ink: colour,
+        colours: {},
       },
-      patterns: ["dots"],
+      roles: { ink: colour },
       fonts: { f: font },
       layouts: {
         l: lib.text({
@@ -404,10 +398,9 @@ export function generatorDiagram({ tall = false } = {}) {
   });
   const chipPin = RECORDS[1].design;
   const chip = chipGen.check({
-    base: chipPin.base,
-    accents: chipPin.accents,
+    ...chipPin,
     patterns: { primary: chipPin.patterns.primary },
-    seed: chipPin.seed,
+    layouts: undefined,
   });
   s += nest(
     fluid(
@@ -516,17 +509,9 @@ export function annotatedDesign(pick = "For Auntie Lorna") {
   );
   const labels = lib.createGenerator({
     palette: {
-      colours: {
-        a: "#111111",
-        b: "#222222",
-        c: "#eeeeee",
-        d: "#dddddd",
-        e: "#777777",
-        f: "#999999",
-      },
-      ink: INK,
+      colours: {},
     },
-    patterns: ["dots"],
+    roles: { ink: INK },
     fonts: { f: hanken },
     layouts: Object.fromEntries(
       ["left", "right", "centre"].map((align) => [
@@ -592,9 +577,9 @@ export function annotatedDesign(pick = "For Auntie Lorna") {
   const at = (x, y) => [sx + x, sy + y];
   const rows = [
     ["base", design.base, at(90, 75)],
-    ["accent a", design.accents[0], at(45, 135)],
-    ["accent b", design.accents[1], at(75, 195)],
-    ["accent c", design.accents[2], at(165, 255)],
+    ["a", design.accents[0], at(45, 135)],
+    ["b", design.accents[1], at(75, 195)],
+    ["c", design.accents[2], at(165, 255)],
   ];
   for (const [role, name, target] of rows) {
     const y = target[1],

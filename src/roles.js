@@ -3,6 +3,7 @@
 // least so far in contrast from other roles, the roles in the order written.
 
 import {
+  accentRole,
   coloursIn,
   coloursLeft,
   contrast,
@@ -10,7 +11,7 @@ import {
   paletteHex,
 } from "./colour.js";
 import { hash, rng, shuffle } from "./random.js";
-import { own } from "./util.js";
+import { deepFreeze, own } from "./util.js";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 export const ROLE_KEYS = ["from", "against", "rhythm"];
@@ -23,19 +24,23 @@ const MAX_STEPS = 100_000;
 const isObject = (x) =>
   x !== null && typeof x === "object" && !Array.isArray(x);
 
-/** the roles of a look that lists none */
-export const DEFAULT_ROLES = {
+/**
+ * The colour roles of a look that lists none, name → role. Read-only.
+ * @type {Readonly<Record<string, import('./types.js').ColourRole>>}
+ */
+export const DEFAULT_ROLES = deepFreeze({
   base: {},
   a: { against: { base: 1.5 } },
   b: { against: { base: 1.5 } },
   c: { against: { base: 1.5 } },
   contrast: { against: { base: 1.5 } },
   ink: "#000000",
-};
+});
 
 /** refuses a role named with a whole number: an object lists those first, and roles are chosen in the order written */
+const isWhole = (name) => String(name >>> 0) === name;
 function checkName(name, at) {
-  if (String(name >>> 0) === name)
+  if (isWhole(name))
     throw new Error(
       `${at}: a role can't be named with a whole number, as JavaScript lists those before other names and roles are chosen in the order written; name it with a word`,
     );
@@ -48,6 +53,10 @@ function checkRoles(roles, path, names, whose) {
       `${path} must be an object of role: "#rrggbb" or { ${ROLE_KEYS.join(", ")} }`,
     );
   const checkFrom = (list, at) => {
+    if (Array.isArray(list) && list.some(Array.isArray))
+      throw new Error(
+        `${at} is a list of lists: the role needs a rhythm, which says the one used at each place in the series`,
+      );
     if (!Array.isArray(list) || !list.length)
       throw new Error(
         `${at} must be a list of the names of ${whose} colours, at least one`,
@@ -57,6 +66,9 @@ function checkRoles(roles, path, names, whose) {
         throw new Error(
           `${at}: ${JSON.stringify(c)} is not one of ${whose} colours`,
         );
+    const twice = list.find((c, i) => list.indexOf(c) < i);
+    if (twice !== undefined)
+      throw new Error(`${at} names ${JSON.stringify(twice)} twice`);
   };
   for (const [name, role] of Object.entries(roles)) {
     const at = `${path}.${name}`;
@@ -105,33 +117,165 @@ export function rolesOf(look) {
   return structuredClone(roles);
 }
 
-/** whether a look, or one of its variants, lists roles */
-export const listsRoles = ({ roles, variants }) =>
-  roles !== undefined ||
-  Object.values(variants ?? {}).some((v) => v.roles !== undefined);
-
-/** refuses, in a look that lists its roles, the settings they take the place of */
-export function checkNoOther(look) {
-  const others = ({ accents, rules, palette }, path) =>
-    Object.entries({
-      accents,
-      rules,
-      "palette.loud": palette?.loud,
-      "palette.ink": palette?.ink,
-      "palette.fixed": palette?.fixed,
-    })
-      .filter(([, v]) => v !== undefined)
-      .map(([k]) => path + k);
-  const found = [
-    ...others(look, ""),
-    ...Object.entries(look.variants ?? {}).flatMap(([name, v]) =>
-      others(v, `variants.${name}.`),
+// the settings of 0.4 that roles take the place of, in a look or a variant, by the path of each it has
+const OLD_KEYS = [
+  "accents",
+  "rules",
+  "palette.loud",
+  "palette.ink",
+  "palette.fixed",
+];
+const oldIn = (x) => {
+  const palette = isObject(x?.palette) ? x.palette : {};
+  return OLD_KEYS.filter(
+    (k) =>
+      (k.startsWith("palette.") ? palette[k.slice(8)] : x?.[k]) !== undefined,
+  );
+};
+// the roles of a look of that form that says nothing of its colours
+const OLD_ROLES = {
+  base: {},
+  a: { against: { base: 1.5 } },
+  b: { against: { base: 1.5 } },
+  c: { against: { base: 1.5 } },
+  contrast: {},
+  ink: "#000000",
+};
+// `roles` with what a look or a variant of that form says laid over them, so that designs stored under it draw as they did.
+// An accent added needs `min` against the base, in a look that has one
+function rolesWritten(roles, { accents, rules, palette }, min) {
+  const out = { ...roles },
+    { minContrast } = isObject(rules) ? rules : {},
+    { ink, fixed } = isObject(palette) ? palette : {},
+    least = minContrast ?? min,
+    accent =
+      least > 1 && out.base ? { against: { base: Math.min(least, 21) } } : {};
+  for (let i = 0; i < 26; i++) {
+    const name = accentRole(i);
+    if (Number.isInteger(accents) && i >= accents) delete out[name];
+    else if (i < accents && !out[name]) out[name] = accent;
+    if (out[name] && minContrast !== undefined) out[name] = accent;
+  }
+  if (ink !== undefined) out.ink = ink;
+  Object.assign(out, fixed);
+  // in the order they are filled: base, the accents, the others chosen, and the fixed ones
+  const at = (name) =>
+    typeof out[name] === "string"
+      ? 3
+      : name === "base"
+        ? 0
+        : /^[a-z]$/.test(name)
+          ? 1
+          : 2;
+  return Object.fromEntries(
+    Object.entries(out).sort(([x], [y]) => at(x) - at(y)),
+  );
+}
+// why a palette has no design for the roles written for it, some of which 0.4 gave way on, as roleScheme refuses them. A
+// palette or role refused for another reason is told of once the roles are written
+function unmetBy(palette, roles) {
+  try {
+    rolesOf({ palette, roles });
+  } catch {
+    return;
+  }
+  try {
+    roleScheme(palette, roles, true);
+  } catch (e) {
+    return e.message.startsWith('role "') ? e.message : undefined;
+  }
+}
+/** refuses a look, or a variant, that says its colours in the form of 0.4, with the roles to write in its place */
+export function checkNotOldForm(look) {
+  const variants = Object.entries(isObject(look.variants) ? look.variants : {}),
+    found = [
+      ...oldIn(look),
+      ...variants.flatMap(([name, v]) =>
+        oldIn(v).map((k) => `variants.${name}.${k}`),
+      ),
+    ];
+  if (!found.length) return;
+  const has = `the look has ${found.join(", ")}`;
+  if (look.palette == null)
+    throw new Error(`${has}, and no palette for them: leave them out`);
+  const lines = [
+    `${has}: a look lists its colour roles, as roles, in their place`,
+  ];
+  // those of the look, and of each variant laid over them, but for a part that has roles already
+  const write = (path, roles) =>
+    `${path}: {\n${Object.entries(roles)
+      .map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`)
+      .join(",\n")}\n}`;
+  const min = look.rules?.minContrast,
+    own = isObject(look.roles)
+      ? look.roles
+      : rolesWritten(OLD_ROLES, look, 1.5),
+    moved = [],
+    parts = [],
+    unmet = [];
+  if (oldIn(look).length && !look.roles) {
+    moved.push(look);
+    parts.push(write("roles", own));
+    if (!variants.length) unmet.push(unmetBy(look.palette, own));
+  }
+  for (const [name, v] of variants) {
+    if (v?.roles) continue;
+    const isFixed = (k) => typeof (roles[k] ?? own[k]) === "string";
+    const roles = rolesWritten(
+        own,
+        v ?? {},
+        min ?? own.a?.against?.base ?? 1.5,
+      ),
+      laid = Object.fromEntries(
+        [...new Set([...Object.keys(own), ...Object.keys(roles)])]
+          .filter((k) => JSON.stringify(own[k]) !== JSON.stringify(roles[k]))
+          .sort((x, y) => isFixed(x) - isFixed(y))
+          .map((k) => [k, roles[k] ?? null]),
+      );
+    if (oldIn(v).length) moved.push(v);
+    if (Object.keys(laid).length)
+      parts.push(write(`variants.${name}.roles`, laid));
+    const names = v?.palette?.colours,
+      { colours } = look.palette,
+      why = unmetBy(
+        {
+          colours: Array.isArray(names)
+            ? Object.fromEntries(names.map((c) => [c, colours?.[c]]))
+            : colours,
+        },
+        roles,
+      );
+    unmet.push(why && `variant "${name}": ${why}`);
+  }
+  if (parts.length)
+    lines.push("Stored designs draw as they did with", ...parts);
+  const first = unmet.find(Boolean);
+  if (first)
+    lines.push(
+      first.includes(" needs ")
+        ? `The palette can't meet every against there, so lower the one it names: ${first}`
+        : `The palette can't give every role there a colour: ${first}`,
+    );
+  const numbered = [
+    ...new Set(
+      moved.flatMap((x) => Object.keys(x.palette?.fixed ?? {})).filter(isWhole),
     ),
   ];
-  if (found.length)
-    throw new Error(
-      `the look lists its colour roles, which take the place of ${found.join(", ")}: say it in roles, or leave roles out`,
+  if (numbered.length)
+    lines.push(
+      `Rename ${numbered.map((n) => JSON.stringify(n)).join(", ")}, there and in the layouts and patterns: a role can't be named with a whole number`,
     );
+  const lost = moved.flatMap((x) => [
+    ...(x.palette?.loud === undefined ? [] : ["loud"]),
+    ...["rhythm", "maxLoudAccents", "neighboursShare"].filter(
+      (k) => x.rules?.[k] !== undefined,
+    ),
+  ]);
+  if (lost.length)
+    lines.push(
+      `Not carried over: ${[...new Set(lost)].join(", ")}; a role's from and rhythm say which colours it may take, and when`,
+    );
+  throw new Error(lines.join("\n"));
 }
 
 /**
@@ -162,11 +306,11 @@ export function variantRoles(roles, given, names, path) {
 }
 
 /**
- * The colour scheme of a look that lists its roles: what colourScheme gives a look with accents and rules. Each design's
- * colours are chosen role by role, in the order written; what a role needs always holds, and what makes a series varied
- * gives way. With `spread`, a role takes the colours it may as evenly as that allows
+ * The colour scheme of a look: its palette's colours in its roles. Each design's colours are chosen role by role, in the
+ * order written; what a role needs always holds, and what makes a series varied gives way. With `spread`, a role takes the
+ * colours it may as evenly as that allows. `byDefault`: the look lists no roles, which a refusal then says
  */
-export function roleScheme(palette, roles, spread) {
+export function roleScheme(palette, roles, spread, byDefault) {
   const hex = paletteHex(palette),
     names = Object.keys(palette.colours),
     chosen = [];
@@ -410,7 +554,7 @@ export function roleScheme(palette, roles, spread) {
   };
   /**
    * `colours` with one for each of `left`, roles without one: null when there is no such design, and undefined when that
-   * isn't settled in time. Each role takes the first of its colours, in the order `prefer(role, list)` gives them, that
+   * isn't settled in time. Each role takes the first of its colours, in the order `prefer(role, list, all)` gives them, that
    * leaves every role after it one. A design found on the way is kept: when time runs out, each role left takes its colour
    */
   const fill = (colours, left, n, prefer) => {
@@ -419,7 +563,7 @@ export function roleScheme(palette, roles, spread) {
       found = search(colours, left, n, count);
     if (!found) return found;
     for (const [i, role] of left.entries()) {
-      for (const c of prefer(role, mayTake(role, all, n))) {
+      for (const c of prefer(role, mayTake(role, all, n), all)) {
         const next = { ...all, [role.name]: c },
           rest =
             c === found[role.name]
@@ -441,6 +585,8 @@ export function roleScheme(palette, roles, spread) {
           (_, i) => search(colours, left.slice(0, i + 1), n, count) === null,
         ) ?? left.at(-1),
       list = listAt(role, n);
+    if (!names.length)
+      return `role "${role.name}" has no colour to take: the palette has no colours`;
     if (!list.length)
       return `role "${role.name}" has no colour to take: its from names none of the variant's colours`;
     for (const [other, min] of role.against) {
@@ -521,7 +667,7 @@ export function roleScheme(palette, roles, spread) {
     while (first < n && count.steps > 0 && possibleAt(first)) first++;
     if (possibleAt(first) !== null) first = n;
     throw new Error(
-      `${why({}, chosen, first)}${turning ? ` (at place ${first + 1} of its rhythm)` : ""}`,
+      `${why({}, chosen, first)}${turning ? ` (at place ${first + 1} of its rhythm)` : ""}${byDefault && names.length ? `; the look lists no roles, so it has the default ones, ${Object.keys(DEFAULT_ROLES).join(", ")}: list its own in roles` : ""}`,
     );
   }
 
@@ -658,20 +804,30 @@ export function roleScheme(palette, roles, spread) {
    * it prefers one neither has in that role, then the one the role has used least, then one neither has in another
    */
   function composer() {
-    const counts = new Map(chosen.map(({ name }) => [name, new Map()]));
+    const counts = new Map(chosen.map(({ name }) => [name, new Map()])),
+      // how often a role's colour has been in a design with another's
+      together = new Map(),
+      pair = (...of) => JSON.stringify(of);
     let n = 0;
     return ({ R, before, prev, pinned = {} }) => {
       const near = [before, prev].map((d) => (d ? coloursIn(d) : {})),
         colours = read(pinned),
         left = lacking(colours);
-      const prefer = ({ name }, list) => {
+      const prefer = ({ name }, list, all) => {
         const used = counts.get(name),
+          beside = (c) =>
+            Object.entries(all).reduce(
+              (sum, [other, o]) =>
+                sum + (together.get(pair(name, c, other, o)) || 0),
+              0,
+            ),
           rank = new Map(
             list.map((c) => [
               c,
               [
                 ...near.map((d) => own(d, name) === c),
                 spread ? used.get(c) || 0 : 0,
+                spread ? beside(c) : 0,
                 ...near.map((d) => Object.values(d).includes(c)),
               ].map(Number),
             ]),
@@ -694,8 +850,16 @@ export function roleScheme(palette, roles, spread) {
         );
       }
       n++;
-      for (const { name } of chosen) tally(counts.get(name), all[name]);
-      return { colours: asWritten(all) };
+      for (const { name } of chosen) {
+        tally(counts.get(name), all[name]);
+        for (const [other, o] of Object.entries(all))
+          if (other !== name) tally(together, pair(name, all[name], other, o));
+      }
+      // a colour kept for a role this look lacks stays on the design, and isn't drawn
+      const others = Object.entries(coloursIn(pinned)).filter(
+        ([name, c]) => c !== undefined && !own(all, name),
+      );
+      return { colours: { ...asWritten(all), ...Object.fromEntries(others) } };
     };
   }
   const tally = (m, c) => m.set(c, (m.get(c) || 0) + 1);
@@ -734,9 +898,12 @@ export function roleScheme(palette, roles, spread) {
       const given = coloursIn(design);
       return chosen.map(({ name }) => [`colours.${name}`, own(given, name)]);
     },
-    /** the colours that fix a design's while others are composed: for this look's roles only */
+    /** the colours that fix a design's while others are composed, and those of roles this look lacks, which compose keeps */
     pins: (design, seed) => ({
-      colours: asWritten(complete(read(design), seed)),
+      colours: {
+        ...coloursIn(design),
+        ...asWritten(complete(read(design), seed)),
+      },
     }),
     /**
      * A design in place of one check refuses, given by `compose(pinned)`, which keeps the colours pinned: for each role,
@@ -750,15 +917,25 @@ export function roleScheme(palette, roles, spread) {
         if (own(palette.colours, c) && !Object.values(colours).includes(c))
           colours[name] = c;
       }
-      // while the colours kept leave another role none, the last of them is chosen again too
-      for (;;)
+      // when the colours kept leave another role none, one of them is chosen again too, or else as many as it takes: the
+      // last first
+      const last = Object.keys(colours).reverse(),
+        without = (gone) =>
+          Object.fromEntries(
+            Object.entries(colours).filter(([name]) => !gone.includes(name)),
+          );
+      let error;
+      for (const gone of [
+        [],
+        ...last.map((name) => [name]),
+        ...last.slice(1).map((_, i) => last.slice(0, i + 2)),
+      ])
         try {
-          return compose({ colours });
+          return compose({ colours: without(gone) });
         } catch (e) {
-          const last = Object.keys(colours).pop();
-          if (last === undefined) throw e;
-          delete colours[last];
+          error = e;
         }
+      throw error;
     },
     /** the colour slot → hex map a design draws with, in the order overprinted inks are laid: ink after the other fixed ones */
     slots(design, seed) {

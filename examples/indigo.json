@@ -9,8 +9,14 @@
       "sora": "#7fa7c9",
       "matcha": "#7a9a4a",
       "sakura": "#e9b2b5"
-    },
-    "loud": ["shu", "kin", "indigo"],
+    }
+  },
+  "roles": {
+    "base": { "from": [["sumi", "kinari", "sora", "matcha", "sakura"], ["shu", "kin", "indigo"]], "rhythm": [0, 1, 0, 0, 1, 0, 1, 0] },
+    "a": { "against": { "base": 1.5 } },
+    "b": { "against": { "base": 1.5 } },
+    "c": { "against": { "base": 1.5 } },
+    "contrast": { "against": { "base": 1.5 } },
     "ink": "#14161b"
   },
   "motifs": ["semi", "quarter", "circle", "diamond"],

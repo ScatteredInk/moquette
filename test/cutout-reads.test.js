@@ -19,6 +19,7 @@ import {
 } from "../src/index.js";
 import { rng } from "../src/random.js";
 import { listed as result } from "./listed.js";
+import { accentRoles } from "./look-roles.js";
 
 // A cutout with `content` and a child shows the image, or the child when the item has none: what the child reads is
 // required only when it is drawn
@@ -37,8 +38,8 @@ const look = (layouts) => ({
       teal: "#0fa3a3",
       black: "#161616",
     },
-    ink: "#161616",
   },
+  roles: accentRoles(3, { ink: "#161616" }),
   fonts: { display: font },
   patterns: {
     sized: layers(

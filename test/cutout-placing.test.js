@@ -29,6 +29,7 @@ import {
   toPng,
 } from "../src/index.js";
 import { pixel } from "./pixel.js";
+import { accentRoles } from "./look-roles.js";
 
 // A cutout sized [w, h], placed, shaped and turned by values, and turned or mirrored with everything it holds. The
 // fixtures are the covers of a small magazine
@@ -41,8 +42,12 @@ const palette = {
     teal: "#0fa3a3",
     black: "#161616",
   },
+};
+const inks = {
   ink: "#161616",
-  fixed: { left: "#ff0000", right: "#0000ff", white: "#ffffff" },
+  left: "#ff0000",
+  right: "#0000ff",
+  white: "#ffffff",
 };
 const font = loadFont(
   readFileSync(
@@ -54,6 +59,7 @@ const W = 740,
 const make = (cover, extra = {}) =>
   createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     fonts: { display: font },
     layouts: { cover },
     sizes: { cover: [W, H] },

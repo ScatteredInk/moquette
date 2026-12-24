@@ -19,6 +19,7 @@ import { imageSize } from "../src/collection.js";
 import { framed } from "../src/layouts.js";
 import { pixel } from "./pixel.js";
 import { listed as result } from "./listed.js";
+import { accentRoles } from "./look-roles.js";
 
 const look = {
   palette: {
@@ -30,8 +31,8 @@ const look = {
       teal: "#0fa3a3",
       black: "#161616",
     },
-    ink: "#161616",
   },
+  roles: accentRoles(3, { ink: "#161616" }),
   patterns: ["dots", "stripes"],
   layouts: {
     // a circle the image fills, with a pattern without one
@@ -544,8 +545,8 @@ test("a framed image with a duotone filter draws in toPng: the filter's region i
     ...look,
     palette: {
       ...look.palette,
-      fixed: { white: "#ffffff", dark: "#000000" },
     },
+    roles: accentRoles(3, { white: "#ffffff", dark: "#000000" }),
     layouts: {
       card: over(
         solid("base"),

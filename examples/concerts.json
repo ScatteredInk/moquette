@@ -1,5 +1,4 @@
 {
-  "accents": 1,
   "palette": {
     "colours": {
       "oxblood": "#6a2422",
@@ -16,12 +15,14 @@
       "lichen": "#dce2cc",
       "heather": "#e3dbe4",
       "sky": "#d8e3ea"
-    },
-    "loud": ["oxblood", "prussian", "bottle", "umber", "aubergine", "slate", "teal"],
-    "ink": "#1d1c1a",
-    "fixed": { "paper": "#faf8f3" }
+    }
   },
-  "rules": { "rhythm": [1], "minContrast": 6 },
+  "roles": {
+    "base": { "from": ["oxblood", "prussian", "bottle", "umber", "aubergine", "slate", "teal"] },
+    "a": { "against": { "base": 6 } },
+    "ink": "#1d1c1a",
+    "paper": "#faf8f3"
+  },
   "fonts": {
     "light": { "path": "fonts/HankenGrotesk.ttf", "variation": { "wght": 300 } },
     "sans": { "path": "fonts/HankenGrotesk.ttf", "variation": { "wght": 500 } },

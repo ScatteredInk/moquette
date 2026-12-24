@@ -15,7 +15,7 @@ Documentation: [scatteredink.github.io/moquette](https://scatteredink.github.io/
 - **Series:** the things you make in one look: record releases, books, posts, event posters. Each item has its own design.
 - **Look:** the visual elements shared across a series: a palette, fonts, patterns and shapes.
 - **Layouts:** where and how each item's patterns, colours, text and images are placed. A series can have as many layouts as it needs: a sleeve and a disc, a poster and a ticket.
-- **Design:** one item's set of choices: a base colour, accents, a pattern for each slot, and a seed for the details. It draws the same in every layout, every time.
+- **Design:** one item's set of choices: a colour for each role, a pattern for each slot, and a seed for the details. It draws the same in every layout, every time.
 - **Collection:** the items in a series, in order, along with their designs and any text and images. moquette picks a design for each new item so that the collection stays balanced: patterns are used evenly, and neighbouring items get different colours. Each item is drawn in each of the series' layouts, at any size, as SVG.
 - **Changes:** moquette never changes an item's design on its own: adding, removing or reordering items leaves every design as it is. An item's design can be replaced by one picked from a set of options. The look can change at any time; moquette lists the items a change affects first.
 - **Grammar:** shapes, patterns and layouts are all written in one grammar of plain data. There is a library of built-in patterns and shapes, and you can write your own.
@@ -37,8 +37,6 @@ import { createGenerator, formatCollection, split, fill, solid, over, cutout } f
 const look = {
   palette: {
     colours: { indigo: '#22356b', sumi: '#1c1f26', kinari: '#f3ecdc', shu: '#d9452b', kin: '#c99a2e', sora: '#7fa7c9', matcha: '#7a9a4a', sakura: '#e9b2b5' },
-    loud: ['shu', 'kin'],
-    ink: '#14161b',
   },
   patterns: ['seigaiha', 'asanoha', 'dots', 'tiles'],
   motifs: ['semi', 'quarter', 'diamond'],

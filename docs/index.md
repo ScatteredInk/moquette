@@ -102,7 +102,7 @@ onMounted(() => {
       <button class="how-next" @click="how = 'designs'">Next: Designs →</button>
     </div>
     <div v-show="how === 'designs'" id="how-panel-designs" role="tabpanel" aria-labelledby="how-tab-designs" class="how-body">
-      <p>Each item gets a design: its own base colour, accents, a pattern for each slot, and a seed for the details, all taken from the look. moquette can design sample items, so you can see a look and adjust it before you use it on a real series.</p>
+      <p>Each item gets a design: a colour for each role, a pattern for each slot, and a seed for the details, all taken from the look. moquette can design sample items, so you can see a look and adjust it before you use it on a real series.</p>
       <figure class="annotated wide-only" v-html="data.how.annotated"></figure>
       <div class="how-pair phone-only"><figure v-for="b in data.how.drawn" :key="b.layout" v-html="b.svg"></figure></div>
       <button class="how-next" @click="how = 'collections'">Next: Collections →</button>

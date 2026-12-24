@@ -17,6 +17,7 @@ import {
   param,
 } from "../src/index.js";
 import { main } from "../cli/main.js";
+import { accentRoles } from "./look-roles.js";
 
 const FONT = fileURLToPath(
   new URL("../examples/fonts/ArchivoBlack-Regular.ttf", import.meta.url),
@@ -31,8 +32,8 @@ const palette = {
     teal: "#0fa3a3",
     black: "#161616",
   },
-  ink: "#161616",
 };
+const inks = { ink: "#161616" };
 const design = {
   base: "navy",
   accents: ["cream", "red", "yellow"],
@@ -43,6 +44,7 @@ const design = {
 const gen = (layout, fonts = { display: font }) =>
   createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     patterns: ["dots"],
     fonts,
     layouts: { x: layout },
@@ -289,6 +291,7 @@ test("the CLI loads fonts named by path in a config, relative to the config file
     join(dir, "gen.json"),
     JSON.stringify({
       palette,
+      roles: accentRoles(3, inks),
       patterns: ["dots"],
       fonts: { display: FONT },
       layouts: {
@@ -396,9 +399,8 @@ test("text with `on` takes the dark or light colour that reads better on that sl
           e: "#777777",
           f: bg,
         },
-        ink: "#000000",
-        fixed: { paper: "#ffffff", strip: bg },
       },
+      roles: accentRoles(3, { ink: "#000000", paper: "#ffffff", strip: bg }),
       patterns: ["dots"],
       fonts: { f: font },
       layouts: {
@@ -427,7 +429,7 @@ test("text with `on` takes the dark or light colour that reads better on that sl
   assert.equal(fill("#f2e6a0").hex, "#000000");
   // light defaults to base, whatever fixed colours the palette has
   const { gen, L, hex } = fill("#1a1a40", "plain");
-  assert.ok([gen.hex(L.base), "#000000"].includes(hex), hex);
+  assert.ok([gen.hex(L.colours.base), "#000000"].includes(hex), hex);
   assert.notEqual(hex, "#ffffff");
 });
 

@@ -9,8 +9,14 @@
       "plum": "#5b2a5e",
       "sand": "#d8c3a0",
       "charcoal": "#25262b"
-    },
-    "loud": ["cobalt", "saffron", "terracotta", "teal"],
+    }
+  },
+  "roles": {
+    "base": { "from": [["cream", "plum", "sand", "charcoal"], ["cobalt", "saffron", "terracotta", "teal"]], "rhythm": [0, 1, 0, 0, 1, 0, 1, 0] },
+    "a": { "against": { "base": 1.5 } },
+    "b": { "against": { "base": 1.5 } },
+    "c": { "against": { "base": 1.5 } },
+    "contrast": { "against": { "base": 1.5 } },
     "ink": "#111111"
   },
   "motifs": ["triangle", "chevron", "star(8,2)", "band"],

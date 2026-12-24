@@ -62,9 +62,9 @@ The tile, for the season's listings, puts the date large beside the pattern and 
 
 ### One ink and one stock
 
-`accents: 1` gives each design a base colour and one accent. The palette holds dark inks and pale stocks; the inks are marked `loud`, and `rules.rhythm: [1]` makes every base loud, so every base is an ink. `rules.minContrast: 6` then leaves only the pale colours as accents, so each concert is printed in one ink on one stock, and all its text is set in the ink.
+The palette holds dark inks and pale stocks. The role `base` takes one of the inks, the names its `from` lists, and `a` any colour with a contrast of at least 6 with it, which only the pale ones have, so each concert is printed in one ink on one stock, and all its text is set in the ink.
 
-<details class="excerpt"><summary>the accents, palette and rules in concerts.json</summary><div v-html="data.concertsParts.palette"></div></details>
+<details class="excerpt"><summary>the palette and roles in concerts.json</summary><div v-html="data.concertsParts.palette"></div></details>
 
 ### Patterns from notation
 

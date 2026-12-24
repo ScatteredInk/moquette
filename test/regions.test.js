@@ -28,6 +28,7 @@ import {
   subdivide,
   ref,
 } from "../src/index.js";
+import { accentRoles } from "./look-roles.js";
 
 // A pattern's regions hold any node, a pattern's or a layout's, and a shape holds a layout: shape and rays take a
 // child, a cutout's child is any layout node, layout nodes in a pattern's regions draw the design's slots and see its
@@ -42,14 +43,19 @@ const palette = {
     rose: "#e7a4a0",
     plum: "#5b2a4e",
   },
+};
+const inks = {
   ink: "#141414",
-  fixed: { paper: "#f6f0e1", red: "#a8182a", gold: "#e3a92b" },
+  paper: "#f6f0e1",
+  red: "#a8182a",
+  gold: "#e3a92b",
 };
 const RED = "#a8182a",
   GOLD = "#e3a92b";
 // a look whose layout `tile` fills the slot `face` with `face` (or the layout given), at `size`
 const look = (patterns, extra = {}) => ({
   palette,
+  roles: accentRoles(3, inks),
   patterns: { stripes: true, dots: true, ...patterns },
   layouts: { tile: fill("face") },
   sizes: { tile: [100, 100] },

@@ -28,6 +28,7 @@ import {
   ref,
 } from "../src/index.js";
 import { listed as result } from "./listed.js";
+import { movedLook } from "./look-roles.js";
 
 // the CLI runs in Node
 const skip = !!(globalThis.Bun || globalThis.Deno);
@@ -70,9 +71,12 @@ function* nodes(x) {
   if (!Array.isArray(x)) yield x;
   for (const v of Object.values(x)) yield* nodes(v);
 }
+// an item's problems, without a stored colour that doesn't stand as far off another as its role now needs
+const fieldProblems = (gen, item) =>
+  gen.problems(item).filter((p) => p.kind !== "colour");
 const problemsOf = (look, items) => {
-  const gen = createGenerator(withFonts(look));
-  return items.filter((i) => i.design).flatMap((i) => gen.problems(i));
+  const gen = createGenerator(withFonts(movedLook(look)));
+  return items.filter((i) => i.design).flatMap((i) => fieldProblems(gen, i));
 };
 const fieldsOf = (problems, kind, problem) => [
   ...new Set(
@@ -81,9 +85,12 @@ const fieldsOf = (problems, kind, problem) => [
       .map((p) => p.field),
   ),
 ];
-/** the guide's edits for the text and images in `problems`, in a copy of the look; `images: false` leaves `content` out */
+/**
+ * the guide's edits, in a copy of the look: its roles, and those for the text and images in `problems`; `images: false`
+ * leaves `content` out
+ */
 function edited(look, problems, { images = true } = {}) {
-  const out = structuredClone(look),
+  const out = structuredClone(movedLook(look)),
     text = fieldsOf(problems, "text", "missing"),
     content = fieldsOf(problems, "content", "unread");
   for (const node of nodes(out.layouts)) {
@@ -94,7 +101,7 @@ function edited(look, problems, { images = true } = {}) {
   return out;
 }
 
-test("0.3.0's records, books, indigo and geometric looks need no edit", () => {
+test("0.3.0's records, books, indigo and geometric looks need only their roles", () => {
   for (const name of ["records", "books", "indigo", "geometric"]) {
     const look = withFonts(lookJson(name)),
       previous = previousVersion(look);
@@ -102,7 +109,7 @@ test("0.3.0's records, books, indigo and geometric looks need no edit", () => {
     const items = ["records", "books"].includes(name)
       ? collectionOf(name)
       : previous.compose(["a", "b", "c", "d"].map((id) => ({ id }))).collection;
-    const gen = createGenerator(look);
+    const gen = createGenerator(withFonts(movedLook(lookJson(name))));
     assert.deepEqual(problemsOf(lookJson(name), items), [], name);
     assert.deepEqual(gen.changesSince(items, previous), result(), name);
   }
@@ -144,8 +151,8 @@ for (const [name, found] of Object.entries(EDITED)) {
     assert.deepEqual(fieldsOf(problems, "params", "missing"), []);
   });
 
-  test(`0.3.0's ${name}, unedited: this version draws no item in full`, () => {
-    const unedited = createGenerator(withFonts(json));
+  test(`0.3.0's ${name} with roles alone: this version draws no item in full`, () => {
+    const unedited = createGenerator(withFonts(movedLook(json)));
     assert.deepEqual(
       unedited
         .changesSince(items, previousOf())
@@ -187,7 +194,7 @@ for (const [name, found] of Object.entries(EDITED)) {
 
     // 0.3 refuses the edited look, so previous is made from the look as it was
     assert.throws(() => previousVersion(look), {
-      message: /has no option "(content|optional)"/,
+      message: /^the look has "roles"/,
     });
   });
 
@@ -259,7 +266,7 @@ const since = (before, after = before) => {
   const gen = createGenerator(small(after));
   return {
     list: gen.changesSince(items, previous),
-    problems: items.flatMap((item) => gen.problems(item)),
+    problems: items.flatMap((item) => fieldProblems(gen, item)),
   };
 };
 
@@ -321,7 +328,7 @@ test("an image one cutout names is not unread, and the cutout that doesn't is li
   const gen = createGenerator(
     small({ sizes, layouts: layouts({ content: "primary" }) }),
   );
-  assert.deepEqual(gen.problems(items[0]), []);
+  assert.deepEqual(fieldProblems(gen, items[0]), []);
   assert.deepEqual(
     gen.changesSince(items, previous),
     result([{ id: "a", layouts: ["tile"] }]),
@@ -360,6 +367,21 @@ test("the CLI guide's upgrade from 0.3, on 0.3.0's socials", { skip }, (t) => {
       from,
     );
 
+  // without roles the config is refused, with the roles to write
+  const { err } = moquette(
+    "changes",
+    "socials.json",
+    "socials.json",
+    "--items",
+    "items.json",
+  );
+  assert.match(
+    err,
+    /^moquette changes: the look has rules, .*\n[\s\S]*^roles: \{/m,
+  );
+  const json = lookJson("socials");
+  writeFileSync(join(dir, "socials.json"), JSON.stringify(movedLook(json)));
+
   // the problems, as the guide shows them
   const listed = moquette(
     "changes",
@@ -377,18 +399,19 @@ test("the CLI guide's upgrade from 0.3, on 0.3.0's socials", { skip }, (t) => {
   assert.deepEqual(listed.out.split("\n").slice(0, 3), shown);
   for (const line of shown) assert.ok(CLI.includes(`# ${line}\n`), line);
 
-  const json = lookJson("socials"),
-    problems = problemsOf(json, collectionOf("socials"));
+  const problems = problemsOf(json, collectionOf("socials"));
   writeFileSync(
     join(dir, "socials.json"),
     JSON.stringify(edited(json, problems)),
   );
   const refused = compare("moquette-0.3");
   assert.equal(refused.code, 1);
-  assert.match(refused.err, /the previous version: .* has no option "content"/);
+  assert.match(refused.err, /the previous version: the look has "roles"/);
 
   // the guide's module, as written there
-  const module = /`previous\.mjs`[\s\S]*?```js\n([\s\S]*?)```/.exec(CLI)[1];
+  const module = /`previous\.mjs`[\s\S]*?```js\n([\s\S]*?)```/.exec(
+    CLI.split("### From 0.3 to 0.4\n")[1],
+  )[1];
   writeFileSync(join(dir, "previous.mjs"), module);
   const same = compare("./previous.mjs");
   assert.equal(same.code, 0, same.err);

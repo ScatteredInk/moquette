@@ -35,6 +35,7 @@ import {
 } from "../src/index.js";
 import { createGenerator as previousVersion } from "moquette-0.3";
 import { composeSeeds } from "../src/generator.js";
+import { accentRoles, formerLook } from "./look-roles.js";
 
 // named choices: values a look lists, one of which each design records, and byChoice, a table read by it
 const FONT = loadFont(
@@ -52,9 +53,8 @@ const palette = {
     pink: "#e8488a",
     natural: "#e9dfc8",
   },
-  ink: "#1b1b1f",
-  fixed: { paper: "#f4efe4" },
 };
+const fixedColours = { ink: "#1b1b1f", paper: "#f4efe4" };
 const design = {
   base: "natural",
   accents: ["red", "navy"],
@@ -72,7 +72,7 @@ const patterns = {
 const choices = { mode: ["one", "two"], form: ["square", "circle"] };
 const look = (more = {}) => ({
   palette,
-  accents: 2,
+  roles: accentRoles(2, fixedColours),
   patterns,
   choices,
   layouts: { cover: fill("field") },
@@ -1765,7 +1765,11 @@ test("without a palette, designs hold the choices layouts read; with it, the res
     choices: { ...inks, form: ["square", "circle", "triangle"] },
     layouts,
   });
-  const sketch = createGenerator({ ...full, palette: undefined }),
+  const sketch = createGenerator({
+      ...full,
+      palette: undefined,
+      roles: undefined,
+    }),
     gen = createGenerator(full);
   const drafts = composed(sketch, ids(8));
   for (const { design } of drafts)
@@ -2089,12 +2093,15 @@ test("without a palette, changes compares geometry by the choices read", () => {
       }),
     );
   const forms = ["square", "circle"];
-  const sketch = made(forms, { palette: undefined });
+  const sketch = made(forms, { palette: undefined, roles: undefined });
   const items = composed(sketch, ids(4));
   assert.deepEqual(listed(sketch, items, made(forms)), []);
   assert.deepEqual(
     sketch
-      .changes(items, made(["square"], { palette: undefined }))
+      .changes(
+        items,
+        made(["square"], { palette: undefined, roles: undefined }),
+      )
       .items.map((x) => x.id),
     items.filter((x) => x.design.choices.form === "circle").map((x) => x.id),
   );
@@ -2103,7 +2110,7 @@ test("without a palette, changes compares geometry by the choices read", () => {
 
 test("changesSince compares a look with choices with the look the previous version drew", () => {
   const { choices: _, ...plain } = look();
-  const previous = previousVersion(plain);
+  const previous = previousVersion(formerLook(plain));
   const made = (mode) =>
     createGenerator(
       look({
@@ -2120,7 +2127,7 @@ test("changesSince compares a look with choices with the look the previous versi
         },
       }),
     );
-  const items = composed(createGenerator(plain), ids(3));
+  const items = composed(previous, ids(3));
   assert.deepEqual(
     made(["one", "two"]).changesSince(items, previous).items,
     [],

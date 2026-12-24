@@ -1,0 +1,114 @@
+// The guides' "From 0.4 to 0.5", followed on the records example of moquette 0.4.0 (test/fixtures/examples-0.4, as v0.4.0's
+// examples/ holds it; its fonts, photo and collection are those of examples/, unchanged since), against moquette 0.4.0
+// installed under an alias (moquette-0.4).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createGenerator as previousVersion } from "moquette-0.4";
+import { createGenerator, loadFont, parseCollection } from "../src/index.js";
+import { listed } from "./listed.js";
+import { movedLook } from "./look-roles.js";
+
+// the CLI runs in Node
+const skip = !!(globalThis.Bun || globalThis.Deno);
+const path = (p) => fileURLToPath(new URL(p, import.meta.url));
+const read = (p) => readFileSync(path(p), "utf8");
+const LOOK = "./fixtures/examples-0.4/records.json",
+  ITEMS = "../examples/records.collection.json";
+const withFonts = (look) => ({
+  ...look,
+  fonts: Object.fromEntries(
+    Object.entries(look.fonts).map(([k, f]) => [
+      k,
+      loadFont(readFileSync(path(`../examples/${f}`))),
+    ]),
+  ),
+});
+
+test("0.4.0's records with the roles the error prints: no stored design draws differently, ids included", () => {
+  const before = JSON.parse(read(LOOK)),
+    items = parseCollection(read(ITEMS));
+  const gen = createGenerator(withFonts(movedLook(before))),
+    previous = previousVersion(withFonts(before));
+  assert.deepEqual(gen.changesSince(items, previous), listed());
+  const images = (p) => readFileSync(path(`../examples/${p}`));
+  for (const item of items)
+    for (const layout of Object.keys(before.sizes))
+      assert.equal(
+        gen.draw(item, layout, { images }).svg,
+        previous.draw(item, layout, { images }).svg,
+        `${item.id} ${layout}`,
+      );
+  // neither version reads the other's look
+  assert.throws(
+    () => previousVersion(withFonts(movedLook(before))),
+    /the look has "roles"/,
+  );
+});
+
+test("the CLI guide's upgrade from 0.4, on 0.4.0's records", { skip }, (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "moquette-upgrade-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  copyFileSync(path(LOOK), join(dir, "records-0.4.json"));
+  copyFileSync(path(LOOK), join(dir, "records.json"));
+  copyFileSync(path(ITEMS), join(dir, "items.json"));
+  for (const folder of ["fonts", "photos"])
+    cpSync(path(`../examples/${folder}`), join(dir, folder), {
+      recursive: true,
+    });
+  mkdirSync(join(dir, "node_modules"));
+  symlinkSync(
+    path("../node_modules/moquette-0.4"),
+    join(dir, "node_modules/moquette-0.4"),
+    "junction",
+  );
+  // the guide's module, as written there
+  const section = read("../docs/guide/cli.md")
+    .split("### From 0.4 to 0.5\n")[1]
+    .split("\n### ")[0];
+  const module = /`previous\.mjs`[\s\S]*?```js\n([\s\S]*?)```/.exec(section)[1];
+  writeFileSync(join(dir, "previous.mjs"), module);
+  const changes = () => {
+    const r = spawnSync(
+      process.execPath,
+      [
+        path("../bin/moquette.js"),
+        ...["changes", "records.json", "--items", "items.json"],
+        ...["--since", "./previous.mjs"],
+      ],
+      { cwd: dir, encoding: "utf8" },
+    );
+    return { code: r.status, out: r.stdout, err: r.stderr };
+  };
+
+  const refused = changes();
+  assert.equal(refused.code, 1);
+  assert.match(refused.err, /^moquette changes: the look has palette\.loud, /);
+  const look = JSON.parse(read(LOOK));
+  look.palette = { colours: look.palette.colours };
+  look.roles = JSON.parse(/^roles: (\{\n[\s\S]*?\n\})/m.exec(refused.err)[1]);
+  const save = () =>
+    writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  save();
+  const same = changes();
+  assert.equal(same.code, 0, same.err);
+  assert.equal(same.out, "no item draws differently\n");
+
+  // it compares: another ink is seen
+  look.roles.ink = "#ff0000";
+  save();
+  assert.match(changes().out, /^second-shift {2}/m);
+});

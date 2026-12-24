@@ -15,6 +15,7 @@ import {
   cutout,
   fill,
 } from "../src/index.js";
+import { accentRoles } from "./look-roles.js";
 
 // toPng(svg, { width, wasm, images }): PNG bytes from any SVG, drawn by resvg's WebAssembly build
 const node = !(globalThis.Bun || globalThis.Deno);
@@ -36,8 +37,8 @@ const gen = createGenerator({
       teal: "#0fa3a3",
       black: "#161616",
     },
-    ink: "#161616",
   },
+  roles: accentRoles(3, { ink: "#161616" }),
   patterns: ["dots", "stripes"],
   layouts: {
     card: over(

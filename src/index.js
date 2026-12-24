@@ -52,6 +52,7 @@ export {
 export { loadFont } from "./fonts.js";
 export { toPng } from "./png.js";
 export { PATTERNS } from "./catalogue.js";
+export { DEFAULT_ROLES } from "./roles.js";
 export { SHAPES, star, polygon, hankin } from "./geometry.js";
 
 /** @typedef {import('./types.js').GeneratorConfig} GeneratorConfig */
@@ -59,8 +60,8 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').Generator} Generator */
 /** @typedef {import('./types.js').Palette} Palette */
 /** @typedef {import('./types.js').PaletteColours} PaletteColours */
-/** @typedef {import('./types.js').PaletteOptions} PaletteOptions */
-/** @typedef {import('./types.js').ColourRules} ColourRules */
+/** @typedef {import('./types.js').ColourRole} ColourRole */
+/** @typedef {import('./types.js').ChosenRole} ChosenRole */
 /** @typedef {import('./types.js').Variant} Variant */
 /** @typedef {import('./types.js').VariantPalette} VariantPalette */
 /** @typedef {import('./types.js').VariantOption} VariantOption */

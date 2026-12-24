@@ -26,6 +26,7 @@ import {
 import { largestInside } from "../src/contain.js";
 import { shapeCommands } from "../src/geometry.js";
 import { pixelRows } from "./pixel.js";
+import { accentRoles } from "./look-roles.js";
 
 // A cutout with size 'auto', cut round the text it holds. The fixture is a magazine's cover, 740 × 1050, whose title sits
 // on a sheet in the lower left
@@ -38,8 +39,12 @@ const palette = {
     teal: "#0fa3a3",
     black: "#161616",
   },
+};
+const inks = {
   ink: "#161616",
-  fixed: { sheet: "#ffffff", field: "#00ff00", type: "#ff0000" },
+  sheet: "#ffffff",
+  field: "#00ff00",
+  type: "#ff0000",
 };
 const font = loadFont(
   readFileSync(new URL("../examples/fonts/Anton-Regular.ttf", import.meta.url)),
@@ -65,6 +70,7 @@ const inRegion = (node) => box({ at: [0, 0.75], size: [2 / 3, 0.25] }, node);
 const make = (node, extra = {}) =>
   createGenerator({
     palette,
+    roles: accentRoles(3, inks),
     fonts: { display: font },
     layouts: { cover: over(solid("field"), inRegion(node)) },
     sizes: { cover: [740, 1050] },

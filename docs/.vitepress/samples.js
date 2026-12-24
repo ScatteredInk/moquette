@@ -9,8 +9,6 @@ export const CREATE = `import { createGenerator, split, fill, solid, over, cutou
 const look = {
   palette: {
     colours: { indigo: '#22356b', sumi: '#1c1f26', kinari: '#f3ecdc', shu: '#d9452b', kin: '#c99a2e', sora: '#7fa7c9', matcha: '#7a9a4a', sakura: '#e9b2b5' },
-    loud: ['shu', 'kin'],
-    ink: '#14161b',
   },
   patterns: ['seigaiha', 'asanoha', 'dots', 'tiles'],
   motifs: ['semi', 'quarter', 'diamond'],   // fill the motif of open patterns such as \`tiles\`

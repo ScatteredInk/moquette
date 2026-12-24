@@ -27,8 +27,8 @@ const later = gen.compose([...posts, { id: 'third-post' }]);
 /** a design as YAML, as it might sit in a post's frontmatter */
 const yaml = (d) =>
   [
-    `base: ${d.base}`,
-    `accents: [${d.accents.join(", ")}]`,
+    "colours:",
+    ...Object.entries(d.colours).map(([role, name]) => `  ${role}: ${name}`),
     `patterns: { ${Object.entries(d.patterns)
       .map(([k, v]) => `${k}: ${v}`)
       .join(", ")} }`,
@@ -36,7 +36,6 @@ const yaml = (d) =>
       .map(([k, v]) => `${k}: ${v}`)
       .join(", ")} }`,
     `seed: ${d.seed}`,
-    `contrast: ${d.contrast}`,
   ].join("\n");
 
 export default {

@@ -9,7 +9,8 @@
  * @param {import('./types.js').GeneratorConfig} look
  * @param {import('./types.js').CreateGeneratorOptions} [opts]
  * @returns {import('./types.js').Generator}
- * @throws {Error} if the palette has fewer than accents + 3 colours, or the look names an unknown pattern, shape, colour slot or layout;
+ * @throws {Error} if no design can meet what the look's roles need, or the look names an unknown pattern, shape, colour slot or layout;
+ *   if it says its colours in the form of 0.4, with the roles to write in their place;
  *   if a built shape in `userShapes` has a part it refuses, names a shape that doesn't exist or reaches itself;
  *   if the look's `moquette` isn't major.minor, or names another version, naming both, unless `options.upgrading` is true;
  *   if a fixed design names a layout, colour, pattern, window or alternative the look doesn't have, or lacks a choice its

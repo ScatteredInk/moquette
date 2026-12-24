@@ -14,6 +14,7 @@ import {
   param,
 } from "../src/index.js";
 import { listed as result } from "./listed.js";
+import { accentRoles } from "./look-roles.js";
 
 // a layout's geometry: equal to draw with placeholders, from the same walk; looks without a palette; designs of layout
 // choices only
@@ -213,8 +214,8 @@ const palette = {
     teal: "#0fa3a3",
     black: "#161616",
   },
-  ink: "#161616",
 };
+const inks = { ink: "#161616" };
 // a card with a required image, a param-driven node, turned text and a window cutout
 const card = over(
   fill("main"),
@@ -248,6 +249,7 @@ const card = over(
 );
 const cardLook = {
   palette,
+  roles: accentRoles(3, inks),
   fonts: { display: font },
   windows: ["circle", "square"],
   patterns: ["dots", "stripes"],
@@ -368,7 +370,13 @@ test("geometry takes size, text, content and params, and refuses anything else",
 
 // the Records look with its palette, patterns and slots removed
 const records = load("records");
-const { palette: _p, patterns: _r, slots: _s, ...sketchLook } = records;
+const {
+  palette: _p,
+  roles: _o,
+  patterns: _r,
+  slots: _s,
+  ...sketchLook
+} = records;
 // the look with its layouts copied, to edit
 const cloneLook = () => ({
   ...sketchLook,
@@ -455,11 +463,7 @@ test("the palette leaves layout choices and geometry unchanged", () => {
   // an edit to the palette or the patterns changes no geometry
   const repainted = createGenerator({
     ...records,
-    palette: {
-      ...records.palette,
-      ink: "#000000",
-      fixed: { ...records.palette.fixed, paper: "#ffffff" },
-    },
+    roles: { ...records.roles, ink: "#000000", paper: "#ffffff" },
     slots: { ...records.slots, primary: ["fan"] },
   });
   const item = repainted.compose([shift]).collection[0];
@@ -553,7 +557,7 @@ test("without a palette: the calls that work and those that throw", () => {
   );
 });
 
-test("with a palette, a design without base holds layout choices", () => {
+test("with a palette, a design without colours holds layout choices", () => {
   const full = createGenerator(records);
   const choices = { seed: 1234, layouts: { sleeve: "left" } };
   const item = { ...shift, design: choices };
@@ -562,13 +566,13 @@ test("with a palette, a design without base holds layout choices", () => {
   assert.deepEqual(added, ["second-shift", "next"]);
   assert.equal(collection[0].design.seed, 1234);
   assert.equal(collection[0].design.layouts.sleeve, "left");
-  assert.ok(collection[0].design.base);
+  assert.ok(collection[0].design.colours);
   // the item after it is composed as after the whole design
   const after = full.compose([collection[0], { id: "next" }]).collection;
   assert.deepEqual(after[1], collection[1]);
   assert.throws(
     () => full.compose([item], { strict: true }),
-    /compose \(strict\): an item has no design or only layout choices: "second-shift"/,
+    /compose \(strict\): an item has no design or an incomplete one: "second-shift"/,
   );
   // options: every design keeps the choices; there are no colours to keep
   const opts = full.options([item], "second-shift", { count: 3 });
@@ -656,7 +660,7 @@ test("with a palette, a design without base holds layout choices", () => {
   );
   assert.deepEqual(full.refit([item]), { collection: [item], renewed: [] });
   // a design that has base is checked whole
-  assert.throws(() => full.check({ ...choices, base: "burnt" }), /accents/);
+  assert.throws(() => full.check({ ...choices, base: "burnt" }), /patterns/);
   // geometry reads only layout choices
   assert.equal(full.geometry(item, "sleeve").alternative, "left");
 });

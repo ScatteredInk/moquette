@@ -30,6 +30,7 @@ import {
 } from "../src/index.js";
 import { readFileSync } from "node:fs";
 import { pixel, pixelRows } from "./pixel.js";
+import { accentRoles } from "./look-roles.js";
 
 // `overprint` prints a node's inks over each other: every colour slot but the base is a plate, and plates multiply
 const CREAM = [241, 233, 214],
@@ -41,7 +42,6 @@ const times = (...inks) =>
   inks.reduce((p, c) => p.map((x, i) => (x * c[i]) / 255));
 const make = (layout, patterns, extra = {}) =>
   createGenerator({
-    accents: 2,
     palette: {
       colours: {
         pink: "#ff48b0",
@@ -50,9 +50,12 @@ const make = (layout, patterns, extra = {}) =>
         teal: "#00838a",
         gold: "#bb8b41",
       },
-      ink: "#1b1b1f",
-      fixed: { white: "#ffffff", paper: "#f6f0e1" },
     },
+    roles: accentRoles(2, {
+      ink: "#1b1b1f",
+      white: "#ffffff",
+      paper: "#f6f0e1",
+    }),
     patterns,
     slots: { s: ["p"] },
     layouts: { tile: layout },

@@ -10,8 +10,6 @@ const GROUPS = {
   LayoutOptions: "layout",
   ShapePart: "part",
   GeneratorConfig: "look",
-  PaletteOptions: "palette",
-  ColourRules: "rules",
 };
 
 /** @param {import('typedoc').Application} app */

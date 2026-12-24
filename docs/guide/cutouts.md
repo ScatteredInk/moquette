@@ -65,15 +65,15 @@ With a child, the image is optional: an item without it shows the child, and wha
 cutout({ shape: 'circle', content: 'photo', duotone: ['ink', 'a'] })                            // two tones
 cutout({ shape: 'circle', content: 'photo', duotone: ['ink', 'base', 'paper'] })                // three, with the base in the midtones
 cutout({ shape: 'circle', content: 'photo', duotone: ['ink', 'base', 'base', 'paper'] })        // a slot named twice covers more of the range
-cutout({ shape: 'circle', content: 'photo', duotone: ['ink', { darkFirst: ['a', 'b'] }] })      // ink, the darker accent, the lighter one
-cutout({ shape: 'circle', content: 'photo', duotone: ['ink', ['a', 'b', 'c']] })                // ink, and the first accent that stands off it
+cutout({ shape: 'circle', content: 'photo', duotone: ['ink', { darkFirst: ['a', 'b'] }] })      // ink, the darker of a and b, the lighter one
+cutout({ shape: 'circle', content: 'photo', duotone: ['ink', ['a', 'b', 'c']] })                // ink, and the first of a, b and c that stands off it
 ```
 
 `paper` here is one of the palette's `fixed` colours. Each entry is one of:
 
 - a colour slot.
 - `{ darkFirst: ['a', 'b'] }`: its slots, two or more, from the darkest to the lightest of the design's colours, by the luminance WCAG contrast is measured with. Slots of equal luminance keep the order written. It can be anywhere in the run, more than once, or be the whole run: `duotone: [{ darkFirst: ['a', 'b'] }]`.
-- a list of slots to choose from, as the first or the last entry, not both. The first slot in the list whose contrast with the run's other end is at least 3 is used (if none is, the one with the highest contrast), so a design whose first accent is dark still gets a readable image. When the other end is a `darkFirst`, the contrast is with its outermost colour: its darkest at the start of the run, its lightest at the end.
+- a list of slots to choose from, as the first or the last entry, not both. The first slot in the list whose contrast with the run's other end is at least 3 is used (if none is, the one with the highest contrast), so a design whose colour for `a` is dark still gets a readable image. When the other end is a `darkFirst`, the contrast is with its outermost colour: its darkest at the start of the run, its lightest at the end.
 
 The whole run can be a [value](/guide/patterns#values), such as a [`lookup`](/guide/layouts#choosing-by-an-item-s-params) by the item's params; an entry of the run can't. `false` or `null` leaves the image in its own colours.
 

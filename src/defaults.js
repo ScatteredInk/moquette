@@ -2,16 +2,7 @@
 // drawing code reads its defaults from here, and the reference prints them. A default that depends on something else
 // (border's join, text's font, a shape's centre, the look's windows) stays in the code that works it out.
 
-/** the colour rules' defaults (the same object as moquette/unstable's DEFAULT_RULES) */
-export const RULES = Object.freeze({
-  rhythm: [0, 1, 0, 0, 1, 0, 1, 0], // 1 = a loud base; roughly 3 in 8 designs
-  maxLoudAccents: 2, // on a quiet base; a loud base takes at most one loud accent
-  minContrast: 1.5, // accents should stand off the base at least this much (WCAG ratio)
-  neighboursShare: false, // may a design reuse its predecessor's colours as accents?
-});
-
-// freezes the table and the lists and objects in it, but not RULES' insides: RULES is frozen at its top level only, as
-// DEFAULT_RULES was before the table, so its rhythm list stays writable and a write to it doesn't start to throw
+// freezes the table and the lists and objects in it
 const freeze = (o) => {
   for (const v of Object.values(o))
     if (v && typeof v === "object" && !Object.isFrozen(v)) freeze(v);
@@ -21,7 +12,7 @@ const freeze = (o) => {
 /**
  * The constant defaults: node kind → option → value for pattern and layout nodes; `node` and `layout` for the options every
  * pattern node or layout node takes; `part` for a built shape's parts;
- * `look` for the look's own keys, `palette` for the palette's and `rules` for the colour rules'. Frozen, except `rules.rhythm` (see RULES).
+ * `look` for the look's own keys. Frozen.
  */
 export const DEFAULTS = freeze({
   // every pattern node, and every layout node but an anchor
@@ -112,7 +103,5 @@ export const DEFAULTS = freeze({
     own: false,
   },
   // the look
-  look: { accents: 3, spread: true },
-  palette: { ink: "#000000" },
-  rules: RULES,
+  look: { spread: true },
 });

@@ -8,7 +8,7 @@ A layout is one format an item is drawn in, such as a record sleeve, a poster or
 
 A layout is a tree of nodes, registered by name in `look.layouts`. An item is drawn into it with `gen.draw(item, name)`.
 
-In the examples, the design has the base `kinari`, the accents `indigo`, `shu` and `kin`, and the patterns `seigaiha` (primary), `dots` (secondary) and `zigzag` (trim).
+In the examples, the design has the colours `kinari` (`base`), `indigo` (`a`), `shu` (`b`) and `kin` (`c`), and the patterns `seigaiha` (primary), `dots` (secondary) and `zigzag` (trim).
 
 ## Nodes
 
@@ -201,7 +201,7 @@ Pieces laid over each other cover what is under them. `overprint: 'inks'`, on a 
 <div v-html="ex.overprint.svg"></div>
 </div>
 
-- Every colour slot but `base` is an ink: the accents, `contrast`, `ink` and the palette's `fixed` colours. An ink doesn't darken itself, but two slots with the same hex are two inks and darken each other; the order of the inks makes no difference. A light ink barely shows on a dark one.
+- Every colour slot but `base` is an ink: every role of the look, fixed or chosen. An ink doesn't darken itself, but two slots with the same hex are two inks and darken each other; the order of the inks makes no difference. A light ink barely shows on a dark one.
 - `base` is the stock, not an ink. Where an ink lies on it alone, the ink keeps its colour. A piece in the base colour covers the inks drawn before it. Over a pattern whose `ground` is an ink, every other ink multiplies with that ground.
 - With `'inks'`, the node covers what is under it, as without `overprint`: its inks multiply with each other only.
 - With `'all'`, the inks also multiply with everything drawn before the node, the stock included, and its pieces in the base colour aren't painted: they only clear the node's own inks, and what is under the node shows there. It reaches as far out as the nearest pattern, outline, clipped block of `subdivide`, faded node or overprinting node that holds the node, and never the page behind the drawing. A `fill` directly in a cutout reaches as far as the outline. To print what a cutout holds over what is under the cutout, say it on the cutout.
@@ -212,7 +212,7 @@ Pieces laid over each other cover what is under them. `overprint: 'inks'`, on a 
 - A cutout that overprints can't hold a `text` node, or another cutout with `content`, and is refused when the generator is made. A text takes `overprint` itself; another cutout goes beside it.
 - Where two inks meet edge to edge, moquette's overlap of neighbouring pieces shows as a dark line up to a pixel wide. A `rule` along the cut hides it.
 - With [`opacity`](#opacity), the node is overprinted, then faded. `overprint: 'all', opacity: .5` is a thinner ink, and a faded shape inside the node is a tint of its ink.
-- The [colour rules](/guide/colour) take each colour alone on the base, so overlaps aren't checked. [`geometry`](/guide/drawing#geometry) doesn't report overprint.
+- A role's [`against`](/guide/colour#roles) takes each colour alone, so overlaps aren't checked. [`geometry`](/guide/drawing#geometry) doesn't report overprint.
 
 In the SVG, each ink is a plate: a rectangle in its colour behind a mask that holds the node's pieces in that ink. [Content policies](/guide/drawing#content-policies) says what a page that refuses inline styles shows. The node is drawn once for the base and once for each ink, and once more where a base piece can lie on an ink, so it takes longer to draw, and the nodes of every plate count towards a drawing's [limits](/guide/patterns#output). `toPng` draws one more full-size layer for each ink and one for the base: three to seven times as long with `'inks'` on the example looks, and about half of that with `'all'`.
 
@@ -233,7 +233,7 @@ Every node that draws takes `opacity`, in a layout and in a pattern; `anchor` do
 - At 0 nothing is painted, but anchors, required fields and errors are as at 1. At 1 the SVG is as without it.
 - Neighbouring pieces overlap by up to half a pixel, so that no gap shows between them. Faded one by one, they show the overlap: fade the node that holds them instead. So a mitred `border` whose pattern's outermost node is faded shows its strips' overlap along each corner's diagonal; `opacity` on the `border` doesn't.
 - A pattern that doesn't repeat, tiled along a long region, is faded once, not tile by tile.
-- The [colour rules](/guide/colour) take each colour as solid, so what a faded colour looks like over another isn't checked. [`geometry`](/guide/drawing#geometry) doesn't report opacity.
+- A role's [`against`](/guide/colour#roles) takes each colour as solid, so what a faded colour looks like over another isn't checked. [`geometry`](/guide/drawing#geometry) doesn't report opacity.
 
 ## Choosing by an item's params
 
@@ -422,12 +422,12 @@ layouts: {
   back: over(solid('paper'), box({ at: [.05, .035], size: [.9, .93] }, over(fill('back'), border({ thickness: 14, slot: 'back' })))),
 },
 fixed: {
-  back: { base: 'plum', accents: ['saffron', 'cream', 'sky'], contrast: 'jade', patterns: { back: 'backfield' }, seed: 1 },
+  back: { colours: { base: 'plum', a: 'saffron', b: 'cream', c: 'sky', contrast: 'jade' }, patterns: { back: 'backfield' }, seed: 1 },
 },
 ```
 
-- A fixed design has the [design format](/guide/designs#format) and is checked by [`check`](/guide/concepts#checking-a-design)'s rules when the generator is made. A colour, pattern, window or alternative the look doesn't have is refused, naming the layout and the field: `fixed.back.base: …`. So is a fixed design for a layout the look doesn't have. Removing a colour from the palette that a fixed design names is refused in the same way. Every entry a fixed design gives is checked, for a slot its layout doesn't reach too; in a stored design, a pattern for a slot items' designs don't choose isn't read.
-- It is given in full: `base`, `accents`, `contrast`, `seed`, a pattern for every pattern slot and a shape for every window slot the layout reaches with it, including the slots filled inside the patterns it names and those the layout [places directly](#a-pattern-placed-directly), and the layout's alternative if it has [alternatives](#alternatives). A missing one is refused, naming it: `fixed.back.contrast is missing: …`. It gives no entry for a pattern the layout places directly: `patterns: {}` if the layout reaches no slot. In a look with [named choices](/guide/choices#fixed-designs), it also gives each one the layout reaches. Taking an entry out of a fixed design changes the layout's default SVG ids, as any change to it does.
+- A fixed design has the [design format](/guide/designs#format) and is checked by [`check`](/guide/concepts#checking-a-design)'s rules when the generator is made. A colour, pattern, window or alternative the look doesn't have is refused, naming the layout and the field: `fixed.back.colours.base: …`. So is a fixed design for a layout the look doesn't have. Removing a colour from the palette that a fixed design names is refused in the same way. Every entry a fixed design gives is checked, for a slot its layout doesn't reach too; in a stored design, a pattern for a slot items' designs don't choose isn't read.
+- It is given in full: `colours`, with one for each role the look chooses a colour for, `seed`, a pattern for every pattern slot and a shape for every window slot the layout reaches with it, including the slots filled inside the patterns it names and those the layout [places directly](#a-pattern-placed-directly), and the layout's alternative if it has [alternatives](#alternatives). A missing one is refused, naming it: `fixed.back.colours.contrast is missing: …`. It gives no entry for a pattern the layout places directly: `patterns: {}` if the layout reaches no slot. In a look with [named choices](/guide/choices#fixed-designs), it also gives each one the layout reaches. Taking an entry out of a fixed design changes the layout's default SVG ids, as any change to it does.
 - Inside the layout, colour slots, pattern slots, window slots, the alternative and every random value come from the fixed design and its seed, as they would from an item's design.
 - The layout reads nothing of the item but its size. A `text` node, `param()`, `lookup()`, a cutout's `content` and an `'auto'` part are refused when the generator is made, naming the node: in the layout, in each of its alternatives, in every pattern its fixed design names or the layout places directly and every pattern those draw with `ref` or through the slots filled inside them, and in every [built shape](/reference/shapes#built-shapes) those name. Counters and `anchor` are allowed.
 - Its size is resolved as for any layout ([Size](/guide/drawing#size)), so it may come from the item. At equal sizes, every item's drawing is the same SVG, byte for byte, ids included.

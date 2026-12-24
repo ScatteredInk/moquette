@@ -1,7 +1,8 @@
 // Renders in real browsers and compares the hashes with the snapshots the tests pin: every built-in pattern
 // (test/catalogue.snapshot.json), and the example configs' layouts with their designs and text (test/draw.snapshot.json).
 // It also runs changesSince on the records example against moquette 0.3.0, bundled from its alias moquette-0.3, which
-// lists nothing. The look is compared without its picture layout, whose cutout `content` moquette 0.3 can't read.
+// lists nothing. The look is compared without its picture layout, whose cutout `content` moquette 0.3 can't read, and
+// moquette 0.3 is given its colours in the form it reads (test/look-roles.js).
 // The font files are read here and passed to the page as base64, so text is set from the same bytes as in the tests.
 // Run in CI: node scripts/browser-snapshot.mjs (needs playwright and its browsers installed).
 import { readFileSync } from "node:fs";
@@ -25,6 +26,7 @@ import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(
 import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))};
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
+import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
 import { createGenerator as previousVersion } from "moquette-0.3";
 const colours = { base: '#1d2a6b', a: '#ff9f1c', b: '#f2ee6a', c: '#e0368a', ink: '#000000' };
 const SIZES = [[160, 160], [50, 160], [480, 20], [1200, 300]];
@@ -36,7 +38,7 @@ window.changesSince = (config, collection, fonts) => {
   const { picture, ...layouts } = config.layouts;
   const { picture: size, ...sizes } = config.sizes;
   const look = { ...config, layouts, sizes, fonts: Object.fromEntries(Object.entries(config.fonts).map(([k, f]) => [k, loadFont(bytes(fonts[f]))])) };
-  return createGenerator(look).changesSince(collection, previousVersion(look));
+  return createGenerator(look).changesSince(collection, previousVersion(formerLook(look)));
 };
 window.renderDrawings = (configs, fonts) => drawings({ createGenerator, loadFont }, configs, Object.fromEntries(Object.entries(fonts).map(([k, v]) => [k, bytes(v)])));
 `;

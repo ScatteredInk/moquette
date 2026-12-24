@@ -1,7 +1,6 @@
 // A palette change over a series per look: see palette-change.js
 import { paletteChange, example, generatedLook } from "./palette-change.js";
 
-paletteChange("indigo", example("indigo"), { drawsContrast: true });
+paletteChange("indigo", example("indigo"));
 paletteChange("records", example("records"));
-for (const n of [1, 2, 3])
-  paletteChange(`generated-${n}`, generatedLook(n), { drawsContrast: true });
+for (const n of [1, 2, 3]) paletteChange(`generated-${n}`, generatedLook(n));
