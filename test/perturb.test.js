@@ -14,7 +14,7 @@ import { moved } from "./perturb-moved.js";
 import { listed } from "./listed.js";
 import { pixel, pixelRows } from "./pixel.js";
 import { bend, multiplied, NAMES, pictures, printed } from "./perturb-cases.js";
-import { digests } from "./perturb-render.js";
+import { digests, ownDigests } from "./perturb-render.js";
 
 const {
   createGenerator,
@@ -64,11 +64,20 @@ const random = repeat(
 const at = (x) => [range(0.2, 0.8), x];
 
 // Bending must not drift between versions or engines: node test/perturb-render.js --refresh-perturb
-test("bent drawings match the pinned snapshot", () => {
-  const snapshot = JSON.parse(
-    readFileSync(new URL("./perturb.snapshot.json", import.meta.url), "utf8"),
+const pinned = JSON.parse(
+  readFileSync(new URL("./perturb.snapshot.json", import.meta.url), "utf8"),
+);
+const casesOf = (wanted) =>
+  Object.fromEntries(
+    Object.entries(pinned).filter(
+      ([name]) => name.startsWith("own: ") === wanted,
+    ),
   );
-  assert.deepEqual(digests(), snapshot);
+test("bent drawings match the pinned snapshot", () => {
+  assert.deepEqual(digests(), casesOf(false));
+});
+test("drawings bent by a look's own perturbations match the pinned snapshot", () => {
+  assert.deepEqual(ownDigests(), casesOf(true));
 });
 
 test("a perturbation that moves nothing writes its child's own bytes", () => {
@@ -453,11 +462,11 @@ test("what a perturb can't take is refused where it is written", () => {
   const cases = [
     [
       p("combe", {}),
-      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt',
+      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift',
     ],
     [
       p("toString", {}),
-      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt',
+      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift',
     ],
     [
       p("comb", { sharp: 1 }),

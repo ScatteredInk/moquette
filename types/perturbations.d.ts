@@ -1,0 +1,47 @@
+export function push({ along, by }?: {
+    along: import("./types.js").Setting<number>;
+    by: import("./types.js").Relief;
+}): import("./types.js").MoveNode;
+export function swell({ at, by }?: {
+    at: import("./types.js").Setting<[number, number]>;
+    by: import("./types.js").Relief;
+}): import("./types.js").MoveNode;
+export function twist({ at, by }?: {
+    at: import("./types.js").Setting<[number, number]>;
+    by: import("./types.js").Relief;
+}): import("./types.js").MoveNode;
+export function flow({ by, steps }?: {
+    by: import("./types.js").Relief;
+    steps?: import("./types.js").Setting<number>;
+}): import("./types.js").MoveNode;
+export function use(name: string, settings?: Record<string, import("./types.js").Setting<any>>): import("./types.js").MoveNode;
+export function each(lattice: import("./types.js").EachOptions, ...moves: import("./types.js").MoveNode[]): import("./types.js").MoveNode;
+export function beside(along: import("./types.js").Setting<number>, at: import("./types.js").Setting<[number, number]>): import("./types.js").ReliefNode;
+export function distance(at: import("./types.js").Setting<[number, number]>, radius?: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
+export function bump(of: import("./types.js").Relief, reach: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
+export function dome(of: import("./types.js").Relief, reach: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
+export function teeth(of: import("./types.js").Relief, { spacing, reach, alternate }?: {
+    spacing: import("./types.js").Setting<number>;
+    reach: import("./types.js").Setting<number>;
+    alternate?: import("./types.js").Setting<boolean>;
+}): import("./types.js").ReliefNode;
+export function wave(of: import("./types.js").Relief, length: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
+export function add(...of: import("./types.js").Relief[]): import("./types.js").ReliefNode;
+export function subtract(...of: import("./types.js").Relief[]): import("./types.js").ReliefNode;
+export function multiply(...of: import("./types.js").Relief[]): import("./types.js").ReliefNode;
+export function divide(...of: import("./types.js").Relief[]): import("./types.js").ReliefNode;
+export function largest(...of: import("./types.js").Relief[]): import("./types.js").ReliefNode;
+export function smallest(...of: import("./types.js").Relief[]): import("./types.js").ReliefNode;
+/**
+ * The library's perturbations by name, each `{ settings, moves }`, as a look writes its own. Read-only.
+ * @type {Record<string, import('./types.js').Perturbation>}
+ */
+export const PERTURBATIONS: Record<string, import("./types.js").Perturbation>;
+declare namespace NUMBER { }
+declare namespace VARIES { }
+declare namespace PLACE {
+    let kind_5: string;
+    export { kind_5 as kind };
+}
+declare namespace LENGTH { }
+export {};

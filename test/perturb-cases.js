@@ -1,7 +1,9 @@
 // The bent drawings the tests pin, drawn by the library given: test/perturb-render.js gives Node's, and
 // scripts/browser-snapshot.mjs bundles this file and draws them in each browser. It uses nothing but JavaScript itself.
 
-export const NAMES = ["tine", "comb", "wave", "stir", "fisheye", "tilt"];
+const FIRST = ["tine", "comb", "wave", "stir", "fisheye", "tilt"];
+/** the library's perturbations, in the order they are listed */
+export const NAMES = [...FIRST, "curls", "drift"];
 const SIZES = [
   [160, 160],
   [50, 160],
@@ -112,6 +114,79 @@ export function covering(lib) {
   };
 }
 
+/** perturbations as a look writes its own: from others, at every cell of a lattice, along a relief, with random numbers */
+export const ownPerturbations = (lib) => {
+  const { add, beside, bump, cycleBy, distance, divide, dome, each, flow } =
+      lib,
+    { largest, multiply, push, range, smallest, subtract, swell, use, wave } =
+      lib;
+  return {
+    waist: {
+      settings: { at: [0.5, 0.5], strength: 0.5, reach: 0.4 },
+      moves: [
+        push({
+          along: 0,
+          by: multiply(
+            -1,
+            "strength",
+            beside(270, "at"),
+            dome(beside(0, "at"), "reach"),
+          ),
+        }),
+      ],
+    },
+    nonpareil: {
+      settings: { along: 90, strength: 0.12, spacing: 0.12 },
+      moves: [
+        use("comb", { along: "along", strength: "strength", alternate: true }),
+        use("comb", {
+          along: subtract("along", 90),
+          strength: multiply("strength", 0.5),
+          spacing: "spacing",
+          reach: 0.03,
+        }),
+      ],
+    },
+    pebbles: {
+      settings: { across: 3, at: [0.5, 0.5], strength: 0.4 },
+      moves: [
+        use("waist", { at: "at", strength: 0.2 }),
+        each(
+          { lattice: "hex", across: "across" },
+          use("fisheye", {
+            strength: multiply("strength", cycleBy("column", 1, -1)),
+          }),
+          swell({
+            at: [range(0.3, 0.7), 0.5],
+            by: multiply(
+              smallest("strength", 0.1),
+              dome(distance([0.5, 0.5]), 0.4),
+            ),
+          }),
+        ),
+      ],
+    },
+    eddy: {
+      settings: { strength: 0.012 },
+      moves: [
+        flow({
+          steps: 12,
+          by: multiply(
+            "strength",
+            add(
+              bump(distance([0.3, range(0.3, 0.7)]), 0.2),
+              divide(
+                wave(beside(range(0, 90), [0.5, 0.5]), 0.8),
+                largest(distance([0.7, 0.5]), 0.5),
+              ),
+            ),
+          ),
+        }),
+      ],
+    },
+  };
+};
+
 /** what each case draws: its name, and the drawings */
 export function perturbed(lib) {
   const { perturb, layers, ground, repeat, shape, line, cycle, range } = lib;
@@ -121,7 +196,7 @@ export function perturbed(lib) {
   );
   const { checker, seigaiha, asanoha } = lib.PATTERNS;
   const out = {};
-  for (const name of NAMES) {
+  for (const name of FIRST) {
     out[`${name} checker`] = SIZES.map((size) =>
       bend(lib, perturb(name, {}, checker), size),
     );
@@ -256,6 +331,36 @@ function roundFills(lib, dots) {
       { shape: "circle", size: 0.8 },
       perturb("comb", {}, f(drawn({ overprint: "all" }))),
     ),
+  );
+  return out;
+}
+
+/** the same for perturbations a look defines, and the library's made as they are */
+export function ownPerturbed(lib) {
+  const { perturb, layers, ground, repeat, shape } = lib,
+    { checker, asanoha } = lib.PATTERNS;
+  const dots = layers(
+    ground("base"),
+    repeat({ across: 4 }, shape("circle", { size: 0.7, colour: "a" })),
+  );
+  const out = {};
+  const mine = ownPerturbations(lib),
+    // a strip holds a great many cells, and takes too long here
+    own = (pattern, sizes = SIZES.slice(0, 2)) =>
+      sizes.map((size) =>
+        bend(lib, pattern, size, {}, { perturbations: mine }),
+      );
+  out["own: curls and drift, the library's"] = ["curls", "drift"].flatMap(
+    (name) => own(perturb(name, {}, checker)),
+  );
+  for (const name of Object.keys(mine))
+    out[`own: ${name}`] = [
+      ...own(perturb(name, {}, checker)),
+      ...own(perturb(name, {}, asanoha), SIZES.slice(0, 1)),
+    ];
+  out["own: in a lattice's cells"] = own(
+    repeat({ across: 2 }, perturb("pebbles", {}, dots)),
+    SIZES.slice(0, 1),
   );
   return out;
 }

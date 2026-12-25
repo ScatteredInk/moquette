@@ -3,10 +3,13 @@
 // Its sums are + − × ÷, Math.sqrt, abs, min, max, floor and round, and those of sums.js, which every engine rounds alike.
 
 import { apply } from "./geometry.js";
+import { gridOf } from "./grid.js";
 import {
   ARITHMETIC,
+  EACH,
   isRelief,
   knownSettings,
+  lengthOf,
   MOVES,
   perturbationOf,
   rangeProblem,
@@ -14,14 +17,34 @@ import {
   TAKES,
 } from "./perturbations.js";
 import { cosine, length, sine } from "./sums.js";
-import { brief } from "./util.js";
+import { brief, own } from "./util.js";
 import { isValue, resolve } from "./values.js";
 
 const RADIAN = Math.PI / 180;
 /** how many teeth either side of the nearest one a comb adds up */
 const TEETH = 8;
+/** how many steps a flow is made in, unless its `steps` says, and how far apart its slopes are read, of the shorter side */
+const STEPS = 8,
+  SLOPE = 0.00001;
+/**
+ * A move counts once towards a drawing's work for every so many sums its amount takes, which is more than one of the
+ * library's takes; and what is read of the moves counts too, past the first `FREE`, `READ` for each number or relief: a few
+ * perturbations that use each other twice, or an `each` with many cells, are a great many moves
+ */
+const SUMS_IN_ONE = 20,
+  FREE = 1000,
+  READ = 20;
+/** how many looks for a move that may reach a point take as long as a move, and count as one */
+const LOOKS = 16;
+/**
+ * A circle a move reaches no farther than is taken a little wider, by this share, so that no rounding puts a point it moves
+ * outside; and one beyond `FAR`, in the frame's units, is no bound
+ */
+const WIDER = 1 + 1e-9,
+  FAR = 1e6;
 
 const isNumber = (x) => typeof x === "number" && Number.isFinite(x);
+/** arithmetic on two numbers, and on what several functions of a point give, left to right */
 const SUMS = {
   add: (a, b) => a + b,
   subtract: (a, b) => a - b,
@@ -29,6 +52,26 @@ const SUMS = {
   divide: (a, b) => a / b,
   largest: (a, b) => Math.max(a, b),
   smallest: (a, b) => Math.min(a, b),
+};
+/**
+ * What several functions of a point give, joined by a sum; `number` is the first's, when it doesn't vary. Every point is
+ * taken through this, so a number times one relief, and two of them added, which are the most common, are written out: a
+ * loop over functions is slow
+ */
+const joined = (relief, [first, ...others], number) => {
+  const [second] = others,
+    sum = SUMS[relief];
+  if (others.length === 1 && relief === "multiply")
+    return number === undefined
+      ? (x, y) => first(x, y) * second(x, y)
+      : (x, y) => number * second(x, y);
+  if (others.length === 1 && relief === "add")
+    return (x, y) => first(x, y) + second(x, y);
+  return (x, y) => {
+    let n = first(x, y);
+    for (const other of others) n = sum(n, other(x, y));
+    return n;
+  };
 };
 
 // A region's matrix comes from Math's sine, cosine and hypotenuse, whose last bits differ between engines. Rounded to a
@@ -63,35 +106,58 @@ export function frameOf(cell) {
   };
 }
 
-/** a relief's number at each point, from its options, read already: the functions `of` and numbers */
+/**
+ * The circle a product of amounts is 0 outside: the smallest of theirs, `{ x, y, r }`, or undefined when none has one. The
+ * move isn't made there, so another of them that isn't a finite number outside it, such as one divided by 0, isn't refused
+ */
+const smallestOf = (amounts) =>
+  amounts.reduce(
+    (least, { within }) => (within && !(least?.r <= within.r) ? within : least),
+    undefined,
+  );
+
+// Points are in the units of the node's region, and so are places once they are read. A move or a relief written in a cell of
+// an `each` measures lengths by the cell's shorter side, `side` in those units; it is 1 in the node's own region.
+/**
+ * a relief's number at each point, from its options, read already: the functions `of`, places and numbers. A distance keeps
+ * what it is measured `from`, and a dome of one the circle it is 0 outside, `within`
+ */
 const AT = {
-  beside: ({ along, at: [ax, ay] }) => {
+  beside: ({ along, at: [ax, ay] }, side) => {
     const s = sine(along * RADIAN),
       c = cosine(along * RADIAN);
-    return (x, y) => (y - ay) * c - (x - ax) * s;
+    return (x, y) => ((y - ay) * c - (x - ax) * s) / side;
   },
-  distance:
-    ({ at: [ax, ay], radius = 0 }) =>
-    (x, y) =>
-      length(x - ax, y - ay) - radius,
+  distance: ({ at: [ax, ay], radius = 0 }, side) => {
+    const far = (x, y) => length(x - ax, y - ay) / side - radius;
+    far.from = { x: ax, y: ay, radius, side };
+    return far;
+  },
   bump:
     ({ of, reach }) =>
     (x, y) =>
       reach / (Math.abs(of(x, y)) + reach),
-  dome:
-    ({ of, reach }) =>
-    (x, y) => {
+  dome: ({ of, reach }) => {
+    const high = (x, y) => {
       const t = of(x, y) / reach,
         inside = 1 - t * t;
       return inside > 0 ? inside * inside : 0;
-    },
+    };
+    if (of.from) {
+      const { x, y, radius, side } = of.from;
+      high.within = { x, y, r: (radius + reach) * side };
+    }
+    return high;
+  },
   teeth:
     ({ of, spacing, reach, alternate = false }) =>
     (x, y) => {
       const n = of(x, y),
         nearest = Math.round(n / spacing);
       let sum = 0;
-      for (let k = nearest - TEETH; k <= nearest + TEETH; k++) {
+      // counted from the nearest: far off, one more than the number of a tooth is the same number
+      for (let i = -TEETH; i <= TEETH; i++) {
+        const k = nearest + i;
         const high = reach / (Math.abs(n - k * spacing) + reach);
         sum += alternate && k % 2 !== 0 ? -high * high : high * high;
       }
@@ -103,38 +169,64 @@ const AT = {
   },
 };
 
-/** a move of a point, [x, y], from its options and `by`, which gives its amount there, always finite */
+/**
+ * a move of a point, [x, y], from its options and `by`, which gives its amount there, always finite. Where the amount is 0
+ * the point is left as it is, not put through sums that could round it
+ */
 const MOVE = {
-  push: ({ along }, by) => {
+  push: ({ along }, by, side) => {
     const c = cosine(along * RADIAN),
       s = sine(along * RADIAN);
-    return ([x, y]) => {
-      const far = by(x, y);
-      return [x + c * far, y + s * far];
+    return (p) => {
+      const [x, y] = p,
+        far = by(x, y) * side;
+      return far === 0 ? p : [x + c * far, y + s * far];
     };
   },
   swell:
-    ({ at: [ax, ay] }, by) =>
-    ([x, y]) => {
-      const far = by(x, y),
+    ({ at: [ax, ay] }, by, side) =>
+    (p) => {
+      const [x, y] = p,
+        far = by(x, y) * side,
         dx = x - ax,
         dy = y - ay,
         r = length(dx, dy);
-      if (r === 0) return [x, y];
+      if (far === 0 || r === 0) return p;
       const k = 1 + far / r;
       return [ax + dx * k, ay + dy * k];
     },
   twist:
     ({ at: [ax, ay] }, by) =>
-    ([x, y]) => {
-      const angle = by(x, y) * RADIAN,
-        c = cosine(angle),
+    (p) => {
+      const [x, y] = p,
+        angle = by(x, y) * RADIAN;
+      if (angle === 0) return p;
+      const c = cosine(angle),
         s = sine(angle),
         dx = x - ax,
         dy = y - ay;
       return [ax + dx * c - dy * s, ay + dx * s + dy * c];
     },
+  // carried at a speed that is the slope of `by`, a quarter turn from the way it rises, for a time of 1, by the midpoint rule
+  flow: ({ steps = STEPS }, by, side) => {
+    const apart = SLOPE * side,
+      time = side / steps / (2 * SLOPE),
+      half = time / 2;
+    return ([px, py]) => {
+      let x = px,
+        y = py;
+      for (let n = 0; n < steps; n++) {
+        const mx = x + (by(x, y + apart) - by(x, y - apart)) * half,
+          my = y + (by(x - apart, y) - by(x + apart, y)) * half;
+        x += (by(mx, my + apart) - by(mx, my - apart)) * time;
+        y += (by(mx - apart, my) - by(mx + apart, my)) * time;
+      }
+      return [x, y];
+    };
+  },
 };
+/** how many times a move reads its amount, from its options, for one that reads it more than once: a flow, eight a step */
+const TIMES = { flow: ({ steps = STEPS }) => 8 * steps };
 
 /** a value of a node's settings or of its definition, resolved for the node: the same for every point */
 const resolvedFor = (ctx) => (v, place, path) => {
@@ -150,21 +242,29 @@ const numberFor = (refuse) => (n, what, option) => {
   if (problem) refuse(`${what} ${problem}`);
   return n;
 };
-/** a place in the frame's units */
-const placed = ({ w, h }, [x, y]) => [x * w, y * h];
+/** a place of a region in the frame's units */
+const placed = (region, [x, y]) => [
+  region.x + x * region.w,
+  region.y + y * region.h,
+];
 
-/**
- * What a node's settings give its perturbation, each worked out and checked when a move first asks for it, so that one only
- * moves left out would use is never refused: `setting(name)` in the frame's units, and `known(name)`, the number a setting
- * is, or undefined when it isn't one it can be. `first` is the place of the perturbation's first move
- */
-function settingsGiven({ name, settings = {} }, def, first, size, ctx, refuse) {
-  const uses = knownSettings(def),
+// Settings, as the moves that read them see them, are `{ setting, known, varying }`: `setting(name)`, what a setting is, in
+// the frame's units; `known(name)`, the number it is, or undefined when it isn't one it can be; and `varying(name)`, the
+// relief it is, `{ far, noted }`, a function of a point and what its reader noted, or undefined when it isn't one. Each is worked out and checked when a move
+// first asks for it, so that one only moves left out would use is never refused.
+//
+// `here` is where moves and reliefs are written: `region`, a box in the frame's units, [x, y, w, h] and its shorter `side`;
+// `ctx`, what values are resolved in; and what the drawing gives, `refuse`, `count`, `strip` and `scale` (movesOf).
+
+/** what a node gives its perturbation. `first` is the place of the perturbation's first move */
+function settingsGiven({ name, settings = {} }, def, first, here) {
+  const { region, ctx, refuse } = here,
+    uses = knownSettings(def),
     valued = resolvedFor(ctx),
     number = numberFor(refuse),
-    given = {};
+    given = Object.create(null);
   const raw = (s) =>
-    valued(settings[s] ?? def.settings[s], first + uses[s].move, s);
+    valued(own(settings, s) ?? def.settings[s], first + uses[s].move, s);
   const read = (s) => {
     const use = uses[s],
       what = `${name}'s ${s}`,
@@ -178,7 +278,7 @@ function settingsGiven({ name, settings = {} }, def, first, size, ctx, refuse) {
       if (!Array.isArray(v) || v.length !== 2)
         refuse(`${what} must be ${TAKES.place}, not ${brief(v)}`);
       return placed(
-        size,
+        region,
         v.map((n, i) =>
           number(
             valued(n, first + use.move, `${s}[${i}]`),
@@ -192,49 +292,82 @@ function settingsGiven({ name, settings = {} }, def, first, size, ctx, refuse) {
   };
   return {
     setting(s) {
-      if (!Object.hasOwn(given, s)) given[s] = read(s);
+      given[s] ??= read(s);
       return given[s];
     },
     known(s) {
       const n = raw(s);
       return isNumber(n) && !rangeProblem(n, uses[s]) ? n : undefined;
     },
+    varying: () => undefined,
   };
 }
 
 /**
- * Whether a move can't lay the drawing over itself, from its own options and the lines and circles its amount reads a
- * point's place from: a push, when how far it goes is the same all along the way it goes, and a twist, when it turns each
- * circle round its centre as one
+ * What a `use` gives the perturbation it names: `given` are the settings of the one it is written in, `at` the `use` in
+ * errors, and `first` the place of the first move used. What isn't given is the default, as if written here
  */
-const STAYS = {
-  push: ({ along }, where) =>
-    where.every((w) => w.along !== undefined && (w.along - along) % 180 === 0),
-  swell: () => false,
-  twist: ({ at }, where) =>
-    where.every(
-      (w) => w.along === undefined && w.at[0] === at[0] && w.at[1] === at[1],
+function settingsUsed({ settings = {} }, at, def, first, given, here) {
+  const uses = knownSettings(def),
+    kept = { setting: new Map(), known: new Map(), varying: new Map() };
+  const once = (what, work) => (s) => {
+    if (!kept[what].has(s)) {
+      const reader = readerOf({
+        place: first + uses[s].move,
+        named: (path) => `${at}.settings.${path}`,
+        given,
+        here,
+      });
+      kept[what].set(s, work(reader, own(settings, s) ?? def.settings[s], s));
+    }
+    return kept[what].get(s);
+  };
+  return {
+    setting: once("setting", ({ one }, v, s) => one(v, uses[s], s)),
+    known: once("known", ({ constant }, v, s) => {
+      const n = constant(v, s);
+      return n === undefined || rangeProblem(n, uses[s]) ? undefined : n;
+    }),
+    varying: once("varying", ({ amount, noted }, v, s) =>
+      uses[s].kind === "varies" ? { far: amount(v, s), noted } : undefined,
     ),
-};
+  };
+}
 
 /**
- * One move of a definition: `made`, a function of a point in the frame's units; `finest`, the smallest length it varies
- * over; `folds`, whether it can lay the drawing over itself; and `said`, all it was made from, so that two moves saying the
- * same move every point alike. Null for a move that moves nothing: that is known from its amount alone, when it is the
- * number 0, and then nothing else of the move is worked out. `at` names the move in errors, and `place` is its place in the
- * list
+ * A reader of what the options of moves and reliefs hold, their values resolved `here`: `amount`, a function of a point in
+ * the frame's units; `constant`, the one number an amount is; `one`, an option that is one thing for the whole region; and
+ * `options`, those of a move or a relief. What its amounts take is noted: `finest`, the smallest length they vary over, in the
+ * frame's units; `sums`, how many sums; `divisors`, what they divide by; `where`, the lines and circles they read a point's place
+ * from; and `said`, everything read, in order, so that readers that said the same give the same numbers. `place` is the move's place in the list, `named` how a path is named in errors,
+ * and `given` the settings a string names
  */
-function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
-  const valued = resolvedFor(ctx),
-    number = numberFor(refuse);
-  let finest = Infinity;
-  const where = [],
-    said = [move.move];
+function readerOf({ place, named, given, here }) {
+  const { region, ctx, refuse, count } = here,
+    { side } = region,
+    valued = resolvedFor(ctx),
+    number = numberFor(refuse),
+    noted = { finest: Infinity, sums: 0, divisors: [], where: [], said: [] };
+  const note = ({
+    finest = Infinity,
+    sums = 0,
+    divisors = [],
+    where = [],
+    said = [],
+  }) => {
+    noted.finest = Math.min(noted.finest, finest);
+    noted.sums += sums;
+    // one by one: a call takes only so many
+    for (const one of divisors) noted.divisors.push(one);
+    for (const one of where) noted.where.push(one);
+    for (const one of said) noted.said.push(one);
+  };
   const plain = (v, path) =>
-    typeof v === "string" ? setting(v) : valued(v, place, path);
+    typeof v === "string" ? given.setting(v) : valued(v, place, path);
   /** the one number an amount is, worked out without refusing anything, or undefined when it varies or can't be worked out */
   const constant = (v, path) => {
-    if (typeof v === "string") return known(v);
+    count();
+    if (typeof v === "string") return given.known(v);
     if (!isRelief(v)) {
       const n = valued(v, place, path);
       return isNumber(n) ? n : undefined;
@@ -251,29 +384,39 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
   /** an amount as a function of a point */
   const amount = (v, path) => {
     const one = constant(v, path);
-    if (one !== undefined) {
-      said.push(one);
+    // one that isn't finite is refused where it is read, as one that varies is
+    if (one !== undefined && Number.isFinite(one)) {
+      note({ said: [one] });
       return () => one;
     }
-    const x = plain(v, path);
-    if (!isRelief(x)) {
-      said.push(x);
-      return () => x;
+    const varying = typeof v === "string" ? given.varying(v) : undefined;
+    if (varying) {
+      // all it holds is read again, though it is worked out once: a few that each double one can make a great deal
+      count(varying.noted.said.length);
+      note(varying.noted);
+      return varying.far;
     }
-    said.push(x.relief);
-    if (!ARITHMETIC.includes(x.relief)) {
-      const of = options(x, RELIEFS[x.relief], `${path}.`);
-      if (x.relief === "beside" || x.relief === "distance") where.push(of);
-      return AT[x.relief](of);
+    if (!isRelief(v)) {
+      const n = plain(v, path);
+      note({ said: [n] });
+      return () => n;
     }
-    said.push(x.of.length);
-    const of = x.of.map((y, k) => amount(y, `${path}.of[${k}]`)),
-      sum = SUMS[x.relief];
-    return (px, py) => {
-      let n = of[0](px, py);
-      for (let k = 1; k < of.length; k++) n = sum(n, of[k](px, py));
-      return n;
-    };
+    if (!ARITHMETIC.includes(v.relief)) {
+      note({
+        sums: v.relief === "teeth" ? 2 * TEETH + 1 : 1,
+        said: [v.relief],
+      });
+      const of = options(v, RELIEFS[v.relief], `${path}.`);
+      if (v.relief === "beside" || v.relief === "distance")
+        note({ where: [of] });
+      return AT[v.relief](of, side);
+    }
+    note({ sums: v.of.length - 1, said: [v.relief, v.of.length] });
+    const of = v.of.map((y, k) => amount(y, `${path}.of[${k}]`)),
+      far = joined(v.relief, of, constant(v.of[0], `${path}.of[0]`));
+    if (v.relief === "divide") note({ divisors: of.slice(1) });
+    if (v.relief === "multiply") far.within = smallestOf(of);
+    return far;
   };
   /** one number for the whole region: a setting, a value or arithmetic on them */
   const single = (v, path) => {
@@ -286,54 +429,178 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
     });
     return v;
   };
+  const one = (v, option, path) => {
+    count();
+    if (option.kind === "word") return v;
+    if (option.kind === "flag") return plain(v, path);
+    if (option.kind === "place")
+      return typeof v === "string"
+        ? given.setting(v)
+        : placed(
+            region,
+            v.map((n, j) =>
+              number(single(n, `${path}[${j}]`), named(`${path}[${j}]`), {}),
+            ),
+          );
+    const n = number(single(v, path), named(path), option);
+    if (option.above === 0) note({ finest: n * side });
+    return n;
+  };
   const options = (node, table, path) => {
     const out = {};
     for (const [k, option] of Object.entries(table)) {
-      const v = node[k];
-      if (v === undefined || (k === "by" && path === "")) continue;
-      said.push(k);
-      if (option.kind === "varies") out[k] = amount(v, path + k);
-      else if (option.kind === "flag") out[k] = plain(v, path + k);
-      else if (option.kind === "place")
-        out[k] =
-          typeof v === "string"
-            ? setting(v)
-            : placed(
-                size,
-                v.map((n, j) =>
-                  number(
-                    single(n, `${path}${k}[${j}]`),
-                    `${at}.${path}${k}[${j}]`,
-                    {},
-                  ),
-                ),
-              );
+      if (node[k] === undefined) continue;
+      if (option.kind === "varies") out[k] = amount(node[k], path + k);
       else {
-        out[k] = number(single(v, path + k), `${at}.${path}${k}`, option);
-        if (option.above === 0) finest = Math.min(finest, out[k]);
+        out[k] = one(node[k], option, path + k);
+        note({ said: [k, out[k]] });
       }
-      if (option.kind !== "varies") said.push(out[k]);
     }
     return out;
   };
+  return { amount, constant, one, options, noted };
+}
 
-  if (constant(move.by, "by") === 0) return null;
-  const far = amount(move.by, "by");
+/**
+ * Whether a move can't lay the drawing over itself, from its own options and the lines and circles its amount reads a
+ * point's place from: a push, when how far it goes is the same all along the way it goes, and a twist, when it turns each
+ * circle round its centre as one. A flow keeps every area as it is
+ */
+const STAYS = {
+  push: ({ along }, where) =>
+    where.every((w) => w.along !== undefined && (w.along - along) % 180 === 0),
+  swell: () => false,
+  twist: ({ at }, where) =>
+    where.every(
+      (w) => w.along === undefined && w.at[0] === at[0] && w.at[1] === at[1],
+    ),
+  flow: () => true,
+};
+
+/**
+ * One move of a definition: `made`, a function of a point in the frame's units; `finest`, the smallest length it varies
+ * over; `folds`, whether it can lay the drawing over itself; and `said`, all it was made from, so that two moves saying the
+ * same move every point alike. Null for a move that moves nothing: that is known from its amount alone, when it is the
+ * number 0, or for a flow any one number, and then nothing else of the move is worked out. `at` names the move in errors, and
+ * `place` is its place in the list
+ */
+function readMove(move, at, place, given, here) {
+  const { region, refuse } = here,
+    named = (path) => `${at}.${path}`,
+    { amount, constant, options, noted } = readerOf({
+      place,
+      named,
+      given,
+      here,
+    }),
+    still = constant(move.by, "by");
+  if (still === 0 || (move.move === "flow" && still !== undefined)) return null;
+  const far = amount(move.by, "by"),
+    { sums, divisors } = noted;
   const by = (x, y) => {
     const n = far(x, y);
     if (!Number.isFinite(n))
       refuse(
-        `${at}.by isn't a finite number at the point [${x / size.w}, ${y / size.h}] of its region; keep what it divides by away from 0 with largest, as stir does`,
+        `${at}.by isn't a finite number at the point [${(x - region.x) / region.w}, ${(y - region.y) / region.h}] of its region; ${divisors.some((of) => of(x, y) === 0) ? "keep what it divides by away from 0 with largest, as stir does" : "the numbers it is worked out from are too large"}`,
       );
     return n;
   };
-  const own = options(move, MOVES[move.move], "");
+  const { by: _, ...table } = MOVES[move.move],
+    its = options(move, table, ""),
+    made = MOVE[move.move](its, by, region.side);
+  // what a point moved by it counts towards the drawing's work, and the circle it moves nothing outside, if there is one: a
+  // flow's slopes are read a little way off
+  made.work =
+    Math.max(1, Math.ceil(sums / SUMS_IN_ONE)) * (TIMES[move.move]?.(its) ?? 1);
+  if (far.within) {
+    const { x, y, r } = far.within,
+      reach = (r + (move.move === "flow" ? SLOPE * region.side : 0)) * WIDER;
+    if (Math.max(Math.abs(x), Math.abs(y), reach) < FAR)
+      made.within = { x, y, r: reach };
+  }
   return {
-    made: MOVE[move.move](own, by),
-    finest,
-    folds: !STAYS[move.move](own, where),
-    said: said.join(" "),
+    made,
+    finest: noted.finest,
+    folds: !STAYS[move.move](its, noted.where),
+    // lengths are in shares of the shorter side, and places in the frame's units
+    said: [move.move, region.side, ...noted.said].join(" "),
   };
+}
+
+/**
+ * Reads a list of moves written `here`, and gives each that moves something to `add`, those a `use` names in its place, and
+ * those of an `each` once for every cell; a cell past an open region that can't be worked out is left out. `at` names the list in errors, and `first` is the place of its first move
+ */
+function readMoves(list, at, first, given, here, add) {
+  const { region, ctx, refuse, count, strip, scale, past } = here;
+  let place = first;
+  list.forEach((move, i) => {
+    const named = `${at}[${i}]`;
+    if (move.move === "use") {
+      count();
+      const def = perturbationOf(move.name, ctx.perturbations),
+        its = settingsUsed(move, named, def, place, given, here);
+      readMoves(def.moves, `${move.name}'s moves`, place, its, here, add);
+      place += lengthOf(def);
+      return;
+    }
+    if (move.move === "each") {
+      const { options } = readerOf({
+        place,
+        named: (path) => `${named}.${path}`,
+        given,
+        here,
+      });
+      const at = `|perturb|${place}`;
+      let cells;
+      try {
+        cells = [
+          ...here.cells(options(move, EACH, ""), region, {
+            strip,
+            scale,
+            past,
+          }),
+        ];
+      } catch (e) {
+        refuse(`${named}: ${e.message}`);
+      }
+      here.lattices();
+      for (const { idx, beyond, ...box } of cells) {
+        const its = [];
+        try {
+          readMoves(
+            move.moves,
+            `${named}.moves`,
+            0,
+            given,
+            {
+              ...here,
+              region: { ...box, side: Math.min(box.w, box.h) },
+              // a cell in a cell is no part of a strip, and none lies past the cell it is in
+              strip: null,
+              past: null,
+              // its random values are its own, but for one decided once, which is the same in every cell
+              ctx: {
+                ...ctx,
+                idx,
+                key: `${ctx.key}${at}/${idx.i},${idx.j}`,
+                pkey: `${ctx.pkey}${at}`,
+              },
+            },
+            (one) => its.push(one),
+          );
+        } catch (e) {
+          if (!beyond || here.stopped()) throw e;
+          continue;
+        }
+        its.forEach(add);
+      }
+    } else {
+      const read = readMove(move, named, place, given, here);
+      if (read) add(read);
+    }
+    place += 1;
+  });
 }
 
 /**
@@ -341,52 +608,169 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
  * without those that move nothing: with none left, the drawing is to be written as it is.
  *
  * `finest` is the smallest length the moves vary over, in the frame's units, which an outline has to be followed more
- * closely than. `folds` says of each move whether it can lay the drawing over itself, which is then to be measured
+ * closely than. `lattices` is whether an `each` is among them, which has more cells the farther the region is open. `folds` says of each move whether it can lay the drawing over itself, which is then to be measured
  * (src/folds.js), and `said` what each was made from: moves that say the same, in frames of the same `w` and `h`, are the same.
  *
  * Every written move has a place in the list, whether or not it moves anything, and its random values are keyed by the
- * place: so a perturbation round another never changes the other's numbers.
+ * place: so a perturbation round another never changes the other's numbers. A `use` has the places of the moves it names, so
+ * that it is the same as the perturbation nested there; an `each` has one, and its moves places of their own in each cell.
  * @param {Array<{ name: string, settings?: object, within?: { ctx: object, refuse: (message: string) => never } }>} nodes
  *   `within`: a node a layout holds has a context and a place of its own
- * @param {{ w: number, h: number } | null} frame
- * @param {object} ctx  the context the nodes' values are resolved in, as a pattern node's
+ * @param {{ w: number, h: number, scale?: number } | null} frame
+ * @param {object} ctx  the context the nodes' values are resolved in, as a pattern node's; its `perturbations` are the look's
+ *   own
  * @param {(message: string) => never} refuse
+ * @param {object} [drawing]
+ * @param {(lattice: object, region: object, opts: { strip: boolean | null, scale: number, past: number[] | null }) => Iterable<object>} [drawing.cells]
+ *   the cells of an `each`'s lattice in a region, each `{ x, y, w, h, idx, beyond }`, `beyond` for one that is there only
+ *   because the region is open; `strip` is whether the region is a strip, or
+ *   null for a region that is itself a cell, and `scale` how many page units one of the frame's is
+ * @param {boolean} [drawing.strip]  whether the region is a strip
+ * @param {number[] | null} [drawing.past]  how far the region's sides are open, [left, top, right, bottom], in the frame's units
+ * @param {(work: number) => void} [drawing.count]  is told of work done in reading the moves
  */
-export function movesOf(nodes, frame, ctx, refuse) {
-  const size = frame ?? { w: 1, h: 1 };
+export function movesOf(
+  nodes,
+  frame,
+  ctx,
+  refuse,
+  { cells, strip = false, past = null, count = () => {} } = {},
+) {
+  const { w, h, scale = 1 } = frame ?? { w: 1, h: 1 };
   const moves = [],
     folds = [],
     said = [];
   let finest = Infinity,
-    first = 0;
+    first = 0,
+    read = 0,
+    lattices = false,
+    stopped = false;
+  const here = {
+    region: { x: 0, y: 0, w, h, side: 1 },
+    scale,
+    ctx,
+    refuse,
+    cells,
+    strip,
+    past,
+    count: (n = 1) => {
+      read += n;
+      const over = Math.min(n, read - FREE);
+      if (over <= 0) return;
+      stopped = true;
+      count(READ * over);
+      stopped = false;
+    },
+    // whether reading was stopped by what it counts, and not by what was read
+    stopped: () => stopped,
+    lattices: () => {
+      lattices = true;
+    },
+  };
   for (const node of nodes) {
-    const def = perturbationOf(node.name),
-      from = node.within ?? { ctx, refuse },
-      given = settingsGiven(node, def, first, size, from.ctx, from.refuse);
-    def.moves.forEach((move, i) => {
-      const at = `${node.name}'s moves[${i}]`,
-        place = first + i,
-        read = readMove(move, at, place, given, size, from.ctx, from.refuse);
-      if (!read) return;
-      moves.push(read.made);
-      folds.push(read.folds);
-      said.push(read.said);
-      finest = Math.min(finest, read.finest);
+    const def = perturbationOf(node.name, ctx.perturbations),
+      own = node.within,
+      from = own
+        ? {
+            ...here,
+            ctx: { ...own.ctx, perturbations: ctx.perturbations },
+            refuse: own.refuse,
+          }
+        : here,
+      given = settingsGiven(node, def, first, from);
+    readMoves(def.moves, `${node.name}'s moves`, first, given, from, (one) => {
+      moves.push(one.made);
+      folds.push(one.folds);
+      said.push(one.said);
+      finest = Math.min(finest, one.finest);
     });
-    first += def.moves.length;
+    first += lengthOf(def);
   }
-  return { moves, finest, folds, said };
+  return { moves, finest, folds, said, lattices };
+}
+/**
+ * Moves that each reach no farther than a circle, one after another, as a function of a point that makes only those whose
+ * circle it is in when they are reached, and tells `made` what each counts. A grid of the circles' boxes finds them.
+ * `before` is moveThrough's, and `first` the place of the first of them
+ */
+function nearby(moves, first, made, before) {
+  const near = gridOf(
+    moves.map(({ within: { x, y, r } }) => [x - r, y - r, x + r, y + r]),
+  );
+  return (p) => {
+    let q = p;
+    near.start(q[0], q[1]);
+    for (let n = near.next(); n >= 0; n = near.next()) {
+      const move = moves[n],
+        { x, y, r } = move.within,
+        dx = q[0] - x,
+        dy = q[1] - y;
+      if (dx * dx + dy * dy > r * r) continue;
+      if (before) before(first + n, q);
+      made(move.work);
+      const to = move(q);
+      if (to === q) continue;
+      q = to;
+      near.move(q[0], q[1]);
+    }
+    made(Math.floor(near.looked() / LOOKS));
+    return q;
+  };
 }
 
 /**
- * a point on the page, moved: through the frame's units and every move in turn. `before`, when given, is told each move's
- * place and the point it is about to move
+ * Every move in turn, as one function of a point in the frame's units. `count` is told what that counts towards the drawing's
+ * work: the work of each move made and, where there are moves that don't reach everywhere, 1 for finding which do and 1 more
+ * for every `LOOKS` looks that took. `before`, when given, is told the place of each move that is made and the point it is
+ * about to move
  */
-export const movePoint = (frame, moves, before) => (p) => {
-  let q = apply(frame.fromPage, p[0], p[1]);
-  for (let i = 0; i < moves.length; i++) {
-    if (before) before(i, q);
-    q = moves[i](q);
-  }
-  return apply(frame.onPage, q[0], q[1]);
-};
+export function moveThrough(moves, { count = () => {}, before = null } = {}) {
+  let work = 0;
+  const made = (n) => {
+    work += n;
+  };
+  // each run of moves that reach no farther than a circle is made as one
+  const steps = [];
+  let run = [],
+    always = 0;
+  const end = (i) => {
+    if (run.length) steps.push(nearby(run, i - run.length, made, before));
+    run = [];
+  };
+  moves.forEach((move, i) => {
+    if (move.within) run.push(move);
+    else {
+      end(i);
+      steps.push(
+        before
+          ? (q) => {
+              before(i, q);
+              return move(q);
+            }
+          : move,
+      );
+      always += move.work ?? 1;
+    }
+  });
+  end(moves.length);
+  if (moves.some((move) => move.within)) always += 1;
+  return (p) => {
+    work = always;
+    let q = p;
+    try {
+      for (const step of steps) q = step(q);
+    } finally {
+      count(work);
+    }
+    return q;
+  };
+}
+
+/** a point on the page, moved: through the frame's units and every move in turn. `told` is what moveThrough tells */
+export function movePoint(frame, moves, told) {
+  const through = moveThrough(moves, told);
+  return (p) => {
+    const q = through(apply(frame.fromPage, p[0], p[1]));
+    return apply(frame.onPage, q[0], q[1]);
+  };
+}

@@ -27,11 +27,14 @@ import { DEFAULTS } from "./defaults.js";
 import {
   isRelief,
   knownSettings,
-  perturbationNames,
+  missingSetting,
+  noPerturbation,
+  noSetting,
   perturbationOf,
   rangeProblem,
   settingsOf,
   TAKES,
+  valuesOf,
 } from "./perturbations.js";
 import { brief, own } from "./util.js";
 
@@ -865,7 +868,7 @@ function checkName(v, path, what, kind) {
  * what a pattern's region holds: a pattern node, a layout node (`inPattern`, so text, anchors, content and 'auto' parts
  * are refused), or a table standing for one, whose entries and `otherwise` are either
  */
-function checkRegionChild(node, path) {
+function checkRegionChild(node, path, mine) {
   if (isTable(node)) {
     path = nodePath(node, path);
     checkKeys(
@@ -877,33 +880,41 @@ function checkRegionChild(node, path) {
       "value",
     );
     checkTable(node, path);
-    for (const [e, at] of branchesOf(node, path)) checkRegionChild(e, at);
+    for (const [e, at] of branchesOf(node, path)) checkRegionChild(e, at, mine);
     return;
   }
   // a perturb there is the pattern node
-  if (isLayoutNode(node)) return checkLayout(node, path, true);
-  checkPattern(node, path);
+  if (isLayoutNode(node)) return checkLayout(node, path, true, mine);
+  checkPattern(node, path, mine);
 }
 
 /** checks a perturbation's definition, and works out what each of its settings takes (settingsOf) */
 export const checkPerturbation = (def, path) =>
-  settingsOf(def, path, checkValue);
+  settingsOf(def, path, checkMovesValue);
+
+/** checks the form of a value in a definition's moves; `cells` is the path of the `each` it is in, or null */
+export function checkMovesValue(v, path, cells) {
+  checkValue(v, path);
+  const problem =
+    cells === null ? null : countProblem(v, path, LATTICE_COUNTERS.square);
+  if (problem)
+    fail(
+      problem[0],
+      `${problem[1]} counts by "${problem[2]}", which isn't counted in the cells of ${cells}; the counters there are ${[...LATTICE_COUNTERS.square, "checker", "depth"].join(", ")}`,
+    );
+}
 
 /** a perturb's settings: each one its perturbation has, and what it takes, written plainly or given by a value */
-function checkSettings(name, settings, path) {
+function checkSettings(name, settings, path, mine) {
   if (!isObject(settings))
     fail(path, "must be an object of the perturbation's settings");
-  const def = perturbationOf(name),
+  const def = perturbationOf(name, mine),
     uses = knownSettings(def),
-    names = Object.keys(def.settings);
+    missing = missingSetting(def, settings);
   for (const [s, x] of Object.entries(settings)) {
     const at = `${path}.${s}`,
       use = own(uses, s);
-    if (!use)
-      fail(
-        path,
-        `"${name}" has no setting "${s}"; its settings are ${names.join(", ")}`,
-      );
+    if (!use) fail(path, noSetting(name, s, def));
     if (x === undefined) continue;
     checkValue(x, at);
     const refuse = (leaf, where = at) =>
@@ -938,24 +949,22 @@ function checkSettings(name, settings, path) {
       for (const leaf of leaves(x)) if (typeof leaf !== "boolean") refuse(leaf);
     } else checkNumbers(x, at);
   }
-  for (const s of names)
-    if (def.settings[s] === null && settings[s] === undefined)
-      fail(path, `"${name}" needs "${s}"`);
+  if (missing) fail(path, `"${name}" needs "${missing}"`);
 }
 
 /** a perturb's name: one of a perturbation, written plainly */
-function checkPerturbName(name, path) {
-  if (name !== undefined && !perturbationOf(name))
+function checkPerturbName(name, path, mine) {
+  if (name !== undefined && !perturbationOf(name, mine))
     fail(
       `${path}.name`,
       isValue(name)
         ? "perturb's name must be written plainly, not given by a value; a table can choose between two perturbs where a node's child stands"
-        : `${brief(name)} is not a perturbation; the library has ${perturbationNames().join(", ")}`,
+        : noPerturbation(name, mine),
     );
 }
 
-/** a pattern node, and everything inside it */
-export function checkPattern(node, path) {
+/** a pattern node, and everything inside it; `mine` are the look's own perturbations */
+export function checkPattern(node, path, mine) {
   if (isTable(node))
     fail(
       path,
@@ -972,7 +981,7 @@ export function checkPattern(node, path) {
   if (node.type === "perturb") {
     if (node.key !== undefined)
       fail(`${path}.key`, "perturb takes no key; give it to the child");
-    checkPerturbName(node.name, path);
+    checkPerturbName(node.name, path, mine);
   }
   checkKeys(
     node,
@@ -982,20 +991,23 @@ export function checkPattern(node, path) {
     path,
     "pattern node",
   );
+  if (node.type === "perturb")
+    checkSettings(node.name, node.settings ?? {}, `${path}.settings`, mine);
   for (const [k, x] of Object.entries(node)) {
     if (k === "type" || x === undefined) continue; // an option given as undefined is left out, as in JSON
-    if (k === "child") checkRegionChild(x, `${path}.child`);
-    else if (k === "else") checkPattern(x, `${path}.else`);
+    if (k === "child") checkRegionChild(x, `${path}.child`, mine);
+    else if (k === "else") checkPattern(x, `${path}.else`, mine);
     else if (k === "children") {
       if (!Array.isArray(x))
         fail(`${path}.children`, "must be an array of pattern nodes");
       x.forEach((c, i) => {
-        checkRegionChild(c, `${path}.children[${i}]`);
+        checkRegionChild(c, `${path}.children[${i}]`, mine);
       });
     } else if (node.type === "ref" && k === "name")
       checkName(x, `${path}.name`, "ref's name", "pattern");
-    else if (node.type === "perturb" && k === "name") continue;
-    else if (k === "settings") checkSettings(node.name, x, `${path}.settings`);
+    // checked above
+    else if (node.type === "perturb" && ["name", "settings"].includes(k))
+      continue;
     else if (
       (node.type === "subdivide" || node.type === "ref") &&
       k === "depth"
@@ -1157,8 +1169,8 @@ function fittedCutout(node, path) {
 }
 
 /** a layout node in a child's place, or a table standing for one, whose entries and `otherwise` are layout nodes */
-function checkChild(node, path, inPattern) {
-  if (!isTable(node)) return checkLayout(node, path, inPattern);
+function checkChild(node, path, inPattern, mine) {
+  if (!isTable(node)) return checkLayout(node, path, inPattern, mine);
   path = nodePath(node, path);
   checkKeys(
     node,
@@ -1169,7 +1181,8 @@ function checkChild(node, path, inPattern) {
     "value",
   );
   checkTable(node, path);
-  for (const [e, at] of branchesOf(node, path)) checkChild(e, at, inPattern);
+  for (const [e, at] of branchesOf(node, path))
+    checkChild(e, at, inPattern, mine);
 }
 
 /** the key of a pattern placed directly: a plain name, given only with `pattern` */
@@ -1203,9 +1216,12 @@ function checkPanel(x, path) {
 const NOT_IN_PATTERN =
   "can't be drawn inside a pattern, where geometry can't report it; text inside a shape goes in a cutout";
 
-/** a perturb in a layout: its name, no option that is the fill's, and round it only what a layout can bend */
-function checkPerturbRound(node, path) {
-  checkPerturbName(node.name, path);
+/**
+ * a perturb in a layout: its name, no option that is the fill's, and round it only what a layout can bend; `mine` are the
+ * look's own perturbations
+ */
+function checkPerturbRound(node, path, mine) {
+  checkPerturbName(node.name, path, mine);
   for (const k of [
     "when",
     "opacity",
@@ -1247,8 +1263,11 @@ const canGive = (v) =>
       )
     : v !== false && v !== null && v !== undefined;
 
-/** a layout node, and everything inside it; `inPattern` for one in a pattern's region */
-export function checkLayout(node, path, inPattern = false) {
+/**
+ * a layout node, and everything inside it; `inPattern` for one in a pattern's region, and `mine` the look's own
+ * perturbations
+ */
+export function checkLayout(node, path, inPattern = false, mine = {}) {
   if (isTable(node))
     fail(
       path,
@@ -1262,7 +1281,7 @@ export function checkLayout(node, path, inPattern = false) {
       path,
       `"${node.type}" is not a kind of layout node; use one of ${Object.keys(LAYOUT_OPTIONS).join(", ")}`,
     );
-  if (node.type === "perturb") checkPerturbRound(node, path);
+  if (node.type === "perturb") checkPerturbRound(node, path, mine);
   checkKeys(
     node,
     node.type,
@@ -1311,16 +1330,18 @@ export function checkLayout(node, path, inPattern = false) {
       `${path}.fit`,
       "fit: 'contain' places the cutout's image, and it names none; give it content",
     );
+  if (node.type === "perturb")
+    checkSettings(node.name, node.settings ?? {}, `${path}.settings`, mine);
   for (const [k, x] of Object.entries(node)) {
     if (k === "type" || k === "anchor" || x === undefined) continue;
-    if (node.type === "perturb" && k === "name") continue;
-    if (k === "child") checkChild(x, `${path}.child`, inPattern);
-    else if (k === "settings") checkSettings(node.name, x, `${path}.settings`);
+    // checked above
+    if (node.type === "perturb" && ["name", "settings"].includes(k)) continue;
+    if (k === "child") checkChild(x, `${path}.child`, inPattern, mine);
     else if (k === "children") {
       if (!Array.isArray(x))
         fail(`${path}.children`, "must be an array of layout nodes");
       x.forEach((c, i) => {
-        checkChild(c, `${path}.children[${i}]`, inPattern);
+        checkChild(c, `${path}.children[${i}]`, inPattern, mine);
       });
     } else if (k === "parts") {
       if (!Array.isArray(x) || !x.length)
@@ -1341,7 +1362,7 @@ export function checkLayout(node, path, inPattern = false) {
           for (const leaf of givenLeaves(p[0]))
             if (leaf < 0) fail(`${path}.parts[${i}][0]`, sizeProblem(leaf));
         }
-        checkChild(p[1], `${path}.parts[${i}][1]`, inPattern);
+        checkChild(p[1], `${path}.parts[${i}][1]`, inPattern, mine);
         if (p.length === 3) {
           const at = `${path}.parts[${i}][2]`;
           if (!isObject(p[2]))
@@ -1410,9 +1431,9 @@ export function checkLayout(node, path, inPattern = false) {
       checkValue(x, `${path}.corner`);
       for (const w of writtenIn(x))
         if (isObject(w) && typeof w.type === "string")
-          checkPattern(w, `${path}.corner`);
+          checkPattern(w, `${path}.corner`, mine);
     } else if (k === "corner" && isObject(x) && typeof x.type === "string")
-      checkPattern(x, `${path}.corner`);
+      checkPattern(x, `${path}.corner`, mine);
     else if (node.type === "cutout" && k === "duotone") {
       checkValue(x, `${path}.duotone`);
       for (const [run, at] of duotoneRuns(x, `${path}.duotone`)) {
@@ -1471,8 +1492,8 @@ export function checkLayout(node, path, inPattern = false) {
   }
 }
 
-/** a generator's layouts (single layouts, or sets of named alternatives) and its own patterns */
-export function checkConfig(layouts, patterns) {
+/** a generator's layouts (single layouts, or sets of named alternatives) and its own patterns; `mine` are its own perturbations */
+export function checkConfig(layouts, patterns, mine) {
   for (const [name, l] of Object.entries(layouts || {})) {
     if (isTable(l))
       fail(
@@ -1480,7 +1501,7 @@ export function checkConfig(layouts, patterns) {
         `a layout can't be a ${l.value}; ${tablePlaces(l)}`,
       );
     if (isObject(l) && typeof l.type === "string")
-      checkLayout(l, `layouts.${name}`);
+      checkLayout(l, `layouts.${name}`, false, mine);
     else if (isObject(l) && Object.keys(l).length)
       for (const [alt, a] of Object.entries(l)) {
         if (isTable(a))
@@ -1488,7 +1509,7 @@ export function checkConfig(layouts, patterns) {
             `layouts.${name}.${alt}`,
             `an alternative can't be a ${a.value}; compose chooses the alternative, and ${tablePlaces(a)}`,
           );
-        checkLayout(a, `layouts.${name}.${alt}`);
+        checkLayout(a, `layouts.${name}.${alt}`, false, mine);
       }
     else
       fail(
@@ -1497,7 +1518,7 @@ export function checkConfig(layouts, patterns) {
       );
   }
   for (const [name, r] of Object.entries(patterns || {}))
-    checkPattern(r, `patterns.${name}`);
+    checkPattern(r, `patterns.${name}`, mine);
 }
 
 // options that name a colour slot
@@ -1751,9 +1772,10 @@ export const countsLines = (x) => countProblem(x, "", []) !== null;
  * The first value in a look that counts by a counter its context doesn't provide, wherever it is drawn, as [config path,
  * message]; or null. `roots` are the layouts and the patterns drawn directly in slots, as [node, path, 'layout'|'pattern'];
  * a pattern drawn with ref is checked with the counters of each place that draws it, and one a layout node places directly
- * with none, as it starts its own.
+ * with none, as it starts its own. The values in a perturbation's moves are worked out where it is applied; `mine` are the
+ * look's own.
  */
-export function counterProblem(roots, library) {
+export function counterProblem(roots, library, mine) {
   const done = new Set();
   const report = ([path, kind, by], have, place) => [
     path,
@@ -1772,6 +1794,15 @@ export function counterProblem(roots, library) {
         if (p) return report(p, own[k] ?? have, place);
       }
     }
+    if (node.type === "perturb")
+      for (const [v, at] of valuesOf(perturbationOf(node.name, mine))) {
+        const p = countProblem(v, at, have);
+        if (p)
+          return [
+            p[0],
+            `${p[1]} counts by "${p[2]}", which isn't counted where ${path} applies it; the counters there are ${[...have, "depth"].join(", ")}`,
+          ];
+      }
     return null;
   };
   // a pattern node drawn where the counters `have` are provided; `place` is the ref that draws it, if any. A region's child

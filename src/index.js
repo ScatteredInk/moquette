@@ -52,6 +52,27 @@ export {
 } from "./layouts.js";
 export { loadFont } from "./fonts.js";
 export { toPng } from "./png.js";
+export {
+  push,
+  swell,
+  twist,
+  flow,
+  use,
+  each,
+  beside,
+  distance,
+  bump,
+  dome,
+  teeth,
+  wave,
+  add,
+  subtract,
+  multiply,
+  divide,
+  largest,
+  smallest,
+  PERTURBATIONS,
+} from "./perturbations.js";
 export { PATTERNS } from "./catalogue.js";
 export { DEFAULT_ROLES } from "./roles.js";
 export { SHAPES, star, polygon, hankin } from "./geometry.js";
@@ -141,6 +162,12 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').PerturbNode} PerturbNode */
 /** @typedef {import('./types.js').PerturbationSettings} PerturbationSettings */
 /** @typedef {import('./types.js').LayoutPerturbNode} LayoutPerturbNode */
+/** @typedef {import('./types.js').Perturbation} Perturbation */
+/** @typedef {import('./types.js').MoveNode} MoveNode */
+/** @typedef {import('./types.js').ReliefNode} ReliefNode */
+/** @typedef {import('./types.js').Relief} Relief */
+/** @typedef {import('./types.js').EachOptions} EachOptions */
+/** @typedef {import('./types.js').Setting} Setting */
 /** @typedef {import('./types.js').SplitNode} SplitNode */
 /** @typedef {import('./types.js').FillNode} FillNode */
 /** @typedef {import('./types.js').SolidNode} SolidNode */

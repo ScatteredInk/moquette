@@ -2644,7 +2644,7 @@ test("a sleeve bent by a perturbation: compose stores no more than before, rende
 
   assert.match(
     moquette(dir, "vocabulary", "bent.json").out,
-    /^perturbations tine, comb, wave, stir, fisheye, tilt$/m,
+    /^perturbations tine, comb, wave, stir, fisheye, tilt, curls, drift$/m,
   );
   save("wrong.json", {
     ...look,
@@ -2742,5 +2742,110 @@ test("one layout bends the pattern another draws as it is: render writes the lib
   assert.match(
     run("changes", "plain.json", "bent.json"),
     new RegExp(`${first.id}.*sleeve`),
+  );
+});
+
+test("a sleeve bent by the look's own perturbation: stored in the config, render writes the library's SVG, vocabulary lists it, and changes lists what a changed definition alters (#264 L21)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  delete look.layouts.picture;
+  delete look.sizes.picture;
+  // two combs, the second across the first, as deep as the item's param says
+  const combed = (second) => ({
+    settings: { along: 90, strength: 0.12 },
+    moves: [
+      {
+        move: "use",
+        name: "comb",
+        settings: { along: "along", strength: "strength", alternate: true },
+      },
+      {
+        move: "use",
+        name: "comb",
+        settings: {
+          along: { relief: "subtract", of: ["along", 90] },
+          strength: { relief: "multiply", of: ["strength", second] },
+        },
+      },
+    ],
+  });
+  const marbled = (perturbations) => ({
+    ...look,
+    perturbations,
+    patterns: Object.fromEntries(
+      Object.entries(look.patterns).map(([name, child]) => [
+        name,
+        {
+          type: "perturb",
+          name: "marbled",
+          settings: {
+            strength: { value: "param", name: "combed", otherwise: 0 },
+          },
+          child,
+        },
+      ]),
+    ),
+  });
+  const save = (name, config) =>
+    writeFileSync(join(dir, name), JSON.stringify(config));
+  save("plain.json", look);
+  save("marbled.json", marbled({ marbled: combed(0.5) }));
+  save("deeper.json", marbled({ marbled: combed(0.6) }));
+
+  // one item of the series is combed
+  const drafts = parseCollection(readFileSync(RECORDS, "utf8")).map(
+      ({ images, content, design, ...item }) => item,
+    ),
+    { id } = drafts[1];
+  drafts[1].params = { ...drafts[1].params, combed: 0.12 };
+  writeFileSync(join(dir, "items.json"), formatCollection(drafts));
+  const run = (...args) => {
+    const r = moquette(dir, ...args, "--items", "items.json");
+    assert.equal(r.code, 0, r.err);
+    return r.out;
+  };
+  run("compose", "marbled.json");
+  const items = parseCollection(readFileSync(join(dir, "items.json"), "utf8"));
+  run("render", "marbled.json", "-o", "out");
+  const written = files(join(dir, "out"));
+  const [gen, plain] = [marbled({ marbled: combed(0.5) }), look].map((config) =>
+    createGenerator({
+      ...config,
+      fonts: Object.fromEntries(
+        Object.entries(config.fonts).map(([k, f]) => [
+          k,
+          loadFont(readFileSync(join(EXAMPLES, f))),
+        ]),
+      ),
+    }),
+  );
+  for (const item of items) {
+    const { svg } = gen.draw(item, "sleeve");
+    const file = written.find(
+      (f) => f.includes(item.id) && f.includes("sleeve") && f.endsWith(".svg"),
+    );
+    assert.equal(readFileSync(join(dir, "out", file), "utf8"), `${svg}\n`);
+    assert.equal(svg === plain.draw(item, "sleeve").svg, item.id !== id);
+  }
+
+  assert.match(
+    moquette(dir, "vocabulary", "marbled.json").out,
+    /^perturbations .*, drift, marbled$/m,
+  );
+  const changed = run("changes", "marbled.json", "deeper.json");
+  for (const item of items)
+    assert.equal(changed.includes(item.id), item.id === id, changed);
+
+  const wrong = combed(0.5);
+  wrong.moves[1].settings.strength.of[0] = "strenght";
+  save("wrong.json", marbled({ marbled: wrong }));
+  const refused = moquette(dir, "vocabulary", "wrong.json");
+  assert.equal(refused.code, 1);
+  assert.match(
+    refused.err,
+    /perturbations\.marbled\.moves\[1\]\.settings\.strength\.of\[0\]: no setting "strenght"; its settings are along, strength/,
   );
 });

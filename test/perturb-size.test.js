@@ -111,6 +111,44 @@ test("writing small never counts towards the limit on bending", () => {
   }
 });
 
+test("a line's data written again to save counts towards writing small, not bending", () => {
+  const { carpet } = moquette.PATTERNS;
+  const covered = layers(
+    repeat({ across: 9 }, shape("circle", { size: 0.7, colour: "a" })),
+    repeat({ across: 3 }, shape("square", { size: 0.8, colour: "b" })),
+  );
+  // the outer cells of the covered one bend alike, so theirs are tried as copies and in one path
+  for (const pattern of [covered, carpet]) {
+    const svg = drawn(pattern);
+    const [whole, small] = [NONE, []].map((leftOut) => {
+      let told = 0;
+      bendDrawing(svg, {
+        move: ([x, y]) => [x + 0.01 * y + 0.0001 * x * y, y],
+        finest: 1,
+        box: [0, 0, SIZE, SIZE],
+        clip: null,
+        newId: () => "i",
+        written: (characters) => {
+          told += characters;
+        },
+        leftOut,
+      });
+      return told;
+    });
+    assert.ok(small <= whole, `${small}, over ${whole}`);
+  }
+});
+
+test("with nothing left to spend on writing small, next to nothing is", () => {
+  const { carpet } = moquette.PATTERNS;
+  const spent = (left) => {
+    const allowed = { left, hiding: left };
+    drawn(perturb("stir", {}, carpet), { budget: { n: 0, allowed } });
+    return left - allowed.left;
+  };
+  assert.ok(spent(0) < spent(allowance().left) / 50);
+});
+
 test("once no more may be spent on writing small, the rest is written as it stands", async () => {
   const { seigaiha } = moquette.PATTERNS;
   const covered = layers(
@@ -335,11 +373,9 @@ test("a fill that comes to a fold keeps a path of its own", () => {
     assert.deepEqual(read(name, {}).folds, [measured], name);
   // a disc that comes to a square that is folded is by itself
   const reached = [];
-  const move = movePoint(
-    frame,
-    read("fisheye", { strength: 2.5 }).moves,
-    (_, p) => reached.push(folded(p)),
-  );
+  const move = movePoint(frame, read("fisheye", { strength: 2.5 }).moves, {
+    before: (_, p) => reached.push(folded(p)),
+  });
   move([0.8 * SIZE, 0.5 * SIZE]);
   assert.deepEqual(reached, [true]);
   assert.ok(inOnePath(folds) < inOnePath(perturb("fisheye", {}, dots)));

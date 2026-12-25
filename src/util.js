@@ -3,9 +3,20 @@
 /** a property only if the object itself has it, so names like "constructor" or "toString" don't reach the prototype */
 export const own = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined);
 
+const shown = (n) => (typeof n === "bigint" ? `${n}n` : String(n));
+const BARE = ["number", "bigint", "symbol"];
 /** a value as errors show it: as JSON, cut short when it is long */
 export const brief = (x) => {
-  const text = JSON.stringify(x) ?? String(x);
+  // what JSON has no form for is shown as it is: NaN, the infinities, numbers with an n and symbols
+  const text = BARE.includes(typeof x)
+    ? shown(x)
+    : (JSON.stringify(x, (_, y) =>
+        typeof y === "bigint" ||
+        typeof y === "symbol" ||
+        (typeof y === "number" && !Number.isFinite(y))
+          ? shown(y)
+          : y,
+      ) ?? String(x));
   return text.length > 80 ? `${text.slice(0, 77)}...` : text;
 };
 

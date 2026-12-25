@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { frameOf, movePoint, movesOf } from "../src/moves.js";
 import { PERTURBATIONS } from "../src/perturbations.js";
 import { pathCommands } from "../src/bend.js";
+import { cellsIn } from "../src/patterns.js";
 import { checkPerturbation } from "../src/validate.js";
 import { range } from "../src/values.js";
 
@@ -14,7 +15,8 @@ const ctx = { key: "k", pkey: "k", idx: {}, params: {}, seed: "s" };
 const fail = (message) => {
   throw new Error(message);
 };
-const movesFor = (...nodes) => movesOf(nodes, frame, ctx, fail);
+const movesFor = (...nodes) =>
+  movesOf(nodes, frame, ctx, fail, { cells: cellsIn });
 /** where the library's perturbation takes a point of a region 200 by 100 */
 const moved = (name, settings, p) => {
   const [x, y] = movePoint(frame, movesFor({ name, settings }).moves)(p);
@@ -87,7 +89,7 @@ test("a definition that can't be read is refused where it is wrong", () => {
     [{ moves: [] }, /^p\.moves: must be a list of one move or more/],
     [
       { moves: [{ move: "shove" }] },
-      /"shove" is not a move; use one of push, swell, twist/,
+      /"shove" is not a move; use one of push, swell, twist, flow, use, each$/,
     ],
     [{ moves: [{ move: "push", along: 0 }] }, /push needs "by"/],
     [
@@ -180,6 +182,8 @@ test("the files that bend use only sums every engine rounds alike", () => {
   ];
   for (const file of [
     "perturbations",
+    "own-perturbations",
+    "grid",
     "moves",
     "folds",
     "bend",

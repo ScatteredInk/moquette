@@ -243,6 +243,74 @@
 /** The options of ref(). @typedef {Omit<RefNode, 'type' | 'name'>} RefOptions */
 
 /**
+ * What an option of a move or a relief is given, in a perturbation's definition: the thing itself, a value (`range`, `pick`,
+ * `cycle`, `step` or `once`, with numbers) where it is a number, or the name of one of the definition's settings.
+ * @template T
+ * @typedef {T | ValueNode | string} Setting
+ */
+
+/**
+ * An amount in a perturbation's definition: a number, the same at every point; a relief, a number worked out at each point;
+ * a value; or the name of a setting.
+ * @typedef {number | ReliefNode | ValueNode | string} Relief
+ */
+
+/**
+ * A relief: a number worked out at each point of the drawing. `relief` is its kind, and the other options go with the kind.
+ * Made by beside(), distance(), bump(), dome(), teeth(), wave(), add(), subtract(), multiply(), divide(), largest() and
+ * smallest().
+ * @typedef {object} ReliefNode
+ * @property {'beside' | 'distance' | 'bump' | 'dome' | 'teeth' | 'wave' | 'add' | 'subtract' | 'multiply' | 'divide' | 'largest' | 'smallest'} relief
+ * @property {Setting<number>} [along]  of beside: the direction of the line, in degrees
+ * @property {Setting<[number, number]>} [at]  of beside: a place the line runs through; of distance: the place measured from
+ * @property {Setting<number>} [radius]  of distance: measures from the circle of this radius round the place
+ * @property {Relief | Relief[]} [of]  what a shape is laid over, or what arithmetic works on, a list of two or more
+ * @property {Setting<number>} [reach]  of bump, dome and teeth: how wide the shape is
+ * @property {Setting<number>} [spacing]  of teeth: from one tooth to the next
+ * @property {Setting<boolean>} [alternate]  of teeth: every other tooth is below 0
+ * @property {Setting<number>} [length]  of wave: how long each wave is
+ */
+
+/**
+ * The lattice `each` makes its moves in: a repeat's lattice options, each of which can be a setting but `lattice`.
+ * @typedef {object} EachOptions
+ * @property {'square' | 'rect' | 'brick' | 'hex'} [lattice]  the lattice (default 'square')
+ * @property {Setting<number>} [across]  cells across the region's shorter side (default 2)
+ * @property {Setting<number>} [cell]  a cell's width in units, in place of `across`
+ * @property {Setting<number>} [aspect]  a cell's height over its width, in rect and brick (default 1)
+ * @property {Setting<number>} [offset]  how far each row is shifted, in cells, in square and rect (default 0)
+ * @property {Setting<number>} [bleed]  rows added beyond the region above and below (default 0)
+ */
+
+/**
+ * A move of a perturbation: slides every point of the drawing. `move` is its kind, and the other options go with the kind.
+ * Made by push(), swell(), twist(), flow(), use() and each().
+ * @typedef {object} MoveNode
+ * @property {'push' | 'swell' | 'twist' | 'flow' | 'use' | 'each'} move
+ * @property {Relief} [by]  how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed. At 0 the move does nothing
+ * @property {Setting<number>} [along]  of push: the direction, in degrees
+ * @property {Setting<[number, number]>} [at]  of swell and twist: the centre
+ * @property {Setting<number>} [steps]  of flow: how many steps it is made in, from 1 to 64 (default 8)
+ * @property {string} [name]  of use: the perturbation whose moves are made
+ * @property {Record<string, Setting<any> | Relief>} [settings]  of use: the settings that differ from its defaults
+ * @property {EachOptions['lattice']} [lattice]  of each, as are the options below: see EachOptions
+ * @property {Setting<number>} [across]
+ * @property {Setting<number>} [cell]
+ * @property {Setting<number>} [aspect]
+ * @property {Setting<number>} [offset]
+ * @property {Setting<number>} [bleed]
+ * @property {MoveNode[]} [moves]  the moves made at every cell
+ */
+
+/**
+ * A perturbation: its settings and its moves, as the library's are written in PERTURBATIONS and a look's own in
+ * `perturbations`. In `moves`, a string is the name of a setting.
+ * @typedef {object} Perturbation
+ * @property {Record<string, number | [number, number] | boolean | null>} [settings]  each setting's name and default; `null` for one that must be given
+ * @property {MoveNode[]} moves  one move or more, made in the order written
+ */
+
+/**
  * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
  * `false`, or a value that gives one. A place is a fraction of the region's width and height, a length a fraction of its
  * shorter side, and an angle in degrees, clockwise.
@@ -250,12 +318,12 @@
  */
 
 /**
- * A pattern node that bends what its child draws by a perturbation of the library, clipped to the cell. Nested, the inner
- * is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to the child. Made
- * by perturb().
+ * A pattern node that bends what its child draws by a perturbation, one of the library or of the look, clipped to the cell.
+ * Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to
+ * the child. Made by perturb().
  * @typedef {object} PerturbNode
  * @property {'perturb'} type
- * @property {string} name  the perturbation's name, below
+ * @property {string} name  the perturbation's name: one of the library, below, or of the look's `perturbations`
  * @property {PerturbationSettings} [settings]  the settings that differ from its defaults
  * @property {RegionChild} child  what is bent
  * @property {Value<boolean>} [when]
@@ -454,8 +522,8 @@
  */
 
 /**
- * A layout node that stands round a fill and bends the pattern it is filled with by a perturbation of the library, over the
- * whole box the pattern is painted in. Nested, the inner is made first. Its strength at 0 draws the fill as it is without
+ * A layout node that stands round a fill and bends the pattern it is filled with by a perturbation of the library or of the
+ * look, over the whole box the pattern is painted in. Nested, the inner is made first. Its strength at 0 draws the fill as it is without
  * the node. It takes no `anchor`, `when` or `opacity`, nor any option of a fill: give them to the fill. Made by perturb().
  * @typedef {object} LayoutPerturbNode
  * @property {'perturb'} type
@@ -647,6 +715,7 @@
  * @property {string[]} [windows]  shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens)
  * @property {Record<string, Font>} [fonts]  the fonts `text` nodes set text in: each key a font's name, each value a font from loadFont
  * @property {Record<string, string[]>} [slots]  the patterns a slot may choose from: each key a pattern slot, each value a list of patterns, such as `{ "trim": ["dots", "zigzag"] }`
+ * @property {Record<string, Perturbation>} [perturbations]  the look's own perturbations, which `perturb` applies as it does the library's: each key a perturbation's name, each value `{ settings, moves }`
  * @property {UserShapes} [userShapes]  the look's own shapes
  * @property {Record<string, ColourRole>} [roles]  the colour slots, chosen in the order written: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }` (default: `base`, `a`, `b`, `c`, `contrast` and `ink`, black, the middle four at least 1.5 against `base`)
  * @property {boolean} [spread]  spreads choices evenly over the series
@@ -1015,7 +1084,7 @@
  * @property {string[]} fonts
  * @property {{ patterns: string[], windows: string[] }} slots  the pattern slots and window slots items' designs choose: those the layouts use, but for those only layouts with a fixed design reach
  * @property {Record<string, string[]>} choices  the look's named choices, each with its values; `{}` in a look without them
- * @property {string[]} perturbations  the perturbations `perturb` takes
+ * @property {string[]} perturbations  the perturbations `perturb` takes: the library's, then the look's own
  * @property {string[]} variants  the look's variants, `[]` in a look without them; in a look with them, the other lists cover every variant
  */
 

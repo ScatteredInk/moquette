@@ -31,8 +31,8 @@ import {
 import { mitreTips } from "./outline.js";
 import { bendDrawing, pathCommands } from "./bend.js";
 import { allowance, widthGiven } from "./compact.js";
-import { foldedSquares, MEASURED } from "./folds.js";
-import { frameOf, movePoint, movesOf } from "./moves.js";
+import { foldedSquares } from "./folds.js";
+import { frameOf, movePoint, movesOf, moveThrough } from "./moves.js";
 import {
   discCovers,
   outward,
@@ -167,9 +167,9 @@ export function ref(name, opts) {
 }
 
 /**
- * bend what the child draws by a perturbation of moquette's library, given by its name, with the settings that differ from
- * its defaults; nested, the inner is made first. At a strength of 0 the child is drawn as it is without the node. In a
- * layout, the child is a fill, another perturb, or a table of them
+ * bend what the child draws by a perturbation of moquette's library, or of the look, given by its name, with the settings
+ * that differ from its defaults; nested, the inner is made first. At a strength of 0 the child is drawn as it is without the
+ * node. In a layout, the child is a fill, another perturb, or a table of them
  * @param {string} name
  * @param {import('./types.js').PerturbationSettings} settings
  * @param {import('./types.js').RegionChild} child
@@ -202,7 +202,7 @@ const MAX_CELLS = 20000;
 const MAX_NODES = 250000,
   MAX_VISITS = 10 * MAX_NODES;
 // the most work one drawing may do in bending, across every perturbation and film: FOLLOWED for each point an outline is
-// followed to, whether or not a curve ends there, one for each move the point goes through, and WRITTEN for each character of
+// followed to, whether or not a curve ends there, one for each move made of the point, and WRITTEN for each character of
 // path data written
 const MAX_WORK = 40000000,
   FOLLOWED = 10,
@@ -909,18 +909,25 @@ function drawPerturb(node, cell, ctx) {
     // the outermost, when it stands round a fill
     round = nodes[nodes.length - 1].within,
     refuse = refusing({ ...ctx, round: undefined }),
-    bend = movesOf(nodes, frame, ctx, refuse),
+    alone = Boolean(strip && !ctx.inLattice),
+    thin = (round?.strip || alone) && isThin(cell, frame),
+    // `past` is how far the region's sides are open, in units of its shorter one
+    read = (past) =>
+      movesOf(thin ? [] : nodes, frame, ctx, refuse, {
+        cells: cellsIn,
+        strip: alone,
+        past,
+        count: (work) => countWork(ctx, work),
+      }),
+    bend = read(openOf(ctx, cell)?.map((n) => n / short(cell)) ?? null),
     // the pass of an overprinting node that only finds its inks needs nothing bent
-    bends =
-      bend.moves.length > 0 &&
-      ctx.bend !== false &&
-      !((round?.strip || (strip && !ctx.inLattice)) && isThin(cell, frame));
+    bends = bend.moves.length > 0 && ctx.bend !== false;
   if (bends) for (const _ of nodes) countNode(ctx.budget);
   let write = (c) => {
     const inner = strip === c.strip ? c : { ...c, strip };
     return bends
       ? leaving({ ...inner, round: round?.place }, (own) =>
-          bent(child, cell, own, frame, bend),
+          bent(child, cell, own, frame, bend, read),
         )
       : draw(child, cell, inner);
   };
@@ -936,8 +943,11 @@ function drawPerturb(node, cell, ctx) {
  */
 const isThin = ({ w, h }, frame) =>
   frame && Math.max(w, h) / Math.min(w, h) > 5 && frame.scale < THIN;
-/** what `child` draws in a cell, bent, and clipped to the cell unless what is drawn there is clipped to it already */
-function bent(child, cell, ctx, frame, { moves, finest, folds, said }) {
+/**
+ * what `child` draws in a cell, bent, and clipped to the cell unless what is drawn there is clipped to it already. `read`
+ * reads the moves again for a region open so far
+ */
+function bent(child, cell, ctx, frame, bend, read) {
   if (!frame) return ""; // a region with no area
   const by = openOf(ctx, cell),
     region = outward(cell, by),
@@ -952,8 +962,13 @@ function bent(child, cell, ctx, frame, { moves, finest, folds, said }) {
     spend = (work) => {
       allowed.left -= work;
     },
-    { past, shows } = reachOf(frame, moves, cell, by, (points) =>
-      count(points * moves.length),
+    { moves, finest, folds, said, past, shows } = reaching(
+      bend,
+      read,
+      frame,
+      cell,
+      by,
+      ctx,
     ),
     clipping = whole || cell === ctx.clipped ? null : boxPath(shown),
     how = `${said} ${frame.w} ${frame.h} ${frame.onPage} ${box}`,
@@ -983,6 +998,35 @@ function bent(child, cell, ctx, frame, { moves, finest, folds, said }) {
       kept: keptFor(ctx, how),
     });
   });
+}
+/**
+ * A bend with how far the region is open to it, as reachOf gives. Where an `each` is among its moves, the bend is read again
+ * for a region open so far: the moves gain those of the lattice's cells out there
+ */
+function reaching(bend, read, frame, cell, by, ctx) {
+  const reach = ({ moves }) => {
+    let work = 0;
+    const move = moveThrough(moves, {
+      count: (n) => {
+        work += n;
+      },
+    });
+    const tried = (p) => {
+      // past the limit nothing more is tried, and the drawing stops when it is counted
+      if ((ctx.budget.work ?? 0) + work > MAX_WORK) return [NaN, NaN];
+      return move(p);
+    };
+    return reachOf(frame, [tried], cell, by, () => {
+      countWork(ctx, work);
+      work = 0;
+    });
+  };
+  const own = reach(bend);
+  if (!bend.lattices) return { ...bend, ...own };
+  const wider = read(own.past.map((n) => n / short(cell)));
+  return wider.moves.length > bend.moves.length
+    ? { ...wider, ...reach(wider) }
+    : { ...bend, ...own };
 }
 /**
  * What `write` gives for a drawing in a lattice's cell, or what it gave for the same one in another, with ids of its own: so
@@ -1026,15 +1070,19 @@ function foldsOf(moves, folds, said, box, { budget }, spend) {
   // only what is written small asks for it
   if (!folds.includes(true) || budget.allowed.left <= 0) return null;
   budget.folds ??= new Map();
-  const found = moves.map((move, i) => {
-    if (!folds[i]) return null;
+  const found = [];
+  for (const [i, move] of moves.entries()) {
+    if (!folds[i]) {
+      found.push(null);
+      continue;
+    }
     const key = `${said[i]} ${box}`;
     if (!budget.folds.has(key)) {
-      spend(MEASURED);
-      budget.folds.set(key, foldedSquares(move, box));
+      if (budget.allowed.left <= 0) return null;
+      budget.folds.set(key, foldedSquares(move, box, spend));
     }
-    return budget.folds.get(key);
-  });
+    found.push(budget.folds.get(key));
+  }
   return found.some(Boolean) ? found : null;
 }
 /**
@@ -1057,8 +1105,8 @@ function drawnPast(child, cell, ctx, past, inBend) {
 }
 /**
  * where the moves take a point on the page. `count` is told the work of each call, towards the drawing's own if it isn't given:
- * `each` and one for each move.
- * `before` is told of each move, as movePoint's is
+ * `each`, and what the moves
+ * take. `before` is told of each move, as moveThrough's is
  */
 export function bendingMove(
   frame,
@@ -1070,10 +1118,12 @@ export function bendingMove(
     before = null,
   } = {},
 ) {
-  const move = movePoint(frame, moves, before),
+  const move = movePoint(frame, moves, {
+      count: (work) => count(each + work),
+      before,
+    }),
     refuse = refusing(ctx);
   return (p) => {
-    count(each + moves.length);
     const to = move(p);
     if (!to.every(Number.isFinite))
       refuse(
@@ -1868,6 +1918,37 @@ export function cellsOf(opts, w, h) {
   ];
 }
 
+/**
+ * The cells an `each` makes its moves in: those a repeat with the same options lays over the region, in its order, each
+ * `{ x, y, w, h, idx, beyond }` in the units the region is given in, `scale` page units each. `strip` is whether the region is a
+ * strip, or null for a cell of another lattice, which is filled and not passed; `past`,
+ * how far the region's sides are open, adds cells, which are `beyond`
+ */
+export function* cellsIn(
+  { cell, ...lattice },
+  region,
+  { strip, scale, past = null },
+) {
+  const opts =
+      cell === undefined ? lattice : { ...lattice, cell: cell / scale },
+    ctx = { params: {}, seed: "", key: "", pkey: "", idx: {}, strip };
+  for (const { cell: c, idx, beyond } of latticeCells(
+    opts,
+    opts.lattice || DEFAULTS.repeat.lattice,
+    { w: region.w, h: region.h, m: IDENTITY },
+    { ...ctx, inLattice: strip === null },
+    past,
+  ))
+    yield {
+      x: region.x + c.m[4],
+      y: region.y + c.m[5],
+      w: c.w,
+      h: c.h,
+      idx,
+      beyond,
+    };
+}
+
 /** does a pattern repeat along its region by itself? If not, a long strip tiles it in square cells. */
 export function flows(node) {
   if (!node || typeof node !== "object") return false;
@@ -1907,13 +1988,13 @@ export const fit = (pattern, w, h, gridded = false) => {
 /**
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
- * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth, where,
- * named, bend, inBend, open, kept, leftOut }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the
- * nesting of subdivide and ref the drawing starts at, and `depth` the refs around it; `where` and `named` are the place of
- * the drawing and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` is given when a
- * perturb round the drawing bends it (see drawnPast), and `open` how far its cell's sides are open then, [left, top, right,
- * bottom] (see edges.js); `kept`, a Map, holds what is bent between the films of a node that overprints; `leftOut`, for
- * tests, is bendDrawing's
+ * opts: `{ colours: colour slot → hex, seed, id, params, patterns, perturbations, shapes, minCell, clip, budget, layout, nest,
+ * depth, where, named, bend, inBend, open, kept, leftOut }`; `perturbations` are the look's own; `layout(node, cell, ctx,
+ * open)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the drawing starts at, and `depth` the
+ * refs around it; `where` and `named` are the place of the drawing and the pattern's name, for errors; `bend` false draws
+ * what a perturb holds unbent; `inBend` is given when a perturb round the drawing bends it (see drawnPast), and `open` how
+ * far its cell's sides are open then, [left, top, right, bottom] (see edges.js); `kept`, a Map, holds what is bent between
+ * the films of a node that overprints; `leftOut`, for tests, is bendDrawing's
  */
 export function paint(pattern, cell, opts) {
   const {
@@ -1950,6 +2031,7 @@ export function paint(pattern, cell, opts) {
     inBend: opts.inBend,
     kept: opts.kept,
     leftOut: opts.leftOut,
+    perturbations: opts.perturbations,
   };
   if (opts.nest) ctx.nest = opts.nest;
   if (opts.depth) ctx.depth = opts.depth;

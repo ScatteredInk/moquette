@@ -515,9 +515,10 @@ export function bendDrawing(
       [i, j] = [q[0] - p[0], q[1] - p[1]].map((n) =>
         Math.floor(n / (4 * ALIKE)),
       );
-    for (let k = i - 1; k <= i + 1; k++)
-      for (let l = j - 1; l <= j + 1; l++)
-        for (const other of found.get(`${k} ${l}`) ?? []) {
+    // counted from the square itself: far off, one more than the number of a square is the same number
+    for (const k of [-1, 0, 1])
+      for (const l of [-1, 0, 1])
+        for (const other of found.get(`${i + k} ${j + l}`) ?? []) {
           if (!spend(1)) return;
           if (!landAlike(other.probes, cell.probes)) continue;
           let by = NOWHERE;

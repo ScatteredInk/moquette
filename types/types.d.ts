@@ -482,20 +482,157 @@ export type SubdivideOptions = Omit<SubdivideNode, "type" | "child">;
  */
 export type RefOptions = Omit<RefNode, "type" | "name">;
 /**
+ * What an option of a move or a relief is given, in a perturbation's definition: the thing itself, a value (`range`, `pick`,
+ * `cycle`, `step` or `once`, with numbers) where it is a number, or the name of one of the definition's settings.
+ */
+export type Setting<T> = T | ValueNode | string;
+/**
+ * An amount in a perturbation's definition: a number, the same at every point; a relief, a number worked out at each point;
+ * a value; or the name of a setting.
+ */
+export type Relief = number | ReliefNode | ValueNode | string;
+/**
+ * A relief: a number worked out at each point of the drawing. `relief` is its kind, and the other options go with the kind.
+ * Made by beside(), distance(), bump(), dome(), teeth(), wave(), add(), subtract(), multiply(), divide(), largest() and
+ * smallest().
+ */
+export type ReliefNode = {
+    relief: "beside" | "distance" | "bump" | "dome" | "teeth" | "wave" | "add" | "subtract" | "multiply" | "divide" | "largest" | "smallest";
+    /**
+     * of beside: the direction of the line, in degrees
+     */
+    along?: Setting<number> | undefined;
+    /**
+     * of beside: a place the line runs through; of distance: the place measured from
+     */
+    at?: Setting<[number, number]> | undefined;
+    /**
+     * of distance: measures from the circle of this radius round the place
+     */
+    radius?: Setting<number> | undefined;
+    /**
+     * what a shape is laid over, or what arithmetic works on, a list of two or more
+     */
+    of?: Relief | Relief[] | undefined;
+    /**
+     * of bump, dome and teeth: how wide the shape is
+     */
+    reach?: Setting<number> | undefined;
+    /**
+     * of teeth: from one tooth to the next
+     */
+    spacing?: Setting<number> | undefined;
+    /**
+     * of teeth: every other tooth is below 0
+     */
+    alternate?: Setting<boolean> | undefined;
+    /**
+     * of wave: how long each wave is
+     */
+    length?: Setting<number> | undefined;
+};
+/**
+ * The lattice `each` makes its moves in: a repeat's lattice options, each of which can be a setting but `lattice`.
+ */
+export type EachOptions = {
+    /**
+     * the lattice (default 'square')
+     */
+    lattice?: "square" | "rect" | "brick" | "hex" | undefined;
+    /**
+     * cells across the region's shorter side (default 2)
+     */
+    across?: Setting<number> | undefined;
+    /**
+     * a cell's width in units, in place of `across`
+     */
+    cell?: Setting<number> | undefined;
+    /**
+     * a cell's height over its width, in rect and brick (default 1)
+     */
+    aspect?: Setting<number> | undefined;
+    /**
+     * how far each row is shifted, in cells, in square and rect (default 0)
+     */
+    offset?: Setting<number> | undefined;
+    /**
+     * rows added beyond the region above and below (default 0)
+     */
+    bleed?: Setting<number> | undefined;
+};
+/**
+ * A move of a perturbation: slides every point of the drawing. `move` is its kind, and the other options go with the kind.
+ * Made by push(), swell(), twist(), flow(), use() and each().
+ */
+export type MoveNode = {
+    move: "push" | "swell" | "twist" | "flow" | "use" | "each";
+    /**
+     * how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed. At 0 the move does nothing
+     */
+    by?: Relief | undefined;
+    /**
+     * of push: the direction, in degrees
+     */
+    along?: Setting<number> | undefined;
+    /**
+     * of swell and twist: the centre
+     */
+    at?: Setting<[number, number]> | undefined;
+    /**
+     * of flow: how many steps it is made in, from 1 to 64 (default 8)
+     */
+    steps?: Setting<number> | undefined;
+    /**
+     * of use: the perturbation whose moves are made
+     */
+    name?: string | undefined;
+    /**
+     * of use: the settings that differ from its defaults
+     */
+    settings?: Record<string, any> | undefined;
+    /**
+     * of each, as are the options below: see EachOptions
+     */
+    lattice?: EachOptions["lattice"];
+    across?: Setting<number> | undefined;
+    cell?: Setting<number> | undefined;
+    aspect?: Setting<number> | undefined;
+    offset?: Setting<number> | undefined;
+    bleed?: Setting<number> | undefined;
+    /**
+     * the moves made at every cell
+     */
+    moves?: MoveNode[] | undefined;
+};
+/**
+ * A perturbation: its settings and its moves, as the library's are written in PERTURBATIONS and a look's own in
+ * `perturbations`. In `moves`, a string is the name of a setting.
+ */
+export type Perturbation = {
+    /**
+     * each setting's name and default; `null` for one that must be given
+     */
+    settings?: Record<string, number | boolean | [number, number] | null> | undefined;
+    /**
+     * one move or more, made in the order written
+     */
+    moves: MoveNode[];
+};
+/**
  * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
  * `false`, or a value that gives one. A place is a fraction of the region's width and height, a length a fraction of its
  * shorter side, and an angle in degrees, clockwise.
  */
 export type PerturbationSettings = Record<string, Value<number | boolean | [number, number]> | [Value<number>, Value<number>]>;
 /**
- * A pattern node that bends what its child draws by a perturbation of the library, clipped to the cell. Nested, the inner
- * is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to the child. Made
- * by perturb().
+ * A pattern node that bends what its child draws by a perturbation, one of the library or of the look, clipped to the cell.
+ * Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to
+ * the child. Made by perturb().
  */
 export type PerturbNode = {
     type: "perturb";
     /**
-     * the perturbation's name, below
+     * the perturbation's name: one of the library, below, or of the look's `perturbations`
      */
     name: string;
     /**
@@ -924,8 +1061,8 @@ export type BoxNode = {
     opacity?: Value<number> | undefined;
 };
 /**
- * A layout node that stands round a fill and bends the pattern it is filled with by a perturbation of the library, over the
- * whole box the pattern is painted in. Nested, the inner is made first. Its strength at 0 draws the fill as it is without
+ * A layout node that stands round a fill and bends the pattern it is filled with by a perturbation of the library or of the
+ * look, over the whole box the pattern is painted in. Nested, the inner is made first. Its strength at 0 draws the fill as it is without
  * the node. It takes no `anchor`, `when` or `opacity`, nor any option of a fill: give them to the fill. Made by perturb().
  */
 export type LayoutPerturbNode = {
@@ -1304,6 +1441,10 @@ export type GeneratorConfig = {
      * the patterns a slot may choose from: each key a pattern slot, each value a list of patterns, such as `{ "trim": ["dots", "zigzag"] }`
      */
     slots?: Record<string, string[]> | undefined;
+    /**
+     * the look's own perturbations, which `perturb` applies as it does the library's: each key a perturbation's name, each value `{ settings, moves }`
+     */
+    perturbations?: Record<string, Perturbation> | undefined;
     /**
      * the look's own shapes
      */
@@ -2086,7 +2227,7 @@ export type Vocabulary = {
      */
     choices: Record<string, string[]>;
     /**
-     * the perturbations `perturb` takes
+     * the perturbations `perturb` takes: the library's, then the look's own
      */
     perturbations: string[];
     /**

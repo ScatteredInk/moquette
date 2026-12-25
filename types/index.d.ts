@@ -89,6 +89,12 @@ export type RefNode = import("./types.js").RefNode;
 export type PerturbNode = import("./types.js").PerturbNode;
 export type PerturbationSettings = import("./types.js").PerturbationSettings;
 export type LayoutPerturbNode = import("./types.js").LayoutPerturbNode;
+export type Perturbation = import("./types.js").Perturbation;
+export type MoveNode = import("./types.js").MoveNode;
+export type ReliefNode = import("./types.js").ReliefNode;
+export type Relief = import("./types.js").Relief;
+export type EachOptions = import("./types.js").EachOptions;
+export type Setting = any;
 export type SplitNode = import("./types.js").SplitNode;
 export type FillNode = import("./types.js").FillNode;
 export type SolidNode = import("./types.js").SolidNode;
@@ -116,4 +122,5 @@ export { checkCollection, parseCollection, formatCollection } from "./collection
 export { cycle, cycleBy, pick, range, step, chance, once, shared, among, param, lookup, byVariant, byChoice, byContrast } from "./values.js";
 export { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref, perturb } from "./patterns.js";
 export { split, fill, solid, over, edge, cutout, panels, border, anchor, text, box } from "./layouts.js";
+export { push, swell, twist, flow, use, each, beside, distance, bump, dome, teeth, wave, add, subtract, multiply, divide, largest, smallest, PERTURBATIONS } from "./perturbations.js";
 export { SHAPES, star, polygon, hankin } from "./geometry.js";
