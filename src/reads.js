@@ -18,8 +18,9 @@ import {
 } from "./values.js";
 import { own } from "./util.js";
 import { isLayoutNode, refNames } from "./patterns.js";
-import { perturbationOf } from "./perturbations.js";
+import { perturbationOf, takesImage } from "./perturbations.js";
 import { DEFAULTS } from "./defaults.js";
+import { imagesRead } from "./images-read.js";
 
 export const KINDS = ["text", "content", "params"];
 
@@ -35,7 +36,8 @@ const constant = (v) =>
  * an empty record of reads: kind → field → { required, otherwise: [the `otherwise` of each read that has one] }; a param
  * also has `values` (the keys of the lookups reading it, null when none does), `open` (a read that isn't a lookup without
  * `otherwise`), `noDefault` (a lookup with `otherwise` reads it) and `unmatched` ({ value } of a reached lookup without
- * `otherwise` that no key matches). And, not the item's, `choices`, the
+ * `otherwise` that no key matches); an image also has
+ * `darkness`, whether a relief reads its numbers. And, not the item's, `choices`, the
  * named choices the byChoices reached read, and `contrasts`, the byContrasts reached
  */
 export const newReads = () => ({
@@ -55,6 +57,7 @@ const record = (reads, kind, field) =>
       open: false,
       noDefault: false,
       unmatched: undefined,
+      darkness: false,
     })
     .get(field);
 const add = (reads, kind, field, required, otherwise) => {
@@ -66,6 +69,19 @@ const add = (reads, kind, field, required, otherwise) => {
 const addKeys = (r, keys) => {
   r.values ??= [];
   for (const k of keys) if (!r.values.includes(k)) r.values.push(k);
+};
+
+/** the images that are reliefs in what a perturb moves by */
+const reliefsRead = (node, reads, env) => {
+  const params = env.params ?? null;
+  for (const { image, optional } of imagesRead(
+    node,
+    env.perturbations,
+    params,
+  )) {
+    add(reads, "content", image, !optional);
+    record(reads, "content", image).darkness = true;
+  }
 };
 
 // values that may differ from cell to cell: a lookup under one counts with all its entries
@@ -273,13 +289,14 @@ function patternReads(node, reads, env, seen) {
 }
 
 /**
- * what the settings of a perturb read: the params of its values, and what a hole's outline and the node it holds read, as a
+ * what the settings of a perturb read: the params of its values, the images that are reliefs in what it moves by, and what a hole's outline and the node it holds read, as a
  * shape's kind and a region's child do
  */
 function settingsReads({ name, settings = {} }, reads, env, seen = new Set()) {
   if (!isObject(settings)) return;
   const params = env.params ?? null,
     shapes = env.shapes ?? NO_SHAPES;
+  reliefsRead({ name, settings }, reads, env);
   // a table's entries may be nodes
   for (const x of Object.values(settings)) regionReads(x, reads, env, seen);
   for (const n of shapesOfHoles(
@@ -290,13 +307,15 @@ function settingsReads({ name, settings = {} }, reads, env, seen = new Set()) {
     shapeReads(n, reads, params, shapes);
 }
 /**
- * The shapes a perturb's holes can have: the only names written in its settings, and the defaults of those not given. `mine`
+ * The shapes a perturb's holes can have: the names written in its settings but those of images, and the defaults of those not given. `mine`
  * are the look's own perturbations; with `params`, a lookup gives only the entry it chooses
  */
 export function shapesOfHoles({ name, settings = {} }, mine, params = null) {
   const defaults = perturbationOf(name, mine)?.settings ?? {};
   return [
-    ...Object.values(settings).flatMap((x) => refNames(x, { params })),
+    ...Object.entries(settings).flatMap(([s, x]) =>
+      takesImage(name, s, mine) ? [] : refNames(x, { params }),
+    ),
     ...Object.entries(defaults).flatMap(([s, x]) =>
       typeof x === "string" && own(settings, s) === undefined ? [x] : [],
     ),
@@ -349,7 +368,7 @@ function cutoutChildReads(x, reads, env, path, filled) {
  * params, content, shapes }`; `content`: the images given, by name (none to read every cutout's child); `shapes`:
  * `{ built (name → built shape), motifs (the shapes `$motif` can be), windows(slot) → the shapes a cutout's window can
  * be, perturbations, the look's own }`, `params` null to read every entry of every
- * lookup, `bends` the perturbs round the node. Paths are renderLayout's, so `when` resolves as it is drawn.
+ * lookup, `bends` the perturbs round the node, `perturbations` the look's own. Paths are renderLayout's, so `when` resolves as it is drawn.
  */
 export function layoutReads(node, reads, env, path = "L") {
   if (!isObject(node)) return reads;
@@ -448,8 +467,10 @@ export const allReads = (
   library,
   reads = newReads(),
   shapes = NO_SHAPES,
+  perturbations = undefined,
 ) =>
   layoutReads(node, reads, {
+    perturbations,
     reached: () => true,
     patterns,
     library,
@@ -466,9 +487,18 @@ export const allReads = (
  */
 export const designReads = (
   node,
-  { seed, params, content, pattern, library, shapes = NO_SHAPES },
+  {
+    seed,
+    params,
+    content,
+    pattern,
+    library,
+    shapes = NO_SHAPES,
+    perturbations,
+  },
 ) =>
   layoutReads(node, newReads(), {
+    perturbations,
     params,
     content,
     shapes,
@@ -494,9 +524,10 @@ export const designReads = (
  */
 export const draftReads = (
   node,
-  { params, content, patterns, library, shapes = NO_SHAPES },
+  { params, content, patterns, library, shapes = NO_SHAPES, perturbations },
 ) =>
   layoutReads(node, newReads(), {
+    perturbations,
     params,
     content,
     shapes,
@@ -527,7 +558,7 @@ const ordered = (keys) => [
 /**
  * reads as plain data: kind → field → { required } (params also `default`, when every read's `otherwise` is one constant
  * and no lookup with `otherwise` reads it; `values`, the keys of the lookups reading it; `closed`, when every read is a
- * lookup without `otherwise`)
+ * lookup without `otherwise`; an image also `darkness`, when a relief reads its numbers)
  */
 export function readsData(reads) {
   const out = {};
@@ -536,6 +567,7 @@ export function readsData(reads) {
     for (const [field, rec] of reads[kind]) {
       const { required, otherwise } = rec;
       const r = { required };
+      if (rec.darkness) r.darkness = true;
       if (
         kind === "params" &&
         !required &&
@@ -566,6 +598,7 @@ export function unionReads(list) {
       for (const [field, r] of reads[kind]) {
         const o = record(out, kind, field);
         if (r.required) o.required = true;
+        if (r.darkness) o.darkness = true;
         o.otherwise.push(...r.otherwise);
         if (r.values) addKeys(o, r.values);
         if (r.open) o.open = true;

@@ -104,12 +104,13 @@ export function perturb(name: string, settings: import("./types.js").Perturbatio
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, perturbations, shapes, minCell, clip, budget, layout, nest,
- * depth, where, named, bend, inBend, open, kept, leftOut }`; `perturbations` are the look's own; `layout(node, cell, ctx,
+ * depth, where, named, bend, inBend, open, kept, whole, images, scaled, leftOut }`; `perturbations` are the look's own, and
+ * `images` the item's images with the numbers a relief reads, by name, `{ darkness, show }`; `layout(node, cell, ctx,
  * open)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the drawing starts at, and `depth` the
  * refs around it; `where` and `named` are the place of the drawing and the pattern's name, for errors; `bend` false draws
- * what a perturb holds unbent; `inBend` is given when a perturb round the drawing bends it (see drawnPast), and `open` how
+ * what a perturb holds unbent; `inBend` is given when a perturb round the drawing bends it (see drawnPast), `scaled` when a wrap round it scales it, and `open` how
  * far its cell's sides are open then, [left, top, right, bottom] (see edges.js); `kept`, a Map, holds what is bent between
- * the films of a node that overprints; `leftOut`, for tests, is bendDrawing's
+ * the films of a node that overprints, and `whole(draw)` calls `draw` with the colours of all of them; `leftOut`, for tests, is bendDrawing's
  */
 export function paint(pattern: any, cell: any, opts: any): string;
 export namespace WALLPAPER {

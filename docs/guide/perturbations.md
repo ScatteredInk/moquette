@@ -34,13 +34,15 @@ In JSON: `{ "type": "perturb", "name": "comb", "settings": { "along": 0, "streng
 | `drop` | opens a [hole](#holes): the drawing parts round the outline of `shape`, which can hold a pattern | how much of what lies under the outline is pushed out, from 0 to 1 |
 | `sprinkle` | a `drop` at every cell of a hexagonal lattice, `across` cells to the shorter side | as `drop`'s, for each |
 | [`wrap`](#wrap) | rolls a strip of the drawing round `at`: along the strip becomes round, and up it becomes outward | it has none |
+| `engrave` | prints an [image](#images) by weight: each stripe, dot or line is made thicker where the image is dark and thinner where it is light | how much of the way each goes: at `1` the ink matches the image, at `.5` it is half way there |
+| `lift` | raises the drawing where an [image](#images) is dark, as cloth is raised by what lies under it | how far black is raised, as a fraction of the shorter side |
 
 Every setting and its default is in the [reference](/reference/looks#perturb). `gen.vocabulary.perturbations` and `moquette vocabulary` list the names.
 
 ## Settings
 
 - A place, `at`, is `[x, y]` in fractions of the region's width and height: `[.5, .5]` is the middle. It may lie outside the region.
-- What `at` places depends on the perturbation (`curls`, `drift` and `sprinkle` have none):
+- What `at` places depends on the perturbation (`curls`, `drift`, `sprinkle`, `engrave` and `lift` have none):
   - `tine`: the line that is dragged, which runs through `at` in the direction `along`.
   - `comb`: the line of one tine, as `tine`'s. The others lie beside it, `spacing` apart on both sides.
   - `wave`: a line through `at` in the direction `along`, which stays still. The waves are counted from it.
@@ -153,7 +155,7 @@ With a hole or another move inside a wrap, a pattern whose shapes overlap, such 
 
 In a perturbation [of a look's own](#writing-your-own), the moves written before a `wrap` are made in the strip, and those after it in the region.
 
-A wrap can't be drawn in the strip of another, unless a `repeat` stands between them, in whose cells it is drawn. Nor can it stand round a `fill` with a `grid`. `createGenerator` refuses both, and a perturbation of a look's own that holds two wraps, or one at the cells of an `each`.
+A wrap can't be drawn in the strip of another, unless a `repeat` stands between them, in whose cells it is drawn. Nor can it stand round a `fill` with a `grid`, or straight round or inside an [`engrave`](#engrave); a [`lift`](#lift) goes with a wrap. `createGenerator` refuses all of these, and a perturbation of a look's own that holds two wraps, or one at the cells of an `each`.
 
 ### Size
 
@@ -243,6 +245,116 @@ What a `sprinkle` holds is drawn for each hole, and `cycle`, `cycleBy` and `step
 A hole is made in its turn, as any perturbation is. One put round it, a `comb` say, bends the hole and what it holds; a hole put round a `comb` keeps its shape. Where two meet, the later is cut out of the first and of what it holds.
 
 The drawing is cut half a unit inside the outline, so that no seam shows between it and what the hole holds. Where the pattern overprints, the two print over each other in that half unit, as a fine dark line.
+
+## Images
+
+An image of the item can be what a pattern follows, so that a photograph is printed in the pattern's own flat colours, sharp at any size:
+
+<div class="example">
+
+<div v-html="ex.examples.portrait.code"></div>
+
+<div v-html="ex.examples.portrait.svg"></div>
+</div>
+
+`image` names an image in the item's [`content`](/guide/drawing#content), as a cutout's `content` does. The image isn't read when the item is drawn. Its darkness is measured once and kept beside it:
+
+```js
+import { toDarkness } from 'moquette';
+
+const darkness = await toDarkness(readFileSync('photos/tide.jpg'));
+const item = { id: 'tide', content: { photo: { src: 'photos/tide.jpg', darkness } } };
+```
+
+`moquette darkness look.json --items items.json` does the same for a series in a file ([CLI](/guide/cli#darkness)). [An image's darkness](/guide/drawing#an-image-s-darkness) says what is stored. An image without it is refused by `draw`.
+
+Photo from Unsplash (Unsplash License): [Vidar Nordli-Mathisen](https://unsplash.com/photos/rfVkYXHoGEo).
+
+### engrave
+
+`engrave` makes each piece of the pattern, a stripe, a dot or a line, thicker or thinner about its own middle, until the ink there covers as much of the paper as the image is dark. The paper is the pattern's ground, and every other colour is ink and stays the colour it is.
+
+The pattern has to be fine: about 48 cells across for a face, 24 for a silhouette. The [built-in patterns](/reference/patterns) are far coarser, and show no picture. These show one, and can be copied:
+
+<div class="example">
+
+<div v-html="ex.fine.code"></div>
+
+<div class="art-grid">
+<figure v-for="p in ex.fine.drawn" :key="p.name"><div v-html="p.svg"></div><figcaption>{{ p.name }}</figcaption></figure>
+</div>
+</div>
+
+Give `engrave` a pattern written for it, as these are, not a slot's choice among the library's patterns. What `engrave` can weigh depends on what is drawn, and a pattern that places a few large shapes by its seed, as `disc` does, is drawn for one item and refused for the next.
+
+No two pieces of the picture are alike, so the SVG is larger than the pattern's own, and the more edges a pattern has the larger it is. These are the sizes of an SVG of 240 by 240 units with a photograph, about 48 cells across, before any compression:
+
+| pattern | kB |
+|---|---|
+| stripes | 25 to 45 |
+| dots | 20 |
+| checker | 25 |
+| lines | 15 to 30 |
+| `herringbone` | 95 |
+| `quarters` | 80 |
+| `star-and-cross` | 545 |
+| `rosette-12` | 915 |
+
+Stripes, dots, lines and a checker give the clearest picture as well as the smallest file. A pattern isn't refused for its size.
+
+| setting | default | |
+|---|---|---|
+| `image` | must be given | the image's name, written plainly |
+| `strength` | `1` | `0` leaves the pattern as it is drawn, and reads no image |
+| `lightest`, `darkest` | `.06`, `.94` | the share of the paper that is ink where the image is white, and where it is black, so that the pattern neither vanishes nor closes |
+| `invert` | `false` | prints the light parts, for light ink on dark paper |
+| `blur` | `0` | smooths the image, by a length up to `.25` |
+| `levels` | `.05` | the lightest twentieth of what shows counts as white and the darkest as black; or `[white, black]`, two darknesses from `0` to `1` |
+| `contrast` | `1` | darkens what is darker than the middle and lightens what is lighter; `0` leaves both |
+| `optional` | `false` | an item without the image is drawn with the pattern as it is, instead of being refused |
+
+`draw` refuses a pattern whose ink it can't weigh:
+
+- one with no ground, a fill that covers the region, or with nothing else;
+- one whose pieces, each counted by itself, cover more than 1.25 times the region, as the scales of `seigaiha` do, which lie over each other;
+- one that holds a node that overprints. A fill round `engrave` may [overprint](/guide/layouts#overprint).
+
+A [hole](#holes) and `engrave` go together in either order. In a `drop` inside `engrave`, what the hole holds is printed with the rest, from the same image, unless it is one plain colour. Round `engrave`, a `drop` parts the picture, and what it holds stays as it is drawn. So does a layout's `around`, round its sheet. Dots that another perturbation moves are written as outlines, and take several times the room; the rest are written as they are without it. A small hole with a short `reach` moves few.
+
+A `line` is never drawn thinner than 1 unit, so lines closer than about 4 units start dark; `engrave` thins them to as little as .4.
+
+### lift
+
+`lift` pushes the pattern in the direction `along`, upwards unless given, the farther the darker the image is. It shows an image's shapes and not its tones, best on lines:
+
+<div class="example">
+
+<div v-html="ex.examples.lift.code"></div>
+
+<div v-html="ex.examples.lift.svg"></div>
+</div>
+
+Its other settings are those of `engrave`, without `lightest` and `darkest`, and `slope`. So that no line crosses the next, the image's edges are made gentler where they are steeper than the pattern has room for: with a `slope` of `.8`, the middles of two lines keep at least a fifth of the space between them, whatever the `strength`, when they are pushed up, down, left or right; a `line`, which keeps its width, can touch the next. On a diagonal, the middles keep apart with a `slope` of `.7` or less.
+
+### An image in other settings
+
+`darkness(image, options)` is a [relief](#reliefs), 0 where the image is white and 1 where it is black, and stands wherever one does. This comb is stronger where the image is dark:
+
+<div class="example">
+
+<div v-html="ex.examples.combed.code"></div>
+
+<div v-html="ex.examples.combed.svg"></div>
+</div>
+
+Its options are `blur`, `levels`, `contrast`, `invert` and `optional`, as `engrave`'s, and `steepest`: `13` lets it climb no faster than from white to black over a thirteenth of the shorter side.
+
+- The image covers the region, as it does a cutout: its middle, or the part its [`show`](/guide/drawing#the-part-of-an-image) names, as large as fits.
+- In a pattern that is [tiled in squares](#long-regions), it is laid in each. Round a `fill` it is laid once.
+- What is bent inside `engrave` is printed by an unbent image; what bends `engrave` from outside bends the image with it.
+- A `strength` that is 0 by the item's params reads no image: `strength: param('weight', 0)`. One that is 0 only by a random value still does.
+- With [`placeholders`](/guide/drawing#missing-fields), a pattern whose image or darkness is missing is drawn as it is.
+- A layout with a [fixed design](/guide/layouts#fixed-designs) reads nothing of the item, and refuses it.
 
 ## Where it stands
 
@@ -378,6 +490,7 @@ A perturbation the library has nothing like is written with moves of its own. A 
 | `flow({ by, steps })` | along the [level lines](#flow) of `by` |
 | `hole({ at, shape, size, rotate, by, reach, holds })` | out from under an outline, which is [cut out](#a-hole) |
 | `wrap({ at, round, inner, from })` | round `at`, rolled in a strip as by the library's [`wrap`](#wrap), whose defaults it takes; it has no `by` |
+| `thicken({ by, to, lightest, darkest })` | from its own piece's middle, or towards it, as `engrave` does ([Thicken](#thicken)) |
 | `use(name, settings)` | as another perturbation does |
 | `each(lattice, …moves)` | by its moves, once for [every cell of a lattice](#at-every-cell-of-a-lattice) |
 
@@ -413,6 +526,7 @@ An amount that differs from point to point is a relief: a number worked out at e
 | `teeth(of, { spacing, reach, alternate })` | a tooth at every `spacing`, 1 high and a quarter as high at `reach` from it; with `alternate`, every other one is below 0 |
 | `wave(of, length)` | 0, 1, 0 and −1 over each `length` |
 | `ramp(of, from, to)` | 0 where `of` is up to `from`, 1 once it is `to`, and smooth between. With `from` above `to`, it falls |
+| `darkness(image, options)` | how dark an [image](#images) of the item is, from 0 to 1 |
 | `add`, `subtract`, `multiply`, `divide`, `largest`, `smallest` | a sum on two or more numbers and reliefs, from the left |
 
 `beside` gives the four sides of a place:
@@ -475,6 +589,23 @@ It is made in `steps` short steps, 8 unless given and at most 64. More follow a 
 - `shape` and `holds` are each the name of a setting. The setting's default is a shape's name, `form: 'arch'`, and for what it holds, `false`: a definition holds no pattern or colour, so a node is given where the perturbation is applied. `holds` can be left out.
 - `size`, `rotate`, `by` and `reach` are each one number for the whole hole, not a relief: `size` is above 0, `by` from 0 to 1 and `reach` from .05 to 2. `rotate` can be left out.
 
+### Thicken
+
+`thicken` is the move `engrave` is made of. The others slide each point by where it stands; this one works on whole pieces, each scaled about its middle until ink covers the share of the paper that is asked for: `lightest` where `to` is 0, `darkest` where it is 1, and between them in proportion. `to` is a relief of any kind, or a number:
+
+<div class="example">
+
+<div v-html="ex.examples.halftone.code"></div>
+
+<div v-html="ex.examples.halftone.svg"></div>
+</div>
+
+- `by` is how much of the way it goes, from 0, as the pattern is drawn, to 1.
+- A long piece is a strip, and is made thicker all along it, each part by the relief at its middle line. Any other is made larger or smaller as a whole.
+- A line changes its width in short steps, and keeps its dashes.
+- Moves before it bend the pattern alone; moves after it bend what it has made.
+- A list of moves holds one `thicken`, and none stands inside `each`. A `thicken` and a [`wrap`](#wrap) can't be made in one list.
+
 ### In a look
 
 A definition is plain data, so a look with one can be stored as JSON, and the constructors return the same objects:
@@ -495,7 +626,7 @@ A definition is plain data, so a look with one can be stored as JSON, and the co
 
 - Every move and relief, with its options, is in the [reference](/reference/looks#perturbations). `PERTURBATIONS` holds the library in the same form, to read or copy.
 - A name uses letters, digits, `_`, `-` and `.`, and can't be one of the library's. A setting's name is letters and digits, beginning with a letter, and not `move`, `relief`, `value` or `type`.
-- A definition reads nothing of the item or the design. For a drawing that follows them, give it a setting, and a value where it is applied: `perturb('sag', { strength: param('weight', 0) }, child)`.
+- A definition reads nothing of the item or the design but the [images](#images) it is given: it names one by a setting whose default is `null`, `darkness('image')`. For a drawing that follows them, give it a setting, and a value where it is applied: `perturb('sag', { strength: param('weight', 0) }, child)`.
 - It can hold `range`, `pick`, `cycle`, `step` and `once`, with numbers, wherever it takes a number. Each is worked out once for the node, or once for each cell inside an `each`.
 - It is checked when the generator is made. A misspelt or unused setting, an unknown move, or a perturbation that uses itself is refused, with the place in the look: `perturbations.sag.moves[0].by.of[0]: no setting "strenght"; its settings are strength, reach`.
 - A [variant](/guide/variants) holds no perturbations: vary a setting with `byVariant`.
@@ -504,7 +635,7 @@ A definition is plain data, so a look with one can be stored as JSON, and the co
 ## What is bent
 
 - Fills, lines, clips, what a [hole](#holes) holds and the shapes of cutouts, and layout nodes in a pattern, such as `split` and `fill`.
-- A line is bent along its middle and keeps its width and dashes; a [`wrap`](#lines) scales them.
+- A line is bent along its middle and keeps its width and dashes; a [`wrap`](#lines) scales them, and `engrave` changes its width.
 - Inks that [overprint](/guide/layouts#overprint) are bent with the rest. One that overprints `'all'` still multiplies with what lies under it:
 
 <div class="example">

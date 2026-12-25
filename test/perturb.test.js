@@ -17,6 +17,7 @@ import {
   bend,
   holesThatMeet,
   multiplied,
+  LISTED,
   NAMES,
   pictures,
   printed,
@@ -83,7 +84,9 @@ const pinned = JSON.parse(
 const casesOf = (wanted) =>
   Object.fromEntries(
     Object.entries(pinned).filter(
-      ([name]) => (/^(own|holes|around): /.exec(name)?.[1] ?? "") === wanted,
+      ([name]) =>
+        (/^(own|holes|around|engrave|lift|darkness): /.exec(name)?.[1] ??
+          "") === wanted,
     ),
   );
 const bentCases = digestCases();
@@ -567,11 +570,11 @@ test("what a perturb can't take is refused where it is written", () => {
   const cases = [
     [
       p("combe", {}),
-      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap',
+      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift',
     ],
     [
       p("toString", {}),
-      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap',
+      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift',
     ],
     [
       p("comb", { sharp: 1 }),
@@ -685,7 +688,7 @@ test("changes lists nothing at strength 0, and the item above it", () => {
     plain.changes(collection, next(0.1)),
     listed([{ id: "x", layouts: ["one"], problems: [] }]),
   );
-  assert.deepEqual(next(0.1).vocabulary.perturbations, [...NAMES, "wrap"]);
+  assert.deepEqual(next(0.1).vocabulary.perturbations, LISTED);
   // geometry reports what it did, and a design gains nothing
   assert.deepEqual(
     next(0.1).geometry(collection[0], "one"),

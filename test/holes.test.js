@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boxOf, pathCommands } from "../src/bend.js";
 import * as moquette from "../src/index.js";
-import { bend, printed } from "./perturb-cases.js";
+import { BALL } from "./darkness-cases.js";
+import { bend, DESIGN, printed } from "./perturb-cases.js";
 import { pixel, pixelRows } from "./pixel.js";
 import { drawn as sized, svgOf } from "./small-cases.js";
 
@@ -408,14 +409,20 @@ test("a hole across the edge of a ground carried on past the region leaves no ga
       assert.notDeepEqual(pixel(png, x, y).slice(0, 3), rgb("under"));
 });
 
-for (const name of Object.keys(moquette.PERTURBATIONS))
+for (const [name, { settings }] of Object.entries(moquette.PERTURBATIONS))
   test(`a hole after ${name}, and before it`, () => {
+    const its = "image" in settings ? { image: "inset" } : {},
+      item = {
+        id: "x",
+        design: DESIGN,
+        content: { inset: { src: "ball.png", darkness: BALL } },
+      };
     const hold = { size: 0.4, holds: dots };
     for (const [what, pattern] of [
-      [`drop then ${name}`, perturb(name, {}, drop(hold, PATTERNS.checker))],
-      [`${name} then drop`, drop(hold, perturb(name, {}, PATTERNS.checker))],
+      [`drop then ${name}`, perturb(name, its, drop(hold, PATTERNS.checker))],
+      [`${name} then drop`, drop(hold, perturb(name, its, PATTERNS.checker))],
     ]) {
-      const svg = drawn(pattern);
+      const svg = drawn(pattern, undefined, {}, { fixed: undefined, item });
       sound(svg, what);
       assert.ok(svg.includes(COLOURS.a), what);
     }

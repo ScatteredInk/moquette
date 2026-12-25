@@ -1,4 +1,5 @@
 // Each example's code is shown on the Perturbations page and evaluated here to draw its picture.
+import { readFileSync } from "node:fs";
 import {
   run,
   svgOf,
@@ -11,6 +12,17 @@ import { PERTURBATIONS } from "../../src/perturbations.js";
 
 const { layers, ground, repeat, shape, line, cycle, cycleBy, perturb } = lib;
 const { row, turn, push, multiply } = lib;
+
+// The image the examples read, measured as an item's is. A build reads this file more than once in one process, each time
+// with a copy of moquette of its own, and resvg is loaded once: so is the image measured
+globalThis.moquetteDocsPhoto ??= lib.toDarkness(
+  new Uint8Array(
+    readFileSync(
+      new URL("../public/photos/small/rfVkYXHoGEo.jpg", import.meta.url),
+    ),
+  ),
+);
+const PHOTO = await globalThis.moquetteDocsPhoto;
 
 // what the library is drawn on: squares, which show size and direction, with a line across each
 const SQUARES = layers(
@@ -242,6 +254,25 @@ patterns: {
     row({ size: 1 / 16 }, ground(cycle('base', null))),
   )),
 }`,
+  halftone: `perturbations: {
+  fade: {
+    moves: [
+      thicken({
+        by: 1,
+        to: ramp(beside(270, [0, 0]), 0, 1),
+        lightest: .1,
+        darkest: .9,
+      }),
+    ],
+  },
+},
+patterns: {
+  halftone: perturb('fade', {}, layers(
+    ground('b'),
+    repeat({ lattice: 'hex', across: 16 },
+      shape('circle', { size: .6, colour: 'base' })),
+  )),
+}`,
   eddies: `perturbations: {
   eddies: {
     settings: { strength: .05 },
@@ -279,20 +310,59 @@ const LINES = layers(
   turn(90, row({ size: 1 / 24 }, ground(cycle("base", null)))),
 );
 
+// patterns fine enough to print an image, and the examples that read one
+const FINE = `patterns: {
+  stripes: layers(ground('b'),
+    skew(45, row({ size: 1 / 96 }, ground(cycle(null, 'base'))))),
+  dots: layers(ground('b'),
+    repeat({ lattice: 'square', across: 48 },
+      shape('circle', { size: .6, colour: 'base' }))),
+  lines: layers(ground('b'),
+    turn(90, row({ size: 1 / 40 },
+      line([[.5, -40], [.5, 41]], { width: .4, colour: 'base' })))),
+}`;
+const IMAGED = {
+  portrait: `patterns: {
+  fine: layers(ground('b'),
+    skew(45, row({ size: 1 / 96 }, ground(cycle(null, 'base'))))),
+  portrait: perturb('engrave', { image: 'photo' }, ref('fine', { depth: 1 })),
+}`,
+  lift: `perturb('lift', { image: 'photo' }, layers(
+  ground('b'),
+  turn(90, row({ size: 1 / 40 },
+    line([[.5, -40], [.5, 41]], { width: .4, colour: 'base' }))),
+))`,
+  combed: `perturb('comb', {
+  strength: multiply(.2, darkness('photo', { blur: .02 })),
+}, layers(
+  ground('b'),
+  repeat({ lattice: 'square', across: 32 },
+    ground(cycleBy('checker', null, 'base'))),
+))`,
+};
+
+// what the library's engrave and lift are drawn on
+const FINEST = layers(
+  ground("b"),
+  turn(90, row({ size: 1 / 48 }, ground(cycle("base", null)))),
+);
+
 /** a pattern as a look draws it, with the look's own perturbations: one that holds a layout node is drawn only so */
-function drawn(pattern, perturbations = {}) {
+function drawn(pattern, perturbations = {}, patterns = {}) {
   const names = ["base", "a", "b", "c"];
   const gen = lib.createGenerator({
     palette: {
       colours: Object.fromEntries(names.map((n) => [n, ROLES[n]])),
     },
     roles: Object.fromEntries(names.map((n) => [n, { from: [n] }])),
-    patterns: { bent: pattern },
+    patterns: { ...patterns, bent: pattern },
     perturbations,
     layouts: { square: lib.fill({ pattern: "bent" }) },
     sizes: { square: [160, 160] },
   });
-  const [item] = gen.compose([{ id: "bent" }]).collection;
+  const [item] = gen.compose([
+    { id: "bent", content: { photo: { src: "photo.jpg", darkness: PHOTO } } },
+  ]).collection;
   return fluid(gen.draw(item, "square", { id: "bent" }).svg);
 }
 
@@ -328,7 +398,23 @@ export default {
         svg: drawn(Object.values(patterns)[0], perturbations),
       };
     }
+    for (const [name, code] of Object.entries(IMAGED)) {
+      const look = run(name === "portrait" ? `{ ${code} }` : code);
+      examples[name] = {
+        code: await highlight(code),
+        svg: drawn(look.patterns?.portrait ?? look, {}, look.patterns),
+      };
+    }
     return {
+      fine: {
+        code: await highlight(FINE),
+        drawn: Object.entries(run(`{ ${FINE} }`).patterns).map(
+          ([name, pattern]) => ({
+            name,
+            svg: drawn(perturb("engrave", { image: "photo" }, pattern)),
+          }),
+        ),
+      },
       reliefs: RELIEFS.map((code) => {
         const by = multiply(0.08, run(code));
         return {
@@ -340,7 +426,9 @@ export default {
       }),
       library: Object.keys(PERTURBATIONS).map((name) => ({
         name,
-        svg: svgOf(perturb(name, {}, SQUARES), 160, 160),
+        svg: ["engrave", "lift"].includes(name)
+          ? drawn(perturb(name, { image: "photo" }, FINEST))
+          : svgOf(perturb(name, {}, SQUARES), 160, 160),
       })),
       holes: [1, 0.5, 0.1].map((strength) => ({
         strength,

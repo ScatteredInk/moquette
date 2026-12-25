@@ -173,7 +173,7 @@ export function elementsOf(svg) {
 
 /** a cell's drawing moved to its place: coordinates are written to a hundredth, and so are their sums */
 const hundredth = (n) => Math.round(n * 100) / 100;
-const placed = (commands, [dx, dy]) =>
+export const placed = (commands, [dx, dy]) =>
   dx === 0 && dy === 0
     ? commands
     : commands.map(([letter, ...n]) =>
@@ -337,6 +337,9 @@ function partsOf({ root, ids }) {
   return root.children.flatMap((c) => read(c, [0, 0], {}, true));
 }
 
+/** the parts of a drawing, read back from its SVG */
+export const drawingParts = (svg) => partsOf(elementsOf(svg));
+
 /* ── writing ── */
 const attributes = (attrs, without = []) =>
   Object.entries(attrs)
@@ -472,6 +475,7 @@ export const clipPaths = (clips, ids, outer = "") =>
  *     copied: () => void,
  *     region: Array<Array<string | number>>,
  *   },
+ *   thicken?: (parts: object[], fit: { tolerance: number, step: number }) => object[],
  * }} options  `move` gives where a point on the page goes, and `again` the same where a point is only compared with one moved
  *   already, and `early` the same as `move` where one is moved only to be compared; `folding.reached` is set by `move` for a point that comes to where the drawing is folded; `finest`, the smallest
  *   length `move` varies over; `box`, [left, top, right, bottom], what shows; `clip`, path data to clip the bent drawing to,
@@ -485,7 +489,8 @@ export const clipPaths = (clips, ids, outer = "") =>
  *   strip's ends, and `last` the rest of `lower`; `farthest` the height past which a cell is written by itself, to be brought down to `unseen`,
  *   `scaleAt` how much larger a place in the strip is drawn, `step` the matrix on the page that a step in the strip is and
  *   `stepText` the same as an SVG transform, `copied` is told of each copy, and `region` is what a shape that covers
- *   the strip is written as
+ *   the strip is written as; `thicken` gives the drawing's parts with those that a thicken makes in place of its own, which
+ *   are bent already
  * @returns {string}  SVG, "" when nothing shows
  */
 export function bendDrawing(
@@ -506,6 +511,7 @@ export function bendDrawing(
     kept = new Map(),
     leftOut = [],
     roll = null,
+    thicken = (parts) => parts,
   },
 ) {
   /** takes work done to write less from what is allowed for it: whether any is left */
@@ -1595,7 +1601,7 @@ export function bendDrawing(
       out += asText([{ tag: "g", attrs: by, children }], false);
     else out += asText(children, true);
   };
-  const parts = partsOf(elementsOf(svg));
+  const parts = thicken(drawingParts(svg), fit);
   if (roll) {
     matched(parts);
     goesRound(parts, false);

@@ -493,11 +493,11 @@ export type Setting<T> = T | ValueNode | string;
 export type Relief = number | ReliefNode | ValueNode | string;
 /**
  * A relief: a number worked out at each point of the drawing. `relief` is its kind, and the other options go with the kind.
- * Made by beside(), distance(), bump(), dome(), teeth(), wave(), ramp(), add(), subtract(), multiply(), divide(), largest() and
+ * Made by beside(), distance(), darkness(), bump(), dome(), teeth(), wave(), ramp(), add(), subtract(), multiply(), divide(), largest() and
  * smallest().
  */
 export type ReliefNode = {
-    relief: "beside" | "distance" | "bump" | "dome" | "teeth" | "wave" | "ramp" | "add" | "subtract" | "multiply" | "divide" | "largest" | "smallest";
+    relief: "beside" | "distance" | "darkness" | "bump" | "dome" | "teeth" | "wave" | "ramp" | "add" | "subtract" | "multiply" | "divide" | "largest" | "smallest";
     /**
      * of beside: the direction of the line, in degrees
      */
@@ -542,6 +542,45 @@ export type ReliefNode = {
      * of ramp: where it is 1, and past it
      */
     to?: Setting<number> | undefined;
+    /**
+     * of darkness, as are the options below: see DarknessReliefOptions. The image's name in the item's `content`; in a definition, the name of a setting whose default is `null`
+     */
+    image?: string | undefined;
+    blur?: Setting<number> | undefined;
+    levels?: Setting<number | [number, number]> | undefined;
+    contrast?: Setting<number> | undefined;
+    invert?: Setting<boolean> | undefined;
+    steepest?: Setting<number> | undefined;
+    optional?: Setting<boolean> | undefined;
+};
+/**
+ * The options of darkness(), each one for the whole region, applied in this order.
+ */
+export type DarknessReliefOptions = {
+    /**
+     * how far each point is mixed with those round it, a length from 0 to .25 (default 0)
+     */
+    blur?: Setting<number> | undefined;
+    /**
+     * the share of what shows that counts as white and as black, 0 or more and less than .5: with .05, the lightest twentieth is 0 and the darkest 1. Or `[white, black]`, the darknesses that become 0 and 1 (default .05)
+     */
+    levels?: Setting<number | [number, number]> | undefined;
+    /**
+     * darkens what is over a half and lightens what is under it; 0 leaves both (default 1)
+     */
+    contrast?: Setting<number> | undefined;
+    /**
+     * 1 where the image is white and 0 where it is black (default false)
+     */
+    invert?: Setting<boolean> | undefined;
+    /**
+     * how fast it may climb: `13` is no faster than white to black over a thirteenth of the region's shorter side (default: as fast as the image does)
+     */
+    steepest?: Setting<number> | undefined;
+    /**
+     * an item without the image is drawn without the perturbation, where otherwise draw refuses it (default false)
+     */
+    optional?: Setting<boolean> | undefined;
 };
 /**
  * The lattice `each` makes its moves in: a repeat's lattice options, each of which can be a setting but `lattice`.
@@ -574,12 +613,12 @@ export type EachOptions = {
 };
 /**
  * A move of a perturbation: slides every point of the drawing. `move` is its kind, and the other options go with the kind.
- * Made by push(), swell(), twist(), flow(), hole(), wrap(), use() and each().
+ * Made by push(), swell(), twist(), flow(), hole(), wrap(), thicken(), use() and each().
  */
 export type MoveNode = {
-    move: "push" | "swell" | "twist" | "flow" | "hole" | "wrap" | "use" | "each";
+    move: "push" | "swell" | "twist" | "flow" | "hole" | "wrap" | "thicken" | "use" | "each";
     /**
-     * how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out. At 0 the move does nothing
+     * how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out; for thicken how much of the way each piece goes, from 0, as drawn, to 1. At 0 the move does nothing
      */
     by?: Relief | undefined;
     /**
@@ -627,6 +666,18 @@ export type MoveNode = {
      */
     from?: Setting<number> | undefined;
     /**
+     * of thicken: how dark each piece is to be, from 0 to 1, read at its middle
+     */
+    to?: Relief | undefined;
+    /**
+     * of thicken: the share of the paper inked where `to` is 0, from 0 to 1
+     */
+    lightest?: Setting<number> | undefined;
+    /**
+     * of thicken: the share inked where `to` is 1, no less than `lightest`
+     */
+    darkest?: Setting<number> | undefined;
+    /**
      * of use: the perturbation whose moves are made
      */
     name?: string | undefined;
@@ -654,7 +705,7 @@ export type MoveNode = {
  */
 export type Perturbation = {
     /**
-     * each setting's name and default; `null` for one that must be given. One that a hole's `shape` takes is a shape's name, and one that its `holds` takes is `false`
+     * each setting's name and default; `null` for one that must be given, as an image's name always is. One that a hole's `shape` takes is a shape's name, and one that its `holds` takes is `false`
      */
     settings?: Record<string, string | number | boolean | [number, number] | null> | undefined;
     /**
@@ -664,10 +715,10 @@ export type Perturbation = {
 };
 /**
  * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
- * `false`, or a value that gives one; for the `shape` of a hole, a shape's name or a value whose names are written in the
- * look; and for what it `holds`, a pattern node, a table that gives one, or `false`. A `strength` may also be a relief, a
- * number that differs from point to point, but for a hole's. A place is a fraction of the region's width and height, a length
- * a fraction of its shorter side, and an angle in degrees, clockwise.
+ * `false`, or a value that gives one; an image's name, written plainly; for the `shape` of a hole, a shape's name or a value
+ * whose names are written in the look; and for what it `holds`, a pattern node, a table that gives one, or `false`. A
+ * `strength` may also be a relief, a number that differs from point to point, but for a hole's. A place is a fraction of the
+ * region's width and height, a length a fraction of its shorter side, and an angle in degrees, clockwise.
  */
 export type PerturbationSettings = Record<string, Value<number | boolean | string | [number, number]> | [Value<number>, Value<number>] | ReliefNode | PatternNode>;
 /**
@@ -1608,8 +1659,10 @@ export type Design = {
     contrast?: string | undefined;
 };
 /**
- * An image in an item's `content`: a string, a path beside the collection or a URL, or `{ src, show }`, the image and
- * the part of it every cutout shows as large as fits in its outline (whole, in a cutout with `fit: 'contain'`). `{ src }`, or `show: null`, is the string `src`.
+ * An image in an item's `content`: a string, a path beside the collection or a URL, or `{ src, show, darkness }`: the image;
+ * the part of it every cutout shows as large as fits in its outline (whole, in a cutout with `fit: 'contain'`), and every
+ * relief covers its region with; and how dark it is, for the patterns that read it as a relief. `{ src }`, or `show: null`,
+ * is the string `src`.
  */
 export type ImagePart = {
     /**
@@ -1623,6 +1676,43 @@ export type ImagePart = {
      * `y + height` at most 1. `[0, 0, 1, 1]` is the whole image
      */
     show?: [number, number, number, number] | null | undefined;
+    /**
+     * how dark the image is, as `toDarkness` gives it; draw needs it where a
+     * pattern reads the image as a relief, and reads it nowhere else
+     */
+    darkness?: ImageDarkness | null | undefined;
+};
+/**
+ * How dark an image is, cell by cell. toDarkness makes it from the image, and the `moquette darkness` command in a
+ * collection's file.
+ */
+export type ImageDarkness = {
+    /**
+     * the width and height in pixels of the image measured; only their proportions are used
+     */
+    size: [number, number];
+    /**
+     * cells across the width
+     */
+    columns: number;
+    /**
+     * a character a cell, row by row from the top-left, at most 32,768 of them: 0-9, A-Z, a-z, - and _
+     * stand for 0, white or transparent, to 63, black
+     */
+    cells: string;
+};
+/**
+ * The options of `toDarkness`.
+ */
+export type DarknessOptions = {
+    /**
+     * cells along the image's shorter side, a whole number from 8 to 128 (default 64); fewer where the image would have more than 32,768 cells
+     */
+    across?: number | undefined;
+    /**
+     * resvg's WebAssembly file, as `toPng` takes it
+     */
+    wasm?: string | URL | Response | ArrayBuffer | Uint8Array<ArrayBufferLike> | undefined;
 };
 /**
  * One item of a collection: its information and, once composed, its design. Every field but `id` is optional, and `null`
@@ -1643,7 +1733,7 @@ export type Item = {
      */
     text?: Record<string, string> | null | undefined;
     /**
-     * image name → a path beside the collection (`images/a.png`, read with draw's `images`) or a URL (with a scheme, or starting with `/`), or `{ src, show }` naming the part to show; shown in the cutouts whose `content` names it; a path with a `..` segment or a backslash is refused
+     * image name → a path beside the collection (`images/a.png`, read with draw's `images`) or a URL (with a scheme, or starting with `/`), or `{ src, show, darkness }` with the part to show and the numbers a relief reads; shown in the cutouts whose `content` names it; a path with a `..` segment or a backslash is refused
      */
     content?: Record<string, string | ImagePart> | null | undefined;
     /**
@@ -1897,7 +1987,7 @@ export type DrawOptions = {
      */
     id?: string | undefined;
     /**
-     * image name → a path beside the collection, a URL or `{ src, show }`, shown in the cutouts whose `content` names it; a value replaces the item's whole, `show` included
+     * image name → a path beside the collection, a URL or `{ src, show, darkness }`, shown in the cutouts whose `content` names it; a value replaces the item's whole, `show` included
      */
     content?: Record<string, string | ImagePart | null> | null | undefined;
     /**
@@ -1947,7 +2037,7 @@ export type PngOptions = {
     /**
      * resvg's WebAssembly file, `@resvg/resvg-wasm/index_bg.wasm`; required in a browser, read from disk in Node, Bun and Deno; used on the first call only
      */
-    wasm?: string | ArrayBuffer | Uint8Array<ArrayBufferLike> | URL | Response | undefined;
+    wasm?: string | URL | Response | ArrayBuffer | Uint8Array<ArrayBufferLike> | undefined;
     /**
      * the bytes of an `<image>`'s href, for any href but a `data:` URL (default: `http(s)` with `fetch`, file paths and `file:` URLs from disk; in a browser, `fetch` relative to the page)
      */
@@ -1986,7 +2076,7 @@ export type GeometryOptions = {
      */
     size?: [number, number] | null | undefined;
     /**
-     * image name → a path beside the collection, a URL or `{ src, show }`; a `show` doesn't change what geometry places
+     * image name → a path beside the collection, a URL or `{ src, show, darkness }`; a `show` doesn't change what geometry places
      */
     content?: Record<string, string | ImagePart | null> | null | undefined;
     /**
@@ -2206,7 +2296,11 @@ export type Problem = {
      * for an unmatched param or variant, its value; for a colour, its name
      */
     value?: any;
-    problem: "missing" | "unmatched" | "unread" | "from" | "against";
+    /**
+     * `darkness`: the item has the image, but not
+     * the numbers a relief reads
+     */
+    problem: "missing" | "darkness" | "unmatched" | "unread" | "from" | "against";
     /**
      * for `against`, the role the colour has too little contrast with
      */
@@ -2227,6 +2321,10 @@ export type Problem = {
  */
 export type FieldRead = {
     required: boolean;
+    /**
+     * for an image a pattern reads as a relief, so that it needs its `darkness`
+     */
+    darkness?: true | undefined;
     /**
      * for a param that isn't required, its `otherwise`, when every read gives the same constant;
      * never given for a param a lookup with `otherwise` reads

@@ -33,7 +33,7 @@ An item is one thing in the series: an object with these fields.
 | `id` | a non-empty string, unique in the collection, such as a post's slug: the item's identity | composing: a draft's design is composed from it. Drawing doesn't depend on it |
 | `variant` | the name of one of the look's [variants](/guide/variants) | composing and drawing, in a look with variants |
 | `text` | field → string, for the layout's `text` nodes | drawing |
-| `content` | image name → a path beside the collection, such as `photos/botany-bay-1965.jpg`, a URL, or `{ src, show }`, the image and the part of it to show; shown in the cutouts whose `content` names it ([Image paths](/guide/drawing#image-paths), [The part of an image](/guide/drawing#the-part-of-an-image)) | drawing |
+| `content` | image name → a path beside the collection, such as `photos/botany-bay-1965.jpg`, a URL, or `{ src, show, darkness }`, the image, the part of it to show and [how dark it is](/guide/drawing#an-image-s-darkness); shown in the cutouts whose `content` names it, and followed by the patterns that read its darkness ([Image paths](/guide/drawing#image-paths), [The part of an image](/guide/drawing#the-part-of-an-image)) | drawing |
 | `params` | name → value, for `param()` and `lookup()` in the layouts and patterns | drawing |
 | `sizes` | layout → `[width, height]`, in place of the look's `sizes` | drawing |
 | `data` | anything: the application's own, kept with the item | never |

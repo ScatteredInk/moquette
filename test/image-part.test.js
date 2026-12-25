@@ -160,8 +160,14 @@ test("checkCollection and parseCollection refuse a malformed image, naming the i
   }
   const who = 'item "a": image "cover"';
   for (const [value, message] of [
-    [3, /item "a": content\.cover must be a string or \{ src, show \}/],
-    [["a.png"], /item "a": content\.cover must be a string or \{ src, show \}/],
+    [
+      3,
+      /item "a": content\.cover must be a string or \{ src, show, darkness \}/,
+    ],
+    [
+      ["a.png"],
+      /item "a": content\.cover must be a string or \{ src, show, darkness \}/,
+    ],
     [{ src: "a.png", focus: [0.5, 0.5] }, `${who} has the key "focus"`],
     [{ show }, `${who}: src must be a string`],
     [{ src: 3 }, `${who}: src must be a string`],
@@ -205,7 +211,7 @@ test("checkCollection and parseCollection refuse a malformed image, naming the i
   );
 });
 
-test("formatCollection writes an image as given (rule 2)", () => {
+test("formatCollection writes an image as given, its src first (rule 2)", () => {
   const collection = [
     { id: "a", content: { cover: { src: "images/a.png" } } },
     { id: "b", content: { cover: { src: "images/a.png", show: null } } },
@@ -218,7 +224,7 @@ test("formatCollection writes an image as given (rule 2)", () => {
   assert.match(text, /"cover":\{"src":"images\/a\.png","show":null\}/);
   assert.match(
     text,
-    /"cover":\{"show":\[0\.55,0\.2,0\.3,0\.4\],"src":"images\/a\.png"\}/,
+    /"cover":\{"src":"images\/a\.png","show":\[0\.55,0\.2,0\.3,0\.4\]\}/,
   );
 });
 
@@ -245,7 +251,7 @@ test("draw's options.content takes { src, show }, refused as checkCollection ref
     [{ src: "../a.png" }, `${who} is the path "../a.png"`],
     [
       3,
-      "draw's options.content.cover must be a string or { src, show }, or null",
+      "draw's options.content.cover must be a string or { src, show, darkness }, or null",
     ],
   ])
     assert.throws(

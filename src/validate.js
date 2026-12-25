@@ -27,7 +27,10 @@ import { DEFAULTS } from "./defaults.js";
 import {
   checkRelief,
   isRelief,
+  isThick,
+  NOT_ROLLED,
   knownSettings,
+  levelsProblem,
   isWrap,
   missingSetting,
   noPerturbation,
@@ -35,6 +38,7 @@ import {
   perturbationOf,
   rangeProblem,
   settingsOf,
+  sharesProblem,
   TAKES,
   valuesOf,
 } from "./perturbations.js";
@@ -918,7 +922,8 @@ function checkGiven(x, option, what, at) {
   checkValue(x, at);
   const refuse = (leaf, kind = option.kind, where = at) =>
     fail(where, `${what}must be ${TAKES[kind]}, not ${brief(leaf)}`);
-  const checkNumbers = (n, where) => {
+  const checkNumbers = (n, where) => checkNumbersIn(n, where, option);
+  const checkNumbersIn = (n, where, range) => {
     for (const leaf of leaves(n)) {
       if (isRelief(leaf))
         fail(
@@ -931,13 +936,27 @@ function checkGiven(x, option, what, at) {
     }
     for (const leaf of givenLeaves(n)) {
       const problem =
-        rangeProblem(leaf, option) ??
+        rangeProblem(leaf, range) ??
         // what a value gives past these is taken as the nearest end
-        (leaf === n ? rangeProblem(leaf, option.plainly ?? {}) : null);
+        (leaf === n ? rangeProblem(leaf, range.plainly ?? {}) : null);
       if (problem) fail(where, `${what}${problem}`);
     }
   };
-  if (option.kind === "place")
+  if (option.kind === "image") {
+    if (typeof x !== "string") refuse(x);
+  } else if (option.kind === "levels")
+    for (const leaf of leaves(x)) {
+      if (!Array.isArray(leaf)) checkNumbers(leaf, at);
+      else if (leaf.length !== 2) refuse(leaf);
+      else {
+        leaf.forEach((n, i) => {
+          checkNumbersIn(n, `${at}[${i}]`, { least: 0, most: 1 });
+        });
+        const problem = leaf.every(isNumber) && levelsProblem(leaf, option);
+        if (problem) fail(at, `${what}${problem}`);
+      }
+    }
+  else if (option.kind === "place")
     for (const leaf of leaves(x)) {
       if (!Array.isArray(leaf) || leaf.length !== 2) refuse(leaf);
       leaf.forEach((n, i) => {
@@ -1006,6 +1025,8 @@ function checkSettings(name, settings, path, mine) {
     else checkGiven(x, use, `${name}'s ${s} `, at);
   }
   if (missing) fail(path, `"${name}" needs "${missing}"`);
+  const problem = sharesProblem(def, settings);
+  if (problem) fail(path, problem);
 }
 
 /** a perturb's name: one of a perturbation, written plainly */
@@ -1047,8 +1068,9 @@ export function checkPattern(node, path, mine) {
     path,
     "pattern node",
   );
-  if (node.type === "perturb")
+  if (node.type === "perturb") {
     checkSettings(node.name, node.settings ?? {}, `${path}.settings`, mine);
+  }
   for (const [k, x] of Object.entries(node)) {
     if (k === "type" || x === undefined) continue; // an option given as undefined is left out, as in JSON
     if (k === "child") checkRegionChild(x, `${path}.child`, mine);
@@ -1424,8 +1446,9 @@ export function checkLayout(node, path, inPattern = false, mine = {}) {
       `${path}.fit`,
       "fit: 'contain' places the cutout's image, and it names none; give it content",
     );
-  if (node.type === "perturb")
+  if (node.type === "perturb") {
     checkSettings(node.name, node.settings ?? {}, `${path}.settings`, mine);
+  }
   for (const [k, x] of Object.entries(node)) {
     if (k === "type" || k === "anchor" || x === undefined) continue;
     // checked above
@@ -1763,11 +1786,11 @@ export function namesIn(
     for (const r of refNames(node.name)) out.refs.push([r, `${path}.name`]);
   if (node.type === "perturb") {
     for (const [held, at] of heldNodes(node, path)) namesIn(held, at, out);
-    // the only names written in settings are those of shapes
+    // the only names written in settings are those of shapes and of images, and what a setting takes says which
     if (isObject(node.settings))
       for (const [s, x] of Object.entries(node.settings))
         for (const kind of refNames(x))
-          out.shapes.push([kind, `${path}.settings.${s}`]);
+          out.shapes.push([kind, `${path}.settings.${s}`, [node.name, s]]);
   }
   for (const [v, at] of placedIn(node))
     for (const p of refNames(v)) out.placed.push([p, `${path}.${at}`]);
@@ -1856,6 +1879,75 @@ export function wrapProblem(roots, filled, named, mine) {
   }
   return first(roots, (one) => pattern(one, null));
 }
+/**
+ * Why a thicken can't be made, or null: what is bent as one, a perturb and those nested in it with nothing but a table or a fill
+ * between them, holds one thicken, and none with a wrap. The options are wrapProblem's
+ * @param {Array<[object, string]>} roots
+ * @param {(node: object) => Array<[object, string]>} filled
+ * @param {Record<string, object>} mine
+ * @returns {string | null}
+ */
+export function thickenProblem(roots, filled, mine) {
+  const walked = new Set();
+  // `round`: the perturbs that are bent as one with a node, outermost first, each `[name, path]`
+  const walk = (node, path, round) => {
+    if (!isObject(node)) return null;
+    path = nodePath(node, path);
+    const key = [path, ...round.map(([, at]) => at)].join(" ");
+    if (walked.has(key)) return null;
+    walked.add(key);
+    if (isTable(node))
+      return first(branchesOf(node, path), ([x, at]) => walk(x, at, round));
+    if (node.type === "perturb") {
+      const found = problemOf(node.name, path, round, mine);
+      if (found) return found;
+      const inside = [...round, [node.name, path]];
+      return (
+        walk(node.child, `${path}.child`, inside) ??
+        first(heldNodes(node, path), ([x, at]) => walk(x, at, []))
+      );
+    }
+    if (node.type === "fill" && round.length)
+      return first(filled(node), ([x, at]) => walk(x, at, round));
+    return first(
+      [
+        ...["child", "else", "corner"].map((k) => [node[k], `${path}.${k}`]),
+        ...(Array.isArray(node.children) ? node.children : []).map((x, i) => [
+          x,
+          `${path}.children[${i}]`,
+        ]),
+        ...(node.type === "split" && Array.isArray(node.parts)
+          ? node.parts
+          : []
+        ).map((p, i) => [p[1], `${path}.parts[${i}][1]`]),
+      ],
+      ([x, at]) => walk(x, at, []),
+    );
+  };
+  return first(roots, ([node, path]) => walk(node, path, []));
+}
+/** why a perturb can't be bent as one with those `round` it, or null */
+function problemOf(name, path, round, mine) {
+  const def = perturbationOf(name, mine),
+    thick = def !== undefined && isThick(def),
+    rolls = isWrap(name, mine);
+  for (const [other, at] of round) {
+    const second = isThick(perturbationOf(other, mine));
+    if (thick && second)
+      return `${path}: "${name}" is inside "${other}" (${at}), and each thickens the pattern; perturbs one straight inside another hold one thicken`;
+    if ((thick && isWrap(other, mine)) || (rolls && second))
+      return `${path}: "${name}" is inside "${other}" (${at}); ${NOT_ROLLED}`;
+  }
+  return null;
+}
+/** what `look` first finds a problem with in a list, or null */
+const first = (list, look) => {
+  for (const x of list) {
+    const problem = look(x);
+    if (problem) return problem;
+  }
+  return null;
+};
 /** whether a layout node draws a pattern of its own: a fill, a border or panels */
 const placedOrSlotted = ({ type }) =>
   type === "fill" || type === "border" || type === "panels";

@@ -1,6 +1,8 @@
 // A collection: a series as data, a list of items in the series' order. The order is the list's; nothing else stores it.
 // An item is { id, variant, text, content, params, sizes, data, design }; it has a design once composed.
 
+import { darknessProblem } from "./darkness.js";
+
 // the keys an item may have, in the order formatCollection writes them: the design last
 export const ITEM_KEYS = [
   "id",
@@ -175,38 +177,63 @@ const exifOrientation = (t) => {
 export const imageSrc = (value) =>
   typeof value === "string" ? value : value.src;
 
-/**
- * Internal: content with each image that names no part (`{ src }`, or `show: null`) reduced to its src string, as
- * everything reads it, ids included; an image with a `show` is kept as `{ src, show }`.
- */
-export const plainContent = (content) =>
-  content == null
-    ? content
-    : Object.fromEntries(
-        Object.entries(content).map(([k, v]) => [
+/** Internal: the keys of an image written as an object, in the order formatCollection writes them */
+const IMAGE_KEYS = ["src", "show", "darkness"];
+/** an image's value with only the keys it needs, a key given as `null` left out; its src string when that is all it holds */
+const plainImage = (value) => {
+  if (!isObject(value)) return value;
+  const kept = IMAGE_KEYS.filter((k) => value[k] != null);
+  return kept.length === 1 && kept[0] === "src"
+    ? value.src
+    : Object.fromEntries(kept.map((k) => [k, value[k]]));
+};
+/** an image's value with its keys in order, all of them as they are given */
+const inOrder = (value) =>
+  isObject(value)
+    ? Object.fromEntries(
+        IMAGE_KEYS.filter((k) => value[k] !== undefined).map((k) => [
           k,
-          isObject(v)
-            ? v.show == null
-              ? v.src
-              : { src: v.src, show: v.show }
-            : v,
+          value[k],
         ]),
-      );
-
-/** Internal: content with every image as its src string, as changes and changesSince draw it. */
-export const srcContent = (content) =>
+      )
+    : value;
+const eachImage = (content, work) =>
   content == null
     ? content
-    : Object.fromEntries(
-        Object.entries(content).map(([k, v]) => [k, isObject(v) ? v.src : v]),
-      );
+    : Object.fromEntries(Object.entries(content).map(([k, v]) => [k, work(v)]));
+
+/**
+ * Internal: content with each image that names no part and has no darkness (`{ src }`, or `null` for either) reduced to its
+ * src string, as everything reads it, ids included.
+ */
+export const plainContent = (content) => eachImage(content, plainImage);
+
+/** Internal: content without the images' darkness, as what shows an image reads it */
+export const shownContent = (content) =>
+  eachImage(content, (v) =>
+    isObject(v) ? plainImage({ ...v, darkness: null }) : v,
+  );
+
+/**
+ * Internal: content as changes and changesSince draw it: every image as its src string or, for a version of moquette that
+ * reads it (`numbers`), its src and its darkness
+ */
+export const srcContent = (content, numbers = false) =>
+  eachImage(content, (v) =>
+    isObject(v)
+      ? plainImage({ src: v.src, darkness: numbers ? v.darkness : null })
+      : v,
+  );
 
 const SHOW_RULE =
   "show is [x, y, width, height], fractions of the image's width and height from its top-left: x and y at least 0, width and height above 0, x + width and y + height at most 1";
 
+/** Internal: what an image may be, for messages */
+export const IMAGE_FORM = "{ src, show, darkness }";
+
 /**
- * Internal: the refusal of an image's `content` value, or null: a value that is neither a string nor `{ src, show }`, a
- * malformed `show`, a `show` whose src is `""` or isn't a path beside the collection or a `data:` URL, or (with
+ * Internal: the refusal of an image's `content` value, or null: a value that is neither a string nor `{ src, show, darkness }`, a
+ * malformed `darkness`, one whose src is `""`, a malformed `show`, a `show` whose src is `""` or isn't a path beside the collection or a `data:` URL, or (with
  * `paths`) a path that leaves the collection's folder. `who` names the item and the image.
  * @param {string} who
  * @param {unknown} value
@@ -217,15 +244,21 @@ export const imageValueError = (who, value, paths = true) => {
   if (typeof value === "string")
     return paths ? imagePathError(who, value) : null;
   if (!isObject(value))
-    return new Error(`${who} must be a string or { src, show }`);
+    return new Error(`${who} must be a string or ${IMAGE_FORM}`);
   for (const k of Object.keys(value))
-    if (k !== "src" && k !== "show")
+    if (!IMAGE_KEYS.includes(k))
       return new Error(
-        `${who} has the key ${JSON.stringify(k)}; an image is a string or { src, show }`,
+        `${who} has the key ${JSON.stringify(k)}; an image is a string or ${IMAGE_FORM}`,
       );
   if (typeof value.src !== "string")
     return new Error(`${who}: src must be a string`);
-  const { src, show } = value;
+  const { src, show, darkness } = value;
+  if (darkness != null) {
+    const problem = darknessProblem(darkness);
+    if (problem) return new Error(`${who} ${problem}`);
+    if (src === "")
+      return new Error(`${who} has a darkness but no image: its src is ""`);
+  }
   if (show != null) {
     const ok =
       Array.isArray(show) &&
@@ -300,7 +333,7 @@ export function checkItem(item, n, values) {
   if (!values) return;
   for (const [k, what] of [
     ["text", "field: text"],
-    ["content", "image name: path, URL or { src, show }"],
+    ["content", `image name: path, URL or ${IMAGE_FORM}`],
   ]) {
     if (item[k] == null) continue;
     if (!isObject(item[k]))
@@ -309,7 +342,7 @@ export function checkItem(item, n, values) {
       if (k === "content") {
         if (typeof v !== "string" && !isObject(v))
           throw new Error(
-            `${name}: content.${field} must be a string or { src, show }`,
+            `${name}: content.${field} must be a string or ${IMAGE_FORM}`,
           );
         const e = imageValueError(`${name}: image ${JSON.stringify(field)}`, v);
         if (e) throw e;
@@ -370,8 +403,8 @@ export function checkItems(collection, values = false) {
  * @returns {import('./types.js').Collection} the collection
  * @throws {Error} naming the item (by id, or by its place from 0): an item that isn't an object, an unknown key (including
  *   `pinned` and `seed`), a missing, repeated or empty id, a field of the wrong type (`variant`, `text`, `content`, `params`, `sizes`,
- *   `design`), an image named by a path with a `..` segment or a backslash, or an image `{ src, show }` with another key,
- *   a malformed `show`, or a `show` whose `src` is `""` or isn't a path beside the collection or a `data:` URL
+ *   `design`), an image named by a path with a `..` segment or a backslash, or an image `{ src, show, darkness }` with
+ *   another key, a malformed `show` or `darkness`, a `darkness` whose `src` is `""`, or a `show` whose `src` is `""` or isn't a path beside the collection or a `data:` URL
  */
 export function checkCollection(collection) {
   return checkItems(collection, true);
@@ -397,7 +430,7 @@ export function parseCollection(text) {
 
 /**
  * Writes a collection as JSON text: one item per line, its keys in the order id, variant, text, content, params, sizes, data, design,
- * so a new or changed design is a one-line change; a field given as `null` is left out. parseCollection reads it back as
+ * so a new or changed design is a one-line change, and an image's in the order src, show, darkness; a field given as `null` is left out. parseCollection reads it back as
  * it was.
  * @param {import('./types.js').Collection} collection
  * @returns {string} the JSON, ending with a newline
@@ -409,7 +442,10 @@ export function formatCollection(collection) {
   const line = (item) =>
     JSON.stringify(
       Object.fromEntries(
-        ITEM_KEYS.filter((k) => item[k] != null).map((k) => [k, item[k]]),
+        ITEM_KEYS.filter((k) => item[k] != null).map((k) => [
+          k,
+          k === "content" ? eachImage(item[k], inOrder) : item[k],
+        ]),
       ),
     );
   return `[\n${collection.map((item) => `  ${line(item)}`).join(",\n")}\n]\n`;

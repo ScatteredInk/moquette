@@ -75,6 +75,20 @@ export const wrap = ({ at, round, inner, from } = {}) => ({
   ...(from === undefined ? {} : { from }),
 });
 /**
+ * a move that makes each piece of a pattern thicker or thinner about its own middle, until the ink there covers as much of
+ * the paper as `to` asks: `lightest` of it where `to` is 0 and `darkest` where it is 1. `by` is how much of the way it goes: at 0
+ * the pattern is as it was drawn
+ * @param {{ by: import('./types.js').Relief, to: import('./types.js').Relief, lightest: import('./types.js').Setting<number>, darkest: import('./types.js').Setting<number> }} opts
+ * @returns {import('./types.js').MoveNode}
+ */
+export const thicken = ({ by, to, lightest, darkest } = {}) => ({
+  move: "thicken",
+  by,
+  to,
+  lightest,
+  darkest,
+});
+/**
  * the moves of another perturbation in this one's place: one of the library, or of the look, by its name, with the settings
  * that differ from its defaults
  * @param {string} name
@@ -120,6 +134,22 @@ export const distance = (at, radius) =>
   radius === undefined
     ? { relief: "distance", at }
     : { relief: "distance", at, radius };
+
+/**
+ * a relief: how dark an image of the item is, 0 where it is white and 1 where it is black, laid over the region so that it
+ * covers it. The image needs its `darkness`, which `toDarkness` makes. `image` is the image's name in the item's `content`
+ * or, in a perturbation's moves, the name of a setting that gives it
+ * @param {string} image
+ * @param {import('./types.js').DarknessReliefOptions} [options]
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const darkness = (image, options = {}) => ({
+  relief: "darkness",
+  image,
+  ...Object.fromEntries(
+    Object.entries(options).filter(([, v]) => v !== undefined),
+  ),
+});
 
 /* ── reliefs: a shape laid over another ── */
 /**
@@ -207,15 +237,17 @@ export const smallest = (...of) => ({ relief: "smallest", of });
 /**
  * What each option of a move takes, and of a relief: `varies` (a number or a relief), one `number` for the whole region, a
  * `place`, a `flag`, an `outline`, a shape's name, a `node`, a pattern node or false, or a `word`, one of `words` and never a
- * setting's name; `above`, `least` and `most` are what a number must be above, at least or at most, and `whole` is one
- * without a fraction; `relief` is one that can't be a number. In `plainly` they are what a number written there must be,
- * while one that a value gives past them is taken as the nearest that isn't
+ * setting's name; `above`, `least` and `most` are what a number must be above, at least or at most, `under` what it must be
+ * less than, and `whole` is one without a fraction; `relief` is one that can't be a number. In `plainly` they are what a
+ * number written there must be, while one that a value gives past them is taken as the nearest that isn't. An `image` is an
+ * image's name, written plainly, and `levels` a number or a pair of them
  */
 const VARIES = { kind: "varies" },
   NUMBER = { kind: "number" },
   LENGTH = { kind: "number", above: 0 },
-  PLACE = { kind: "place" };
-/** the moves that aren't made of others: those that slide a point, one that opens a hole as well, and a wrap */
+  PLACE = { kind: "place" },
+  SHARE = { kind: "number", least: 0, most: 1 };
+/** the moves that aren't made of others: those that slide a point, one that opens a hole as well, a wrap, and one that works on whole pieces */
 export const MOVES = {
   push: { along: NUMBER, by: VARIES },
   swell: { at: PLACE, by: VARIES },
@@ -240,6 +272,7 @@ export const MOVES = {
     inner: { ...NUMBER, least: 0.001, optional: true },
     from: { ...NUMBER, optional: true },
   },
+  thicken: { by: VARIES, to: VARIES, lightest: SHARE, darkest: SHARE },
 };
 /** what a wrap is given for an option left out */
 export const WRAP = { at: [0.5, 0.5], round: 4, inner: 0.05, from: 0 };
@@ -275,6 +308,15 @@ export const RELIEFS = {
   },
   wave: { of: VARIES, length: LENGTH },
   ramp: { of: VARIES, from: NUMBER, to: NUMBER },
+  darkness: {
+    image: { kind: "image" },
+    blur: { ...NUMBER, least: 0, most: 0.25, optional: true },
+    levels: { kind: "levels", least: 0, under: 0.5, optional: true },
+    contrast: { ...NUMBER, optional: true },
+    invert: { kind: "flag", optional: true },
+    steepest: { ...LENGTH, optional: true },
+    optional: { kind: "flag", optional: true },
+  },
 };
 export const ARITHMETIC = [
   "add",
@@ -458,6 +500,63 @@ export const PERTURBATIONS = deepFreeze({
     settings: { ...WRAP },
     moves: [wrap({ at: "at", round: "round", inner: "inner", from: "from" })],
   },
+  engrave: {
+    settings: {
+      image: null,
+      strength: 1,
+      lightest: 0.06,
+      darkest: 0.94,
+      invert: false,
+      blur: 0,
+      levels: 0.05,
+      contrast: 1,
+      optional: false,
+    },
+    moves: [
+      thicken({
+        by: "strength",
+        to: darkness("image", {
+          blur: "blur",
+          levels: "levels",
+          contrast: "contrast",
+          invert: "invert",
+          optional: "optional",
+        }),
+        lightest: "lightest",
+        darkest: "darkest",
+      }),
+    ],
+  },
+  lift: {
+    settings: {
+      image: null,
+      strength: 0.06,
+      along: -90,
+      blur: 0.008,
+      levels: 0.05,
+      contrast: 1,
+      invert: false,
+      slope: 0.8,
+      optional: false,
+    },
+    moves: [
+      push({
+        along: "along",
+        by: multiply(
+          "strength",
+          darkness("image", {
+            blur: "blur",
+            levels: "levels",
+            contrast: "contrast",
+            invert: "invert",
+            // two lines keep a share of their spacing, whatever the strength
+            steepest: divide("slope", "strength"),
+            optional: "optional",
+          }),
+        ),
+      }),
+    ],
+  },
 });
 
 /** the perturbation of a name, or undefined when there is none: every reader of a perturbation gets it here */
@@ -498,6 +597,8 @@ export const TAKES = {
   flag: "true or false",
   outline: "a shape's name",
   node: "a pattern node or false",
+  image: "an image's name, written plainly",
+  levels: "a number or a pair of them, [white, black]",
 };
 /** the kinds of setting, as errors say what one is used as */
 const USED_AS = {
@@ -507,28 +608,63 @@ const USED_AS = {
   flag: "a flag",
   outline: "a shape",
   node: "a pattern",
+  image: "an image",
+  levels: "levels",
 };
 /** why a number can't be given to an option or a setting that has a least, a most or no fractions, or null if it can */
-export const rangeProblem = (n, { above, least, most, whole }) =>
+export const rangeProblem = (n, { above, least, most, under, whole }) =>
   above !== undefined && !(n > above)
     ? `must be above ${above}, not ${n}`
     : whole && !(Number.isInteger(n) && n >= least && n <= (most ?? n))
       ? `must be a whole number ${most === undefined ? `of ${least} or more` : `from ${least} to ${most}`}, not ${n}`
-      : least !== undefined && !(n >= least)
-        ? `must be ${most === undefined ? `${least} or more` : `from ${least} to ${most}`}, not ${n}`
-        : most !== undefined && !(n <= most)
-          ? `must be ${least === undefined ? `${most} or less` : `from ${least} to ${most}`}, not ${n}`
-          : null;
+      : under !== undefined && !(n >= least && n < under)
+        ? `must be ${least} or more and less than ${under}, not ${n}`
+        : least !== undefined && !(n >= least)
+          ? `must be ${most === undefined ? `${least} or more` : `from ${least} to ${most}`}, not ${n}`
+          : most !== undefined && !(n <= most)
+            ? `must be ${least === undefined ? `${most} or less` : `from ${least} to ${most}`}, not ${n}`
+            : null;
 /** a number that a value gave, taken as the nearest an option's `plainly` allows, if it has one */
 export const nearestIn = (n, { plainly: { above, least, most } = {} }) => {
   const from = above ?? least;
   return Math.min(Math.max(n, from ?? n), most ?? Infinity);
+};
+/** what a pair of levels must be */
+const LEVEL = { least: 0, most: 1 };
+/** why levels can't be a number or a pair, or null if they can: a value in either is left to be checked once it is known */
+export const levelsProblem = (levels, option) => {
+  if (!Array.isArray(levels)) return rangeProblem(levels, option);
+  const problem = levels.map((n) => rangeProblem(n, LEVEL)).find(Boolean);
+  return problem
+    ? `of [white, black] ${problem}`
+    : levels[0] >= levels[1]
+      ? `must be [white, black] with white below black, not ${brief(levels)}`
+      : null;
 };
 /** why a relief can't be made of the numbers of its options, or null if it can */
 export const reliefProblem = ({ relief, from, to }) =>
   relief === "ramp" && isNumber(from) && from === to
     ? `ramp's from and to must differ, not both be ${from}`
     : null;
+/** why a thicken can't be made between two shares of the paper, or null if it can */
+export const shareProblem = ({ move, lightest, darkest }) =>
+  move === "thicken" &&
+  isNumber(lightest) &&
+  isNumber(darkest) &&
+  lightest > darkest
+    ? `thicken's lightest must be no more than its darkest, not ${lightest} and ${darkest}`
+    : null;
+/** why a thicken and a wrap aren't made in one list, and what to do */
+export const NOT_ROLLED =
+  "a wrap and a thicken can't be made in one list of moves; leave one of them out, or show the image with lift, which goes with a wrap";
+/** a thicken's shares once settings are given, or stand at their defaults: one that is still a setting's is its name */
+const sharesGiven = (shares, settings, given) =>
+  Object.fromEntries(
+    Object.entries(shares).map(([k, x]) => [
+      k,
+      typeof x === "string" ? (own(given, x) ?? settings[x]) : x,
+    ]),
+  );
 /** the stricter of two bounds, either of which may be left out: the larger, or the smaller, as `pick` says */
 const stricter = (a, b, pick = Math.max) =>
   a === undefined || b === undefined ? (a ?? b) : pick(a, b);
@@ -570,6 +706,8 @@ function checkerOf({ setting, value, takes }) {
         );
       return;
     }
+    if (kind === "image" && typeof x !== "string")
+      fail(at, `must be ${TAKES.image}, not ${brief(x)}`);
     if (typeof x === "string") return setting(x, option, at);
     if (kind === "outline")
       fail(
@@ -596,6 +734,17 @@ function checkerOf({ setting, value, takes }) {
         fail(at, `must be true or false, not ${brief(x)}`);
       return;
     }
+    if (kind === "levels" && Array.isArray(x)) {
+      if (x.length !== 2) fail(at, `must be ${TAKES.levels}, not ${brief(x)}`);
+      x.forEach((n, i) => {
+        read(n, NUMBER, `${at}[${i}]`);
+      });
+      if (x.every(isNumber)) {
+        const problem = levelsProblem(x, option);
+        if (problem) fail(at, problem);
+      }
+      return;
+    }
     if (isRelief(x)) {
       if (ARITHMETIC.includes(x.relief)) {
         for (const k of Object.keys(x))
@@ -613,7 +762,7 @@ function checkerOf({ setting, value, takes }) {
           at,
           `"${x.relief}" is not a relief; use one of ${[...Object.keys(RELIEFS), ...ARITHMETIC].join(", ")}`,
         );
-      if (kind === "number")
+      if (kind === "number" || kind === "levels")
         fail(
           at,
           `must be one number for the whole region, not a relief (${x.relief})`,
@@ -639,7 +788,7 @@ function checkerOf({ setting, value, takes }) {
     for (const [k, option] of Object.entries(table))
       if (x[k] !== undefined) read(x[k], option, `${at}.${k}`);
       else if (!option.optional) fail(at, `${x[mark]} needs "${k}"`);
-    const problem = reliefProblem(x);
+    const problem = reliefProblem(x) ?? shareProblem(x);
     if (problem) fail(at, problem);
   };
   return { read, options };
@@ -654,6 +803,7 @@ function checkerOf({ setting, value, takes }) {
  */
 export function checkRelief(relief, path, value) {
   const setting = (name, option, at) =>
+    option.kind === "image" ||
     fail(
       at,
       `must be ${TAKES[option.kind]}, not ${brief(name)}${["number", "varies"].includes(option.kind) ? ": a relief given to a perturbation can't name its settings" : ""}`,
@@ -687,6 +837,8 @@ function known(name, context) {
  * - `length`: how many moves it is, each `use` counted as the moves it names, and an `each` as one;
  * - `depth`: how deep it uses others;
  * - `rolls`: whether a wrap is among its moves, its own or used;
+ * - `thickens`: the shares of the paper its thicken is made between, `{ lightest, darkest }`, each as written: a number, a
+ *   value or the name of one of its settings; or null when no thicken is among its moves;
  * - `values`: the values in its moves outside every `each`, each with its path, and `others`, the definitions used there.
  */
 function define(def, path, context) {
@@ -716,6 +868,22 @@ function define(def, path, context) {
     found = Object.create(null),
     values = [],
     others = new Set();
+  // the shares of the thicken that has been read
+  let thickens = null,
+    thickened = null;
+  const thickenAt = ({ lightest, darkest }, at) => {
+    if (cells)
+      fail(
+        at,
+        "thicken can't be made in the cells of each: it works on whole pieces of the drawing",
+      );
+    if (thickens)
+      fail(at, "a list of moves holds one thicken, and this is a second");
+    if (rolled !== null)
+      fail(at, `a thicken follows a wrap (${rolled}); ${NOT_ROLLED}`);
+    thickens = { lightest, darkest };
+    thickened = at;
+  };
   // the place of the move being read, that of the move its settings set, and the path of the `each` it is in, or null
   let place = 0,
     sets = 0,
@@ -734,6 +902,8 @@ function define(def, path, context) {
         at,
         `a wrap can't be drawn in the strip of another (${rolled}); give each to a pattern of its own, with a repeat between them`,
       );
+    if (thickens)
+      fail(at, `a wrap follows a thicken (${thickened}); ${NOT_ROLLED}`);
     rolled = at;
   };
   const setting = (name, option, at) => {
@@ -744,7 +914,7 @@ function define(def, path, context) {
           ? `no setting "${name}"; its settings are ${names.join(", ")}`
           : `no setting "${name}"; it has none`,
       );
-    const { kind, above, least, most, whole, plainly } = option,
+    const { kind, above, least, most, under, whole, plainly } = option,
       // a setting of what it uses may be used in cells there
       { inCells = cells !== null, outside = cells === null } = cells
         ? {}
@@ -756,6 +926,7 @@ function define(def, path, context) {
         above,
         least,
         most,
+        under,
         whole,
         plainly,
         move: sets,
@@ -778,6 +949,7 @@ function define(def, path, context) {
     was.above = stricter(was.above, above);
     was.least = stricter(was.least, least);
     was.most = stricter(was.most, most, Math.min);
+    was.under ??= under;
     was.whole ||= whole;
     was.plainly = strictest(was.plainly, plainly);
     was.move = Math.min(was.move, sets);
@@ -841,6 +1013,11 @@ function define(def, path, context) {
     }
     const missing = missingSetting(its, given);
     if (missing) fail(`${at}.settings`, `"${m.name}" needs "${missing}"`);
+    if (info.thickens) {
+      const problem = sharesProblem(its, given);
+      if (problem) fail(at, problem);
+      thickenAt(sharesGiven(info.thickens, its.settings, given), at);
+    }
     return info.length;
   };
   const readMoves = (list, at) => {
@@ -864,6 +1041,7 @@ function define(def, path, context) {
             here,
             `${brief(kind ?? m)} is not a move; use one of ${[...Object.keys(MOVES), ...MADE_OF].join(", ")}`,
           );
+        if (kind === "thicken") thickenAt(m, here);
         options(m, MOVES[kind], "move", here);
         if (kind === "wrap") roll(here);
         if (kind === "flow" && !canVary(m.by))
@@ -882,17 +1060,22 @@ function define(def, path, context) {
     if (!use) fail(at, "is never used");
     // null: the setting has no default, and must be given
     if (x === null) continue;
-    const { kind } = use,
-      fits =
-        kind === "place"
-          ? isPlace(x)
-          : kind === "flag"
-            ? typeof x === "boolean"
-            : kind === "outline"
-              ? typeof x === "string" && x !== ""
-              : kind === "node"
-                ? x === false
-                : isNumber(x);
+    const { kind } = use;
+    if (kind === "image")
+      fail(
+        at,
+        `an image has no default: it must be null, and is given where the perturbation is applied; not ${brief(x)}`,
+      );
+    const fits =
+      kind === "place"
+        ? isPlace(x)
+        : kind === "flag"
+          ? typeof x === "boolean"
+          : kind === "outline"
+            ? typeof x === "string" && x !== ""
+            : kind === "node"
+              ? x === false
+              : isNumber(x) || (kind === "levels" && isPlace(x));
     if (!fits)
       fail(
         at,
@@ -901,7 +1084,9 @@ function define(def, path, context) {
     const problem =
       kind === "number"
         ? (rangeProblem(x, use) ?? rangeProblem(x, use.plainly ?? {}))
-        : null;
+        : kind === "levels"
+          ? levelsProblem(x, use)
+          : null;
     if (problem) fail(at, problem);
   }
   const result = {
@@ -909,6 +1094,7 @@ function define(def, path, context) {
     length: place,
     depth,
     rolls: rolled !== null,
+    thickens,
     values,
     others,
   };
@@ -946,8 +1132,28 @@ export const isWrap = (name, mine) => {
   const def = perturbationOf(name, mine);
   return def !== undefined && knownOf(def).rolls;
 };
+/** whether a perturbation's setting takes an image's name */
+export const takesImage = (name, setting, mine) => {
+  const def = perturbationOf(name, mine);
+  return (
+    def !== undefined && own(knownSettings(def), setting)?.kind === "image"
+  );
+};
 /** how many places a definition's moves take in a list of moves */
 export const lengthOf = (def) => knownOf(def).length;
+/** whether a thicken is among a definition's moves, those of what it uses included */
+export const isThick = (def) => knownOf(def).thickens !== null;
+/** why a perturbation can't be given settings that are constants, its defaults counted, or null if it can */
+export const sharesProblem = (def, given) => {
+  const { thickens } = knownOf(def);
+  return (
+    thickens &&
+    shareProblem({
+      move: "thicken",
+      ...sharesGiven(thickens, def.settings ?? {}, given),
+    })
+  );
+};
 /** the values in a definition's moves that are worked out for the node, those of what it uses included, each with its path */
 export function valuesOf(def, seen = new Set()) {
   if (seen.has(def)) return [];

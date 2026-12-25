@@ -12,7 +12,7 @@ import { gridOf } from "../src/grid.js";
 import { outlineOf } from "../src/outlines.js";
 import { ownPerturbations as read } from "../src/own-perturbations.js";
 import { checkMovesValue } from "../src/validate.js";
-import { bend, NAMES, ownPerturbations } from "./perturb-cases.js";
+import { bend, LISTED, NAMES, ownPerturbations } from "./perturb-cases.js";
 import { listed } from "./listed.js";
 
 const { add, beside, bump, chance, createGenerator, cycle, cycleBy } = moquette;
@@ -447,7 +447,7 @@ test("random numbers in a cell are its own, one decided once is every cell's, an
 const is = (moves, settings) => ({ mine: { settings, moves } });
 const by = (x, settings) => is([push({ along: 0, by: x })], settings);
 const LIBRARY =
-    "the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap",
+    "the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift",
   FIRST = "perturbations.mine.moves[0]",
   NAMED =
     "can't be a setting's name; use letters and digits, beginning with a letter, and not move, relief, value, type",
@@ -477,11 +477,11 @@ test("each mistake in a definition is refused when the generator is made, naming
     [is([]), "perturbations.mine.moves: must be a list of one move or more"],
     [
       is([{ move: "turn" }]),
-      `${FIRST}: "turn" is not a move; use one of push, swell, twist, flow, hole, wrap, use, each`,
+      `${FIRST}: "turn" is not a move; use one of push, swell, twist, flow, hole, wrap, thicken, use, each`,
     ],
     [
       is([{ move: "toString" }]),
-      `${FIRST}: "toString" is not a move; use one of push, swell, twist, flow, hole, wrap, use, each`,
+      `${FIRST}: "toString" is not a move; use one of push, swell, twist, flow, hole, wrap, thicken, use, each`,
     ],
     [by(() => 1), `${FIRST}.by: must be a number or a relief, not () => 1`],
     [by(Number.NaN), `${FIRST}.by: must be a number or a relief, not NaN`],
@@ -550,7 +550,7 @@ test("each mistake in a definition is refused when the generator is made, naming
     ],
     [
       by({ relief: "hill", of: 1 }),
-      `${FIRST}.by: "hill" is not a relief; use one of beside, distance, bump, dome, teeth, wave, ramp, add, subtract, multiply, divide, largest, smallest`,
+      `${FIRST}.by: "hill" is not a relief; use one of beside, distance, bump, dome, teeth, wave, ramp, darkness, add, subtract, multiply, divide, largest, smallest`,
     ],
     [by(add(1)), `${FIRST}.by: add needs two or more to work on`],
     [
@@ -736,8 +736,8 @@ test("a variant holds no perturbations, and varies one by a setting", () => {
       variants,
     }),
     unbent = createGenerator({ ...look({}, dots), variants });
-  assert.deepEqual(gen.vocabulary.perturbations, [...NAMES, "wrap", "mine"]);
-  assert.deepEqual(unbent.vocabulary.perturbations, [...NAMES, "wrap"]);
+  assert.deepEqual(gen.vocabulary.perturbations, [...LISTED, "mine"]);
+  assert.deepEqual(unbent.vocabulary.perturbations, LISTED);
   const { collection } = gen.compose([
     { id: "x", variant: "art" },
     { id: "y", variant: "plain" },

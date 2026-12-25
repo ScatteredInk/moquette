@@ -154,21 +154,23 @@ function clipsOf(region, cuts, every, meeting) {
  * it.
  * @param {string} svg  what the node bends, before it is bent
  * @param {object[]} holes  movesOf's, in order, each with `held`: null for a hole that holds nothing, or what it holds as
- *   drawn, `svg`, with ids of its own, and `d`, path data of the outline it is clipped to
+ *   drawn, `svg`, with ids of its own, and `d`, path data of the outline it is clipped to; and `thicken`, bendDrawing's, where
+ *   what it holds is thickened, or null
  * @param {{
  *   region: { d: string, clockwise: boolean, upright: boolean, box: number[] },
  *   clip: string | null,
  *   box: number[],
  *   reached: (hole: object) => boolean,
  *   bending: (after: number) => object,
+ *   whole?: object,
  *   move: (point: [number, number], after: number) => [number, number],
  *   finest: number,
  *   newId: () => string,
  *   written: (characters: number) => void,
  *   kept?: Map<string, object>,
  * }} opts  `region`, its box, as path data as well, which way round that runs, and whether it stands upright on the page; `clip`, what the drawing is to be clipped to, or
- *   null; `box`, what shows; `reached`, whether a move after a hole reaches it; `bending`, bendDrawing's options for the
- *   moves after a place in their list; `move`, where those take a point; the rest are bendDrawing's
+ *   null; `box`, what shows; `reached`, whether a move after a hole reaches it; `bending`, bendDrawing's options for
+ *   the moves after a place in their list, and `whole`, for what the node bends, all of them if left out; `move`, where those take a point; the rest are bendDrawing's
  */
 export function drawHoles(
   svg,
@@ -179,6 +181,7 @@ export function drawHoles(
     box,
     reached,
     bending,
+    whole = bending(-1),
     move,
     finest,
     newId,
@@ -231,7 +234,7 @@ export function drawHoles(
   const meeting = meetingOf(cuts.map((cut) => cut.box)),
     cutOut = clipsOf(region, cuts, cuts, meeting);
   let out = bendDrawing(svg, {
-    ...bending(-1),
+    ...whole,
     clip: cutOut.length ? cutOut : clip,
   });
   for (const hole of holes) {
@@ -261,9 +264,10 @@ export function drawHoles(
       edge.text(false),
     ];
     // an ink that multiplies with what is under it can't be in a group of its own
-    if (hole.reached || held.svg.includes("mix-blend-mode"))
+    if (hole.reached || hole.thicken || held.svg.includes("mix-blend-mode"))
       out += bendDrawing(held.svg, {
-        ...bending(hole.reached ? place : Infinity),
+        ...bending(hole.reached || hole.thicken ? place : Infinity),
+        ...(hole.thicken ? { thicken: hole.thicken } : {}),
         clip: clips,
         box: [
           Math.max(box[0], edge.box[0]),

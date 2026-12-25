@@ -1,7 +1,7 @@
 // The command line. Each command reads a generator config (JSON, or a JS module whose default export is the config),
 // builds the generator, and composes, draws, or lists or applies a look change. The items file (--items) is the series, a
-// collection: only compose and refit write it, compose storing the designs of the items that had none, refit the designs
-// of a new look. Errors are the library's own messages.
+// collection: only compose, refit and darkness write it, compose storing the designs of the items that had none, refit the
+// designs of a new look and darkness the numbers of the images a look reads as reliefs. Errors are the library's own messages.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -28,6 +28,8 @@ import {
   imageDataUrl,
   srcContent,
 } from "../src/collection.js";
+import { measuredAgain } from "../src/to-darkness.js";
+import { dataUrlBytes } from "../src/generator.js";
 import { versionMismatch } from "../src/version.js";
 import { compact } from "./json.js";
 import { galleryPage, changesPage } from "./gallery.js";
@@ -45,15 +47,16 @@ Commands:
   render <config>             draw every item into every layout it has a size for, as files in a folder
   gallery <config>            write an HTML page of the items in every layout they have a size for
   changes <config> <new>      list the items a new config, or a new moquette version (--since), draws differently
+  darkness <config>           measure the images the config's patterns read as reliefs, in the items file
   refit <new-config>          keep each stored design the new config can draw, renew the others, in the items file
 
 A config is a JSON file (or a JS module, .js, .mjs or .cjs, exporting one) with palette, patterns, motifs, windows, layouts,
 and optionally sizes: { layout: [width, height] } and fonts: { name: "path/to/font.ttf" } (or { path, variation: { wght: 700 } } for a variable font).
 
 An items file (--items) is the series: a JSON array of items { id, variant, text, content, params, sizes, data, design }, in the
-series' order. compose and refit store designs in it; the other commands only read it. An image in an item's content
-that is a path, such as images/a.png, is a file beside the items file (in the working folder for --items -), and
-is written into the SVG.
+series' order. compose and refit store designs in it, and darkness the images' numbers; the other commands only read
+it. An image in an item's content that is a path, such as images/a.png, is a file beside the items file (in the working
+folder for --items -), and is written into the SVG.
 
 Run moquette <command> --help for a command's options.`,
   init: `Usage: moquette init [file] [--force]
@@ -133,6 +136,19 @@ Exits 0 whatever it lists.
   --sizes <layout=WxH>     also compare the layout at this size; repeatable
   --json                   print the library's result as JSON
   -o, --out <page.html>    write a page with each layout that differs or has an error drawn before beside after`,
+  darkness: `Usage: moquette darkness <config> --items <file|-> [--image <name>]… [--across <n>] [--check]
+
+Measures how dark each image is, for the patterns that read one as a relief (darkness, engrave, lift), and stores the
+numbers beside it in the item's content: { src, darkness }. It covers every image the config reads so, on every item
+that has it. Drawing reads the numbers and never the image, so run it when an image is added, or its file changed.
+Numbers still right, to within one step of 64 in every cell, are kept as they are. An image is a path beside the items
+file or a data: URL; one at another URL needs the library's toDarkness. If an image can't be read, every such one is
+listed and nothing is written. With --items <file>, writes the collection back to the file, one item per line, if a
+number changes. With --items -, prints the collection.
+  --items <file|->   the series, as in compose
+  --image <name>     measure the images of this name instead, whether or not the config reads them; repeatable
+  --across <n>       how many cells along an image's shorter side, 8 to 128 (default: as many as it has, else 64)
+  --check            write nothing, and exit 1 if any numbers are missing or out of date`,
   refit: `Usage: moquette refit <new-config> --items <file|->
 
 Applies a changed config to the series, as the library's refit does: each stored design <new-config> can draw is kept,
@@ -622,7 +638,8 @@ function changeLines(head, { layouts, errors, unsized, problems = [] }) {
   return lines;
 }
 /**
- * an item as changes and changesSince give it to the generator `g`: each image in its content as its src string, and
+ * an item as changes and changesSince give it to the generator `g`: each image in its content as its src, with its numbers
+ * for a version of moquette that reads them, and
  * without its variant for a version of moquette without variants
  */
 const asCompared = ({ variant, ...item }, g) => ({
@@ -630,7 +647,12 @@ const asCompared = ({ variant, ...item }, g) => ({
   ...(variant !== undefined && g.vocabulary.variants && { variant }),
   ...(item.content !== null &&
     typeof item.content === "object" &&
-    !Array.isArray(item.content) && { content: srcContent(item.content) }),
+    !Array.isArray(item.content) && {
+      content: srcContent(
+        item.content,
+        g.vocabulary.perturbations !== undefined,
+      ),
+    }),
 });
 /**
  * The page's rows for changes' or changesSince's result: { label, svgs: [before, after], captions? } for each layout that
@@ -744,6 +766,27 @@ function changeRows(
       );
   }
   return rows;
+}
+
+/** the names of the images a look reads as reliefs, in any of its layouts */
+const reliefsIn = (gen) => [
+  ...new Set(
+    Object.values(gen.reads).flatMap(({ content }) =>
+      Object.keys(content).filter((name) => content[name].darkness),
+    ),
+  ),
+];
+/** an image's bytes, from the items file's folder or its data: URL */
+function imageBytes(src, read) {
+  const path = imagePath(src);
+  if (path !== null) return new Uint8Array(read(path));
+  if (!/^data:/i.test(src))
+    throw new Error(
+      `it is at a URL, ${src}; the command reads files beside the items file and data: URLs: make its darkness with the library's toDarkness`,
+    );
+  const bytes = dataUrlBytes(src);
+  if (!bytes) throw new Error("its data: URL can't be decoded");
+  return bytes;
 }
 
 const COMMANDS = {
@@ -1123,6 +1166,93 @@ const COMMANDS = {
       ),
     );
     io.stderr.write(`moquette changes: wrote ${values.out}\n`);
+  },
+  async darkness(args, io) {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        items: { type: "string" },
+        image: { type: "string", multiple: true },
+        across: { type: "string" },
+        check: { type: "boolean" },
+      },
+    });
+    if (positionals.length > 1)
+      throw new UsageError("give one config, and the series with --items");
+    const gen = generatorOf(
+      await loadConfig(positionals[0], io),
+      "darkness",
+      io,
+    );
+    if (!values.items) throw new UsageError("give the series with --items");
+    const across =
+      values.across === undefined ? undefined : Number(values.across);
+    if (
+      across !== undefined &&
+      !(Number.isInteger(across) && across >= 8 && across <= 128)
+    )
+      throw new UsageError("--across must be a whole number from 8 to 128");
+    const names = values.image ?? reliefsIn(gen);
+    if (!names.length)
+      throw new UsageError(
+        "this config reads no image as a relief; name the images to measure with --image",
+      );
+    const items = someItems(await loadItems(values, [], io), values),
+      read = imagesOf(values, io),
+      where = values.items === "-" ? "stdin" : values.items;
+    const changed = [],
+      failed = [],
+      measured = [];
+    for (const item of items) {
+      const content = { ...item.content };
+      let news = false;
+      for (const name of names) {
+        const value = own(content, name),
+          src = typeof value === "string" ? value : value?.src;
+        if (!src) continue;
+        const at = `item ${JSON.stringify(item.id)}: image ${JSON.stringify(name)}`,
+          stored = (typeof value === "object" && value.darkness) || null;
+        try {
+          const darkness = await measuredAgain(
+            imageBytes(src, read),
+            stored,
+            across,
+          );
+          if (darkness === stored) continue;
+          content[name] = {
+            ...(typeof value === "object" ? value : { src }),
+            darkness,
+          };
+          news = true;
+          changed.push(`${at}${stored ? "" : " (new)"}`);
+        } catch (e) {
+          failed.push(`${at}: ${e.message}`);
+        }
+      }
+      measured.push(news ? { ...item, content } : item);
+    }
+    if (failed.length)
+      throw new Error(
+        `these images can't be measured; nothing was written:\n  ${failed.join("\n  ")}`,
+      );
+    if (values.check) {
+      if (changed.length)
+        throw new Error(
+          `--check: the darkness of these is missing or out of date; run moquette darkness without --check:\n  ${changed.map((line) => line.replace(" (new)", " (missing)")).join("\n  ")}`,
+        );
+      return io.stdout.write(
+        `the darkness of every image in ${where} is up to date\n`,
+      );
+    }
+    if (values.items === "-")
+      return write(io, null, formatCollection(measured));
+    if (changed.length) writeTo(io, values.items, formatCollection(measured));
+    io.stdout.write(
+      changed.length
+        ? `stored the darkness of these in ${where}:\n  ${changed.join("\n  ")}\n`
+        : `the darkness of every image in ${where} is up to date; nothing to write\n`,
+    );
   },
   async refit(args, io) {
     const { values, positionals } = parseArgs({

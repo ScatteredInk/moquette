@@ -12,12 +12,14 @@ import {
   isWrap,
   knownSettings,
   lengthOf,
+  levelsProblem,
   MOVES,
   nearestIn,
   perturbationOf,
   rangeProblem,
   RELIEFS,
   reliefProblem,
+  shareProblem,
   TAKES,
   WRAP,
 } from "./perturbations.js";
@@ -332,6 +334,15 @@ const shapeFor = (refuse) => (v, what) => {
     refuse(`${what} must be ${TAKES.outline}, not ${brief(v)}`);
   return v;
 };
+/** checks levels, a number or a pair of them */
+const levelsFor = (refuse) => (v, what, option) => {
+  const pair = Array.isArray(v);
+  if (pair ? v.length !== 2 || !v.every(isNumber) : !isNumber(v))
+    refuse(`${what} must be ${TAKES.levels}, not ${brief(v)}`);
+  const problem = levelsProblem(v, option);
+  if (problem) refuse(`${what} ${problem}`);
+  return v;
+};
 /** a place of a region in the frame's units */
 const placed = (region, [x, y]) => [
   region.x + x * region.w,
@@ -369,10 +380,19 @@ function settingsGiven({ name, settings = {} }, def, first, here) {
   const read = (s) => {
     const use = uses[s],
       what = `${name}'s ${s}`;
-    // what a hole holds is a node, or a table standing for one: it is chosen where it is drawn
-    if (use.kind === "node") return written(s);
+    // what a hole holds is a node, or a table standing for one: it is chosen where it is drawn; and an image's name is
+    // written plainly
+    if (use.kind === "node" || use.kind === "image") return written(s);
     const v = raw(s);
     if (use.kind === "outline") return shape(v, what);
+    if (use.kind === "levels")
+      return levelsFor(refuse)(
+        Array.isArray(v)
+          ? v.map((n, i) => valued(n, first + use.move, `${s}[${i}]`))
+          : v,
+        what,
+        use,
+      );
     if (use.kind === "flag") return flagFor(refuse)(v, what);
     if (use.kind === "place") {
       return placed(
@@ -525,6 +545,18 @@ function readerOf({ place, named, given, here }) {
         note({ finest: Math.abs(of.to - of.from) * side });
       if (v.relief === "beside" || v.relief === "distance")
         note({ where: [of] });
+      if (v.relief === "darkness") {
+        // up a wrap's strip is outward, and an image stands the way it does on a page
+        const { y, h } = region,
+          { at, cell } = here.darkness(of, {
+            ...region,
+            y: Math.min(y, y + h),
+            h: Math.abs(h),
+          });
+        // it says nothing of which way it rises, so what it moves may fold
+        note({ finest: cell, where: [{ at: [NaN, NaN] }] });
+        return at;
+      }
       // cells alike in all else that is said may still differ in shape
       if (of.whole) note({ said: [region.w, region.h] });
       return AT[v.relief](of, region);
@@ -552,6 +584,16 @@ function readerOf({ place, named, given, here }) {
   const one = (v, option, path) => {
     count();
     if (option.kind === "word") return v;
+    if (option.kind === "image") return given ? given.setting(v) : v;
+    if (option.kind === "levels") {
+      if (typeof v === "string") return given.setting(v);
+      const it = plain(v, path);
+      return levelsFor(refuse)(
+        Array.isArray(it) ? it.map((n, j) => single(n, `${path}[${j}]`)) : it,
+        named(path),
+        option,
+      );
+    }
     if (option.kind === "flag")
       return flagFor(refuse)(plain(v, path), named(path));
     if (option.kind === "outline") return given.setting(v);
@@ -742,6 +784,40 @@ function readHole(options, at, place, here) {
 }
 
 /**
+ * A thicken: `by` and `to`, functions of a point in the frame's units kept from 0 to 1, and the shares of the paper it is
+ * made between, with what readMove gives of a move. Null for one that leaves the pattern as it is
+ */
+function readThicken(move, at, place, given, here) {
+  const { region, refuse } = here,
+    named = (path) => `${at}.${path}`,
+    { constant, options, noted } = readerOf({ place, named, given, here });
+  if (constant(move.by, "by") === 0) return null;
+  const its = options(move, MOVES.thicken, ""),
+    problem = shareProblem({ ...its, move: "thicken" });
+  if (problem) refuse(`${at}: ${problem}`);
+  const kept = (far, option) => (x, y) => {
+    const n = far(x, y);
+    if (!Number.isFinite(n))
+      refuse(
+        `${named(option)} isn't a finite number at the point [${(x - region.x) / region.w}, ${(y - region.y) / region.h}] of its region`,
+      );
+    return Math.min(1, Math.max(0, n));
+  };
+  return {
+    thicken: {
+      by: kept(its.by, "by"),
+      to: kept(its.to, "to"),
+      lightest: its.lightest,
+      darkest: its.darkest,
+      work: Math.max(1, Math.ceil(noted.sums / SUMS_IN_ONE)),
+      refuse,
+    },
+    finest: noted.finest,
+    said: ["thicken", region.side, ...noted.said].join(" "),
+  };
+}
+
+/**
  * One move of a definition: `made`, a function of a point in the frame's units; `finest`, the smallest length it varies
  * over; `folds`, whether it can lay the drawing over itself; and `said`, all it was made from, so that two moves saying the
  * same move every point alike. Null for a move that moves nothing: that is known from its amount alone, when it is the
@@ -891,7 +967,8 @@ function readMoves(list, at, first, given, here, add) {
         its.forEach(add);
       }
     } else {
-      const read = readMove(move, named, place, given, here);
+      const reading = move.move === "thicken" ? readThicken : readMove,
+        read = reading(move, named, place, given, here);
       if (read) add(read);
     }
     place += 1;
@@ -932,13 +1009,28 @@ function readMoves(list, at, first, given, here, add) {
  * @param {number[] | null} [drawing.past]  how far the region's sides are open, [left, top, right, bottom], in the frame's units
  * @param {number} [drawing.tall]  how tall the strip of a wrap is, if that is known: else as tall as the region asks for
  * @param {(work: number) => void} [drawing.count]  is told of work done in reading the moves
+ * @param {(options: object, region: object) => { at: (x: number, y: number) => number, cell: number }} [drawing.darkness]  an
+ *   image's darkness over a region, from a relief's options
+ * @param {(node: object) => boolean} [drawing.lacks]  whether a node reads an image that isn't there, so that its moves are
+ *   left out
+ * @returns  the moves that slide a point and, when a thicken is among them, `thicken`, what it is made from and `after`, how
+ *   many of the moves come before it
  */
 export function movesOf(
   nodes,
   frame,
   ctx,
   refuse,
-  { cells, outline, strip = false, past = null, tall, count = () => {} } = {},
+  {
+    cells,
+    outline,
+    strip = false,
+    past = null,
+    tall,
+    count = () => {},
+    darkness = noDarkness,
+    lacks = () => false,
+  } = {},
 ) {
   const {
     w,
@@ -964,6 +1056,7 @@ export function movesOf(
     outline,
     strip,
     past,
+    darkness,
     count: (n = 1) => {
       read += n;
       const over = Math.min(n, read - FREE);
@@ -1002,9 +1095,21 @@ export function movesOf(
             }
           : here,
         given = settingsGiven(node, def, first, from);
-      readMoves(def.moves, `${node.name}'s moves`, first, given, from, (one) =>
-        found.push(one),
-      );
+      if (!lacks(node))
+        readMoves(
+          def.moves,
+          `${node.name}'s moves`,
+          first,
+          given,
+          from,
+          (one) =>
+            // a second thicken is refused at the perturb that makes it
+            found.push(
+              one.thicken
+                ? { ...one, name: node.name, refuse: from.refuse }
+                : one,
+            ),
+        );
       first += lengthOf(def);
     }
     return found;
@@ -1031,6 +1136,23 @@ export function movesOf(
       ...partly("after"),
     ];
   } else all = readAll(here);
+  const [thick, second] = all.filter((one) => one.thicken);
+  if (second)
+    second.refuse(
+      `${second.name}'s moves: perturbs one straight inside another hold one thicken, and this is a second`,
+    );
+  let thicken = null;
+  if (thick) {
+    const { finest, said, name } = thick;
+    thicken = {
+      ...thick.thicken,
+      finest,
+      said,
+      name,
+      after: all.indexOf(thick),
+    };
+    all = all.filter((one) => one !== thick);
+  }
   return {
     moves: all.map((one) => one.made),
     folds: all.map((one) => one.folds),
@@ -1041,6 +1163,7 @@ export function movesOf(
     holes: all.flatMap(({ hole }, move) => (hole ? [{ ...hole, move }] : [])),
     rows,
     wrap,
+    thicken,
   };
 }
 /** the box round what a move reaches, [x0, y0, x1, y1], or null for one that reaches everywhere */
@@ -1072,6 +1195,10 @@ export function reachedAfter(moves) {
   return (box, after) =>
     everywhere > after || meeting(box).some((n) => places[n] > after);
 }
+/** what a relief reads where there are no images, as in a check of a definition */
+const noDarkness = ({ image }) => {
+  throw new Error(`there is no image ${JSON.stringify(image)} to read`);
+};
 /**
  * Moves that each reach no farther than a circle or a box, one after another, as a function of a point that makes only those
  * that may reach it when their turn comes, and tells `made` what each counts. A grid of the boxes finds them. `before` is

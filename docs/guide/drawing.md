@@ -49,7 +49,7 @@ With none of them, `draw` throws, naming the item and the layout. A size is `[wi
 |---|---|---|
 | `size` | `[width, height]` | the drawing's size, in place of the item's and the look's `sizes[layout]`; numbers above 0 |
 | `text` | `{ field: string \| null }` | text for the layout's `text` nodes, laid over the item's `text` |
-| `content` | `{ name: path \| url \| { src, show } \| null }` | images, each shown in the cutouts whose `content` names it; laid over the item's `content`, each value replacing the item's whole, `show` included. A path is a path beside the collection ([Image paths](#image-paths)); `{ src, show }` names the part to show ([The part of an image](#the-part-of-an-image)) |
+| `content` | `{ name: path \| url \| { src, show, darkness } \| null }` | images, each shown in the cutouts whose `content` names it; laid over the item's `content`, each value replacing the item's whole, `show` and `darkness` included. A path is a path beside the collection ([Image paths](#image-paths)); `show` names the part to show ([The part of an image](#the-part-of-an-image)), and `darkness` holds what the patterns that read the image as a relief need ([An image's darkness](#an-image-s-darkness)) |
 | `images` | `(path) => Uint8Array \| string \| { href, size }` | reads a path beside the collection: its bytes, PNG, JPEG or GIF, a URL to write in its place, or a URL with the image's size; see [Image paths](#image-paths) |
 | `params` | object | values for `param()` and `lookup()` in the layout and its patterns, laid over the item's `params`. A number must be a number, not text such as `"0.5"` |
 | `id` | string | prefix for element ids: letters, digits, `_`, `.` and `-`, starting with a letter or `_`. The default is built from the layout's name, the size in whole pixels, and a hash of the layout's name, the design, `text`, `content`, `params`, `minCell`, the exact size and, in a look with [variants](/guide/variants), the item's variant; for a layout with a [fixed design](/guide/layouts#fixed-designs), of the layout's name, the fixed design, `minCell` and the exact size, so every item's drawing at one size has the same ids. The hash does not cover the generator: give an `id` to place two copies of the same drawing, or drawings from two generators, on one page. Two drawings of a fixed layout at one size are identical, so they may share their ids on one page; give an `id` to a page that hides or removes one of them |
@@ -112,7 +112,7 @@ gen.draw(arch, 'picture', { images: (path) => readFileSync(join(folder, path)) }
 - `src` is the image, as a string in `content` is. `{ src }`, or `show: null`, is the string `src`: it draws the same SVG, ids included.
 - `show` is `[x, y, width, height]`, fractions of the image's width and height from its top-left: `x` and `y` at least 0, `width` and `height` above 0, `x + width` and `y + height` at most 1. `[0, 0, 1, 1]` is the whole image.
 - With a `show`, `src` is a path beside the collection or a `data:` URL: `draw` reads the image's width and height from its bytes.
-- Any other key is refused.
+- The only other key is [`darkness`](#an-image-s-darkness).
 
 `checkCollection`, `parseCollection` and `draw` (for `options.content` too) refuse a malformed value, and a `show` whose `src` is `""` or isn't a path or a `data:` URL, naming the item and the image. `formatCollection` writes the value as given.
 
@@ -124,7 +124,37 @@ In a cutout with [`fit: 'contain'`](/guide/cutouts#the-whole-image), only the pa
 
 Without a `show`, and without `fit: 'contain'` on the cutout, an image covers 1.2 × the cutout's size around its centre, with `preserveAspectRatio="xMidYMid slice"`, and its header isn't read. A `show` changes the default ids.
 
-`geometry` takes `{ src, show }` in `options.content`, and places what it places without one. `changes` and `changesSince` give both generators each image as its `src` string, so a generator from an earlier version can draw it; they don't compare how a part is placed.
+`geometry` takes `{ src, show }` in `options.content`, and places what it places without one. `changes` and `changesSince` give both generators each image without its `show`: they don't compare how a part is placed. A generator from a version without [perturbations](/guide/perturbations) is given the `src` string.
+
+## An image's darkness
+
+A pattern can follow an image of the item, as [`engrave`](/guide/perturbations#images) does to print it in flat colours. It reads the image's `darkness`, numbers measured once, when the image is put on the item, and kept with it:
+
+```js
+import { readFileSync } from 'node:fs';
+import { toDarkness } from 'moquette';
+
+const darkness = await toDarkness(readFileSync('photos/botany-bay-1965.jpg'));
+// { size: [1000, 909], columns: 70, cells: 'kjjkkl…' }
+const tide = { id: 'low-tide', content: { photo: { src: 'photos/botany-bay-1965.jpg', darkness } } };
+```
+
+`toDarkness(image, options)` takes the bytes of a PNG, JPEG or GIF and returns a promise. `draw` waits for nothing and reads no image for it, so a drawing is the same in every engine. For a series in a file, [`moquette darkness`](/guide/cli#darkness) measures the images and writes the numbers in.
+
+| option | type | does |
+|---|---|---|
+| `across` | number | how many cells lie along the image's shorter side, a whole number from 8 to 128 (default 64); fewer in an image so long that it would have more than 32,768 cells |
+| `wasm` | as [`toPng`](#png)'s | resvg's WebAssembly file, required in a browser; one file serves both calls |
+
+- `size` is the image's width and height in pixels. Only their proportions are used, so a smaller copy of the image needs no new numbers.
+- `columns` is how many cells lie across the width, and `cells` has a character for each cell, row by row from the top left: `0`–`9`, `A`–`Z`, `a`–`z`, `-` and `_` stand for 0, white, to 63, black. What is transparent counts as white. An image has about 4,000 to 7,000 of them, and a long one more.
+- They cover the whole image, whatever `show` says, so `show` can change without measuring again. `src` may be any URL.
+- `draw` can't tell numbers of another image from the right ones. Measure again when the image changes; `moquette darkness --check` finds those that are out of date.
+- `checkCollection`, `parseCollection` and `draw` refuse malformed numbers, naming the item and the image. `darkness: null` counts as absent.
+- Only a drawing that reads them is changed by them: a cutout that shows the image draws the same SVG, ids included.
+- [`gen.reads`](#missing-fields) marks an image a pattern reads so with `darkness: true`.
+
+`toDarkness` refuses bytes that aren't a PNG, JPEG or GIF, an image whose size it can't read or that has more than 74 million pixels, a JPEG whose EXIF orientation isn't 1, and an image resvg draws nothing from: one it can't decode, such as a JPEG in CMYK, or one that is wholly transparent.
 
 ## The size of an image
 
@@ -146,6 +176,7 @@ Each layout states what it reads from an item, and which fields are required ([W
 - Without `placeholders`, `draw` throws for the missing required fields of the drawing, with one error naming the item, the layout (and the alternative drawn) and every field. `error.problems` lists them as `{ item, layout, alternative, kind, field, problem: 'missing' }`, `kind` being `'text'`, `'content'` or `'params'`; `alternative` is given for a layout with alternatives. A missing optional field draws as it would without the field, and isn't listed.
 - A param whose value matches no key of a [lookup](/guide/layouts#choosing-by-an-item-s-params) the drawing reaches, when the lookup has no `otherwise`, is unmatched. `draw` throws for it in the same error as the missing fields, listing it in `error.problems` as `{ item, layout, alternative, kind: 'params', field, value, problem: 'unmatched' }`.
 - With `placeholders: true`, `draw` draws the item: missing text as the field's name, in the node's style; a missing required image as the cutout's outline, in `ink`. It returns the missing fields in `problems`. A missing required param or an unmatched param still throws: a param has no neutral value.
+- An image a pattern reads as a relief, and that has no [`darkness`](#an-image-s-darkness), is listed with `problem: 'darkness'`, and `draw` throws for it, saying how to make it. With `placeholders`, the pattern is drawn without following the image.
 - Without `placeholders`, `problems` is `[]`.
 
 `gen.problems(item)` lists an item's problems against the whole look, without drawing:
