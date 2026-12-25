@@ -70,6 +70,15 @@ test("each perturbation moves a point as its settings say", () => {
   assert.deepEqual(moved("tilt", {}, [30, 50]), [30, 50]);
   const [x, y] = moved("tilt", {}, [30, 0]);
   assert.ok(x > 30 && y > 0);
+  // the distance is counted in the height, so a taller region's picture is the square's, stretched
+  const top = (h) => {
+    const tall = frameOf({ w: 100, h, m: [1, 0, 0, 1, 0, 0] }),
+      moves = movesOf([{ name: "tilt" }], tall, ctx, fail).moves;
+    return movePoint(tall, moves)([10, 0]).map((n, i) => n / [100, h][i]);
+  };
+  top(400).forEach((n, i) => {
+    assert.ok(Math.abs(n - top(100)[i]) < 1e-9);
+  });
 });
 
 test("a move left out keeps its place, so the others' random numbers stay", () => {

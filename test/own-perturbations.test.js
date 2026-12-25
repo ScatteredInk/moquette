@@ -199,6 +199,9 @@ test("each relief and each sum gives the number its name says", () => {
     [beside(90, middle), [130, 50], -0.3], // left of it
     [beside(0, middle), [100, 80], 0.3], // below it
     [beside(180, middle), [100, 80], -0.3], // above it
+    [beside(270, middle, { whole: true }), [130, 50], 0.15], // of the width
+    [beside(0, middle, { whole: true }), [100, 80], 0.3], // of the height
+    [beside(0, middle, { whole: false }), [100, 80], 0.3],
     [distance(middle), [130, 90], 0.5],
     [distance(middle, 0.2), [110, 50], -0.1],
     [bump(distance(middle), 0.1), [110, 50], 0.5],
@@ -223,6 +226,41 @@ test("each relief and each sum gives the number its name says", () => {
     teeth(beside(270, middle), { spacing: 0.5, reach: 0.01, alternate });
   assert.ok(far(comb(false), [150, 50]) > 0.9);
   assert.ok(far(comb(true), [150, 50]) < -0.9);
+});
+
+test("beside's whole is the region's length across the line, in a cell too, and one flag for the region", () => {
+  const off = (by, size, p) => made([push({ along: 0, by })], size).to(p)[0];
+  const whole = (along) => beside(along, [0, 0], { whole: true });
+  // a tall region: a push is a share of the shorter side, 100, and what it is counted in the height, 400
+  assert.equal(off(whole(0), [100, 400], [0, 200]), 50);
+  assert.equal(off(beside(0, [0, 0]), [100, 400], [0, 200]), 200);
+  // across a slanting line, from the corner behind it to the corner before it
+  const slant = beside(-45, [0, 0], { whole: true });
+  near([off(slant, [100, 300], [100, 300]), 0], [200, 0]);
+  // a setting can say it, and nothing but true or false will do
+  const mine = {
+    mine: {
+      settings: { whole: true },
+      moves: [push({ along: 0, by: beside(0, [0, 0], { whole: "whole" }) })],
+    },
+  };
+  const to = (settings) =>
+    moving(mine, [{ name: "mine", settings }], [100, 400]).to([0, 200])[0];
+  assert.equal(to({}), 50);
+  assert.equal(to({ whole: false }), 200);
+  assert.throws(
+    () =>
+      made([push({ along: 0, by: beside(0, [0, 0], { whole: 1 }) })], [9, 9]),
+    /\.by\.whole: must be true or false, not 1/,
+  );
+  // cells with one shorter side and other heights don't say the same
+  const said = (size) =>
+    moving(
+      { mine: { moves: [push({ along: 0, by: whole(0) })] } },
+      [{ name: "mine" }],
+      size,
+    ).said;
+  assert.notDeepEqual(said([100, 200]), said([100, 400]));
 });
 
 test("a flow follows a relief's level lines, and one number has none", () => {

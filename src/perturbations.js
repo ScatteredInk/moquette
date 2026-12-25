@@ -64,12 +64,17 @@ export const each = (lattice, ...moves) => ({
 
 /* ── reliefs: where a point is ── */
 /**
- * a relief: how far a point is from the line through `at` that runs `along`, above 0 on the right hand, facing along it
+ * a relief: how far a point is from the line through `at` that runs `along`, above 0 on the right hand, facing along it;
+ * with `whole`, as a fraction of the region's whole length across the line, not of its shorter side
  * @param {import('./types.js').Setting<number>} along
  * @param {import('./types.js').Setting<[number, number]>} at
+ * @param {{ whole?: import('./types.js').Setting<boolean> }} [opts]
  * @returns {import('./types.js').ReliefNode}
  */
-export const beside = (along, at) => ({ relief: "beside", along, at });
+export const beside = (along, at, { whole } = {}) =>
+  whole === undefined
+    ? { relief: "beside", along, at }
+    : { relief: "beside", along, at, whole };
 /**
  * a relief: how far a point is from a place or, with `radius`, from the circle round it, below 0 inside
  * @param {import('./types.js').Setting<[number, number]>} at
@@ -192,7 +197,11 @@ export const EACH = {
   bleed: { ...NUMBER, whole: true, least: 0, optional: true },
 };
 export const RELIEFS = {
-  beside: { along: NUMBER, at: PLACE },
+  beside: {
+    along: NUMBER,
+    at: PLACE,
+    whole: { kind: "flag", optional: true },
+  },
   distance: { at: PLACE, radius: { ...NUMBER, least: 0, optional: true } },
   bump: { of: VARIES, reach: LENGTH },
   dome: { of: VARIES, reach: LENGTH },
@@ -213,6 +222,8 @@ export const ARITHMETIC = [
   "smallest",
 ];
 
+/** how far below `at` a point is, in the region's height: a tall region is tipped as a square is, and no farther */
+const tilted = beside(0, "at", { whole: true });
 /** one of the waves `drift` flows along: its height, its direction, a place on it and its length are each at random */
 const driftWave = () =>
   multiply(
@@ -299,8 +310,8 @@ export const PERTURBATIONS = deepFreeze({
       swell({
         at: "at",
         by: divide(
-          multiply("strength", beside(0, "at"), distance("at")),
-          largest(0.25, subtract(1, multiply("strength", beside(0, "at")))),
+          multiply("strength", tilted, distance("at")),
+          largest(0.25, subtract(1, multiply("strength", tilted))),
         ),
       }),
     ],

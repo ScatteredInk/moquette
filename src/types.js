@@ -263,6 +263,7 @@
  * @property {'beside' | 'distance' | 'bump' | 'dome' | 'teeth' | 'wave' | 'add' | 'subtract' | 'multiply' | 'divide' | 'largest' | 'smallest'} relief
  * @property {Setting<number>} [along]  of beside: the direction of the line, in degrees
  * @property {Setting<[number, number]>} [at]  of beside: a place the line runs through; of distance: the place measured from
+ * @property {Setting<boolean>} [whole]  of beside: measures in the region's whole length across the line, not in its shorter side (default false)
  * @property {Setting<number>} [radius]  of distance: measures from the circle of this radius round the place
  * @property {Relief | Relief[]} [of]  what a shape is laid over, or what arithmetic works on, a list of two or more
  * @property {Setting<number>} [reach]  of bump, dome and teeth: how wide the shape is

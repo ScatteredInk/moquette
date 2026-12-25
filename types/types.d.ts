@@ -507,6 +507,10 @@ export type ReliefNode = {
      */
     at?: Setting<[number, number]> | undefined;
     /**
+     * of beside: measures in the region's whole length across the line, not in its shorter side (default false)
+     */
+    whole?: Setting<boolean> | undefined;
+    /**
      * of distance: measures from the circle of this radius round the place
      */
     radius?: Setting<number> | undefined;
