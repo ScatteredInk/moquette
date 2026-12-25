@@ -24,7 +24,7 @@ import {
 import {
   digestCases,
   holedDigests,
-  ownDigests,
+  ownDigestCases,
   partedDigests,
 } from "./perturb-render.js";
 
@@ -97,9 +97,17 @@ for (const [name, digested] of bentCases)
   test(`bent drawings match the pinned snapshot: ${name}`, () => {
     assert.equal(digested(), pinned[name]);
   });
-test("drawings bent by a look's own perturbations match the pinned snapshot", () => {
-  assert.deepEqual(ownDigests(), casesOf("own"));
+const ownCases = ownDigestCases();
+test("the pinned snapshot holds each drawing bent by a look's own perturbations, and no other", () => {
+  assert.deepEqual(
+    ownCases.map(([name]) => name).sort(),
+    Object.keys(casesOf("own")).sort(),
+  );
 });
+for (const [name, digested] of ownCases)
+  test(`drawings bent by a look's own perturbations match the pinned snapshot: ${name}`, () => {
+    assert.equal(digested(), pinned[name]);
+  });
 test("drawings with holes match the pinned snapshot", () => {
   assert.deepEqual(holedDigests(), casesOf("holes"));
 });
@@ -353,7 +361,8 @@ test("the node clips to its cell, its edge unbent", () => {
   );
 });
 
-test("an ink that overprints 'all', bent twice, keeps the clip it was first bent in", async () => {
+/** patterns by name, whose ink overprints all and is bent twice */
+const bentTwice = () => {
   // the ink is larger than its cell, and is cut at the cell's edge
   const cell = layers(
     ground("b"),
@@ -374,12 +383,15 @@ test("an ink that overprints 'all', bent twice, keeps the clip it was first bent
     {},
     repeat({ across: 2 }, perturb("stir", {}, cutout(faint))),
   );
-  for (const pattern of [
-    twice,
-    cells,
-    perturb("wave", { strength: 0.05 }, region),
-    repeat({ across: 2 }, faintTwice),
-  ]) {
+  return {
+    "in cells": twice,
+    "in cells of cells": cells,
+    "in a region bent again": perturb("wave", { strength: 0.05 }, region),
+    "with an opacity": repeat({ across: 2 }, faintTwice),
+  };
+};
+for (const [name, pattern] of Object.entries(bentTwice()))
+  test(`an ink that overprints 'all', bent twice, keeps the clip it was first bent in: ${name}`, () => {
     const svg = bend(moquette, pattern, [160, 160]);
     const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
@@ -389,9 +401,12 @@ test("an ink that overprints 'all', bent twice, keeps the clip it was first bent
       const names = [...tag.matchAll(/ ([\w:-]+)="/g)].map((m) => m[1]);
       assert.equal(new Set(names).size, names.length, tag);
     }
-  }
-  // no ink reaches the cell beside its own, where it would multiply again
-  const png = await toPng(bend(moquette, twice, [160, 160]), { width: 160 });
+  });
+
+test("an ink that overprints 'all', bent twice, doesn't reach the cell beside its own", async () => {
+  // it would multiply again there
+  const svg = bend(moquette, bentTwice()["in cells"], [160, 160]);
+  const png = await toPng(svg, { width: 160 });
   for (let y = 2; y < 160; y += 4)
     for (let x = 2; x < 160; x += 4)
       assert.ok(

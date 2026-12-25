@@ -4,6 +4,7 @@ import { digest } from "./draw-render.js";
 import {
   holed,
   ownPerturbed,
+  ownPerturbedCases,
   parted,
   perturbed,
   perturbedCases,
@@ -15,13 +16,15 @@ const hashed = (draw) =>
     Object.entries(draw(moquette)).map(([k, svgs]) => [k, digest(svgs)]),
   );
 export const digests = () => hashed(perturbed);
-/** [case, a function that gives the hash of its drawings] for each case of `digests` */
-export const digestCases = () =>
-  Object.entries(perturbedCases(moquette)).map(([k, draw]) => [
+/** [case, a function that gives the hash of its drawings], for the cases that `drawings` gives as functions */
+const casesOf = (drawings) =>
+  Object.entries(drawings(moquette)).map(([k, draw]) => [
     k,
     () => digest(draw()),
   ]);
+export const digestCases = () => casesOf(perturbedCases);
 export const ownDigests = () => hashed(ownPerturbed);
+export const ownDigestCases = () => casesOf(ownPerturbedCases);
 export const holedDigests = () => hashed(holed);
 export const partedDigests = () => hashed(parted);
 
