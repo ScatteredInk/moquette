@@ -31,6 +31,13 @@ import {
 import { mitreTips } from "./outline.js";
 import { bendDrawing, pathCommands } from "./bend.js";
 import { frameOf, movePoint, movesOf } from "./moves.js";
+import {
+  discCovers,
+  outward,
+  passedOn,
+  reachesInto,
+  reachOf,
+} from "./edges.js";
 import { DEFAULTS } from "./defaults.js";
 
 /* ── node constructors ── */
@@ -288,36 +295,131 @@ export const fade = (body, opacity) =>
 const atOf = (node, at, i, ctx) =>
   checkNumber(node.type, `at[${i}]`, resolve(at[i], ctx, i ? "y" : "x"));
 
-/* ── lattices: yield cells covering the region, rows top to bottom, then along each row ── */
-function* latticeCells(node, kind, cell, ctx) {
+/* ── edges: what is drawn on past the open sides of a region, for a bend to pull in (see edges.js) ──
+   `ctx.open` is { cell, by }: how far the sides of a cell are open. It is that cell's alone, so a shape, a block or a
+   lattice's cell inside it, being another cell, is closed. */
+const openOf = (ctx, cell) =>
+  ctx.open && ctx.open.cell === cell ? ctx.open.by : null;
+/** the same for a frame laid over the cell, so that it covers what is open */
+const openFor = (ctx, cell, frame) => {
+  const by = passedOn(cell, openOf(ctx, cell), frame);
+  return by && { cell: frame, by };
+};
+/** the same for a turned or mirrored copy of the cell: closed, unless the copy covers the same box as the cell */
+const openForCopy = (ctx, cell, copy) => {
+  const beside = passedOn(cell, [0, 0, 0, 0], copy);
+  return beside?.every((n) => n < EPS * short(cell))
+    ? openFor(ctx, cell, copy)
+    : null;
+};
+/** what a lattice's cell, or a ring, past an open region draws: nothing where only its counters keep it from being drawn */
+function drawnBeyond(ctx, write) {
+  try {
+    return write();
+  } catch (e) {
+    const { n, all, work } = ctx.budget;
+    if (n > MAX_NODES || all > MAX_VISITS || work > MAX_WORK) throw e;
+    return "";
+  }
+}
+/** a drawing past an open region, kept out of the region, where what is drawn is as it would be unbent */
+function keptOut(body, cell, by, ctx) {
+  // an ink that multiplies with what is under it would be kept from it by the clip's group
+  if (!reachesInto(body, cell) || body.includes("mix-blend-mode")) return body;
+  const wide = outward(cell, by),
+    hole = grow(cell, -BLOCK_EDGE);
+  return clipGroup(
+    clipId(ctx),
+    boxPath(wide) +
+      pathData(
+        polygonPath([0, 0], [0, hole.h], [hole.w, hole.h], [hole.w, 0]),
+        hole.m,
+      ),
+    body,
+  );
+}
+
+/* ── lattices: yield cells covering the region, rows top to bottom, then along each row ──
+   `by`: how far the region's sides are open. The cells past them are numbered on from the region's own, and are marked
+   `beyond`; a row's cells are open across the row, as the region is. */
+/** the numbers of the cells along one way: those from `first` that start before `end`, and `before` and `after` those */
+function* numbered(first, startOf, end, pitch, before, after) {
+  for (
+    let n = first - Math.ceil(before / pitch - EPS);
+    startOf(n) < end + after;
+    n++
+  )
+    yield [n, n < first || !(startOf(n) < end)];
+}
+function* latticeCells(node, kind, cell, ctx, by = null) {
   const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
   if (!(cell.w > 0 && cell.h > 0)) return; // an empty cell holds no cells, so no loop below can run without end
+  const [left, top, right, bottom] = by ?? [0, 0, 0, 0];
   if (kind === "row") {
     const alongX = cell.w >= cell.h,
       along = alongX ? cell.w : cell.h,
       cross = alongX ? cell.h : cell.w;
     const ov = (node.overlap ?? DEFAULTS.repeat.overlap) ? 0.5 : 0;
-    let pos = 0;
-    for (let i = 0; pos < along - EPS * along; i++) {
+    const sizeOf = (i) =>
+      (node.of === "along" ? along : cross) *
+      resolve(
+        node.size ?? DEFAULTS.repeat.size,
+        child(ctx, "g", { i }),
+        "size",
+      );
+    const cellAt = (i, pos, long, beyond) => ({
+      cell: alongX
+        ? sub(cell, pos, 0, long, cross)
+        : sub(cell, 0, pos, cross, long),
+      idx: { i },
+      beyond,
+      by: by && (alongX ? [0, top, 0, bottom] : [left, 0, right, 0]),
+    });
+    // the sizes past the region, `way` along the row from the cell numbered `i`, until they reach `far`. One that comes to
+    // nothing is as the last that didn't
+    const sizesPast = (i, way, last, far) => {
+      const sizes = [];
+      for (let sum = 0; sum < far && sizes.length < MAX_CELLS; i += way) {
+        const size = drawnBeyond(ctx, () => sizeOf(i));
+        if (size > EPS * along && size < Infinity) last = size;
+        sizes.push(last);
+        sum += last;
+      }
+      return sizes;
+    };
+    if (by) {
+      const before = sizesPast(-1, -1, sizeOf(0), alongX ? left : top);
+      let start = -before.reduce((a, size) => a + size, 0);
+      for (let i = before.length; i > 0; i--) {
+        const size = before[i - 1];
+        // the one before the region's first doesn't overlap it
+        yield cellAt(-i, start, size + (i > 1 ? ov : 0), true);
+        start += size;
+      }
+    }
+    let pos = 0,
+      i = 0,
+      last = 0;
+    for (; pos < along - EPS * along; i++) {
       // a cell that would start within rounding error of the end is not drawn
       if (i >= MAX_CELLS)
         throw new Error(`a row would draw more than ${MAX_CELLS} cells`);
-      const size =
-        (node.of === "along" ? along : cross) *
-        resolve(
-          node.size ?? DEFAULTS.repeat.size,
-          child(ctx, "g", { i }),
-          "size",
-        );
+      const size = sizeOf(i);
       if (!(size > 0)) throw new Error("a row cell must have a size above 0");
-      yield {
-        cell: alongX
-          ? sub(cell, pos, 0, size + ov, cross)
-          : sub(cell, 0, pos, cross, size + ov),
-        idx: { i },
-      };
+      yield cellAt(i, pos, size + ov, false);
       pos += size;
+      last = size;
     }
+    if (by)
+      for (const size of sizesPast(
+        i,
+        1,
+        last,
+        along + (alongX ? right : bottom) - pos,
+      )) {
+        yield cellAt(i++, pos, size + ov, true);
+        pos += size;
+      }
     return;
   }
   // Lattices are centred, so opposite edges are cut alike. The outermost lattice runs one cell past every edge of the region
@@ -368,20 +470,27 @@ function* latticeCells(node, kind, cell, ctx) {
     guard(cw, ch);
     const ox = leftover(W, cw),
       oy = leftover(H, ch);
-    for (
-      let j = first(-oy / ch) - X - bleed;
-      oy + j * ch < H + (X + bleed - EPS) * ch;
-      j++
-    ) {
+    for (const [j, outside] of numbered(
+      first(-oy / ch) - X - bleed,
+      (j) => oy + j * ch,
+      H + (X + bleed - EPS) * ch,
+      ch,
+      top,
+      bottom,
+    )) {
       const o = ((((off * j) % 1) + 1) % 1) * cw;
-      for (
-        let i = first((-ox - o) / cw) - X;
-        ox + o + i * cw < W + (X - EPS) * cw;
-        i++
-      )
+      for (const [i, beside] of numbered(
+        first((-ox - o) / cw) - X,
+        (i) => ox + o + i * cw,
+        W + (X - EPS) * cw,
+        cw,
+        left,
+        right,
+      ))
         yield {
           cell: sub(cell, ox + o + i * cw, oy + j * ch, cw, ch),
           idx: { i, j },
+          beyond: outside || beside,
         };
     }
   } else if (kind === "hex") {
@@ -390,17 +499,23 @@ function* latticeCells(node, kind, cell, ctx) {
       s = w / SQRT3,
       h = 2 * s;
     guard(w, 1.5 * s);
-    for (
-      let j = first((-H / 2 - s) / (1.5 * s)) - X - bleed;
-      H / 2 + j * 1.5 * s - s < H + (X + bleed - EPS) * 1.5 * s;
-      j++
-    ) {
+    for (const [j, outside] of numbered(
+      first((-H / 2 - s) / (1.5 * s)) - X - bleed,
+      (j) => H / 2 + j * 1.5 * s - s,
+      H + (X + bleed - EPS) * 1.5 * s,
+      1.5 * s,
+      top,
+      bottom,
+    )) {
       const o = j & 1 ? w / 2 : 0;
-      for (
-        let i = first((-W / 2 - w) / w) - X;
-        W / 2 + o + i * w - w / 2 < W + (X - EPS) * w;
-        i++
-      ) {
+      for (const [i, beside] of numbered(
+        first((-W / 2 - w) / w) - X,
+        (i) => W / 2 + o + i * w - w / 2,
+        W + (X - EPS) * w,
+        w,
+        left,
+        right,
+      )) {
         yield {
           cell: sub(
             cell,
@@ -410,6 +525,7 @@ function* latticeCells(node, kind, cell, ctx) {
             h,
           ),
           idx: { i, j },
+          beyond: outside || beside,
         };
       }
     }
@@ -420,16 +536,22 @@ function* latticeCells(node, kind, cell, ctx) {
       x0 = W / 2 - s / 2,
       oy = leftover(H, h);
     guard(s / 2, h);
-    for (
-      let j = first(-oy / h) - X - bleed;
-      oy + j * h < H + (X + bleed - EPS) * h;
-      j++
-    )
-      for (
-        let i = first((-x0 - s) / (s / 2)) - 1 - X;
-        x0 + (i * s) / 2 < W + (X - EPS) * s;
-        i++
-      ) {
+    for (const [j, outside] of numbered(
+      first(-oy / h) - X - bleed,
+      (j) => oy + j * h,
+      H + (X + bleed - EPS) * h,
+      h,
+      top,
+      bottom,
+    ))
+      for (const [i, beside] of numbered(
+        first((-x0 - s) / (s / 2)) - 1 - X,
+        (i) => x0 + (i * s) / 2,
+        W + (X - EPS) * s,
+        s / 2,
+        left,
+        right,
+      )) {
         const up = (((i + j) % 2) + 2) % 2 === 0,
           x = x0 + (i * s) / 2,
           y = oy + j * h;
@@ -439,6 +561,7 @@ function* latticeCells(node, kind, cell, ctx) {
         yield {
           cell: { w: s, h, m, c: [s / 2, (h * 2) / 3] },
           idx: { i, j, p: up ? 0 : 1 },
+          beyond: outside || beside,
         };
       }
   } else
@@ -673,7 +796,7 @@ function draw(node, cell, ctx) {
       throw new Error(
         `a layout node ("${node.type}") in a pattern's region is drawn only by a generator's draw`,
       );
-    return leaving(ctx, (c) => ctx.layout(node, cell, c));
+    return leaving(ctx, (c) => ctx.layout(node, cell, c, openOf(c, cell)));
   }
   if (node.type === "perturb") return drawPerturb(node, cell, ctx);
   countNode(ctx.budget);
@@ -775,30 +898,36 @@ const isThin = ({ w, h }, frame) =>
 /** what `child` draws in a cell, bent, and clipped to the cell unless what is drawn there is clipped to it already */
 function bent(child, cell, ctx, frame, moves, finest) {
   if (!frame) return ""; // a region with no area
-  const whole = cell === ctx.painted,
-    shown = blockClip(cell),
+  const by = openOf(ctx, cell),
+    region = outward(cell, by),
+    whole = cell === ctx.painted,
+    shown = blockClip(region),
     box = whole ? ctx.view : bounds(shown);
   // a cell that only touches what shows shows nothing: its clip's quarter pixel lies under the cell beside it
-  if (!near(cell, ctx.view, 0)) return "";
-  return bendDrawing(drawnPast(child, cell, ctx, box, frame), {
+  if (!near(region, ctx.view, 0)) return "";
+  const { past, shows } = reachOf(frame, moves, cell, by, (points) =>
+    countWork(ctx, points * moves.length),
+  );
+  return bendDrawing(drawnPast(child, cell, ctx, past), {
     move: bendingMove(frame, moves, ctx),
     finest: finest * frame.scale,
     box,
     clip: whole || cell === ctx.clipped ? null : boxPath(shown),
     newId: () => clipId(ctx),
     written: (characters) => countWork(ctx, WRITTEN * characters),
+    shows,
   });
 }
 /**
- * What `child` draws in a cell and round it, still to be bent: a bend pulls in what lies beyond the region, `box`, so it is
- * drawn as far as twice the cell's shorter side past it. Its ids are its own, as every clip is given a new one, and so are
- * its cells, which are bent one by one
+ * What `child` draws in a cell and past its edges, still to be bent: `past` is how far the bend reaches out from each side.
+ * Its ids are its own, as every clip is given a new one, and so are its cells, which are bent one by one
  */
-function drawnPast(child, cell, ctx, box, frame) {
-  const past = 2 * frame.scale;
+function drawnPast(child, cell, ctx, past) {
   return draw(child, cell, {
     ...ctx,
-    view: [box[0] - past, box[1] - past, box[2] + past, box[3] + past],
+    open: { cell, by: past },
+    inBend: true,
+    view: bounds(outward(cell, past)),
     reuse: ctx.reuse && { n: 0, seen: new Map() },
     cellBlocks: null,
     ids: { prefix: "c", n: 0, made: new Set(), order: [] },
@@ -835,12 +964,12 @@ function drawNode(node, cell, ctx) {
   switch (node.type) {
     case "ground": {
       const c = colourOf(node, "colour", ctx);
-      // inside subdivide, blocks of one colour meet edge to edge: the same hairline as shapes closes the seam
+      // inside subdivide, and in a bend, pieces of one colour meet edge to edge: the same hairline as shapes closes the seam
       return c
         ? piece(
             c,
             () =>
-              `<path d="${boxPath(cell)}" fill="${c}"${ctx.seams ? ` stroke="${c}" stroke-width=".5"` : ""}/>`,
+              `<path d="${boxPath(outward(cell, openOf(ctx, cell)))}" fill="${c}"${ctx.seams || ctx.inBend ? ` stroke="${c}" stroke-width=".5"` : ""}/>`,
           )
         : "";
     }
@@ -1036,7 +1165,7 @@ function drawNode(node, cell, ctx) {
         [lattice, symmetry] = WALLPAPER[node.group];
       }
       const { N, mirror } = parseSymmetry(resolve(symmetry, ctx, "symmetry"));
-      const drawCell = (c, kc, idx) => {
+      const drawOne = (c, kc, idx) => {
         if (N === 1 && !mirror) return draw(node.child, c, kc);
         const [cx, cy] = centreOf(c);
         let out = "";
@@ -1052,11 +1181,13 @@ function drawNode(node, cell, ctx) {
                 ),
               ),
             );
-            out += draw(
-              node.child,
-              { ...c, m },
-              { ...kc, idx: { ...idx, k: r } },
-            ); // copies share the cell's randomness, so a symmetric cell stays symmetric
+            const copy = { ...c, m };
+            // copies share the cell's randomness, so a symmetric cell stays symmetric
+            out += draw(node.child, copy, {
+              ...kc,
+              idx: { ...idx, k: r },
+              open: openForCopy(kc, c, copy),
+            });
           }
         return out;
       };
@@ -1066,8 +1197,22 @@ function drawNode(node, cell, ctx) {
       const reuse = ctx.reuse,
         inner = { ...ctx, reuse: null, inLattice: true };
       let s = "";
-      const reach = 1 + (node.bleed ?? DEFAULTS.repeat.bleed);
-      for (const { cell: c, idx } of latticeCells(node, lattice, cell, ctx)) {
+      const reach = 1 + (node.bleed ?? DEFAULTS.repeat.bleed),
+        past = openOf(ctx, cell);
+      for (const { cell: c, idx, beyond, by } of latticeCells(
+        node,
+        lattice,
+        cell,
+        ctx,
+        past,
+      )) {
+        // `at`: where the cell is moved to be drawn
+        const drawCell = (c, kc, idx, at = IDENTITY) => {
+          const open = { ...kc, open: by && { cell: c, by } };
+          if (!beyond) return drawOne(c, open, idx);
+          const out = drawnBeyond(ctx, () => drawOne(c, open, idx));
+          return keptOut(out, { ...cell, m: mul(at, cell.m) }, past, kc);
+        };
         if (!near(c, ctx.view, reach)) continue; // a cell too far outside the region to show; nested lattices and recursion stop there
         const kc = child(inner, "g", idx);
         if (clip) kc.clipped = c;
@@ -1083,7 +1228,7 @@ function drawNode(node, cell, ctx) {
         // the clip box is a quarter pixel larger all round, so neighbouring cells overlap and leave no antialiased seam
         const clipped = (out, box, cid) =>
           clip
-            ? `<clipPath id="${cid}"><path d="${boxPath(grow(box, 0.25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>`
+            ? `<clipPath id="${cid}"><path d="${boxPath(grow(outward(box, by), 0.25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>`
             : out;
         const fresh = () => freshId(ctx);
         if (!reuse) {
@@ -1106,6 +1251,7 @@ function drawNode(node, cell, ctx) {
             clipped: clip ? local : kc.clipped,
           },
           idx,
+          translate(-e, -f),
         );
         if (misses(drawnBounds(body, ctx.cut), shift(ctx.view, -e, -f))) {
           uncount();
@@ -1149,10 +1295,39 @@ function drawNode(node, cell, ctx) {
         floor = short(cell) * 0.02;
       if (node.ratio === undefined && node.step === undefined)
         throw new Error("concentric needs a step or a ratio");
-      let s = "";
+      const ring = (r, kc) =>
+        draw(node.child, sub(cell, cx - r, cy - r, 2 * r, 2 * r), kc);
+      let s = "",
+        rings = "";
+      const past = node.from === "cover" && count > 0 && openOf(ctx, cell);
+      if (past) {
+        // larger rings, numbered back from the first, until one covers what is open
+        const [left, top, right, bottom] = past,
+          far = Math.hypot(
+            Math.max(cx + left, cell.w - cx + right),
+            Math.max(cy + top, cell.h - cy + bottom),
+          );
+        for (let k = -1, size = r; size < far && k > -MAX_CELLS; k--) {
+          const kc = child(ctx, "c", { i: k, k });
+          const larger = drawnBeyond(ctx, () =>
+            node.ratio !== undefined
+              ? size / resolve(node.ratio, kc, "ratio")
+              : size + resolve(node.step, kc, "step") * short(cell),
+          );
+          if (!(larger > size && larger < Infinity)) break;
+          size = larger;
+          rings = drawnBeyond(ctx, () => ring(size, kc)) + rings;
+        }
+      }
       for (let k = 0; r > floor && k < count; k++) {
         const kc = child(ctx, "c", { i: k, k });
-        s += draw(node.child, sub(cell, cx - r, cy - r, 2 * r, 2 * r), kc);
+        const drawn = ring(r, kc);
+        // the rings past the region lie under the first of its own
+        if (k === 0 && rings)
+          s += discCovers(drawn, cell)
+            ? rings
+            : keptOut(rings, cell, past, ctx);
+        s += drawn;
         const next =
           node.ratio !== undefined
             ? r *
@@ -1252,7 +1427,11 @@ function drawNode(node, cell, ctx) {
           mul(rotate(num("angle")), translate(-D / 2, -D / 2)),
         ),
       );
-      return draw(node.child, { w: D, h: D, m }, nested(ctx, "~"));
+      const frame = { w: D, h: D, m };
+      return draw(node.child, frame, {
+        ...nested(ctx, "~"),
+        open: openFor(ctx, cell, frame),
+      });
     }
     case "skew": {
       const t = Math.tan((num("angle") * Math.PI) / 180);
@@ -1264,11 +1443,11 @@ function drawNode(node, cell, ctx) {
         base.m,
         mul(translate(t > 0 ? -base.h * t : 0, 0), shear(t)),
       );
-      return draw(
-        node.child,
-        { w: base.w + base.h * Math.abs(t), h: base.h, m },
-        nested(ctx, "/"),
-      );
+      const frame = { w: base.w + base.h * Math.abs(t), h: base.h, m };
+      return draw(node.child, frame, {
+        ...nested(ctx, "/"),
+        open: openFor(ctx, cell, frame),
+      });
     }
     case "subdivide": {
       if (
@@ -1307,10 +1486,12 @@ function drawNode(node, cell, ctx) {
               ),
             )
           : "";
+      // the open sides of a part of a block: the block's, all but the one the cut closes
+      const shut = (by, side) => by?.map((n, i) => (i === side ? 0 : n));
       let leaf = 0;
       // `grid` ([columns, rows]): the cells of the fill's grid the block spans, while it spans more than one. The grid lies
       // over the whole region, and only a subdivide that divides that region gets its cell; every other frame has none
-      const go = (c, d, path, grid = null) => {
+      const go = (c, by, d, path, grid = null) => {
         const cc = {
           ...ctx,
           key: ctx.key + path,
@@ -1327,14 +1508,19 @@ function drawNode(node, cell, ctx) {
             resolve(node.stop ?? DEFAULTS.subdivide.stop, cc, "stop"))
         ) {
           // with `clip: false`, what the child draws can leave the block this node is in, if any, so that one stays its block
-          const block = clips ? { cell: c, clip: false } : ctx.block;
+          const wide = outward(c, by),
+            block = clips ? { cell: wide, clip: false } : ctx.block;
           const out = draw(node.child, c, {
             ...cc,
             idx: { d, i: leaf++ },
             block,
             clipped: clips ? c : ctx.clipped,
+            open: by && { cell: c, by },
           });
-          return inBlock(c, clips && block.clip ? clipBlock(c, out, ctx) : out);
+          return inBlock(
+            wide,
+            clips && block.clip ? clipBlock(wide, out, ctx) : out,
+          );
         }
         const r = checkNumber(
           "subdivide",
@@ -1344,26 +1530,29 @@ function drawNode(node, cell, ctx) {
         const { wide, at, a, b } = grid
           ? gridCut(c, grid, r)
           : { wide: c.w >= c.h, at: r };
+        const [left, top, right, bottom] = by ?? [0, 0, 0, 0];
         return wide
-          ? go(sub(c, 0, 0, c.w * at, c.h), d + 1, `${path}a`, a) +
+          ? go(sub(c, 0, 0, c.w * at, c.h), shut(by, 2), d + 1, `${path}a`, a) +
               go(
                 sub(c, c.w * at, 0, c.w * (1 - at), c.h),
+                shut(by, 0),
                 d + 1,
                 `${path}b`,
                 b,
               ) +
-              bar(c, c.w * at - lw / 2, 0, lw, c.h)
-          : go(sub(c, 0, 0, c.w, c.h * at), d + 1, `${path}a`, a) +
+              bar(c, c.w * at - lw / 2, -top, lw, c.h + top + bottom)
+          : go(sub(c, 0, 0, c.w, c.h * at), shut(by, 3), d + 1, `${path}a`, a) +
               go(
                 sub(c, 0, c.h * at, c.w, c.h * (1 - at)),
+                shut(by, 1),
                 d + 1,
                 `${path}b`,
                 b,
               ) +
-              bar(c, 0, c.h * at - lw / 2, c.w, lw);
+              bar(c, -left, c.h * at - lw / 2, c.w + left + right, lw);
       };
       const { grid, ...whole } = cell;
-      return go(whole, 0, "|", grid && spanning(grid));
+      return go(whole, openOf(ctx, cell), 0, "|", grid && spanning(grid));
     }
     case "strip":
       return draw(node.child, cell, { ...ctx, strip: true });
@@ -1571,9 +1760,10 @@ export const fit = (pattern, w, h, gridded = false) => {
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth, where,
- * named, bend }`; `layout(node, cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the
- * drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the drawing and the pattern's
- * name, for errors; `bend` false draws what a perturb holds unbent
+ * named, bend, inBend, open }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the nesting of
+ * subdivide and ref the drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the drawing
+ * and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` says that a perturb round the
+ * drawing bends it, and `open` how far its cell's sides are open then, [left, top, right, bottom] (see edges.js)
  */
 export function paint(pattern, cell, opts) {
   const {
@@ -1607,14 +1797,17 @@ export function paint(pattern, cell, opts) {
     where: opts.where,
     named: opts.named,
     bend: opts.bend,
+    inBend: opts.inBend,
   };
   if (opts.nest) ctx.nest = opts.nest;
   if (opts.depth) ctx.depth = opts.depth;
   if (opts.refs) ctx.refs = opts.refs;
   // the whole region, which is clipped here
   const painted = { m: IDENTITY, ...cell };
-  ctx.view = bounds(painted);
+  if (opts.open) ctx.open = { cell: painted, by: opts.open };
+  const shown = outward(painted, opts.open);
+  ctx.view = bounds(shown);
   ctx.painted = painted;
   const body = draw(pattern, painted, ctx);
-  return `<clipPath id="${id}"><path d="${clip || boxPath(painted)}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
+  return `<clipPath id="${id}"><path d="${clip || boxPath(shown)}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
 }

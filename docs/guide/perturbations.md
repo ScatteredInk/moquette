@@ -91,7 +91,35 @@ A perturbation bends what its child draws in the node's region, and nothing else
 <div v-html="ex.examples.cells.svg"></div>
 </div>
 
-A `ground` ends at the region's edge, so where a bend draws that edge inward, what lies under the node shows; a lattice's cells go on past it. Lay a `ground` beneath the node, in [`layers`](/guide/patterns#paint-nodes), to colour what is left bare.
+## Edges
+
+A bend draws in what lies beyond the region's edge, so what touches the edge goes on past it:
+
+<div class="example">
+
+<div v-html="ex.examples.edges.code"></div>
+
+<div v-html="ex.examples.edges.svg"></div>
+</div>
+
+What is drawn inside the region is what it was: no block or cell moves, and none gets another value. Beyond it:
+
+| node | past the edge |
+|---|---|
+| `ground` | is larger |
+| `repeat`, `row` | has more cells, numbered on from its own: the one before the first is -1. The cells of a `row` are longer across it. Where the sizes of a `row` step down to nothing, the last one above 0 is kept |
+| `subdivide` | isn't divided further: the blocks at the edge reach outward with what they hold, and so does a `rule` |
+| `concentric` with `from: 'cover'` | has more rings outward |
+| `turn`, `skew`, `layers`, `ref`, `perturb` | goes on as its child does |
+| `solid`, `fill`, `over` | is larger, as is a `cutout` that is a square of the region's size, holding a colour alone |
+
+Anything else ends where it did: a single `shape` or `line`, `rays` with a child, `concentric` from a radius, any other `cutout`, and the other layout nodes. What a cell, a shape or a ring holds isn't repeated either. Where one of those is drawn inward, what lies under it shows: lay a `ground` beneath it, in [`layers`](/guide/patterns#paint-nodes).
+
+How far it goes on is measured from the perturbation, up to twice the region's shorter side. A `tilt` makes what is far above `at` ever smaller, so in a region much taller than it is wide its drawing ends below the top, at a horizon.
+
+A `ground` that is bent has an outline of half a unit in its own colour, as a shape has, so that no line shows between two that meet.
+
+## Long regions
 
 In a region longer than 3:1, a pattern that holds no repetition is [tiled in squares](/guide/patterns#strips), and each square is bent by itself. One that repeats is bent once, over the whole region:
 
@@ -143,4 +171,4 @@ One perturbation in another bends what the inner has already bent:
 
 A bent outline is written as curves within about 0.15 of a unit of the true one, to one decimal place, and is the same in every engine. A bent drawing has more to write than its child, most of all a fine lattice of curved shapes, and identical cells of a lattice inside the node are each written out. Cells of a lattice round the node are still written once and repeated.
 
-Bending has a limit on work for one drawing, counted over all its perturbations: 10 for each point an outline is followed to, 1 for each move of the point and 3 for each character of path data written, up to 40,000,000. Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less.
+Bending has a limit on work for one drawing, counted over all its perturbations: 10 for each point an outline is followed to, 1 for each move of the point, or of one tried to find how far the edges go on, and 3 for each character of path data written, up to 40,000,000. Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less.

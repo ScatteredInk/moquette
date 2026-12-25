@@ -61,6 +61,48 @@ export function pathCommands(d) {
   return out;
 }
 
+/** the box round path commands, [left, top, right, bottom]: exact for lines and arcs, a curve's by its control points */
+export function boxOf(commands) {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity],
+    x = 0,
+    y = 0;
+  const add = (px, py) => {
+    left = Math.min(left, px);
+    top = Math.min(top, py);
+    right = Math.max(right, px);
+    bottom = Math.max(bottom, py);
+  };
+  for (const [letter, ...n] of commands) {
+    if (letter === "Z") continue;
+    if (letter === "A") {
+      const [radius, large, sweep, ex, ey] = n,
+        [dx, dy] = [ex - x, ey - y],
+        half = (dx * dx + dy * dy) / 4;
+      if (half > 0) {
+        const r = Math.max(radius, Math.sqrt(half)),
+          off =
+            ((large === sweep ? -1 : 1) *
+              Math.sqrt(Math.max(0, r * r - half) / half)) /
+            2,
+          [cx, cy] = [(x + ex) / 2 - off * dy, (y + ey) / 2 + off * dx];
+        // the circle's farthest points each way, where they are on the arc's side of the line between its ends
+        for (const [px, py] of [
+          [cx - r, cy],
+          [cx + r, cy],
+          [cx, cy - r],
+          [cx, cy + r],
+        ]) {
+          const across = dx * (py - y) - dy * (px - x);
+          if (sweep ? across < 0 : across > 0) add(px, py);
+        }
+      }
+      add(ex, ey);
+    } else for (let i = 0; i < n.length; i += 2) add(n[i], n[i + 1]);
+    [x, y] = n.slice(-2);
+  }
+  return [left, top, right, bottom];
+}
+
 const TAG = /<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z:-]+="[^"]*")*)\s*(\/?)>/g,
   ATTRIBUTE = /([a-zA-Z:-]+)="([^"]*)"/g;
 /** the elements of a drawing as a tree, `{ tag, attrs, children }`, and those with an id by it */
@@ -125,12 +167,18 @@ const grown = ([left, top, right, bottom], by) => [
  *   clip: string | null,
  *   newId: () => string,
  *   written: (characters: number) => void,
+ *   shows?: (box: [number, number, number, number], reach: number) => boolean,
  * }} options  `move` gives where a point on the page goes; `finest`, the smallest length it varies over; `box`, [left, top,
  *   right, bottom], what shows; `clip`, path data to clip the bent drawing to, or null; `newId` makes a clip's id;
- *   `written` is told how many characters of path data each bent line takes
+ *   `written` is told how many characters of path data each bent line takes;
+ *   `shows`, whether anything in a box, with `reach` round it, is moved to where it can be seen: what isn't is left out
+ *   before it is bent
  * @returns {string}  SVG, "" when nothing shows
  */
-export function bendDrawing(svg, { move, finest, box, clip, newId, written }) {
+export function bendDrawing(
+  svg,
+  { move, finest, box, clip, newId, written, shows = () => true },
+) {
   const { root, ids } = elementsOf(svg);
   const fit = {
     tolerance: TOLERANCE,
@@ -146,7 +194,9 @@ export function bendDrawing(svg, { move, finest, box, clip, newId, written }) {
 
   /** a path's data bent, where `reach` past what shows can still be seen; `bounds` is given the box of its points */
   const bent = (d, at, view, reach, dashed = false, bounds = null) => {
-    const seen = grown(view, reach);
+    const commands = placed(pathCommands(d), at),
+      seen = grown(view, reach);
+    if (!shows(boxOf(commands), reach)) return "";
     // a point moved farther outside what shows than its longer side, and `reach` more, is held at that distance, out of
     // sight, and the outline isn't followed beyond. Dashes are measured along a line, so a dashed one is followed wherever it goes
     const [x0, y0, x1, y1] = grown(
@@ -160,7 +210,7 @@ export function bendDrawing(svg, { move, finest, box, clip, newId, written }) {
           return [Math.min(Math.max(x, x0), x1), Math.min(Math.max(y, y0), y1)];
         };
     let out = "";
-    for (const line of movePath(placed(pathCommands(d), at), held, fit)) {
+    for (const line of movePath(commands, held, fit)) {
       let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
       for (const [x, y] of line.points) {
         x0 = Math.min(x0, x);

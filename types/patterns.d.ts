@@ -103,9 +103,10 @@ export function perturb(name: string, settings: import("./types.js").Perturbatio
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth, where,
- * named, bend }`; `layout(node, cell, ctx)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the
- * drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the drawing and the pattern's
- * name, for errors; `bend` false draws what a perturb holds unbent
+ * named, bend, inBend, open }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the nesting of
+ * subdivide and ref the drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the drawing
+ * and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` says that a perturb round the
+ * drawing bends it, and `open` how far its cell's sides are open then, [left, top, right, bottom] (see edges.js)
  */
 export function paint(pattern: any, cell: any, opts: any): string;
 export namespace WALLPAPER {

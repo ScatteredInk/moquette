@@ -349,8 +349,8 @@ test("toPng draws a bent pattern", async () => {
     { width: 160 },
   );
   assert.equal(pixelRows(png).length, 160);
-  // the edge a tilt draws in from shows what is under the pattern
-  assert.deepEqual(pixel(png, 2, 2).slice(0, 3), [0x8f, 0xd3, 0xc8]);
+  // a tilt draws the edge in, and the checks go on past it
+  assert.deepEqual(pixel(png, 2, 2).slice(0, 3), [0x1d, 0x2a, 0x6b]);
 });
 
 test("small, thin and empty regions draw or draw nothing", () => {

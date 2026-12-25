@@ -178,7 +178,14 @@ test("the files that bend use only sums every engine rounds alike", () => {
     "PI",
     "LN2",
   ];
-  for (const file of ["perturbations", "moves", "bend", "moved-path", "sums"]) {
+  for (const file of [
+    "perturbations",
+    "moves",
+    "bend",
+    "edges",
+    "moved-path",
+    "sums",
+  ]) {
     const code = readFileSync(
       new URL(`../src/${file}.js`, import.meta.url),
       "utf8",
@@ -189,6 +196,10 @@ test("the files that bend use only sums every engine rounds alike", () => {
     assert.ok(!code.includes("**"), `src/${file}.js uses **`);
     // of the module of matrices they take only what multiplies
     const from = /import \{([^}]*)\} from "\.\/geometry\.js"/.exec(code);
-    if (from) assert.equal(from[1].trim(), "apply", `src/${file}.js`);
+    for (const name of from?.[1].split(",") ?? [])
+      assert.ok(
+        ["apply", "mul", "translate"].includes(name.trim()),
+        `src/${file}.js takes${name}`,
+      );
   }
 });

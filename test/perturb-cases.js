@@ -58,6 +58,59 @@ export const printed = (lib, overprint) =>
     ),
   );
 
+/** patterns that cover their region, each by a node that goes on past the edges of one that is bent */
+export function covering(lib) {
+  const { cycle, cycleBy, ground, layers, pick, range, repeat, row, shape } =
+    lib;
+  const square = (options) =>
+    lib.cutout(
+      { shape: "square", at: [0.5, 0.5], size: [1, 1], ...options },
+      undefined,
+    );
+  const spots = layers(
+    ground("base"),
+    repeat(
+      { across: 3 },
+      shape("circle", { size: range(0.4, 0.9), colour: pick("a", "b") }),
+    ),
+  );
+  const stripes = row({ size: 0.2 }, ground(cycle("a", "b", "c")));
+  return {
+    ground: ground("a"),
+    lattice: repeat(
+      { lattice: "brick", across: 3 },
+      ground(pick("a", "b", "c")),
+    ),
+    row: row({ size: range(0.1, 0.3) }, layers(ground(pick("a", "b")), spots)),
+    "row that steps down": row(
+      { size: lib.step(0.4, -0.09) },
+      ground(cycle("a", "c")),
+    ),
+    blocks: lib.subdivide(
+      { depth: 3, ratio: range(0.3, 0.7), rule: 0.03, ruleColour: "b" },
+      layers(ground(pick("a", "c")), { ...spots, when: lib.chance(0.5) }),
+    ),
+    turn: lib.turn(25, stripes),
+    skew: lib.skew(-30, stripes),
+    rings: lib.concentric(
+      { at: [0.3, 0.6], from: "cover", step: 0.15 },
+      shape("circle", { colour: cycleBy("copy", "a", "b", "c") }),
+    ),
+    "a covering ink": layers(
+      ground("b"),
+      square({ colour: "a", overprint: "all" }),
+    ),
+    "layout nodes": lib.subdivide(
+      { depth: 2 },
+      layers(lib.over(lib.solid("c"), lib.fill({ pattern: "checker" }))),
+    ),
+    "a bend in blocks": lib.subdivide(
+      { depth: 2, rule: 0.03, ruleColour: "b" },
+      lib.perturb("wave", {}, spots),
+    ),
+  };
+}
+
 /** what each case draws: its name, and the drawings */
 export function perturbed(lib) {
   const { perturb, layers, ground, repeat, shape, line, cycle, range } = lib;
@@ -127,6 +180,10 @@ export function perturbed(lib) {
       perturb("stir", {}, printed(lib, overprint)),
     );
   }
+  for (const [name, pattern] of Object.entries(covering(lib)))
+    out[`edges, ${name}`] = ["comb", "stir", "tilt"].map((move) =>
+      bend(lib, perturb(move, {}, pattern), SIZES[0]),
+    );
   return out;
 }
 
