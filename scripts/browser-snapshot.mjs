@@ -1,8 +1,8 @@
 // Renders in real browsers and compares the hashes with the snapshots the tests pin: every built-in pattern
 // (test/catalogue.snapshot.json), the example configs' layouts with their designs and text (test/draw.snapshot.json), and
 // bent patterns (test/perturb.snapshot.json). It draws an ink that multiplies inside a bend, and reads its colour, looks
-// for lines between faded colours that meet inside one, and compares bent drawings written small with the same written out
-// in full (test/small-cases.js).
+// for lines between faded colours, and between clipped pieces, that meet inside one, and compares bent drawings written
+// small with the same written out in full (test/small-cases.js).
 // It checks that src/sums.js gives the bits the tests pin (test/sums-bits.js), that src/shared-paths.js puts the
 // built-in patterns' shapes in the paths they pin (test/shared-shapes.js), and that src/moved-path.js writes the paths
 // they pin (test/moved-outlines.js).
@@ -38,7 +38,7 @@ import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(
 import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))};
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import * as moquette from ${JSON.stringify(here("../src/index.js"))};
-import { fadedFlat, meetsWell, multiplied, ownPerturbed, perturbed, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
+import { clippedPieces, fadedFlat, meetsWell, meetsWhole, multiplied, ownPerturbed, perturbed, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
 import { changes, pairs, SIZE, svgOf } from ${JSON.stringify(here("../test/small-cases.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
@@ -68,6 +68,12 @@ const penOf = async (svg, size = 160) => {
 window.multiplied = () => Promise.all(multiplied(moquette).map(async ({ svg, points }) => {
   const pen = await penOf(svg);
   return points.map(([x, y, colour]) => ({ at: [x, y], colour, got: [...pen.getImageData(x, y, 1, 1).data].slice(0, 3) }));
+}));
+// how far a browser's pixels stray where clipped pieces of one colour meet inside a bend
+window.clippedPieces = () => Promise.all(clippedPieces(moquette).map(async ({ name, svg, faulty }) => {
+  const [drawn, lined] = await Promise.all([svg, faulty].map(async (s) =>
+    strays((await penOf(s, 480)).getImageData(0, 0, 480, 480).data, 480, 1)));
+  return { name, drawn, lined, well: meetsWhole(drawn, lined) };
 }));
 // how far a browser's pixels stray where faded flat colours meet inside a bend
 window.fadedFlat = () => Promise.all(fadedFlat(moquette).map(async (drawing) => {
@@ -158,6 +164,7 @@ for (const type of [chromium, firefox, webkit]) {
   const perturbs = await page.evaluate(() => window.renderPerturbed());
   const inks = (await page.evaluate(() => window.multiplied())).flat();
   const faded = await page.evaluate(() => window.fadedFlat());
+  const pieces = await page.evaluate(() => window.clippedPieces());
   const small = await page.evaluate(() => window.smallPictures());
   await browser.close();
   for (const [name, squares] of Object.entries(small)) {
@@ -194,6 +201,16 @@ for (const type of [chromium, firefox, webkit]) {
       );
   if (!seams.length)
     console.log(`${type.name()}: faded colours meet inside a bend`);
+  const apart = pieces.filter(({ well }) => !well);
+  failed += apart.length;
+  const lineOf = ({ line, bare, barest }) =>
+    `${line.toFixed(2)}, at most ${bare.toFixed(3)} at ${barest}`;
+  for (const { name, drawn, lined, well } of pieces)
+    (well ? console.log : console.error)(
+      `${type.name()}: ${name}: line between ${lineOf(drawn)}; faulty: ${lineOf(lined)}`,
+    );
+  if (!apart.length)
+    console.log(`${type.name()}: clipped pieces meet inside a bend`);
   compare(type.name(), "patterns", patterns, catalogueSnapshot);
   compare(type.name(), "layouts", drawn, drawSnapshot);
   compare(type.name(), "sums", sums, CHECKSUMS, (checksum) => checksum);

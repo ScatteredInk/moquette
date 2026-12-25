@@ -10,9 +10,11 @@ import { frameOf, movesOf } from "../src/moves.js";
 import { paint, region } from "../src/patterns.js";
 import {
   bend,
+  clippedPieces,
   covering,
   fadedFlat,
   meetsWell,
+  meetsWhole,
   NAMES,
   strays,
 } from "./perturb-cases.js";
@@ -291,6 +293,57 @@ test("edges: flat colours that meet in a bend show no darker lines faded one by 
       `${drawing.name}: ${JSON.stringify({ drawn, faulty })}`,
     );
   }
+});
+
+for (const { name, svg, faulty } of clippedPieces(moquette))
+  test(`edges: ${name}, of one colour, meet in a bend without a line`, async () => {
+    const [drawn, lined] = await Promise.all(
+      [svg, faulty].map(async (s) =>
+        strays(
+          (await rowsOf(s, 480)).flatMap((r) => [...r]),
+          480,
+          1,
+        ),
+      ),
+    );
+    assert.ok(meetsWhole(drawn, lined), JSON.stringify({ drawn, lined }));
+  });
+
+test("edges: how far clipped pieces overlap", () => {
+  // how much wider than itself a piece is clipped, in a bend that hardly moves anything
+  const wider = (pieces, size, node, bent = true) => {
+    const drawn = bent ? perturb("wave", { strength: 1e-4 }, pieces) : pieces;
+    const svg = bend(moquette, drawn, [160, 160], node);
+    const widths = [
+      ...svg.matchAll(/<clipPath id="[^"]*"><path d="([^"]*)"/g),
+    ].map(([, d]) => {
+      const [left, , right] = boxOf(pathCommands(d));
+      return right - left;
+    });
+    // the widest but the region's own: a piece past the region's edge is written only in part
+    return Math.max(...widths.filter((w) => w < 160)) - size;
+  };
+  const near = (found, expected) =>
+    assert.ok(Math.abs(found - expected) < 0.15, `${found}, not ${expected}`);
+  const disc = shape("circle", { size: 1.2, colour: "a" });
+  const cells = (across, child = disc) => repeat({ across, clip: true }, child);
+  // a unit on each side, a twelfth of a small cell, and never less than a quarter
+  near(wider(cells(5), 32), 2);
+  near(wider(cells(20), 8), 8 / 6);
+  near(wider(cells(80), 2), 0.5);
+  near(wider(repeat({ across: 5 }, shape("square", {}, ground("a"))), 32), 2);
+  // a shape's own outline is drawn along its edge, and a round shape has no sides that meet: a quarter
+  const holding = (outline, more) =>
+    repeat({ across: 5 }, shape(outline, more, ground("a")));
+  near(wider(holding("square", { stroke: "b", strokeWidth: 0.02 }), 32), 0.5);
+  near(wider(holding("circle", {}), 32), 0.5);
+  // where an overlap would print twice, and outside a bend, a quarter
+  near(wider(cells(5, { ...disc, opacity: 0.5 }), 32), 0.5);
+  near(wider(cells(5), 32, { overprint: "inks" }), 0.5);
+  near(wider(cells(5), 32, { overprint: "all" }), 0.5);
+  near(wider(cells(5), 32, {}, false), 0.5);
+  // faded all together, they overlap as they do whole
+  near(wider({ ...cells(5), opacity: 0.5 }, 32), 2);
 });
 
 for (const size of [
