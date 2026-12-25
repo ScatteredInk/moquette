@@ -1,7 +1,8 @@
 // Renders in real browsers and compares the hashes with the snapshots the tests pin: every built-in pattern
 // (test/catalogue.snapshot.json), the example configs' layouts with their designs and text (test/draw.snapshot.json), and
-// bent patterns (test/perturb.snapshot.json). It draws an ink that multiplies inside a bend, and reads its colour, and
-// compares bent drawings written small with the same written out in full (test/small-cases.js).
+// bent patterns (test/perturb.snapshot.json). It draws an ink that multiplies inside a bend, and reads its colour, looks
+// for lines between faded colours that meet inside one, and compares bent drawings written small with the same written out
+// in full (test/small-cases.js).
 // It checks that src/sums.js gives the bits the tests pin (test/sums-bits.js), that src/shared-paths.js puts the
 // built-in patterns' shapes in the paths they pin (test/shared-shapes.js), and that src/moved-path.js writes the paths
 // they pin (test/moved-outlines.js).
@@ -37,7 +38,7 @@ import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(
 import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))};
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import * as moquette from ${JSON.stringify(here("../src/index.js"))};
-import { multiplied, perturbed } from ${JSON.stringify(here("../test/perturb-cases.js"))};
+import { fadedFlat, multiplied, perturbed, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
 import { changes, pairs, SIZE, svgOf } from ${JSON.stringify(here("../test/small-cases.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
@@ -54,15 +55,23 @@ window.checksums = checksums;
 window.sharedPaths = sharedPaths;
 window.pathChecksums = pathChecksums;
 window.renderPerturbed = () => perturbed(moquette);
-// the colours a browser draws at the points of test/perturb-cases.js's multiplied, beside those they should be
-window.multiplied = () => Promise.all(multiplied(moquette).map(async ({ svg, points }) => {
+// a square drawing, painted
+const penOf = async (svg, size = 160) => {
   const image = new Image();
   image.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   await image.decode();
-  const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 160 }), pen = canvas.getContext('2d');
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size }), pen = canvas.getContext('2d');
   pen.drawImage(image, 0, 0);
+  return pen;
+};
+// the colours a browser draws at the points of test/perturb-cases.js's multiplied, beside those they should be
+window.multiplied = () => Promise.all(multiplied(moquette).map(async ({ svg, points }) => {
+  const pen = await penOf(svg);
   return points.map(([x, y, colour]) => ({ at: [x, y], colour, got: [...pen.getImageData(x, y, 1, 1).data].slice(0, 3) }));
 }));
+// how far a browser's pixels stray where faded flat colours meet inside a bend
+window.fadedFlat = () => Promise.all(fadedFlat(moquette).map(async ({ name, svg, together }) =>
+  ({ name, together, ...strays([...(await penOf(svg, 480)).getImageData(24, 24, 432, 432).data]) })));
 const pixelsOf = async (body, crisp, side) => {
   const image = new Image();
   image.src = URL.createObjectURL(new Blob([svgOf(body, crisp)], { type: 'image/svg+xml' }));
@@ -145,6 +154,7 @@ for (const type of [chromium, firefox, webkit]) {
   const paths = await page.evaluate(() => window.pathChecksums());
   const perturbs = await page.evaluate(() => window.renderPerturbed());
   const inks = (await page.evaluate(() => window.multiplied())).flat();
+  const faded = await page.evaluate(() => window.fadedFlat());
   const small = await page.evaluate(() => window.smallPictures());
   await browser.close();
   for (const [name, squares] of Object.entries(small)) {
@@ -169,6 +179,18 @@ for (const type of [chromium, firefox, webkit]) {
       `${type.name()}: an ink that multiplies inside a bend is ${got} at ${at}, expected ${colour}`,
     );
   if (!flat.length) console.log(`${type.name()}: ink multiplies inside a bend`);
+  // one by one, a line of what is under them may show faintly; together, none
+  const seams = faded.filter(
+    ({ together, lighter, darker }) =>
+      Math.max(lighter, darker) > (together ? 3 : 36),
+  );
+  failed += seams.length;
+  for (const { name, lighter, darker } of seams)
+    console.error(
+      `${type.name()}: ${name}, strays by ${lighter} lighter and ${darker} darker inside a bend`,
+    );
+  if (!seams.length)
+    console.log(`${type.name()}: faded colours meet inside a bend`);
   compare(type.name(), "patterns", patterns, catalogueSnapshot);
   compare(type.name(), "layouts", drawn, drawSnapshot);
   compare(type.name(), "sums", sums, CHECKSUMS, (checksum) => checksum);

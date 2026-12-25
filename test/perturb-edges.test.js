@@ -8,7 +8,7 @@ import { reachOf } from "../src/edges.js";
 import { outlineBox } from "../src/geometry.js";
 import { frameOf, movesOf } from "../src/moves.js";
 import { paint, region } from "../src/patterns.js";
-import { bend, covering, NAMES } from "./perturb-cases.js";
+import { bend, covering, fadedFlat, NAMES, strays } from "./perturb-cases.js";
 import { pixelRows } from "./pixel.js";
 
 const {
@@ -216,11 +216,57 @@ test("edges: a flat colour in a bend has the hairline of a ground, unless it is 
     flat({ overprint: "all" }),
     { ...over(solid("a"), solid("b")), opacity: 0.5 },
     { ...layers(solid("a")), opacity: 0.5 },
+    { ...ground("a"), opacity: 0.5 },
+    { ...layers(ground("a")), opacity: 0.5 },
   ])
     assert.ok(!bent(node).includes(hairline), JSON.stringify(node));
-  // the cells of a lattice faded as one meet as opaque ones do
-  const faded = { ...perturb("comb", {}, lattice(solid("a"))), opacity: 0.5 };
-  assert.ok(drawn(faded).includes(hairline));
+  // where one fade, or one node that multiplies, holds all that meet, they meet as opaque ones do
+  const faded = (node) => ({ ...node, opacity: 0.5 });
+  for (const node of [solid("a"), flat(), ground("a")]) {
+    for (const held of [
+      lattice(node),
+      row({ size: 0.3 }, node),
+      moquette.subdivide({ depth: 2 }, node),
+      layers(lattice(node)),
+    ])
+      assert.ok(
+        drawn(perturb("comb", {}, faded(held))).includes(hairline),
+        JSON.stringify(held),
+      );
+    assert.ok(
+      drawn(faded(perturb("comb", {}, lattice(node)))).includes(hairline),
+    );
+  }
+  assert.ok(!bent(faded(lattice(ground("a")))).includes(hairline));
+  const parts = (node) =>
+    moquette.split("x", [
+      ["*", node],
+      ["*", node],
+    ]);
+  assert.ok(
+    !drawn(perturb("comb", {}, parts(faded(solid("a"))))).includes(hairline),
+  );
+  assert.ok(
+    drawn(perturb("comb", {}, faded(parts(solid("a"))))).includes(hairline),
+  );
+  // a fill is clipped to its box, so its grounds don't reach the next cell's
+  const fill = moquette.fill({ pattern: "checker", opacity: 0.5 });
+  assert.ok(bent(fill).includes(hairline));
+});
+
+test("edges: flat colours that meet in a bend show no darker lines faded one by one, and none faded together", async () => {
+  for (const { name, svg, together } of fadedFlat(moquette)) {
+    const rows = await rowsOf(svg, 480);
+    const found = strays(
+      rows.slice(24, -24).flatMap((r) => [...r].slice(4 * 24, 4 * 456)),
+    );
+    // one by one, what is under them may show faintly between them; two hairlines over each other stray by more than 40
+    const said = `${name}: ${JSON.stringify(found)}`;
+    assert.ok(
+      Math.max(found.lighter, found.darker) <= (together ? 3 : 24),
+      said,
+    );
+  }
 });
 
 test("edges: thin and long regions are filled too", async () => {

@@ -406,7 +406,9 @@ export function renderLayout(layout, w, h, env) {
     multiplied = false,
     // whether the node being drawn is drawn only to find its inks, so nothing in it needs bending
     finding = false,
-    // whether the node being drawn is in something faded, or that multiplies with what is under it, inside a bend
+    // whether the node being drawn is in one of several pieces that meet in a bend, and in something in that piece that is
+    // faded, or multiplies with what is under it
+    meets = false,
     faint = false;
   // the context a layout node's values resolve in: in a pattern's region (F), the pattern's, with its counters, the
   // randomness keyed by the region's place
@@ -469,7 +471,7 @@ export function renderLayout(layout, w, h, env) {
     named,
     bend: !finding,
     kept: plating?.kept,
-    ...(F ? { reuse: false, inBend: F.pctx.inBend, faint } : {}),
+    ...(F ? { reuse: false, inBend: F.pctx.inBend } : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
   });
   // The pattern that fills a region, and its seed: the design's for a slot, seeded by the design and the slot, or one the
@@ -592,8 +594,8 @@ export function renderLayout(layout, w, h, env) {
   // left out when it can't be drawn, so what was being drawn is put back
   function inRegion(node, cell, pctx, open) {
     const before = [glyphs, colours, plating, finding, turned, multiplied];
-    const outer = faint;
-    faint = !!pctx.faint;
+    const outer = [meets, faint];
+    [meets, faint] = [!!pctx.meets, !!pctx.faint];
     try {
       return go(node, 0, 0, cell.w, cell.h, "L", ["(a pattern's region)"], {
         m: cell.m,
@@ -604,7 +606,7 @@ export function renderLayout(layout, w, h, env) {
       [glyphs, colours, plating, finding, turned, multiplied] = before;
       throw e;
     } finally {
-      faint = outer;
+      [meets, faint] = outer;
     }
   }
   /** a box in the frame F with what lies past the open sides of F's region, which only a node that fills it is given */
@@ -769,7 +771,7 @@ export function renderLayout(layout, w, h, env) {
     const before = glyphs,
       outer = faint;
     if (opacity === 0) glyphs = new Map(before);
-    if (opacity < 1 || over === "all") faint = true;
+    if (meets && (opacity < 1 || over === "all")) faint = true;
     const image = over && showsImage(node),
       body = over && !image ? plates(node, box, F, draw, over) : draw();
     glyphs = before;
@@ -989,7 +991,9 @@ export function renderLayout(layout, w, h, env) {
             : "";
         let s = "",
           p = 0;
-        const cuts = [];
+        const cuts = [],
+          outer = meets;
+        meets = true;
         node.parts.forEach(([, child], i) => {
           const len = sizes[i] ?? rest;
           s +=
@@ -1017,6 +1021,7 @@ export function renderLayout(layout, w, h, env) {
           p += len;
           if (i < node.parts.length - 1) cuts.push(p);
         });
+        meets = outer;
         if (ruleW)
           for (const c of cuts)
             s +=

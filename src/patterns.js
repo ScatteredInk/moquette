@@ -825,7 +825,10 @@ function faded(node, ctx, write) {
     checkNumber(node.type, "opacity", resolve(node.opacity, ctx, "opacity")),
   );
   if (opacity > 0)
-    return fade(write(opacity < 1 ? { ...ctx, faint: true } : ctx), opacity);
+    return fade(
+      write(opacity < 1 && ctx.meets ? { ...ctx, faint: true } : ctx),
+      opacity,
+    );
   // at 0 the node is still drawn, so it is refused where it would be at 1, but no later cell is a <use> of one inside it,
   // and its block isn't clipped for it
   write({
@@ -1025,7 +1028,9 @@ function drawnPast(child, cell, ctx, past, inBend) {
     ...ctx,
     open: { cell, by: past },
     inBend,
-    faint: false,
+    // `meets`: in one of several pieces that meet, as a lattice's cells do; `faint`: in something there that is
+    // faded or multiplies
+    ...(ctx.inBend ? {} : { meets: false, faint: false }),
     view: bounds(outward(cell, past)),
     reuse: ctx.reuse && { n: 0, seen: new Map() },
     cellBlocks: null,
@@ -1080,12 +1085,13 @@ function drawNode(node, cell, ctx) {
   switch (node.type) {
     case "ground": {
       const c = colourOf(node, "colour", ctx);
-      // inside subdivide, and in a bend, pieces of one colour meet edge to edge: the same hairline as shapes closes the seam
+      // inside subdivide, and in a bend, pieces of one colour meet edge to edge: the same hairline as shapes closes the seam.
+      // In a bend, two that are each faded would print darker where their hairlines overlap
       return c
         ? piece(
             c,
             () =>
-              `<path d="${boxPath(outward(cell, openOf(ctx, cell)))}" fill="${c}"${ctx.seams || ctx.inBend ? ` stroke="${c}" stroke-width=".5"` : ""}/>`,
+              `<path d="${boxPath(outward(cell, openOf(ctx, cell)))}" fill="${c}"${(ctx.inBend ? !ctx.faint : ctx.seams) ? ` stroke="${c}" stroke-width=".5"` : ""}/>`,
           )
         : "";
     }
@@ -1311,7 +1317,7 @@ function drawNode(node, cell, ctx) {
       // and later identical cells become a <use> offset from it. Inner repeats draw in place.
       const clip = node.clip ?? DEFAULTS.repeat.clip;
       const reuse = ctx.reuse,
-        inner = { ...ctx, reuse: null, inLattice: true };
+        inner = { ...ctx, reuse: null, inLattice: true, meets: true };
       let s = "";
       const reach = 1 + (node.bleed ?? DEFAULTS.repeat.bleed),
         past = openOf(ctx, cell);
@@ -1620,6 +1626,7 @@ function drawNode(node, cell, ctx) {
           key: ctx.key + path,
           idx: { d },
           seams: true,
+          meets: true,
           nest: nestedTo((ctx.nest || 0) + d),
         };
         const tiny = short(c) * scaleOf(c.m) < ctx.minCell * 2;
@@ -1883,13 +1890,12 @@ export const fit = (pattern, w, h, gridded = false) => {
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth, where,
- * named, bend, inBend, faint, open, kept, leftOut }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the nesting
- * of subdivide and ref the drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the
- * drawing and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` is given when a
- * perturb round the drawing bends it (see drawnPast), `faint` says that something round it in the bend is faded or
- * multiplies with what is under it, and `open` is how far its cell's sides are open then, [left, top, right, bottom] (see
- * edges.js); `kept`, a Map, holds what is bent between the films of a node that overprints; `leftOut`, for tests, is
- * bendDrawing's
+ * named, bend, inBend, open, kept, leftOut }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the
+ * nesting of subdivide and ref the drawing starts at, and `depth` the refs around it; `where` and `named` are the place of
+ * the drawing and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` is given when a
+ * perturb round the drawing bends it (see drawnPast), and `open` how far its cell's sides are open then, [left, top, right,
+ * bottom] (see edges.js); `kept`, a Map, holds what is bent between the films of a node that overprints; `leftOut`, for
+ * tests, is bendDrawing's
  */
 export function paint(pattern, cell, opts) {
   const {
@@ -1924,7 +1930,6 @@ export function paint(pattern, cell, opts) {
     named: opts.named,
     bend: opts.bend,
     inBend: opts.inBend,
-    faint: opts.faint,
     kept: opts.kept,
     leftOut: opts.leftOut,
   };

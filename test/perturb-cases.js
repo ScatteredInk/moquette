@@ -349,3 +349,57 @@ export function multiplied(lib) {
     roundFill,
   ];
 }
+
+/**
+ * Flat colours of one colour that meet in a bend, faded, at three times 160 by 160, where a hairline is more than a pixel
+ * wide: each by itself, where two hairlines would print
+ * darker, and together, where nothing shows between them
+ */
+export function fadedFlat(lib) {
+  const { cutout, ground, perturb, repeat, solid } = lib;
+  const faded = (node) => ({ ...node, opacity: 0.5 });
+  const square = { shape: "square", at: [0.5, 0.5], size: [1, 1] };
+  return Object.entries({
+    ground: ground("a"),
+    solid: solid("a"),
+    cutout: cutout({ ...square, colour: "a" }, undefined),
+  }).flatMap(([name, flat]) =>
+    ["comb", "stir"].flatMap((move) => {
+      const drawn = (pattern) =>
+        bend(lib, perturb(move, {}, pattern), [160, 160]).replace(
+          'width="160" height="160"',
+          'width="480" height="480"',
+        );
+      return [
+        {
+          name: `${name}, each faded, ${move}`,
+          svg: drawn(repeat({ across: 5 }, faded(flat))),
+          together: false,
+        },
+        {
+          name: `${name}, faded together, ${move}`,
+          svg: drawn(faded(repeat({ across: 5 }, flat))),
+          together: true,
+        },
+      ];
+    }),
+  );
+}
+/** how much lighter and how much darker than its commonest colour a picture gets, from its pixels, [r, g, b, a, …] */
+export function strays(pixels) {
+  const counts = new Map();
+  for (let i = 0; i < pixels.length; i += 4) {
+    const colour = pixels.slice(i, i + 3).join();
+    counts.set(colour, (counts.get(colour) ?? 0) + 1);
+  }
+  const [[usual]] = [...counts].sort((a, b) => b[1] - a[1]),
+    from = usual.split(",").map(Number);
+  let lighter = 0,
+    darker = 0;
+  for (const colour of counts.keys())
+    colour.split(",").forEach((n, i) => {
+      lighter = Math.max(lighter, n - from[i]);
+      darker = Math.max(darker, from[i] - n);
+    });
+  return { lighter, darker };
+}
