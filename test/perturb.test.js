@@ -18,6 +18,7 @@ import { digestCases, ownDigests } from "./perturb-render.js";
 
 const {
   createGenerator,
+  cutout,
   fill,
   ground,
   layers,
@@ -328,6 +329,53 @@ test("the node clips to its cell, its edge unbent", () => {
     drawn(perturb("stir", {}, ground("a"))).match(/clipPath id/g).length,
     1,
   );
+});
+
+test("an ink that overprints 'all', bent twice, keeps the clip it was first bent in", async () => {
+  // the ink is larger than its cell, and is cut at the cell's edge
+  const cell = layers(
+    ground("b"),
+    cutout({ shape: "square", size: 1.4, colour: "a", overprint: "all" }),
+  );
+  const twice = perturb(
+    "wave",
+    { strength: 0.05 },
+    repeat({ across: 2 }, perturb("stir", {}, cell)),
+  );
+  // once more in cells of its own, and those bent as well, in a region that leaves some out
+  const cells = repeat({ across: 2 }, twice);
+  const region = shape("circle", { size: 0.8 }, perturb("wave", {}, cells));
+  // an ink with an opacity is a group
+  const faint = { shape: "square", size: 1.4, overprint: "all", opacity: 0.5 };
+  const faintTwice = perturb(
+    "wave",
+    {},
+    repeat({ across: 2 }, perturb("stir", {}, cutout(faint))),
+  );
+  for (const pattern of [
+    twice,
+    cells,
+    perturb("wave", { strength: 0.05 }, region),
+    repeat({ across: 2 }, faintTwice),
+  ]) {
+    const svg = bend(moquette, pattern, [160, 160]);
+    const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const [, id] of svg.matchAll(/url\(#([^)]+)\)/g))
+      assert.ok(ids.includes(id), `${id} is in the drawing`);
+    for (const [tag] of svg.matchAll(/<[a-z][^>]*>/gi)) {
+      const names = [...tag.matchAll(/ ([\w:-]+)="/g)].map((m) => m[1]);
+      assert.equal(new Set(names).size, names.length, tag);
+    }
+  }
+  // no ink reaches the cell beside its own, where it would multiply again
+  const png = await toPng(bend(moquette, twice, [160, 160]), { width: 160 });
+  for (let y = 2; y < 160; y += 4)
+    for (let x = 2; x < 160; x += 4)
+      assert.ok(
+        pixel(png, x, y)[1] >= 130,
+        `${pixel(png, x, y)} at ${x}, ${y}`,
+      );
 });
 
 test("an ink that overprints 'all' inside a bend multiplies with what is under it", async () => {
