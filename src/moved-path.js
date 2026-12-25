@@ -187,8 +187,10 @@ function followPiece({ at, length }, a, b, move, { tolerance, step }) {
       const sharp = along <= 0 || along * along < SHARP * before * after;
       if (sharp) corners.add(k);
       // the step from k - 1, or k, is halved. One that folds back may end near where it began, so what counts is how long
-      // it is before it is moved, too
+      // it is before it is moved, too. Where three points in a row are one, the outline is held there, and nothing is hidden
+      const held = before === 0 && after === 0;
       const halve = (own, other, i) =>
+        !held &&
         own <= 4 * step * step &&
         ((sharp && (own > corner || (T[i + 1] - T[i]) * length > finest)) ||
           across > off * other);
