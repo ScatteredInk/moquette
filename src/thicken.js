@@ -170,6 +170,23 @@ function areaIn(points, corners) {
   return Math.abs(areaOf(kept));
 }
 
+/** how much longer twice a radius can be than half a circle is across, when both are written to a hundredth and then moved */
+const ROUNDED = 0.04;
+/**
+ * Whether an outline is a circle in two halves. It can't be told by how wide it is: with its radius rounded up by a
+ * two-hundredth, each half of a circle 7 across bends too little, and the two are a twentieth narrower than long
+ */
+const isCircle = (commands) => {
+  if (commands.map(([letter]) => letter).join("") !== "MAAZ") return false;
+  const [[, ...a], [, r, , sweep, ...b], [, s, , way, ...c]] = commands;
+  return (
+    r === s &&
+    sweep === way &&
+    length(c[0] - a[0], c[1] - a[1]) < ROUNDED &&
+    2 * r - length(b[0] - a[0], b[1] - a[1]) < ROUNDED
+  );
+};
+
 /* ── pieces ──
    A piece is `{ outlines, points, holes, area, width, middle, linear }`: `outlines`, its lines' commands; `points` and
    `holes`, polygons that measure it; `area`, the share of them that is ink; `width`, how wide it is across; `middle(p)`, the
@@ -222,7 +239,8 @@ function shapePiece(outer, holes) {
   }
   const long = to - from,
     wide = right - left,
-    strip = long > LONGER * wide,
+    circle = !holes.length && isCircle(commands),
+    strip = !circle && long > LONGER * wide,
     outlines = [outer, ...holes].map((line) => line.commands);
   const piece = {
     outlines,
@@ -231,7 +249,10 @@ function shapePiece(outer, holes) {
     points,
     holes: holes.map((line) => line.points),
     area: 1,
-    width: Math.min(wide, long),
+    // a circle's is that of a round one of as much ink: a rounding can leave it narrower one way
+    width: circle
+      ? 2 * Math.sqrt(Math.abs(twice) / 2 / Math.PI)
+      : Math.min(wide, long),
     linear: strip,
     middle: () => [cx, cy],
   };
@@ -247,12 +268,14 @@ function shapePiece(outer, holes) {
   } else {
     piece.spot = [cx, cy];
     piece.round =
-      !holes.length &&
-      commands.every(([letter]) => "MAZ".includes(letter)) &&
-      commands.every(
-        ([letter, r]) => letter !== "A" || Math.abs(2 * r - wide) < 0.05 * wide,
-      ) &&
-      Math.abs(long - wide) < 0.05 * wide;
+      circle ||
+      (!holes.length &&
+        commands.every(([letter]) => "MAZ".includes(letter)) &&
+        commands.every(
+          ([letter, r]) =>
+            letter !== "A" || Math.abs(2 * r - wide) < 0.05 * wide,
+        ) &&
+        Math.abs(long - wide) < 0.05 * wide);
   }
   return piece;
 }

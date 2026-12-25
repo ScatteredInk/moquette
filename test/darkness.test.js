@@ -565,6 +565,40 @@ test("a wrap scales what is printed in it, each piece about its own place", asyn
   assert.ok(off < 0.01 * 4 * 240 * 240, `${off} apart`);
 });
 
+test("the size of printed dots grows evenly with how many there are", () => {
+  const dot = shape("circle", { colour: "a", size: 0.6 });
+  let last = Infinity;
+  // as far apart as they are 20 to 72 across a region of 160, in a small one
+  for (let across = 20; across <= 72; across++) {
+    const cells = repeat({ lattice: "hex", cell: 160 / across }, dot),
+      { length } = draw(engrave(layers(ground("b"), cells)), [30, 30]);
+    assert.ok(length < 1.5 * last, `${across} across: ${length} after ${last}`);
+    last = length;
+  }
+});
+
+test("a shape nearly a circle isn't printed as one", () => {
+  // two arcs that meet in a corner at each end, a tenth narrower than long
+  const almond = [
+    ["M", -0.5, 0],
+    ["A", 0.505, 0, 1, 0.5, 0],
+    ["A", 0.505, 0, 1, -0.5, 0],
+    ["Z"],
+  ];
+  const svg = draw(
+    engrave(
+      layers(
+        ground("b"),
+        repeat({ across: 4 }, shape("almond", { colour: "a", size: 0.8 })),
+      ),
+    ),
+    undefined,
+    {},
+    { userShapes: { almond } },
+  );
+  assert.doesNotMatch(svg, /stroke-linecap="round"/);
+});
+
 test("the options of an image's relief are checked", () => {
   const cases = [
     [{ blur: 0.3 }, "engrave's blur must be from 0 to 0.25, not 0.3"],
