@@ -1,7 +1,7 @@
 // The installed version, and the check of the version a look's designs were approved under.
 
 /**
- * The installed version of moquette, such as "0.5.0".
+ * The installed version of moquette, such as "0.6.0".
  * @type {string}
  */
 export const version = "0.5.0";
@@ -21,7 +21,7 @@ export function versionMismatch(declared, installed = version) {
   const m = typeof declared === "string" && MAJOR_MINOR.exec(declared);
   if (!m)
     throw new Error(
-      `the look's moquette must be the major.minor version its designs were approved under, such as "0.5"; it is ${JSON.stringify(declared)}`,
+      `the look's moquette must be the major.minor version its designs were approved under, such as "0.6"; it is ${JSON.stringify(declared)}`,
     );
   const [major, minor] = installed.split(".").map(Number);
   const same = Number(m[1]) === major && (major >= 1 || Number(m[2]) === minor);

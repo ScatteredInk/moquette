@@ -24,7 +24,7 @@ A look: the argument to `createGenerator`.
 | `choices` | object |  | choices with names, one value of each for every design: each key a choice's name, each value the list of its values, such as `{ "treatment": ["black", "duo"] }`, read with byChoice. Explained in [Named choices](../guide/choices.html). |
 | `variants` | object |  | kinds of item with settings of their own: each key a variant's name, each value the settings it has in place of the look's; an item names its own as `variant`. Explained in [Variants](../guide/variants.html). |
 | `defaultVariant` | string |  | the variant of an item that names none; without it, such an item is refused. Explained in [Variants](../guide/variants.html#the-item-s-variant). |
-| `moquette` | string |  | the major.minor version of moquette the look's designs were approved under, such as "0.5". Explained in [The look's version](../guide/designs.html#the-look-s-version). |
+| `moquette` | string |  | the major.minor version of moquette the look's designs were approved under, such as "0.6". Explained in [The look's version](../guide/designs.html#the-look-s-version). |
 
 ### `palette`
 

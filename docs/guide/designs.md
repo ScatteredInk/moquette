@@ -89,27 +89,27 @@ A change to a pattern, a layout or the drawing code changes the output for exist
 
 ### The look's version
 
-A look may hold `moquette`: the major.minor version its designs were approved under, such as `"0.5"`. The application or the designer writes it when the drawings are accepted; moquette never writes it. `version`, exported by moquette, is the installed version, such as `"0.5.0"`:
+A look may hold `moquette`: the major.minor version its designs were approved under, such as `"0.6"`. The application or the designer writes it when the drawings are accepted; moquette never writes it. `version`, exported by moquette, is the installed version, such as `"0.6.0"`:
 
 ```js
 import { version } from 'moquette';
-look.moquette = version.split('.').slice(0, 2).join('.');   // '0.5'
+look.moquette = version.split('.').slice(0, 2).join('.');   // '0.6'
 ```
 
 `createGenerator` refuses a look whose `moquette` names a version that may draw it differently, older or newer: before 1.0, another minor version; from 1.0, another major version. The error names both versions. A look without `moquette` is never refused for its version.
 
 ```js
-createGenerator({ ...look, moquette: '0.4' });
-// Error: the look's designs were approved under moquette 0.4; this is 0.5: list the items that draw differently
-// with changesSince, using createGenerator(look, { upgrading: true }), then set the look's moquette to "0.5"
-createGenerator({ ...look, moquette: '0.4' }, { upgrading: true });   // a generator
+createGenerator({ ...look, moquette: '0.5' });
+// Error: the look's designs were approved under moquette 0.5; this is 0.6: list the items that draw differently
+// with changesSince, using createGenerator(look, { upgrading: true }), then set the look's moquette to "0.6"
+createGenerator({ ...look, moquette: '0.5' }, { upgrading: true });   // a generator
 ```
 
 | option | type | default | effect |
 |---|---|---|---|
 | `upgrading` | boolean | `false` | make the generator for a look whose `moquette` names another version |
 
-`moquette` must be major.minor: `"0.5.0"` is refused.
+`moquette` must be major.minor: `"0.6.0"` is refused.
 
 ### Upgrading
 
@@ -125,7 +125,7 @@ To move a series to a new version, install it with the previous version beside i
 `gen.changesSince(collection, previous, { sizes })` returns `{ fixed, items }`: it lists the stored items whose drawings differ between `previous`, a generator from the previous version, and `gen`:
 
 - `previous` is made from the look as the previous version drew it. A version refuses a look with options added after it, so keep that look, for example from version control.
-- `gen` is made from the same look with the edits this version needs to draw it as before. [From 0.4 to 0.5](#from-0-4-to-0-5) and [From 0.3 to 0.4](#from-0-3-to-0-4) list them. A look that needs none is given to both.
+- `gen` is made from the same look with the edits this version needs to draw it as before. [From 0.4 to 0.5](#from-0-4-to-0-5) and [From 0.3 to 0.4](#from-0-3-to-0-4) list them. A look from 0.5 needs none, and is given to both.
 
 With the [records example](/examples/records)'s collection, its look as it was in 0.4, `lookBefore`, and the same look with its [roles](#from-0-4-to-0-5), `look`:
 
@@ -224,7 +224,7 @@ roles: {
 
 0.4 refuses a look with `roles` or `clip`, so `previous` is made from the look as it was before the edits.
 
-When the listed differences are accepted, set the look's `moquette` to `"0.5"`. Until then, a look whose `moquette` is `"0.4"` needs `upgrading: true`.
+When the listed differences are accepted, set the look's `moquette` to the installed version, `"0.6"`. Until then, a look whose `moquette` is `"0.4"` needs `upgrading: true`.
 
 #### Colours under their contrast
 
@@ -326,6 +326,6 @@ Run it again after each edit, until `items` is empty or holds only differences t
 - `changes` returns `{ fixed, items }` in place of a list of items. Each entry of `items` has the lists `layouts`, `errors`, `unsized` and `problems`, and an item with problems is listed even when its drawings are equal ([Changing the look](/guide/collections#changing-the-look)).
 - `createGenerator` takes options as its second argument, so `looks.map(createGenerator)` is refused: write `looks.map((look) => createGenerator(look))`.
 
-**8. Set the version.** When the listed differences are accepted, set the look's `moquette` to `"0.5"`, the installed version. 0.3 refuses a look with `moquette`, so `lookBefore` has none.
+**8. Set the version.** When the listed differences are accepted, set the look's `moquette` to `"0.6"`, the installed version. 0.3 refuses a look with `moquette`, so `lookBefore` has none.
 
 For a series kept in files, see [Upgrading in the CLI guide](/guide/cli#from-0-3-to-0-4).

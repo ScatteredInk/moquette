@@ -74,7 +74,7 @@ test("from 1.0, a look from another major version is refused, older or newer", (
 test("a look's moquette must be major.minor", () => {
   for (const bad of ["0.4.0", "v0.4", "0", "04.1", "", 0.4, null])
     assert.throws(() => versionMismatch(bad, "0.4.0"), {
-      message: `the look's moquette must be the major.minor version its designs were approved under, such as "0.5"; it is ${JSON.stringify(bad)}`,
+      message: `the look's moquette must be the major.minor version its designs were approved under, such as "0.6"; it is ${JSON.stringify(bad)}`,
     });
 });
 
