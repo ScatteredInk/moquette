@@ -8,7 +8,14 @@ import { reachOf } from "../src/edges.js";
 import { outlineBox } from "../src/geometry.js";
 import { frameOf, movesOf } from "../src/moves.js";
 import { paint, region } from "../src/patterns.js";
-import { bend, covering, fadedFlat, NAMES, strays } from "./perturb-cases.js";
+import {
+  bend,
+  covering,
+  fadedFlat,
+  meetsWell,
+  NAMES,
+  strays,
+} from "./perturb-cases.js";
 import { pixelRows } from "./pixel.js";
 
 const {
@@ -255,16 +262,17 @@ test("edges: a flat colour in a bend has the hairline of a ground, unless it is 
 });
 
 test("edges: flat colours that meet in a bend show no darker lines faded one by one, and none faded together", async () => {
-  for (const { name, svg, together } of fadedFlat(moquette)) {
-    const rows = await rowsOf(svg, 480);
-    const found = strays(
-      rows.slice(24, -24).flatMap((r) => [...r].slice(4 * 24, 4 * 456)),
+  const strayed = async (svg) =>
+    strays(
+      (await rowsOf(svg, 480)).flatMap((r) => [...r]),
+      480,
     );
-    // one by one, what is under them may show faintly between them; two hairlines over each other stray by more than 40
-    const said = `${name}: ${JSON.stringify(found)}`;
+  for (const drawing of fadedFlat(moquette)) {
+    const drawn = await strayed(drawing.svg);
+    const faulty = await strayed(drawing.faulty);
     assert.ok(
-      Math.max(found.lighter, found.darker) <= (together ? 3 : 24),
-      said,
+      meetsWell(drawing, drawn, faulty),
+      `${drawing.name}: ${JSON.stringify({ drawn, faulty })}`,
     );
   }
 });
