@@ -381,6 +381,11 @@ export function fadedFlat(lib) {
           svg: drawn(faded(repeat({ across: 5 }, flat))),
           together: true,
         },
+        {
+          name: `${name}, blocks faded together, ${move}`,
+          svg: drawn(faded(lib.subdivide({ depth: 3 }, flat))),
+          together: true,
+        },
       ];
     }),
   );
