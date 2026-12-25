@@ -65,6 +65,7 @@ export {
   dome,
   teeth,
   wave,
+  ramp,
   add,
   subtract,
   multiply,

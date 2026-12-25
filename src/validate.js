@@ -25,6 +25,7 @@ import {
 } from "./patterns.js";
 import { DEFAULTS } from "./defaults.js";
 import {
+  checkRelief,
   isRelief,
   knownSettings,
   missingSetting,
@@ -904,7 +905,43 @@ export function checkMovesValue(v, path, cells) {
     );
 }
 
-/** a perturb's settings: each one its perturbation has, and what it takes, written plainly or given by a value */
+/**
+ * what a setting of a perturbation is given, or an option of a relief, written plainly or by a value: every constant it can
+ * be is one the option takes. `what` names it in errors, before "must be"
+ */
+function checkGiven(x, option, what, at) {
+  checkValue(x, at);
+  const refuse = (leaf, kind = option.kind, where = at) =>
+    fail(where, `${what}must be ${TAKES[kind]}, not ${brief(leaf)}`);
+  const checkNumbers = (n, where) => {
+    for (const leaf of leaves(n)) {
+      if (isRelief(leaf))
+        fail(
+          where,
+          option.kind === "varies"
+            ? "a value can't give a relief; use the value inside the relief, or put a table of two perturb nodes where a child stands"
+            : `${what}must be one number for the whole region, not a relief`,
+        );
+      if (!isNumber(leaf)) refuse(leaf, "number", where);
+    }
+    for (const leaf of givenLeaves(n)) {
+      const problem = rangeProblem(leaf, option);
+      if (problem) fail(where, `${what}${problem}`);
+    }
+  };
+  if (option.kind === "place")
+    for (const leaf of leaves(x)) {
+      if (!Array.isArray(leaf) || leaf.length !== 2) refuse(leaf);
+      leaf.forEach((n, i) => {
+        checkNumbers(n, `${at}[${i}]`);
+      });
+    }
+  else if (option.kind === "flag") {
+    for (const leaf of leaves(x)) if (typeof leaf !== "boolean") refuse(leaf);
+  } else checkNumbers(x, at);
+}
+
+/** a perturb's settings: each one its perturbation has, and what it takes: a value, or a relief where it can vary */
 function checkSettings(name, settings, path, mine) {
   if (!isObject(settings))
     fail(path, "must be an object of the perturbation's settings");
@@ -916,38 +953,11 @@ function checkSettings(name, settings, path, mine) {
       use = own(uses, s);
     if (!use) fail(path, noSetting(name, s, def));
     if (x === undefined) continue;
-    checkValue(x, at);
-    const refuse = (leaf, where = at) =>
-      fail(
-        where,
-        `${name}'s ${s} must be ${TAKES[where === at ? use.kind : "number"]}, not ${brief(leaf)}`,
-      );
-    const checkNumbers = (n, where) => {
-      for (const leaf of leaves(n)) {
-        if (isRelief(leaf))
-          fail(
-            where,
-            use.kind === "varies"
-              ? "a relief as a setting isn't available yet; give a number"
-              : `${name}'s ${s} must be one number for the whole region, not a relief`,
-          );
-        if (!isNumber(leaf)) refuse(leaf, where);
-      }
-      for (const leaf of givenLeaves(n)) {
-        const problem = rangeProblem(leaf, use);
-        if (problem) fail(where, `${name}'s ${s} ${problem}`);
-      }
-    };
-    if (use.kind === "place")
-      for (const leaf of leaves(x)) {
-        if (!Array.isArray(leaf) || leaf.length !== 2) refuse(leaf);
-        leaf.forEach((n, i) => {
-          checkNumbers(n, `${at}[${i}]`);
-        });
-      }
-    else if (use.kind === "flag") {
-      for (const leaf of leaves(x)) if (typeof leaf !== "boolean") refuse(leaf);
-    } else checkNumbers(x, at);
+    if (use.kind === "varies" && isRelief(x))
+      checkRelief(x, at, (v, option, where) => {
+        checkGiven(v, option, "", where);
+      });
+    else checkGiven(x, use, `${name}'s ${s} `, at);
   }
   if (missing) fail(path, `"${name}" needs "${missing}"`);
 }

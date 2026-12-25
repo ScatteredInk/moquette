@@ -47,6 +47,7 @@ Every setting and its default is in the [reference](/reference/looks#perturb). `
 - An angle is in degrees, clockwise. `along` is the way the drawing is dragged: `0` to the right, `90` down.
 - `reach` is the distance from the line of a `tine`, or the circle of a `stir`, at which the drawing moves about half as far as on it; at three times that distance, about a quarter as far. For a `comb`, whose tines are narrower, it moves about a quarter as far at `reach`. So a small `reach` cuts a narrow furrow, and a large one moves everything near it.
 - A `strength` below 0 bends the other way.
+- A `strength` can [differ from point to point](#a-strength-that-varies).
 - A setting can be a [value](/guide/patterns#values), worked out once for the node. The name can't be one: to choose between two perturbations, give a table of two `perturb` nodes where a child stands.
 
 <div class="example">
@@ -81,6 +82,49 @@ An item without the param `storm` is drawn unbent, and `{ params: { storm: .2 } 
 </div>
 
 The first is drawn for an item whose `weather` is `storm`, and the second for any other. A layout with a [fixed design](/guide/layouts#fixed-designs) reads nothing of the item: give it a pattern of its own, bent, under another name.
+
+## A strength that varies
+
+`strength` can be a relief: a number worked out at every point, from where the point is. The bend is then calm in one part of the region and strong in another. Here none of the comb shows on the left, and all of it on the right:
+
+<div class="example">
+
+<div v-html="ex.examples.fade.code"></div>
+
+<div v-html="ex.examples.fade.svg"></div>
+</div>
+
+`beside(270, [0, 0])` is how far a point is from the region's left edge. `ramp` turns that into 0 up to `.3` and 1 from `.9`, rising smoothly between, and `multiply` makes 1 a strength of `.14`. In JSON: `{ "relief": "multiply", "of": [0.14, { "relief": "ramp", "of": { "relief": "beside", "along": 270, "at": [0, 0] }, "from": 0.3, "to": 0.9 }] }`.
+
+`dome` and `bump` gather a bend round a place:
+
+<div class="example">
+
+<div v-html="ex.examples.dome.code"></div>
+
+<div v-html="ex.examples.dome.svg"></div>
+</div>
+
+The other [reliefs](#reliefs) are listed below, with the way each reads `along`.
+
+- Places and lengths are of the region the perturbation bends, as its settings' are.
+- Any number or place in a relief can be a [value](/guide/patterns#values), worked out once for the node: `multiply(param('storm', 0), ramp(…))` leaves an item without the param as it was, byte for byte. A value can't give a relief.
+- Of the library's settings, only `strength` can be a relief, and in a perturbation of [your own](#writing-your-own), a setting used only in amounts. Every other is one number, or one place, for the whole region.
+- It names no settings: a string in it is refused.
+- A strength that grows without end across the region, such as `multiply(-3, beside(0, [0, 0]))` on a `tine`, can leave part of the page bare: what it brings in lies farther out than the drawing is carried past its edges. A relief that stays between two values, such as `ramp` or `dome`, doesn't.
+
+### Folds
+
+Where a strength changes faster than the drawing has room for, the drawing is laid over itself, like cloth:
+
+<div class="example">
+
+<div v-html="ex.examples.fold.code"></div>
+
+<div v-html="ex.examples.fold.svg"></div>
+</div>
+
+This happens where a push, such as a comb's, weakens quickly in the direction it drags, and in a `fisheye` stronger than 1.25. Shapes keep the order they are painted in, so a later one lies on top on both sides of the fold. Where a strong bend folds a shape over itself, the ground can show through it. A ramp over a longer distance, or a lower strength, unfolds it.
 
 ## Where it stands
 
@@ -248,6 +292,7 @@ An amount that differs from point to point is a relief: a number worked out at e
 | `dome(of, reach)` | 1 where `of` is 0, and 0 from `reach` outward |
 | `teeth(of, { spacing, reach, alternate })` | a tooth at every `spacing`, 1 high and a quarter as high at `reach` from it; with `alternate`, every other one is below 0 |
 | `wave(of, length)` | 0, 1, 0 and −1 over each `length` |
+| `ramp(of, from, to)` | 0 where `of` is up to `from`, 1 once it is `to`, and smooth between. With `from` above `to`, it falls |
 | `add`, `subtract`, `multiply`, `divide`, `largest`, `smallest` | a sum on two or more numbers and reliefs, from the left |
 
 `beside` gives the four sides of a place:
@@ -261,7 +306,7 @@ An amount that differs from point to point is a relief: a number worked out at e
 
 It is measured in the region's shorter side, as every length is. With `whole`, `beside(0, at, { whole: true })`, it is a fraction of the region's whole length across the line: the height for a line running along `0` or `180`, the width for `90` or `270`. From the top edge to the bottom one is then 1 in a region of any shape. `tilt` is counted so.
 
-A relief stands in `by`, in another relief's `of` and in the sums there. Every other option, such as `along`, `at` or `reach`, is one thing for the whole region: written plainly, a setting or a sum on settings, but not a relief.
+A relief stands in `by`, in another relief's `of` and in the sums there, and [where the perturbation is applied](#a-strength-that-varies). Every other option, such as `along`, `at` or `reach`, is one thing for the whole region: written plainly, a setting or a sum on settings, but not a relief.
 
 The amount must be a finite number at every point, so what a `divide` divides by is kept away from 0: `divide('strength', largest(distance('at'), .05))`.
 

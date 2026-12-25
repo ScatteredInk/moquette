@@ -2849,3 +2849,99 @@ test("a sleeve bent by the look's own perturbation: stored in the config, render
     /perturbations\.marbled\.moves\[1\]\.settings\.strength\.of\[0\]: no setting "strenght"; its settings are along, strength/,
   );
 });
+
+test("a sleeve calm on one side: a stored look fades its bend with a relief, compose keeps the designs, and render writes the library's SVG (#265 L22)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  delete look.layouts.picture;
+  delete look.sizes.picture;
+  const drafts = parseCollection(readFileSync(RECORDS, "utf8")).map(
+    ({ images, content, design, ...item }) => item,
+  );
+  // none on the left, and as much as the item's param says from nine tenths of the shorter side
+  const fading = (relief) => ({
+    ...look,
+    patterns: Object.fromEntries(
+      Object.entries(look.patterns).map(([name, child]) => [
+        name,
+        {
+          type: "perturb",
+          name: "comb",
+          settings: {
+            strength: {
+              relief: "multiply",
+              of: [{ value: "param", name: "combed", otherwise: 0.14 }, relief],
+            },
+          },
+          child,
+        },
+      ]),
+    ),
+  });
+  const across = {
+    relief: "ramp",
+    of: { relief: "beside", along: 270, at: [0, 0] },
+    from: 0.35,
+    to: 0.9,
+  };
+  const save = (name, config) =>
+    writeFileSync(join(dir, name), JSON.stringify(config));
+  save("plain.json", look);
+  save("calm.json", fading(across));
+  const composed = ["plain.json", "calm.json"].map((config) => {
+    writeFileSync(join(dir, "items.json"), formatCollection(drafts));
+    const r = moquette(dir, "compose", config, "--items", "items.json");
+    assert.equal(r.code, 0, r.err);
+    return readFileSync(join(dir, "items.json"), "utf8");
+  });
+  assert.equal(composed[1], composed[0]);
+  // one whose param is 0 is drawn as it is without the perturbation
+  const [first, ...others] = parseCollection(composed[0]),
+    items = [{ ...first, params: { ...first.params, combed: 0 } }, ...others];
+  writeFileSync(join(dir, "items.json"), formatCollection(items));
+  const r = moquette(
+    dir,
+    "render",
+    "calm.json",
+    "--items",
+    "items.json",
+    "-o",
+    "out",
+  );
+  assert.equal(r.code, 0, r.err);
+  const written = files(join(dir, "out"));
+  const [gen, plain] = [fading(across), look].map((config) =>
+    createGenerator({
+      ...config,
+      fonts: Object.fromEntries(
+        Object.entries(config.fonts).map(([k, f]) => [
+          k,
+          loadFont(readFileSync(join(EXAMPLES, f))),
+        ]),
+      ),
+    }),
+  );
+  for (const item of items) {
+    const { svg } = gen.draw(item, "sleeve");
+    const file = written.find(
+      (f) => f.includes(item.id) && f.includes("sleeve") && f.endsWith(".svg"),
+    );
+    assert.equal(readFileSync(join(dir, "out", file), "utf8"), `${svg}\n`);
+    assert.equal(
+      svg === plain.draw(item, "sleeve").svg,
+      item.id === first.id,
+      item.id,
+    );
+  }
+
+  save("wrong.json", fading({ ...across, to: 0.35 }));
+  const wrong = moquette(dir, "vocabulary", "wrong.json");
+  assert.equal(wrong.code, 1);
+  assert.match(
+    wrong.err,
+    /patterns\.\w+\.settings\.strength\.of\[1\]: ramp's from and to must differ, not both be 0\.35/,
+  );
+});

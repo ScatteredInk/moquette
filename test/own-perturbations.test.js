@@ -466,7 +466,7 @@ test("each mistake in a definition is refused when the generator is made, naming
     ],
     [
       by({ relief: "hill", of: 1 }),
-      `${FIRST}.by: "hill" is not a relief; use one of beside, distance, bump, dome, teeth, wave, add, subtract, multiply, divide, largest, smallest`,
+      `${FIRST}.by: "hill" is not a relief; use one of beside, distance, bump, dome, teeth, wave, ramp, add, subtract, multiply, divide, largest, smallest`,
     ],
     [by(add(1)), `${FIRST}.by: add needs two or more to work on`],
     [

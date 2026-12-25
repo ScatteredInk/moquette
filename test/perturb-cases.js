@@ -287,6 +287,39 @@ export function perturbedCases(lib) {
         SIZES[0],
       ),
     );
+  const { beside, distance, dome, multiply, ramp } = lib;
+  // none at the left edge and all of it at the right, and strongest round a place
+  const across = ramp(beside(270, [0, 0]), 0.2, 0.9),
+    round = dome(distance([0.6, 0.4]), range(0.35, 0.45));
+  out["relief across a region"] = () =>
+    SIZES.map((size) =>
+      bend(
+        lib,
+        perturb("comb", { strength: multiply(0.14, across) }, seigaiha),
+        size,
+      ),
+    );
+  out["relief round a place"] = one(
+    perturb("wave", { strength: multiply(0.1, round) }, checker),
+  );
+  out["relief in a lattice's cells"] = one(
+    repeat(
+      { across: 2 },
+      perturb("stir", { strength: multiply(160, across) }, dots),
+    ),
+  );
+  // falling so fast along the comb's own way that the drawing is laid over itself
+  out["relief that folds"] = one(
+    perturb(
+      "comb",
+      { strength: multiply(0.6, ramp(beside(0, [0, 0]), 0.8, 0.3)) },
+      seigaiha,
+    ),
+  );
+  out["relief that folds, overprinting all"] = one(
+    perturb("fisheye", { strength: multiply(3, across) }, dots),
+    { overprint: "all" },
+  );
   return { ...out, ...roundFills(lib, dots) };
 }
 

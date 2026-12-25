@@ -91,6 +91,7 @@ A relief is `{ relief: kind, … }`, a number worked out at each point of the dr
 | [`dome`](api/functions/dome.html) | `of`: number or relief; `reach`: number above 0 | 1 where `of` is 0, and 0 from `reach` outward |
 | [`teeth`](api/functions/teeth.html) | `of`: number or relief; `spacing`: number above 0; `reach`: number above 0; `alternate`: `true` or `false`, optional | a tooth, 1 high, at every `spacing` of `of`, a quarter as high at `reach` from it; with `alternate`, every other one is below 0 |
 | [`wave`](api/functions/wave.html) | `of`: number or relief; `length`: number above 0 | 0, 1, 0 and −1 over each `length` of `of` |
+| [`ramp`](api/functions/ramp.html) | `of`: number or relief; `from`: number; `to`: number | 0 where `of` is up to `from`, 1 once it is `to`, and smooth between; `from` may be above `to`, and then it falls |
 | [`add`](api/functions/add.html) | `of`: list of two or more numbers and reliefs | the sum of the list `of` |
 | [`subtract`](api/functions/subtract.html) | `of`: list of two or more numbers and reliefs | the first of the list `of`, less each of the others |
 | [`multiply`](api/functions/multiply.html) | `of`: list of two or more numbers and reliefs | the product of the list `of` |
@@ -294,7 +295,7 @@ A pattern node that bends what its child draws by a perturbation, one of the lib
 | `settings` | object |  | the settings that differ from its defaults |
 | `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast | required | what is bent |
 
-The library, each perturbation with its settings and their defaults:
+The library, each perturbation with its settings and their defaults. A `strength` can also [differ from point to point](../guide/perturbations.html#a-strength-that-varies); every other setting is one for the whole region.
 
 | name | does | settings and defaults | strength is |
 |---|---|---|---|

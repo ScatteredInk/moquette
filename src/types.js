@@ -257,10 +257,10 @@
 
 /**
  * A relief: a number worked out at each point of the drawing. `relief` is its kind, and the other options go with the kind.
- * Made by beside(), distance(), bump(), dome(), teeth(), wave(), add(), subtract(), multiply(), divide(), largest() and
+ * Made by beside(), distance(), bump(), dome(), teeth(), wave(), ramp(), add(), subtract(), multiply(), divide(), largest() and
  * smallest().
  * @typedef {object} ReliefNode
- * @property {'beside' | 'distance' | 'bump' | 'dome' | 'teeth' | 'wave' | 'add' | 'subtract' | 'multiply' | 'divide' | 'largest' | 'smallest'} relief
+ * @property {'beside' | 'distance' | 'bump' | 'dome' | 'teeth' | 'wave' | 'ramp' | 'add' | 'subtract' | 'multiply' | 'divide' | 'largest' | 'smallest'} relief
  * @property {Setting<number>} [along]  of beside: the direction of the line, in degrees
  * @property {Setting<[number, number]>} [at]  of beside: a place the line runs through; of distance: the place measured from
  * @property {Setting<boolean>} [whole]  of beside: measures in the region's whole length across the line, not in its shorter side (default false)
@@ -270,6 +270,8 @@
  * @property {Setting<number>} [spacing]  of teeth: from one tooth to the next
  * @property {Setting<boolean>} [alternate]  of teeth: every other tooth is below 0
  * @property {Setting<number>} [length]  of wave: how long each wave is
+ * @property {Setting<number>} [from]  of ramp: where it is 0, and past it
+ * @property {Setting<number>} [to]  of ramp: where it is 1, and past it
  */
 
 /**
@@ -313,9 +315,10 @@
 
 /**
  * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
- * `false`, or a value that gives one. A place is a fraction of the region's width and height, a length a fraction of its
- * shorter side, and an angle in degrees, clockwise.
- * @typedef {Record<string, Value<number | boolean | [number, number]> | [Value<number>, Value<number>]>} PerturbationSettings
+ * `false`, or a value that gives one. A `strength` may also be a relief, a number that differs from point to point. A place
+ * is a fraction of the region's width and height, a length a fraction of its shorter side, and an angle in degrees,
+ * clockwise.
+ * @typedef {Record<string, Value<number | boolean | [number, number]> | [Value<number>, Value<number>] | ReliefNode>} PerturbationSettings
  */
 
 /**
