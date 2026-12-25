@@ -352,59 +352,81 @@ export function multiplied(lib) {
 
 /**
  * Flat colours of one colour that meet in a bend, faded, at three times 160 by 160, where a hairline is more than a pixel
- * wide: each by itself, where two hairlines would print
- * darker, and together, where nothing shows between them
+ * wide: each by itself, where two hairlines would print twice, and together, where nothing shows between them. `faulty` is
+ * the same with the hairline where it should have none, or none where it should have it
  */
 export function fadedFlat(lib) {
   const { cutout, ground, perturb, repeat, solid } = lib;
   const faded = (node) => ({ ...node, opacity: 0.5 });
   const square = { shape: "square", at: [0.5, 0.5], size: [1, 1] };
+  const hairline = `stroke="${COLOURS.a}" stroke-width=".5"`;
   return Object.entries({
     ground: ground("a"),
     solid: solid("a"),
     cutout: cutout({ ...square, colour: "a" }, undefined),
   }).flatMap(([name, flat]) =>
     ["comb", "stir"].flatMap((move) => {
-      const drawn = (pattern) =>
-        bend(lib, perturb(move, {}, pattern), [160, 160]).replace(
+      const drawn = (said, pattern, together) => {
+        const svg = bend(lib, perturb(move, {}, pattern), [160, 160]).replace(
           'width="160" height="160"',
           'width="480" height="480"',
         );
+        return {
+          name: `${name}, ${said}, ${move}`,
+          together,
+          svg,
+          faulty: together
+            ? svg.replace(/ stroke(-width)?="[^"]*"/g, "")
+            : svg.replaceAll("<path ", `<path ${hairline} `),
+        };
+      };
       return [
-        {
-          name: `${name}, each faded, ${move}`,
-          svg: drawn(repeat({ across: 5 }, faded(flat))),
-          together: false,
-        },
-        {
-          name: `${name}, faded together, ${move}`,
-          svg: drawn(faded(repeat({ across: 5 }, flat))),
-          together: true,
-        },
-        {
-          name: `${name}, blocks faded together, ${move}`,
-          svg: drawn(faded(lib.subdivide({ depth: 3 }, flat))),
-          together: true,
-        },
+        drawn("each faded", repeat({ across: 5 }, faded(flat)), false),
+        drawn("faded together", faded(repeat({ across: 5 }, flat)), true),
+        drawn(
+          "blocks faded together",
+          faded(lib.subdivide({ depth: 3 }, flat)),
+          true,
+        ),
       ];
     }),
   );
 }
-/** how much lighter and how much darker than its commonest colour a picture gets, from its pixels, [r, g, b, a, …] */
-export function strays(pixels) {
-  const counts = new Map();
-  for (let i = 0; i < pixels.length; i += 4) {
-    const colour = pixels.slice(i, i + 3).join();
-    counts.set(colour, (counts.get(colour) ?? 0) + 1);
-  }
-  const [[usual]] = [...counts].sort((a, b) => b[1] - a[1]),
-    from = usual.split(",").map(Number);
-  let lighter = 0,
-    darker = 0;
-  for (const colour of counts.keys())
-    colour.split(",").forEach((n, i) => {
-      lighter = Math.max(lighter, n - from[i]);
-      darker = Math.max(darker, from[i] - n);
-    });
-  return { lighter, darker };
+/**
+ * How far the pixels of such a picture, [r, g, b, a, …] in rows of `width`, stray from the faded colour, leaving out its
+ * edges: `bare` towards what is under it, 1 being all of the way, and `twice` the other way, as where it is printed twice.
+ * With each, the pixel that strays most
+ */
+export function strays(pixels, width) {
+  const rgb = (hex) =>
+    [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  const under = rgb(COLOURS.under),
+    usual = rgb(COLOURS.a).map((n, i) => (n + under[i]) / 2),
+    way = under.map((n, i) => n - usual[i]),
+    whole = way.reduce((sum, n) => sum + n * n, 0),
+    edge = width / 20;
+  const found = { bare: 0, twice: 0, barest: null, darkest: null };
+  for (let y = edge; y < width - edge; y++)
+    for (let x = edge; x < width - edge; x++) {
+      const i = 4 * (y * width + x),
+        colour = [pixels[i], pixels[i + 1], pixels[i + 2]];
+      const far =
+        way.reduce((sum, n, k) => sum + n * (colour[k] - usual[k]), 0) / whole;
+      if (far > found.bare) {
+        found.bare = far;
+        found.barest = [x, y, colour];
+      }
+      if (-far > found.twice) {
+        found.twice = -far;
+        found.darkest = [x, y, colour];
+      }
+    }
+  return found;
 }
+/**
+ * Whether faded colours that meet show no fault. Together, what is under them shows nowhere. Each faded by itself, it may show
+ * faintly between them, but nothing is printed twice: far less than in the faulty drawing in the same renderer, as renderers
+ * smooth edges differently
+ */
+export const meetsWell = ({ together }, drawn, faulty) =>
+  together ? drawn.bare <= 0.1 : drawn.twice <= Math.max(0.1, faulty.twice / 3);

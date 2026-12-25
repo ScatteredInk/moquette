@@ -38,7 +38,7 @@ import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(
 import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))};
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import * as moquette from ${JSON.stringify(here("../src/index.js"))};
-import { fadedFlat, multiplied, perturbed, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
+import { fadedFlat, meetsWell, multiplied, perturbed, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
 import { changes, pairs, SIZE, svgOf } from ${JSON.stringify(here("../test/small-cases.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
@@ -70,8 +70,11 @@ window.multiplied = () => Promise.all(multiplied(moquette).map(async ({ svg, poi
   return points.map(([x, y, colour]) => ({ at: [x, y], colour, got: [...pen.getImageData(x, y, 1, 1).data].slice(0, 3) }));
 }));
 // how far a browser's pixels stray where faded flat colours meet inside a bend
-window.fadedFlat = () => Promise.all(fadedFlat(moquette).map(async ({ name, svg, together }) =>
-  ({ name, together, ...strays([...(await penOf(svg, 480)).getImageData(24, 24, 432, 432).data]) })));
+window.fadedFlat = () => Promise.all(fadedFlat(moquette).map(async (drawing) => {
+  const strayed = async (svg) => strays((await penOf(svg, 480)).getImageData(0, 0, 480, 480).data, 480);
+  const [drawn, faulty] = [await strayed(drawing.svg), await strayed(drawing.faulty)];
+  return { name: drawing.name, drawn, faulty, well: meetsWell(drawing, drawn, faulty) };
+}));
 const pixelsOf = async (body, crisp, side) => {
   const image = new Image();
   image.src = URL.createObjectURL(new Blob([svgOf(body, crisp)], { type: 'image/svg+xml' }));
@@ -179,16 +182,16 @@ for (const type of [chromium, firefox, webkit]) {
       `${type.name()}: an ink that multiplies inside a bend is ${got} at ${at}, expected ${colour}`,
     );
   if (!flat.length) console.log(`${type.name()}: ink multiplies inside a bend`);
-  // one by one, a line of what is under them may show faintly; together, none
-  const seams = faded.filter(
-    ({ together, lighter, darker }) =>
-      Math.max(lighter, darker) > (together ? 3 : 36),
-  );
+  // the pixels that stray most are listed: builds of one browser smooth edges differently
+  const said = ({ bare, barest, twice, darkest }) =>
+    `bare ${bare.toFixed(2)} at ${barest}, twice ${twice.toFixed(2)} at ${darkest}`;
+  const seams = faded.filter(({ well }) => !well);
   failed += seams.length;
-  for (const { name, lighter, darker } of seams)
-    console.error(
-      `${type.name()}: ${name}, strays by ${lighter} lighter and ${darker} darker inside a bend`,
-    );
+  for (const { name, drawn, faulty, well } of faded)
+    if (!well || name.startsWith("ground"))
+      (well ? console.log : console.error)(
+        `${type.name()}: ${name}: ${said(drawn)}; faulty: ${said(faulty)}`,
+      );
   if (!seams.length)
     console.log(`${type.name()}: faded colours meet inside a bend`);
   compare(type.name(), "patterns", patterns, catalogueSnapshot);
