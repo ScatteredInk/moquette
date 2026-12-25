@@ -39,7 +39,7 @@ import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(
 import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))};
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import * as moquette from ${JSON.stringify(here("../src/index.js"))};
-import { clippedPieces, fadedFlat, holed, holesThatMeet, meetsWell, meetsWhole, multiplied, ownPerturbed, parted, perturbed, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
+import { clippedPieces, cut, fadedFlat, holed, holesThatMeet, meetsWell, meetsWhole, multiplied, ownPerturbed, parted, perturbed, seams, seamsShow, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
 import { darkened, MEASURED, photograph } from ${JSON.stringify(here("../test/darkness-cases.js"))};
 import { changes, pairs, SIZE, svgOf } from ${JSON.stringify(here("../test/small-cases.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
@@ -56,7 +56,7 @@ window.renderPatterns = () => Object.fromEntries(names.map((name) => [name,
 window.checksums = checksums;
 window.sharedPaths = sharedPaths;
 window.pathChecksums = pathChecksums;
-window.renderPerturbed = () => ({ ...perturbed(moquette), ...ownPerturbed(moquette), ...holed(moquette), ...parted(moquette), ...darkened(moquette) });
+window.renderPerturbed = () => ({ ...perturbed(moquette), ...ownPerturbed(moquette), ...holed(moquette), ...parted(moquette), ...darkened(moquette), ...cut(moquette) });
 window.toDarkness = async (wasm) => {
   const got = await moquette.toDarkness(photograph(), { across: 16, wasm: bytes(wasm) });
   return JSON.stringify(got) === JSON.stringify(MEASURED) ? null : got;
@@ -81,6 +81,9 @@ window.clippedPieces = () => Promise.all(clippedPieces(moquette).map(async ({ na
     strays((await penOf(s, 480)).getImageData(0, 0, 480, 480).data, 480, 1)));
   return { name, drawn, lined, well: meetsWhole(drawn, lined) };
 }));
+// how far the pixels where pieces of a cut meet are from their one colour, of 255, at one and at two pixels a unit
+window.seams = () => Promise.all(Object.entries(seams(moquette)).map(async ([name, svg]) => ({ name, far: await Promise.all([240, 480].map(async (side) =>
+  seamsShow((await penOf(svg.replace('width="240" height="240"', 'width="' + side + '" height="' + side + '"'), side)).getImageData(0, 0, side, side).data, side))) })));
 // how far a browser's pixels stray where faded flat colours meet inside a bend
 window.fadedFlat = () => Promise.all(fadedFlat(moquette).map(async (drawing) => {
   const strayed = async (svg) => strays((await penOf(svg, 480)).getImageData(0, 0, 480, 480).data, 480);
@@ -177,6 +180,7 @@ for (const type of [chromium, firefox, webkit]) {
   const inks = (await page.evaluate(() => window.multiplied())).flat();
   const faded = await page.evaluate(() => window.fadedFlat());
   const pieces = await page.evaluate(() => window.clippedPieces());
+  const cuts = await page.evaluate(() => window.seams());
   const small = await page.evaluate(() => window.smallPictures());
   const measured = await page.evaluate((w) => window.toDarkness(w), wasm64);
   await browser.close();
@@ -233,6 +237,14 @@ for (const type of [chromium, firefox, webkit]) {
     );
   if (!apart.length)
     console.log(`${type.name()}: clipped pieces meet inside a bend`);
+  const lined = cuts.filter(({ far }) => far.some((n) => n > 16));
+  failed += lined.length;
+  for (const { name, far } of lined)
+    console.error(
+      `${type.name()}: ${name}: pieces meet with a line, ${far.join(" and ")} of 255`,
+    );
+  if (!lined.length)
+    console.log(`${type.name()}: the pieces of a cut meet without a line`);
   compare(type.name(), "patterns", patterns, catalogueSnapshot);
   compare(type.name(), "layouts", drawn, drawSnapshot);
   compare(type.name(), "sums", sums, CHECKSUMS, (checksum) => checksum);

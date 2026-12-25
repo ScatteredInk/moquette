@@ -33,6 +33,19 @@ const inverse = ([a, b, c, d]) => {
   const det = a * d - b * c;
   return [d / det, -b / det, -c / det, a / det];
 };
+/** the inverse of a whole matrix */
+const wholeInverse = (m) => {
+  const [a, b, c, d] = inverse(m);
+  return mul([a, b, c, d, 0, 0], translate(-m[4], -m[5]));
+};
+
+// a piece of a cut, as pieces.js writes it: a mask, and in it a group or a <use> that is a layer of its own
+const PIECE =
+  /(<g mask="url\(#[^"]*\)">(?:<path d="[^"]*" fill="#000"\/>)?<(?:g|use href="[^"]*")) style="isolation:isolate"/g;
+
+/** the mask of a piece whose outline isn't bent: the outline alone */
+const OUTLINE =
+  /<mask id="([^"]*)" maskUnits="userSpaceOnUse"[^>]*>(<path d="[^"]*") fill="#fff"\/><\/mask>/g;
 
 /** the id in url(#id), or undefined */
 const idIn = (v) => v?.match(/^url\(#(.*)\)$/)?.[1];
@@ -67,13 +80,14 @@ const matrixOf = (transform = "") => {
 };
 
 /**
- * The layers of an SVG: { holders, others, growth, filtered }; false for an SVG with none, null for one that isn't measured.
+ * The layers of an SVG: { holders, others, growth, filtered, pieces }; false for an SVG with none, null for one that isn't
+ * measured. `pieced` is whether it is in pieces (piecesBoxed), and `pieces` are then those that hold no layer in a layer, but for pieces.
  * Only a layer in a layer is cut by where the one round it begins: `holders` are the outermost layers that hold others,
  * and `others` everything else drawn, layers that hold none and shapes in no layer. `growth` is how much larger than the
  * box of all it draws a layer can be: a matrix [a, b, c, d], for a box w wide and h high a × w + c × h and b × w + d × h.
  * A turned group's layer is the box round its own turned box. `filtered` is whether any has a filter
  */
-export function layersOf(svg) {
+export function layersOf(svg, pieced = false) {
   if (svg.includes("<!")) return null;
   // the elements round the tag read: `m` its transform, `page` that of what it holds on the page, `growth` that of what
   // it holds, `frame` the innermost element round it that is moved or turned, `placed` whether it holds a mask or filter,
@@ -84,9 +98,15 @@ export function layersOf(svg) {
   ];
   const byId = new Map(),
     later = [], // the ids of each <use> read before its element
+    pieces = [], // the pieces of cuts
+    uses = [], // the copies of each element with an id, in a drawing in pieces
     frames = new Map(), // the frame each mask and filter with a region is written in
     named = [], // and the frame of each element that names one
     outermost = []; // the layers with none round them, the shapes drawn in none, and groups of these with an id
+  /** whether what holds an element holds a layer in a layer, or a mask */
+  const isDeep = (el) =>
+    el.deep || (!isPiece(el) && ((el.layer && el.holds) || el.mask));
+  const isPiece = (el) => pieced && el.name === "g" && el.mask !== undefined;
   const done = (el, to) => {
     const round = open.at(-1);
     el.to = to;
@@ -100,6 +120,9 @@ export function layersOf(svg) {
     el.nested ||= el.layer && el.holds;
     round.nested ||= el.nested;
     round.holds ||= el.layer || el.holds;
+    round.deep ||= isDeep(el);
+    round.plain ||= el.plain || (el.layer && !isPiece(el));
+    round.pieced ||= el.pieced || isPiece(el);
   };
   for (const {
     index,
@@ -142,10 +165,17 @@ export function layersOf(svg) {
       layer: layer || /\bslice\b/.test(at.preserveAspectRatio ?? ""),
       holds: false,
       nested: false,
+      deep: false,
+      plain: false,
+      pieced: false,
       outer: false,
       mask: idIn(at.mask),
       from: index,
+      inner: to,
+      round,
     };
+    if (isPiece(el)) pieces.push(el);
+    if (pieced && name === "mask") el.region = regionOf(at);
     if (
       round.outer &&
       (el.layer || SHAPES.has(name) || ("id" in at && name === "g"))
@@ -162,12 +192,14 @@ export function layersOf(svg) {
     if (at.transform !== undefined) el.frame = el;
     if (at.id !== undefined) byId.set(at.id, el);
     if (name === "mask" || name === "filter") {
-      if (at[`${name}Units`] === "userSpaceOnUse")
-        frames.set(at.id, round.frame);
+      if (at[`${name}Units`] === "userSpaceOnUse") {
+        // drawnBox takes the masks of a drawing in pieces to where they are used
+        if (!pieced || name === "filter") frames.set(at.id, round.frame);
+      }
       // a filter with no region reaches a tenth of what it is on past it, which drawnBox adds
       else if (name === "mask" || "x" in at || "width" in at) return null;
     }
-    for (const k of ["mask", "filter"])
+    for (const k of pieced ? ["filter"] : ["mask", "filter"])
       if (k in at) {
         el.placed = true;
         named.push([idIn(at[k]), el.frame]);
@@ -179,9 +211,14 @@ export function layersOf(svg) {
       // a mask is measured where it is written, not where a <use> takes it
       else if (used.placed) return null;
       else {
+        if (pieced)
+          uses.push({ of: used, el, x: +(at.x ?? 0), y: +(at.y ?? 0) });
         el.growth = used.growth;
         el.holds = used.layer || used.holds;
         el.nested = used.nested;
+        el.deep = isDeep(used);
+        el.plain = used.plain || (used.layer && !isPiece(used));
+        el.pieced = used.pieced || isPiece(used);
       }
     }
     if (end) done(el, to);
@@ -197,13 +234,155 @@ export function layersOf(svg) {
     named.some(([id, frame]) => frames.has(id) && frames.get(id) !== frame)
   )
     return null;
-  if (!open[0].holds) return false;
-  const holds = (el) => el.nested || byId.get(el.mask)?.holds;
+  if (!open[0].holds && !pieces.length) return false;
+  const holds = (el) => el.nested || byId.get(el.mask)?.holds,
+    shown = later.length
+      ? (_, region) => region
+      : shownBy(uses, (el) => byId.get(el.mask)?.region);
   return {
     growth: open[0].growth,
     filtered: open[0].filtered,
     holders: outermost.filter(holds),
     others: outermost.filter((el) => !holds(el)),
+    // those with no layer in a layer but one of another piece, each with the region of its mask, as far as it shows
+    pieces: pieces.flatMap((el) => {
+      const { region } = byId.get(el.mask) ?? {};
+      return el.deep || !region ? [] : [{ ...el, region: shown(el, region) }];
+    }),
+  };
+}
+
+/** the region of a mask or a filter as a box, if it gives one */
+const regionOf = ({ x, y, width, height }) =>
+  height === undefined ? undefined : [+x, +y, +x + +width, +y + +height];
+const WHOLE = [-Infinity, -Infinity, Infinity, Infinity],
+  NOWHERE = [Infinity, Infinity, -Infinity, -Infinity];
+/** the box round a box that is turned; one with no end stays so */
+const moved = (m, b) => {
+  if (!b.every(Number.isFinite)) return b;
+  const corners = [0, 1, 2, 3].map((k) =>
+      apply(m, b[k % 2 ? 2 : 0], b[k < 2 ? 1 : 3]),
+    ),
+    [xs, ys] = [0, 1].map((k) => corners.map((c) => c[k]));
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+const within = (a, b) => [
+  Math.max(a[0], b[0]),
+  Math.max(a[1], b[1]),
+  Math.min(a[2], b[2]),
+  Math.min(a[3], b[3]),
+];
+/**
+ * How much of the region of a piece shows, in its own frame: what is drawn only in other pieces, by a <use>, shows no more than
+ * they do. `uses` are the copies of elements, and `regionOf` gives a piece's region
+ */
+function shownBy(uses, regionOf) {
+  const known = new Map();
+  /** where what an element holds shows on the page it is written on: in the pieces round it, and where it is drawn again */
+  const insideOf = (el) => {
+    if (!el.round || el.name === "mask") return WHOLE;
+    if (known.has(el)) return known.get(el);
+    const its = uses.filter(({ of }) => of === el),
+      region = regionOf(el);
+    let box = its.length
+      ? its.reduce(
+          (b, { el: use, x, y }) => {
+            const to = mul(
+              mul(use.page, translate(x, y)),
+              wholeInverse(el.round.page),
+            );
+            return around(b, moved(wholeInverse(to), insideOf(use.round)));
+          },
+          el.round.name === "defs" ? NOWHERE : insideOf(el.round),
+        )
+      : insideOf(el.round);
+    if (region) box = within(box, moved(el.page, region));
+    known.set(el, box);
+    return box;
+  };
+  return (el, region) => {
+    const box = moved(wholeInverse(el.page), insideOf(el));
+    return within(region, [
+      Math.floor(box[0]) - 1,
+      Math.floor(box[1]) - 1,
+      Math.ceil(box[2]) + 1,
+      Math.ceil(box[3]) + 1,
+    ]);
+  };
+}
+/**
+ * An SVG with cuts as resvg is to draw it: `{ svg, measured, pieced, layered }`; for one without any, itself, and not
+ * `pieced`.
+ *
+ * Browsers need a layer in each piece's mask to draw no line between pieces. resvg doesn't, and would cut that layer by where
+ * the mask's begins, so it is taken out. A mask that is one outline is made a clip path, which resvg draws alike in less time.
+ * And resvg makes a layer as large as what is in it, though only what is in the piece shows: a piece is given a filter that
+ * changes nothing, whose region is then the size of the layer. One that holds a layer in a layer isn't, as the inner could be
+ * cut, but a piece in a piece lies in it. One that holds a layer of any other kind is if `layers`, and `layered` says whether
+ * any is: resvg stops at a layer far outside the one round it, which is to be tried. `measured` is the SVG to measure, with the
+ * region alone in each piece that has the filter and holds no other
+ */
+export function piecesBoxed(given, layers = true) {
+  const once = given.replace(PIECE, "$1"),
+    none = { svg: given, measured: given, pieced: false, layered: false };
+  if (once === given) return none;
+  const pieces = (layersOf(once, true)?.pieces ?? []).filter(
+      (el) => layers || !el.plain,
+    ),
+    outlines = new Map(
+      [...once.matchAll(OUTLINE)].map(([, id, path]) => [id, path]),
+    );
+  // a piece that begins with another holds nothing else, and is no larger
+  const begun = new Set(pieces.map(({ from }) => from));
+  // what is put in place of the text between two places, in order
+  const drawn = [],
+    measured = [];
+  pieces.forEach(({ from, inner, to, region, mask, pieced }, i) => {
+    const [x, y, right, bottom] = region;
+    // one that lies wholly outside the piece it is in
+    if (!(x < right && y < bottom)) {
+      for (const list of [drawn, measured]) list.push([from, to, ""]);
+      return;
+    }
+    const box = ` x="${x}" y="${y}" width="${right - x}" height="${bottom - y}"`,
+      id = `${mask}-piece-${i}`,
+      path = outlines.get(mask);
+    const open = once.slice(from, inner),
+      own = open.includes("clip-path=")
+        ? open
+        : open.replace(
+            ` mask="url(#${mask})"`,
+            ` clip-path="url(#${id}-clip)"`,
+          );
+    drawn.push([
+      from,
+      inner,
+      (begun.has(inner)
+        ? ""
+        : `<filter id="${id}" filterUnits="userSpaceOnUse"${box} color-interpolation-filters="sRGB"><feOffset/></filter>`) +
+        (path ? `<clipPath id="${id}-clip">${path}/></clipPath>` : "") +
+        (path ? own : open).replace(
+          />$/,
+          begun.has(inner) ? ">" : ` filter="url(#${id})">`,
+        ),
+    ]);
+    if (!pieced) measured.push([inner, to, `<rect${box}/></g>`]);
+  });
+  const written = (list) => {
+    let out = "",
+      at = 0;
+    for (const [from, to, text] of list) {
+      if (from < at) continue; // in one that is left out
+      out += once.slice(at, from) + text;
+      at = to;
+    }
+    return out + once.slice(at);
+  };
+  return {
+    svg: written(drawn),
+    measured: written(measured),
+    pieced: true,
+    layered: pieces.some((el) => el.plain),
   };
 }
 
@@ -220,25 +399,40 @@ export function without(svg, others) {
 }
 
 /** the box on the page, as resvg measures it, of one layer of the SVG: in its own frame first, then turned as it is */
-export function layerBox(parse, svg, { from, to, page, held }) {
+export function layerBox(parse, svg, { from, to, page, held }, pieced = false) {
   const [, root, all] = svg.match(
       /^(.*?<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>)(.*)<\/svg>/s,
     ),
     layer = svg
       .slice(from, to)
       .replace(/^<[^>]*>/, (tag) => tag.replace(/\stransform="[^"]*"/, "")),
-    box = drawnBox(parse, `${root}<defs>${all}</defs>${layer}</svg>`, held);
+    box = drawnBox(
+      parse,
+      `${root}<defs>${all}</defs>${layer}</svg>`,
+      held,
+      undefined,
+      pieced,
+    );
   if (!box) return null;
-  const [x0, y0, x1, y1] = box,
-    corners = [
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1],
-    ].map(([x, y]) => apply(page, x, y)),
-    [xs, ys] = [0, 1].map((k) => corners.map((c) => c[k]));
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  return moved(page, box);
 }
+
+/** the SVG of a drawing in pieces with each mask drawn where it is used, and in the frame of what it is on */
+const masksPlaced = (svg) =>
+  svg
+    .replace(
+      /<[\w:.-]+((?:[^>"'/]|"[^"]*"|'[^']*'|\/(?!>))*)(\/?)>/g,
+      (tag, attrs, end) => {
+        const id = attrs.match(/\smask="url\(#([^"]*)\)"/)?.[1];
+        if (id === undefined) return tag;
+        const mask = `<use href="#${id}"/>`;
+        if (!end) return tag + mask;
+        const [transform = ""] = attrs.match(/\stransform="[^"]*"/) ?? [];
+        return `${tag}<g${transform}>${mask}</g>`;
+      },
+    )
+    .replace(/<mask\b/g, "<defs><mask")
+    .replace(/<\/mask>/g, "</mask></defs>");
 
 /** the box round two */
 export const around = (a, b) => [
@@ -277,14 +471,15 @@ const asLayered = (written) =>
 /**
  * How far out what an SVG draws reaches, also what is clipped off or in a mask, and the layers it is in:
  * [left, top, right, bottom], or null for an SVG that draws nothing. `parse` gives resvg's reading of an SVG, `growth` is
- * from layersOf, and `resvg` is the reading of this one, if there is one
+ * from layersOf, `resvg` is the reading of this one, if there is one, and `pieced` whether it is a
+ * drawing in pieces
  */
-export function drawnBox(parse, svg, growth, resvg) {
+export function drawnBox(parse, svg, growth, resvg, pieced = false) {
   // resvg leaves what is in a mask and a filter's region out of its measure, so they are measured as a group and a rect
   const plain =
     !resvg || /<mask\b|userSpaceOnUse/.test(svg)
       ? parse(
-          svg
+          (pieced ? masksPlaced(svg) : svg)
             .replace(/\s(?:mask|filter)="url\([^"]*\)"/g, "")
             .replace(/<(\/?)mask\b/g, "<$1g")
             .replace(/<filter\b([^>]*)>.*?<\/filter>/gs, (_, attrs) =>

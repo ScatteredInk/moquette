@@ -194,6 +194,22 @@ const LIBRARY = {
     "raises the drawing where an image of the item is dark",
     "how far black is raised, of the shorter side",
   ],
+  slices: [
+    "cuts the drawing into strips along `along`, `spacing` wide, two of them meeting on the line through `at`, and slides each along itself by a random length of its own",
+    "how far a strip is slid at most, either way, of the shorter side",
+  ],
+  rings: [
+    "cuts the drawing into rings round `at`, `spacing` wide, and turns them by turns clockwise and the other way",
+    "how many degrees each is turned",
+  ],
+  bookmatch: [
+    "shows one half of the drawing, on the right hand of the line through `at` along `along`, and mirrors it in that line; the drawing is first turned round `at` by `turn` degrees",
+    "it has none",
+  ],
+  kaleidoscope: [
+    "shows one wedge of the drawing between `mirrors` lines through `at`, 1 to 24 of them, evenly spread, the first along `along`, and mirrors it in each; the drawing is first turned round `at` by `turn` degrees",
+    "it has none",
+  ],
 };
 /** what each move of a perturbation does */
 const MOVE_DOES = {
@@ -206,6 +222,10 @@ const MOVE_DOES = {
   wrap: "rolls a strip of the drawing round `at`, in which the moves before it are made, as the library's `wrap` does; an option left out is as there",
   thicken:
     "makes each piece of the drawing thicker or thinner about its own middle, until ink covers from `lightest` of the paper, where `to` is 0, to `darkest`, where it is 1",
+  slip: "cuts the drawing into strips along `along`, `spacing` wide, two of them meeting on the line through `at`, and slides each along itself by the length `by`",
+  spin: "cuts the drawing into rings round `at`, `spacing` wide, and turns each round `at` by `by` degrees, clockwise",
+  reflect:
+    "turns the drawing round `at` by `turn` degrees (0 if left out), and mirrors it in `mirrors` lines through `at`, evenly spread, the first along `along`: the wedge on the right hand of that one is shown in every wedge",
   use: "makes the moves of another perturbation, `name`, with the `settings` that differ from its defaults",
   each: "makes its `moves` once for every cell of a lattice, whose region is then the cell; its other options are a `repeat`'s",
 };
@@ -502,9 +522,11 @@ const TAKEN = {
   image: () => "an image's name",
   levels: ({ least, under }) =>
     `number, ${least} or more and less than ${written(under)}, or \`[white, black]\``,
-  number: ({ plainly, whole, ...bounds }) => {
-    const { above, least, most } = plainly ?? bounds,
-      kind = whole ? "whole number" : "number";
+  number: ({ plainly, piece, whole, ...bounds }) => {
+    if (piece) return `number for each ${piece}`;
+    const all = plainly ?? bounds,
+      { above, least, most } = all,
+      kind = (whole ?? all.whole) ? "whole number" : "number";
     if (least !== undefined && most !== undefined)
       return `${kind} from ${least} to ${written(most)}`;
     return `${kind}${above !== undefined ? ` above ${above}` : least !== undefined ? `, ${least} or more` : ""}${most !== undefined ? `, at most ${most}` : ""}`;

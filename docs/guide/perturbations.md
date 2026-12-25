@@ -4,7 +4,7 @@ import { data as ex } from './perturbations.data.js'
 
 # Perturbations
 
-A perturbation moves every point of a drawing by a rule. `perturb(name, settings, child)` is a [pattern node](/guide/patterns) that draws its child and bends it by a perturbation of moquette's library, such as a comb dragged through it, a stir or a [hole](#holes) it parts round, or by one [of your own](#writing-your-own). In a layout it stands [round a fill](#round-a-fill).
+A perturbation moves every point of a drawing by a rule. `perturb(name, settings, child)` is a [pattern node](/guide/patterns) that draws its child and bends it by a perturbation of moquette's library, such as a comb dragged through it, a stir, a [hole](#holes) it parts round or a [cut](#cuts) into pieces, or by one [of your own](#writing-your-own). In a layout it stands [round a fill](#round-a-fill).
 
 <div class="example">
 
@@ -36,6 +36,10 @@ In JSON: `{ "type": "perturb", "name": "comb", "settings": { "along": 0, "streng
 | [`wrap`](#wrap) | rolls a strip of the drawing round `at`: along the strip becomes round, and up it becomes outward | it has none |
 | `engrave` | prints an [image](#images) by weight: each stripe, dot or line is made thicker where the image is dark and thinner where it is light | how much of the way each goes: at `1` the ink matches the image, at `.5` it is half way there |
 | `lift` | raises the drawing where an [image](#images) is dark, as cloth is raised by what lies under it | how far black is raised, as a fraction of the shorter side |
+| `slices` | [cuts](#cuts) the drawing into strips along `along`, `spacing` wide, and slides each by a length of its own | how far a strip is slid at most, either way, as a fraction of the shorter side |
+| `rings` | cuts it into rings round `at`, `spacing` wide, and turns them by turns one way and the other | how many degrees each is turned |
+| `bookmatch` | shows one half of the drawing on both sides of a line, mirrored in it, as two leaves of veneer are laid | it has none |
+| `kaleidoscope` | the same with several lines through `at`, as many as `mirrors`: one wedge is shown in all of them | it has none |
 
 Every setting and its default is in the [reference](/reference/looks#perturb). `gen.vocabulary.perturbations` and `moquette vocabulary` list the names.
 
@@ -50,8 +54,11 @@ Every setting and its default is in the [reference](/reference/looks#perturb). `
   - `tilt`: the point that stays still and keeps its size.
   - `drop`: the middle of the shape.
   - `wrap`: the centre the strip is rolled round.
+  - `slices`: a point on a line between two strips.
+  - `rings`: the middle of the rings.
+  - `bookmatch`, `kaleidoscope`: the point the mirrors run through.
 - A length (`reach`, `radius`, `spacing`, `length`, and a `drop`'s `size`) is a fraction of the region's shorter side; in `curls` and `sprinkle`, of a cell's. `reach`, `spacing` and `length` are above 0, and `radius` is 0 or more.
-- An angle is in degrees, clockwise. `along` is the way the drawing is dragged: `0` to the right, `90` down.
+- An angle is in degrees, clockwise. `along` is the way the drawing is dragged, or a strip or a mirror runs: `0` to the right, `90` down.
 - `reach` is the distance from the line of a `tine`, or the circle of a `stir`, at which the drawing moves about half as far as on it; at three times that distance, about a quarter as far. For a `comb`, whose tines are narrower, it moves about a quarter as far at `reach`. So a small `reach` cuts a narrow furrow, and a large one moves everything near it.
 - A `strength` below 0 bends the other way. That of a `drop` or a `sprinkle` is from 0 to 1, and one number.
 - Any other `strength` can [differ from point to point](#a-strength-that-varies).
@@ -360,6 +367,50 @@ Its options are `blur`, `levels`, `contrast`, `invert` and `optional`, as `engra
 - A `strength` that is 0 by the item's params reads no image: `strength: param('weight', 0)`. One that is 0 only by a random value still does.
 - With [`placeholders`](/guide/drawing#missing-fields), a pattern whose image or darkness is missing is drawn as it is.
 - A layout with a [fixed design](/guide/layouts#fixed-designs) reads nothing of the item, and refuses it.
+## Cuts
+
+`slices`, `rings`, `bookmatch` and `kaleidoscope` cut the drawing into pieces and move each one stiffly: it is slid, turned or mirrored, and nothing in it is bent.
+
+<div class="example">
+
+<div v-html="ex.examples.slices.code"></div>
+
+<div v-html="ex.examples.slices.svg"></div>
+</div>
+
+- Every strip of `slices` has a random length of its own, up to `strength`. The strips are counted from `at`, so a strip keeps its length in a larger region.
+- A strip or a ring less than 8 units thick isn't cut: with `spacing: .1`, that is in any region less than 80 units on its shorter side, and the child is drawn as it is.
+- `mirrors` is a whole number from 1 to 24. A value that gives another is taken as the nearest.
+- A piece shows what the drawing would have had there, and what lies past the region's edge is drawn in as for a [bend](#edges).
+
+`bookmatch` and `kaleidoscope` first turn the drawing round `at` by `turn` degrees, 15 unless given. Most patterns are the same on both sides of a line down their middle, and mirrored in it would look as they were. `turn: 0` leaves the drawing upright:
+
+<div class="art-grid">
+<figure v-for="s in ex.turns" :key="s.name"><div v-html="s.svg"></div><figcaption>{{ s.name }}</figcaption></figure>
+</div>
+
+The half or the wedge that is shown is the one on the right hand of the line along `along`, facing along it. These two have no `strength`: to draw some items without them, let a [table](#strength) choose between the `perturb` and its child.
+
+A cut is made in its turn. One put round a `stir` cuts the stirred drawing, and its pieces meet in straight lines or circles; a `stir` put round a cut bends the pieces and the lines between them:
+
+<div class="example">
+
+<div v-html="ex.examples.cutThenBent.code"></div>
+
+<div v-html="ex.examples.cutThenBent.svg"></div>
+</div>
+
+Put round a [`wrap`](#wrap), a cut moves pieces of the rolled picture. Inside one, it cuts the strip: a strip or a ring that has been moved shows where the strip's ends meet, as the drawing doesn't join there, and every piece is written by itself: at 240 units, `seigaiha` in a wrap is 6 kB, with `slices` round the wrap 19 kB, and with them inside it 310 kB. Put round an [`engrave`](#engrave), a cut moves pieces of the printed picture. Inside one, the pattern is cut and the image is printed through it whole:
+
+<div class="art-grid">
+<figure v-for="s in ex.cutOrders" :key="s.name"><div v-html="s.svg"></div><figcaption>{{ s.name }}</figcaption></figure>
+</div>
+
+`draw` refuses an `engrave` round a cut that is itself round a hole, or round another cut with a bend between them.
+
+A bend that [folds](#folds) pieces lays a later one over an earlier one, and paints each whole. Faded shapes are darker where the two overlap.
+
+Pieces overlap by a unit, so that no line shows between them. A child without a ground shows it: its shapes run on that far past a cut, and what is faded in it prints twice there. Give an `opacity` to the `perturb` rather than to what is in it.
 
 ## Where it stands
 
@@ -496,6 +547,7 @@ A perturbation the library has nothing like is written with moves of its own. A 
 | `hole({ at, shape, size, rotate, by, reach, holds })` | out from under an outline, which is [cut out](#a-hole) |
 | `wrap({ at, round, inner, from })` | round `at`, rolled in a strip as by the library's [`wrap`](#wrap), whose defaults it takes; it has no `by` |
 | `thicken({ by, to, lightest, darkest })` | from its own piece's middle, or towards it, as `engrave` does ([Thicken](#thicken)) |
+| `slip({ along, at, spacing, by })`, `spin({ at, spacing, by })`, `reflect({ at, along, mirrors, turn })` | with the [piece](#a-cut) it is in |
 | `use(name, settings)` | as another perturbation does |
 | `each(lattice, …moves)` | by its moves, once for [every cell of a lattice](#at-every-cell-of-a-lattice) |
 
@@ -610,6 +662,25 @@ It is made in `steps` short steps, 8 unless given and at most 64. More follow a 
 - A line changes its width in short steps, and keeps its dashes.
 - Moves before it bend the pattern alone; moves after it bend what it has made.
 - A list of moves holds one `thicken`, and none stands inside `each`. A `thicken` and a [`wrap`](#wrap) can't be made in one list.
+### A cut
+
+Three moves cut the drawing so far into pieces, and the moves after them bend the pieces and the lines between them:
+
+- `slip` cuts it into strips and slides each along itself by the length `by`;
+- `spin` cuts it into rings and turns each round `at` by the angle `by`;
+- `reflect` mirrors it in lines through `at`. It has no `by`, and its `turn` can be left out: 0.
+
+This one slides strips down and up by turns:
+
+<div class="example">
+
+<div v-html="ex.examples.shuffle.code"></div>
+
+<div v-html="ex.examples.shuffle.svg"></div>
+</div>
+
+- `by` is one number for each piece, not a relief. A value there, such as `range` or `cycle`, is worked out for each piece, and `cycle` and `step` count the pieces: strip 0 lies on the right hand of the line through `at`, facing along it, 1 beyond it and -1 on the left; ring 0 is the disc in the middle.
+- `spacing` is above 0, and `mirrors` a whole number from 1 to 24.
 
 ### In a look
 
@@ -632,7 +703,7 @@ A definition is plain data, so a look with one can be stored as JSON, and the co
 - Every move and relief, with its options, is in the [reference](/reference/looks#perturbations). `PERTURBATIONS` holds the library in the same form, to read or copy.
 - A name uses letters, digits, `_`, `-` and `.`, and can't be one of the library's. A setting's name is letters and digits, beginning with a letter, and not `move`, `relief`, `value` or `type`.
 - A definition reads nothing of the item or the design but the [images](#images) it is given: it names one by a setting whose default is `null`, `darkness('image')`. For a drawing that follows them, give it a setting, and a value where it is applied: `perturb('sag', { strength: param('weight', 0) }, child)`.
-- It can hold `range`, `pick`, `cycle`, `step` and `once`, with numbers, wherever it takes a number. Each is worked out once for the node, or once for each cell inside an `each`.
+- It can hold `range`, `pick`, `cycle`, `step` and `once`, with numbers, wherever it takes a number. Each is worked out once for the node, once for each cell inside an `each`, or once for each piece in the `by` of a `slip` or a `spin`.
 - It is checked when the generator is made. A misspelt or unused setting, an unknown move, or a perturbation that uses itself is refused, with the place in the look: `perturbations.sag.moves[0].by.of[0]: no setting "strenght"; its settings are strength, reach`.
 - A [variant](/guide/variants) holds no perturbations: vary a setting with `byVariant`.
 - A changed definition changes the drawings of the items it bends, which `gen.changes` and `moquette changes` list.
@@ -657,14 +728,16 @@ A bent outline is written as curves within about 0.15 of a unit of the true one,
 - Cells of a lattice that bend alike are written once and repeated with `<use>`: along the tines of a `comb` whose cells lie in step with it, say, or outside the disc of a `fisheye`. A `stir` moves every cell in its own way, so its drawings are the largest. The rings of a [`wrap`](#size) are repeated turned and scaled.
 - Shapes of one colour share a path where nothing painted between them is in the way, and what paths beside each other share is said once, on a group.
 - A shape drawn twice, or wholly hidden by later ones, is left out.
+- A piece of a [cut](#cuts) that no bend follows is a copy of what reaches into it, under a mask, and what is in several pieces is written once. A bend after a cut has each piece to write, so the file is several times as large as without.
 
 Bending has a limit on work for one drawing, counted over all its perturbations, up to 40,000,000:
 
 - 10 for each point an outline is followed to, and 3 for each character of path data written.
 - 1 for each move of a point, or of one tried to find how far the edges go on, and 8 for each step of a `flow`. A move that ends at a circle, as those of `curls` do, counts only for the points inside it, and finding which moves reach a point counts 1.
 - For a hole, 1 for every five edges of the outline it parts round, for each point it can reach. What it holds counts as any drawing does.
+- For a cut with no bend after it, only the path data written.
 
-Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less. `drift` takes the most of the library's perturbations, and can pass the limit in a long, thin strip of a fine pattern: a coarser pattern or a thicker strip takes less.
+Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less. `drift` takes the most of the library's perturbations, and can pass the limit in a long, thin strip of a fine pattern: a coarser pattern or a thicker strip takes less. Two cuts followed by a bend can pass it too, as each piece of a piece is bent by itself: wider pieces, or one cut fewer, take less.
 
 Where a fill is folded over itself, the part turned over is written a second time where what is under the fill would show, so such a fill can take twice the room or more. That counts in the same way, but no drawing is refused for it: near the limit the rest of the folds are left as they are, and what is under a fill shows where it lies double.
 

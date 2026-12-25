@@ -35,6 +35,23 @@ export function thicken({ by, to, lightest, darkest }?: {
     lightest: import("./types.js").Setting<number>;
     darkest: import("./types.js").Setting<number>;
 }): import("./types.js").MoveNode;
+export function slip({ along, at, spacing, by }?: {
+    along: import("./types.js").Setting<number>;
+    at: import("./types.js").Setting<[number, number]>;
+    spacing: import("./types.js").Setting<number>;
+    by: import("./types.js").Relief;
+}): import("./types.js").MoveNode;
+export function spin({ at, spacing, by }?: {
+    at: import("./types.js").Setting<[number, number]>;
+    spacing: import("./types.js").Setting<number>;
+    by: import("./types.js").Relief;
+}): import("./types.js").MoveNode;
+export function reflect({ at, along, mirrors, turn }?: {
+    at: import("./types.js").Setting<[number, number]>;
+    along: import("./types.js").Setting<number>;
+    mirrors: import("./types.js").Setting<number>;
+    turn?: import("./types.js").Setting<number>;
+}): import("./types.js").MoveNode;
 export function use(name: string, settings?: Record<string, import("./types.js").Setting<any>>): import("./types.js").MoveNode;
 export function each(lattice: import("./types.js").EachOptions, ...moves: import("./types.js").MoveNode[]): import("./types.js").MoveNode;
 export function beside(along: import("./types.js").Setting<number>, at: import("./types.js").Setting<[number, number]>, { whole }?: {
@@ -68,10 +85,10 @@ declare namespace PLACE { }
 declare namespace SHARE {
     let kind_13: string;
     export { kind_13 as kind };
-    let least_8: number;
-    export { least_8 as least };
-    let most_5: number;
-    export { most_5 as most };
+    let least_9: number;
+    export { least_9 as least };
+    let most_6: number;
+    export { most_6 as most };
 }
 declare namespace LENGTH { }
 export {};

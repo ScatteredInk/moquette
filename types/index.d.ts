@@ -127,5 +127,5 @@ export { checkCollection, parseCollection, formatCollection } from "./collection
 export { cycle, cycleBy, pick, range, step, chance, once, shared, among, param, lookup, byVariant, byChoice, byContrast } from "./values.js";
 export { ground, shape, line, layers, repeat, row, concentric, rays, turn, skew, subdivide, ref, perturb } from "./patterns.js";
 export { split, fill, solid, over, around, edge, cutout, panels, border, anchor, text, box } from "./layouts.js";
-export { push, swell, twist, flow, hole, wrap, thicken, use, each, beside, distance, darkness, bump, dome, teeth, wave, ramp, add, subtract, multiply, divide, largest, smallest, PERTURBATIONS } from "./perturbations.js";
+export { push, swell, twist, flow, hole, wrap, thicken, slip, spin, reflect, use, each, beside, distance, darkness, bump, dome, teeth, wave, ramp, add, subtract, multiply, divide, largest, smallest, PERTURBATIONS } from "./perturbations.js";
 export { SHAPES, star, polygon, hankin } from "./geometry.js";

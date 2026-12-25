@@ -132,6 +132,17 @@ return layers(lookup('weather', {
   repeat({ lattice: 'square', across: 12 },
     shape('square', { colour: cycleBy('checker', 'base', null) })),
 ))`,
+  slices: `perturb('slices', { along: 45, spacing: .125 }, layers(
+  ground('b'),
+  repeat({ lattice: 'square', across: 5 },
+    shape('circle', { size: .8, colour: cycleBy('checker', 'base', 'c') })),
+))`,
+  cutThenBent: `perturb('stir', {},
+  perturb('kaleidoscope', { mirrors: 4 }, layers(
+    ground('b'),
+    repeat({ lattice: 'square', across: 6 },
+      shape('square', { colour: cycleBy('checker', 'base', null) })),
+  )))`,
   whole: `perturb('stir', {}, layers(
   ground('b'),
   repeat({ lattice: 'square', across: 4 },
@@ -271,6 +282,23 @@ patterns: {
     ground('b'),
     repeat({ lattice: 'hex', across: 16 },
       shape('circle', { size: .6, colour: 'base' })),
+  )),
+}`,
+  shuffle: `perturbations: {
+  shuffle: {
+    settings: { step: .08 },
+    moves: [
+      slip({
+        along: 90, at: [.5, .5], spacing: .125,
+        by: multiply('step', cycle(1, -1)),
+      }),
+    ],
+  },
+},
+patterns: {
+  weave: perturb('shuffle', {}, layers(
+    ground('b'),
+    turn(90, row({ size: 1 / 8 }, ground(cycle('base', null)))),
   )),
 }`,
   eddies: `perturbations: {
@@ -433,6 +461,25 @@ export default {
       holes: [1, 0.5, 0.1].map((strength) => ({
         strength,
         svg: svgOf(perturb("drop", { strength }, SQUARES), 160, 160),
+      })),
+      cutOrders: ["engrave", "wrap"].flatMap((name) => {
+        const [child, settings] =
+            name === "wrap" ? [SQUARES, {}] : [FINEST, { image: "photo" }],
+          slices = (x) => perturb("slices", { along: 20 }, x),
+          other = (x) => perturb(name, settings, x);
+        return [
+          [`slices round ${name}`, slices(other(child))],
+          [`slices in ${name}`, other(slices(child))],
+        ].map(([way, pattern]) => ({ name: way, svg: drawn(pattern) }));
+      }),
+      turns: [
+        ["bookmatch", {}],
+        ["bookmatch", { turn: 0 }],
+        ["kaleidoscope", {}],
+        ["kaleidoscope", { turn: 0 }],
+      ].map(([name, settings]) => ({
+        name: settings.turn === 0 ? `${name}, turn: 0` : name,
+        svg: svgOf(perturb(name, settings, SQUARES), 160, 160),
       })),
       strengths: [0, 0.05, 0.1, 0.2].map((strength) => ({
         strength,

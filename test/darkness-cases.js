@@ -183,6 +183,21 @@ export function darkenedCases(lib) {
     ...one(engrave(dropped(ground("c"), stripes))),
     ...one(dropped(ground("c"), engrave(stripes))),
   ];
+  const wave = (child) => perturb("wave", {}, child),
+    slices = (child) => perturb("slices", {}, child),
+    kaleidoscope = (child) => perturb("kaleidoscope", {}, child);
+  out["engrave: a cut before and after"] = () => [
+    ...one(engrave(slices(stripes))),
+    ...one(slices(engrave(stripes))),
+    ...one(engrave(kaleidoscope(dots))),
+    ...one(kaleidoscope(engrave(dots))),
+    ...one(slices(engrave(slices(wave(lines))))),
+    ...one(engrave(dropped(dots, slices(stripes)))),
+  ];
+  out["lift: a cut before and after"] = () => [
+    ...one(lift(slices(lines))),
+    ...one(slices(lift(lines))),
+  ];
   const rolled = (child) => perturb("wrap", { round: 2, inner: 0.1 }, child),
     coarse = fine(lib, 16);
   out["engrave: in a wrap, in a layer"] = () => [

@@ -36,21 +36,9 @@ test("each perturbation of the library is a sound definition", () => {
       Object.keys(def.settings).sort(),
       name,
     );
-    // a wrap has no strength: it says where everything goes
-    if (name === "wrap") {
-      assert.equal(movesFor({ name }).moves.length, 1);
-      continue;
-    }
-    // how much of what lies under a hole is pushed out is one number for all of it
-    const holed = name === "drop" || name === "sprinkle";
-    // lift's says how steep the image may be as well, once for the region
-    assert.equal(
-      uses.strength.kind,
-      name === "lift" || holed ? "number" : "varies",
-    );
     const made = (settings) => {
       const image = "image" in def.settings ? { image: "inset" } : {};
-      const { moves, thicken } = movesOf(
+      const { moves, cuts, thicken } = movesOf(
         [{ name, settings: { ...image, ...settings } }],
         frame,
         ctx,
@@ -61,9 +49,15 @@ test("each perturbation of the library is a sound definition", () => {
           darkness: () => ({ at: () => 0.5, cell: 1 }),
         },
       );
-      return moves.length + (thicken ? 1 : 0);
+      return moves.length + cuts.length + (thicken ? 1 : 0);
     };
     assert.ok(made() > 0, `${name} moves something`);
+    // a mirror has no strength, and a wrap says where everything goes
+    if (["bookmatch", "kaleidoscope", "wrap"].includes(name)) continue;
+    // how much of what lies under a hole is pushed out is one number for all of it, and a piece is moved by one; lift's says
+    // how steep the image may be as well, once for the region
+    const one = ["drop", "sprinkle", "lift", "slices", "rings"].includes(name);
+    assert.equal(uses.strength.kind, one ? "number" : "varies");
     assert.equal(made({ strength: 0 }), 0, `${name} at strength 0`);
   }
 });
@@ -137,7 +131,7 @@ test("a definition that can't be read is refused where it is wrong", () => {
     [{ moves: [] }, /^p\.moves: must be a list of one move or more/],
     [
       { moves: [{ move: "shove" }] },
-      /"shove" is not a move; use one of push, swell, twist, flow, hole, wrap, thicken, use, each$/,
+      /"shove" is not a move; use one of push, swell, twist, flow, hole, wrap, thicken, slip, spin, reflect, use, each$/,
     ],
     [{ moves: [{ move: "push", along: 0 }] }, /push needs "by"/],
     [
@@ -243,6 +237,7 @@ test("the files that bend use only sums every engine rounds alike", () => {
     "outlines",
     "holes",
     "wrap",
+    "pieces",
   ]) {
     const code = readFileSync(
       new URL(`../src/${file}.js`, import.meta.url),
@@ -252,11 +247,13 @@ test("the files that bend use only sums every engine rounds alike", () => {
       assert.ok(allowed.includes(name), `src/${file}.js uses Math.${name}`);
     assert.ok(!/Math(?!\.)\b/.test(code), `src/${file}.js takes Math apart`);
     assert.ok(!code.includes("**"), `src/${file}.js uses **`);
-    // of the module of matrices they take only what multiplies
+    // of the module of matrices they take only what multiplies, and what writes numbers down
     const from = /import \{([^}]*)\} from "\.\/geometry\.js"/.exec(code);
     for (const name of from?.[1].split(",") ?? [])
       assert.ok(
-        ["apply", "mul", "scale", "translate"].includes(name.trim()),
+        ["apply", "IDENTITY", "mul", "pathData", "scale", "translate"].includes(
+          name.trim(),
+        ),
         `src/${file}.js takes${name}`,
       );
   }

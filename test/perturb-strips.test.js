@@ -28,6 +28,8 @@ const LIMIT = 40_000_000;
 const patterns = JSON.parse(
   JSON.stringify(PATTERNS).replaceAll('"$motif"', '"square"'),
 );
+/** strips and rings are cut 8 units thick or more: wide enough for that in a region 7 across */
+const wide = { slices: { spacing: 1.2 }, rings: { spacing: 1.2 } };
 /** a pattern in a region, and the work its bends took */
 const drawn = (pattern, w, h) => {
   const budget = { n: 0 };
@@ -53,7 +55,7 @@ for (const name of NAMES)
   ].filter(([w, h]) => !isShortened(name, w, h)))
     for (const [key, pattern] of Object.entries(patterns))
       test(`${name} of ${key} at ${w} × ${h} is bent within the limit on work`, () => {
-        const { work } = drawn(perturb(name, {}, pattern), w, h);
+        const { work } = drawn(perturb(name, wide[name], pattern), w, h);
         assert.ok(work > 0 && work <= LIMIT, `${work}`);
       });
 
@@ -99,7 +101,7 @@ for (const [key, pattern] of Object.entries(patterns))
       ]) {
         const { svg } = drawn(pattern, w, h);
         for (const name of NAMES)
-          assert.deepEqual(drawn(perturb(name, {}, pattern), w, h), {
+          assert.deepEqual(drawn(perturb(name, wide[name], pattern), w, h), {
             svg,
             work: 0,
           });
@@ -108,12 +110,12 @@ for (const [key, pattern] of Object.entries(patterns))
 
 for (const name of NAMES)
   test(`only a strip is left unbent by ${name}: as thin a region no longer than 5:1, and the cells of one, are bent`, () => {
-    const bent = perturb(name, {}, dots);
+    const bent = perturb(name, wide[name], dots);
     for (const [pattern, w, h] of [
       [bent, 7, 35],
       [bent, 35, 7],
       // a pattern that doesn't repeat is tiled in squares, and a lattice's cells are regions of their own
-      [perturb(name, {}, PATTERNS.disc), 7, 40],
+      [perturb(name, wide[name], PATTERNS.disc), 7, 40],
       [repeat({ across: 1 }, bent), 7, 40],
     ])
       assert.ok(drawn(pattern, w, h).work > 0, `${w} × ${h}`);

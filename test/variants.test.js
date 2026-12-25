@@ -1008,6 +1008,10 @@ test("reads covers every variant, and gives each; vocabulary lists them", () => 
       "wrap",
       "engrave",
       "lift",
+      "slices",
+      "rings",
+      "bookmatch",
+      "kaleidoscope",
     ],
     variants: NAMES,
   });

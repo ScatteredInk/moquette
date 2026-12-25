@@ -35,12 +35,14 @@ import {
   missingSetting,
   noPerturbation,
   noSetting,
+  oneFor,
   perturbationOf,
   rangeProblem,
   settingsOf,
   sharesProblem,
   TAKES,
   valuesOf,
+  whose,
 } from "./perturbations.js";
 import { brief, own } from "./util.js";
 
@@ -930,7 +932,7 @@ function checkGiven(x, option, what, at) {
           where,
           option.kind === "varies"
             ? "a value can't give a relief; use the value inside the relief, or put a table of two perturb nodes where a child stands"
-            : `${what}must be one number for the whole region, not a relief`,
+            : `${what}must be ${oneFor(option)}, not a relief`,
         );
       if (!isNumber(leaf)) refuse(leaf, "number", where);
     }
@@ -1022,7 +1024,7 @@ function checkSettings(name, settings, path, mine) {
       checkRelief(x, at, (v, option, where) => {
         checkGiven(v, option, "", where);
       });
-    else checkGiven(x, use, `${name}'s ${s} `, at);
+    else checkGiven(x, use, `${whose(name)} ${s} `, at);
   }
   if (missing) fail(path, `"${name}" needs "${missing}"`);
   const problem = sharesProblem(def, settings);

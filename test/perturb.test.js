@@ -21,8 +21,10 @@ import {
   NAMES,
   pictures,
   printed,
+  cutPictures,
 } from "./perturb-cases.js";
 import {
+  cutDigestCases,
   digestCases,
   holedDigests,
   ownDigestCases,
@@ -85,7 +87,7 @@ const casesOf = (wanted) =>
   Object.fromEntries(
     Object.entries(pinned).filter(
       ([name]) =>
-        (/^(own|holes|around|engrave|lift|darkness): /.exec(name)?.[1] ??
+        (/^(own|holes|around|engrave|lift|pieces|darkness): /.exec(name)?.[1] ??
           "") === wanted,
     ),
   );
@@ -117,7 +119,19 @@ test("drawings with holes match the pinned snapshot", () => {
 test("drawings whose patterns part round a sheet match the pinned snapshot", () => {
   assert.deepEqual(partedDigests(), casesOf("around"));
 });
+const inPieces = cutDigestCases();
+test("the pinned snapshot holds each drawing in pieces, and no other", () => {
+  assert.deepEqual(
+    inPieces.map(([name]) => name).sort(),
+    Object.keys(casesOf("pieces")).sort(),
+  );
+});
+for (const [name, digested] of inPieces)
+  test(`drawings in pieces match the pinned snapshot: ${name}`, () => {
+    assert.equal(digested(), pinned[name]);
+  });
 
+const defaults = (name) => moquette.PERTURBATIONS[name].settings;
 test("a perturbation that moves nothing writes its child's own bytes", () => {
   const sizes = [
     [160, 160],
@@ -135,7 +149,9 @@ test("a perturbation that moves nothing writes its child's own bytes", () => {
           drawn(child, w, h),
           `${pattern} at ${w}×${h}`,
         );
-  for (const name of NAMES) {
+  // a mirror has no strength
+  const stilled = NAMES.filter((name) => "strength" in defaults(name));
+  for (const name of stilled) {
     const same = (wrap, what) =>
       assert.equal(
         drawn(wrap((x) => still(name, x))),
@@ -270,6 +286,23 @@ test("each pinned picture is within its recorded number of characters", () => {
   for (const [k, most] of Object.entries(recorded))
     assert.ok(now[k] <= most, `${k} is ${now[k]}, more than ${most}`);
 });
+const inPieceSizes = {
+  "seigaiha, slices": 11462,
+  "seigaiha, rings": 17030,
+  "seigaiha, bookmatch": 3220,
+  "seigaiha, kaleidoscope": 5215,
+  "seigaiha, slices, stir": 118230,
+  "seigaiha, rings, kaleidoscope": 12901,
+  "checker, slices, wrap": 21194,
+  "seigaiha, wrap, slices": 18690,
+  "seigaiha, rings in cells": 70487,
+  "seigaiha, kaleidoscope in cells": 11876,
+};
+for (const [name, draw] of Object.entries(cutPictures(moquette)))
+  test(`each picture in pieces is within its recorded number of characters: ${name}`, () => {
+    const { length } = draw();
+    assert.ok(length <= inPieceSizes[name], `${length}`);
+  });
 
 test("nested perturbations are one list of moves, the inner made first", () => {
   const stir = (x) => perturb("stir", { at: [0.3, 0.4] }, x),
@@ -570,11 +603,11 @@ test("what a perturb can't take is refused where it is written", () => {
   const cases = [
     [
       p("combe", {}),
-      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift',
+      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift, slices, rings, bookmatch, kaleidoscope',
     ],
     [
       p("toString", {}),
-      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift',
+      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift, slices, rings, bookmatch, kaleidoscope',
     ],
     [
       p("comb", { sharp: 1 }),
