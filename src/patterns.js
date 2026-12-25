@@ -759,6 +759,31 @@ const BLOCK_EDGE = 0.25,
 // the clip of a block, of a bent drawing's region and of a lattice cell: larger than its box, so that neighbours overlap and
 // no seam shows between them
 const blockClip = (cell) => grow(cell, BLOCK_EDGE);
+/**
+ * How far the clip of a lattice cell, of a wedge or of a shape holding a child reaches past it on each side, in page units, so
+ * that neighbours overlap and no seam shows between them. A bend can squeeze an overlap, so it is wider in one: up to a unit,
+ * and a twelfth of the piece's shorter side, `side`. Not where `out`, the piece's drawing, or what holds it is faded, or
+ * overprints, where an overlap prints twice and shows as a line
+ */
+const clipEdge = (side, out, ctx) =>
+  ctx.inBend && !ctx.kept && !ctx.faint && !/opacity|mix-blend-mode/.test(out)
+    ? Math.max(BLOCK_EDGE, Math.min(1, side / 12))
+    : BLOCK_EDGE;
+/** whether an outline has straight sides and no hollow, as those that meet along their sides have */
+const isConvex = (cmds) => {
+  const points = cmds.flatMap(([letter, x, y]) =>
+    letter === "Z" ? [] : [[x, y]],
+  );
+  const turns = points.map(([x, y], i) => {
+    const [x1, y1] = points[(i + 1) % points.length],
+      [x2, y2] = points[(i + 2) % points.length];
+    return (x1 - x) * (y2 - y1) - (y1 - y) * (x2 - x1);
+  });
+  return (
+    cmds.every(([letter], i) => (i ? "LZ" : "M").includes(letter)) &&
+    (turns.every((t) => t > -ROUNDING) || turns.every((t) => t < ROUNDING))
+  );
+};
 // the nodes that draw within the region they are given; a shape and a line are measured (leavesBlock)
 const KEEPS_IN = new Set([
   "ground",
@@ -1296,28 +1321,37 @@ function drawNode(node, cell, ctx) {
             ),
           ),
         };
-        // the clip: the outline grown by a quarter pixel on each side of its box, so neighbouring shapes meet without a
-        // seam; each axis is scaled by its own factor
-        const kx = 1 + 0.5 / (fw * scaleOf(cell.m)),
-          ky = 1 + 0.5 / (fh * scaleOf(cell.m)),
-          mx = (x0 + x1) / 2,
-          my = (y0 + y1) / 2;
-        const grown = mul(
-          m,
-          mul(translate(mx, my), mul(scale(kx, ky), translate(-mx, -my))),
-        );
         // the edge, over the child, in stroke, else colour
         const ec =
           node.stroke !== undefined ? colourOf(node, "stroke", ctx) : c;
         const edged = sw > 0 && ec;
+        // the clip: the outline grown on each side of its box (clipEdge), so neighbouring shapes meet without a seam; each
+        // axis is scaled by its own factor
+        const clipOf = (out) => {
+          const zoom = scaleOf(cell.m),
+            // its own outline would lie inside a wider edge, and a round shape, whose child fills no more than its box, would
+            // be flattened there
+            edge =
+              edged || !isConvex(cmds)
+                ? BLOCK_EDGE
+                : clipEdge(Math.min(fw, fh) * zoom, out, ctx),
+            kx = 1 + (2 * edge) / (fw * zoom),
+            ky = 1 + (2 * edge) / (fh * zoom),
+            mx = (x0 + x1) / 2,
+            my = (y0 + y1) / 2;
+          return pathData(
+            cmds,
+            mul(
+              m,
+              mul(translate(mx, my), mul(scale(kx, ky), translate(-mx, -my))),
+            ),
+          );
+        };
         return measured(
           () => leaves(edged, true),
           (inner) => {
-            const out = clipTo(
-              pathData(cmds, grown),
-              draw(node.child, frame, nested(inner, "^")),
-              ctx,
-            );
+            const held = draw(node.child, frame, nested(inner, "^")),
+              out = clipTo(held && clipOf(held), held, ctx);
             return edged
               ? out +
                   piece(
@@ -1417,10 +1451,10 @@ function drawNode(node, cell, ctx) {
             dropIds(ctx.ids, made);
           };
         // clip: true keeps each cell's drawing inside its own box (used when a strip tiles a pattern that doesn't repeat)
-        // the clip box is a quarter pixel larger all round, so neighbouring cells overlap and leave no antialiased seam
+        // the clip box is a little larger all round (clipEdge), so neighbouring cells overlap and leave no antialiased seam
         const clipped = (out, box, cid) =>
           clip
-            ? `<clipPath id="${cid}"><path d="${boxPath(grow(outward(box, by), 0.25))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>`
+            ? `<clipPath id="${cid}"><path d="${boxPath(grow(outward(box, by), clipEdge(short(box) * scaleOf(box.m), out, ctx)))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>`
             : out;
         const fresh = () => freshId(ctx);
         if (!reuse) {
@@ -1564,7 +1598,8 @@ function drawNode(node, cell, ctx) {
           ),
           half = (theta * Math.PI) / 360,
           W = 2 * L * Math.tan(half),
-          back = 0.25 / scaleOf(cell.m) / Math.sin(half);
+          zoom = scaleOf(cell.m),
+          back = BLOCK_EDGE / zoom / Math.sin(half);
         if (!(L > 0)) return "";
         let s = "";
         for (let k = 0; k < n; k++) {
@@ -1580,22 +1615,38 @@ function drawNode(node, cell, ctx) {
               mul(translate(cx, cy), mul(rotate(mid), translate(0, -W / 2))),
             ),
           };
-          // the clip: the wedge grown by a quarter pixel, its point moved back along the middle so its sides move out
+          const out = draw(node.child, frame, {
+            ...child(ctx, "y", { i: k, k }),
+            open: { cell: frame, by: wedgePast(cell, past, frame) },
+          });
+          // the clip: the wedge grown by a quarter pixel, its point moved back along the middle so its sides move out. One
+          // whose clip reaches farther (clipEdge) does so by a twelfth of its width there: from `near`, where that is a
+          // quarter pixel, to `far`
+          const edge = clipEdge(Math.min(L, W) * zoom, out, ctx),
+            [near, far] = [BLOCK_EDGE, edge].map(
+              (e) => (6 * e) / zoom / Math.tan(half),
+            );
           const px = cx - back * Math.cos(u),
             py = cy - back * Math.sin(u);
+          /** a point beside a side of the wedge, `r` along it and `e` page pixels out from it, the `way` -1 or 1 */
+          const beside = (t, way, r, e) => [
+            cx + r * Math.cos(t) - (way * e * Math.sin(t)) / zoom,
+            cy + r * Math.sin(t) + (way * e * Math.cos(t)) / zoom,
+          ];
+          const side = (t, way) =>
+            edge > BLOCK_EDGE
+              ? [
+                  beside(t, way, near, BLOCK_EDGE),
+                  beside(t, way, far, edge),
+                  beside(t, way, Math.max(R, far), edge),
+                ]
+              : [[px + R * Math.cos(t), py + R * Math.sin(t)]];
           s += clipTo(
             pathData(
-              polygonPath(
-                [px, py],
-                [px + R * Math.cos(a), py + R * Math.sin(a)],
-                [px + R * Math.cos(b), py + R * Math.sin(b)],
-              ),
+              polygonPath([px, py], ...side(a, -1), ...side(b, 1).reverse()),
               cell.m,
             ),
-            draw(node.child, frame, {
-              ...child(ctx, "y", { i: k, k }),
-              open: { cell: frame, by: wedgePast(cell, past, frame) },
-            }),
+            out,
             ctx,
           );
         }

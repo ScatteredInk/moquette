@@ -508,25 +508,28 @@ export function fadedFlat(lib) {
   );
 }
 /**
- * How far the pixels of such a picture, [r, g, b, a, …] in rows of `width`, stray from the faded colour, leaving out its
+ * How far the pixels of such a picture, [r, g, b, a, …] in rows of `width`, stray from the colour at its `opacity`, leaving out its
  * edges: `bare` towards what is under it, 1 being all of the way, and `twice` the other way, as where it is printed twice.
- * With each, the pixel that strays most
+ * With each, the pixel that strays most; and `line`, how bare all those are together that are so by more than a twentieth
  */
-export function strays(pixels, width) {
+export function strays(pixels, width, opacity = 0.5) {
   const rgb = (hex) =>
     [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
   const under = rgb(COLOURS.under),
-    usual = rgb(COLOURS.a).map((n, i) => (n + under[i]) / 2),
+    usual = rgb(COLOURS.a).map(
+      (n, i) => n * opacity + under[i] * (1 - opacity),
+    ),
     way = under.map((n, i) => n - usual[i]),
     whole = way.reduce((sum, n) => sum + n * n, 0),
     edge = width / 20;
-  const found = { bare: 0, twice: 0, barest: null, darkest: null };
+  const found = { bare: 0, twice: 0, barest: null, darkest: null, line: 0 };
   for (let y = edge; y < width - edge; y++)
     for (let x = edge; x < width - edge; x++) {
       const i = 4 * (y * width + x),
         colour = [pixels[i], pixels[i + 1], pixels[i + 2]];
       const far =
         way.reduce((sum, n, k) => sum + n * (colour[k] - usual[k]), 0) / whole;
+      if (far > 0.05) found.line += far;
       if (far > found.bare) {
         found.bare = far;
         found.barest = [x, y, colour];
@@ -545,3 +548,39 @@ export function strays(pixels, width) {
  */
 export const meetsWell = ({ together }, drawn, faulty) =>
   together ? drawn.bare <= 0.1 : drawn.twice <= Math.max(0.1, faulty.twice / 3);
+
+/**
+ * Pieces of one opaque colour, each clipped, that meet in a bend which squeezes them, at three times 160 by 160: a line
+ * between them would show what is under. `faulty` is the same with a quarter of a unit's overlap: each piece holds a small
+ * faded disc of its own colour too, which can't be seen, and keeps the overlap that small
+ */
+export const clippedPieces = (lib) => {
+  const { ground, layers, perturb, rays, repeat, shape } = lib;
+  const flat = ground("a"),
+    faded = layers(
+      flat,
+      shape("circle", { size: 0.1, colour: "a", opacity: 0.5 }),
+    );
+  return Object.entries({
+    "clipped cells": (held) => repeat({ across: 5, clip: true }, held),
+    wedges: (held) => rays({ count: 9 }, held),
+    "shapes holding a colour": (held) =>
+      repeat({ across: 5 }, shape("square", {}, held)),
+  }).flatMap(([name, pieces]) =>
+    ["comb", "stir"].map((move) => {
+      const [svg, faulty] = [flat, faded].map((held) =>
+        bend(lib, perturb(move, {}, pieces(held)), [160, 160]).replace(
+          'width="160" height="160"',
+          'width="480" height="480"',
+        ),
+      );
+      return { name: `${name}, ${move}`, svg, faulty };
+    }),
+  );
+};
+/**
+ * Whether pieces meet without a line, from the strays of the drawing and of the faulty one in the same renderer, as
+ * renderers smooth edges differently: a few pixels may show faintly where a wedge is narrow
+ */
+export const meetsWhole = (drawn, faulty) =>
+  drawn.line <= Math.max(0.2, faulty.line / 5);
