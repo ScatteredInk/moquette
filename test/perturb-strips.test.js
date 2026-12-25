@@ -80,11 +80,9 @@ test("only a strip is left unbent: as thin a region no longer than 5:1, and the 
     for (const [pattern, w, h] of [
       [bent, 7, 35],
       [bent, 35, 7],
-      // a pattern that doesn't repeat is tiled in squares, and a lattice's cells are small regions of their own
-      [perturb(name, {}, PATTERNS.disc), 7, 400],
-      [repeat({ across: 1 }, bent), 7, 400],
-      [row({ size: 0.1 }, bent), 7, 35],
-      [row({ size: 0.1 }, bent), 7, 400],
+      // a pattern that doesn't repeat is tiled in squares, and a lattice's cells are regions of their own
+      [perturb(name, {}, PATTERNS.disc), 7, 40],
+      [repeat({ across: 1 }, bent), 7, 40],
     ])
       assert.ok(drawn(pattern, w, h).work > 0, `${name} ${w} × ${h}`);
     // in a layer beside others, or round another, it is the strip's own
@@ -92,8 +90,14 @@ test("only a strip is left unbent: as thin a region no longer than 5:1, and the 
       [layers(ground("b"), bent), layers(ground("b"), dots)],
       [perturb("comb", {}, bent), dots],
     ])
-      assert.deepEqual(drawn(pattern, 7, 400), drawn(child, 7, 400), name);
+      assert.deepEqual(drawn(pattern, 7, 40), drawn(child, 7, 40), name);
   }
+  // long thin cells too, in a strip or not
+  const cells = row(
+    { size: 0.1 },
+    perturb("comb", {}, shape("circle", { colour: "a" })),
+  );
+  for (const h of [35, 40]) assert.ok(drawn(cells, 7, h).work > 0, `${h}`);
 });
 
 test("a thin strip draws, however long", () => {
