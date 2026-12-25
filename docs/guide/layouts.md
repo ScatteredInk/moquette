@@ -19,6 +19,7 @@ In the examples, the design has the colours `kinari` (`base`), `indigo` (`a`), `
 | `perturb(name, settings, child)` | bends the pattern of the `fill` it stands round, by a perturbation of the library. Its child is a `fill`, another `perturb` or a table of them (see [Round a fill](/guide/perturbations#round-a-fill)) |
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
+| `around({ strength, reach }, ...children)` | draws the children over the same region, in order, as `over` does, and the patterns in all but the last part round the cutouts the last one holds (see [Patterns that part round a cutout](#patterns-that-part-round-a-cutout)) |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
 | `cutout({ shape \| windowSlot, content, fit, at, size, rotate, mirror, stroke, strokeWidth, colour, duotone }, child)` | a region outlined by a shape. `size` is the diameter as a fraction of the region's shorter side, default `.6` (a shape drawn beyond the unit box, such as a wide one, extends past it), or `[w, h]`, fractions of the region's width and height, or `'auto'`, round the text it holds (see [A cutout sized by its text](/guide/cutouts#a-cutout-sized-by-its-text)); `at` is its centre, default `[.5, .5]`; `rotate` and `mirror` turn it with everything in it (see [Placing a cutout](/guide/cutouts#placing-a-cutout)). The shape is `shape`, or the design's shape for `windowSlot` (default `'window'`). The region shows the item's image named by `content` (see [Cutout content](/guide/cutouts#cutout-content)); without one, or behind one with `fit: 'contain'`, it shows `child`, any layout node clipped to the outline, or `colour` (default `'base'`) when there is no child. A `fill` child fills a box 1.2 × `size` (each side of `[w, h]`) about the centre, grown to cover a shape that reaches past it, and its `when` is ignored (its [`opacity`](#opacity) isn't); any other child is framed by the outline's bounding box, and with `when` false it leaves the cutout empty. `stroke` (a colour slot) and `strokeWidth` (px) draw its edge |
 | `panels({ slots, count, jitter, rule, ruleColour })` | a row of panels along the longer side, filled with `slots` in turn: each entry is a pattern slot, or `{ pattern, key }` for a [pattern placed directly](#a-pattern-placed-directly). `count` maps minimum lengths to panel counts, e.g. `{ 0: 2, 600: 3, 1000: 4 }`: lengths are numbers of 0 or more, counts whole numbers from 1 to 100; the default is `{ 0: 3 }`. `jitter` (0 or more) moves each cut by up to ±jitter/2 of the length; above 1/count it counts as 1/count, so cuts never cross. `rule` draws a line of that width in px between panels (`true` = 6) |
@@ -29,7 +30,7 @@ In the examples, the design has the colours `kinari` (`base`), `indigo` (`a`), `
 
 Any node but `anchor` and `perturb` also takes [`opacity`](#opacity). `fill`, `cutout`, `panels`, `border` and `text` also take [`overprint`](#overprint).
 
-Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a cutout's child, a `perturb`'s child, a `split` part's child and an entry of `over` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
+Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a cutout's child, a `perturb`'s child, a `split` part's child and an entry of `over` or `around` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
 
 <div class="example">
 <div v-html="ex.split.code"></div>
@@ -174,7 +175,7 @@ A page can set the text itself, as SVG text on moquette's lines: `draw` with `pa
 
 ## Anchors
 
-A layout node with `anchor: 'name'` reports its region's box from `draw`, in `anchors`. Every layout constructor that takes options accepts `anchor`: `split`, `fill`, `solid`, `edge`, `cutout`, `panels`, `border`, `box` and `text`, as in `solid('base', { anchor: 'text' })` or `cutout({ …, anchor: 'window' }, fill('primary'))`. `over` takes no options; in JSON, any node can carry `"anchor"`. `anchor(name)` is a node that draws nothing and only reports its box.
+A layout node with `anchor: 'name'` reports its region's box from `draw`, in `anchors`. Every layout constructor that takes options accepts `anchor`: `split`, `fill`, `solid`, `edge`, `cutout`, `panels`, `border`, `box`, `text` and `around`, as in `solid('base', { anchor: 'text' })` or `cutout({ …, anchor: 'window' }, fill('primary'))`. `over` takes no options; in JSON, any node can carry `"anchor"`. `anchor(name)` is a node that draws nothing and only reports its box.
 
 <div class="example">
 <div v-html="ex.cutout.code"></div>
@@ -192,6 +193,34 @@ For a cutout, the box is its size box: a square, or the rectangle a `size` of `[
 ## Cutout content
 
 [Cutouts](/guide/cutouts) covers placing, sizing and turning a cutout, cutting one round its text, and the image it shows: recoloured in the design's colours, or whole.
+
+## Patterns that part round a cutout
+
+In an `over`, a title's sheet covers the pattern behind it. In an `around`, the pattern is pushed out from under the sheet and runs round it. The sheet is a cutout in the last child, and the patterns are those of the fills in the children before it.
+
+<div class="example">
+<div v-html="ex.around.code"></div>
+<div v-html="ex.around.svg"></div>
+</div>
+
+| option | default | effect |
+|---|---|---|
+| `strength` | `.5` | how much of what lies under a cutout is pushed out, from 0 to 1, counted from its outline inwards; the rest isn't drawn. At 1 the pattern's lines trace a second border round a wide sheet; at 0 the node draws as an `over` |
+| `reach` | `.4` | how far past the outline anything moves, from .05 to 2, as a fraction of the shorter side of the node's region. It is never less than a tenth of the longer side of the cutout |
+
+- Every `fill` in the children before the last parts, also one in a `box`, a `split`, a table, a `perturb` or another cutout. Colours, text, images, `panels` and `border` are drawn as they are.
+- It parts round every cutout the last child reaches through `box`, `over`, `split` and tables, by its outline as it is turned. A cutout inside another doesn't count. An `around` whose last child can hold no cutout is refused: a text or a colour needs a cutout round it.
+- None of the pattern is drawn inside the outline, so a cutout that is faded or holds no colour shows what is painted under the fill.
+- A cutout with [`size: 'auto'`](/guide/cutouts#a-cutout-sized-by-its-text) grows with its text, and a larger one moves more of the pattern. `geometry` reports the cutout and its text as it does in an `over`.
+- With nothing to part round, the node draws as an `over`: when the cutout's `when` is false, or when it is sized by a text that is missing and so isn't drawn. A cutout of a set size is drawn without its text, and the pattern parts round it.
+- Several cutouts push one after another, in the order they are drawn. An `around` in another's earlier child parts its fills first.
+- A pattern bent by a [`perturb`](/guide/perturbations) is bent first and then parted. Text and the cutout's own content are never bent.
+- `strength` and `reach` can be values, such as a `param`. One that comes out beyond its range counts as the nearest end of it.
+- In a strip longer than 5:1 and less than 8 units thick, the node draws as an `over`. It can't stand inside a pattern.
+
+It suits fine, filled patterns and a cutout up to about half the region's width. On a few large pieces only an edge or two wobbles, and close stroked lines run together, as a line keeps its width. A cutout in one of the pattern's own colours is easier to see with a `stroke`. A small one can take `strength: 1`; for a wide one, .25 to .5 with a `reach` of .4 to .6 works better.
+
+A parted drawing of a detailed pattern is several times the size of the covered one, as the shapes near the cutout are each written out. Those beyond the reach are written as usual, so a shorter `reach` makes a smaller file.
 
 ## Overprint
 

@@ -499,6 +499,72 @@ export function holed(lib) {
   return out;
 }
 
+/** drawings whose patterns part round a sheet: name → the drawings */
+export function parted(lib) {
+  const { around, box, cutout, fill, ground, layers, over, perturb } = lib,
+    { asanoha, checker, seigaiha } = lib.PATTERNS;
+  const dots = layers(
+    ground("base"),
+    lib.repeat({ across: 4 }, lib.shape("circle", { size: 0.7, colour: "a" })),
+  );
+  const fills = (node = {}) => fill({ pattern: "drawn", ...node }),
+    sheet = (shape = "square", node = {}) =>
+      cutout({ shape, size: 0.4, colour: "c", ...node }),
+    label = sheet("square", { size: [0.6, 0.25] }),
+    drawn = (pattern, layout, sizes = SIZES.slice(0, 1)) =>
+      sizes.map((size) =>
+        bend(lib, pattern, size, {}, { layouts: { one: layout } }),
+      ),
+    on = (...children) => around({}, ...children);
+  return {
+    "around: a label": drawn(seigaiha, on(fills(), label), [
+      ...SIZES,
+      [200, 280],
+    ]),
+    "around: strengths and reaches": [
+      { strength: 1 },
+      { strength: 0.05 },
+      { reach: 0.05 },
+      { strength: 1, reach: 2 },
+    ].flatMap((opts) => drawn(checker, around(opts, fills(), label))),
+    "around: turned": [
+      ...drawn(
+        asanoha,
+        on(fills(), sheet("square", { size: [0.6, 0.25], rotate: 25 })),
+      ),
+      ...drawn(
+        dots,
+        on(
+          cutout({ shape: "circle", size: 0.95, rotate: 20 }, fills()),
+          sheet("semi", { rotate: -15, mirror: "y" }),
+        ),
+      ),
+    ],
+    "around: outlines": ["circle", "star(5,2)", "triangle", "arch"].flatMap(
+      (shape) => drawn(checker, on(fills(), sheet(shape))),
+    ),
+    "around: at an edge and outside": [
+      [0.5, 0],
+      [1, 1],
+      [1.2, 0.5],
+    ].flatMap((at) => drawn(dots, on(fills(), sheet("circle", { at })))),
+    "around: two sheets, one node in another": drawn(
+      checker,
+      on(
+        on(fills(), sheet("circle", { at: [0.3, 0.3], size: 0.3 })),
+        box({ at: [0.5, 0.5], size: [0.5, 0.5] }, over(sheet())),
+      ),
+    ),
+    "around: fills that overprint": ["inks", "all"].flatMap((overprint) =>
+      drawn(dots, on(fills({ overprint }), sheet("circle"))),
+    ),
+    "around: a perturb in it": drawn(
+      dots,
+      on(perturb("comb", {}, fills()), label),
+    ),
+  };
+}
+
 /** two holes that meet, the later holding nothing: the ground shows in all of it, and what the first holds beside it */
 export function holesThatMeet(lib) {
   const { ground, perturb } = lib;
@@ -554,6 +620,21 @@ export function pictures(lib) {
       size,
     ),
     "stripes, sprinkle": picture("sprinkle", "stripes"),
+    "seigaiha, around a label": bend(
+      lib,
+      PATTERNS.seigaiha,
+      [400, 560],
+      {},
+      {
+        layouts: {
+          one: lib.around(
+            {},
+            lib.fill({ pattern: "drawn" }),
+            lib.cutout({ shape: "square", size: [0.6, 0.25] }),
+          ),
+        },
+      },
+    ),
   };
 }
 

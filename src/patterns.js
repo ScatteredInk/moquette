@@ -708,6 +708,7 @@ const LAYOUT_TYPES = new Set([
   "fill",
   "solid",
   "over",
+  "around",
   "edge",
   "cutout",
   "panels",

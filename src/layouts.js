@@ -45,7 +45,9 @@ import { largestInside } from "./contain.js";
 import { fillLines } from "./filling.js";
 import { rgb, textSlotOf, tonesOf } from "./colour.js";
 import { attr, own } from "./util.js";
+import { pushesOf } from "./around.js";
 import {
+  AROUND_RANGES,
   britishValue,
   countsLines,
   duotoneProblem,
@@ -102,6 +104,17 @@ export function solid(colour, opts = {}) {
  */
 export function over(...children) {
   return { type: "over", children };
+}
+/**
+ * stack layout nodes over the same region, the patterns in all but the last parting round the cutouts the last one holds:
+ * `{ strength, reach }`, `strength` from 0 to 1 how much of what lies under a cutout is pushed out from there, and `reach`,
+ * from 0.05 to 2 of the region's shorter side, how far past it anything moves
+ * @param {import('./types.js').AroundOptions} opts
+ * @param {...import('./types.js').LayoutNode} children
+ * @returns {import('./types.js').LayoutNode}
+ */
+export function around(opts, ...children) {
+  return { type: "around", ...opts, children };
 }
 /**
  * a stripe along one side: `{ side: 'left'|'right'|'top'|'bottom', thickness, colour, when }`; `thickness` is a fraction of the region's width or height
@@ -196,6 +209,7 @@ const LAYOUT_NODES = [
   "fill",
   "solid",
   "over",
+  "around",
   "edge",
   "cutout",
   "panels",
@@ -346,15 +360,19 @@ const MULTIPLY = 'style="mix-blend-mode:multiply"',
  * `image(name, value, contained)` gives `{ href, size }` for a cutout's image: the href it is drawn with (default: the value's
  * src) and, for an image with a `show` or a contained one, its [width, height], which places it.
  * With `regions` (a list), nothing is painted and no colour is read: the walk adds each node's region to the list, for
- * geometry. `writtenKeys(keys)`, if given, gives a node's keys in the look as written. Returns `{ body, anchors }`.
+ * geometry. With `sheets` (a list) as well, it adds each cutout it reaches, for what parts round it.
+ * `writtenKeys(keys)`, if given, gives a node's keys in the look as written. Returns `{ body, anchors }`.
  */
 export function renderLayout(layout, w, h, env) {
+  const size = [w, h];
   const regions = Array.isArray(env.regions) ? env.regions : null;
   // a node's config path in the look as written, in a look made for one variant or one design's choices
   const written = env.writtenKeys ?? ((keys) => keys);
   // the turned cutouts around the node being walked, as one matrix onto the page; null outside them. Boxes are worked out
   // before the turn, and a drawing turns what a cutout holds with a group
   let turned = null;
+  // the sheets the fills being drawn part round, in the order they push, as pushesOf takes them
+  let parting = [];
   const turnedBy = (turn) => (turn ? mul(turned ?? IDENTITY, turn) : turned);
   // what a region or an anchor reports: with a matrix, how its box lies on the page
   const withTurn = (x, m = turned) =>
@@ -542,9 +560,24 @@ export function renderLayout(layout, w, h, env) {
         };
       return { ...node, child, within: { ctx, place, refuse, strip } };
     }, pattern);
+  /**
+   * A fill's pattern, as it is drawn in a box, parted round the sheets of the `around`s the fill is in: they push last, and
+   * a sheet that doesn't reach the box is nothing to it
+   */
+  const partedBy = (pattern, box, keys, strip) => {
+    const pushes = parting.length ? pushesOf(parting, turned, box) : null;
+    return pushes
+      ? {
+          type: "perturb",
+          pushes,
+          child: pattern,
+          within: { place: pathText(written(keys)), strip },
+        }
+      : pattern;
+  };
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
   const paintFill = (
-    { pattern, seed, name, grid, bends = [], ctx },
+    { pattern, seed, name, grid, bends = [], ctx, keys },
     x,
     y,
     w,
@@ -552,14 +585,16 @@ export function renderLayout(layout, w, h, env) {
     node = {},
     F = null,
   ) => {
-    const strip = (node.strip ?? DEFAULTS.fill.strip) !== false;
-    return paint(
-      bentBy(
+    const strip = (node.strip ?? DEFAULTS.fill.strip) !== false,
+      bent = bentBy(
         bends,
         strip ? fitted({ pattern, grid }, w, h) : pattern,
         ctx,
         strip,
-      ),
+      );
+    return paint(
+      // only a fill parts, not a border's or a run of panels' pattern, nor what a pattern's own regions hold
+      keys && !F ? partedBy(bent, [x, y, w, h], keys, strip) : bent,
       { w, h, m: place(translate(x, y), F), grid },
       { ...paintWith(F, name), seed, id: id(), open: F?.open },
     );
@@ -950,6 +985,7 @@ export function renderLayout(layout, w, h, env) {
                 grid: gridOf(node, ctx, keys),
                 bends,
                 ctx,
+                keys,
               },
               x,
               y,
@@ -964,6 +1000,32 @@ export function renderLayout(layout, w, h, env) {
             go(k, x, y, w, h, `${path}+${i}`, [...keys, "children", i], F),
           )
           .join("");
+      case "around": {
+        const outer = parting,
+          last = node.children.length - 1;
+        if (!regions)
+          parting = [...partedRound(node, v, [w, h], keys), ...outer];
+        try {
+          return node.children
+            .map((k, i) => {
+              // the last is drawn as it is, but for the sheets of an `around` this one is in
+              if (i === last) parting = outer;
+              return go(
+                k,
+                x,
+                y,
+                w,
+                h,
+                `${path}+${i}`,
+                [...keys, "children", i],
+                F,
+              );
+            })
+            .join("");
+        } finally {
+          parting = outer;
+        }
+      }
       case "split": {
         const L = node.axis === "y" ? h : w;
         const sizes = node.parts.map(([size], i) =>
@@ -1077,7 +1139,7 @@ export function renderLayout(layout, w, h, env) {
               ? 2 * sizeOf("strokeWidth", DEFAULTS.cutout.strokeWidth)
               : 0,
           );
-        reportCutout(node, shape, inside, path, region);
+        reportCutout(node, shape, inside, path, keys, region);
         // a built shape whose area is empty draws nothing: no child, image, placeholder or stroke
         const drawn =
           region || !shape.cmds.length
@@ -1254,6 +1316,32 @@ export function renderLayout(layout, w, h, env) {
       }
     }
   }
+  // every cutout of the layout, found the first time an `around` asks, by the walk that paints nothing
+  let sheets = null;
+  /** what an `around` parts its patterns round: the cutouts its last child holds, each with the node's strength and reach */
+  function partedRound(node, v, [w, h], keys) {
+    const [strength, reach] = ["strength", "reach"].map((k) => {
+      const n = v(k, DEFAULTS.around[k]);
+      if (typeof n !== "number" || !Number.isFinite(n))
+        throw new Error(
+          `layout "${env.name}": ${pathText(written(keys))}: around's ${k} must be a number, not ${JSON.stringify(n)}`,
+        );
+      const [least, most] = AROUND_RANGES[k];
+      return Math.min(most, Math.max(least, n));
+    });
+    if (strength === 0) return [];
+    if (!sheets) {
+      sheets = [];
+      renderLayout(layout, ...size, { ...env, regions: [], sheets });
+    }
+    const last = [...keys, "children", node.children.length - 1],
+      inside = (s, outer) =>
+        s.keys.length >= outer.length && outer.every((k, i) => s.keys[i] === k),
+      held = sheets.filter((s) => inside(s, last));
+    return held
+      .filter((s) => !held.some((o) => o !== s && inside(s, o.keys)))
+      .map((sheet) => ({ sheet, strength, reach: reach * Math.min(w, h) }));
+  }
   /** the colour of a cutout that holds nothing else */
   const flat = (v) => colour(v("colour", DEFAULTS.cutout.colour));
   /** whether a cutout holds only a colour, and is a square of a region's size at its middle */
@@ -1388,7 +1476,17 @@ export function renderLayout(layout, w, h, env) {
       const r = rectangleIn(kind, cmds, pair ? (w * sh) / (h * sw) : w / h);
       return r && [cx + r[0] * sw, cy + r[1] * sh, r[2] * sw, r[3] * sh];
     };
-    return { kind, sizeBox, cmds, outline, box, frame, inscribed };
+    return {
+      kind,
+      sizeBox,
+      cmds,
+      middle: [cx, cy],
+      size: [sw, sh],
+      outline,
+      box,
+      frame,
+      inscribed,
+    };
   }
   /**
    * What a cutout holds: `content`, the image it names with `content`; `covered`, whether the image is shown in place of
@@ -1419,6 +1517,7 @@ export function renderLayout(layout, w, h, env) {
     shape,
     { content, covered, kid, kidKeys },
     path,
+    keys,
     region,
   ) {
     const [bx, by, bw, bh] = roundBox(shape.sizeBox);
@@ -1431,6 +1530,15 @@ export function renderLayout(layout, w, h, env) {
     region.outline = shape.outline;
     if (node.content !== undefined && !node.child && !content)
       region.missing = true;
+    const sheet = env.sheets &&
+      shape.cmds.length > 0 && {
+        n: env.sheets.length,
+        keys,
+        cmds: shape.cmds,
+        size: shape.size,
+        m: mul(turned ?? IDENTITY, translate(...shape.middle)),
+      };
+    if (sheet) env.sheets.push(sheet);
     // an empty built shape draws nothing, so it gives no regions inside it, as a node whose when is false
     if (!shape.cmds.length || !kid) return;
     // a child the cutout's image stands in for isn't drawn: it gives the box the image fills, and nothing inside
@@ -1464,8 +1572,14 @@ export function renderLayout(layout, w, h, env) {
       const body = laid(kid, ctx, box, F, () => {
         const { pattern, seed, name } = filling(kid, ctx),
           grid = gridOf(kid, ctx, kidKeys);
+        const bent = bentBy(
+          bends,
+          fitted({ pattern, grid }, box[2], box[3]),
+          ctx,
+          true,
+        );
         return paint(
-          bentBy(bends, fitted({ pattern, grid }, box[2], box[3]), ctx, true),
+          F ? bent : partedBy(bent, box, kidKeys, true),
           {
             w: box[2],
             h: box[3],
@@ -1621,6 +1735,7 @@ export function renderLayout(layout, w, h, env) {
       case "text":
         return textNeed(node, across, v, keys);
       case "over":
+      case "around":
         return Math.max(
           0,
           ...node.children.map((c, i) =>

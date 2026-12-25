@@ -33,6 +33,15 @@ export function solid(colour: import("./types.js").Value<import("./types.js").Co
  */
 export function over(...children: import("./types.js").LayoutNode[]): import("./types.js").LayoutNode;
 /**
+ * stack layout nodes over the same region, the patterns in all but the last parting round the cutouts the last one holds:
+ * `{ strength, reach }`, `strength` from 0 to 1 how much of what lies under a cutout is pushed out from there, and `reach`,
+ * from 0.05 to 2 of the region's shorter side, how far past it anything moves
+ * @param {import('./types.js').AroundOptions} opts
+ * @param {...import('./types.js').LayoutNode} children
+ * @returns {import('./types.js').LayoutNode}
+ */
+export function around(opts: import("./types.js").AroundOptions, ...children: import("./types.js").LayoutNode[]): import("./types.js").LayoutNode;
+/**
  * a stripe along one side: `{ side: 'left'|'right'|'top'|'bottom', thickness, colour, when }`; `thickness` is a fraction of the region's width or height
  * @param {import('./types.js').EdgeOptions} opts
  * @returns {import('./types.js').LayoutNode}

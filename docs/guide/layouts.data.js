@@ -100,6 +100,19 @@ over(
     260,
     "Notes from the tea house",
   ],
+  around: [
+    `// title: 'Reading the tide'
+around({},
+  fill('primary'),
+  cutout({ shape: 'square', size: 'auto', rotate: 4, stroke: 'a', strokeWidth: 2 },
+    over(solid('base'),
+      text({ field: 'title', font: 'display', case: 'upper', size: .16, lines: 3,
+             pad: .06, align: 'centre', valign: 'middle', colour: 'a' }))),
+)`,
+    200,
+    260,
+    "Reading the tide",
+  ],
   overprint: [
     `over(
   solid('base'),

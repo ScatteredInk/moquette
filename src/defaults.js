@@ -51,6 +51,7 @@ export const DEFAULTS = freeze({
   },
   // layout nodes
   fill: { strip: true, overprint: false },
+  around: { strength: 0.5, reach: 0.4 },
   split: { rule: 0, ruleColour: "ink" },
   edge: { side: "left", thickness: 0.1, colour: "contrast" },
   cutout: {

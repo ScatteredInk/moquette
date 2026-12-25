@@ -119,6 +119,7 @@ export const LAYOUT_OPTIONS = {
   fill: ["slot", "pattern", "key", "grid", "strip", "overprint"],
   solid: ["colour"],
   over: ["children"],
+  around: ["strength", "reach", "children"],
   edge: ["side", "thickness", "colour"],
   cutout: [
     "shape",
@@ -178,11 +179,14 @@ export const LAYOUT_OPTIONS = {
 export const LAYOUT_REQUIRED = {
   split: ["axis", "parts"],
   over: ["children"],
+  around: ["children"],
   panels: ["slots"],
   text: ["field"],
   box: ["child"],
   perturb: ["name", "child"],
 };
+/** the least and the most that an `around`'s options can be; a value that gives more or less is taken as the nearer */
+export const AROUND_RANGES = { strength: [0, 1], reach: [0.05, 2] };
 // what a node's inks print over, each other or everything under the node too; false or null for none
 const OVERPRINTS = ["inks", "all"];
 // fixed choices, checked when the option is a plain value (a value node is checked when it resolves)
@@ -1121,7 +1125,10 @@ function autoPart(axis, child, path) {
       return;
     }
     if (node.type === "text") texts.push([node, at]);
-    else if (node.type === "over" && Array.isArray(node.children))
+    else if (
+      (node.type === "over" || node.type === "around") &&
+      Array.isArray(node.children)
+    )
       node.children.forEach((c, i) => {
         walk(c, `${at}.children[${i}]`);
       });
@@ -1211,7 +1218,7 @@ function fittedCutout(node, path) {
     if (text)
       fail(
         text[1],
-        `text inside a ${x.type} can't size a cutout with size 'auto', as its place would depend on that size; put it in the cutout itself, or in an over there`,
+        `text inside ${x.type === "around" ? "an" : "a"} ${x.type} can't size a cutout with size 'auto', as its place would depend on that size; put it in the cutout itself, or in an over there`,
       );
     return none;
   };
@@ -1302,6 +1309,33 @@ function checkPerturbRound(node, path, mine) {
   check(node.child, `${path}.child`);
 }
 
+/** an `around` in a layout: something to part, and a last child that can hold what it parts round */
+function checkAround({ children }, path) {
+  if (!Array.isArray(children)) return;
+  if (children.length < 2)
+    fail(
+      `${path}.children`,
+      "around takes the patterns and then, last, what they part round",
+    );
+  const holds = (x) =>
+    isTable(x)
+      ? branchesOf(x, "").some(([e]) => holds(e))
+      : isObject(x) &&
+        (x.type === "cutout" ||
+          (x.type === "box" && holds(x.child)) ||
+          ((x.type === "over" || x.type === "around") &&
+            Array.isArray(x.children) &&
+            x.children.some(holds)) ||
+          (x.type === "split" &&
+            Array.isArray(x.parts) &&
+            x.parts.some((p) => Array.isArray(p) && holds(p[1]))));
+  if (!holds(children.at(-1)))
+    fail(
+      `${path}.children[${children.length - 1}]`,
+      "around's last child holds no cutout to part round; a text or a solid needs a cutout round it",
+    );
+}
+
 /** whether a value can give anything but false or null: a param may give anything */
 const canGive = (v) =>
   isValue(v)
@@ -1353,6 +1387,14 @@ export function checkLayout(node, path, inPattern = false, mine = {}) {
           : `layout node "${node.type}" needs "slot" or "pattern"`,
       );
     checkKey(node, path);
+  }
+  if (node.type === "around") {
+    if (inPattern)
+      fail(
+        path,
+        "around can't stand inside a pattern: its sheet belongs to the layout",
+      );
+    checkAround(node, path);
   }
   if (inPattern) {
     if (node.type === "text" || node.type === "anchor")
@@ -1438,6 +1480,18 @@ export function checkLayout(node, path, inPattern = false, mine = {}) {
         }
         if (p[0] === "auto") autoPart(node.axis, p[1], `${path}.parts[${i}]`);
       });
+    } else if (node.type === "around" && Object.hasOwn(AROUND_RANGES, k)) {
+      checkValue(x, `${path}.${k}`);
+      const [least, most] = AROUND_RANGES[k];
+      for (const n of [...leaves(x), ...givenLeaves(x)])
+        if (
+          !isNumber(n) ||
+          (givenLeaves(x).includes(n) && (n < least || n > most))
+        )
+          fail(
+            `${path}.${k}`,
+            `around's ${k} must be a number from ${least} to ${most}, not ${brief(n)}`,
+          );
     } else if (k === "slots") {
       if (!Array.isArray(x) || !x.length)
         fail(
