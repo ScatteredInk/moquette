@@ -865,6 +865,24 @@ test("a definition too deep, or that holds itself, is refused when the generator
   refused(by(round), "perturbations.mine: holds itself");
 });
 
+test("a point near a hole counts more the more edges its outline has, as it is measured against each", () => {
+  const count = (shape, p) =>
+    counted(
+      moving({}, [{ name: "drop", settings: { shape, reach: 0.1 } }]).moves,
+      p,
+    );
+  // one for finding that the hole reaches the point, and one for every five edges
+  for (const [edges, work] of [
+    [5, 1],
+    [40, 8],
+    [160, 32],
+  ]) {
+    assert.equal(count(`polygon(${edges})`, [50, 75]), 1 + work, edges);
+    // it doesn't reach this one
+    assert.equal(count(`polygon(${edges})`, [1, 1]), 1, edges);
+  }
+});
+
 test("reading the library's perturbations counts nothing, and a point counts the moves made of it", () => {
   for (const name of NAMES)
     if (name !== "curls" && name !== "sprinkle")
