@@ -769,10 +769,16 @@ export function bendDrawing(
     const { first: before, last } = by === mending?.move ? mending : roll,
       filled = part.clips || part.flat.fill !== "none",
       past = part.clips || !filled ? OVERLAP / part.by : 0,
-      first = movePath(commandsOf(part), before, {
-        ...fit,
-        tolerance: TOLERANCE / Math.max(1, part.by),
-      }),
+      // what lies far out of the strip is held there: the farther out, the larger it would be drawn and the closer it is followed
+      strip = [0, roll.unseen, roll.long, 0],
+      first = movePath(
+        commandsOf(part),
+        isDashed(part) ? before : heldIn(strip, before, 2 * roll.long),
+        {
+          ...fit,
+          tolerance: TOLERANCE / Math.max(1, part.by),
+        },
+      ),
       isAll = (test) =>
         first.every(({ points }) => points.every(([x]) => test(x)));
     if (isAll((x) => x <= -past) || isAll((x) => x >= roll.long + past))
