@@ -1,7 +1,7 @@
 // Shared by the perturb tests and the snapshot refresher: the drawings of test/perturb-cases.js, hashed per case.
 import * as moquette from "../src/index.js";
 import { digest } from "./draw-render.js";
-import { ownPerturbed, perturbed } from "./perturb-cases.js";
+import { ownPerturbed, perturbed, perturbedCases } from "./perturb-cases.js";
 
 /** case → hash of its drawings, for the cases that `draw` gives */
 const hashed = (draw) =>
@@ -9,6 +9,12 @@ const hashed = (draw) =>
     Object.entries(draw(moquette)).map(([k, svgs]) => [k, digest(svgs)]),
   );
 export const digests = () => hashed(perturbed);
+/** [case, a function that gives the hash of its drawings] for each case of `digests` */
+export const digestCases = () =>
+  Object.entries(perturbedCases(moquette)).map(([k, draw]) => [
+    k,
+    () => digest(draw()),
+  ]);
 export const ownDigests = () => hashed(ownPerturbed);
 
 // node test/perturb-render.js --refresh-perturb rewrites the snapshot after a deliberate change to bending

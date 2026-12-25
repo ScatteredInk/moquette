@@ -188,7 +188,13 @@ export const ownPerturbations = (lib) => {
 };
 
 /** what each case draws: its name, and the drawings */
-export function perturbed(lib) {
+export const perturbed = (lib) =>
+  Object.fromEntries(
+    Object.entries(perturbedCases(lib)).map(([name, draw]) => [name, draw()]),
+  );
+
+/** the same, each case a function that draws it */
+export function perturbedCases(lib) {
   const { perturb, layers, ground, repeat, shape, line, cycle, range } = lib;
   const dots = layers(
     ground("base"),
@@ -197,14 +203,14 @@ export function perturbed(lib) {
   const { checker, seigaiha, asanoha } = lib.PATTERNS;
   const out = {};
   for (const name of FIRST) {
-    out[`${name} checker`] = SIZES.map((size) =>
-      bend(lib, perturb(name, {}, checker), size),
-    );
-    out[`${name} asanoha`] = SIZES.slice(0, 2).map((size) =>
-      bend(lib, perturb(name, {}, asanoha), size),
-    );
+    out[`${name} checker`] = () =>
+      SIZES.map((size) => bend(lib, perturb(name, {}, checker), size));
+    out[`${name} asanoha`] = () =>
+      SIZES.slice(0, 2).map((size) =>
+        bend(lib, perturb(name, {}, asanoha), size),
+      );
   }
-  const one = (pattern, node) => [bend(lib, pattern, SIZES[0], node)];
+  const one = (pattern, node) => () => [bend(lib, pattern, SIZES[0], node)];
   out["in a lattice's cells"] = one(
     layers(
       ground("b"),
@@ -257,32 +263,34 @@ export function perturbed(lib) {
     );
   }
   for (const [name, pattern] of Object.entries(covering(lib)))
-    out[`edges, ${name}`] = ["comb", "stir", "tilt"].map((move) =>
-      bend(lib, perturb(move, {}, pattern), SIZES[0]),
-    );
-  out["edges, flat colours"] = ["comb", "stir"].map((move) =>
-    bend(
-      lib,
-      perturb(
-        move,
-        {},
-        repeat(
-          { across: 3 },
-          lib.cutout({
-            shape: "square",
-            at: [0.5, 0.5],
-            size: [1, 1],
-            colour: cycle("a", "b"),
-          }),
+    out[`edges, ${name}`] = () =>
+      ["comb", "stir", "tilt"].map((move) =>
+        bend(lib, perturb(move, {}, pattern), SIZES[0]),
+      );
+  out["edges, flat colours"] = () =>
+    ["comb", "stir"].map((move) =>
+      bend(
+        lib,
+        perturb(
+          move,
+          {},
+          repeat(
+            { across: 3 },
+            lib.cutout({
+              shape: "square",
+              at: [0.5, 0.5],
+              size: [1, 1],
+              colour: cycle("a", "b"),
+            }),
+          ),
         ),
+        SIZES[0],
       ),
-      SIZES[0],
-    ),
-  );
+    );
   return { ...out, ...roundFills(lib, dots) };
 }
 
-/** drawings of a perturb round a fill in a layout: name → the drawings */
+/** drawings of a perturb round a fill in a layout: name → a function that draws them */
 function roundFills(lib, dots) {
   const { cutout, fill, over, perturb, solid } = lib,
     { rays, cycle, layers, ground } = lib;
@@ -291,17 +299,19 @@ function roundFills(lib, dots) {
     rays({ count: 12, colour: cycle("a", null) }),
   );
   const blocks = lib.subdivide({ depth: 3, ruleColour: "c" }, dots);
-  const one = (pattern, around, size = SIZES[0]) => [
-    bend(
-      lib,
-      pattern,
-      size,
-      {},
-      {
-        layouts: { one: over(solid("under"), around(fill)) },
-      },
-    ),
-  ];
+  const one =
+    (pattern, around, size = SIZES[0]) =>
+    () => [
+      bend(
+        lib,
+        pattern,
+        size,
+        {},
+        {
+          layouts: { one: over(solid("under"), around(fill)) },
+        },
+      ),
+    ];
   const drawn = (options) => ({ pattern: "drawn", ...options });
   const out = {
     "round a fill": one(dots, (f) => perturb("stir", {}, f(drawn()))),

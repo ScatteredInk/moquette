@@ -88,26 +88,24 @@ test("a bent drawing in each cell of a lattice is written once, however much the
   assert.equal(drawn(cells).match(/<use/g).length, 3);
 });
 
-test("writing small never counts towards the limit on bending", () => {
-  const { carpet, seigaiha } = moquette.PATTERNS;
-  for (const [by, pattern] of [
-    ["comb", seigaiha],
-    ["fisheye", dots],
-    ["fisheye", held],
-    ["stir", carpet],
-    ["tilt", carpet],
-    ["stir", patternNamed("mirrored(circle)")],
-    ["wave", repeat({ across: 2 }, perturb("comb", {}, held))],
-    ["fisheye", patternNamed("truchet")],
-  ]) {
+for (const [name, by, pattern] of [
+  ["seigaiha", "comb", moquette.PATTERNS.seigaiha],
+  ["dots", "fisheye", dots],
+  ["held", "fisheye", held],
+  ["carpet", "stir", moquette.PATTERNS.carpet],
+  ["carpet", "tilt", moquette.PATTERNS.carpet],
+  ["mirrored(circle)", "stir", patternNamed("mirrored(circle)")],
+  ["a comb in cells", "wave", repeat({ across: 2 }, perturb("comb", {}, held))],
+  ["truchet", "fisheye", patternNamed("truchet")],
+])
+  test(`writing small never counts towards the limit on bending: ${by}, ${name}`, () => {
     const [small, whole] = [[], NONE].map((leftOut) => {
       const budget = { n: 0 };
       drawn(perturb(by, {}, pattern), { budget, leftOut });
       return budget.work;
     });
-    assert.ok(small <= whole, `${by}: ${small}, over ${whole}`);
-  }
-});
+    assert.ok(small <= whole, `${small}, over ${whole}`);
+  });
 
 test("a line's data written again to save counts towards writing small, not bending", () => {
   const { carpet } = moquette.PATTERNS;
@@ -147,17 +145,16 @@ test("with nothing left to spend on writing small, next to nothing is", () => {
   assert.ok(spent(0) < spent(allowance().left) / 50);
 });
 
-test("once no more may be spent on writing small, the rest is written as it stands", async () => {
-  const { seigaiha } = moquette.PATTERNS;
-  const covered = layers(
-    repeat({ across: 9 }, shape("circle", { size: 0.7, colour: "a" })),
-    repeat({ across: 3 }, shape("square", { size: 0.8, colour: "b" })),
-  );
-  for (const pattern of [
-    perturb("comb", {}, seigaiha),
-    perturb("fisheye", {}, covered),
-    repeat({ across: 2 }, perturb("comb", {}, covered)),
-  ]) {
+const covered = layers(
+  repeat({ across: 9 }, shape("circle", { size: 0.7, colour: "a" })),
+  repeat({ across: 3 }, shape("square", { size: 0.8, colour: "b" })),
+);
+for (const [name, pattern] of [
+  ["a comb", perturb("comb", {}, moquette.PATTERNS.seigaiha)],
+  ["a fisheye", perturb("fisheye", {}, covered)],
+  ["a comb in cells", repeat({ across: 2 }, perturb("comb", {}, covered))],
+])
+  test(`once no more may be spent on writing small, the rest is written as it stands: ${name}`, async () => {
     const allowed = allowance(),
       least = drawn(pattern, { budget: { n: 0, allowed } }).length,
       took = allowance().left - allowed.left;
@@ -175,8 +172,10 @@ test("once no more may be spent on writing small, the rest is written as it stan
       const small = await pixelsOf(svg, false, 2);
       assert.equal(changed(pixels, small, SIZE * 2), 0, `${part}`);
     }
-  }
-  // cells drawn alike are still written once when it runs out among them
+  });
+
+test("cells drawn alike are still written once when no more may be spent on writing small", () => {
+  // it runs out among them
   const cells = repeat({ across: 2 }, perturb("comb", {}, covered));
   const one = allowance();
   drawn(perturb("comb", {}, covered), { budget: { n: 0, allowed: one } });
