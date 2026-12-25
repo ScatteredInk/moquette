@@ -26,7 +26,7 @@ import { isBuilt, checkBuilt, checkBuiltShapes, shapesFor } from "./shapes.js";
 import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
 import { isValue, isLookup } from "./values.js";
 import { baseName, placedIn, refNames, usesGrid } from "./patterns.js";
-import { PERTURBATIONS } from "./perturbations.js";
+import { perturbationNames } from "./perturbations.js";
 import {
   checkItem,
   checkItems,
@@ -2519,7 +2519,7 @@ function generatorOf(look, inVariant = null) {
         windows: [...slots.windows].sort(),
       },
       choices: copyOfChoices(named),
-      perturbations: Object.keys(PERTURBATIONS),
+      perturbations: perturbationNames(),
       variants: [],
     },
   });
@@ -3421,7 +3421,7 @@ function generatorWithVariants(look, variants) {
         windows: all((v) => v.slots.windows).sort(),
       },
       choices: copyOfChoices(look.choices),
-      perturbations: Object.keys(PERTURBATIONS),
+      perturbations: perturbationNames(),
       variants: variants.slice(),
     },
   });

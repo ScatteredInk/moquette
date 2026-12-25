@@ -26,12 +26,13 @@ import { DEFAULTS } from "./defaults.js";
 import {
   isRelief,
   knownSettings,
-  PERTURBATIONS,
+  perturbationNames,
+  perturbationOf,
   rangeProblem,
   settingsOf,
   TAKES,
 } from "./perturbations.js";
-import { own } from "./util.js";
+import { brief, own } from "./util.js";
 
 // Options each kind of node takes, besides `type`. `when` (draw the node only when true) is common to every node, and
 // `opacity` (fade it as one piece) to every node that draws: all but a layout's anchor.
@@ -889,8 +890,9 @@ export const checkPerturbation = (def, path) =>
 function checkSettings(name, settings, path) {
   if (!isObject(settings))
     fail(path, "must be an object of the perturbation's settings");
-  const uses = knownSettings(PERTURBATIONS[name]),
-    names = Object.keys(PERTURBATIONS[name].settings);
+  const def = perturbationOf(name),
+    uses = knownSettings(def),
+    names = Object.keys(def.settings);
   for (const [s, x] of Object.entries(settings)) {
     const at = `${path}.${s}`,
       use = own(uses, s);
@@ -904,7 +906,7 @@ function checkSettings(name, settings, path) {
     const refuse = (leaf, where = at) =>
       fail(
         where,
-        `${name}'s ${s} must be ${TAKES[where === at ? use.kind : "number"]}, not ${JSON.stringify(leaf)}`,
+        `${name}'s ${s} must be ${TAKES[where === at ? use.kind : "number"]}, not ${brief(leaf)}`,
       );
     const checkNumbers = (n, where) => {
       for (const leaf of leaves(n)) {
@@ -934,7 +936,7 @@ function checkSettings(name, settings, path) {
     } else checkNumbers(x, at);
   }
   for (const s of names)
-    if (PERTURBATIONS[name].settings[s] === null && settings[s] === undefined)
+    if (def.settings[s] === null && settings[s] === undefined)
       fail(path, `"${name}" needs "${s}"`);
 }
 
@@ -956,15 +958,12 @@ export function checkPattern(node, path) {
   if (node.type === "perturb") {
     if (node.key !== undefined)
       fail(`${path}.key`, "perturb takes no key; give it to the child");
-    if (
-      node.name !== undefined &&
-      !(typeof node.name === "string" && own(PERTURBATIONS, node.name))
-    )
+    if (node.name !== undefined && !perturbationOf(node.name))
       fail(
         `${path}.name`,
         isValue(node.name)
           ? "perturb's name must be written plainly, not given by a value; a table can choose between two perturbs where a node's child stands"
-          : `${JSON.stringify(node.name)} is not a perturbation; the library has ${Object.keys(PERTURBATIONS).join(", ")}`,
+          : `${brief(node.name)} is not a perturbation; the library has ${perturbationNames().join(", ")}`,
       );
   }
   checkKeys(

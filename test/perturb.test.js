@@ -7,7 +7,9 @@ import * as moquette from "../src/index.js";
 import { PATTERN_SHAPES } from "../src/catalogue.js";
 import { bendDrawing } from "../src/bend.js";
 import { sine } from "../src/sums.js";
-import { fit, paint, region } from "../src/patterns.js";
+import { renderLayout } from "../src/layouts.js";
+import { frameOf } from "../src/moves.js";
+import { bendingMove, fit, paint, region } from "../src/patterns.js";
 import { moved } from "./perturb-moved.js";
 import { listed } from "./listed.js";
 import { pixel, pixelRows } from "./pixel.js";
@@ -126,6 +128,62 @@ test("a perturbation that moves nothing writes its child's own bytes", () => {
   );
 });
 
+test("a perturbation that moves nothing isn't counted, and needs only its strength", () => {
+  const count = (pattern) => {
+    const budget = { n: 0 };
+    drawn(pattern, 160, 160, { budget });
+    return budget;
+  };
+  assert.deepEqual(count(still("comb", dots)), count(dots));
+  assert.equal(count(perturb("comb", {}, dots)).n > count(dots).n, true);
+  // a setting only a move left out would use isn't worked out, so it isn't refused
+  const wrong = param("wrong");
+  for (const [name, settings] of [
+    ["tine", { along: wrong, reach: wrong }],
+    ["comb", { spacing: wrong, at: [0.5, wrong], alternate: wrong }],
+    ["wave", { length: wrong }],
+    ["stir", { at: wrong, radius: wrong, reach: wrong }],
+    ["fisheye", { at: wrong, radius: wrong }],
+    ["tilt", { at: wrong }],
+  ])
+    for (const value of [0, -1, "x"]) {
+      const params = { params: { wrong: value } };
+      const bent = (strength) =>
+        drawn(perturb(name, { ...settings, strength }, dots), 160, 160, params);
+      assert.equal(bent(0), drawn(dots), name);
+      if (value === "x") assert.throws(() => bent(1), /must be/, name);
+    }
+});
+
+test("nothing is bent only to find the inks of a node that overprints 'all'", () => {
+  // one ink, so one film, with the base in it: what a bend of the pattern by itself takes
+  const inked = perturb("comb", {}, dots);
+  const work = (overprint) => {
+    const budget = { n: 0 };
+    renderLayout(fill("s", overprint ? { overprint } : {}), 160, 160, {
+      name: "one",
+      path: ["layouts", "one"],
+      design: { patterns: { s: "p" }, seed: 1 },
+      seed: 1,
+      colours,
+      params: {},
+      content: {},
+      text: {},
+      idPrefix: "x",
+      pattern: () => inked,
+      paintOpts: {
+        patterns: PATTERNS,
+        shapes: PATTERN_SHAPES,
+        params: {},
+        budget,
+      },
+    });
+    return budget.work;
+  };
+  assert.ok(work() > 0);
+  assert.equal(work("all"), work());
+});
+
 test("strength 0 is the child in a grid of cells", () => {
   const cells = { grid: [3, 3] },
     blocks = subdivide({ depth: 3, min: 1, ruleColour: "c" }, dots);
@@ -222,7 +280,6 @@ test("what a stroke does out of sight shows nothing in the region, its corners' 
       box,
       clip: null,
       newId: () => "",
-      written: () => {},
     });
     const png = await toPng(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60">${svg}</svg>`,
@@ -310,14 +367,25 @@ test("small, thin and empty regions draw or draw nothing", () => {
   assert.ok(drawn(perturb("stir", { strength: -90, at: [2, -1] }, dots)));
 });
 
+test("every point an outline is followed to counts towards the limit, and each move of it", () => {
+  const budget = { n: 0 };
+  const move = bendingMove(
+    frameOf({ w: 100, h: 100, m: [1, 0, 0, 1, 0, 0] }),
+    [(p) => p, (p) => p, (p) => p],
+    { budget },
+  );
+  for (let i = 0; i < 5; i++) move([i, i]);
+  assert.equal(budget.work, 5 * (10 + 3));
+});
+
 test("a long region a few units thin takes little of the work a drawing may do", () => {
   // counted, not timed. `tilt` smears each disc over hundreds of units
   const most = {
-    tine: 1.2e6,
-    comb: 1.2e6,
-    wave: 1.2e6,
-    stir: 1.2e6,
-    fisheye: 1.2e6,
+    tine: 1.5e6,
+    comb: 1.5e6,
+    wave: 1.5e6,
+    stir: 1.5e6,
+    fisheye: 1.5e6,
   };
   for (const name of NAMES)
     for (const [w, h] of [
@@ -430,6 +498,11 @@ test("what a perturb can't take is refused where it is written", () => {
     [
       p("comb", { strength: moquette.cycleBy("copy", 0.1, 0.2) }),
       /patterns\.p\.settings\.strength.*copy/,
+    ],
+    // what is given is shown, cut short when it is long
+    [
+      p("stir", { at: Array.from({ length: 1000 }, () => 0) }),
+      `patterns.p.settings.at: stir's at must be a place, [x, y], not [${"0,".repeat(38)}...`,
     ],
     [{ type: "perturb", name: "comb" }, /patterns\.p: .*child/],
   ];
