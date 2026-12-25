@@ -302,7 +302,7 @@ function written(nodes, given) {
     flush();
     if (node.children) out += group(node, given);
     else if (node.attrs)
-      out += `<${node.tag}${node.text}${said(leftOf(node.attrs, given))}/>`;
+      out += `${node.open?.() ?? ""}<${node.tag}${node.clip?.() ?? ""}${node.text}${said(leftOf(node.attrs, given))}/>`;
     else out += node.text();
   }
   flush();

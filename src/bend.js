@@ -199,6 +199,17 @@ function partsOf({ root, ids }) {
     }
   };
   uses(root);
+  /** the outlines something is clipped to: that of the clip path it names, then that of the one that clips that, and so on */
+  const clipsOf = (by, at) => {
+    const clips = [];
+    for (
+      let c = ids.get(named(by));
+      c;
+      c = ids.get(named(c.attrs["clip-path"]))
+    )
+      clips.push({ d: c.children[0].attrs.d, at, attrs: {} });
+    return clips;
+  };
   /** the parts of an element at an offset, in groups that give it `style`; `alone` when it isn't in a cell */
   const read = (element, at, style, alone) => {
     const { tag, attrs, children } = element,
@@ -226,8 +237,11 @@ function partsOf({ root, ids }) {
         );
       case "mask":
         return [{ group: tag, attrs: own, clip: null, parts: inside() }];
-      case "rect":
-        return [{ rect: { ...given, ...own } }];
+      case "rect": {
+        // an ink bent already has the clip it was bent in
+        const { "clip-path": by, ...rest } = own;
+        return [{ rect: { ...given, ...rest }, clips: clipsOf(by, at) }];
+      }
       case "filter":
         return [{ filter: element }];
     }
@@ -242,17 +256,14 @@ function partsOf({ root, ids }) {
     }
     if (!Object.keys(own).length) return inside();
     const { "clip-path": by, ...rest } = own,
-      clipped = ids.get(named(by));
-    return [
-      {
-        group: tag,
-        attrs: rest,
-        clip: clipped
-          ? { d: clipped.children[0].attrs.d, at, attrs: {} }
-          : null,
-        parts: inside(),
-      },
-    ];
+      clips = clipsOf(by, at),
+      last = clips.pop() ?? null;
+    // one clipped to several is read as a group in a group
+    const parts = clips.reduce(
+      (parts, clip) => [{ group: "g", attrs: {}, clip, parts }],
+      inside(),
+    );
+    return [{ group: tag, attrs: rest, clip: last, parts }];
   };
   return root.children.flatMap((c) => read(c, [0, 0], {}, true));
 }
@@ -299,6 +310,16 @@ const TRIED = 100000;
 /** what writing less takes, as counted: 3 for each character of path data written another way, and 1 for `MEASURED` of text measured */
 const WRITTEN = 3,
   MEASURED = 50;
+
+/** clip paths, each clipped to the one before it, so that what is clipped to the last is clipped to all; `ids` give
+ *  their ids, and `outer` is an attribute that clips the first */
+const clipPaths = (clips, ids, outer) =>
+  clips
+    .map(
+      (d, i) =>
+        `<clipPath id="${ids[i]()}"${i ? ` clip-path="url(#${ids[i - 1]()})"` : outer}><path d="${d}"/></clipPath>`,
+    )
+    .join("");
 
 /**
  * @param {string} svg  the drawing, as a pattern node writes it
@@ -361,8 +382,8 @@ export function bendDrawing(
     // what a film's mask, plate and filter cover
     whole = ` x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"`,
     BOX = ["x", "y", "width", "height"];
-  // masks left out, as nothing in them shows
-  const empty = new Set();
+  /** the ids of the masks something shows in: an ink with any other shows nothing */
+  const masks = new Set();
 
   /* ── bending ── */
   /** where `to` takes a point, for a path that reaches `reach` past its outline. One moved farther outside what shows than its
@@ -649,21 +670,28 @@ export function bendDrawing(
         },
       };
     if (part.rect) {
-      if (empty.has(named(part.rect.mask))) return null;
+      const { mask } = part.rect;
+      if (mask && !masks.has(named(mask))) return null;
       const attrs = Object.fromEntries(
         Object.entries(part.rect).filter(([k]) => !BOX.includes(k)),
       );
-      return {
-        box: EVERYWHERE,
-        node: { tag: "rect", text: whole, attrs },
-      };
+      const clips = part.clips.map((clip) =>
+        clipData(clip, shownIn(clip, view), view),
+      );
+      if (!clips.every(Boolean)) return null;
+      const ids = clips.map(naming),
+        node = { tag: "rect", text: whole, attrs };
+      if (clips.length) {
+        node.outer = () => "";
+        node.open = () => clipPaths(clips, ids, node.outer());
+        node.clip = () => ` clip-path="url(#${ids.at(-1)()})"`;
+      }
+      return { box: EVERYWHERE, node };
     }
     if (part.group === "mask") {
       const children = drawn(part.parts, view);
-      if (!children.length) {
-        empty.add(part.attrs.id);
-        return null;
-      }
+      if (!children.length) return null;
+      masks.add(part.attrs.id);
       return {
         box: EVERYWHERE,
         node: {
@@ -691,26 +719,30 @@ export function bendDrawing(
       // a clip shows no more than its outline holds
       children = outline.length ? drawn(part.parts, within(view, b)) : [];
     if (!children.length) return null;
-    const d = join(
-      outline.map((line) => dataOf(line, seenIn(part.clip, view), false)),
-    );
+    const d = clipData(part.clip, outline, view);
     return {
       box: grown(b, TOLERANCE),
       node: clipped(d, part.group, part.attrs, children),
     };
   };
+  /** the data of a clip's lines */
+  const clipData = (clip, lines, view) =>
+    join(lines.map((line) => dataOf(line, seenIn(clip, view), false)));
   const seenIn = (part, view) =>
     // dashes are measured along the whole of a line, so it is written whole; and so is one drawn again elsewhere
     isDashed(part) || view === EVERYWHERE ? null : grown(view, seenPast(part));
-  /** nodes in a group clipped to path data. Its id is made as it is written */
+  /** nodes in a group clipped to path data, itself clipped to what all of it is, `outer`, if anything. Its id is made as
+   *  it is written */
   const clipped = (d, tag, attrs, children) => {
-    const id = naming();
-    return {
-      tag,
-      open: () => `<clipPath id="${id()}"><path d="${d}"/></clipPath>`,
-      attrs: () => `${attributes(attrs)} clip-path="url(#${id()})"`,
-      children,
-    };
+    const id = naming(),
+      node = {
+        tag,
+        outer: () => "",
+        open: () => clipPaths([d], [id], node.outer()),
+        attrs: () => `${attributes(attrs)} clip-path="url(#${id()})"`,
+        children,
+      };
+    return node;
   };
   // whether what is written now is only measured, and needs no ids of its own
   let measuring = false;
@@ -943,7 +975,8 @@ export function bendDrawing(
     const { node } = made,
       own = node.attrs;
     if (clip) {
-      if (typeof own === "function") node.attrs = () => by() + own();
+      if (node.outer) node.outer = by;
+      else if (typeof own === "function") node.attrs = () => by() + own();
       else node.text = by() + node.text;
     }
     out += asText([node], false);
