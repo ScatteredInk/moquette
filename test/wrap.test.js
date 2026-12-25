@@ -337,6 +337,59 @@ test("a hole with no strength, in a wrap or round it, changes nothing", () => {
   assert.equal(drawn(closed(wrap({}, PATTERNS.checker))), plain);
 });
 
+{
+  const cells = repeat({ across: 3 }, checks),
+    slanted = skew(20, repeat({ across: 3, clip: true }, checks)),
+    columns = row({ size: 0.2 }, ground(cycle("a", "b"))),
+    drop = (child) => perturb("drop", { holds: ground("a") }, child);
+  for (const [name, settings, child] of [
+    ["stir", {}, perturb("stir", {}, slanted)],
+    ["comb", { round: 2, from: -90 }, perturb("comb", {}, cells)],
+    ["drift", {}, perturb("drift", {}, cells)],
+    ["wave", { round: 6, from: 40 }, perturb("wave", {}, columns)],
+    ["curls", {}, perturb("curls", {}, cells)],
+    ["drop", {}, drop(cells)],
+    ["drop, skewed", {}, skew(15, drop(slanted))],
+    // with no ground of their own, so that a stripe that is missing shows
+    ["comb of diagonals", {}, perturb("comb", {}, skew(-45, columns))],
+    ["two bends", {}, perturb("comb", {}, perturb("stir", {}, cells))],
+    // cells that don't go round are cut at the strip's ends with no bend at all
+    [
+      "cells turned",
+      {},
+      turn(90, repeat({ lattice: "hex", across: 3 }, checks)),
+    ],
+    ["comb, turned", { round: 2 }, turn(90, perturb("comb", {}, cells))],
+  ])
+    test(`none of the ground under it is bare in a wrap: ${name}`, async () => {
+      const svg = drawn(wrap(settings, layers(ground("c"), child))),
+        ids = new Set([...svg.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id));
+      for (const [, id] of svg.matchAll(/<use href="#([^"]+)"/g))
+        assert.ok(ids.has(id), `nothing is ${id}`);
+      const rows = pixelRows(await moquette.toPng(svgOf(svg), { width: SIZE }));
+      let bare = 0;
+      for (const line of rows)
+        for (let x = 0; x < SIZE; x++)
+          if (isNear([...line.slice(4 * x, 4 * x + 3)], colours.c)) bare++;
+      assert.ok(bare <= 10, `${bare} pixels of the ground show`);
+    });
+}
+
+test("a bend before a wrap brings in what lies past where the strip goes out of sight", async () => {
+  const cells = repeat({ across: 3 }, checks);
+  for (const [name, settings] of [
+    ["comb", { strength: 1 }],
+    ["tine", { strength: 1 }],
+  ]) {
+    const colourAt = await seen(
+      drawn(wrap({}, perturb(name, settings, cells))),
+    );
+    for (let y = 0; y < SIZE; y += 2)
+      for (let x = 0; x < SIZE; x += 2)
+        assert.ok(!isNear(colourAt([x, y]), MAGENTA), `${name}: ${x}, ${y}`);
+  }
+});
+
 test("nothing reaches far outside the picture, so toPng can draw it", async () => {
   for (const [settings, child] of [
     [{ round: 1 }, PATTERNS.carpet],

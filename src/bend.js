@@ -486,7 +486,7 @@ export const clipPaths = (clips, ids, outer = "") =>
  *     alone: boolean,
  *     unseen: number,
  *     farthest: number,
- *     went: { least: number, most: number },
+ *     went: { least: number, most: number, near: number },
  *     first: ((point: [number, number]) => [number, number]) | null,
  *     last: (point: [number, number]) => [number, number],
  *     lower: (point: [number, number]) => [number, number],
@@ -508,7 +508,7 @@ export const clipPaths = (clips, ids, outer = "") =>
  *   more may be done; `kept` holds what is bent for the other films of the drawing, bent alike; `leftOut`, for tests, names
  *   savings not to make; `roll` is given when `move` holds a wrap: the drawing is a strip, `long` and `tall`, its bottom edge at
  *   height 0. `alone` says that nothing else bends it, `lower` is `move` with what lies far out of sight brought nearer, `went` how far along
- *   the strip it has taken what it rolls. Where moves come before the wrap, `first` is those alone, what they leave being cut at the
+ *   the strip it has taken what it rolls, and how near the bottom edge. Where moves come before the wrap, `first` is those alone, what they leave being cut at the
  *   strip's ends, and `last` the rest of `lower`; `farthest` the height past which a cell is written by itself, to be brought down to `unseen`,
  *   `scaleAt` how much larger a place in the strip is drawn, `step` the matrix on the page that a step in the strip is and
  *   `stepText` the same as an SVG transform, `copied` is told of each copy, and `region` is what a shape that covers
@@ -580,11 +580,16 @@ export function bendDrawing(
       const went = roll?.first && roll.went,
         isPast = (least, most) => least < -EDGE || most > roll.long + EDGE;
       let moved;
+      if (went)
+        Object.assign(went, {
+          least: Infinity,
+          most: -Infinity,
+          near: -Infinity,
+        });
       // one that begins past an end of the strip most likely stays past it
       if (went && isPast(part.strip[0], part.strip[2]))
         moved = cutAtEnds(part, by);
       else {
-        if (went) Object.assign(went, { least: Infinity, most: -Infinity });
         moved = movePath(
           commandsOf(part),
           (p) => {
@@ -606,7 +611,9 @@ export function bendDrawing(
         }
         return { segments, closed, box: b };
       });
-      kept.set(key, { lines, folded: folding.reached, points });
+      // one that `by` doesn't record is taken to show
+      const isOut = went && went.near > -Infinity && went.near <= roll.unseen;
+      kept.set(key, { lines, folded: folding.reached, points, isOut });
     }
     return kept.get(key);
   };
@@ -1375,6 +1382,7 @@ export function bendDrawing(
   const goesRound = (parts, round, bounds = null) => {
     for (const p of parts) {
       if (p.d !== undefined) Object.assign(p, { round, bounds });
+      if (p.of) p.bounds = bounds;
       for (const c of p.clip ?? []) Object.assign(c, { round, clips: true });
       if (p.parts)
         goesRound(
@@ -1402,6 +1410,7 @@ export function bendDrawing(
       by = roll.scaleAt((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
     part.by = by;
     part.side = Math.min(b[2] - b[0], b[3] - b[1]) * by;
+    part.whole = b;
     part.strip = part.bounds ? within(b, part.bounds) : b;
     part.far = part.strip[1] < roll.farthest;
     if (!part.round) {
@@ -1434,6 +1443,8 @@ export function bendDrawing(
         ? withSeam(part.attrs, part.side)
         : scaledStroke(part.attrs, by, roll.alone && part.round);
   };
+  /** how far past its clip a path is kept: as far as its stroke could show, and as the clip is made larger */
+  const pastClip = (part) => strokeReach(part.flat) + 1 + 1 / part.by;
   const cutDown = (part, b, by) => {
     // dashes are counted from where a line begins, so a dashed one is cut only at the strip's ends
     const dashed = isDashed(part);
@@ -1445,9 +1456,7 @@ export function bendDrawing(
     if (roll.alone && !dashed && (part.far || !part.round))
       to = within(to, [-Infinity, roll.unseen, Infinity, Infinity]);
     if (part.bounds && !dashed) {
-      // as far past its clip as its stroke could show, and as the clip is made larger
-      const past = strokeReach(part.flat) + 1 + 1 / by,
-        clip = grown(part.bounds, past);
+      const clip = grown(part.bounds, pastClip(part));
       if (clip[0] <= clip[2] && clip[1] <= clip[3]) to = within(to, clip);
     }
     if (to[0] <= b[0] && to[1] <= b[1] && to[2] >= b[2] && to[3] >= b[3])
@@ -1475,21 +1484,39 @@ export function bendDrawing(
     })),
     points: [],
   });
+  /** whether some of a cell is cut off, at an end of the strip or by a clip round the cell: none is drawn from it */
+  const isCut = (cell) =>
+    cell.paths.some(
+      (p) =>
+        p.cut ||
+        (cell.bounds && !holds(grown(cell.bounds, pastClip(p)), p.whole)),
+    );
   /** whether what a cell holds comes to the strip's bottom edge, and so to the centre, or is cut or brought nearer: no other row's is like it */
   const isAlone = (cell) => {
     if (cell.alone === undefined) {
       cell.paths ??= pathsIn(cell.parts);
       cell.paths.forEach(fitted);
-      cell.alone = cell.paths.some(
-        (p) => p.cut || p.far || p.strip[3] > -2 * EDGE,
-      );
+      cell.alone =
+        isCut(cell) ||
+        cell.paths.some(
+          (p) =>
+            p.far ||
+            p.strip[3] > -2 * EDGE ||
+            // one that doesn't go round is cut where the strip goes out of sight (cutDown)
+            (!p.round && p.strip[1] < roll.unseen),
+        );
     }
     return cell.alone;
   };
   /** whether all of a path is brought nearer: none of it can be seen */
   const isLost = (part) => {
     fitted(part);
-    return (part.far || !part.round) && part.strip[3] <= roll.unseen;
+    return (
+      (part.far || !part.round) &&
+      part.strip[3] <= roll.unseen &&
+      // the moves before the wrap may bring it in
+      (!roll.first || bentOf(part).isOut)
+    );
   };
   const showsRolled = (part) => {
     if (part.d !== undefined) return comes(part);
@@ -1630,6 +1657,7 @@ export function bendDrawing(
         for (const cell of cells) {
           if (!cell.of) continue;
           const key = isAlone(cell) ? cell.at[1] : "";
+          if (isCut(cell)) continue;
           if (!groups.has(cell.of)) groups.set(cell.of, new Map());
           const like = groups.get(cell.of);
           let group = like.get(key);
@@ -1642,7 +1670,7 @@ export function bendDrawing(
         }
       const nodesFor = (part, seen) => {
         const group = groupOf.get(part);
-        if (!group || cellsCut(part)) return flat(listOf([part], seen));
+        if (!group) return flat(listOf([part], seen));
         const { first, count } = group;
         if (count > 1 && !out.has(part.of)) {
           const { id, children, box: b, side } = wholeOf(first);
@@ -1807,7 +1835,6 @@ export function bendDrawing(
     }
     return out;
   };
-  const cellsCut = (part) => part.paths.some((p) => p.cut);
   const dataLength = (nodes) =>
     nodes.reduce(
       (n, node) =>

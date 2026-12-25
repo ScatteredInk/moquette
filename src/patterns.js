@@ -1691,8 +1691,8 @@ function wrapped(child, cell, ctx, frame, bend, read) {
           ((i, p) => {
             if (folded[i]?.(p)) folding.reached = true;
           }),
-        // how far along the strip what is rolled has come, `least` and `most`
-        went = { least: Infinity, most: -Infinity },
+        // how far along the strip what is rolled has come, `least` and `most`, and how `near` its bottom edge
+        went = { least: Infinity, most: -Infinity, near: -Infinity },
         // what lies out of sight is brought nearer as it is rolled
         nearer = (moves, place) =>
           moves.map((move, i) =>
@@ -1700,6 +1700,7 @@ function wrapped(child, cell, ctx, frame, bend, read) {
               ? ([x, y]) => {
                   went.least = Math.min(went.least, x * unit);
                   went.most = Math.max(went.most, x * unit);
+                  went.near = Math.max(went.near, y * unit);
                   return move([x, Math.max(y, unseen)]);
                 }
               : move,
@@ -2135,6 +2136,8 @@ function drawnPast(child, cell, ctx, past, inBend) {
   return draw(child, cell, {
     ...ctx,
     open: { cell, by: past },
+    // in a wrap's strip, what goes round goes on past both ends: the bend may bring it in, and cuts it there
+    ring: ctx.ring && { ...ctx.ring, open: true },
     inBend,
     rolled: null,
     // `meets`: in one of several pieces that meet, as a lattice's cells do; `faint`: in something there that is
