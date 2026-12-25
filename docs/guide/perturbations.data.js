@@ -59,6 +59,9 @@ const EXAMPLES = {
 return layers(lookup('weather', {
   storm: perturb('comb', { strength: .2 }, sea),
 }, sea));`,
+  edges: `perturb('stir', { at: [.1, .1], strength: 220 },
+  subdivide({ depth: 4, ratio: range(.3, .7), rule: .02 },
+    ground(pick('base', 'b', 'c'))))`,
   squares: `perturb('stir', {}, layers(
   ground('b'),
   rays({ count: 16, colour: cycle('base', null) }),

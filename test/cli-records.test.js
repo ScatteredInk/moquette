@@ -28,7 +28,7 @@ import {
   version,
 } from "../src/index.js";
 import { contrast } from "../src/colour.js";
-import { pixel } from "./pixel.js";
+import { pixel, pixelRows } from "./pixel.js";
 import { createGenerator as former04 } from "moquette-0.4";
 import { createGenerator as rainbowOf } from "./fixtures/moquette-0.3-rainbow/index.js";
 import { listed as result } from "./listed.js";
@@ -2525,7 +2525,7 @@ test("a look with roles: compose equals the library's, vocabulary prints what ea
 
 test("a sleeve bent by a perturbation: compose stores no more than before, render writes the library's SVG, and changes lists what a strength changes (#263 L20)", {
   skip,
-}, (t) => {
+}, async (t) => {
   const dir = scratch(t);
   cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
   const look = JSON.parse(readFileSync(CONFIG, "utf8"));
@@ -2604,6 +2604,36 @@ test("a sleeve bent by a perturbation: compose stores no more than before, rende
     );
     assert.notEqual(svg, plain.draw(item, "sleeve").svg);
   }
+
+  // a ground goes on past the edges a bend draws in, so it fills the sleeve bent or not
+  const flat = { type: "ground", colour: "a" };
+  const [filled, stirred] = [
+    flat,
+    { type: "perturb", name: "stir", child: flat },
+  ].map((child, i) => {
+    save(`flat${i}.json`, {
+      ...look,
+      patterns: Object.fromEntries(
+        Object.keys(look.patterns).map((k) => [k, child]),
+      ),
+    });
+    const args = ["--items", "items.json", "-o", `flat${i}`];
+    const r = moquette(dir, "render", `flat${i}.json`, ...args);
+    assert.equal(r.code, 0, r.err);
+    const file = files(join(dir, `flat${i}`)).find((f) => f.endsWith(".svg"));
+    return readFileSync(join(dir, `flat${i}`, file), "utf8");
+  });
+  assert.notEqual(stirred, filled);
+  const [a, b] = await Promise.all(
+    [filled, stirred].map(async (svg) =>
+      pixelRows(await toPng(svg, { width: 100 })),
+    ),
+  );
+  a.forEach((row, y) => {
+    row.forEach((n, x) => {
+      assert.ok(Math.abs(n - b[y][x]) <= 32, `${x >> 2}, ${y}`);
+    });
+  });
 
   const changes = (next) =>
     moquette(dir, "changes", "plain.json", next, "--items", "items.json");

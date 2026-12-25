@@ -463,7 +463,7 @@ export function renderLayout(layout, w, h, env) {
     where: `layout "${env.name}"`,
     named,
     bend: !finding,
-    ...(F ? { reuse: false } : {}),
+    ...(F ? { reuse: false, inBend: F.pctx.inBend } : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
   });
   // The pattern that fills a region, and its seed: the design's for a slot, seeded by the design and the slot, or one the
@@ -532,7 +532,7 @@ export function renderLayout(layout, w, h, env) {
         ? pattern
         : fitted({ pattern, grid }, w, h),
       { w, h, m: place(translate(x, y), F), grid },
-      { ...paintWith(F, name), seed, id: id() },
+      { ...paintWith(F, name), seed, id: id(), open: F?.open },
     );
 
   // a lookup standing for a child: the node it chooses by the item's params, and that node's config path, through
@@ -555,12 +555,26 @@ export function renderLayout(layout, w, h, env) {
   };
 
   // a layout node in a pattern's region: drawn in the region's frame, its values resolved with the pattern's counters
-  function inRegion(node, cell, pctx) {
-    return go(node, 0, 0, cell.w, cell.h, "L", ["(a pattern's region)"], {
-      m: cell.m,
-      pctx,
-    });
+  // `open`: how far the region's sides are open, for what is drawn on past them (see edges.js). What a bend draws there is
+  // left out when it can't be drawn, so what was being drawn is put back
+  function inRegion(node, cell, pctx, open) {
+    const before = [glyphs, colours, plating, finding, turned, multiplied];
+    try {
+      return go(node, 0, 0, cell.w, cell.h, "L", ["(a pattern's region)"], {
+        m: cell.m,
+        pctx,
+        open,
+      });
+    } catch (e) {
+      [glyphs, colours, plating, finding, turned, multiplied] = before;
+      throw e;
+    }
   }
+  /** a box in the frame F with what lies past the open sides of F's region, which only a node that fills it is given */
+  const pastEdges = ([x, y, w, h], F) => {
+    const [left, top, right, bottom] = F?.open ?? [0, 0, 0, 0];
+    return [x - left, y - top, w + left + right, h + top + bottom];
+  };
 
   // path keys the randomness; keys is the node's config path (a list of keys), for messages and regions. A lookup is
   // transparent to the randomness: the node it chooses keeps the lookup's path. F, inside a pattern's region: the
@@ -846,6 +860,9 @@ export function renderLayout(layout, w, h, env) {
   }
   /** a layout node's drawing, whole; `at`: what go worked out for the node */
   function drawNode(node, x, y, w, h, path, keys, F, at) {
+    // of the nodes in an open region, these draw on past its edges; every other keeps to it
+    if (F?.open && !["solid", "fill", "over", "cutout"].includes(node.type))
+      F = { ...F, open: null };
     const { ctx, v, sizeOf, inner, placing, region } = at;
     switch (node.type) {
       case "anchor":
@@ -867,7 +884,7 @@ export function renderLayout(layout, w, h, env) {
       case "text":
         return drawText(node, x, y, w, h, path, keys, at);
       case "solid":
-        return rect(x, y, w, h, colour(v("colour")), F);
+        return rect(...pastEdges([x, y, w, h], F), colour(v("colour")), F);
       case "fill":
         return regions
           ? ""
@@ -973,6 +990,12 @@ export function renderLayout(layout, w, h, env) {
       }
       case "cutout": {
         const { turn, ...placed } = placing();
+        // a flat ink that covers an open region covers what lies past its edges too; any other cutout keeps to the region
+        const wide =
+          F?.open && !turn && inksRegion(node, placed, [x, y, w, h], v)
+            ? pastEdges([x, y, w, h], F)
+            : null;
+        if (F?.open) F = { ...F, open: null };
         // in a pattern's region the turn goes into the frame, which every path is written through; elsewhere, a group turns
         // what the cutout draws
         const G = F && turn ? { ...F, m: mul(F.m, turn) } : F;
@@ -995,7 +1018,9 @@ export function renderLayout(layout, w, h, env) {
         const drawn =
           region || !shape.cmds.length
             ? ""
-            : paintCutout(node, shape, inside, v, path, G) +
+            : (wide
+                ? rect(...wide, colour(v("colour", DEFAULTS.cutout.colour)), F)
+                : paintCutout(node, shape, inside, v, path, G)) +
               strokeCutout(node, shape.outline, v, sizeOf);
         turned = outer;
         return drawn && turn && !F
@@ -1164,6 +1189,19 @@ export function renderLayout(layout, w, h, env) {
         return s;
       }
     }
+  }
+  /** whether a cutout holds only a colour, and is a square of a region's size at its middle */
+  function inksRegion(node, { cx, cy, sw, sh }, [x, y, w, h], v) {
+    const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(w, h);
+    return (
+      node.child === undefined &&
+      node.content === undefined &&
+      near(sw, w) &&
+      near(sh, h) &&
+      near(cx, x + w / 2) &&
+      near(cy, y + h / 2) &&
+      shapeOf(node, v).kind === "square"
+    );
   }
   /** The shape a cutout draws: its name `kind`, given by `shape` or the design's for the window slot, and its path commands */
   function shapeOf(node, v) {

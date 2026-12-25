@@ -1,0 +1,262 @@
+// What a bent region draws past its edges, for the bend to pull in: that it leaves none bare, that what is drawn inside the
+// region is as it was, and what isn't carried on. The drawings are pinned with the others of test/perturb-cases.js.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as moquette from "../src/index.js";
+import { bendDrawing, boxOf } from "../src/bend.js";
+import { reachOf } from "../src/edges.js";
+import { outlineBox } from "../src/geometry.js";
+import { frameOf, movesOf } from "../src/moves.js";
+import { bend, covering, NAMES } from "./perturb-cases.js";
+import { pixelRows } from "./pixel.js";
+
+const {
+  concentric,
+  cutout,
+  cycle,
+  cycleBy,
+  ground,
+  layers,
+  perturb,
+  repeat,
+  row,
+  shape,
+  step,
+  toPng,
+} = moquette;
+
+const SIZE = [120, 120],
+  UNDER = [0x8f, 0xd3, 0xc8]; // what the layout paints under the pattern
+const rowsOf = async (svg, width = SIZE[0]) =>
+  pixelRows(await toPng(svg, { width }));
+/** how many pixels of a drawing show what is under the pattern */
+const bare = async (pattern, size = SIZE) => {
+  let n = 0;
+  for (const r of await rowsOf(bend(moquette, pattern, size), size[0]))
+    for (let x = 0; x < size[0]; x++)
+      if (UNDER.every((c, k) => Math.abs(r[4 * x + k] - c) < 24)) n++;
+  return n;
+};
+/** how many squares of two by two pixels differ between two drawings */
+const differing = async (one, other) => {
+  const [a, b] = [await rowsOf(one, 240), await rowsOf(other, 240)];
+  const differs = a.map((r, y) =>
+    Array.from({ length: 240 }, (_, x) =>
+      [0, 1, 2].some((k) => Math.abs(r[4 * x + k] - b[y][4 * x + k]) > 32),
+    ),
+  );
+  let n = 0;
+  for (let y = 1; y < 240; y++)
+    for (let x = 1; x < 240; x++)
+      if (
+        differs[y][x] &&
+        differs[y - 1][x] &&
+        differs[y][x - 1] &&
+        differs[y - 1][x - 1]
+      )
+        n++;
+  return n;
+};
+const single = shape("square", { colour: "a" });
+
+for (const [name, pattern] of Object.entries(covering(moquette)))
+  test(`edges: ${name} leaves nothing bare under any perturbation`, async () => {
+    for (const move of NAMES)
+      assert.equal(await bare(perturb(move, {}, pattern)), 0, move);
+  });
+
+test("edges: thin and long regions are filled too", async () => {
+  const { row, blocks, turn } = covering(moquette);
+  for (const size of [
+    [40, 200],
+    [200, 40],
+  ])
+    for (const pattern of [row, blocks, turn])
+      for (const move of ["comb", "stir", "wave"])
+        assert.equal(await bare(perturb(move, {}, pattern), size), 0, move);
+});
+
+test("edges: what is drawn inside the region is as it was, random values and counters included", async () => {
+  const wide = (size) =>
+    shape("circle", { size, colour: cycle("a", "b", "c") });
+  const patterns = {
+    ...covering(moquette),
+    // drawn over their neighbours, so those past the edge would show inside it
+    "a row of wide shapes": layers(
+      ground("base"),
+      row({ size: 0.25 }, wide(1.7)),
+    ),
+    "a lattice of wide shapes": layers(
+      ground("base"),
+      repeat({ across: 4 }, wide(3.2)),
+    ),
+    // larger ones would show between the points
+    "rings of stars": layers(
+      ground("base"),
+      concentric(
+        { from: "cover", ratio: 0.7 },
+        shape("star(6,2)", { colour: cycleBy("copy", "a", "b", "c") }),
+      ),
+    ),
+  };
+  // a row's grounds of random widths meet between pixels, where the hairline a ground has in a bend shows
+  delete patterns.row;
+  for (const [name, pattern] of Object.entries(patterns)) {
+    const flat = bend(moquette, pattern, SIZE);
+    // moves so little that nothing drawn is elsewhere
+    const bent = perturb("stir", { strength: 1e-7 }, pattern);
+    const n = await differing(flat, bend(moquette, bent, SIZE));
+    assert.ok(n <= 4, `${name}: ${n}`);
+  }
+});
+
+test("edges: a single shape, rings from a radius and any other cutout end where they did", async () => {
+  const square = (options) =>
+    layers(
+      cutout(
+        {
+          shape: "square",
+          at: [0.5, 0.5],
+          size: [1, 1],
+          colour: "a",
+          ...options,
+        },
+        options.child,
+      ),
+    );
+  for (const pattern of [
+    single,
+    concentric({ from: 0.5, step: 0.2 }, shape("square", { colour: "a" })),
+    square({ size: [1, 0.98] }),
+    square({ rotate: 90 }),
+    square({ child: moquette.solid("a") }),
+    layers(moquette.split("x", [["*", moquette.solid("a")]])),
+  ])
+    assert.ok((await bare(perturb("tilt", {}, pattern))) > 100);
+  assert.equal(await bare(perturb("tilt", {}, square({}))), 0);
+  // what a block or a cell holds isn't repeated past it
+  assert.ok((await bare(perturb("tilt", {}, row({ size: 1 }, single)))) > 100);
+});
+
+test("edges: a cell past the region that its counters keep from being drawn is left out", () => {
+  // the cell numbered -1 would be a lattice 0 across
+  const pattern = row(
+    { size: 0.34 },
+    repeat({ across: step(1, 1) }, shape("circle", { colour: "a" })),
+  );
+  const svg = bend(moquette, perturb("stir", {}, pattern), SIZE);
+  assert.ok(svg.includes("<path"));
+  // in the region it is refused as ever
+  assert.throws(
+    () =>
+      bend(
+        moquette,
+        perturb(
+          "stir",
+          {},
+          row({ size: 0.34 }, repeat({ across: step(0, 1) }, ground("a"))),
+        ),
+        SIZE,
+      ),
+    /"across" above 0/,
+  );
+  // and so is a drawing past the limit on nodes
+  assert.throws(
+    () =>
+      bend(
+        moquette,
+        perturb(
+          "tilt",
+          {},
+          repeat({ across: 120 }, repeat({ across: 6 }, ground("a"))),
+        ),
+        SIZE,
+      ),
+    /250000 pattern nodes|passes the limit on work/,
+  );
+});
+
+const frame = frameOf({ w: 100, h: 100, m: [1, 0, 0, 1, 0, 0] }),
+  cell = { w: 100, h: 100, m: [1, 0, 0, 1, 0, 0] };
+const reach = (moves, by = null) => {
+  let tried = 0;
+  const r = reachOf(frame, moves, cell, by, (n) => {
+    tried += n;
+  });
+  return { ...r, tried };
+};
+
+test("edges: how far is measured on each side, in at most eight rings", () => {
+  // drawn down by a fifth: what lies a fifth above comes in, and a step and a unit are added all round
+  const down = reach([([x, y]) => [x, y + 0.2]]);
+  const [left, top, right, bottom] = down.past;
+  for (const n of [left, right, bottom]) assert.ok(n > 1 && n < 4, `${n}`);
+  assert.ok(top > 20 && top < 25, `${top}`);
+  assert.ok(down.tried > 0);
+  // on top of what is open already
+  const more = reach([([x, y]) => [x, y + 0.2]], [0, 30, 0, 0]);
+  assert.ok(more.past[1] > 50 && more.past[1] < 55, `${more.past[1]}`);
+  // everything lands in the region, however far
+  for (const n of reach([() => [0.5, 0.5]]).past)
+    assert.ok(n > 200 && n < 205, `${n}`);
+  // a comb drawn down opens the top
+  const { moves } = movesOf(
+    [{ name: "comb" }],
+    frame,
+    { key: "", pkey: "", idx: {}, params: {}, seed: "" },
+    assert.fail,
+  );
+  const comb = reach(moves).past;
+  assert.ok(comb[1] > 10 && comb[0] < 4 && comb[3] < 4, `${comb}`);
+});
+
+test("edges: what can't show isn't bent", () => {
+  const { shows } = reach([([x, y]) => [x, y + 0.2]]);
+  assert.ok(shows([10, -15, 20, -5], 0.5));
+  assert.ok(!shows([10, -60, 20, -40], 0.5));
+  // it lies in the region, and is moved out
+  assert.ok(!reach([([x, y]) => [x, y + 0.4]]).shows([10, 90, 20, 99], 0.5));
+  assert.ok(shows([10, 90, 20, 99], 12));
+  let followed = 0;
+  const svg = bendDrawing(
+    '<path d="M10-60H20V-40H10Z" fill="#000"/><path d="M10 10H20V30H10Z" fill="#fff"/>',
+    {
+      move: ([x, y]) => {
+        followed++;
+        return [x, y + 20];
+      },
+      finest: Number.POSITIVE_INFINITY,
+      box: [0, 0, 100, 100],
+      clip: null,
+      newId: () => "",
+      written: () => {},
+      shows: (box, by) => {
+        const before = followed;
+        const seen = shows(box, by);
+        assert.equal(followed, before);
+        return seen;
+      },
+    },
+  );
+  assert.ok(!svg.includes("#000") && svg.includes("#fff"));
+});
+
+test("the box round path commands is that of the points on them", () => {
+  for (const [r, large, sweep] of [
+    [10, 0, 0],
+    [10, 0, 1],
+    [14, 1, 0],
+    [14, 1, 1],
+    [3, 0, 1], // too small to join its ends, so it is grown
+  ]) {
+    const arc = [
+      ["M", 0, 0],
+      ["A", r, large, sweep, 12, 9],
+      ["L", -3, 4],
+      ["Z"],
+    ];
+    boxOf(arc).forEach((n, i) => {
+      assert.ok(Math.abs(n - outlineBox(arc)[i]) < 1e-9);
+    });
+  }
+});
