@@ -657,8 +657,7 @@ export function bendDrawing(
    * the middle of a strong fisheye is
    */
   const holdsFold = (part) => {
-    if (!mending || part.attrs.fill === "none" || bentOf(part, early).folded)
-      return false;
+    if (!mending || part.attrs.fill === "none") return false;
     if (part.holdsFold === undefined)
       try {
         part.holdsFold = comesTo(mending.places(), boxOf(commandsOf(part)));
@@ -667,7 +666,8 @@ export function bendDrawing(
         if (e.constructor !== Error) throw e;
         part.holdsFold = false;
       }
-    return part.holdsFold;
+    // asked last, as most come to no fold and needn't be bent where one like them is
+    return part.holdsFold && !bentOf(part, early).folded;
   };
   const asData = (commands) => commands.map((c) => c.join(" ")).join("");
   const isFolded = (part) => bentOf(part).folded || holdsFold(part);

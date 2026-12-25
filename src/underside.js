@@ -23,6 +23,8 @@ const boxRound = (points) =>
   );
 const meet = (p, q) =>
   p[0] <= q[2] && q[0] <= p[2] && p[1] <= q[3] && q[1] <= p[3];
+const isIn = ([x, y], [left, top, right, bottom]) =>
+  x >= left && x <= right && y >= top && y <= bottom;
 /** to a thousandth of the drawing's units */
 const fine = (n) => Math.round(n * 1000) / 1000;
 
@@ -57,8 +59,12 @@ function windingOf(lines, count) {
     const last = rowAt(y1);
     for (let r = Math.max(0, rowAt(y0)); r <= last; r++) {
       count(1 + rows[r].length / PASSED);
-      if (rows[r].some((line) => meet(boxRound(line), [x0, y0, x1, y1])))
-        return true;
+      for (const [a, b] of rows[r])
+        if (
+          (a[0] < b[0] ? a[0] <= x1 && x0 <= b[0] : b[0] <= x1 && x0 <= a[0]) &&
+          (a[1] < b[1] ? a[1] <= y1 && y0 <= b[1] : b[1] <= y1 && y0 <= a[1])
+        )
+          return true;
     }
     return false;
   };
@@ -95,11 +101,10 @@ const straight = (edges) =>
   });
 
 /** a point of a square, by its corners, `u` of the way across and `v` down */
-const inSquare = ([a, b, c, d], u, v) =>
-  [0, 1].map(
-    (k) =>
-      (a[k] * (1 - u) + b[k] * u) * (1 - v) + (d[k] * (1 - u) + c[k] * u) * v,
-  );
+const inSquare = ([a, b, c, d], u, v) => [
+  (a[0] * (1 - u) + b[0] * u) * (1 - v) + (d[0] * (1 - u) + c[0] * u) * v,
+  (a[1] * (1 - u) + b[1] * u) * (1 - v) + (d[1] * (1 - u) + c[1] * u) * v,
+];
 const apart = ([a, b], [c, d]) => Math.max(Math.abs(a - c), Math.abs(b - d));
 
 /**
@@ -107,21 +112,22 @@ const apart = ([a, b], [c, d]) => Math.max(Math.abs(a - c), Math.abs(b - d));
  * open: a point the fill holds is moved to where the path goes round 0 times, and so are the points `ROUND` from there. A hole
  * narrower than that is no wider than the edges of a fill are smoothed. A block has a square to spare on every side, so that its
  * edge lies where the path paints
- * @param {(point: number[]) => boolean} holds  whether the fill, before it is bent, holds a point
+ * @param {{ holds: (point: number[]) => boolean, meets: (square: number[][]) => boolean }} fill  whether the fill, before it is
+ *   bent, holds a point, and any of a square, by its corners
  * @param {Array<Array<number[]>>} bent  the lines of its bent path
  * @param {number[] | null} seen  the box of what shows, or null where a hole anywhere counts
  * @param {Places} places
  * @param {number[]} box  the box round the fill
  * @param {boolean} both  whether to look at the squares that aren't turned over too
  */
-function holesIn(holds, { bent, seen, box }, places, both, count) {
+function holesIn(fill, { bent, seen, box }, places, both, count) {
   const [i0, j0, i1, j1] = places.squaresIn(box),
     wide = i1 - i0,
     { turns, pass } = windingOf(bent, count),
     open = new Set();
+  /** whether the path goes round none of the points about one it doesn't go round */
   const isOpen = ([x, y]) =>
     [
-      [0, 0],
       [ROUND, 0],
       [-ROUND, 0],
       [0, ROUND],
@@ -139,6 +145,7 @@ function holesIn(holds, { bent, seen, box }, places, both, count) {
       long = Math.max(...to.map((p, k) => apart(p, to[(k + 1) % 4]))),
       reached = boxRound(to);
     if (!Number.isFinite(long) || (seen && !meet(reached, seen))) return false;
+    if (!fill.meets(from)) return false;
     // where no line comes, the whole of the square is as any point of it
     const near = [-ROUND, -ROUND, ROUND, ROUND].map((by, k) => reached[k] + by),
       n = pass(near) ? Math.min(MOST, Math.floor(long / APART) + 1) : 1;
@@ -146,8 +153,10 @@ function holesIn(holds, { bent, seen, box }, places, both, count) {
       const u = ((k % n) + 0.5) / n,
         v = (Math.floor(k / n) + 0.5) / n;
       const at = inSquare(to, u, v);
-      if (seen && !meet([...at, ...at], seen)) continue;
-      if (isOpen(at) && holds(inSquare(from, u, v))) return true;
+      if (seen && !isIn(at, seen)) continue;
+      // in this order as few lines are passed as can be
+      if (turns(at) === 0 && fill.holds(inSquare(from, u, v)) && isOpen(at))
+        return true;
     }
     return false;
   };
@@ -234,10 +243,18 @@ export function partsOver(
   if (!comesTo(places, box)) return [];
   const from = commands[0].slice(1),
     edges = edgesOf(inUnits(commands)),
-    { turns } = windingOf(straight(edges), count),
-    holds = ([x, y]) =>
-      turns([(x - from[0]) / UNIT, (y - from[1]) / UNIT]) !== 0,
-    blocks = holesIn(holds, { bent, seen, box }, places, both, count);
+    { turns, pass } = windingOf(straight(edges), count),
+    unitsOf = ([x, y]) => [(x - from[0]) / UNIT, (y - from[1]) / UNIT],
+    holds = (point) => turns(unitsOf(point)) !== 0,
+    // where its outline doesn't come, a square is held whole or not at all
+    meets = (square) => pass(boxRound(square.map(unitsOf))) || holds(square[0]),
+    blocks = holesIn(
+      { holds, meets },
+      { bent, seen, box },
+      places,
+      both,
+      count,
+    );
   if (!blocks.length) return [];
   const areaIn = (lines) =>
       edgesOf(
