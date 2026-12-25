@@ -707,7 +707,7 @@ test("pieces bent past the limit on work are refused, saying that there may be f
 
 // resvg stops at each of these on a canvas of the picture's size, at a mask outside it
 for (const [size, across, name, settings] of [
-  [[215, 190], 3, "rings", { at: [0.48, 0.9], strength: 142 }],
+  [[107, 95], 2, "rings", { at: [0.48, 0.9], strength: 142, spacing: 0.25 }],
   [[133, 79], 1, "bookmatch", { at: [0.89, 0.79], along: 33, turn: 47 }],
   [
     [72, 156],

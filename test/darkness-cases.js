@@ -186,14 +186,16 @@ export function darkenedCases(lib) {
   const wave = (child) => perturb("wave", {}, child),
     slices = (child) => perturb("slices", {}, child),
     kaleidoscope = (child) => perturb("kaleidoscope", {}, child);
-  out["engrave: a cut before and after"] = () => [
-    ...one(engrave(slices(stripes))),
-    ...one(slices(engrave(stripes))),
-    ...one(engrave(kaleidoscope(dots))),
-    ...one(kaleidoscope(engrave(dots))),
-    ...one(slices(engrave(slices(wave(lines))))),
-    ...one(engrave(dropped(dots, slices(stripes)))),
-  ];
+  // each a case of its own, so that none takes long
+  for (const [name, pattern] of Object.entries({
+    "slices before": engrave(slices(stripes)),
+    "slices after": slices(engrave(stripes)),
+    "a kaleidoscope before": engrave(kaleidoscope(dots)),
+    "a kaleidoscope after": kaleidoscope(engrave(dots)),
+    "a cut before and after": slices(engrave(slices(wave(lines)))),
+    "a cut, then a hole, before": engrave(dropped(dots, slices(stripes))),
+  }))
+    out[`engrave: ${name}`] = () => one(pattern);
   out["lift: a cut before and after"] = () => [
     ...one(lift(slices(lines))),
     ...one(slices(lift(lines))),

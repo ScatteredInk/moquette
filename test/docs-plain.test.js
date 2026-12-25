@@ -243,10 +243,22 @@ const pages = ["guide", "reference", "examples"].flatMap((d) =>
     .map((f) => `${d}/${f}`),
 );
 
-// a test for each, so that none takes long
+// each is converted once, before the tests, as one drawn from many examples takes longer than a test may: page → what gives
+// its text, or throws what stopped it
+const converted = new Map();
 for (const page of pages)
-  test(`every page of the docs converts: ${page}`, async () => {
+  try {
     const md = await plainPage(DOCS, page, { drawing, base: "/moquette/" });
+    converted.set(page, () => md);
+  } catch (e) {
+    converted.set(page, () => {
+      throw e;
+    });
+  }
+
+for (const page of pages)
+  test(`every page of the docs converts: ${page}`, () => {
+    const md = converted.get(page)();
     assert.deepEqual(markupIn(md), [], page);
     assert.match(md, /^# /, page);
   });
