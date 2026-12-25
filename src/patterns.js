@@ -1596,6 +1596,7 @@ function bentThrough(svg, stage, newId) {
           lead: leading,
           kept: (k) => keptFor(ctx, `${how} piece ${k}`),
           later: stage.strip || isBentLater(ctx),
+          strip: stage.strip || !!ctx.ring,
         })
       : bendDrawing(svg, options);
   const whole = {
@@ -1774,6 +1775,7 @@ function throughStages(svg, stages, drawing, { how, shown, last, newId }) {
           drawing.strip ||
           isBentLater(drawing.ctx) ||
           stages.slice(i + 1).some(({ moves }) => moves.length),
+        strip: drawing.strip || !!drawing.ctx.ring,
         newId,
         written,
       });

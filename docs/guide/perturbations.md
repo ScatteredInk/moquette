@@ -412,7 +412,7 @@ Put round a [`wrap`](#wrap), a cut moves pieces of the rolled picture. Inside on
 
 A bend that [folds](#folds) pieces lays a later one over an earlier one, and paints each whole. Faded shapes are darker where the two overlap.
 
-Pieces overlap by a unit, so that no line shows between them. A child without a ground shows it: its shapes run on that far past a cut, and what is faded in it prints twice there. Give an `opacity` to the `perturb` rather than to what is in it.
+Pieces overlap, so that no line shows between them, in a drawing shown as small as a quarter of a pixel a unit too. That takes a child painted all over in one plain colour under the rest, such as by a `ground`. Any other overlaps by a unit: fine lines of what lies under it can show along the cuts where it is drawn smaller than a pixel a unit, its shapes run on that far past a cut, and what is faded in it prints twice there. Give an `opacity` to the `perturb` rather than to what is in it. A cut inside a `wrap` can also show a fine line where the ends of the strip meet, and specks near its middle.
 
 ## Where it stands
 

@@ -26,8 +26,16 @@ import { cosine, length, sine } from "./sums.js";
 import { cutTo } from "./wrap.js";
 
 const RADIAN = Math.PI / 180;
-/** how far a piece runs under the one drawn after it, in page units: where it is bent, after the bend */
-const UNDER = 1;
+/**
+ * How far a piece runs under the one drawn after it, in page units: where it is bent, after the bend. What it shows there is seen
+ * where the later one is bare, so it is `FAR` only where that is painted all over (isPainted): a line of what lies under the
+ * drawing shows along an edge that is run under by less than a pixel, and a drawing is often shown at a quarter of its size.
+ * Nor is it where a wrap is still to roll the pieces, as what they show there would be seen past the strip's ends
+ */
+const UNDER = 1,
+  FAR = 6,
+  // before a bend, which may squeeze it
+  WIDE = 24;
 /** a shape that lies no farther than this inside a piece only touches it, in page units: coordinates are written to a hundredth */
 const TOUCHES = 0.05;
 /** how far past the ends of a strip an outline goes that is rolled, in page units: farther, it would go round again */
@@ -215,7 +223,9 @@ function* cutInto(cut, frame, box) {
           { ...first, under: k === 0 },
           { ...second, under: k < wedges - 1 },
         ],
-        // a narrow one would run on past the middle, over those across from it: it ends with the one it runs under
+        // a narrow one would run on past the middle, over those across from it: it ends with the one it runs under, but for the
+        // first, which lies under them all, where those are painted all over
+        lowest: k === 0,
         ends:
           mirrors > 1
             ? [
@@ -239,10 +249,10 @@ function* cutInto(cut, frame, box) {
 /** the pieces of a cut that show in a box, in the order they are drawn: each runs under those after it */
 export function piecesOf(cut, frame, box) {
   const unit = 1 / frame.scale,
-    all = cornersOf(grown(box, (UNDER + 2) * unit)),
+    all = (under) => cornersOf(grown(box, (Math.max(under, UNDER) + 2) * unit)),
     pieces = [];
   for (const piece of cutInto(cut, frame, box)) {
-    const { sides, ends = [], ring, inwards, move, source } = piece;
+    const { sides, ends = [], lowest, ring, inwards, move, source } = piece;
     let shows = sides.reduce((p, side) => keptBy(p, side), cornersOf(box));
     if (shows.length < 3) continue;
     if (ring) {
@@ -282,10 +292,13 @@ export function piecesOf(cut, frame, box) {
             ]
           : [
               {
-                points: (under ? [...sides, ...ends] : sides).reduce(
+                points: (under && !(under >= FAR && lowest)
+                  ? [...sides, ...ends]
+                  : sides
+                ).reduce(
                   (p, side) =>
                     keptBy(p, side, side.under ? under * side.unit : 0),
-                  all,
+                  all(under),
                 ),
               },
             ],
@@ -299,7 +312,10 @@ export function piecesOf(cut, frame, box) {
 }
 /** the box of what the pieces of a drawing show of it, before they are moved */
 export const neededBy = (pieces) =>
-  pieces.reduce((b, { needs }) => around(b, needs), NOWHERE);
+  pieces.reduce(
+    (b, { needs }) => (isEmpty(needs) ? b : around(b, needs)),
+    NOWHERE,
+  );
 
 const onPage = (frame, move) => mul(frame.onPage, mul(move, frame.fromPage));
 const outlineMoved = (outline, m) =>
@@ -326,29 +342,42 @@ function common(a, b) {
 /** the pieces that cuts made one after another leave, `cuts` the pieces of each: a piece of a piece is one piece, its outlines a list */
 export function joinedPieces(cuts, frame) {
   const [made, ...later] = cuts.map((pieces) =>
-    pieces.map((p) => ({ ...p, outlines: p.outlines(0) })),
+    pieces.map((p) => ({
+      ...p,
+      outlines: p.outlines(0),
+      far: p.outlines(WIDE),
+    })),
   );
   return later.reduce(
     (before, after) =>
       after.flatMap((second) =>
         before.flatMap((first) => {
-          const outlines = second.outlines.slice(),
-            whole = onPage(frame, first.move);
-          for (const outline of first.outlines) {
-            const its = outlineMoved(outline, second.move),
-              other = its.points && outlines.findIndex((o) => o.points);
-            if (its.points && other >= 0)
-              outlines[other] = {
-                points: common(its.points, outlines[other].points),
-              };
-            else outlines.push(its);
-          }
+          const whole = onPage(frame, first.move),
+            both = (ones, others) => {
+              const outlines = others.slice();
+              for (const outline of ones) {
+                const its = outlineMoved(outline, second.move),
+                  other = its.points ? outlines.findIndex((o) => o.points) : -1;
+                if (other >= 0)
+                  outlines[other] = {
+                    points: common(its.points, outlines[other].points),
+                  };
+                else outlines.push(its);
+              }
+              return outlines;
+            },
+            outlines = both(first.outlines, second.outlines);
           if (outlines.some(({ points }) => points && points.length < 3))
             return [];
           return [
             {
               outlines,
+              far: both(first.far, second.far),
               move: mul(second.move, first.move),
+              needs: within(
+                first.needs,
+                boxMoved(second.needs, inverse(first.move)),
+              ),
               reaches: (b, _, least) =>
                 first.reaches(b, undefined, least) &&
                 second.reaches(boxMoved(b, whole), undefined, least),
@@ -732,13 +761,14 @@ const mendingIn = (mending, whole, back) => ({
  * @param {object} frame
  * @param {object} bending  bendDrawing's options for the moves after the cut; `kept(k)` gives what is kept for piece k, `from` is
  *   the box of the drawing, if a wrap is among the moves, and `later` whether what is made is still to be bent; `thicken`
- *   is thickeningOf's, and `lead`, where moves were made before the cut that are made here, those and how far they reach, `past`
+ *   is thickeningOf's; `strip` says that a wrap is still to roll what is made; and `lead`, where moves were made before the cut
+ *   that are made here, those and how far they reach, `past`
  */
 export function bentPieces(
   svg,
   pieces,
   frame,
-  { clip, kept, from, later, lead, thicken, ...bending },
+  { clip, kept, from, later, strip = false, lead, thicken, ...bending },
 ) {
   const { move, early, again, box, shows, newId, finest, written } = bending,
     { mending = null } = bending,
@@ -750,97 +780,107 @@ export function bentPieces(
     // without a ground, what only touches a seam is what is seen where the edges of two pieces are smoothed
     least = hasGround(root, from ?? box) ? TOUCHES : -TOUCHES,
     films = new Set();
-  const made = pieces.flatMap((piece, k) => {
-    const whole = onPage(frame, piece.move),
-      back = inverse(whole),
-      moved = (to, first) => (p) => {
-        const [x, y] = first ? first(p) : p;
-        return to(apply(whole, x, y));
-      };
-    let seen = box;
-    const outlines = piece.outlines.map((outline) => {
-      const { lines, flat, seams } = outlineBent(
-          outline,
-          frame,
-          (commands) => movePath(commands, heldIn(box, move), fit),
-          roll?.long,
-          later,
-        ),
-        its = grown(boxRound(lines.flatMap(({ points }) => points)), UNDER);
-      seen = within(seen, its);
-      return {
-        lines,
-        seams,
-        // what a fold lays double of it shows too
-        overs: paintedOver(flat, lines, mending, box, fit),
-        box: its,
-      };
-    });
-    return isEmpty(seen)
-      ? []
-      : [
-          {
-            seen,
-            masks: outlines.map(({ box: its, ...outline }) => {
-              const [seams, ...d] = [
-                outline.seams,
-                outline.lines,
-                ...outline.overs,
-              ].map((lines) =>
-                lines
-                  .map((line) =>
-                    writePath(line, { places: PLACES, view: grown(box, PAST) }),
-                  )
-                  .join(""),
-              );
-              return { box: within(its, box), d, seams };
-            }),
-            how: {
-              // a wrap cuts what it rolls at the strip's ends, so it is told where things are once they are moved
-              ...(ahead
-                ? { at: whole }
-                : {
-                    move: moved(move, lead?.move),
-                    early: moved(early, lead?.early),
-                    again: moved(again, lead?.again),
-                    mending: lead
-                      ? lead.mending(piece)
-                      : mending && mendingIn(mending, whole, back),
-                  }),
-              ...(thicken
-                ? {
-                    thicken: (parts, fit) =>
-                      thicken(parts, fit, {
-                        view: seen,
-                        ...(lead
-                          ? { lead: moved((p) => p, lead.again) }
-                          : { at: whole }),
+  const madeBy = (far) =>
+    pieces.flatMap((piece, k) => {
+      const whole = onPage(frame, piece.move),
+        back = inverse(whole),
+        moved = (to, first) => (p) => {
+          const [x, y] = first ? first(p) : p;
+          return to(apply(whole, x, y));
+        };
+      let seen = box;
+      const outlines = (far ? piece.far : piece.outlines).map((outline) => {
+        const { lines, flat, seams } = outlineBent(
+            outline,
+            frame,
+            (commands) => movePath(commands, heldIn(box, move), fit),
+            roll?.long,
+            later,
+          ),
+          its = grown(boxRound(lines.flatMap(({ points }) => points)), UNDER);
+        seen = within(seen, its);
+        return {
+          lines,
+          seams,
+          // what a fold lays double of it shows too
+          overs: paintedOver(flat, lines, mending, box, fit),
+          box: its,
+        };
+      });
+      return isEmpty(seen)
+        ? []
+        : [
+            {
+              seen,
+              masks: outlines.map(({ box: its, ...outline }) => {
+                const [seams, ...d] = [
+                  outline.seams,
+                  outline.lines,
+                  ...outline.overs,
+                ].map((lines) =>
+                  lines
+                    .map((line) =>
+                      writePath(line, {
+                        places: PLACES,
+                        view: grown(box, PAST),
                       }),
-                  }
-                : {}),
-              shows: (b, reach) => {
-                const own = reach > OUTLINE ? grown(b, reach) : b;
-                // the moves before the cut may bring it in from as far as this
-                if (lead)
-                  return piece.reaches(grown(own, lead.past), undefined, least);
-                return ahead
-                  ? piece.reaches(boxMoved(own, back), undefined, least) &&
-                      shows(b, reach)
-                  : piece.reaches(own, undefined, least) &&
-                      shows(boxMoved(b, whole), reach);
+                    )
+                    .join(""),
+                );
+                return { box: within(its, box), d, seams };
+              }),
+              how: {
+                // a wrap cuts what it rolls at the strip's ends, so it is told where things are once they are moved
+                ...(ahead
+                  ? { at: whole }
+                  : {
+                      move: moved(move, lead?.move),
+                      early: moved(early, lead?.early),
+                      again: moved(again, lead?.again),
+                      mending: lead
+                        ? lead.mending(piece)
+                        : mending && mendingIn(mending, whole, back),
+                    }),
+                ...(thicken
+                  ? {
+                      thicken: (parts, fit) =>
+                        thicken(parts, fit, {
+                          view: seen,
+                          ...(lead
+                            ? { lead: moved((p) => p, lead.again) }
+                            : { at: whole }),
+                        }),
+                    }
+                  : {}),
+                shows: (b, reach) => {
+                  const own = reach > OUTLINE ? grown(b, reach) : b;
+                  // the moves before the cut may bring it in from as far as this
+                  if (lead)
+                    return piece.reaches(
+                      grown(own, lead.past),
+                      undefined,
+                      least,
+                    );
+                  return ahead
+                    ? piece.reaches(boxMoved(own, back), undefined, least) &&
+                        shows(b, reach)
+                    : piece.reaches(own, undefined, least) &&
+                        shows(boxMoved(b, whole), reach);
+                },
+                insideOf: lead
+                  ? null
+                  : insideOf(
+                      piece,
+                      mul(ahead ? IDENTITY : back, frame.onPage),
+                      ahead ? move : moved(move),
+                    ),
+                kept: kept(k),
               },
-              insideOf: lead
-                ? null
-                : insideOf(
-                    piece,
-                    mul(ahead ? IDENTITY : back, frame.onPage),
-                    ahead ? move : moved(move),
-                  ),
-              kept: kept(k),
             },
-          },
-        ];
-  });
+          ];
+    });
+  const made = {},
+    needed = cornersOf(boxMoved(neededBy(pieces), frame.onPage));
   return drawnBy(
     root,
     box,
@@ -849,7 +889,9 @@ export function bentPieces(
     (elements, film) => {
       const run = { root: { children: elements }, ids };
       let out = "";
-      for (const { seen, masks, how } of made) {
+      const far = !strip && (film || isPainted(elements, needed));
+      made[far] ??= madeBy(far);
+      for (const { seen, masks, how } of made[far]) {
         const body = bendDrawing(run, {
           ...bending,
           ...how,
@@ -886,6 +928,43 @@ function hasGround({ children: [first] }, box) {
         (x === own[0] || x === own[2]) && (y === own[1] || y === own[3]),
     ) && holds(own, box)
   );
+}
+/**
+ * Whether any of what a drawing paints lies under all of a convex polygon, whole: a plain shape with straight sides in a
+ * colour that isn't faded, such as a ground, bent or not. What is clipped, masked or blended isn't taken for one
+ */
+function isPainted(elements, points) {
+  return elements.some(({ tag, attrs, children }) => {
+    if (["opacity", "clip-path", "mask", "style"].some((k) => k in attrs))
+      return false;
+    if (tag === "g") {
+      const back = inverse(matrixOf(attrs.transform));
+      return isPainted(
+        children,
+        points.map(([x, y]) => apply(back, x, y)),
+      );
+    }
+    if (tag !== "path" || !attrs.fill || attrs.fill === "none") return false;
+    if (!STRAIGHT.test(attrs.d)) return false;
+    const commands = pathCommands(attrs.d),
+      corners = commands.slice(0, -1).map(([, x, y]) => [x, y]);
+    if (
+      corners.length < 3 ||
+      commands.findIndex(([l]) => l === "Z") !== corners.length
+    )
+      return false;
+    let ways = 0;
+    // every point on the same side of every side
+    for (const [i, [x, y]] of corners.entries()) {
+      const [u, v] = corners[(i + 1) % corners.length];
+      for (const [px, py] of [...points, ...corners]) {
+        const side = (u - x) * (py - y) - (v - y) * (px - x);
+        if (Math.abs(side) > 1e-6 * length(u - x, v - y))
+          ways |= side > 0 ? 1 : 2;
+      }
+    }
+    return ways === 1 || ways === 2;
+  });
 }
 /** the box of a line from one place to another that ends square with them, or undefined for any other */
 function strokeBox([[, x0, y0], end, ...more], attrs, wide) {
@@ -1010,33 +1089,35 @@ function boxInside(outline, frame, areas) {
  * @param {string} kind  the move that cut it
  * @param {object[]} pieces  piecesOf's
  * @param {object} frame
- * @param {{ box: number[], areas?: number[][][] | null, clip: string | null, newId: () => string, written: (characters: number) => void }} opts  `box`,
- *   what shows, on the page, and `areas` what of it a cut after this one does (areasOf); `written` is told how many characters of path data are written
+ * @param {{ box: number[], areas?: number[][][] | null, clip: string | null, later?: boolean, strip?: boolean, newId: () => string, written: (characters: number) => void }} opts  `box`,
+ *   what shows, on the page, and `areas` what of it a cut after this one does (areasOf); `strip` is bentPieces'; `written` is
+ *   told how many characters of path data are written
  */
 export function copiedPieces(
   svg,
   kind,
   all,
   frame,
-  { box, areas = null, clip, later, newId, written },
+  { box, areas = null, clip, later, strip = false, newId, written },
 ) {
-  const masks = [],
-    pieces = all.filter((piece) => {
-      const [outline] = piece.outlines(UNDER),
+  const maskFor = (piece, far) => {
+      const under = far ? FAR : UNDER,
+        [outline] = piece.outlines(under),
         commands = outlineOnPage(outline, frame),
         inside = areas && boxInside(outline, frame, areas),
         its = [boxOf(commands), ...(inside ? [grown(inside, PAST)] : [])];
       // a bend would squeeze what is added to an outline, but not the width of a line
-      const [own] = later ? piece.outlines(0) : [];
-      const mask = {
+      const [own] = later ? piece.outlines(far ? FAR : 0) : [];
+      return {
         d: pathData(own ? outlineOnPage(own, frame) : commands, IDENTITY),
         seams: own && pathData(seamsOf(own, frame), IDENTITY),
         box: its.reduce(within, box),
       };
-      if (areas && isEmpty(mask.box)) return false;
-      masks.push(mask);
-      return true;
-    });
+    },
+    pieces = all.filter(
+      (piece) => !(areas && isEmpty(maskFor(piece, false).box)),
+    ),
+    shown = pieces.reduce((b, piece) => around(b, piece.shown), NOWHERE);
   const { root, ids } = elementsOf(svg),
     boxes = new Map(),
     // the elements reused inside another that is reused
@@ -1138,7 +1219,7 @@ export function copiedPieces(
         ),
         seen = grown(
           boxMoved(piece.shown, inverse(m)),
-          later ? SQUEEZED : PAST,
+          later ? SQUEEZED : piece.wide ? FAR + 1 : PAST,
         );
       if (upright && !holds(seen, own)) {
         const [x0, y0, x1, y1] = within(seen, own).map(hundredth);
@@ -1169,19 +1250,23 @@ export function copiedPieces(
     clip === null ? [] : [clip],
     newId,
     (elements, film) => {
-      const place = nodes.length;
+      const place = nodes.length,
+        wide = !strip && (film || isPainted(elements, cornersOf(shown)));
       if (kind === "reflect") {
         const seen = pieces.reduce((b, { shown }) => around(b, shown), NOWHERE);
         const held = inPiece(elements, {
+          wide,
           shown: seen,
           reaches: (b) => pieces.some((piece) => piece.reaches(b)),
         });
         if (!held.length) return "";
-        nodes.push({ film, held });
+        nodes.push({ film, wide, held });
       } else {
-        const held = pieces.map((piece) => inPiece(elements, piece));
+        const held = pieces.map((piece) =>
+          inPiece(elements, { ...piece, wide }),
+        );
         if (!held.some((h) => h.length)) return "";
-        nodes.push({ film, pieces: held });
+        nodes.push({ film, wide, pieces: held });
       }
       return `\u0000${place}\u0000`;
     },
@@ -1257,8 +1342,8 @@ export function copiedPieces(
       ? `<${tag}${its}>${children.map(textOf).join("")}</${tag}>`
       : `<${tag}${its}/>`;
   };
-  const inMask = (k, film, body) => {
-    const { d, seams = "", box: its } = masks[k],
+  const inMask = (k, { film, wide }, body) => {
+    const { d, seams = "", box: its } = maskFor(pieces[k], wide),
       id = newId();
     written(d.length + seams.length);
     return `${maskOf(id, d, its, seams, later)}<g mask="url(#${id})">${film ? blackIn(its) : ""}${body}</g>`;
@@ -1266,14 +1351,15 @@ export function copiedPieces(
   const moves = pieces.map(({ move }) =>
     attributes(transformOf(onPage(frame, move))),
   );
-  const texts = nodes.map(({ film, held, pieces: each }) => {
+  const texts = nodes.map((node) => {
+    const { film, held, pieces: each } = node;
     if (each)
       return each
         .map((h, k) =>
           h.length || film
             ? inMask(
                 k,
-                film,
+                node,
                 `<g${ISOLATE}${moves[k]}>${h.map(textOf).join("")}</g>`,
               )
             : "",
@@ -1284,7 +1370,7 @@ export function copiedPieces(
     defined += `<g id="${id}">${body}</g>`;
     return pieces
       .map((_, k) =>
-        inMask(k, film, `<use href="#${id}"${ISOLATE}${moves[k]}/>`),
+        inMask(k, node, `<use href="#${id}"${ISOLATE}${moves[k]}/>`),
       )
       .join("");
   });

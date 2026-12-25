@@ -291,11 +291,11 @@ const inPieceSizes = {
   "seigaiha, rings": 17030,
   "seigaiha, bookmatch": 3220,
   "seigaiha, kaleidoscope": 5215,
-  "seigaiha, slices, stir": 118230,
-  "seigaiha, rings, kaleidoscope": 12901,
+  "seigaiha, slices, stir": 123321,
+  "seigaiha, rings, kaleidoscope": 12907,
   "checker, slices, wrap": 21194,
   "seigaiha, wrap, slices": 18690,
-  "seigaiha, rings in cells": 70487,
+  "seigaiha, rings in cells": 70498,
   "seigaiha, kaleidoscope in cells": 11876,
 };
 for (const [name, draw] of Object.entries(cutPictures(moquette)))
