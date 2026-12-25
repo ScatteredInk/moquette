@@ -129,6 +129,35 @@ test("nothing is mirrored, and the strip's top lies outward", async () => {
   assert.deepEqual(colourAt(at(-90 + 22.5, r(0.5))), MAGENTA);
 });
 
+test("a flat ground in a wrap has no joins, and is written once", async () => {
+  const flat = ground("a"),
+    dots = shape("circle", { size: 0.4, colour: "b" });
+  for (const [name, pattern] of Object.entries({
+    upright: wrap({}, flat),
+    turned: turn(15, wrap({}, flat)),
+    layers: turn(15, wrap({}, layers(ground("b"), flat))),
+    bent: turn(15, wrap({}, perturb("stir", {}, flat))),
+    "bent after": perturb("stir", {}, wrap({}, flat)),
+    "cut after": turn(15, perturb("rings", {}, wrap({}, flat))),
+    "cut before": turn(15, wrap({}, perturb("rings", {}, flat))),
+    "by its name": turn(15, wrap({}, ref("flat", { depth: 1 }))),
+  })) {
+    const svg = drawn(pattern, { patterns: { ...PATTERNS, flat } }),
+      rows = pixelRows(await moquette.toPng(svgOf(svg), { width: SIZE }));
+    for (const line of rows)
+      for (let x = 0; x < SIZE; x++)
+        assert.ok(isNear([...line.slice(4 * x, 4 * x + 3)], colours.a), name);
+    if (!name.startsWith("cut")) assert.ok(!svg.includes("<use"), name);
+  }
+  // under what doesn't repeat, which is still drawn once to a square
+  const under = drawn(wrap({}, layers(flat, dots)));
+  assert.equal(under.split('fill="#e9a23b"').length, 2);
+  assert.ok(under.includes("<use"));
+  // a ground whose colour goes by its square is still in squares
+  const colourAt = await seen(drawn(wrap({}, ground(cycle("a", "b")))));
+  assert.deepEqual(round(colourAt, 60).length, 4);
+});
+
 test("a larger region has the same rings, and more outside them", async () => {
   const wide = (pattern) =>
     paint(fit(pattern, 2 * SIZE, SIZE), region(0, 0, 2 * SIZE, SIZE), {

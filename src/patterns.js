@@ -2073,42 +2073,44 @@ function wrapped(child, cell, ctx, frame, bend, read) {
     // a move after the wrap squeezes what is rolled as a bend round it does
     squeezed = isBentLater(ctx) || moves.length > place + 1,
     [left, above, right] = open ?? [0, 0, 0],
-    svg = draw(
-      repeats(child, ctx.patterns) || !PATTERN_TYPES.has(child?.type)
-        ? child
-        : inSquares(child, (tile) =>
+    drawing = {
+      ...ctx,
+      strip: false,
+      inLattice: false,
+      clipped: null,
+      cut: false,
+      rolled: { alone: alone && !ctx.inBend },
+      bentLater: true,
+      // with a cut in the strip, what is bent there is written before it is rolled, so its clips are squeezed, then enlarged
+      bentTwice: cuts.length > 0 && (place > 0 || squeezed),
+      scaled: true,
+      ring: { cell: strip, start: 0, long, unit, open: open !== null },
+      open: open && { cell: strip, by: open },
+      inBend: {
+        shows: (b, pad) =>
+          shows([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], 0),
+      },
+      ...(ctx.inBend ? {} : { meets: false, faint: false }),
+      view: [
+        -left,
+        strip.m[5] - above,
+        long + right,
+        open ? open[3] : -below * unit,
+      ],
+      reuse: { n: 0, seen: new Map() },
+      cellBlocks: null,
+      ids: { prefix: "c", n: 0, made: new Set(), order: [] },
+    },
+    tiled = (node) =>
+      repeats(node, ctx.patterns) || !PATTERN_TYPES.has(node?.type)
+        ? node
+        : inSquares(node, (tile) =>
             repeat({ lattice: "square", across: 1, clip: true }, tile),
           ),
-      strip,
-      {
-        ...ctx,
-        strip: false,
-        inLattice: false,
-        clipped: null,
-        cut: false,
-        rolled: { alone: alone && !ctx.inBend },
-        bentLater: true,
-        // with a cut in the strip, what is bent there is written before it is rolled, so its clips are squeezed, then enlarged
-        bentTwice: cuts.length > 0 && (place > 0 || squeezed),
-        scaled: true,
-        ring: { cell: strip, start: 0, long, unit, open: open !== null },
-        open: open && { cell: strip, by: open },
-        inBend: {
-          shows: (b, pad) =>
-            shows([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], 0),
-        },
-        ...(ctx.inBend ? {} : { meets: false, faint: false }),
-        view: [
-          -left,
-          strip.m[5] - above,
-          long + right,
-          open ? open[3] : -below * unit,
-        ],
-        reuse: { n: 0, seen: new Map() },
-        cellBlocks: null,
-        ids: { prefix: "c", n: 0, made: new Set(), order: [] },
-      },
-    );
+    [under, rest] = groundsUnder(child, ctx.patterns),
+    svg = [under, rest && tiled(rest)]
+      .map((node) => (node ? draw(node, strip, drawing) : ""))
+      .join("");
   // what the holes hold: those opened before it are in the strip, those after it in the region
   const reaches = holes.length ? reachedAfter(moves) : null,
     reachedLater = ({ box, move }) => reaches(box, move),
@@ -3527,6 +3529,44 @@ function repeats(node, library, seen = new Set()) {
     return node.children.some((x) => repeats(x, library, seen));
   if (node?.type === "perturb") return repeats(node.child, library, seen);
   return flows(node);
+}
+/** whether a pattern is a ground of one colour, the same wherever it is drawn */
+const isFlat = (node, library, seen = []) =>
+  node?.when !== undefined ||
+  !(node?.opacity === undefined || typeof node.opacity === "number")
+    ? false
+    : node?.type === "ref"
+      ? typeof node.name === "string" &&
+        !seen.includes(node.name) &&
+        isFlat(own(library, node.name), library, [...seen, node.name])
+      : node?.type === "layers"
+        ? node.children.every((x) => isFlat(x, library, seen))
+        : node?.type === "ground" && typeof node.colour === "string";
+/**
+ * A wrap's child as the flat grounds it begins with, and the rest. Those are drawn as one over the strip, and so are the region
+ * itself: in squares, the joins between them would show. The rest keeps its places, which its randomness is keyed by
+ */
+function groundsUnder(node, library) {
+  if (repeats(node, library)) return [null, node];
+  if (isFlat(node, library)) return [node, null];
+  if (
+    node?.type !== "layers" ||
+    node.opacity !== undefined ||
+    node.when !== undefined
+  )
+    return [null, node];
+  const { children } = node,
+    n = children.findIndex((x) => !isFlat(x, library));
+  if (n === 0) return [null, node];
+  return [
+    { ...node, children: children.slice(0, n) },
+    {
+      ...node,
+      children: children.map((x, i) =>
+        i < n ? { type: "ground", colour: null } : x,
+      ),
+    },
+  ];
 }
 /** a pattern drawn once to a tile, `tiled` giving the lattice of them */
 function inSquares(pattern, lattice) {
