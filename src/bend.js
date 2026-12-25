@@ -3,6 +3,8 @@
 // Bent are the `d` of every path: fills, the middle lines of strokes, clips and the films of overprinting nodes. A film's
 // mask, its plate and its filter cover a box, which becomes the box of what shows.
 //
+// A fill that a fold lays double is painted whole: the part turned over is written again, over it (underside.js).
+//
 // What is written draws the same picture in as few characters as it can:
 // - cells of a lattice that began alike and bend alike are written once and reused. They are found by where their points land,
 //   so no perturbation has to say that it repeats;
@@ -31,6 +33,7 @@ import {
 import { apply } from "./geometry.js";
 import { joined, movePath, shortest, writePath } from "./moved-path.js";
 import { mayShare, oneWayRound, sharedPaths } from "./shared-paths.js";
+import { comesTo, partsOver } from "./underside.js";
 import { cutTo, EDGE, stretched } from "./wrap.js";
 
 /** how far a bent path may lie from the true one, how many decimal places are written, and the step an outline is followed in */
@@ -44,6 +47,15 @@ const TOLERANCE = 0.15,
  */
 const SHARE = 1 / 4,
   LEAST = 0.5;
+/** how far along a curve the ends lie of the short lines it is followed in, to see what a path paints */
+const CURVE = [1, 2, 3, 4, 5, 6].map((n) => n / 6);
+const onCurve = (a, p, q, b, t) => {
+  const s = 1 - t;
+  return [0, 1].map(
+    (k) =>
+      s * s * (s * a[k] + 3 * t * p[k]) + t * t * (3 * s * q[k] + t * b[k]),
+  );
+};
 /** the last decimal place written, as a share of a unit, and what path data begins with */
 const UNIT = 10,
   FIRST = /^M-?(?:\d+\.?\d*|\.\d+) ?-?(?:\d+\.?\d*|\.\d+)/;
@@ -191,8 +203,8 @@ export const placed = (commands, [dx, dy]) =>
 
 /* ── the drawing as parts ──
    A part is a path, `{ d, at, attrs }`; a cell, `{ of, at, parts }`, `of` what its copies are drawn from; a group, `{ group,
-   attrs, clip, parts }`, `clip` an outline; a row of a lattice that goes round in a wrap, `{ ring, parts }`; or a film's
-   `mask`, `rect` or `filter`. `at` is where it is moved to */
+   attrs, clip, parts }`, `clip` the outlines it is clipped to, or null; a row of a lattice that goes round in a wrap, `{ ring,
+   parts }`; or a film's `mask`, `rect`, with the `clips` it stands in, or `filter`. `at` is where it is moved to */
 const named = (url) => /^url\(#(.+)\)$/.exec(url ?? "")?.[1];
 const translated = (attrs) => {
   const moved = /^translate\((\S+) (\S+)\)$/.exec(attrs.transform ?? "");
@@ -220,7 +232,7 @@ const canCopy = (part) =>
 const sameness = (part, [x, y]) => {
   const { d, at, attrs, group, clip, parts, of } = part,
     place = at && `${hundredth(at[0] - x)} ${hundredth(at[1] - y)}`;
-  return `${d ?? group ?? !of} ${place} ${JSON.stringify(attrs)} ${clip ? sameness(clip, [x, y]) : ""}(${parts ? parts.map((p) => sameness(p, [x, y])).join() : ""})`;
+  return `${d ?? group ?? !of} ${place} ${JSON.stringify(attrs)} ${clip ? clip.map((c) => sameness(c, [x, y])) : ""}(${parts ? parts.map((p) => sameness(p, [x, y])).join() : ""})`;
 };
 /** gives the cells of a wrap's rows that draw alike the same `of` */
 function matched(parts) {
@@ -253,7 +265,8 @@ function partsOf({ root, ids }) {
     }
   };
   uses(root);
-  /** the outlines something is clipped to: that of the clip path it names, then that of the one that clips that, and so on */
+  /** what something is clipped to, each the outlines of a clip path, which shows what any of them holds: the one it names, then
+   *  the one that clips that, and so on */
   const clipsOf = (by, at) => {
     const clips = [];
     for (
@@ -261,12 +274,14 @@ function partsOf({ root, ids }) {
       c;
       c = ids.get(named(c.attrs["clip-path"]))
     )
-      clips.push({
-        d: c.children[0].attrs.d,
-        at,
-        attrs: {},
-        edge: Number(c.attrs.edge ?? OVERLAP),
-      });
+      clips.push(
+        c.children.map((p) => ({
+          d: p.attrs.d,
+          at,
+          attrs: {},
+          edge: Number(c.attrs.edge ?? OVERLAP),
+        })),
+      );
     return clips;
   };
   /**
@@ -432,13 +447,18 @@ const TRIED = 100000;
 const WRITTEN = 3,
   MEASURED = 50;
 
-/** clip paths, each clipped to the one before it, so that what is clipped to the last is clipped to all; `ids` give
- *  their ids, and `outer` is an attribute that clips the first */
+/** clip paths, each the data of its path, or of several that show what any of them holds, clipped to the one before it, so that
+ *  what is clipped to the last is clipped to all; `ids` give their ids, and `outer` is an attribute that clips the first */
 export const clipPaths = (clips, ids, outer = "") =>
   clips
     .map(
-      (d, i) =>
-        `<clipPath id="${ids[i]()}"${i ? ` clip-path="url(#${ids[i - 1]()})"` : outer}><path d="${d}"/></clipPath>`,
+      (data, i) =>
+        `<clipPath id="${ids[i]()}"${i ? ` clip-path="url(#${ids[i - 1]()})"` : outer}>${[
+          data,
+        ]
+          .flat()
+          .map((d) => `<path d="${d}"/>`)
+          .join("")}</clipPath>`,
     )
     .join("");
 
@@ -457,6 +477,7 @@ export const clipPaths = (clips, ids, outer = "") =>
  *   early?: (point: [number, number]) => [number, number],
  *   allowed?: { left: number, hiding: number },
  *   shows?: (box: [number, number, number, number], reach: number) => boolean,
+ *   mending?: { covers: (box: number[]) => boolean, places: () => import('./underside.js').Places, move: (point: [number, number]) => [number, number], first?: ((point: [number, number]) => [number, number]) | null, last?: (point: [number, number]) => [number, number], count: (work: number) => void } | null,
  *   kept?: Map<string, object>,
  *   leftOut?: Array<"copies" | "sharing" | "repeats" | "hidden">,
  *   roll?: {
@@ -482,7 +503,9 @@ export const clipPaths = (clips, ids, outer = "") =>
  *   a list of them, to be clipped to each, or null; `newId` makes an id, about `idLength` long; `written` is told how many characters of path data are written, each
  *   line's once; `allowed` is what may still be spent in all the drawing to write it small, which is taken from; `shows`,
  *   whether anything in a box, with `reach` round it, is moved to where it can be seen: a path or a cell that isn't is left out
- *   before it is bent; `kept` holds what is bent for the other films of the drawing, bent alike; `leftOut`, for tests, names
+ *   before it is bent; `mending`, where `move` folds the drawing, is what painting fills whole there takes: the `places`
+ *   it turns over, whether what was measured for them `covers` a box, and a `move` and a `count`, which throw where no
+ *   more may be done; `kept` holds what is bent for the other films of the drawing, bent alike; `leftOut`, for tests, names
  *   savings not to make; `roll` is given when `move` holds a wrap: the drawing is a strip, `long` and `tall`, its bottom edge at
  *   height 0. `alone` says that nothing else bends it, `lower` is `move` with what lies far out of sight brought nearer, `went` how far along
  *   the strip it has taken what it rolls. Where moves come before the wrap, `first` is those alone, what they leave being cut at the
@@ -508,6 +531,7 @@ export function bendDrawing(
     early = move,
     allowed = allowance(),
     shows = () => true,
+    mending = null,
     kept = new Map(),
     leftOut = [],
     roll = null,
@@ -539,8 +563,10 @@ export function bendDrawing(
   const isDashed = ({ attrs }) => "stroke-dasharray" in attrs;
   const seenPast = (part) => strokeReach(part.attrs) + 0.5;
   /** what is kept of a path, from its outline, its place and how far it is followed out of sight */
-  const keyOf = (part) =>
-    `${part.at} ${seenPast(part)} ${isDashed(part)} ${part.d}${roll ? ` ${part.round}` : ""}${roll && part.clips ? ` clip ${part.edge}` : ""}${part.bounds ? ` ${part.bounds}` : ""}${part.far ? " far" : ""}`;
+  const keyOf = (part) => `${part.at} ${part.d} ${followed(part)}`;
+  /** how far it is followed, and in the strip of a wrap how it is rolled */
+  const followed = (part) =>
+    `${seenPast(part)} ${isDashed(part)}${roll ? ` ${part.round}` : ""}${roll && part.clips ? ` clip ${part.edge}` : ""}${part.bounds ? ` ${part.bounds}` : ""}${part.far ? " far" : ""}`;
   /**
    * A path bent: its `lines`, each with its `segments` and the box of its points; whether it comes to a fold; and `points`,
    * each point followed beside where it went
@@ -555,7 +581,8 @@ export function bendDrawing(
         isPast = (least, most) => least < -EDGE || most > roll.long + EDGE;
       let moved;
       // one that begins past an end of the strip most likely stays past it
-      if (went && isPast(part.strip[0], part.strip[2])) moved = cutAtEnds(part);
+      if (went && isPast(part.strip[0], part.strip[2]))
+        moved = cutAtEnds(part, by);
       else {
         if (went) Object.assign(went, { least: Infinity, most: -Infinity });
         moved = movePath(
@@ -567,7 +594,7 @@ export function bendDrawing(
           },
           fit,
         );
-        if (went && isPast(went.least, went.most)) moved = cutAtEnds(part);
+        if (went && isPast(went.least, went.most)) moved = cutAtEnds(part, by);
       }
       const lines = moved.map(({ segments, points, closed }) => {
         const b = [...NOWHERE];
@@ -584,10 +611,11 @@ export function bendDrawing(
     return kept.get(key);
   };
   /** the lines of a path that comes past an end of the strip: bent by the moves before the wrap, cut there, and rolled */
-  const cutAtEnds = (part) => {
-    const filled = part.clips || part.flat.fill !== "none",
+  const cutAtEnds = (part, by) => {
+    const { first: before, last } = by === mending?.move ? mending : roll,
+      filled = part.clips || part.flat.fill !== "none",
       past = part.clips || !filled ? OVERLAP / part.by : 0,
-      first = movePath(commandsOf(part), roll.first, {
+      first = movePath(commandsOf(part), before, {
         ...fit,
         tolerance: TOLERANCE / Math.max(1, part.by),
       }),
@@ -605,7 +633,7 @@ export function bendDrawing(
     ]);
     return movePath(
       cutTo(commands, [-past, -Infinity, roll.long + past, Infinity], filled),
-      held(roll.last, seenPast(part), isDashed(part)),
+      held(last, seenPast(part), isDashed(part)),
       fit,
     );
   };
@@ -613,6 +641,103 @@ export function bendDrawing(
     if (roll) fitted(part);
     part.bent ??= bend(part, roll && by === move ? rolling : by);
     return part.bent;
+  };
+  const movedBy = (lines, by) =>
+    lines.map((line) => ({
+      ...line,
+      like: line,
+      segments: undefined,
+      data: undefined,
+      told: undefined,
+      by,
+      box: shifted(line.box, by),
+    }));
+  /**
+   * Whether a fill holds a fold that its outline doesn't come to. What it holds can be carried out past its outline there, as
+   * the middle of a strong fisheye is
+   */
+  const holdsFold = (part) => {
+    if (!mending || part.attrs.fill === "none" || bentOf(part, early).folded)
+      return false;
+    if (part.holdsFold === undefined)
+      try {
+        part.holdsFold = comesTo(mending.places(), boxOf(commandsOf(part)));
+      } catch (e) {
+        // no more may be done
+        if (e.constructor !== Error) throw e;
+        part.holdsFold = false;
+      }
+    return part.holdsFold;
+  };
+  const asData = (commands) => commands.map((c) => c.join(" ")).join("");
+  const isFolded = (part) => bentOf(part).folded || holdsFold(part);
+  /** a bent line as short straight ones, each [from, to], closed as a fill is */
+  const linesOf = (line) => {
+    const points = segmentsOf(line).flatMap(([a, p, q, b], i) => [
+      ...(i ? [] : [a]),
+      ...(q ? CURVE.map((t) => onCurve(a, p, q, b, t)) : [p]),
+    ]);
+    return points.map((p, i) => [points.at(i - 1), p]);
+  };
+  /**
+   * The parts of a fill a fold lays double, as paths of their own to paint over the fill's (partsOver): none when it comes to no
+   * fold or needs none. Where they can't be made they are left out, and the fold shows what is under it
+   */
+  const oversOf = (part) => {
+    if (part.overs) return part.overs;
+    part.overs = [];
+    if (!mending || part.attrs.fill === "none") return part.overs;
+    const { first, by } = bentOf(part),
+      { at, attrs } = part;
+    if (!isFolded(part)) return part.overs;
+    if (first) {
+      part.overs = oversOf(first).map(({ bent }) => ({
+        at,
+        attrs,
+        bent: { lines: movedBy(bent.lines, by) },
+      }));
+      return part.overs;
+    }
+    // clips of many cells may be one outline in the strip, wherever each is counted from
+    const home = roll ? [0, 0] : at,
+      both = attrs.stroke === undefined,
+      // a cell may be drawn again where more of it shows
+      seen = part.inCell ? null : box,
+      key = `over ${both} ${!seen} ${roll ? `${asData(commandsOf(part))} ${followed(part)}` : keyOf(part)}`;
+    try {
+      if (!kept.has(key)) {
+        kept.set(key, []);
+        const commands = commandsOf(part);
+        kept.set(
+          key,
+          partsOver(
+            {
+              commands,
+              box: boxOf(commands),
+              bent: bentOf(part).lines.flatMap((line) => linesOf(line)),
+              seen,
+            },
+            mending.places(),
+            home,
+            both,
+            mending.count,
+          ),
+        );
+      }
+      // in a strip, the part it is of is ready to be rolled, and so is it
+      const { flat, by, side, strip, round, bounds, far, clips, edge } = part,
+        ready = { flat, by, side, strip, round, bounds, far, clips, edge },
+        overs = kept
+          .get(key)
+          .map((d) => ({ ...(roll ? ready : {}), d, at: home, attrs }));
+      for (const over of overs)
+        for (const line of bentOf(over, mending.move).lines) line.mends = true;
+      part.overs = overs;
+    } catch (e) {
+      // one couldn't be cut out, or no more may be done
+      if (e.constructor !== Error) throw e;
+    }
+    return part.overs;
   };
   const segmentsOf = (line) => {
     line.segments ??= line.like.segments.map((s) =>
@@ -639,20 +764,21 @@ export function bendDrawing(
         ? []
         : p.d !== undefined
           ? [p]
-          : [...(p.clip ? [p.clip] : []), ...pathsIn(p.parts)],
+          : [...(p.clip ?? []), ...pathsIn(p.parts)],
     );
   /**
    * How far a path is moved from where the same one, bent already, was, [least across, least down, most across, most down] of
-   * its points, or null when they aren't all moved alike
+   * its points, or null when they aren't all moved alike, or one comes to a fold and the other doesn't
    */
   const shiftOf = (first, part) => {
     const key = `${first.at} to ${keyOf(part)}`;
     if (!kept.has(key)) {
       const to = held(again, seenPast(part), isDashed(part)),
-        { points } = bentOf(first, early),
+        { points, folded } = bentOf(first, early),
         dx = part.at[0] - first.at[0],
         dy = part.at[1] - first.at[1];
       let by = [...NOWHERE];
+      folding.reached = false;
       for (let i = 0; by && i < points.length; i += 2) {
         const [x, y] = to([points[i][0] + dx, points[i][1] + dy]),
           u = x - points[i + 1][0],
@@ -660,7 +786,7 @@ export function bendDrawing(
         by = around(by, [u, v, u, v]);
         if (by[2] - by[0] > 2 * ALIKE || by[3] - by[1] > 2 * ALIKE) by = null;
       }
-      kept.set(key, by);
+      kept.set(key, folding.reached === folded ? by : null);
     }
     return kept.get(key);
   };
@@ -687,6 +813,15 @@ export function bendDrawing(
     } catch {
       // a point out of sight that has nowhere to go: it is refused where it is drawn, if it is
     }
+  };
+  /**
+   * Whether all of where a cell folds is known. Past the edges of what is measured it isn't: the part of the cell that is seen
+   * is right, but a copy may be seen where this one isn't
+   */
+  const isMeasured = (cell) => {
+    cell.measured ??=
+      !mending || cell.paths.every((p) => mending.covers(boxOf(commandsOf(p))));
+    return cell.measured;
   };
   const findAlike = (cell) => {
     if (!bentCells.has(cell.of)) {
@@ -723,14 +858,26 @@ export function bendDrawing(
         for (const other of found.get(`${i + k} ${j + l}`) ?? []) {
           if (!spend(1)) return;
           if (!landAlike(other.probes, cell.probes)) continue;
+          if (!isMeasured(other)) continue;
+          // outlines that land alike don't say that a fold inside them does
+          if (other.paths.some(holdsFold) || cell.paths.some(holdsFold))
+            continue;
           let by = NOWHERE;
           const alike = cell.paths.every((path, n) => {
             if (!saves("copies")) return false;
-            const shift = shiftOf(other.paths[n], path);
-            if (shift) by = around(by, shift);
-            return (
-              shift && by[2] - by[0] <= 2 * ALIKE && by[3] - by[1] <= 2 * ALIKE
-            );
+            const shifts = [shiftOf(other.paths[n], path)],
+              overs = shifts[0] ? oversOf(other.paths[n]) : [];
+            // what a fold lays double in one has to land as it does in the other
+            for (const over of overs)
+              shifts.push(shiftOf(over, { ...over, at: path.at }));
+            return shifts.every((shift) => {
+              if (shift) by = around(by, shift);
+              return (
+                shift &&
+                by[2] - by[0] <= 2 * ALIKE &&
+                by[3] - by[1] <= 2 * ALIKE
+              );
+            });
           });
           if (!alike) continue;
           cell.like = other;
@@ -739,12 +886,9 @@ export function bendDrawing(
             const { lines, folded } = bentOf(other.paths[n], early);
             path.bent = {
               folded,
-              lines: lines.map((line) => ({
-                like: line,
-                by: cell.by,
-                closed: line.closed,
-                box: shifted(line.box, cell.by),
-              })),
+              first: other.paths[n],
+              by: cell.by,
+              lines: movedBy(lines, cell.by),
             };
           });
           return;
@@ -766,15 +910,22 @@ export function bendDrawing(
     const key = `${view} ${turned}`;
     if (!line.data.has(key)) {
       const segments = turned ? backwards(segmentsOf(line)) : segmentsOf(line),
-        text = writePath(
+        full = writePath(
           { segments, closed: line.closed },
           { places: PLACES, ...(view ? { view } : {}) },
         );
+      let text = full;
       // each line's data counts once as it is seen, as it would be written alone; any other is written to save
       if (whole || line.told) spend(WRITTEN * text.length);
       else {
         line.told = true;
-        written(text.length);
+        if (!line.mends) written(text.length);
+        else
+          try {
+            mending.count(WRITTEN * text.length);
+          } catch {
+            text = "";
+          }
       }
       const start = text && whole10(segments[0][0]);
       line.data.set(key, {
@@ -813,22 +964,32 @@ export function bendDrawing(
   };
 
   /* ── shapes ──
-     What a group holds is listed in the order it is painted: `{ part, lines, box }`, a path; `{ cell, held, box }`, a cell with
+     What a group holds is listed in the order it is painted: `{ part, lines, overs, box }`, a path, `overs` what is
+     painted over it, each `{ over, lines }`; `{ cell, held, box }`, a cell with
      its own list; and `{ node, box }`, anything else, written. `box` is all it paints */
   const listOf = (parts, view) =>
     parts.flatMap((part) => {
       if (part.of) {
-        part.paths ??= pathsIn(part.parts);
+        if (!part.paths) {
+          part.paths = pathsIn(part.parts);
+          for (const path of part.paths) path.inCell = true;
+        }
         if (!part.paths.some(comes)) return [];
       } else if (part.d !== undefined && !comes(part)) return [];
       if (part.d !== undefined) {
-        const lines = shownIn(part, view);
-        if (!lines.length) return [];
-        const b = lines.reduce((b, line) => around(b, line.box), NOWHERE);
+        const lines = shownIn(part, view),
+          overs = oversOf(part).map((over) => ({
+            over,
+            lines: shownIn(over, view),
+          })),
+          all = [...lines, ...overs.flatMap((one) => one.lines)];
+        if (!all.length) return [];
+        const b = all.reduce((b, line) => around(b, line.box), NOWHERE);
         return [
           {
             part,
             lines,
+            overs,
             view,
             box: grown(b, strokeReach(part.attrs) + TOLERANCE),
           },
@@ -861,9 +1022,9 @@ export function bendDrawing(
         Object.entries(part.rect).filter(([k]) => !BOX.includes(k)),
       );
       const clips = part.clips.map((clip) =>
-        clipData(clip, shownIn(clip, view), view),
+        clipData(outlinesOf(clip, view), view),
       );
-      if (!clips.every(Boolean)) return null;
+      if (!clips.every((data) => data.some(Boolean))) return null;
       const ids = clips.map(naming),
         node = { tag: "rect", text: whole, attrs };
       if (clips.length) {
@@ -899,31 +1060,44 @@ export function bendDrawing(
           }
         : null;
     }
-    const outline = shownIn(part.clip, view),
-      b = outline.reduce((b, line) => around(b, line.box), NOWHERE),
+    // a clip shows what any path in it holds, so what is painted over a shape stands there beside it
+    const outlines = outlinesOf(part.clip, view),
+      b = outlines
+        .flatMap(({ lines }) => lines)
+        .reduce((b, line) => around(b, line.box), NOWHERE),
       // a clip shows no more than its outline holds
-      children = outline.length ? drawn(part.parts, within(view, b)) : [];
+      children = outlines.length ? drawn(part.parts, within(view, b)) : [];
     if (!children.length) return null;
-    const d = clipData(part.clip, outline, view);
+    const data = clipData(outlines, view);
     return {
       box: grown(b, TOLERANCE),
-      node: clipped(d, part.group, part.attrs, children),
+      node: clipped(data, part.group, part.attrs, children),
     };
   };
-  /** the data of a clip's lines */
-  const clipData = (clip, lines, view) =>
-    join(lines.map((line) => dataOf(line, seenIn(clip, view), false)));
+  /** the paths of a clip that show, each with its lines, and what is painted over them */
+  const outlinesOf = (clip, view) =>
+    clip
+      .flatMap((path) => [path, ...oversOf(path)])
+      .map((path) => ({ path, lines: shownIn(path, view) }))
+      .filter(({ lines }) => lines.length);
+  /** the data of each of a clip's paths */
+  const clipData = (outlines, view) =>
+    outlines
+      .map(({ path, lines }) =>
+        join(lines.map((line) => dataOf(line, seenIn(path, view), false))),
+      )
+      .filter((d, i) => d || i === 0);
   const seenIn = (part, view) =>
     // dashes are measured along the whole of a line, so it is written whole; and so is one drawn again elsewhere
     isDashed(part) || view === EVERYWHERE ? null : grown(view, seenPast(part));
-  /** nodes in a group clipped to path data, itself clipped to what all of it is, `outer`, if anything. Its id is made as
+  /** nodes in a group clipped to paths, by their data, and itself clipped to what all of it is, `outer`, if anything. Its id is made as
    *  it is written */
-  const clipped = (d, tag, attrs, children) => {
+  const clipped = (data, tag, attrs, children) => {
     const id = naming(),
       node = {
         tag,
         outer: () => "",
-        open: () => clipPaths([d], [id], node.outer()),
+        open: () => clipPaths([data], [id], node.outer()),
         attrs: () => `${attributes(attrs)} clip-path="url(#${id()})"`,
         children,
       };
@@ -957,7 +1131,7 @@ export function bendDrawing(
         // a shape that comes to a fold neither hides nor is hidden, nor is the ground
         seals:
           isSealed(one.part.flat ?? one.part.attrs) &&
-          !bentOf(one.part).folded &&
+          !isFolded(one.part) &&
           !holds(one.box, box),
       }));
     const key = `hidden ${shapes
@@ -1010,7 +1184,7 @@ export function bendDrawing(
           saves("sharing") &&
           mayShare(part.attrs) &&
           (part.attrs.fill === "none" ||
-            (!bentOf(part).folded && wayOf(part) !== null));
+            (!isFolded(part) && wayOf(part) !== null));
         return { style: shares ? attributes(part.attrs) : null, box: b };
       }),
       spend,
@@ -1032,8 +1206,17 @@ export function bendDrawing(
             dataOf(line, seenIn(part, view), turned, view === EVERYWHERE),
           );
       }
-      const d = join(data);
-      return d ? [{ d, attrs: part.attrs }] : [];
+      const { overs, view } = shapes[places[0]],
+        laid = overs.map(({ over, lines }) =>
+          lines.map((line) =>
+            dataOf(line, seenIn(over, view), false, view === EVERYWHERE),
+          ),
+        );
+      // a path has no fade or blend of its own (a group says them), so its parts are faded and multiplied as one
+      return [data, ...laid]
+        .map(join)
+        .filter(Boolean)
+        .map((d) => ({ d, attrs: part.attrs }));
     });
   };
 
@@ -1064,14 +1247,23 @@ export function bendDrawing(
       if (!defined.has(like)) {
         const users = sets.get(like),
           [{ cell }] = users;
-        cell.paths.forEach((path, n) => {
+        const wants = (path, same) => {
           const seen = grown(view, seenPast(path));
           path.wanted = path.bent.lines.map((_, k) =>
-            users.some((u) => meets(u.cell.paths[n].bent.lines[k].box, seen)),
+            users.some((u) => meets(same(u.cell).bent.lines[k].box, seen)),
           );
+        };
+        cell.paths.forEach((path, n) => {
+          wants(path, (c) => c.paths[n]);
+          oversOf(path).forEach((over, k) => {
+            wants(over, (c) => oversOf(c.paths[n])[k]);
+          });
         });
         const own = listOf(cell.parts, EVERYWHERE);
-        for (const path of cell.paths) path.wanted = undefined;
+        for (const path of cell.paths) {
+          path.wanted = undefined;
+          for (const over of oversOf(path)) over.wanted = undefined;
+        }
         findHidden(own);
         defined.set(like, { children: nodesOf(own), id: naming(), cell });
       }
@@ -1144,13 +1336,16 @@ export function bendDrawing(
   const goesRound = (parts, round, bounds = null) => {
     for (const p of parts) {
       if (p.d !== undefined) Object.assign(p, { round, bounds });
-      if (p.clip) Object.assign(p.clip, { round, clips: true });
+      for (const c of p.clip ?? []) Object.assign(c, { round, clips: true });
       if (p.parts)
         goesRound(
           p.parts,
           round || p.ring === true,
           p.clip
-            ? within(boxOf(commandsOf(p.clip)), bounds ?? EVERYWHERE)
+            ? within(
+                p.clip.map((c) => boxOf(commandsOf(c))).reduce(around, NOWHERE),
+                bounds ?? EVERYWHERE,
+              )
             : bounds,
         );
     }
@@ -1179,6 +1374,8 @@ export function bendDrawing(
       ]);
       if (covers && isBox(part.commands, b) && !part.clips) {
         part.bent = regionLines(roll.region);
+        part.overs = [];
+        part.holdsFold = false;
         return;
       }
       // with moves before the wrap it is cut once they are made

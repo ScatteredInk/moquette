@@ -74,6 +74,10 @@ const writtenAs = (commands) =>
     })
     .join("");
 
+/** what a hole holds in a group clipped to its outline. Its own ids are all numbered */
+const clippedTo = ({ svg, d }) =>
+  `<clipPath id="edge"><path d="${d}"/></clipPath><g clip-path="url(#edge)">${svg}</g>`;
+
 /** the loops of path commands, each from its M to its Z */
 function loopsIn(commands) {
   const loops = [];
@@ -259,22 +263,27 @@ export function drawHoles(
         .filter((cut) => cut.move > place),
       cutOut = clipsOf(region, later, cuts, meeting),
       inside = clip === null || (region.upright && holds(region.box, edge.box));
-    const clips = [
-      ...(cutOut.length || inside ? cutOut : [clip]),
-      edge.text(false),
-    ];
+    const cut = cutOut.length || inside ? cutOut : [clip],
+      bent = bending(hole.reached || hole.thicken ? place : Infinity),
+      multiplies = held.svg.includes("mix-blend-mode"),
+      // where the drawing folds, the outline is bent with what it clips, which paints it whole
+      whole = bent.mending && !multiplies,
+      clips = whole ? cut : [...cut, edge.text(false)];
     // an ink that multiplies with what is under it can't be in a group of its own
-    if (hole.reached || hole.thicken || held.svg.includes("mix-blend-mode"))
-      out += bendDrawing(held.svg, {
-        ...bending(hole.reached || hole.thicken ? place : Infinity),
+    if (hole.reached || hole.thicken || multiplies)
+      out += bendDrawing(whole ? clippedTo(held) : held.svg, {
+        ...bent,
         ...(hole.thicken ? { thicken: hole.thicken } : {}),
-        clip: clips,
-        box: [
-          Math.max(box[0], edge.box[0]),
-          Math.max(box[1], edge.box[1]),
-          Math.min(box[2], edge.box[2]),
-          Math.min(box[3], edge.box[3]),
-        ],
+        clip: clips.length ? clips : null,
+        // what lies in a fold can come out past the outline
+        box: whole
+          ? box
+          : [
+              Math.max(box[0], edge.box[0]),
+              Math.max(box[1], edge.box[1]),
+              Math.min(box[2], edge.box[2]),
+              Math.min(box[3], edge.box[3]),
+            ],
         shows: () => true,
       });
     else {
