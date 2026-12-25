@@ -88,6 +88,7 @@ export type SubdivideNode = import("./types.js").SubdivideNode;
 export type RefNode = import("./types.js").RefNode;
 export type PerturbNode = import("./types.js").PerturbNode;
 export type PerturbationSettings = import("./types.js").PerturbationSettings;
+export type LayoutPerturbNode = import("./types.js").LayoutPerturbNode;
 export type SplitNode = import("./types.js").SplitNode;
 export type FillNode = import("./types.js").FillNode;
 export type SolidNode = import("./types.js").SolidNode;

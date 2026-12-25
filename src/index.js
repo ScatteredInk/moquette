@@ -140,6 +140,7 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').RefNode} RefNode */
 /** @typedef {import('./types.js').PerturbNode} PerturbNode */
 /** @typedef {import('./types.js').PerturbationSettings} PerturbationSettings */
+/** @typedef {import('./types.js').LayoutPerturbNode} LayoutPerturbNode */
 /** @typedef {import('./types.js').SplitNode} SplitNode */
 /** @typedef {import('./types.js').FillNode} FillNode */
 /** @typedef {import('./types.js').SolidNode} SolidNode */

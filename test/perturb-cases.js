@@ -204,6 +204,59 @@ export function perturbed(lib) {
       SIZES[0],
     ),
   );
+  return { ...out, ...roundFills(lib, dots) };
+}
+
+/** drawings of a perturb round a fill in a layout: name → the drawings */
+function roundFills(lib, dots) {
+  const { cutout, fill, over, perturb, solid } = lib,
+    { rays, cycle, layers, ground } = lib;
+  const rayed = layers(
+    ground("b"),
+    rays({ count: 12, colour: cycle("a", null) }),
+  );
+  const blocks = lib.subdivide({ depth: 3, ruleColour: "c" }, dots);
+  const one = (pattern, around, size = SIZES[0]) => [
+    bend(
+      lib,
+      pattern,
+      size,
+      {},
+      {
+        layouts: { one: over(solid("under"), around(fill)) },
+      },
+    ),
+  ];
+  const drawn = (options) => ({ pattern: "drawn", ...options });
+  const out = {
+    "round a fill": one(dots, (f) => perturb("stir", {}, f(drawn()))),
+    "round a fill, twice": one(dots, (f) =>
+      perturb("comb", { along: 0 }, perturb("fisheye", {}, f(drawn()))),
+    ),
+    "round a fill with a grid": one(blocks, (f) =>
+      perturb("wave", {}, f(drawn({ grid: [3, 2] }))),
+    ),
+    "round a fill in a strip": one(
+      rayed,
+      (f) => perturb("stir", {}, f(drawn())),
+      [320, 40],
+    ),
+    "round a cutout's fill": one(dots, (f) =>
+      cutout(
+        { shape: "hexagon", rotate: 20, stroke: "c" },
+        perturb("stir", {}, f(drawn())),
+      ),
+    ),
+  };
+  out["round a fill that overprints inks"] = one(dots, (f) =>
+    perturb("stir", {}, f(drawn({ overprint: "inks" }))),
+  );
+  out["round a cutout's fill that overprints all"] = one(dots, (f) =>
+    cutout(
+      { shape: "circle", size: 0.8 },
+      perturb("comb", {}, f(drawn({ overprint: "all" }))),
+    ),
+  );
   return out;
 }
 

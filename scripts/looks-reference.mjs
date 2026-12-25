@@ -320,6 +320,11 @@ export function readable(node) {
     // a child's place: a layout node, or a table standing for one
     if (node.getText().replace(/\s+/g, "") === "LayoutNode|ValueNode")
       return "layout node, lookup, byVariant, byChoice or byContrast";
+    if (
+      node.getText().replace(/\s+/g, "") ===
+      "FillNode|LayoutPerturbNode|ValueNode"
+    )
+      return "fill, perturb, lookup, byVariant, byChoice or byContrast";
     const parts = node.types.map(readable);
     return parts.some((p) => p.includes(" or ")) ? code() : or(parts);
   }
@@ -396,9 +401,15 @@ function library() {
   ].join("\n");
 }
 
-/** the node typedef's name for a kind, e.g. ShapeNode for shape */
-export const nodeTypedef = (kind) =>
-  `${kind[0].toUpperCase()}${kind.slice(1)}Node`;
+/**
+ * the node typedef's name for a kind, e.g. ShapeNode for shape; `inLayout` for a layout node, as a perturb is another node
+ * there
+ */
+export const nodeTypedef = (kind, inLayout = false) =>
+  `${inLayout && kind === "perturb" ? "Layout" : ""}${kind[0].toUpperCase()}${kind.slice(1)}Node`;
+/** the heading of a kind of node on the page */
+export const nodeHeading = (kind, inLayout = false) =>
+  `### \`${kind}\`${inLayout && kind === "perturb" ? " round a fill" : ""}`;
 
 /** the constructors the package exports, by the kind of node or value they make, in src/index.js's order */
 export async function constructors() {
@@ -440,15 +451,15 @@ export async function page() {
     );
   // a node's description, without the constructor it names: the page links the constructors
   const about = (doc) => doc.replace(/\s*Made by [^.]*\.\s*/, " ").trim();
-  const node = (kind, common = []) => {
-    const def = defs[nodeTypedef(kind)];
+  const node = (kind, common = [], inLayout = false) => {
+    const def = defs[nodeTypedef(kind, inLayout)];
     const calls = (made[kind] ?? []).map(
       (f) => `[\`${f}()\`](api/functions/${f}.html)`,
     );
     return [
-      `### \`${kind}\``,
+      nodeHeading(kind, inLayout),
       "",
-      `${full(about(def.doc))}${calls.length ? ` In code: ${or(calls)}.` : ""} ${region(kind) ? `Explained in ${link(kind)} and ${link("regions")}.` : explained(kind)}`,
+      `${full(about(def.doc))}${calls.length ? ` In code: ${or(calls)}.` : ""} ${region(kind) && !inLayout ? `Explained in ${link(kind)} and ${link("regions")}.` : explained(kind)}`,
       "",
       table(def, {
         skip: [...common, ...ALIASES, "type", "value"],
@@ -540,7 +551,10 @@ export async function page() {
     "",
     table(defs.LayoutOptions, { dflt: DEFAULTS.layout }),
     "",
-    ...Object.keys(LAYOUT_OPTIONS).flatMap((k) => [node(k, COMMON.layout), ""]),
+    ...Object.keys(LAYOUT_OPTIONS).flatMap((k) => [
+      node(k, COMMON.layout, true),
+      "",
+    ]),
     "## Values",
     "",
     `${defs.Value.doc} ${full(defs.ValueNode.doc)} ${explained("values")}`,

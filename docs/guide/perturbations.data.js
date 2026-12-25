@@ -79,6 +79,37 @@ return layers(lookup('weather', {
 ))`,
 };
 
+// two layouts of one item, whose design chooses the pattern of the slot `cover`
+const LAYOUTS = `const front = (cover) => over(cover,
+  cutout({ shape: 'circle', size: .5, stroke: 'b', strokeWidth: 5 },
+         fill('inset')));
+return {
+  plain: front(fill('cover')),
+  bent: front(perturb('stir', { radius: .36 }, fill('cover'))),
+};`;
+/** each of the layouts, drawn for one design */
+function bothLayouts() {
+  const names = ["base", "a", "b", "c"],
+    layouts = run(LAYOUTS);
+  const gen = lib.createGenerator({
+    palette: {
+      colours: Object.fromEntries(names.map((n) => [n, ROLES[n]])),
+    },
+    roles: Object.fromEntries(names.map((n) => [n, { from: [n] }])),
+    patterns: { squares: SQUARES, seigaiha: true },
+    layouts,
+    sizes: { plain: [160, 160], bent: [160, 160] },
+  });
+  const [item] = gen.compose([{ id: "layouts" }]).collection;
+  item.design.patterns = { cover: "squares", inset: "seigaiha" };
+  return Object.fromEntries(
+    Object.keys(layouts).map((name) => [
+      name,
+      fluid(gen.draw(item, name, { id: `layouts-${name}` }).svg),
+    ]),
+  );
+}
+
 /** a pattern that holds a layout node, which only a generator draws */
 function drawn(pattern) {
   const names = ["base", "a", "b", "c"];
@@ -97,7 +128,9 @@ function drawn(pattern) {
 
 export default {
   async load() {
-    const examples = {};
+    const examples = {
+      layouts: { code: await highlight(LAYOUTS), ...bothLayouts() },
+    };
     for (const [name, code] of Object.entries(EXAMPLES)) {
       const pattern = run(code);
       examples[name] = {

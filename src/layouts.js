@@ -244,7 +244,7 @@ export function slotsOf(
     typeof layout.corner === "object"
   )
     regionSlots(layout.corner, library, out, seen);
-  if (layout.type === "box" && layout.child)
+  if ((layout.type === "box" || layout.type === "perturb") && layout.child)
     slotsOf(layout.child, out, library, seen);
   for (const c of layout.children || []) slotsOf(c, out, library, seen);
   for (const p of layout.parts || []) slotsOf(p[1], out, library, seen);
@@ -523,23 +523,38 @@ export function renderLayout(layout, w, h, env) {
       h,
       !!grid && usesGrid(pattern, env.paintOpts.patterns, env.params),
     );
+  // A fill's pattern as the perturbs round the fill bend it (`bends`, from `seenThrough`), over the whole of the box it is
+  // painted in; `strip`: whether the strip rules apply there. Their settings are resolved in `ctx`, the fill's
+  const bentBy = (bends, pattern, ctx, strip) =>
+    bends.reduce((child, { node, keys }) => {
+      const place = pathText(written(keys)),
+        refuse = (message) => {
+          throw new Error(`layout "${env.name}": ${place}: ${message}`);
+        };
+      return { ...node, child, within: { ctx, place, refuse, strip } };
+    }, pattern);
   // `strip: false` on the node draws the pattern as it is in a long thin region, without the strip rules
   const paintFill = (
-    { pattern, seed, name, grid },
+    { pattern, seed, name, grid, bends = [], ctx },
     x,
     y,
     w,
     h,
     node = {},
     F = null,
-  ) =>
-    paint(
-      (node.strip ?? DEFAULTS.fill.strip) === false
-        ? pattern
-        : fitted({ pattern, grid }, w, h),
+  ) => {
+    const strip = (node.strip ?? DEFAULTS.fill.strip) !== false;
+    return paint(
+      bentBy(
+        bends,
+        strip ? fitted({ pattern, grid }, w, h) : pattern,
+        ctx,
+        strip,
+      ),
       { w, h, m: place(translate(x, y), F), grid },
       { ...paintWith(F, name), seed, id: id(), open: F?.open },
     );
+  };
 
   // a lookup standing for a child: the node it chooses by the item's params, and that node's config path, through
   // `values` and its key or through `otherwise`; a lookup it chooses chooses in turn. Throws when it chooses none
@@ -558,6 +573,18 @@ export function renderLayout(layout, w, h, env) {
       node = e.node;
     }
     return [node, keys];
+  };
+  // A node in a child's place, through the lookups that choose it and the perturbs round it: the node, its config path, and
+  // the perturbs, innermost first, each with its own path. A perturb stands for the fill it holds: it adds nothing to the
+  // fill's path, and geometry doesn't report it
+  const seenThrough = (node, keys) => {
+    const bends = [];
+    [node, keys] = chosen(node, keys);
+    while (node?.type === "perturb") {
+      bends.unshift({ node, keys });
+      [node, keys] = chosen(node.child, [...keys, "child"]);
+    }
+    return [node, keys, bends];
   };
 
   // a layout node in a pattern's region: drawn in the region's frame, its values resolved with the pattern's counters
@@ -590,7 +617,8 @@ export function renderLayout(layout, w, h, env) {
   // transparent to the randomness: the node it chooses keeps the lookup's path. F, inside a pattern's region: the
   // region's frame matrix `m` and the pattern's context `pctx`
   function go(node, x, y, w, h, path, keys, F = null) {
-    if (isLookup(node)) [node, keys] = chosen(node, keys);
+    let bends;
+    [node, keys, bends] = seenThrough(node, keys);
     if (!node || !LAYOUT_NODES.includes(node.type))
       throw new Error(
         `"${node?.type}" is not a kind of layout node; use one of ${LAYOUT_NODES.join(", ")}`,
@@ -718,6 +746,7 @@ export function renderLayout(layout, w, h, env) {
         inner,
         placing,
         region,
+        bends,
       }),
     );
   }
@@ -880,7 +909,7 @@ export function renderLayout(layout, w, h, env) {
     // of the nodes in an open region, these draw on past its edges; every other keeps to it
     if (F?.open && !["solid", "fill", "over", "cutout"].includes(node.type))
       F = { ...F, open: null };
-    const { ctx, v, sizeOf, inner, placing, region } = at;
+    const { ctx, v, sizeOf, inner, placing, region, bends } = at;
     switch (node.type) {
       case "anchor":
         return "";
@@ -908,7 +937,12 @@ export function renderLayout(layout, w, h, env) {
         return regions
           ? ""
           : paintFill(
-              { ...filling(node, ctx), grid: gridOf(node, ctx, keys) },
+              {
+                ...filling(node, ctx),
+                grid: gridOf(node, ctx, keys),
+                bends,
+                ctx,
+              },
               x,
               y,
               w,
@@ -1348,7 +1382,8 @@ export function renderLayout(layout, w, h, env) {
   /**
    * What a cutout holds: `content`, the image it names with `content`; `covered`, whether the image is shown in place of
    * the child, as one that isn't contained is; and `kid`, the child or the node a lookup chooses for it, with its config
-   * path `kidKeys`. A covered child isn't drawn, so a lookup that chooses none isn't refused
+   * path `kidKeys` and the perturbs round it, `bends`. A covered child isn't drawn, so a lookup that chooses none isn't
+   * refused
    */
   function cutoutInside(node, keys) {
     const content =
@@ -1356,8 +1391,8 @@ export function renderLayout(layout, w, h, env) {
     const covered = !!content && node.fit !== "contain";
     if (node.child === undefined) return { content, covered };
     try {
-      const [kid, kidKeys] = chosen(node.child, [...keys, "child"]);
-      return { content, covered, kid, kidKeys };
+      const [kid, kidKeys, bends] = seenThrough(node.child, [...keys, "child"]);
+      return { content, covered, kid, kidKeys, bends };
     } catch (e) {
       if (covered) return { content, covered };
       throw e;
@@ -1409,7 +1444,8 @@ export function renderLayout(layout, w, h, env) {
    * A cutout's child, clipped to its outline, else a coloured shape; with placeholders, an image that is required (the
    * cutout has no child) and missing is drawn as the cutout's outline
    */
-  function paintChild(node, shape, { content, kid, kidKeys }, v, path, F) {
+  function paintChild(node, shape, inside, v, path, F) {
+    const { content, kid, kidKeys, bends } = inside;
     const { outline, box, frame } = shape;
     // a fill fills the box; its opacity counts, though not its when
     if (kid?.type === "fill") {
@@ -1418,7 +1454,7 @@ export function renderLayout(layout, w, h, env) {
         const { pattern, seed, name } = filling(kid, ctx),
           grid = gridOf(kid, ctx, kidKeys);
         return paint(
-          fitted({ pattern, grid }, box[2], box[3]),
+          bentBy(bends, fitted({ pattern, grid }, box[2], box[3]), ctx, true),
           {
             w: box[2],
             h: box[3],

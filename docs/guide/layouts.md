@@ -16,6 +16,7 @@ In the examples, the design has the colours `kinari` (`base`), `indigo` (`a`), `
 |---|---|
 | `split(axis, parts, { rule, ruleColour })` | cuts the region along `'x'` or `'y'`. Each part is `[size, child]` or `[size, child, { min }]`; `size` is a fraction of the length, 0 or more (or a value); a part with no length draws nothing; `'*'` parts share whatever is left; and an `'auto'` part takes the length its text needs (see [A region sized by its text](#a-region-sized-by-its-text)). `min`, a fraction of the length (or a value), is the least a part gives way to an `'auto'` part. `rule` draws a line of that width in px on each cut (`true` = 4), in `ruleColour` (default `'ink'`) |
 | `fill(slot, { grid, strip })`, `fill({ pattern, key, grid, strip })` | fills the region with the design's pattern for `slot`, or with a pattern named in place of a slot (see [A pattern placed directly](#a-pattern-placed-directly)). `grid: [columns, rows]` lays a grid over the region, which a `subdivide` cuts along (see [A grid over a region](#a-grid-over-a-region)). In a long thin region the [strip rules](/guide/patterns#strips) apply; `strip: false` draws the pattern as it is |
+| `perturb(name, settings, child)` | bends the pattern of the `fill` it stands round, by a perturbation of the library. Its child is a `fill`, another `perturb` or a table of them (see [Round a fill](/guide/perturbations#round-a-fill)) |
 | `solid(colour)` | fills the region with a colour slot |
 | `over(...children)` | draws the children over the same region, in order |
 | `edge({ side, thickness, colour, when })` | a stripe along `'left'`, `'right'`, `'top'` or `'bottom'` (default `'left'`); `thickness` is a fraction of the region's width (or height), default `.1`; `colour` defaults to `'contrast'` |
@@ -26,9 +27,9 @@ In the examples, the design has the colours `kinari` (`base`), `indigo` (`a`), `
 | `box({ at, size }, child)` | a child region at `at` (top-left corner) with `size`, both as fractions of this region |
 | `text({ field, optional, font, … })` | text from the item's `text`, set in one of the generator's fonts. See [Text](#text) |
 
-Any node but `anchor` also takes [`opacity`](#opacity). `fill`, `cutout`, `panels`, `border` and `text` also take [`overprint`](#overprint).
+Any node but `anchor` and `perturb` also takes [`opacity`](#opacity). `fill`, `cutout`, `panels`, `border` and `text` also take [`overprint`](#overprint).
 
-Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a cutout's child, a `split` part's child and an entry of `over` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
+Layout settings accept the same values as patterns (`range`, `pick`, `chance`, `once`, `param`, `lookup` …). They are seeded by the design's `seed`, so a design always gets the same proportions in a given layout. A `box`'s child, a cutout's child, a `perturb`'s child, a `split` part's child and an entry of `over` can be a `lookup` of layout nodes (see [Choosing by an item's params](#choosing-by-an-item-s-params)).
 
 <div class="example">
 <div v-html="ex.split.code"></div>
@@ -218,7 +219,7 @@ In the SVG, each ink is a plate: a rectangle in its colour behind a mask that ho
 
 ## Opacity
 
-Every node that draws takes `opacity`, in a layout and in a pattern; `anchor` doesn't. It is a number from 0 to 1, default `1`, or a value: `opacity: .7` lets 30% of what is under the node show through.
+Every node that draws takes `opacity`, in a layout and in a pattern; `anchor` doesn't, nor does a `perturb` [round a fill](/guide/perturbations#round-a-fill), whose fill takes it. It is a number from 0 to 1, default `1`, or a value: `opacity: .7` lets 30% of what is under the node show through.
 
 <div class="example">
 <div v-html="ex.opacity.code"></div>
@@ -254,7 +255,7 @@ box({ at: [.03, .03], size: [.12, .08], when: lookup('rank', { joker: false }, t
 - `otherwise` is given when the param is missing or matches no key. Without `otherwise`, the param is required.
 - An entry, or `otherwise`, can be a value node, resolved in its place, as in `pick`, or another lookup, reached only for that entry: `lookup('suit', { spade: false, heart: lookup('rank', { 12: true }, false) })` is true only for the queen of hearts.
 - A lookup works wherever a value does: in layouts and patterns, in any option and in `when`.
-- In place of a child, a lookup's entries and `otherwise` are layout nodes, and exactly one is drawn: a `box`'s child, a cutout's child, a `split` part's child or an entry of `over`. In a pattern, a lookup can stand for any child and for an entry of `layers` ([Regions](/guide/patterns#regions)). A layout and an alternative can't be a lookup; a lookup in a cutout's `shape` chooses between shapes' names ([Placing a cutout](/guide/cutouts#placing-a-cutout)). A `fill` a lookup chooses for a cutout fills the same box as the cutout's own `fill`. In an `'auto'` split part, each entry and `otherwise` must reach a `text` node, and the part's need is the chosen entry's.
+- In place of a child, a lookup's entries and `otherwise` are layout nodes, and exactly one is drawn: a `box`'s child, a cutout's child, a `perturb`'s child (each entry a `fill` or a `perturb`), a `split` part's child or an entry of `over`. In a pattern, a lookup can stand for any child and for an entry of `layers` ([Regions](/guide/patterns#regions)). A layout and an alternative can't be a lookup; a lookup in a cutout's `shape` chooses between shapes' names ([Placing a cutout](/guide/cutouts#placing-a-cutout)). A `fill` a lookup chooses for a cutout fills the same box as the cutout's own `fill`. In an `'auto'` split part, each entry and `otherwise` must reach a `text` node, and the part's need is the chosen entry's.
 - A table can't have the key `type` or `value`: `createGenerator` refuses it, naming the key, so a table is never taken for a node.
 - The entry is chosen from params alone. The design records nothing for a lookup: changing a param changes the drawing, never the stored design. Alternatives are still chosen by `compose`. A table read by the item's variant is [`byVariant`](/guide/variants#drawing-by-variant), one read by a choice the design records is [`byChoice`](/guide/choices#drawing-by-choice), and an entry chosen by how far two of its colours stand apart is [`byContrast`](/guide/colour#drawing-by-contrast).
 - A value no key of a lookup matches, when the lookup has no `otherwise`, is a problem, `unmatched` ([Missing fields](/guide/drawing#missing-fields)).

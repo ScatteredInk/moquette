@@ -924,6 +924,26 @@ export type BoxNode = {
     opacity?: Value<number> | undefined;
 };
 /**
+ * A layout node that stands round a fill and bends the pattern it is filled with by a perturbation of the library, over the
+ * whole box the pattern is painted in. Nested, the inner is made first. Its strength at 0 draws the fill as it is without
+ * the node. It takes no `anchor`, `when` or `opacity`, nor any option of a fill: give them to the fill. Made by perturb().
+ */
+export type LayoutPerturbNode = {
+    type: "perturb";
+    /**
+     * the perturbation's name, as a pattern's `perturb` takes it
+     */
+    name: string;
+    /**
+     * the settings that differ from its defaults
+     */
+    settings?: PerturbationSettings | undefined;
+    /**
+     * what is bent
+     */
+    child: FillNode | LayoutPerturbNode | ValueNode;
+};
+/**
  * The options of split().
  */
 export type SplitOptions = Omit<SplitNode, "type" | "axis" | "parts">;

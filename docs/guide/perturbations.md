@@ -4,7 +4,7 @@ import { data as ex } from './perturbations.data.js'
 
 # Perturbations
 
-A perturbation moves every point of a drawing by a rule. `perturb(name, settings, child)` is a [pattern node](/guide/patterns) that draws its child and bends it by a perturbation of moquette's library: a comb dragged through it, a stir, a fisheye.
+A perturbation moves every point of a drawing by a rule. `perturb(name, settings, child)` is a [pattern node](/guide/patterns) that draws its child and bends it by a perturbation of moquette's library: a comb dragged through it, a stir, a fisheye. In a layout it stands [round a fill](#round-a-fill).
 
 <div class="example">
 
@@ -153,6 +153,30 @@ One perturbation in another bends what the inner has already bent:
 </div>
 
 `perturb` takes `when` and [`opacity`](/guide/layouts#opacity), which fades the bent drawing as one piece. It takes no `key`: give it to the child.
+
+## Round a fill
+
+In a [layout](/guide/layouts), `perturb` stands round a `fill` and bends whatever pattern the design chose for the slot. So one layout can bend a pattern that another draws as it is. Here are two layouts of one item:
+
+<div class="example">
+
+<div v-html="ex.examples.layouts.code"></div>
+
+<div class="art">
+<div v-html="ex.examples.layouts.plain"></div>
+<div v-html="ex.examples.layouts.bent"></div>
+</div>
+</div>
+
+- Its child is a `fill`, another `perturb`, or a table (`lookup`, `byVariant`, `byChoice`, `byContrast`) whose entries are either. Anything else is refused, `text`, `border` and `panels` among them. The patterns of a border or of panels are bent where they are written.
+- It takes no option but `name`, `settings` and `child`. `when`, `opacity`, `overprint`, `grid`, `key`, `strip` and `anchor` go on the fill.
+- It bends the whole box the pattern is painted in: the fill's region or, for a cutout's fill, the box [1.2 times the cutout's size](/guide/layouts#nodes). The cutout's outline isn't bent.
+- In a long thin region the fill's pattern is laid out by the [strip rules](/guide/patterns#strips) and then bent once, over the whole region, whether it was tiled in squares or repeats by itself. In a strip longer than 5:1 and less than 8 units thick it is drawn unbent, unless the fill has `strip: false`.
+- With a [`grid`](/guide/layouts#a-grid-over-a-region) on the fill, the blocks are cut along the grid and then bent.
+- The settings' random values are drawn as the fill's own options are, by its place in the layout, and those of the pattern are as they are without the bend.
+- `geometry` reports the fill, and nothing for the `perturb`.
+
+Inside a pattern, a `perturb` round a `fill` is the pattern node, which takes `when` and `opacity`; but in a layout node there, such as a cutout, it is the layout's.
 
 ## What is bent
 

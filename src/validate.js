@@ -19,6 +19,7 @@ import {
   WALLPAPER,
   MAX_DEPTH,
   baseName,
+  isLayoutNode,
   placedIn,
   refNames,
 } from "./patterns.js";
@@ -168,6 +169,7 @@ export const LAYOUT_OPTIONS = {
     "overprint",
   ],
   box: ["at", "size", "child"],
+  perturb: ["name", "settings", "child"],
 };
 export const LAYOUT_REQUIRED = {
   split: ["axis", "parts"],
@@ -175,6 +177,7 @@ export const LAYOUT_REQUIRED = {
   panels: ["slots"],
   text: ["field"],
   box: ["child"],
+  perturb: ["name", "child"],
 };
 // what a node's inks print over, each other or everything under the node too; false or null for none
 const OVERPRINTS = ["inks", "all"];
@@ -877,8 +880,8 @@ function checkRegionChild(node, path) {
     for (const [e, at] of branchesOf(node, path)) checkRegionChild(e, at);
     return;
   }
-  if (isObject(node) && Object.hasOwn(LAYOUT_OPTIONS, node.type))
-    return checkLayout(node, path, true);
+  // a perturb there is the pattern node
+  if (isLayoutNode(node)) return checkLayout(node, path, true);
   checkPattern(node, path);
 }
 
@@ -940,6 +943,17 @@ function checkSettings(name, settings, path) {
       fail(path, `"${name}" needs "${s}"`);
 }
 
+/** a perturb's name: one of a perturbation, written plainly */
+function checkPerturbName(name, path) {
+  if (name !== undefined && !perturbationOf(name))
+    fail(
+      `${path}.name`,
+      isValue(name)
+        ? "perturb's name must be written plainly, not given by a value; a table can choose between two perturbs where a node's child stands"
+        : `${brief(name)} is not a perturbation; the library has ${perturbationNames().join(", ")}`,
+    );
+}
+
 /** a pattern node, and everything inside it */
 export function checkPattern(node, path) {
   if (isTable(node))
@@ -958,13 +972,7 @@ export function checkPattern(node, path) {
   if (node.type === "perturb") {
     if (node.key !== undefined)
       fail(`${path}.key`, "perturb takes no key; give it to the child");
-    if (node.name !== undefined && !perturbationOf(node.name))
-      fail(
-        `${path}.name`,
-        isValue(node.name)
-          ? "perturb's name must be written plainly, not given by a value; a table can choose between two perturbs where a node's child stands"
-          : `${brief(node.name)} is not a perturbation; the library has ${perturbationNames().join(", ")}`,
-      );
+    checkPerturbName(node.name, path);
   }
   checkKeys(
     node,
@@ -1195,6 +1203,34 @@ function checkPanel(x, path) {
 const NOT_IN_PATTERN =
   "can't be drawn inside a pattern, where geometry can't report it; text inside a shape goes in a cutout";
 
+/** a perturb in a layout: its name, no option that is the fill's, and round it only what a layout can bend */
+function checkPerturbRound(node, path) {
+  checkPerturbName(node.name, path);
+  for (const k of [
+    "when",
+    "opacity",
+    "overprint",
+    "grid",
+    "key",
+    "strip",
+    "anchor",
+  ])
+    if (node[k] !== undefined)
+      fail(
+        `${path}.${k}`,
+        `a perturb in a layout takes no ${k}; give it to the fill it holds`,
+      );
+  const check = (x, at) => {
+    if (isTable(x)) for (const [e, eat] of branchesOf(x, at)) check(e, eat);
+    else if (isObject(x) && x.type !== "fill" && x.type !== "perturb")
+      fail(
+        nodePath(x, at),
+        `a perturb in a layout stands round a fill, another perturb or a table of them, not ${brief(x.type)}; border and panels are bent where their patterns are written`,
+      );
+  };
+  check(node.child, `${path}.child`);
+}
+
 /** whether a value can give anything but false or null: a param may give anything */
 const canGive = (v) =>
   isValue(v)
@@ -1222,10 +1258,13 @@ export function checkLayout(node, path, inPattern = false) {
       path,
       `"${node.type}" is not a kind of layout node; use one of ${Object.keys(LAYOUT_OPTIONS).join(", ")}`,
     );
+  if (node.type === "perturb") checkPerturbRound(node, path);
   checkKeys(
     node,
     node.type,
-    keysOf(node.type, LAYOUT_OPTIONS, ["anchor"]),
+    node.type === "perturb"
+      ? ["type", ...LAYOUT_OPTIONS.perturb]
+      : keysOf(node.type, LAYOUT_OPTIONS, ["anchor"]),
     LAYOUT_REQUIRED,
     path,
     "layout node",
@@ -1270,7 +1309,9 @@ export function checkLayout(node, path, inPattern = false) {
     );
   for (const [k, x] of Object.entries(node)) {
     if (k === "type" || k === "anchor" || x === undefined) continue;
+    if (node.type === "perturb" && k === "name") continue;
     if (k === "child") checkChild(x, `${path}.child`, inPattern);
+    else if (k === "settings") checkSettings(node.name, x, `${path}.settings`);
     else if (k === "children") {
       if (!Array.isArray(x))
         fail(`${path}.children`, "must be an array of layout nodes");
@@ -1733,8 +1774,7 @@ export function counterProblem(roots, library) {
   // may be a layout node, which sees the counters, or a table standing for either
   function pattern(node, path, have, place) {
     if (!isObject(node)) return null;
-    if (Object.hasOwn(LAYOUT_OPTIONS, node.type))
-      return layout(node, path, have, place);
+    if (isLayoutNode(node)) return layout(node, path, have, place);
     path = nodePath(node, path);
     if (isTable(node)) {
       for (const [e, at] of branchesOf(node, path)) {

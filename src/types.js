@@ -453,6 +453,17 @@
  * @property {Value<number>} [opacity]
  */
 
+/**
+ * A layout node that stands round a fill and bends the pattern it is filled with by a perturbation of the library, over the
+ * whole box the pattern is painted in. Nested, the inner is made first. Its strength at 0 draws the fill as it is without
+ * the node. It takes no `anchor`, `when` or `opacity`, nor any option of a fill: give them to the fill. Made by perturb().
+ * @typedef {object} LayoutPerturbNode
+ * @property {'perturb'} type
+ * @property {string} name  the perturbation's name, as a pattern's `perturb` takes it
+ * @property {PerturbationSettings} [settings]  the settings that differ from its defaults
+ * @property {FillNode | LayoutPerturbNode | ValueNode} child  what is bent
+ */
+
 /** The options of split(). @typedef {Omit<SplitNode, 'type' | 'axis' | 'parts'>} SplitOptions */
 /** The options of fill(). @typedef {Omit<FillNode, 'type' | 'slot' | 'pattern' | 'key'>} FillOptions */
 /** The options of edge(). @typedef {Omit<EdgeNode, 'type'>} EdgeOptions */

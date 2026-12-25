@@ -346,7 +346,8 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
  *
  * Every written move has a place in the list, whether or not it moves anything, and its random values are keyed by the
  * place: so a perturbation round another never changes the other's numbers.
- * @param {Array<{ name: string, settings?: object }>} nodes
+ * @param {Array<{ name: string, settings?: object, within?: { ctx: object, refuse: (message: string) => never } }>} nodes
+ *   `within`: a node a layout holds has a context and a place of its own
  * @param {{ w: number, h: number } | null} frame
  * @param {object} ctx  the context the nodes' values are resolved in, as a pattern node's
  * @param {(message: string) => never} refuse
@@ -360,10 +361,12 @@ export function movesOf(nodes, frame, ctx, refuse) {
     first = 0;
   for (const node of nodes) {
     const def = perturbationOf(node.name),
-      given = settingsGiven(node, def, first, size, ctx, refuse);
+      from = node.within ?? { ctx, refuse },
+      given = settingsGiven(node, def, first, size, from.ctx, from.refuse);
     def.moves.forEach((move, i) => {
       const at = `${node.name}'s moves[${i}]`,
-        read = readMove(move, at, first + i, given, size, ctx, refuse);
+        place = first + i,
+        read = readMove(move, at, place, given, size, from.ctx, from.refuse);
       if (!read) return;
       moves.push(read.made);
       folds.push(read.folds);

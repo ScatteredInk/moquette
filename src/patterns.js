@@ -168,7 +168,8 @@ export function ref(name, opts) {
 
 /**
  * bend what the child draws by a perturbation of moquette's library, given by its name, with the settings that differ from
- * its defaults; nested, the inner is made first. At a strength of 0 the child is drawn as it is without the node
+ * its defaults; nested, the inner is made first. At a strength of 0 the child is drawn as it is without the node. In a
+ * layout, the child is a fill, another perturb, or a table of them
  * @param {string} name
  * @param {import('./types.js').PerturbationSettings} settings
  * @param {import('./types.js').RegionChild} child
@@ -839,9 +840,9 @@ function faded(node, ctx, write) {
 /** a layer's own key: a perturb has none, and is seen through to its child's */
 const keyOf = (node) =>
   node?.type === "perturb" ? keyOf(node.child) : node?.key;
-/** where a pattern node stands, for errors: `layout "cover": patterns.marbled` */
-const placeOf = ({ where, named }) =>
-  [where, named === undefined ? "a pattern" : `patterns.${named}`]
+/** where a perturb stands, for errors: `layout "cover": patterns.marbled`, or its place in the layout, `round` a fill */
+const placeOf = ({ where, named, round }) =>
+  [where, round ?? (named === undefined ? "a pattern" : `patterns.${named}`)]
     .filter(Boolean)
     .join(": ");
 /** stops a drawing, naming where the node stands */
@@ -874,24 +875,32 @@ export function gatherPerturbs(node, ctx) {
 /**
  * Perturbations nested in each other are drawn as one: their moves are gathered into one list, the innermost's first, and
  * each point is moved once through it. Moving nothing, the child is drawn in the node's place, before anything is counted or
- * clipped. Neither the node nor the list adds to the child's key
+ * clipped. Neither the node nor the list adds to the child's key.
+ *
+ * A layout draws the perturbs round a fill as nodes round the fill's pattern, each with what it is `within`: the context its
+ * values are resolved in, its place in the look, how it refuses, and whether the strip rules apply to the fill
  */
 function drawPerturb(node, cell, ctx) {
   const gathered = gatherPerturbs(node, ctx);
   if (!gathered) return "";
   const { nodes, child, strip } = gathered,
     frame = frameOf(cell),
-    bend = movesOf(nodes, frame, ctx, refusing(ctx)),
+    // the outermost, when it stands round a fill
+    round = nodes[nodes.length - 1].within,
+    refuse = refusing({ ...ctx, round: undefined }),
+    bend = movesOf(nodes, frame, ctx, refuse),
     // the pass of an overprinting node that only finds its inks needs nothing bent
     bends =
       bend.moves.length > 0 &&
       ctx.bend !== false &&
-      !(strip && !ctx.inLattice && isThin(cell, frame));
+      !((round?.strip || (strip && !ctx.inLattice)) && isThin(cell, frame));
   if (bends) for (const _ of nodes) countNode(ctx.budget);
   let write = (c) => {
     const inner = strip === c.strip ? c : { ...c, strip };
     return bends
-      ? leaving(inner, (own) => bent(child, cell, own, frame, bend))
+      ? leaving({ ...inner, round: round?.place }, (own) =>
+          bent(child, cell, own, frame, bend),
+        )
       : draw(child, cell, inner);
   };
   for (const one of nodes) {
@@ -1051,12 +1060,16 @@ export function bendingMove(
   };
 }
 /** adds to the work one drawing has done, and stops it past the limit: `ctx` holds its budget and place */
-export function countWork({ budget, where, named }, work) {
+export function countWork({ budget, where, named, round }, work) {
   budget.work = (budget.work ?? 0) + work;
-  if (budget.work > MAX_WORK)
+  if (budget.work > MAX_WORK) {
+    const at = [round, named === undefined ? undefined : `patterns.${named}`]
+      .filter(Boolean)
+      .join(", round ");
     throw new Error(
-      `${where ? `${where}: ` : ""}bending passes the limit on work for one drawing (40,000,000)${named === undefined ? "" : `, at patterns.${named}`}; lower across or depth, or bend less of the drawing`,
+      `${where ? `${where}: ` : ""}bending passes the limit on work for one drawing (40,000,000)${at && `, at ${at}`}; lower across or depth, or bend less of the drawing`,
     );
+  }
 }
 /** a pattern node, drawn whole */
 function drawNode(node, cell, ctx) {
