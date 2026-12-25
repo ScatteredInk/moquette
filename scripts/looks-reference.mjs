@@ -186,6 +186,14 @@ const LIBRARY = {
     "rolls a strip of the drawing, `round` shorter sides long, round `at`, from a circle of radius `inner` outward; its ends meet at the angle `from`",
     "none: a table turns it off",
   ],
+  engrave: [
+    "prints an image of the item: each stripe, dot or line is thicker where the image is dark and thinner where it is light",
+    "how much of the way each goes, from `0`, as drawn, to `1`",
+  ],
+  lift: [
+    "raises the drawing where an image of the item is dark",
+    "how far black is raised, of the shorter side",
+  ],
 };
 /** what each move of a perturbation does */
 const MOVE_DOES = {
@@ -196,6 +204,8 @@ const MOVE_DOES = {
   flow: "carries the drawing along the level lines of the relief `by`, farther where it is steeper, in `steps` steps (8 if left out)",
   hole: "pushes the drawing out from under the outline of `shape`, by as much of it as `by` says and as far as `reach` past it, cuts the outline out, and draws there what `holds` is, clipped to it",
   wrap: "rolls a strip of the drawing round `at`, in which the moves before it are made, as the library's `wrap` does; an option left out is as there",
+  thicken:
+    "makes each piece of the drawing thicker or thinner about its own middle, until ink covers from `lightest` of the paper, where `to` is 0, to `darkest`, where it is 1",
   use: "makes the moves of another perturbation, `name`, with the `settings` that differ from its defaults",
   each: "makes its `moves` once for every cell of a lattice, whose region is then the cell; its other options are a `repeat`'s",
 };
@@ -211,6 +221,8 @@ const RELIEF_IS = {
     "a tooth, 1 high, at every `spacing` of `of`, a quarter as high at `reach` from it; with `alternate`, every other one is below 0",
   wave: "0, 1, 0 and −1 over each `length` of `of`",
   ramp: "0 where `of` is up to `from`, 1 once it is `to`, and smooth between; `from` may be above `to`, and then it falls",
+  darkness:
+    "how dark the item's image `image` is, 0 at white and 1 at black, laid over the region; it needs the image's `darkness`",
   add: "the sum of the list `of`",
   subtract: "the first of the list `of`, less each of the others",
   multiply: "the product of the list `of`",
@@ -487,11 +499,14 @@ const TAKEN = {
   word: ({ words }) => or(words.map((w) => `\`'${w}'\``)),
   outline: () => "a setting that gives a shape's name",
   node: () => "a setting that gives a pattern node, or `false`",
+  image: () => "an image's name",
+  levels: ({ least, under }) =>
+    `number, ${least} or more and less than ${written(under)}, or \`[white, black]\``,
   number: ({ plainly, whole, ...bounds }) => {
     const { above, least, most } = plainly ?? bounds,
       kind = whole ? "whole number" : "number";
     if (least !== undefined && most !== undefined)
-      return `${kind} from ${least} to ${most}`;
+      return `${kind} from ${least} to ${written(most)}`;
     return `${kind}${above !== undefined ? ` above ${above}` : least !== undefined ? `, ${least} or more` : ""}${most !== undefined ? `, at most ${most}` : ""}`;
   },
 };

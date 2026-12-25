@@ -53,6 +53,7 @@ export {
 } from "./layouts.js";
 export { loadFont } from "./fonts.js";
 export { toPng } from "./png.js";
+export { toDarkness } from "./to-darkness.js";
 export {
   push,
   swell,
@@ -60,10 +61,12 @@ export {
   flow,
   hole,
   wrap,
+  thicken,
   use,
   each,
   beside,
   distance,
+  darkness,
   bump,
   dome,
   teeth,
@@ -94,6 +97,9 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').Design} Design */
 /** @typedef {import('./types.js').Item} Item */
 /** @typedef {import('./types.js').ImagePart} ImagePart */
+/** @typedef {import('./types.js').ImageDarkness} ImageDarkness */
+/** @typedef {import('./types.js').DarknessOptions} DarknessOptions */
+/** @typedef {import('./types.js').DarknessReliefOptions} DarknessReliefOptions */
 /** @typedef {import('./types.js').Collection} Collection */
 /** @typedef {import('./types.js').ComposeOptions} ComposeOptions */
 /** @typedef {import('./types.js').ComposeResult} ComposeResult */

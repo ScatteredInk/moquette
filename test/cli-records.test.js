@@ -2644,7 +2644,7 @@ test("a sleeve bent by a perturbation: compose stores no more than before, rende
 
   assert.match(
     moquette(dir, "vocabulary", "bent.json").out,
-    /^perturbations tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap$/m,
+    /^perturbations tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift$/m,
   );
   save("wrong.json", {
     ...look,
@@ -2833,7 +2833,7 @@ test("a sleeve bent by the look's own perturbation: stored in the config, render
 
   assert.match(
     moquette(dir, "vocabulary", "marbled.json").out,
-    /^perturbations .*, wrap, marbled$/m,
+    /^perturbations .*, wrap, engrave, lift, marbled$/m,
   );
   const changed = run("changes", "marbled.json", "deeper.json");
   for (const item of items)
@@ -3155,4 +3155,137 @@ test("a sleeve wrapped round a point: render writes the library's SVG, changes l
   const twice = run("render", "twice.json", "-o", "twice");
   assert.equal(twice.code, 1);
   assert.match(twice.err, /a wrap can't be drawn in the strip of another/);
+});
+
+test("an image printed through a pattern: moquette darkness stores what draw needs, once, and --check finds an image that was changed (#266)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  // lines fine enough for a photo, made thicker where it is dark, in a layout of their own
+  look.patterns.lines = {
+    type: "layers",
+    children: [
+      { type: "ground", colour: "base" },
+      {
+        type: "repeat",
+        lattice: "row",
+        size: 1 / 96,
+        child: {
+          type: "ground",
+          colour: { value: "cycle", by: "column", values: ["ink", null] },
+        },
+      },
+    ],
+  };
+  look.patterns.printed = {
+    type: "perturb",
+    name: "engrave",
+    settings: { image: "photo" },
+    child: { type: "ref", name: "lines", depth: 1 },
+  };
+  look.layouts.print = { type: "fill", pattern: "printed" };
+  look.sizes.print = [240, 240];
+  writeFileSync(join(dir, "records.json"), JSON.stringify(look));
+  const stored = () => readFileSync(join(dir, "items.json"), "utf8"),
+    before = stored(),
+    items = ["records.json", "--items", "items.json"],
+    draw = (...args) =>
+      moquette(dir, "draw", ...items, "--item", "low-tide-at-margate", ...args);
+
+  const refused = draw("--layout", "print");
+  assert.equal(refused.code, 1);
+  assert.match(
+    refused.err,
+    /item "low-tide-at-margate": layout "print" reads image "photo" as a relief, and it has no darkness; make it with toDarkness, or with moquette darkness/,
+  );
+  const picture = draw("--layout", "picture");
+  assert.equal(picture.code, 0, picture.err);
+
+  const darkness = (...args) => moquette(dir, "darkness", ...items, ...args);
+  const unmeasured = darkness("--check");
+  assert.equal(unmeasured.code, 1);
+  assert.match(
+    unmeasured.err,
+    /--check: .*\n {2}item "low-tide-at-margate": image "photo" \(missing\)/,
+  );
+  assert.equal(stored(), before);
+
+  const made = darkness();
+  assert.equal(made.code, 0, made.err);
+  assert.match(made.out, /item "low-tide-at-margate": image "photo" \(new\)/);
+  const after = stored(),
+    lines = after.split("\n"),
+    changed = before
+      .split("\n")
+      .flatMap((line, i) => (line === lines[i] ? [] : [i]));
+  assert.equal(changed.length, 1, "one item's line is written");
+  const tide = parseCollection(after).find(
+    (item) => item.id === "low-tide-at-margate",
+  );
+  assert.deepEqual(tide.content.photo.darkness.size, [1000, 909]);
+  assert.equal(tide.content.photo.darkness.columns, 70);
+  assert.equal(tide.content.photo.darkness.cells.length, 70 * 64);
+
+  // the file draws with no code, and what only shows the image draws the bytes it drew
+  const printed = draw("--layout", "print");
+  assert.equal(printed.code, 0, printed.err);
+  assert.match(printed.out, /stroke-width/);
+  assert.equal(draw("--layout", "picture").out, picture.out);
+
+  // a second run changes nothing
+  const again = darkness();
+  assert.equal(again.code, 0, again.err);
+  assert.match(again.out, /is up to date; nothing to write/);
+  assert.equal(stored(), after);
+  assert.equal(darkness("--check").code, 0);
+  const listed = moquetteWith(
+    dir,
+    after,
+    "darkness",
+    "records.json",
+    "--items",
+    "-",
+  );
+  assert.equal(listed.out, after);
+
+  // another image under the same name
+  writeFileSync(
+    join(dir, PHOTO),
+    readFileSync(
+      new URL("../docs/public/photos/tU8OJ5pdCUQ.jpg", import.meta.url),
+    ),
+  );
+  const swapped = darkness("--check");
+  assert.equal(swapped.code, 1);
+  assert.match(swapped.err, /item "low-tide-at-margate": image "photo"$/m);
+  assert.equal(stored(), after);
+
+  // one that can't be read: it is listed, and nothing is written
+  rmSync(join(dir, PHOTO));
+  const gone = darkness();
+  assert.equal(gone.code, 1);
+  assert.match(
+    gone.err,
+    /can't be measured; nothing was written:\n {2}item "low-tide-at-margate": image "photo": /,
+  );
+  assert.equal(stored(), after);
+  // a name the look doesn't read, and a count out of range
+  assert.match(darkness("--image", "sleeve").out, /nothing to write/);
+  assert.match(darkness("--across", "4").err, /from 8 to 128/);
+
+  // the same image in another size is another file
+  const put = (file) =>
+    writeFileSync(
+      join(dir, PHOTO),
+      readFileSync(new URL(`../docs/public/photos/${file}`, import.meta.url)),
+    );
+  put("tU8OJ5pdCUQ.jpg");
+  assert.equal(darkness().code, 0);
+  assert.equal(darkness("--check").code, 0);
+  put("small/tU8OJ5pdCUQ.jpg");
+  const smaller = darkness("--check");
+  assert.equal(smaller.code, 1);
+  assert.match(smaller.err, /item "low-tide-at-margate": image "photo"$/m);
 });

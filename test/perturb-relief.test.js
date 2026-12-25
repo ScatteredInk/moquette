@@ -328,7 +328,7 @@ test("a relief that can't be read is refused where it is wrong", () => {
     ],
     [
       { relief: "hill" },
-      /"hill" is not a relief; use one of beside, distance, bump, dome, teeth, wave, ramp, add/,
+      /"hill" is not a relief; use one of beside, distance, bump, dome, teeth, wave, ramp, darkness, add/,
     ],
     [
       { ...RIGHT, by: 1 },

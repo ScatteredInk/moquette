@@ -497,9 +497,20 @@ export function renderLayout(layout, w, h, env) {
     named,
     bend: !finding,
     kept: plating?.kept,
+    whole: plating ? inEveryInk : undefined,
     ...(F ? { reuse: false, inBend: F.pctx.inBend } : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
   });
+  /** what `draw` draws, given the colours, of the overprinting node being drawn when none of its inks are left out */
+  function inEveryInk(draw) {
+    const film = colours;
+    colours = plating.colours;
+    try {
+      return draw(colours);
+    } finally {
+      colours = film;
+    }
+  }
   // The pattern that fills a region, and its seed: the design's for a slot, seeded by the design and the slot, or one the
   // layout places directly, seeded by the design and its key, else its name; so either draws the same in every region it
   // fills. `x` is a slot's name, or what holds `slot` or `pattern`: a node or an entry of panels' slots. A name given by a
@@ -878,6 +889,7 @@ export function renderLayout(layout, w, h, env) {
     };
     plating = {
       node,
+      colours: real,
       box: [Infinity, Infinity, -Infinity, -Infinity],
       kept: new Map(),
     };

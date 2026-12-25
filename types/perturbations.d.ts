@@ -29,12 +29,19 @@ export function wrap({ at, round, inner, from }?: {
     inner?: import("./types.js").Setting<number>;
     from?: import("./types.js").Setting<number>;
 }): import("./types.js").MoveNode;
+export function thicken({ by, to, lightest, darkest }?: {
+    by: import("./types.js").Relief;
+    to: import("./types.js").Relief;
+    lightest: import("./types.js").Setting<number>;
+    darkest: import("./types.js").Setting<number>;
+}): import("./types.js").MoveNode;
 export function use(name: string, settings?: Record<string, import("./types.js").Setting<any>>): import("./types.js").MoveNode;
 export function each(lattice: import("./types.js").EachOptions, ...moves: import("./types.js").MoveNode[]): import("./types.js").MoveNode;
 export function beside(along: import("./types.js").Setting<number>, at: import("./types.js").Setting<[number, number]>, { whole }?: {
     whole?: import("./types.js").Setting<boolean>;
 }): import("./types.js").ReliefNode;
 export function distance(at: import("./types.js").Setting<[number, number]>, radius?: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
+export function darkness(image: string, options?: import("./types.js").DarknessReliefOptions): import("./types.js").ReliefNode;
 export function bump(of: import("./types.js").Relief, reach: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
 export function dome(of: import("./types.js").Relief, reach: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
 export function teeth(of: import("./types.js").Relief, { spacing, reach, alternate }?: {
@@ -58,5 +65,13 @@ export const PERTURBATIONS: Record<string, import("./types.js").Perturbation>;
 declare namespace NUMBER { }
 declare namespace VARIES { }
 declare namespace PLACE { }
+declare namespace SHARE {
+    let kind_13: string;
+    export { kind_13 as kind };
+    let least_8: number;
+    export { least_8 as least };
+    let most_5: number;
+    export { most_5 as most };
+}
 declare namespace LENGTH { }
 export {};

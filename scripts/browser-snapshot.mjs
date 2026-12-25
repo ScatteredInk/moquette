@@ -2,7 +2,8 @@
 // (test/catalogue.snapshot.json), the example configs' layouts with their designs and text (test/draw.snapshot.json), and
 // bent patterns (test/perturb.snapshot.json). It draws an ink that multiplies inside a bend, and reads its colour, looks
 // for lines between faded colours, and between clipped pieces, that meet inside one, and compares bent drawings written
-// small with the same written out in full (test/small-cases.js).
+// small with the same written out in full (test/small-cases.js). It measures an image's
+// darkness, which is the numbers the tests pin (test/darkness-cases.js).
 // It checks that src/sums.js gives the bits the tests pin (test/sums-bits.js), that src/shared-paths.js puts the
 // built-in patterns' shapes in the paths they pin (test/shared-shapes.js), and that src/moved-path.js writes the paths
 // they pin (test/moved-outlines.js).
@@ -39,6 +40,7 @@ import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))}
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import * as moquette from ${JSON.stringify(here("../src/index.js"))};
 import { clippedPieces, fadedFlat, holed, holesThatMeet, meetsWell, meetsWhole, multiplied, ownPerturbed, parted, perturbed, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
+import { darkened, MEASURED, photograph } from ${JSON.stringify(here("../test/darkness-cases.js"))};
 import { changes, pairs, SIZE, svgOf } from ${JSON.stringify(here("../test/small-cases.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
@@ -54,7 +56,11 @@ window.renderPatterns = () => Object.fromEntries(names.map((name) => [name,
 window.checksums = checksums;
 window.sharedPaths = sharedPaths;
 window.pathChecksums = pathChecksums;
-window.renderPerturbed = () => ({ ...perturbed(moquette), ...ownPerturbed(moquette), ...holed(moquette), ...parted(moquette) });
+window.renderPerturbed = () => ({ ...perturbed(moquette), ...ownPerturbed(moquette), ...holed(moquette), ...parted(moquette), ...darkened(moquette) });
+window.toDarkness = async (wasm) => {
+  const got = await moquette.toDarkness(photograph(), { across: 16, wasm: bytes(wasm) });
+  return JSON.stringify(got) === JSON.stringify(MEASURED) ? null : got;
+};
 // a square drawing, painted
 const penOf = async (svg, size = 160) => {
   const image = new Image();
@@ -122,6 +128,9 @@ const { configs, fonts } = inputs();
 const records = JSON.parse(
   readFileSync(here("../examples/records.collection.json"), "utf8"),
 );
+const wasm64 = readFileSync(
+  here("../node_modules/@resvg/resvg-wasm/index_bg.wasm"),
+).toString("base64");
 const fonts64 = Object.fromEntries(
   Object.entries(fonts).map(([k, v]) => [k, Buffer.from(v).toString("base64")]),
 );
@@ -169,7 +178,14 @@ for (const type of [chromium, firefox, webkit]) {
   const faded = await page.evaluate(() => window.fadedFlat());
   const pieces = await page.evaluate(() => window.clippedPieces());
   const small = await page.evaluate(() => window.smallPictures());
+  const measured = await page.evaluate((w) => window.toDarkness(w), wasm64);
   await browser.close();
+  if (measured) {
+    failed++;
+    console.error(
+      `${type.name()}: toDarkness gave ${JSON.stringify(measured)}`,
+    );
+  } else console.log(`${type.name()}: toDarkness gives the pinned numbers`);
   for (const [name, squares] of Object.entries(small)) {
     if (!squares.length) continue;
     const most = MAY_CHANGE[`${type.name()}: ${name}`] ?? 0;

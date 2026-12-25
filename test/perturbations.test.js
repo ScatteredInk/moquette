@@ -18,12 +18,10 @@ const ctx = { key: "k", pkey: "k", idx: {}, params: {}, seed: "s" };
 const fail = (message) => {
   throw new Error(message);
 };
+const outline = (kind, matrix) =>
+  outlineOf(shapeCommands(kind, PATTERN_SHAPES), matrix);
 const movesFor = (...nodes) =>
-  movesOf(nodes, frame, ctx, fail, {
-    cells: cellsIn,
-    outline: (kind, matrix) =>
-      outlineOf(shapeCommands(kind, PATTERN_SHAPES), matrix),
-  });
+  movesOf(nodes, frame, ctx, fail, { cells: cellsIn, outline });
 /** where the library's perturbation takes a point of a region 200 by 100 */
 const moved = (name, settings, p) => {
   const [x, y] = movePoint(frame, movesFor({ name, settings }).moves)(p);
@@ -38,17 +36,35 @@ test("each perturbation of the library is a sound definition", () => {
       Object.keys(def.settings).sort(),
       name,
     );
-    assert.ok(movesFor({ name }).moves.length, `${name} moves something`);
     // a wrap has no strength: it says where everything goes
-    if (name === "wrap") continue;
+    if (name === "wrap") {
+      assert.equal(movesFor({ name }).moves.length, 1);
+      continue;
+    }
     // how much of what lies under a hole is pushed out is one number for all of it
     const holed = name === "drop" || name === "sprinkle";
-    assert.equal(uses.strength.kind, holed ? "number" : "varies");
-    assert.deepEqual(
-      movesFor({ name, settings: { strength: 0 } }).moves,
-      [],
-      `${name} at strength 0`,
+    // lift's says how steep the image may be as well, once for the region
+    assert.equal(
+      uses.strength.kind,
+      name === "lift" || holed ? "number" : "varies",
     );
+    const made = (settings) => {
+      const image = "image" in def.settings ? { image: "inset" } : {};
+      const { moves, thicken } = movesOf(
+        [{ name, settings: { ...image, ...settings } }],
+        frame,
+        ctx,
+        fail,
+        {
+          cells: cellsIn,
+          outline,
+          darkness: () => ({ at: () => 0.5, cell: 1 }),
+        },
+      );
+      return moves.length + (thicken ? 1 : 0);
+    };
+    assert.ok(made() > 0, `${name} moves something`);
+    assert.equal(made({ strength: 0 }), 0, `${name} at strength 0`);
   }
 });
 
@@ -121,7 +137,7 @@ test("a definition that can't be read is refused where it is wrong", () => {
     [{ moves: [] }, /^p\.moves: must be a list of one move or more/],
     [
       { moves: [{ move: "shove" }] },
-      /"shove" is not a move; use one of push, swell, twist, flow, hole, wrap, use, each$/,
+      /"shove" is not a move; use one of push, swell, twist, flow, hole, wrap, thicken, use, each$/,
     ],
     [{ moves: [{ move: "push", along: 0 }] }, /push needs "by"/],
     [

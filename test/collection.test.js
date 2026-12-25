@@ -125,7 +125,7 @@ test("a collection is checked, naming the item", () => {
     ],
     [
       [{ id: "a", content: [] }],
-      /item "a": content must be an object of image name: path, URL or \{ src, show \}/,
+      /item "a": content must be an object of image name: path, URL or \{ src, show, darkness \}/,
       VALUE,
     ],
     [

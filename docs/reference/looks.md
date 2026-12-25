@@ -67,7 +67,7 @@ A perturbation: its settings and its moves, as the library's are written in PERT
 
 | key | type | default | what it does |
 |---|---|---|---|
-| `settings` | object |  | each setting's name and default; `null` for one that must be given. One that a hole's `shape` takes is a shape's name, and one that its `holds` takes is `false` |
+| `settings` | object |  | each setting's name and default; `null` for one that must be given, as an image's name always is. One that a hole's `shape` takes is a shape's name, and one that its `holds` takes is `false` |
 | `moves` | list of move | required | one move or more, made in the order written |
 
 A move is `{ move: kind, … }`:
@@ -80,6 +80,7 @@ A move is `{ move: kind, … }`:
 | [`flow`](api/functions/flow.html) | `by`: relief; `steps`: whole number from 1 to 64, optional | carries the drawing along the level lines of the relief `by`, farther where it is steeper, in `steps` steps (8 if left out) |
 | [`hole`](api/functions/hole.html) | `at`: place; `shape`: a setting that gives a shape's name; `size`: number above 0; `rotate`: number, optional; `by`: number from 0 to 1; `reach`: number from 0.05 to 2, optional; `holds`: a setting that gives a pattern node, or `false`, optional | pushes the drawing out from under the outline of `shape`, by as much of it as `by` says and as far as `reach` past it, cuts the outline out, and draws there what `holds` is, clipped to it |
 | [`wrap`](api/functions/wrap.html) | `at`: place, optional; `round`: number above 0, at most 64, optional; `inner`: number, 0.001 or more, optional; `from`: number, optional | rolls a strip of the drawing round `at`, in which the moves before it are made, as the library's `wrap` does; an option left out is as there |
+| [`thicken`](api/functions/thicken.html) | `by`: number or relief; `to`: number or relief; `lightest`: number from 0 to 1; `darkest`: number from 0 to 1 | makes each piece of the drawing thicker or thinner about its own middle, until ink covers from `lightest` of the paper, where `to` is 0, to `darkest`, where it is 1 |
 | [`use`](api/functions/use.html) | `name`: a perturbation's name; `settings`: object | makes the moves of another perturbation, `name`, with the `settings` that differ from its defaults |
 | [`each`](api/functions/each.html) | `lattice`: `'square'`, `'rect'`, `'brick'` or `'hex'`, optional; `across`: number above 0, optional; `cell`: number above 0, optional; `aspect`: number above 0, optional; `offset`: number, optional; `bleed`: whole number, 0 or more, optional; `moves`: list of moves | makes its `moves` once for every cell of a lattice, whose region is then the cell; its other options are a `repeat`'s |
 
@@ -94,6 +95,7 @@ A relief is `{ relief: kind, … }`, a number worked out at each point of the dr
 | [`teeth`](api/functions/teeth.html) | `of`: number or relief; `spacing`: number above 0; `reach`: number above 0; `alternate`: `true` or `false`, optional | a tooth, 1 high, at every `spacing` of `of`, a quarter as high at `reach` from it; with `alternate`, every other one is below 0 |
 | [`wave`](api/functions/wave.html) | `of`: number or relief; `length`: number above 0 | 0, 1, 0 and −1 over each `length` of `of` |
 | [`ramp`](api/functions/ramp.html) | `of`: number or relief; `from`: number; `to`: number | 0 where `of` is up to `from`, 1 once it is `to`, and smooth between; `from` may be above `to`, and then it falls |
+| [`darkness`](api/functions/darkness.html) | `image`: an image's name; `blur`: number from 0 to .25, optional; `levels`: number, 0 or more and less than .5, or `[white, black]`, optional; `contrast`: number, optional; `invert`: `true` or `false`, optional; `steepest`: number above 0, optional; `optional`: `true` or `false`, optional | how dark the item's image `image` is, 0 at white and 1 at black, laid over the region; it needs the image's `darkness` |
 | [`add`](api/functions/add.html) | `of`: list of two or more numbers and reliefs | the sum of the list `of` |
 | [`subtract`](api/functions/subtract.html) | `of`: list of two or more numbers and reliefs | the first of the list `of`, less each of the others |
 | [`multiply`](api/functions/multiply.html) | `of`: list of two or more numbers and reliefs | the product of the list `of` |
@@ -312,6 +314,8 @@ The library, each perturbation with its settings and their defaults. A `strength
 | `drop` | opens a hole: the drawing parts round the outline of `shape`, which is cut out of it, and shows in it the pattern node `holds`, or with `false` what lies under the pattern | `at` `[.5, .5]`, `shape` `'circle'`, `size` `.3`, `rotate` `0`, `strength` `.5`, `reach` `.4`, `holds` `false` | how much of what lies under the outline is pushed out, from 0 to 1; the rest isn't drawn |
 | `sprinkle` | a `drop` at every cell of a hexagonal lattice; `size` and `reach` are of a cell | `across` `4`, `shape` `'circle'`, `size` `.4`, `rotate` `0`, `strength` `.5`, `reach` `.4`, `holds` `false` | as `drop`'s, for each |
 | `wrap` | rolls a strip of the drawing, `round` shorter sides long, round `at`, from a circle of radius `inner` outward; its ends meet at the angle `from` | `at` `[.5, .5]`, `round` `4`, `inner` `.05`, `from` `0` | none: a table turns it off |
+| `engrave` | prints an image of the item: each stripe, dot or line is thicker where the image is dark and thinner where it is light | `image` `null`, `strength` `1`, `lightest` `.06`, `darkest` `.94`, `invert` `false`, `blur` `0`, `levels` `.05`, `contrast` `1`, `optional` `false` | how much of the way each goes, from `0`, as drawn, to `1` |
+| `lift` | raises the drawing where an image of the item is dark | `image` `null`, `strength` `.06`, `along` `-90`, `blur` `.008`, `levels` `.05`, `contrast` `1`, `invert` `false`, `slope` `.8`, `optional` `false` | how far black is raised, of the shorter side |
 
 ## Layout nodes
 

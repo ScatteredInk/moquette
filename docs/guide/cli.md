@@ -58,7 +58,7 @@ Lists the colours, what each [colour role](/guide/colour#roles) can have (for ea
 
 An image in an item's `content` that is a path, such as `photos/botany-bay-1965.jpg`, is a file beside the items file, read from the items file's folder (the working folder with `--items -`). `draw`, `render` and `gallery` write its bytes into the SVG as a `data:` URL ([Image paths](/guide/drawing#image-paths)), so their SVG files and the gallery page hold their images, wherever they are written and opened. A path with a `..` segment or a `\` is refused. An image `{ "src": "photos/botany-bay-1965.jpg", "show": [0.2, 0.25, 0.4, 0.45] }` shows that part in every cutout ([The part of an image](/guide/drawing#the-part-of-an-image)). For such a part, and for a cutout with `fit: 'contain'`, the image's size is read from the file.
 
-An item without a design is a draft. Only `compose` and `refit` write the file: `compose` stores a design for each draft, and `refit` stores the designs of a new look. `draw`, `render`, `gallery` and `changes` read it and never write it.
+An item without a design is a draft. Only `compose`, `refit` and `darkness` write the file: `compose` stores a design for each draft, `refit` stores the designs of a new look, and `darkness` stores the numbers of the images that patterns follow. `draw`, `render`, `gallery` and `changes` read it and never write it.
 
 A file that isn't a collection is refused with `checkCollection`'s message, prefixed with the file name (or `stdin`). `compose`, `render` and `gallery` refuse a file that holds no items, with `<file> holds no items` (or `stdin holds no items`). In 0.2, `parseCollection` refuses an item with 0.1's `seed` or `pinned`: an item is named by `id`, and holds a whole design as `design`.
 
@@ -152,6 +152,25 @@ moquette gallery <config> [--items <file | -> | id …] [--count <n>] [--variant
 ```
 
 Writes an HTML page showing each item in every layout it has a size for, one row per item. Drafts, missing and unread fields, `--strict` and ids as arguments are handled as in `render`. Without items, it draws `--count` drafts (default 6) with the ids `item-1`, `item-2` and so on, with placeholders.
+
+## darkness
+
+```sh
+moquette darkness <config> --items <file | -> [--image <name>]… [--across <n>] [--check]
+```
+
+Measures the images that the config's patterns read as reliefs, as [`engrave`](/guide/perturbations#images) does, and stores each one's [darkness](/guide/drawing#an-image-s-darkness) in the items file, beside the image. `draw`, `render` and `gallery` refuse an item without it, naming this command.
+
+- It covers every image the config reads so, on every item that has one. `--image <name>`, which can be repeated, measures the images of that name instead, whether or not the config reads them.
+- `--across <n>` lays that many cells along each image's shorter side, from 8 to 128. Without it, an image has as many as it already has, or 64.
+- An image that has numbers is measured again. If it has the size it had and no cell is more than one step of 64 out, the stored numbers are kept, so a run changes nothing that is right; otherwise they are replaced. The images measured anew are listed. With `--items -`, the collection is printed instead.
+- With `--check` it writes nothing, and exits with status 1 if any numbers are missing or out of date, listing them: run it where a site is built, so that an image changed under the same name is noticed.
+- An image is a path beside the items file or a `data:` URL. One at another URL needs the library's `toDarkness`. If any image can't be read or measured, every such image is listed, nothing is written and the exit status is 1.
+
+```sh
+moquette darkness look.json --items items.json
+moquette draw look.json --items items.json --item low-tide --layout sleeve -o low-tide.svg
+```
 
 ## changes
 

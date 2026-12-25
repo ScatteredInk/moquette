@@ -257,10 +257,10 @@
 
 /**
  * A relief: a number worked out at each point of the drawing. `relief` is its kind, and the other options go with the kind.
- * Made by beside(), distance(), bump(), dome(), teeth(), wave(), ramp(), add(), subtract(), multiply(), divide(), largest() and
+ * Made by beside(), distance(), darkness(), bump(), dome(), teeth(), wave(), ramp(), add(), subtract(), multiply(), divide(), largest() and
  * smallest().
  * @typedef {object} ReliefNode
- * @property {'beside' | 'distance' | 'bump' | 'dome' | 'teeth' | 'wave' | 'ramp' | 'add' | 'subtract' | 'multiply' | 'divide' | 'largest' | 'smallest'} relief
+ * @property {'beside' | 'distance' | 'darkness' | 'bump' | 'dome' | 'teeth' | 'wave' | 'ramp' | 'add' | 'subtract' | 'multiply' | 'divide' | 'largest' | 'smallest'} relief
  * @property {Setting<number>} [along]  of beside: the direction of the line, in degrees
  * @property {Setting<[number, number]>} [at]  of beside: a place the line runs through; of distance: the place measured from
  * @property {Setting<boolean>} [whole]  of beside: measures in the region's whole length across the line, not in its shorter side (default false)
@@ -272,6 +272,24 @@
  * @property {Setting<number>} [length]  of wave: how long each wave is
  * @property {Setting<number>} [from]  of ramp: where it is 0, and past it
  * @property {Setting<number>} [to]  of ramp: where it is 1, and past it
+ * @property {string} [image]  of darkness, as are the options below: see DarknessReliefOptions. The image's name in the item's `content`; in a definition, the name of a setting whose default is `null`
+ * @property {Setting<number>} [blur]
+ * @property {Setting<number | [number, number]>} [levels]
+ * @property {Setting<number>} [contrast]
+ * @property {Setting<boolean>} [invert]
+ * @property {Setting<number>} [steepest]
+ * @property {Setting<boolean>} [optional]
+ */
+
+/**
+ * The options of darkness(), each one for the whole region, applied in this order.
+ * @typedef {object} DarknessReliefOptions
+ * @property {Setting<number>} [blur]  how far each point is mixed with those round it, a length from 0 to .25 (default 0)
+ * @property {Setting<number | [number, number]>} [levels]  the share of what shows that counts as white and as black, 0 or more and less than .5: with .05, the lightest twentieth is 0 and the darkest 1. Or `[white, black]`, the darknesses that become 0 and 1 (default .05)
+ * @property {Setting<number>} [contrast]  darkens what is over a half and lightens what is under it; 0 leaves both (default 1)
+ * @property {Setting<boolean>} [invert]  1 where the image is white and 0 where it is black (default false)
+ * @property {Setting<number>} [steepest]  how fast it may climb: `13` is no faster than white to black over a thirteenth of the region's shorter side (default: as fast as the image does)
+ * @property {Setting<boolean>} [optional]  an item without the image is drawn without the perturbation, where otherwise draw refuses it (default false)
  */
 
 /**
@@ -287,10 +305,10 @@
 
 /**
  * A move of a perturbation: slides every point of the drawing. `move` is its kind, and the other options go with the kind.
- * Made by push(), swell(), twist(), flow(), hole(), wrap(), use() and each().
+ * Made by push(), swell(), twist(), flow(), hole(), wrap(), thicken(), use() and each().
  * @typedef {object} MoveNode
- * @property {'push' | 'swell' | 'twist' | 'flow' | 'hole' | 'wrap' | 'use' | 'each'} move
- * @property {Relief} [by]  how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out. At 0 the move does nothing
+ * @property {'push' | 'swell' | 'twist' | 'flow' | 'hole' | 'wrap' | 'thicken' | 'use' | 'each'} move
+ * @property {Relief} [by]  how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out; for thicken how much of the way each piece goes, from 0, as drawn, to 1. At 0 the move does nothing
  * @property {Setting<number>} [along]  of push: the direction, in degrees
  * @property {Setting<[number, number]>} [at]  of swell, twist and wrap: the centre (default for wrap [.5, .5]); of hole: where the middle of the shape stands
  * @property {Setting<number>} [steps]  of flow: how many steps it is made in, from 1 to 64 (default 8)
@@ -302,6 +320,9 @@
  * @property {Setting<number>} [round]  of wrap: how long the strip is, in the region's shorter sides, above 0 and at most 64 (default 4)
  * @property {Setting<number>} [inner]  of wrap: the radius of the circle the strip's bottom edge lies on, of the shorter side, .001 or more (default .05)
  * @property {Setting<number>} [from]  of wrap: where the strip's ends meet, in degrees clockwise from the right (default 0)
+ * @property {Relief} [to]  of thicken: how dark each piece is to be, from 0 to 1, read at its middle
+ * @property {Setting<number>} [lightest]  of thicken: the share of the paper inked where `to` is 0, from 0 to 1
+ * @property {Setting<number>} [darkest]  of thicken: the share inked where `to` is 1, no less than `lightest`
  * @property {string} [name]  of use: the perturbation whose moves are made
  * @property {Record<string, Setting<any> | Relief>} [settings]  of use: the settings that differ from its defaults
  * @property {EachOptions['lattice']} [lattice]  of each, as are the options below: see EachOptions
@@ -317,16 +338,16 @@
  * A perturbation: its settings and its moves, as the library's are written in PERTURBATIONS and a look's own in
  * `perturbations`. In `moves`, a string is the name of a setting.
  * @typedef {object} Perturbation
- * @property {Record<string, number | [number, number] | boolean | string | null>} [settings]  each setting's name and default; `null` for one that must be given. One that a hole's `shape` takes is a shape's name, and one that its `holds` takes is `false`
+ * @property {Record<string, number | [number, number] | boolean | string | null>} [settings]  each setting's name and default; `null` for one that must be given, as an image's name always is. One that a hole's `shape` takes is a shape's name, and one that its `holds` takes is `false`
  * @property {MoveNode[]} moves  one move or more, made in the order written
  */
 
 /**
  * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
- * `false`, or a value that gives one; for the `shape` of a hole, a shape's name or a value whose names are written in the
- * look; and for what it `holds`, a pattern node, a table that gives one, or `false`. A `strength` may also be a relief, a
- * number that differs from point to point, but for a hole's. A place is a fraction of the region's width and height, a length
- * a fraction of its shorter side, and an angle in degrees, clockwise.
+ * `false`, or a value that gives one; an image's name, written plainly; for the `shape` of a hole, a shape's name or a value
+ * whose names are written in the look; and for what it `holds`, a pattern node, a table that gives one, or `false`. A
+ * `strength` may also be a relief, a number that differs from point to point, but for a hole's. A place is a fraction of the
+ * region's width and height, a length a fraction of its shorter side, and an angle in degrees, clockwise.
  * @typedef {Record<string, Value<number | boolean | string | [number, number]> | [Value<number>, Value<number>] | ReliefNode | PatternNode>} PerturbationSettings
  */
 
@@ -778,14 +799,35 @@
  */
 
 /**
- * An image in an item's `content`: a string, a path beside the collection or a URL, or `{ src, show }`, the image and
- * the part of it every cutout shows as large as fits in its outline (whole, in a cutout with `fit: 'contain'`). `{ src }`, or `show: null`, is the string `src`.
+ * An image in an item's `content`: a string, a path beside the collection or a URL, or `{ src, show, darkness }`: the image;
+ * the part of it every cutout shows as large as fits in its outline (whole, in a cutout with `fit: 'contain'`), and every
+ * relief covers its region with; and how dark it is, for the patterns that read it as a relief. `{ src }`, or `show: null`,
+ * is the string `src`.
  * @typedef {object} ImagePart
  * @property {string} src  the image: a path beside the collection or a URL, as a string in `content` is; with a `show`, a
  *   path or a `data:` URL, whose size draw reads from its bytes
  * @property {[number, number, number, number] | null} [show]  the part, `[x, y, width, height]`: fractions of the image's
  *   width and height from its top-left; `x` and `y` at least 0, `width` and `height` above 0, `x + width` and
  *   `y + height` at most 1. `[0, 0, 1, 1]` is the whole image
+ * @property {ImageDarkness | null} [darkness]  how dark the image is, as `toDarkness` gives it; draw needs it where a
+ *   pattern reads the image as a relief, and reads it nowhere else
+ */
+
+/**
+ * How dark an image is, cell by cell. toDarkness makes it from the image, and the `moquette darkness` command in a
+ * collection's file.
+ * @typedef {object} ImageDarkness
+ * @property {[number, number]} size  the width and height in pixels of the image measured; only their proportions are used
+ * @property {number} columns  cells across the width
+ * @property {string} cells  a character a cell, row by row from the top-left, at most 32,768 of them: 0-9, A-Z, a-z, - and _
+ *   stand for 0, white or transparent, to 63, black
+ */
+
+/**
+ * The options of `toDarkness`.
+ * @typedef {object} DarknessOptions
+ * @property {number} [across]  cells along the image's shorter side, a whole number from 8 to 128 (default 64); fewer where the image would have more than 32,768 cells
+ * @property {string | URL | Response | ArrayBuffer | Uint8Array} [wasm]  resvg's WebAssembly file, as `toPng` takes it
  */
 
 /**
@@ -796,7 +838,7 @@
  *   is composed from it
  * @property {string | null} [variant]  the item's variant, one of the look's `variants`; without one, the look's `defaultVariant`; a look without variants doesn't read it
  * @property {Record<string, string> | null} [text]  field → text, set by the layout's `text` nodes
- * @property {Record<string, string | ImagePart> | null} [content]  image name → a path beside the collection (`images/a.png`, read with draw's `images`) or a URL (with a scheme, or starting with `/`), or `{ src, show }` naming the part to show; shown in the cutouts whose `content` names it; a path with a `..` segment or a backslash is refused
+ * @property {Record<string, string | ImagePart> | null} [content]  image name → a path beside the collection (`images/a.png`, read with draw's `images`) or a URL (with a scheme, or starting with `/`), or `{ src, show, darkness }` with the part to show and the numbers a relief reads; shown in the cutouts whose `content` names it; a path with a `..` segment or a backslash is refused
  * @property {Record<string, any> | null} [params]  values for param() in the layouts
  * @property {Record<string, [number, number]> | null} [sizes]  layout name → [width, height] to draw this item at; in place of the look's `sizes`
  * @property {any} [data]  the application's own; kept and not read
@@ -929,7 +971,7 @@
  * @typedef {object} DrawOptions
  * @property {[number, number] | null} [size]  [width, height] of this drawing (default: the item's `sizes[layout]`, else the look's `sizes[layout]`)
  * @property {string} [id]  id prefix, to keep two copies of a drawing on one page apart
- * @property {Record<string, string | ImagePart | null> | null} [content]  image name → a path beside the collection, a URL or `{ src, show }`, shown in the cutouts whose `content` names it; a value replaces the item's whole, `show` included
+ * @property {Record<string, string | ImagePart | null> | null} [content]  image name → a path beside the collection, a URL or `{ src, show, darkness }`, shown in the cutouts whose `content` names it; a value replaces the item's whole, `show` included
  * @property {Record<string, any> | null} [params]  values for param() in the layout; a number must be a number, not text such as "0.5"
  * @property {Record<string, string | null> | null} [text]  field → text, set by the layout's `text` nodes
  * @property {(path: string) => Uint8Array | string | { href: string, size: [number, number] }} [images]  reads a path beside the collection the drawing shows, once a drawing: its bytes (PNG, JPEG or GIF), written as a `data:` URL; a URL written as the href; or `{ href, size }`, the URL and the image's [width, height] in pixels. For an image with a `show`, or in a cutout with `fit: 'contain'`, its size is read from the bytes' header, or given as `size`; a plain URL throws. Without it, a path throws
@@ -968,7 +1010,7 @@
  * Options of a generator's geometry: as draw's, laid over the item's fields for this geometry only.
  * @typedef {object} GeometryOptions
  * @property {[number, number] | null} [size]  [width, height] (default: the item's `sizes[layout]`, else the look's `sizes[layout]`)
- * @property {Record<string, string | ImagePart | null> | null} [content]  image name → a path beside the collection, a URL or `{ src, show }`; a `show` doesn't change what geometry places
+ * @property {Record<string, string | ImagePart | null> | null} [content]  image name → a path beside the collection, a URL or `{ src, show, darkness }`; a `show` doesn't change what geometry places
  * @property {Record<string, any> | null} [params]  values for param() in the layout
  * @property {Record<string, string | null> | null} [text]  field → text, set by the layout's `text` nodes
  */
@@ -1064,7 +1106,8 @@
  * @property {'text' | 'content' | 'params' | 'variant' | 'colour'} kind
  * @property {string} field  for a colour, its role
  * @property {any} [value]  for an unmatched param or variant, its value; for a colour, its name
- * @property {'missing' | 'unmatched' | 'unread' | 'from' | 'against'} problem
+ * @property {'missing' | 'darkness' | 'unmatched' | 'unread' | 'from' | 'against'} problem  `darkness`: the item has the image, but not
+ *   the numbers a relief reads
  * @property {string} [against]  for `against`, the role the colour has too little contrast with
  * @property {number} [needs]  for `against`, the least contrast the look gives
  * @property {number} [contrast]  for `against`, the contrast the colour has, rounded down to two decimals
@@ -1076,6 +1119,7 @@
  * reads is listed as any other read; an item that gives an image that covers the cutout doesn't need it for that child.
  * @typedef {object} FieldRead
  * @property {boolean} required
+ * @property {true} [darkness]  for an image a pattern reads as a relief, so that it needs its `darkness`
  * @property {any} [default]  for a param that isn't required, its `otherwise`, when every read gives the same constant;
  *   never given for a param a lookup with `otherwise` reads
  * @property {string[]} [values]  for a param a lookup reads, the keys of every lookup reading it, each once: whole numbers

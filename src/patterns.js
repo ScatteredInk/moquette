@@ -12,6 +12,7 @@ import {
 } from "./values.js";
 import { own } from "./util.js";
 import {
+  apply,
   IDENTITY,
   mul,
   translate,
@@ -22,7 +23,6 @@ import {
   round,
   polygonPath,
   shapeCommands,
-  apply,
   isRigid,
   pathData,
   lineData,
@@ -30,7 +30,10 @@ import {
   pastCell,
 } from "./geometry.js";
 import { mitreTips } from "./outline.js";
-import { bendDrawing, elementsOf, pathCommands } from "./bend.js";
+import { bendDrawing, drawingParts, elementsOf, pathCommands } from "./bend.js";
+import { darknessOver } from "./darkness.js";
+import { imagesRead } from "./images-read.js";
+import { thickened, weighed } from "./thicken.js";
 import { allowance, widthGiven } from "./compact.js";
 import { foldedSquares } from "./folds.js";
 import { drawHoles } from "./holes.js";
@@ -1192,10 +1195,15 @@ function drawPerturb(node, cell, ctx) {
         past,
         tall,
         count: (work) => countWork(ctx, work),
+        darkness: (options, region) =>
+          darknessFor(options, region, ctx, refuse),
+        lacks: (node) => lacksImage(node, ctx),
       }),
     bend = read(openOf(ctx, cell)?.map((n) => n / short(cell)) ?? null),
     // the pass of an overprinting node that only finds its inks needs nothing bent, but draws what a wrap would
-    bends = bend.moves.length > 0 && (ctx.bend !== false || bend.wrap !== null);
+    bends =
+      (bend.moves.length > 0 || bend.thicken !== null) &&
+      (ctx.bend !== false || bend.wrap !== null);
   if (bends) for (const _ of nodes) countNode(ctx.budget);
   let write = (c) => {
     const inner = strip === c.strip ? c : { ...c, strip };
@@ -1215,6 +1223,32 @@ function drawPerturb(node, cell, ctx) {
   }
   return write(ctx);
 }
+/**
+ * an image's darkness over a region, as a relief's `options` ask for it: worked out once a drawing for each. `images` are the
+ * item's, by name, `{ darkness, show }`
+ */
+function darknessFor({ image, optional: _, ...options }, region, ctx, refuse) {
+  const given = own(ctx.images, image);
+  if (!given)
+    refuse(`there is no darkness of an image ${JSON.stringify(image)} here`);
+  ctx.budget.images ??= new Map();
+  const key = JSON.stringify([image, options, region]),
+    { images } = ctx.budget;
+  if (!images.has(key))
+    images.set(
+      key,
+      darknessOver(given.darkness, given.show, region, options, (work) =>
+        countWork(ctx, work),
+      ),
+    );
+  return images.get(key);
+}
+/** whether a perturb reads an image the item doesn't give, and so moves nothing */
+const lacksImage = (node, { images, perturbations, params }) =>
+  images !== undefined &&
+  imagesRead(node, perturbations, params).some(
+    ({ image }) => !own(images, image),
+  );
 /**
  * Whether a region is a strip too thin for a bend to show, which is drawn unbent: a strip holds a cell for every thickness of
  * its length, each bent by itself, so a thin one would take the most work for the least to see
@@ -1240,7 +1274,7 @@ function bent(child, cell, ctx, frame, bend, read) {
     spend = (work) => {
       allowed.left -= work;
     },
-    { moves, finest, folds, said, past, shows, holes } = reaching(
+    { moves, finest, folds, said, past, shows, holes, thicken } = reaching(
       bend,
       read,
       frame,
@@ -1249,15 +1283,36 @@ function bent(child, cell, ctx, frame, bend, read) {
       ctx,
     ),
     clipping = whole || cell === ctx.clipped ? null : boxPath(shown),
-    how = `${said} ${frame.w} ${frame.h} ${frame.onPage} ${box}`,
-    svg = drawnPast(child, cell, ctx, past, { shows }),
+    how = `${said} ${thicken?.said ?? ""} ${frame.w} ${frame.h} ${frame.onPage} ${box}`,
+    drawing = (inks) => drawnPast(child, cell, inks, past, { shows }),
+    svg = drawing(ctx),
     // a hole out of sight is one more push
     reachesHole = holes.length ? reachedAfter(moves) : null,
     reached = ({ box, move }) => reachesHole(box, move),
-    open = holes.map((hole) => ({
-      ...hole,
-      held: heldBy(hole, cell, ctx, reached(hole)),
-    })),
+    thickening = (drawn, region, from) =>
+      thickeningOf(
+        drawn,
+        region,
+        ctx,
+        frame,
+        { moves, thicken, from },
+        { view: box, how },
+      ),
+    open = holes.map((hole) => {
+      // a thicken after a hole is made in what it holds, as in the child
+      const thickens = thicken !== null && thicken.after > hole.move,
+        holding = (inks) => heldBy(hole, cell, inks, thickens || reached(hole)),
+        held = holding(ctx);
+      return {
+        ...hole,
+        held,
+        thicken:
+          held && thickens
+            ? thickening((inks) => holding(inks).svg, held.frame, hole.move + 1)
+            : null,
+      };
+    }),
+    thickened = thicken && thickening(drawing, cell, 0),
     all = open.reduce((s, { held }) => s + (held ? ` ${held.svg}` : ""), svg);
   return bentAlike(ctx, `${how} ${past} ${clipping} ${all}`, (newId) => {
     const folding = { reached: false },
@@ -1291,12 +1346,17 @@ function bent(child, cell, ctx, frame, bend, read) {
       leftOut: ctx.leftOut,
       kept: keptFor(ctx, place < 0 ? how : `${how} after ${place}`),
     });
-    if (!open.length) return bendDrawing(svg, bending(-1));
+    const whole = {
+      ...bending(-1),
+      ...(thickened ? { thicken: thickened } : {}),
+    };
+    if (!open.length) return bendDrawing(svg, whole);
     return drawHoles(svg, open, {
       ...regionOf(cell, shown),
       clip: clipping,
       box,
       reached,
+      whole,
       bending,
       move: bendingMove(frame, moves, ctx, { before: mark }),
       finest: finest * frame.scale,
@@ -1319,7 +1379,7 @@ const outlinesFor =
   };
 /**
  * What a hole holds, drawn as a shape's child is, in the box of the outline, turned with it: `svg`, with ids of its own, and
- * `d`, the outline it is to be clipped to, as path data; null when it holds nothing. `bends` is whether moves after the hole
+ * `d`, the outline it is to be clipped to, as path data, and the `frame` of that box; null when it holds nothing. `bends` is whether moves after the hole
  * bend it
  */
 function heldBy({ holds, ...hole }, cell, ctx, bends) {
@@ -1362,7 +1422,62 @@ function heldBy({ holds, ...hole }, cell, ctx, bends) {
   if (svg.includes("mix-blend-mode") && hasTurned(svg)) svg = written(true);
   // the child is cut inside the outline, so the two overlap
   const { outline, at } = hole;
-  return { svg, d: pathData(inset(outline, 0), translate(...at)) };
+  return { svg, frame, d: pathData(inset(outline, 0), translate(...at)) };
+}
+/**
+ * What thickens the parts of a drawing (thicken.js) as a bend's `thicken` says, among those of its other moves that are made
+ * `from` a place in their list on. `drawn(ctx)` draws it, in a region, `cell`: the child, or what a hole holds. An
+ * overprinting node's films each hold some of the pieces: how much of the region they all cover is measured once, drawn in
+ * every colour
+ */
+function thickeningOf(drawn, cell, ctx, frame, bend, { view, how }) {
+  const { moves, thicken, from } = bend,
+    { by, to, lightest, darkest, finest, after, name, work } = thicken,
+    { kept, whole, where, named, round } = ctx,
+    corners = [
+      [0, 0],
+      [cell.w, 0],
+      [cell.w, cell.h],
+      [0, cell.h],
+    ].map(([x, y]) => apply(cell.m, x, y)),
+    refuse = (why) => {
+      const place =
+        round ?? (named === undefined ? "a pattern" : `patterns.${named}`);
+      throw new Error(`${where ? `${where}: ` : ""}${name} at ${place} ${why}`);
+    },
+    amount = (far) => (p) => far(...apply(frame.fromPage, p[0], p[1])),
+    moving = (some) =>
+      some.length ? bendingMove(frame, some, ctx, { each: 0 }) : null;
+  const measured = () => {
+    // two that are thickened alike in one place draw different children
+    const key = `share ${ctx.pkey} ${from} ${how}`;
+    if (!kept.has(key)) {
+      const before = ctx.budget.n,
+        svg = whole((colours) => drawn({ ...ctx, colours }));
+      ctx.budget.n = before;
+      kept.set(key, weighed(drawingParts(svg), corners, refuse, from > 0));
+    }
+    return kept.get(key);
+  };
+  return (parts, { tolerance, step }) =>
+    thickened(parts, {
+      corners,
+      view,
+      by: amount(by),
+      to: amount(to),
+      lightest,
+      darkest,
+      varies: finest * frame.scale,
+      step: moves.length ? step : Infinity,
+      before: moving(moves.slice(from, after)),
+      after: moving(moves.slice(after)),
+      share: kept && whole ? measured() : null,
+      plain: from > 0,
+      scaled: ctx.scaled === true,
+      refuse,
+      count: (points) => countWork(ctx, FOLLOWED * work * points),
+      tolerance,
+    });
 }
 /**
  * A bend with how far the region is open to it, as reachOf gives. Where an `each` is among its moves, the bend is read again
@@ -1512,6 +1627,7 @@ function wrapped(child, cell, ctx, frame, bend, read) {
         clipped: null,
         cut: false,
         rolled: { alone: alone && !ctx.inBend },
+        scaled: true,
         ring: { cell: strip, start: 0, long, unit, open: open !== null },
         open: open && { cell: strip, by: open },
         inBend: {
@@ -2897,12 +3013,13 @@ export const fit = (pattern, w, h, gridded = false) => {
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, perturbations, shapes, minCell, clip, budget, layout, nest,
- * depth, where, named, bend, inBend, open, kept, leftOut }`; `perturbations` are the look's own; `layout(node, cell, ctx,
+ * depth, where, named, bend, inBend, open, kept, whole, images, scaled, leftOut }`; `perturbations` are the look's own, and
+ * `images` the item's images with the numbers a relief reads, by name, `{ darkness, show }`; `layout(node, cell, ctx,
  * open)` draws a layout node in a region, `nest` is the nesting of subdivide and ref the drawing starts at, and `depth` the
  * refs around it; `where` and `named` are the place of the drawing and the pattern's name, for errors; `bend` false draws
- * what a perturb holds unbent; `inBend` is given when a perturb round the drawing bends it (see drawnPast), and `open` how
+ * what a perturb holds unbent; `inBend` is given when a perturb round the drawing bends it (see drawnPast), `scaled` when a wrap round it scales it, and `open` how
  * far its cell's sides are open then, [left, top, right, bottom] (see edges.js); `kept`, a Map, holds what is bent between
- * the films of a node that overprints; `leftOut`, for tests, is bendDrawing's
+ * the films of a node that overprints, and `whole(draw)` calls `draw` with the colours of all of them; `leftOut`, for tests, is bendDrawing's
  */
 export function paint(pattern, cell, opts) {
   const {
@@ -2940,6 +3057,8 @@ export function paint(pattern, cell, opts) {
     kept: opts.kept,
     leftOut: opts.leftOut,
     perturbations: opts.perturbations,
+    images: opts.images,
+    whole: opts.whole,
   };
   if (opts.nest) ctx.nest = opts.nest;
   if (opts.depth) ctx.depth = opts.depth;

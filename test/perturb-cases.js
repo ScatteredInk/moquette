@@ -2,8 +2,10 @@
 // scripts/browser-snapshot.mjs bundles this file and draws them in each browser. It uses nothing but JavaScript itself.
 
 const FIRST = ["tine", "comb", "wave", "stir", "fisheye", "tilt"];
-/** the library's perturbations, in the order they are listed */
+/** the library's perturbations that need no image, in the order they are listed */
 export const NAMES = [...FIRST, "curls", "drift", "drop", "sprinkle"];
+/** all of them */
+export const LISTED = [...NAMES, "wrap", "engrave", "lift"];
 const SIZES = [
   [160, 160],
   [50, 160],
@@ -24,8 +26,24 @@ const COLOURS = {
   ink: "#14161b",
 };
 
-/** draws a pattern in a fill at a size, whatever item it is for; `node` adds options to the fill */
-export function bend(lib, pattern, [w, h], node = {}, extra = {}) {
+/** the design every drawing here has */
+export const DESIGN = {
+  colours: Object.fromEntries(Object.keys(COLOURS).map((n) => [n, n])),
+  patterns: {},
+  seed: 7,
+};
+
+/**
+ * draws a pattern in a fill at a size, whatever item it is for; `node` adds options to the fill, and `extra` to the look. Without
+ * the look's fixed design, `item` has its own
+ */
+export function bend(
+  lib,
+  pattern,
+  [w, h],
+  node = {},
+  { item = { id: "x" }, ...extra } = {},
+) {
   const gen = lib.createGenerator({
     palette: { colours: COLOURS },
     roles: Object.fromEntries(
@@ -39,16 +57,10 @@ export function bend(lib, pattern, [w, h], node = {}, extra = {}) {
       ),
     },
     sizes: { one: [w, h] },
-    fixed: {
-      one: {
-        colours: Object.fromEntries(Object.keys(COLOURS).map((n) => [n, n])),
-        patterns: {},
-        seed: 7,
-      },
-    },
+    fixed: { one: DESIGN },
     ...extra,
   });
-  return gen.draw({ id: "x" }, "one", { id: "x" }).svg;
+  return gen.draw(item, "one", { id: "x" }).svg;
 }
 
 /** a sheet of discs, bars and a lattice, with a cutout over them that overprints as `overprint` says */

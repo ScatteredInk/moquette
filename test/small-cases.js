@@ -12,6 +12,7 @@ import {
 } from "../src/index.js";
 import { fit, paint, region } from "../src/patterns.js";
 import { PERTURBATIONS } from "../src/perturbations.js";
+import { BALL } from "./darkness-cases.js";
 
 export const SIZE = 240;
 /** every saving there is, for `leftOut` */
@@ -32,6 +33,7 @@ export const drawn = (pattern, options = {}) =>
     patterns: PATTERNS,
     shapes: PATTERN_SHAPES,
     budget: { n: 0 },
+    images: { inset: { darkness: BALL, show: null } },
     ...options,
     colours: { ...colours, ...options.colours },
   });
@@ -151,6 +153,8 @@ const MAY_CHANGE = {
   "wrap, shippo": 177,
   "wrap, seigaiha": 34,
   "wrap, carpet": 8,
+  "lift, rosette-12": 12,
+  "lift, carpet": 1,
   "stronger, comb of rosette-12": 48,
   "stronger, slanted comb of rosette-12": 103,
   "stronger, fisheye of carpet": 56,
@@ -160,6 +164,18 @@ const MAY_CHANGE = {
 const names = Object.keys(PATTERNS).map((n) =>
   isOpen(n) ? `${n}(triangle)` : n,
 );
+/** the patterns engrave can't weigh: they have no ground, or cover more than there is */
+const UNWEIGHED = [
+  "bands",
+  "disc",
+  "target",
+  "sunrise",
+  "scales",
+  "nested(triangle)",
+  "seigaiha",
+  "mondrian",
+  "carpet",
+];
 /** `small` takes the paths `whole` bent, as bending takes most of the time, and writes the same with them as without */
 const written = (name, pattern) => {
   const kept = new Map();
@@ -172,8 +188,19 @@ const written = (name, pattern) => {
 };
 /** every pattern under every perturbation, a test for each: `whole` and `small` draw it, and at most `most` squares change */
 export const library = () => [
-  ...Object.keys(PERTURBATIONS).flatMap((by) =>
-    names.map((n) => written(`${by}, ${n}`, perturb(by, {}, patternNamed(n)))),
+  ...Object.entries(PERTURBATIONS).flatMap(([by, { settings }]) =>
+    names
+      .filter((n) => by !== "engrave" || !UNWEIGHED.includes(n))
+      .map((n) =>
+        written(
+          `${by}, ${n}`,
+          perturb(
+            by,
+            "image" in settings ? { image: "inset" } : {},
+            patternNamed(n),
+          ),
+        ),
+      ),
   ),
   written(
     "stronger, comb of rosette-12",

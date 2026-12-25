@@ -21,6 +21,7 @@ import {
   counterProblem,
   checkMovesValue,
   leaves,
+  thickenProblem,
   wrapProblem,
 } from "./validate.js";
 import { SHAPES, checkShape, isRigid, shapeCommands } from "./geometry.js";
@@ -29,17 +30,20 @@ import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
 import { isValue, isLookup } from "./values.js";
 import { baseName, placedIn, refNames, usesGrid } from "./patterns.js";
 import { ownPerturbations } from "./own-perturbations.js";
-import { perturbationNames } from "./perturbations.js";
+import { imagesRead } from "./images-read.js";
+import { perturbationNames, takesImage } from "./perturbations.js";
 import {
   checkItem,
   checkItems,
   itemName,
+  IMAGE_FORM,
   imagePath,
   imageDataUrl,
   imageSize,
   imageSrc,
   imageValueError,
   plainContent,
+  shownContent,
   srcContent,
 } from "./collection.js";
 import {
@@ -134,7 +138,7 @@ const tally = (counts, key, value) => {
 };
 // the bytes of a data: URL, base64 (percent-decoded first, as toPng reads it) or percent-encoded; null if it can't be
 // decoded
-const dataUrlBytes = (url) => {
+export const dataUrlBytes = (url) => {
   const m = /^data:([^,]*),(.*)$/is.exec(url);
   if (!m) return null;
   try {
@@ -280,6 +284,8 @@ const idPrefix = (given, name, design, w, h, opts) => {
       content: opts.content || {},
       params: opts.params || {},
       minCell: opts.minCell ?? 1,
+      // the numbers of the images it reads as reliefs: what only shows an image has the ids it had without them
+      ...(opts.darkness ? { darkness: opts.darkness } : {}),
       size: [w, h],
     }),
   );
@@ -432,14 +438,14 @@ const over = (mine, given, what, strings, call = "draw") => {
     ...Object.entries(given).filter(([, v]) => v !== null),
   ]);
 };
-// draw's (or geometry's) options.content: each value a string, { src, show } or null. draw refuses what checkCollection
+// draw's (or geometry's) options.content: each value a string, { src, show, darkness } or null. draw refuses what checkCollection
 // refuses in an item; geometry, which reads no file, doesn't refuse a path that leaves the collection's folder, as before
 const checkContent = (given, who, call) => {
   for (const [k, v] of Object.entries(given)) {
     if (v === null) continue;
     if (typeof v !== "string" && !isObject(v))
       throw new Error(
-        `${call}'s options.content.${k} must be a string or { src, show }, or null to leave it out`,
+        `${call}'s options.content.${k} must be a string or ${IMAGE_FORM}, or null to leave it out`,
       );
     const e = imageValueError(
       `${who}: image ${JSON.stringify(k)} in ${call}'s options.content`,
@@ -449,11 +455,14 @@ const checkContent = (given, who, call) => {
     if (e) throw e;
   }
 };
-// an item with each image in its content as its src string, as changes and changesSince give it to both generators
-const srcItem = (item) =>
+// an item with each image in its content as its src alone, or with its `numbers`, as changes and changesSince give it to
+// both generators
+const srcItem = (item, numbers) =>
   isObject(item.content)
-    ? { ...item, content: srcContent(item.content) }
+    ? { ...item, content: srcContent(item.content, numbers) }
     : item;
+/** whether an image's value has its numbers */
+const hasDarkness = (value) => isObject(value) && value.darkness != null;
 const isLayout = (x) => isObject(x) && typeof x.type === "string";
 const isNameList = (x) =>
   Array.isArray(x) && x.every((s) => typeof s === "string");
@@ -875,7 +884,8 @@ function generatorOf(look, inVariant = null) {
         const p = colourProblem(c, path, none, isDefault);
         if (p) return p;
       }
-    for (const [kind, path] of names.shapes) {
+    for (const [kind, path, setting] of names.shapes) {
+      if (setting && takesImage(...setting, perturbations)) continue;
       const p = shapeProblem(kind, path);
       if (p) return p;
     }
@@ -1222,19 +1232,21 @@ function generatorOf(look, inVariant = null) {
             `${path}: ${node.slot === undefined ? `no pattern it places (${names.join(", ")})` : `no pattern the slot "${node.slot}" can choose`} divides the region with subdivide, so nothing would be cut along the grid`,
           );
       }
-    const problem = wrapProblem(
-      roots,
-      (node) =>
-        (node.slot === undefined
-          ? placedIn(node).flatMap(([v]) => refNames(v))
-          : own(slotChoices, node.slot) || choices
-        ).map((name) => {
-          const p = baseName(name);
-          return [library[p], `patterns.${p}`];
-        }),
-      (name) => [own(library, name), `patterns.${name}`],
-      perturbations,
-    );
+    const filled = (node) =>
+      (node.slot === undefined
+        ? placedIn(node).flatMap(([v]) => refNames(v))
+        : own(slotChoices, node.slot) || choices
+      ).map((name) => {
+        const p = baseName(name);
+        return [library[p], `patterns.${p}`];
+      });
+    const problem =
+      wrapProblem(
+        roots,
+        filled,
+        (name) => [own(library, name), `patterns.${name}`],
+        perturbations,
+      ) ?? thickenProblem(roots, filled, perturbations);
     if (problem) throw new Error(problem);
   }
   // every slot is checked; from here on, the slots are those items' designs choose: a slot only layouts with fixed
@@ -1308,6 +1320,7 @@ function generatorOf(look, inVariant = null) {
         library,
         undefined,
         shapeReach,
+        perturbations,
       );
       reads[name] = {
         size: size ? [...size] : null,
@@ -1319,7 +1332,14 @@ function generatorOf(look, inVariant = null) {
       const each = Object.fromEntries(
         Object.entries(l).map(([alt, a]) => [
           alt,
-          allReads(a, slotPatterns, library, undefined, shapeReach),
+          allReads(
+            a,
+            slotPatterns,
+            library,
+            undefined,
+            shapeReach,
+            perturbations,
+          ),
         ]),
       );
       altReads[name] = each;
@@ -1475,6 +1495,7 @@ function generatorOf(look, inVariant = null) {
           ...shapeReachIn(look),
           windows: (slot) => [own(d.windows, slot)].filter(Boolean),
         },
+        perturbations,
       );
     };
     checkCompared(readsWith(decidedBy(d)));
@@ -1589,6 +1610,13 @@ function generatorOf(look, inVariant = null) {
           return [
             `${path}.content`,
             `a cutout's content reads the item's image "${node.content}"`,
+          ];
+        const [relief] =
+          node.type === "perturb" ? imagesRead(node, perturbations, null) : [];
+        if (relief)
+          return [
+            `${path}.settings`,
+            `"${node.name}" reads the item's image "${relief.image}"`,
           ];
         if (node.type === "split" && Array.isArray(node.parts))
           for (const [i, p] of node.parts.entries())
@@ -1954,6 +1982,7 @@ function generatorOf(look, inVariant = null) {
           patterns: slotPatternsIn(look),
           library: look.library,
           shapes: shapeReachIn(look),
+          perturbations,
         }),
       ),
     );
@@ -1988,6 +2017,7 @@ function generatorOf(look, inVariant = null) {
         content: fields.content || {},
         pattern: (s) => (coloured && !placed ? patternFor(design, s) : null),
         library,
+        perturbations,
         shapes: {
           built,
           motifs,
@@ -2028,7 +2058,38 @@ function generatorOf(look, inVariant = null) {
             value: r.unmatched.value,
             problem: "unmatched",
           });
+        // geometry reads no numbers
+        else if (
+          r.darkness &&
+          !placed &&
+          isGiven(kind, own(fields[kind], field)) &&
+          !hasDarkness(own(fields[kind], field))
+        )
+          out.push({
+            item: id,
+            layout: name,
+            ...(alt === null ? {} : { alternative: alt }),
+            kind,
+            field,
+            problem: "darkness",
+          });
     return out;
+  };
+  // the images a layout reads as reliefs, drawn with a design, that have their numbers: name → { darkness, show }
+  const reliefsOf = (name, design, fields) => {
+    if (![...layoutReads[name].content.values()].some((r) => r.darkness))
+      return {};
+    const { found } = foundIn(name, design, fields);
+    return Object.fromEntries(
+      [...found.content]
+        .filter(
+          ([field, r]) => r.darkness && hasDarkness(own(fields.content, field)),
+        )
+        .map(([field]) => {
+          const { darkness, show = null } = fields.content[field];
+          return [field, { darkness, show }];
+        }),
+    );
   };
   // the error draw throws for missing fields and unmatched params: the item, the layout (and alternative) and every
   // field; `problems` lists them
@@ -2047,8 +2108,15 @@ function generatorOf(look, inVariant = null) {
       .filter((p) => p.problem === "unmatched")
       .map((p) => `${JSON.stringify(p.field)} (${JSON.stringify(p.value)})`)
       .join(", ");
+    const unread = missing
+      .filter((p) => p.problem === "darkness")
+      .map((p) => JSON.stringify(p.field));
+    const relief =
+      unread.length > 1
+        ? ` reads images ${unread.join(", ")} as reliefs, and they have no darkness; make it with toDarkness, or with moquette darkness`
+        : ` reads image ${unread[0]} as a relief, and it has no darkness; make it with toDarkness, or with moquette darkness`;
     const e = new Error(
-      `${who}: layout ${JSON.stringify(layout)}${alternative === undefined ? "" : ` (alternative ${JSON.stringify(alternative)})`}${by ? ` needs ${by}` : ""}${by && unmatched ? ";" : ""}${unmatched ? ` has no entry for params ${unmatched}` : ""}`,
+      `${who}: layout ${JSON.stringify(layout)}${alternative === undefined ? "" : ` (alternative ${JSON.stringify(alternative)})`}${by ? ` needs ${by}` : ""}${by && unmatched ? ";" : ""}${unmatched ? ` has no entry for params ${unmatched}` : ""}${unread.length ? `${by || unmatched ? ";" : ""}${relief}` : ""}`,
     );
     e.problems = missing;
     return e;
@@ -2168,6 +2236,9 @@ function generatorOf(look, inVariant = null) {
       (!opts.placeholders || missing.some((p) => p.kind === "params"))
     )
       throw missingError(who, missing);
+    // what shows an image reads it without its numbers
+    const images = reliefsOf(name, design, { text, content, params });
+    content = shownContent(content);
     const { body, anchors } = renderLayout(layout, w, h, {
       name,
       path: alt === null ? ["layouts", name] : ["layouts", name, alt],
@@ -2187,6 +2258,11 @@ function generatorOf(look, inVariant = null) {
         params,
         minCell: opts.minCell,
         variant: inVariant?.name,
+        darkness: Object.keys(images).length
+          ? Object.fromEntries(
+              Object.entries(images).map(([k, { darkness }]) => [k, darkness]),
+            )
+          : undefined,
         choices: choiceNames.length ? design.choices : undefined,
       }),
       writtenKeys: keysAsWritten(look.layouts),
@@ -2194,6 +2270,7 @@ function generatorOf(look, inVariant = null) {
       paintOpts: {
         patterns: look.library,
         perturbations,
+        images,
         shapes: shapesOf(design, params || {}),
         minCell: opts.minCell ?? 1,
         params: params || {},
@@ -2308,7 +2385,7 @@ function generatorOf(look, inVariant = null) {
       seed: seedOf(design),
       colours: null,
       params: params || {},
-      content: content || {},
+      content: shownContent(content) || {},
       text: text || {},
       placeholders: true,
       fonts,
@@ -3024,7 +3101,10 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
   // layouts listed without drawing them; `otherSizes` the other look's sizes; `added` the options' sizes; `geometric`
   // compares geometry in place of drawings
   // a version without variants refuses an item that names one, so it is given the item without it
-  const itemFor = (g, item) => {
+  // and one without perturbations refuses an image with numbers
+  const itemFor = (g, given) => {
+    const item =
+      g.vocabulary.perturbations === undefined ? srcItem(given, false) : given;
     if (g.vocabulary.variants !== undefined || item.variant === undefined)
       return item;
     const { variant: _, ...rest } = item;
@@ -3113,9 +3193,9 @@ function comparisonCalls({ generator, coloured, layouts, isFixed, lookSizes }) {
     const names = Object.keys(layouts).filter((name) => !once.includes(name));
     const items = [];
     for (const one of stored) {
-      // each image as its src string: a show is placed by this version's draw, which a previous version doesn't have, and
+      // each image as its src, with its numbers: a show is placed by this version's draw, which a previous version doesn't have, and
       // two looks are compared, not framing
-      const item = srcItem(one);
+      const item = srcItem(one, true);
       const entry = { id: item.id, layouts: [], errors: [], unsized: [] };
       let news = false;
       for (const [side, g] of sides) {

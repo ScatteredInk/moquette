@@ -30,12 +30,13 @@ const wasmFile = async () => {
   );
 };
 
-const load = (wasm) => {
+/** resvg, its WebAssembly running; `call` is what needs it, in errors */
+export const load = (wasm, call = "toPng") => {
   if (loaded) return loaded;
   if (wasm == null && !onServer())
     return Promise.reject(
       new Error(
-        'toPng needs the rasteriser\'s WebAssembly file in a browser: pass it as wasm, a URL, a Response or the bytes of @resvg/resvg-wasm/index_bg.wasm, e.g. with Vite: import wasm from "@resvg/resvg-wasm/index_bg.wasm?url"; toPng(svg, { wasm })',
+        `${call} needs the rasteriser's WebAssembly file in a browser: pass it as wasm, a URL, a Response or the bytes of @resvg/resvg-wasm/index_bg.wasm, e.g. with Vite: import wasm from "@resvg/resvg-wasm/index_bg.wasm?url"; ${call}(${call === "toPng" ? "svg" : "image"}, { wasm })`,
       ),
     );
   loaded = (async () => {
