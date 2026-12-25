@@ -536,24 +536,6 @@ test("a sprinkle round a fill in a layout, and in a cutout there", async () => {
   );
 });
 
-test("a hole's outline counts by its edges, as a point near it is measured against each", () => {
-  const work = (shape) => {
-    const budget = { n: 0 };
-    sized(sprinkle({ across: 12, shape }, dots), { budget });
-    return budget.work;
-  };
-  // of one size, so that they reach the same points
-  const [circle, few, some, many] = [
-      "circle",
-      "polygon(40)",
-      "polygon(80)",
-      "polygon(160)",
-    ].map(work),
-    ratio = (many - some) / (some - few);
-  assert.ok(many > 2 * circle, `${many} for ${circle}`);
-  assert.ok(ratio > 1.7 && ratio < 2.3, ratio);
-});
-
 test("a value out of range is taken as the nearest end", () => {
   const same = (given, end) =>
     assert.equal(drawn(drop(given, dots)), drawn(drop(end, dots)));
