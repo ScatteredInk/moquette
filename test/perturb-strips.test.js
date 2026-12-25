@@ -42,8 +42,9 @@ const drawn = (pattern, w, h) => {
   return { svg, work: budget.work ?? 0 };
 };
 
-// the two that take the longest to bend by are drawn in shorter strips below
-for (const name of NAMES.filter((n) => n !== "curls" && n !== "drift"))
+// those that take the longest to bend by are drawn in shorter strips below
+const LONGEST = ["curls", "drift", "sprinkle"];
+for (const name of NAMES.filter((n) => !LONGEST.includes(n)))
   for (const [w, h] of [
     [8, 1200],
     [1200, 8],
@@ -56,13 +57,18 @@ for (const name of NAMES.filter((n) => n !== "curls" && n !== "drift"))
 
 // a strip a quarter as long takes a quarter of the work, and a little more for its ends
 for (const [name, w, h] of [
+  ["sprinkle", 8, 1200],
+  ["sprinkle", 1200, 8],
   ["drift", 1200, 8],
   ["curls", 1200, 8],
   ["curls", 600, 20],
 ])
   for (const [key, pattern] of Object.entries(patterns))
     test(`${name} of ${key} at ${w} × ${h} is bent within the limit on work`, () => {
-      const { work } = drawn(perturb(name, {}, pattern), w / 4, h);
+      const { work } = drawn(
+        perturb(name, {}, pattern),
+        ...(w > h ? [w / 4, h] : [w, h / 4]),
+      );
       assert.ok(work > 0 && 4 * work <= LIMIT, `${work}`);
     });
 

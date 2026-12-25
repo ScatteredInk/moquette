@@ -804,10 +804,11 @@ test("the limits allow the same cells without those layout nodes", () => {
 test("the limits count every cell of a slot's pattern drawn in a lattice's cells", () => {
   const nested = make(
     {
-      outer: repeat({ lattice: "square", across: 30 }, fill("pip")),
+      // 100 cells of 100, so that only all of them together, with 31 nodes in each, pass the limit
+      outer: repeat({ lattice: "square", across: 10 }, fill("pip")),
       pip: repeat(
-        { lattice: "square", across: 30 },
-        shape("circle", { colour: "red" }),
+        { lattice: "square", across: 10 },
+        layers(...Array.from({ length: 30 }, () => ground("red"))),
       ),
     },
     { slots: { face: ["outer"], pip: ["pip"] } },
