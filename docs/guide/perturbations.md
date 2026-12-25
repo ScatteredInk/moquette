@@ -268,7 +268,7 @@ An image of the item can be what a pattern follows, so that a photograph is prin
 <div v-html="ex.examples.portrait.svg"></div>
 </div>
 
-`image` names an image in the item's [`content`](/guide/drawing#content), as a cutout's `content` does. The image isn't read when the item is drawn. Its darkness is measured once and kept beside it:
+`image` names an image in the item's [`content`](/guide/drawing#image-paths), as a cutout's `content` does. The image isn't read when the item is drawn. Its darkness is measured once and kept beside it:
 
 ```js
 import { toDarkness } from 'moquette';

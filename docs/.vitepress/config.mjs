@@ -1,5 +1,6 @@
 import { defineConfig } from "vitepress";
 import { readFileSync, existsSync } from "node:fs";
+import { checkHeadings } from "./links.js";
 import { writePlain } from "./plain.js";
 
 const apiSidebar = existsSync(
@@ -23,7 +24,10 @@ export default defineConfig({
   lastUpdated: false,
   appearance: false,
   // every page as plain markdown beside its HTML, and llms.txt, the list of them, for agents to read
-  buildEnd: writePlain,
+  async buildEnd(site) {
+    checkHeadings(site);
+    await writePlain(site);
+  },
   head: [
     [
       "link",
