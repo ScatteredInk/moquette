@@ -77,7 +77,8 @@ const covered = layers(
 /**
  * Each drawing `whole`, written out in full, and `small`, less than `most` of its length. The edge of a shape drawn twice is
  * smoothed twice, so drawings that leave shapes out are compared `crisp`, with everything else saved in both
- * @returns {Array<{ name: string, whole: string, small: string, crisp: boolean, most: number }>}
+ * @returns {Array<{ name: string, whole: string, small: string, crisp: boolean, turned: boolean, most: number, squares: number }>} with
+ *   `squares` how many of the picture may change, and `turned` whether its copies are turned and scaled
  */
 export const pairs = () =>
   [
@@ -97,10 +98,13 @@ export const pairs = () =>
       false,
       1,
     ],
+    // rings and cells turned and scaled
+    ["carpet, wrap", "wrap", PATTERNS.carpet, false, 0.1, 8],
+    ["hankin-6, wrap", "wrap", PATTERNS["hankin-6"], false, 0.2],
     ["hidden discs, stir", "stir", covered, true, 0.95],
     ["rosette-12, stir", "stir", PATTERNS["rosette-12"], true, 0.95],
     ["rosette-12, tilt", "tilt", PATTERNS["rosette-12"], true, 0.95],
-  ].map(([name, by, pattern, crisp, most]) => {
+  ].map(([name, by, pattern, crisp, most, squares = 0]) => {
     const bent = perturb(by, {}, pattern),
       leftOut = ["repeats", "hidden", ...(crisp ? [] : ["copies", "sharing"])];
     return {
@@ -108,7 +112,9 @@ export const pairs = () =>
       whole: drawn(bent, { leftOut }),
       small: drawn(bent),
       crisp,
+      turned: by === "wrap",
       most,
+      squares,
     };
   });
 
@@ -133,6 +139,18 @@ const MAY_CHANGE = {
   "stir, carpet": 4,
   "fisheye, rosette-12": 4,
   "tilt, rosette-12": 4,
+  // a copy's outline is that of the cell it is drawn from, and one written out has its own: each is as near the true one. All of
+  // a copy's seams have one width, too, that of its smallest shape's, where one written out has its own
+  "wrap, dots": 2,
+  "wrap, scales": 10,
+  "wrap, steps(triangle)": 46,
+  "wrap, asanoha": 9,
+  "wrap, star-and-cross": 8,
+  "wrap, hankin-8": 4,
+  "wrap, rosette-12": 52,
+  "wrap, shippo": 177,
+  "wrap, seigaiha": 34,
+  "wrap, carpet": 8,
   "stronger, comb of rosette-12": 48,
   "stronger, slanted comb of rosette-12": 103,
   "stronger, fisheye of carpet": 56,

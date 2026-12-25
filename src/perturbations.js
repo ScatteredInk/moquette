@@ -1,7 +1,7 @@
 // Perturbations: what a `perturb` node bends a drawing by, as data. A perturbation is { settings, moves }: `settings` maps
 // each setting's name to its default, and `moves` is a list of moves, made in the order written. A move slides every point
-// of the drawing by its amount, `by`: one number, or a relief, a number worked out at each point. In `moves` a string is
-// the name of a setting.
+// of the drawing by its amount, `by`: one number, or a relief, a number worked out at each point. A wrap has no amount: it
+// rolls the drawing round a place. In `moves` a string is the name of a setting.
 //
 // A place is [x, y] in fractions of the region's width and height; a length is a fraction of its shorter side; an angle is
 // in degrees, clockwise.
@@ -59,6 +59,20 @@ export const hole = ({ at, shape, size, rotate, by, reach, holds } = {}) => ({
   by,
   ...(reach === undefined ? {} : { reach }),
   ...(holds === undefined ? {} : { holds }),
+});
+/**
+ * a move that rolls a strip of the drawing round a place: `round` is how long the strip is, `inner` the radius of the circle
+ * its bottom edge lies on, both in the region's shorter sides, and `from` the angle its ends meet at. The moves before it are
+ * made in the strip
+ * @param {{ at?: import('./types.js').Setting<[number, number]>, round?: import('./types.js').Setting<number>, inner?: import('./types.js').Setting<number>, from?: import('./types.js').Setting<number> }} [opts]
+ * @returns {import('./types.js').MoveNode}
+ */
+export const wrap = ({ at, round, inner, from } = {}) => ({
+  move: "wrap",
+  ...(at === undefined ? {} : { at }),
+  ...(round === undefined ? {} : { round }),
+  ...(inner === undefined ? {} : { inner }),
+  ...(from === undefined ? {} : { from }),
 });
 /**
  * the moves of another perturbation in this one's place: one of the library, or of the look, by its name, with the settings
@@ -201,7 +215,7 @@ const VARIES = { kind: "varies" },
   NUMBER = { kind: "number" },
   LENGTH = { kind: "number", above: 0 },
   PLACE = { kind: "place" };
-/** the moves that slide a point, and one that opens a hole as well */
+/** the moves that aren't made of others: those that slide a point, one that opens a hole as well, and a wrap */
 export const MOVES = {
   push: { along: NUMBER, by: VARIES },
   swell: { at: PLACE, by: VARIES },
@@ -220,7 +234,15 @@ export const MOVES = {
     reach: { ...NUMBER, plainly: { least: 0.05, most: 2 }, optional: true },
     holds: { kind: "node", optional: true },
   },
+  wrap: {
+    at: { ...PLACE, optional: true },
+    round: { ...NUMBER, above: 0, most: 64, optional: true },
+    inner: { ...NUMBER, least: 0.001, optional: true },
+    from: { ...NUMBER, optional: true },
+  },
 };
+/** what a wrap is given for an option left out */
+export const WRAP = { at: [0.5, 0.5], round: 4, inner: 0.05, from: 0 };
 /** the moves made of others: `use`, another perturbation's, and `each`, its own at every cell of a lattice */
 const MADE_OF = ["use", "each"];
 /** what `each` takes beside its moves: a repeat's lattice options, for the lattices whose cells' boxes are all alike */
@@ -432,6 +454,10 @@ export const PERTURBATIONS = deepFreeze({
       ),
     ],
   },
+  wrap: {
+    settings: { ...WRAP },
+    moves: [wrap({ at: "at", round: "round", inner: "inner", from: "from" })],
+  },
 });
 
 /** the perturbation of a name, or undefined when there is none: every reader of a perturbation gets it here */
@@ -491,7 +517,7 @@ export const rangeProblem = (n, { above, least, most, whole }) =>
       : least !== undefined && !(n >= least)
         ? `must be ${most === undefined ? `${least} or more` : `from ${least} to ${most}`}, not ${n}`
         : most !== undefined && !(n <= most)
-          ? `must be from ${least} to ${most}, not ${n}`
+          ? `must be ${least === undefined ? `${most} or less` : `from ${least} to ${most}`}, not ${n}`
           : null;
 /** a number that a value gave, taken as the nearest an option's `plainly` allows, if it has one */
 export const nearestIn = (n, { plainly: { above, least, most } = {} }) => {
@@ -503,9 +529,9 @@ export const reliefProblem = ({ relief, from, to }) =>
   relief === "ramp" && isNumber(from) && from === to
     ? `ramp's from and to must differ, not both be ${from}`
     : null;
-/** the larger of two bounds, either of which may be left out */
-const stricter = (a, b) =>
-  a === undefined || b === undefined ? (a ?? b) : Math.max(a, b);
+/** the stricter of two bounds, either of which may be left out: the larger, or the smaller, as `pick` says */
+const stricter = (a, b, pick = Math.max) =>
+  a === undefined || b === undefined ? (a ?? b) : pick(a, b);
 /** the stricter of two options' bounds on a number written plainly */
 const strictest = (a, b) => {
   if (!a || !b) return a ?? b;
@@ -660,6 +686,7 @@ function known(name, context) {
  *   where one is wanted is a number;
  * - `length`: how many moves it is, each `use` counted as the moves it names, and an `each` as one;
  * - `depth`: how deep it uses others;
+ * - `rolls`: whether a wrap is among its moves, its own or used;
  * - `values`: the values in its moves outside every `each`, each with its path, and `others`, the definitions used there.
  */
 function define(def, path, context) {
@@ -693,7 +720,22 @@ function define(def, path, context) {
   let place = 0,
     sets = 0,
     cells = null,
-    depth = 0;
+    depth = 0,
+    rolled = null;
+  // the strip one wrap rolls holds what is drawn, and no other: `rolled` is the path of the one there is
+  const roll = (at) => {
+    if (cells)
+      fail(
+        at,
+        `a wrap can't be made at the cells of an each (${cells}): it rolls the whole drawing`,
+      );
+    if (rolled !== null)
+      fail(
+        at,
+        `a wrap can't be drawn in the strip of another (${rolled}); give each to a pattern of its own, with a repeat between them`,
+      );
+    rolled = at;
+  };
   const setting = (name, option, at) => {
     if (!Object.hasOwn(settings, name))
       fail(
@@ -735,7 +777,7 @@ function define(def, path, context) {
     if (was.kind !== kind) was.kind = "number";
     was.above = stricter(was.above, above);
     was.least = stricter(was.least, least);
-    was.most ??= most;
+    was.most = stricter(was.most, most, Math.min);
     was.whole ||= whole;
     was.plainly = strictest(was.plainly, plainly);
     was.move = Math.min(was.move, sets);
@@ -784,6 +826,7 @@ function define(def, path, context) {
       given = m.settings ?? {};
     depth = Math.max(depth, info.depth + 1);
     if (depth > MAX_USES) tooDeep();
+    if (info.rolls) roll(at);
     if (cells)
       for (const [v, where] of valuesOf(its)) checkForm(v, where, cells);
     else others.add(its);
@@ -822,6 +865,7 @@ function define(def, path, context) {
             `${brief(kind ?? m)} is not a move; use one of ${[...Object.keys(MOVES), ...MADE_OF].join(", ")}`,
           );
         options(m, MOVES[kind], "move", here);
+        if (kind === "wrap") roll(here);
         if (kind === "flow" && !canVary(m.by))
           fail(
             `${here}.by`,
@@ -860,7 +904,14 @@ function define(def, path, context) {
         : null;
     if (problem) fail(at, problem);
   }
-  const result = { uses: found, length: place, depth, values, others };
+  const result = {
+    uses: found,
+    length: place,
+    depth,
+    rolls: rolled !== null,
+    values,
+    others,
+  };
   KNOWN.set(def, result);
   return result;
 }
@@ -890,6 +941,11 @@ const knownOf = (def) =>
   define(def, "perturbation", { checkForm: () => {}, using: [] });
 /** settingsOf for a definition already checked */
 export const knownSettings = (def) => knownOf(def).uses;
+/** whether the perturbation of a name rolls its child round a place, by a wrap of its own or one it uses */
+export const isWrap = (name, mine) => {
+  const def = perturbationOf(name, mine);
+  return def !== undefined && knownOf(def).rolls;
+};
 /** how many places a definition's moves take in a list of moves */
 export const lengthOf = (def) => knownOf(def).length;
 /** the values in a definition's moves that are worked out for the node, those of what it uses included, each with its path */

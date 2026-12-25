@@ -2,7 +2,7 @@
 //
 // A drawing is a tree of nodes: a path, `{ d, attrs }`; a rectangle, `{ tag, text, attrs }`, `text` what its tag begins with;
 // a group, `{ tag, open, attrs, children }`, `open()` the text before it and `attrs()` its own, whose tag also says what the
-// paths in it share; and anything else, `{ text }`, a function that gives it.
+// paths in it share, unless it is `plain`, and which may say more that they take, `gives`; and anything else, `{ text }`, a function that gives it.
 //
 // Its sums are + − × ÷ and Math.min, max and round, whose results every engine rounds alike.
 
@@ -22,7 +22,7 @@ export const allowance = () => ({ left: SAVING, hiding: HIDING });
 
 /* ── shapes that needn't be drawn ── */
 /** the outline in its own colour that every shape of moquette's has */
-const HAIRLINE = 0.5;
+export const HAIRLINE = 0.5;
 
 /** an outline's lines, each a list of its pieces `[kind, from, to]` as text, forwards and backwards */
 function outlinesOf(commands) {
@@ -217,6 +217,8 @@ export const TAKEN = [
   "stroke-dasharray",
   "stroke-dashoffset",
 ];
+/** the width of a seam in what is written once and drawn at several sizes: each place it is drawn at says it */
+export const GIVEN = "given";
 /** what SVG takes when a line doesn't say, and which only lines need to say: a group may say these for some of its paths */
 const DEFAULT = {
   "stroke-width": "1",
@@ -239,11 +241,16 @@ const leavesOf = (nodes) =>
 function sharedBy(leaves, given) {
   const out = {};
   for (const name of TAKEN) {
-    const usual = DEFAULT[name],
-      own = (usual ? leaves.filter((n) => n.attrs.stroke) : leaves).map(
-        (n) => n.attrs[name] ?? usual,
-      );
+    const usual = DEFAULT[name];
+    let own = (usual ? leaves.filter((n) => n.attrs.stroke) : leaves).map(
+      (n) => n.attrs[name] ?? usual,
+    );
     const first = own[0];
+    if (own.includes(GIVEN)) {
+      // here, no group may say it for them; from outside, they don't count
+      if (given[name] === GIVEN) continue;
+      own = own.filter((v) => v !== GIVEN);
+    }
     if (!usual) {
       if (
         first !== undefined &&
@@ -268,7 +275,8 @@ function leftOf(attrs, given) {
   for (const name of TAKEN) {
     const usual = DEFAULT[name],
       own = attrs[name] ?? usual;
-    if (own === undefined || (usual && !attrs.stroke)) continue;
+    if (own === undefined || own === GIVEN || (usual && !attrs.stroke))
+      continue;
     if (own !== (given[name] ?? usual)) out[name] = own;
   }
   for (const [k, v] of Object.entries(attrs))
@@ -309,9 +317,10 @@ function written(nodes, given) {
   return out;
 }
 /** a group as text: its tag says what the paths in it share */
-function group({ tag, open, attrs, children }, given) {
+function group({ tag, open, attrs, plain, gives, children }, outside) {
   const before = open?.() ?? "",
-    shared = sharedBy(leavesOf(children), given);
+    given = { ...outside, ...gives },
+    shared = plain ? {} : sharedBy(leavesOf(children), given);
   return `${before}<${tag}${attrs()}${said(shared)}>${written(children, { ...given, ...shared })}</${tag}>`;
 }
 /**

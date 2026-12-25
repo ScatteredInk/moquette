@@ -85,7 +85,7 @@ export function wedgePast(cell, by, frame) {
  */
 export function reachOf(frame, moves, cell, by, tried) {
   // in the frame's units: `side`, a cell's units in one of them, and `unit`, a page unit
-  const side = Math.min(cell.w, cell.h),
+  const side = frame.side ?? Math.min(cell.w, cell.h),
     unit = 1 / frame.scale,
     [left, top, right, bottom] = (by ?? [0, 0, 0, 0]).map((n) => n / side),
     [x0, y0, x1, y1] = [-left, -top, frame.w + right, frame.h + bottom],

@@ -21,6 +21,7 @@ import {
   counterProblem,
   checkMovesValue,
   leaves,
+  wrapProblem,
 } from "./validate.js";
 import { SHAPES, checkShape, isRigid, shapeCommands } from "./geometry.js";
 import { isBuilt, checkBuilt, checkBuiltShapes, shapesFor } from "./shapes.js";
@@ -1213,12 +1214,28 @@ function generatorOf(look, inVariant = null) {
             : own(slotChoices, node.slot) || choices;
         if (
           names.length &&
-          !names.some((p) => usesGrid(library[baseName(p)], library))
+          !names.some((p) =>
+            usesGrid(library[baseName(p)], library, null, perturbations),
+          )
         )
           throw new Error(
             `${path}: ${node.slot === undefined ? `no pattern it places (${names.join(", ")})` : `no pattern the slot "${node.slot}" can choose`} divides the region with subdivide, so nothing would be cut along the grid`,
           );
       }
+    const problem = wrapProblem(
+      roots,
+      (node) =>
+        (node.slot === undefined
+          ? placedIn(node).flatMap(([v]) => refNames(v))
+          : own(slotChoices, node.slot) || choices
+        ).map((name) => {
+          const p = baseName(name);
+          return [library[p], `patterns.${p}`];
+        }),
+      (name) => [own(library, name), `patterns.${name}`],
+      perturbations,
+    );
+    if (problem) throw new Error(problem);
   }
   // every slot is checked; from here on, the slots are those items' designs choose: a slot only layouts with fixed
   // designs reach isn't chosen

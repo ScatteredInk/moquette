@@ -468,7 +468,7 @@ export function movePath(commands, move, options) {
 /* ── writing ── */
 
 /** a number as short as path data allows: no 0 before the point */
-const shortest = (n) => String(n).replace(/^(-?)0\./, "$1.");
+export const shortest = (n) => String(n).replace(/^(-?)0\./, "$1.");
 
 /** numbers one after another, with a space only where the next would run into the last: their text, and the last's */
 export function joined(numbers, before = "") {

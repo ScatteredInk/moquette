@@ -79,6 +79,7 @@ A move is `{ move: kind, … }`:
 | [`twist`](api/functions/twist.html) | `at`: place; `by`: number or relief | turns the drawing round `at` by `by` degrees, clockwise |
 | [`flow`](api/functions/flow.html) | `by`: relief; `steps`: whole number from 1 to 64, optional | carries the drawing along the level lines of the relief `by`, farther where it is steeper, in `steps` steps (8 if left out) |
 | [`hole`](api/functions/hole.html) | `at`: place; `shape`: a setting that gives a shape's name; `size`: number above 0; `rotate`: number, optional; `by`: number from 0 to 1; `reach`: number from 0.05 to 2, optional; `holds`: a setting that gives a pattern node, or `false`, optional | pushes the drawing out from under the outline of `shape`, by as much of it as `by` says and as far as `reach` past it, cuts the outline out, and draws there what `holds` is, clipped to it |
+| [`wrap`](api/functions/wrap.html) | `at`: place, optional; `round`: number above 0, at most 64, optional; `inner`: number, 0.001 or more, optional; `from`: number, optional | rolls a strip of the drawing round `at`, in which the moves before it are made, as the library's `wrap` does; an option left out is as there |
 | [`use`](api/functions/use.html) | `name`: a perturbation's name; `settings`: object | makes the moves of another perturbation, `name`, with the `settings` that differ from its defaults |
 | [`each`](api/functions/each.html) | `lattice`: `'square'`, `'rect'`, `'brick'` or `'hex'`, optional; `across`: number above 0, optional; `cell`: number above 0, optional; `aspect`: number above 0, optional; `offset`: number, optional; `bleed`: whole number, 0 or more, optional; `moves`: list of moves | makes its `moves` once for every cell of a lattice, whose region is then the cell; its other options are a `repeat`'s |
 
@@ -288,7 +289,7 @@ A pattern node that draws another pattern of the look by name, or the same one r
 
 ### `perturb`
 
-A pattern node that bends what its child draws by a perturbation, one of the library or of the look, clipped to the cell. Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to the child. In code: [`perturb()`](api/functions/perturb.html). Explained in [Perturbations](../guide/perturbations.html) and [Regions](../guide/patterns.html#regions).
+A pattern node that bends what its child draws by a perturbation, one of the library or of the look, clipped to the cell. Nested, the inner is made first. Its strength at 0 draws the child as it is without the node; a wrap has none. It takes no `key`: give it to the child. In code: [`perturb()`](api/functions/perturb.html). Explained in [Perturbations](../guide/perturbations.html) and [Regions](../guide/patterns.html#regions).
 
 | option | type | default | what it does |
 |---|---|---|---|
@@ -310,6 +311,7 @@ The library, each perturbation with its settings and their defaults. A `strength
 | `drift` | carries the drawing along slow currents, different for each seed | `strength` `.08` | about how far the farthest point goes, of the shorter side |
 | `drop` | opens a hole: the drawing parts round the outline of `shape`, which is cut out of it, and shows in it the pattern node `holds`, or with `false` what lies under the pattern | `at` `[.5, .5]`, `shape` `'circle'`, `size` `.3`, `rotate` `0`, `strength` `.5`, `reach` `.4`, `holds` `false` | how much of what lies under the outline is pushed out, from 0 to 1; the rest isn't drawn |
 | `sprinkle` | a `drop` at every cell of a hexagonal lattice; `size` and `reach` are of a cell | `across` `4`, `shape` `'circle'`, `size` `.4`, `rotate` `0`, `strength` `.5`, `reach` `.4`, `holds` `false` | as `drop`'s, for each |
+| `wrap` | rolls a strip of the drawing, `round` shorter sides long, round `at`, from a circle of radius `inner` outward; its ends meet at the angle `from` | `at` `[.5, .5]`, `round` `4`, `inner` `.05`, `from` `0` | none: a table turns it off |
 
 ## Layout nodes
 

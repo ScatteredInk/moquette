@@ -33,6 +33,7 @@ In JSON: `{ "type": "perturb", "name": "comb", "settings": { "along": 0, "streng
 | `drift` | carries the drawing along slow currents, which differ from one seed to another | about how far the farthest point goes, as a fraction of the shorter side |
 | `drop` | opens a [hole](#holes): the drawing parts round the outline of `shape`, which can hold a pattern | how much of what lies under the outline is pushed out, from 0 to 1 |
 | `sprinkle` | a `drop` at every cell of a hexagonal lattice, `across` cells to the shorter side | as `drop`'s, for each |
+| [`wrap`](#wrap) | rolls a strip of the drawing round `at`: along the strip becomes round, and up it becomes outward | it has none |
 
 Every setting and its default is in the [reference](/reference/looks#perturb). `gen.vocabulary.perturbations` and `moquette vocabulary` list the names.
 
@@ -46,6 +47,7 @@ Every setting and its default is in the [reference](/reference/looks#perturb). `
   - `stir`, `fisheye`: the centre of the circle or the disc.
   - `tilt`: the point that stays still and keeps its size.
   - `drop`: the middle of the shape.
+  - `wrap`: the centre the strip is rolled round.
 - A length (`reach`, `radius`, `spacing`, `length`, and a `drop`'s `size`) is a fraction of the region's shorter side; in `curls` and `sprinkle`, of a cell's. `reach`, `spacing` and `length` are above 0, and `radius` is 0 or more.
 - An angle is in degrees, clockwise. `along` is the way the drawing is dragged: `0` to the right, `90` down.
 - `reach` is the distance from the line of a `tine`, or the circle of a `stir`, at which the drawing moves about half as far as on it; at three times that distance, about a quarter as far. For a `comb`, whose tines are narrower, it moves about a quarter as far at `reach`. So a small `reach` cuts a narrow furrow, and a large one moves everything near it.
@@ -84,7 +86,83 @@ An item without the param `storm` is drawn unbent, and `{ params: { storm: .2 } 
 </div>
 </div>
 
-The first is drawn for an item whose `weather` is `storm`, and the second for any other. A layout with a [fixed design](/guide/layouts#fixed-designs) reads nothing of the item: give it a pattern of its own, bent, under another name.
+The first is drawn for an item whose `weather` is `storm`, and the second for any other. A table is also how to turn off a [`wrap`](#wrap), which has no strength. A layout with a [fixed design](/guide/layouts#fixed-designs) reads nothing of the item: give it a pattern of its own, bent, under another name.
+
+## Wrap
+
+`wrap` draws its child in a strip, and rolls the strip round a centre. The strip's bottom edge is a small circle round the centre, and what touches it is drawn in to the centre. What is higher in the strip lies farther out and is larger, in the same proportion from each row to the next. Shapes keep their angles.
+
+<div class="example">
+
+<div v-html="ex.examples.wrap.code"></div>
+
+<div v-html="ex.examples.wrap.svg"></div>
+</div>
+
+| setting | type | default | what it does |
+|---|---|---|---|
+| `at` | place | `[.5, .5]` | the centre. It may lie outside the region |
+| `round` | number above 0, at most 64 | `4` | how long the strip is, in the region's shorter sides. With more, there are more cells round, and each ring is nearer in size to the next |
+| `inner` | number, at least `.001` | `.05` | the radius of the circle the first row stands on, as a fraction of the shorter side |
+| `from` | degrees, clockwise from the right | `0` | where the strip's ends meet |
+
+Nothing is mirrored: with `from: -90`, what is upright in the strip stands upright at the top.
+
+<div class="art-grid">
+<figure v-for="s in ex.rounds" :key="s.round"><div v-html="s.svg"></div><figcaption>round: {{ s.round }}</figcaption></figure>
+</div>
+
+### What goes round
+
+- The outermost lattice (`repeat` or `row`), itself or in `layers`, `ref` or `skew`, goes round with no join. Its cells are resized to a whole number of them, the nearest to `round` times `across`, and keep their proportions; a `row`'s sizes are scaled to fill once round.
+- The number is a multiple of the length of each `cycle` by column or `cycleBy('checker', …)` in the cell. So a checker of two colours with 3 cells round has 4.
+- Rows are counted outward from the inner circle, so a larger region has more rings and the inner ones stay as they are. No row stands inside the circle.
+- A pattern that doesn't repeat, such as a single `shape`, `rays`, `concentric` or `subdivide`, is drawn in squares of the region's shorter side: the nearest whole number to `round` of them go round.
+
+What can't go round is cut at the strip's ends and leaves a join, a straight line from the centre at the angle `from`: a lattice in a `turn`, a value that never comes round such as `step` by column, and a `subdivide`, `concentric`, `rays` or single shape beside a lattice in `layers`.
+
+<div class="example">
+
+<div v-html="ex.examples.join.code"></div>
+
+<div v-html="ex.examples.join.svg"></div>
+</div>
+
+### Lines
+
+A line's width and dashes are scaled with what is round it, by how much the middle of its box is, so lines are finer near the centre. One line has one width throughout. The outline in a shape's own colour that closes the seam between neighbours isn't scaled: it is half a unit wide at every size, or a twelfth of the shape's shorter side where that is less. A shape less than 0.1 of a unit across, once rolled, isn't written. With a large `round`, a faint web can show near the centre where neighbours are all of one colour.
+
+### With other perturbations
+
+One round a wrap bends the rolled picture. One inside it bends the strip: its lengths are still fractions of the region's shorter side, a place's `x` is a fraction of once round, and its `y` is counted outward from the inner circle, in shorter sides. It joins where it is the same at both ends of the strip, as a `comb` or `wave` is whose `spacing` or `length` divides `round`:
+
+<div class="example">
+
+<div v-html="ex.examples.inside.code"></div>
+
+<div v-html="ex.examples.inside.svg"></div>
+</div>
+
+The pattern goes on past both ends of the strip, so that a bend there pulls in more of it, and is cut at the ends once it is bent. What isn't the same at both leaves a join: a `drift` never comes round, as its waves have directions and lengths of their own, so its pattern jumps there.
+
+`curls`, and any [`each`](#at-every-cell-of-a-lattice), goes round as a lattice does, its cells resized to a whole number of them.
+
+A [hole](#holes) inside a wrap, as of `drop` or `sprinkle`, is cut in the strip and rolled with it and what it holds. The holes of a `sprinkle` are whole where the strip's ends meet. A lone `drop` there is cut off at the end, and shows half its shape: keep the `x` of its `at` away from 0 and 1. The `from` of the wrap then turns the whole picture, to bring the hole to where it is wanted. A hole round a wrap is cut in the rolled picture.
+
+With a hole or another move inside a wrap, a pattern whose shapes overlap, such as `seigaiha`, can show a hairline where the strip's ends meet.
+
+In a perturbation [of a look's own](#writing-your-own), the moves written before a `wrap` are made in the strip, and those after it in the region.
+
+A wrap can't be drawn in the strip of another, unless a `repeat` stands between them, in whose cells it is drawn. Nor can it stand round a `fill` with a `grid`. `createGenerator` refuses both, and a perturbation of a look's own that holds two wraps, or one at the cells of an `each`.
+
+### Size
+
+Equal cells of a wrap, and equal rings of them, are written once and repeated with `<use>`. Cells that differ by a random value or a colour are each written, and with another perturbation on the same child, inside or round it, everything is. In a region 240 units square, in bytes:
+
+| pattern | as it is | wrapped | wrapped, then stirred |
+|---|---|---|---|
+| `seigaiha` | 4,500 | 5,700 | 179,000 |
+| `hankin-8`, `round: 6` | 2,100 | 2,900 | 53,000 |
 
 ## A strength that varies
 
@@ -229,7 +307,7 @@ In a region longer than 3:1, a pattern that holds no repetition is [tiled in squ
 
 <div class="art strip" v-html="ex.examples.whole.strip"></div>
 
-In a [strip](/guide/patterns#strips), longer than 5:1, that is less than 8 units thick, a pattern that repeats is drawn unbent.
+In a [strip](/guide/patterns#strips), longer than 5:1, that is less than 8 units thick, a pattern that repeats is drawn unbent, unless it is wrapped.
 
 One perturbation in another bends what the inner has already bent:
 
@@ -261,7 +339,7 @@ In a [layout](/guide/layouts), `perturb` stands round a `fill` and bends whateve
 - Its child is a `fill`, another `perturb`, or a table (`lookup`, `byVariant`, `byChoice`, `byContrast`) whose entries are either. Anything else is refused, `text`, `border` and `panels` among them. The patterns of a border or of panels are bent where they are written.
 - It takes no option but `name`, `settings` and `child`. `when`, `opacity`, `overprint`, `grid`, `key`, `strip` and `anchor` go on the fill.
 - It bends the whole box the pattern is painted in: the fill's region or, for a cutout's fill, the box [1.2 times the cutout's size](/guide/layouts#nodes). The cutout's outline isn't bent.
-- In a long thin region the fill's pattern is laid out by the [strip rules](/guide/patterns#strips) and then bent once, over the whole region, whether it was tiled in squares or repeats by itself. In a strip longer than 5:1 and less than 8 units thick it is drawn unbent, unless the fill has `strip: false`.
+- In a long thin region the fill's pattern is laid out by the [strip rules](/guide/patterns#strips) and then bent once, over the whole region, whether it was tiled in squares or repeats by itself. In a strip longer than 5:1 and less than 8 units thick it is drawn unbent, unless the fill has `strip: false`. A `wrap` is itself tiled in squares, one to each, round a pattern that doesn't repeat.
 - With a [`grid`](/guide/layouts#a-grid-over-a-region) on the fill, the blocks are cut along the grid and then bent.
 - The settings' random values are drawn as the fill's own options are, by its place in the layout, and those of the pattern are as they are without the bend.
 - `geometry` reports the fill, and nothing for the `perturb`.
@@ -299,6 +377,7 @@ A perturbation the library has nothing like is written with moves of its own. A 
 | `twist({ at, by })` | round the place `at`, by an angle, clockwise |
 | `flow({ by, steps })` | along the [level lines](#flow) of `by` |
 | `hole({ at, shape, size, rotate, by, reach, holds })` | out from under an outline, which is [cut out](#a-hole) |
+| `wrap({ at, round, inner, from })` | round `at`, rolled in a strip as by the library's [`wrap`](#wrap), whose defaults it takes; it has no `by` |
 | `use(name, settings)` | as another perturbation does |
 | `each(lattice, …moves)` | by its moves, once for [every cell of a lattice](#at-every-cell-of-a-lattice) |
 
@@ -425,7 +504,7 @@ A definition is plain data, so a look with one can be stored as JSON, and the co
 ## What is bent
 
 - Fills, lines, clips, what a [hole](#holes) holds and the shapes of cutouts, and layout nodes in a pattern, such as `split` and `fill`.
-- A line is bent along its middle and keeps its width and dashes.
+- A line is bent along its middle and keeps its width and dashes; a [`wrap`](#lines) scales them.
 - Inks that [overprint](/guide/layouts#overprint) are bent with the rest. One that overprints `'all'` still multiplies with what lies under it:
 
 <div class="example">
@@ -439,7 +518,7 @@ A definition is plain data, so a look with one can be stored as JSON, and the co
 
 A bent outline is written as curves within about 0.15 of a unit of the true one, to one decimal place, and is the same in every engine. A bent drawing has more to write than its child, most of all a fine lattice of curved shapes. What it writes is kept down, with the picture as it was:
 
-- Cells of a lattice that bend alike are written once and repeated with `<use>`: along the tines of a `comb` whose cells lie in step with it, say, or outside the disc of a `fisheye`. A `stir` moves every cell in its own way, so its drawings are the largest.
+- Cells of a lattice that bend alike are written once and repeated with `<use>`: along the tines of a `comb` whose cells lie in step with it, say, or outside the disc of a `fisheye`. A `stir` moves every cell in its own way, so its drawings are the largest. The rings of a [`wrap`](#size) are repeated turned and scaled.
 - Shapes of one colour share a path where nothing painted between them is in the way, and what paths beside each other share is said once, on a group.
 - A shape drawn twice, or wholly hidden by later ones, is left out.
 

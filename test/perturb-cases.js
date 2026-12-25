@@ -21,6 +21,7 @@ const COLOURS = {
   b: "#f2ee6a",
   c: "#e0368a",
   under: "#8fd3c8",
+  ink: "#14161b",
 };
 
 /** draws a pattern in a fill at a size, whatever item it is for; `node` adds options to the fill */
@@ -326,7 +327,124 @@ export function perturbedCases(lib) {
     perturb("fisheye", { strength: multiply(3, across) }, dots),
     { overprint: "all" },
   );
-  return { ...out, ...roundFills(lib, dots) };
+  return { ...out, ...roundFills(lib, dots), ...wraps(lib) };
+}
+
+/** drawings of a wrap: name → the drawings */
+function wraps(lib) {
+  const { cycle, cycleBy, fill, ground, layers, perturb, pick, repeat, row } =
+      lib,
+    { shape, PATTERNS } = lib;
+  const wrap = (settings, child) => perturb("wrap", settings, child);
+  const out = {},
+    draw = (name, pattern, size = SIZES[0], extra) => {
+      out[`wrap, ${name}`] = () => [bend(lib, pattern, size, {}, extra)];
+    };
+  for (const [name, round] of [
+    ["seigaiha", 4],
+    ["hankin-8", 6],
+    ["rosette-12", 4],
+    ["truchet", 4],
+    ["target", 4],
+    ["mondrian", 2.4],
+  ])
+    draw(name, wrap({ round }, PATTERNS[name]));
+  const cells = repeat({ across: 3 }, ground(cycleBy("checker", "a", "b")));
+  draw("checker of odd cells", wrap({ from: -90 }, cells));
+  draw("off centre", wrap({ at: [0.2, 0.7], inner: 0.02 }, cells));
+  draw("one round", wrap({ round: 1 }, PATTERNS.carpet));
+  draw("long region", wrap({}, PATTERNS.seigaiha), SIZES[1]);
+  draw("thin region", wrap({}, PATTERNS.checker), SIZES[2]);
+  for (const lattice of ["brick", "hex", "tri"])
+    draw(
+      lattice,
+      wrap({}, repeat({ lattice, across: 2 }, ground(pick("a", "b", "c")))),
+    );
+  draw("row", wrap({}, row({ size: 0.3 }, ground(cycle("a", "b", "c")))));
+  draw("skew", wrap({}, lib.skew(20, cells)));
+  draw("a join", wrap({ round: 2 }, lib.turn(20, cells)));
+  draw(
+    "beside a lattice",
+    wrap(
+      {},
+      layers(
+        ground("base"),
+        repeat({ across: 2 }, shape("circle", { size: 0.6, colour: "a" })),
+        lib.rays({ count: 5, colour: cycle("c", null) }),
+        lib.line(
+          [
+            [-0.5, -0.2],
+            [0.5, 0.3],
+          ],
+          { width: 0.05, colour: "b", dash: [0.1, 0.05] },
+        ),
+      ),
+    ),
+  );
+  draw("then stirred", perturb("stir", {}, wrap({}, PATTERNS.checker)));
+  draw(
+    "of a comb",
+    wrap({}, perturb("comb", { along: 90, spacing: 0.5 }, PATTERNS.checker)),
+  );
+  draw("in cells", repeat({ across: 2 }, wrap({}, PATTERNS.checker)));
+  draw(
+    "of a wrap in cells",
+    wrap({ round: 2 }, repeat({ across: 1 }, wrap({}, PATTERNS["hankin-8"]))),
+  );
+  draw("turned", lib.turn(30, wrap({}, PATTERNS["hankin-8"])));
+  draw(
+    "of layout nodes",
+    wrap(
+      {},
+      repeat(
+        { across: 2 },
+        lib.cutout(
+          { shape: "hexagon", size: 0.9 },
+          fill({ pattern: "checker" }),
+        ),
+      ),
+    ),
+  );
+  draw("of curls", wrap({}, perturb("curls", { across: 2 }, PATTERNS.checker)));
+  const drop = (settings, child) =>
+    perturb("drop", { holds: ground("c"), ...settings }, child);
+  draw("in a drop", drop({ at: [0.7, 0.4] }, wrap({}, PATTERNS.truchet)));
+  draw("of a drop", wrap({}, drop({ at: [0.3, 0.9] }, PATTERNS.checker)));
+  draw(
+    "of a sprinkle, then stirred",
+    perturb(
+      "stir",
+      {},
+      wrap(
+        {},
+        perturb(
+          "sprinkle",
+          { across: 2, holds: ground(cycle("a", "b", "c")) },
+          PATTERNS.stripes,
+        ),
+      ),
+    ),
+  );
+  draw("parted round a label", wrap({}, PATTERNS.seigaiha), SIZES[0], {
+    layouts: {
+      one: lib.around(
+        { strength: 0.3 },
+        lib.fill({ pattern: "drawn" }),
+        lib.cutout({ shape: "square", size: [0.6, 0.25], rotate: 10 }),
+      ),
+    },
+  });
+  draw("held by a drop", drop({ holds: wrap({}, cells) }, PATTERNS.stripes));
+  for (const overprint of ["inks", "all"])
+    draw(`round a fill that overprints ${overprint}`, cells, SIZES[0], {
+      layouts: {
+        one: lib.over(
+          lib.solid("under"),
+          wrap({}, fill({ pattern: "drawn", overprint })),
+        ),
+      },
+    });
+  return out;
 }
 
 /** drawings of a perturb round a fill in a layout: name → a function that draws them */
@@ -634,6 +752,22 @@ export function pictures(lib) {
           ),
         },
       },
+    ),
+    ...Object.fromEntries(
+      [
+        ["seigaiha", 4],
+        ["seigaiha", 8],
+        ["carpet", 4],
+        ["hankin-8", 6],
+        ["rosette-12", 4],
+        ["checker", 4],
+        ["target", 4],
+        ["truchet", 4],
+        ["mondrian", 4],
+      ].map(([pattern, round]) => [
+        `${pattern}, wrap ${round}`,
+        bend(lib, perturb("wrap", { round }, PATTERNS[pattern]), size),
+      ]),
     ),
   };
 }
