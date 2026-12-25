@@ -568,8 +568,11 @@ export const clippedPieces = (lib) => {
       repeat({ across: 5 }, shape("square", {}, held)),
   }).flatMap(([name, pieces]) =>
     ["comb", "stir"].map((move) => {
+      // a comb at its usual strength squeezes cells too little for browsers to show a line
+      const set =
+        move === "comb" && name !== "wedges" ? { strength: 0.25 } : {};
       const [svg, faulty] = [flat, faded].map((held) =>
-        bend(lib, perturb(move, {}, pieces(held)), [160, 160]).replace(
+        bend(lib, perturb(move, set, pieces(held)), [160, 160]).replace(
           'width="160" height="160"',
           'width="480" height="480"',
         ),
