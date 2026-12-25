@@ -13,7 +13,7 @@ The CLI requires Node 20+. Every command except `init` reads a **config file**:
 A config whose `moquette` names another version is refused, as `createGenerator` refuses it ([The look's version](/guide/designs#the-look-s-version)), by every command but `changes --since`. The message names the CLI's way through, `moquette changes <config> --items <file> --since <moquette>`, in place of `changesSince`:
 
 ```
-moquette draw: the look's designs were approved under moquette 0.4; this is 0.5: list the items that draw differently with moquette changes <config> --items <file> --since <moquette>, then set the look's moquette to "0.5"
+moquette draw: the look's designs were approved under moquette 0.5; this is 0.6: list the items that draw differently with moquette changes <config> --items <file> --since <moquette>, then set the look's moquette to "0.6"
 ```
 
 See [Upgrading](#upgrading). The CLI never writes a config.
@@ -244,10 +244,10 @@ moquette refit records.next.json --items items.json
 
 A config whose `moquette` names the version its designs were approved under is refused by a newer or older moquette ([The look's version](/guide/designs#the-look-s-version)). To move it to the installed version:
 
-1. Install the previous version beside this one: `npm install moquette-0.4@npm:moquette@0.4.0`, or `moquette-0.3@npm:moquette@0.3.0` for a config from 0.3.
-2. Make the edits the installed version needs to draw the config as before, if any: for a config from 0.4, those in [From 0.4 to 0.5](#from-0-4-to-0-5); for one from 0.3, those in [From 0.3 to 0.4](#from-0-3-to-0-4) too.
-3. `moquette changes records.json --items items.json --since moquette-0.4 -o changes.html` lists the items that draw differently, and shows them drawn by both versions. If the config was edited, `--since` names a module that gives the previous version the config from before the edits, as below.
-4. Set the config's `moquette` to the installed version, such as `"0.5"`, before running any other command. Or keep the previous minor version pinned, with `moquette` unchanged.
+1. Install the previous version beside this one: `npm install moquette-0.5@npm:moquette@0.5.0`, or `moquette-0.4@npm:moquette@0.4.0` or `moquette-0.3@npm:moquette@0.3.0` for a config from 0.4 or 0.3.
+2. Make the edits the installed version needs to draw the config as before, if any. A config from 0.5 needs none. For a config from 0.4, make those in [From 0.4 to 0.5](#from-0-4-to-0-5); for one from 0.3, those in [From 0.3 to 0.4](#from-0-3-to-0-4) too.
+3. `moquette changes records.json --items items.json --since moquette-0.5 -o changes.html` lists the items that draw differently, and shows them drawn by both versions. If the config was edited, `--since` names a module that gives the previous version the config from before the edits, as below.
+4. Set the config's `moquette` to the installed version, such as `"0.6"`, before running any other command. Or keep the previous minor version pinned, with `moquette` unchanged.
 
 The only edits made to a config during an upgrade are those that keep its drawings as they were. The new version's look features are adopted afterwards, as a look change checked with `changes` and applied with `refit`.
 
@@ -287,7 +287,7 @@ moquette changes records.json --items items.json --since ./previous.mjs -o chang
 # no item draws differently
 ```
 
-**5. Set the version.** Set `"moquette": "0.5"` in `records.json`. Until then, the other commands refuse a config whose `moquette` is `"0.4"`.
+**5. Set the version.** Set `"moquette"` in `records.json` to the installed version, `"0.6"`. Until then, the other commands refuse a config whose `moquette` is `"0.4"`.
 
 **6. Look for colours under their contrast.** 0.4 could give a design an accent with less contrast than the roles printed ask for ([Colours under their contrast](/guide/designs#colours-under-their-contrast)). It draws the same, so `changes --since` doesn't list it. `render`, `gallery` and `draw` warn of it, and refuse it with `--strict`. With designs 0.4 composed for `indigo.json`:
 
@@ -341,7 +341,7 @@ moquette changes socials.json --items items.json --since ./previous.mjs -o chang
 # no item draws differently
 ```
 
-**6. Set the version.** Set `"moquette": "0.5"` in `socials.json`. Then look for [colours under their contrast](#from-0-4-to-0-5), as in step 6 from 0.4.
+**6. Set the version.** Set `"moquette"` in `socials.json` to the installed version, `"0.6"`. Then look for [colours under their contrast](#from-0-4-to-0-5), as in step 6 from 0.4.
 
 The commands also differ from 0.3's:
 
