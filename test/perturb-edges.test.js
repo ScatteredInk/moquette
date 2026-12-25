@@ -85,6 +85,22 @@ test("edges: cells past the last ring of points are drawn where that one still s
   assert.ok(nested < 2350, `${nested}`);
 });
 
+test("edges: what comes from well outside a region is drawn, though nothing nearer lands in it", async () => {
+  const { dots, shippo } = moquette.PATTERNS;
+  // nothing in the region lands in it, nor in the first ring of points round it
+  const above = perturb("tilt", { at: [0.38, -0.23], strength: 1.91 }, dots);
+  const few = await bare(above, [60, 360]);
+  assert.ok(few < 0.35 * 60 * 360, `${few}`);
+  // nor in the first two
+  const nested = perturb(
+    "tilt",
+    { at: [1.08, 1.13], strength: -1.861 },
+    perturb("tilt", { at: [0.13, 0.09], strength: -0.853 }, shippo),
+  );
+  const left = await bare(nested, [160, 160]);
+  assert.ok(left < 0.2 * 160 * 160, `${left}`);
+});
+
 test("edges: larger rings are drawn, and take little work", () => {
   // a point held far outside the region stays where it is, and its outline isn't followed more finely there
   const rings = concentric(
@@ -380,6 +396,8 @@ test("edges: what can't show isn't bent", () => {
   const tilted = reach([([x, y]) => [x, y < 0 ? y / -10 : y + 9]]);
   assert.ok(tilted.shows([40, -260, 60, -240], 0.5));
   assert.ok(!tilted.shows([40, 340, 60, 360], 0.5));
+  // where no point lands in the region at all, nothing is taken for out of sight
+  assert.ok(reach([() => [40, 40]]).shows([10, 10, 20, 20], 0.5));
   let followed = 0;
   const svg = bendDrawing(
     '<path d="M10-60H20V-40H10Z" fill="#000"/><path d="M10 10H20V30H10Z" fill="#fff"/>',

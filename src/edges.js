@@ -77,7 +77,7 @@ export function wedgePast(cell, by, frame) {
 
 /**
  * What the moves bring into a region, open by `by` already, from past its sides. Points are tried in rings outward until
- * none of a ring lands in the region; in a small region they are a page unit apart. `tried` is told how many each ring takes.
+ * none of a ring lands in the region and points have landed all over it; in a small region they are a page unit apart. `tried` is told how many each ring takes.
  *
  * Returns `past`, how far each side is open to the farthest of them, with a step and a page unit more for what lies between
  * points; and `shows(box, reach)`, whether anything in a box on the page, `reach` page units round it included, can land in
@@ -97,6 +97,10 @@ export function reachOf(frame, moves, cell, by, tried) {
     // the region and the rings are laid out in tiles: by the tile, the least distance from the region a point of it lands at
     tiles = new Map(),
     tileOf = (x, y) => Math.floor(x / RING) * 1048576 + Math.floor(y / RING);
+  // the region in tiles too, and which of them a point has landed in
+  const wide = Math.ceil((x1 - x0) / RING),
+    high = Math.ceil((y1 - y0) / RING),
+    reached = new Set();
   /** how far from the region a point lands, not a finite number when it can't be moved */
   const landsOff = (x, y) => {
     let to = [x, y];
@@ -105,7 +109,13 @@ export function reachOf(frame, moves, cell, by, tried) {
     } catch {
       return Number.NaN;
     }
-    return Math.max(x0 - to[0], to[0] - x1, y0 - to[1], to[1] - y1);
+    const off = Math.max(x0 - to[0], to[0] - x1, y0 - to[1], to[1] - y1);
+    if (off <= 0)
+      reached.add(
+        Math.min(wide - 1, Math.floor((to[0] - x0) / RING)) * high +
+          Math.min(high - 1, Math.floor((to[1] - y0) / RING)),
+      );
+    return off;
   };
   /** tries a point: whether it lands in the region. One of the region's own that can't be moved is refused where it is drawn */
   const lands = (x, y, own = false) => {
@@ -157,7 +167,8 @@ export function reachOf(frame, moves, cell, by, tried) {
       }
     }
     tried(points);
-    if (!any) break;
+    // what lands in a part of the region that nothing has reached yet comes from farther out, if from anywhere
+    if (!any && reached.size === wide * high) break;
   }
 
   // distances in the frame are the page's only where it isn't sheared
@@ -165,7 +176,8 @@ export function reachOf(frame, moves, cell, by, tried) {
     sheared = Math.abs(a * c + b * d) > 1e-6 * Math.abs(a * d - b * c);
   const margin = apart + unit;
   const shows = ([left, top, right, bottom], reach) => {
-    if (sheared) return true;
+    // nothing is left out where nothing was found
+    if (sheared || !reached.size) return true;
     const corners = [
         [left, top],
         [right, top],
