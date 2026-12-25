@@ -81,6 +81,22 @@ test("edges: a tilt that brings in what is far away leaves nothing bare", async 
     assert.equal(await bare(perturb("tilt", { strength: 1.5 }, pattern)), 0);
 });
 
+test("edges: a default tilt fills a region of any shape", async () => {
+  const { lattice } = covering(moquette);
+  for (const [w, h] of [
+    [200, 200],
+    [200, 283],
+    [200, 400],
+    [100, 400],
+    [400, 100],
+  ])
+    assert.equal(
+      await bare(perturb("tilt", {}, lattice), [w, h]),
+      0,
+      `${w}×${h}`,
+    );
+});
+
 test("edges: cells past the last ring of points are drawn where that one still shows", async () => {
   // a tilt this strong for where it stands draws from farther up than is measured, and ends at a horizon. The shells there
   // overhang their cells, and without the last row of them some 230 pixels more are bare

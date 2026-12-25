@@ -85,7 +85,7 @@ A relief is `{ relief: kind, … }`, a number worked out at each point of the dr
 
 | relief | options | what it is |
 |---|---|---|
-| [`beside`](api/functions/beside.html) | `along`: number; `at`: place | how far the point is from the line through `at` that runs `along`: above 0 on the right hand, facing along it |
+| [`beside`](api/functions/beside.html) | `along`: number; `at`: place; `whole`: `true` or `false`, optional | how far the point is from the line through `at` that runs `along`: above 0 on the right hand, facing along it; with `whole`, as a fraction of the region's whole length across the line, not of its shorter side |
 | [`distance`](api/functions/distance.html) | `at`: place; `radius`: number, 0 or more, optional | how far the point is from `at` or, with `radius`, from the circle round it, below 0 inside |
 | [`bump`](api/functions/bump.html) | `of`: number or relief; `reach`: number above 0 | 1 where `of` is 0, a half where it is `reach`, and never quite 0 |
 | [`dome`](api/functions/dome.html) | `of`: number or relief; `reach`: number above 0 | 1 where `of` is 0, and 0 from `reach` outward |
@@ -303,7 +303,7 @@ The library, each perturbation with its settings and their defaults:
 | `wave` | slides the drawing from side to side | `along` `0`, `at` `[.5, .5]`, `strength` `.04`, `length` `.3` | the wave's height, of the shorter side |
 | `stir` | turns the drawing about a circle | `at` `[.5, .5]`, `radius` `.26`, `strength` `130`, `reach` `.11` | degrees turned on the circle |
 | `fisheye` | swells the middle of a disc and squeezes its rim | `at` `[.5, .5]`, `radius` `.46`, `strength` `.8` | how much larger the very middle is: `.8` is 1.8 times |
-| `tilt` | tips the page away at the top | `at` `[.5, .5]`, `strength` `.6` | how fast size changes up the page |
+| `tilt` | tips the page away at the top | `at` `[.5, .5]`, `strength` `.6` | how fast size changes up the page, counted in the region's height |
 | `curls` | a `stir` at every cell of a square lattice, turning by turns one way and the other | `across` `3`, `radius` `.2`, `strength` `250`, `reach` `.11` | as `stir`'s, for each |
 | `drift` | carries the drawing along slow currents, different for each seed | `strength` `.08` | about how far the farthest point goes, of the shorter side |
 

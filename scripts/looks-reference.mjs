@@ -158,7 +158,10 @@ const LIBRARY = {
     "swells the middle of a disc and squeezes its rim",
     "how much larger the very middle is: `.8` is 1.8 times",
   ],
-  tilt: ["tips the page away at the top", "how fast size changes up the page"],
+  tilt: [
+    "tips the page away at the top",
+    "how fast size changes up the page, counted in the region's height",
+  ],
   curls: [
     "a `stir` at every cell of a square lattice, turning by turns one way and the other",
     "as `stir`'s, for each",
@@ -181,7 +184,7 @@ const MOVE_DOES = {
 /** what each relief is at a point */
 const RELIEF_IS = {
   beside:
-    "how far the point is from the line through `at` that runs `along`: above 0 on the right hand, facing along it",
+    "how far the point is from the line through `at` that runs `along`: above 0 on the right hand, facing along it; with `whole`, as a fraction of the region's whole length across the line, not of its shorter side",
   distance:
     "how far the point is from `at` or, with `radius`, from the circle round it, below 0 inside",
   bump: "1 where `of` is 0, a half where it is `reach`, and never quite 0",

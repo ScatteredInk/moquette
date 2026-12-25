@@ -28,7 +28,7 @@ In JSON: `{ "type": "perturb", "name": "comb", "settings": { "along": 0, "streng
 | `wave` | slides the drawing from side to side, over and over, each wave `length` long | the wave's height, as a fraction of the shorter side |
 | `stir` | turns the drawing about a circle of `radius`, less the farther from it | how many degrees the circle is turned |
 | `fisheye` | swells the middle of a disc of `radius` and squeezes its rim. Nothing outside the disc moves | how much larger the very middle is: `.8` is 1.8 times |
-| `tilt` | tips the page away at the top: what is above `at` draws in and shrinks, and what is below it grows | how fast. A shorter side above `at`, size is divided by 1 + `strength`; half of one, by 1 + half of it. Below, by 1 less as much, until `strength` times the distance is `.75` and size is four times what it was; farther down it goes on growing, more slowly: five times where that product is 1 |
+| `tilt` | tips the page away at the top: what is above `at` draws in and shrinks, and what is below it grows | how fast. The region's height above `at`, size is divided by 1 + `strength`; half its height above, by 1 + half of it. Below, by 1 less as much, until `strength` times the distance, in heights, is `.75` and size is four times what it was; farther down it goes on growing, more slowly: five times where that product is 1 |
 | `curls` | a `stir` at every cell of a square lattice, `across` cells to the shorter side, turning by turns one way and the other | as `stir`'s, for each |
 | `drift` | carries the drawing along slow currents, which differ from one seed to another | about how far the farthest point goes, as a fraction of the shorter side |
 
@@ -117,7 +117,7 @@ What is drawn inside the region is what it was: no block or cell moves, and none
 
 Anything else ends where it did: a single `shape` or `line`, `concentric` from a radius, any other `cutout`, and the other layout nodes. What a cell, a shape or a ring holds isn't repeated either. Where one of those is drawn inward, what lies under it shows: lay a `ground` beneath it, in [`layers`](/guide/patterns#paint-nodes).
 
-How far it goes on is measured from the perturbation, up to twice the region's shorter side. A `tilt` makes what is far above `at` ever smaller, so a strong one ends its drawing below the top edge, at a horizon, and what lies under it shows above. With `at` in the middle that starts above a `strength` of 1.6 in a square, 1 in a region of 1:√2 and 0.65 in one of 1:2; in one of 3:1 it starts in the top corners, above 1.1. A `strength` below 0 does the same at the bottom.
+How far it goes on is measured from the perturbation, up to twice the region's shorter side. A `tilt` makes what is far above `at` ever smaller, so a strong one ends its drawing below the top edge, at a horizon, and what lies under it shows above. With `at` in the middle that starts above a `strength` of 1.6 in a square, 1.45 in a region of 1:√2, 1.3 in one of 1:2 and 1 in one of 1:4; in one of 3:1 it starts in the top corners, above 1.1. It starts sooner with `at` lower down. A `strength` below 0 does the same at the bottom.
 
 A `ground` that is bent has an outline of half a unit in its own colour, as a shape has, so that no line shows between two that meet. So have a `solid` and a `cutout` that holds only a colour. Where each of those that meet is faded or overprints `'all'` by itself, or in a node inside its own cell or block, none has it, as two outlines would show darker where they overlap. Faint lines can show between them then, as they can round a lattice that is faded inside another's cell, or between cells that each overprint `'all'`: give the `opacity` or `overprint` to the node that holds the whole pattern, not to the one in the cell.
 
@@ -240,7 +240,7 @@ An amount that differs from point to point is a relief: a number worked out at e
 
 | relief | is |
 |---|---|
-| `beside(along, at)` | how far the point is from the line through `at` in the direction `along`: above 0 on the right hand of someone facing along it, below 0 on the left |
+| `beside(along, at, { whole })` | how far the point is from the line through `at` in the direction `along`: above 0 on the right hand of someone facing along it, below 0 on the left |
 | `distance(at, radius)` | how far the point is from `at` or, with `radius`, from the circle round it, below 0 inside |
 | `bump(of, reach)` | 1 where `of` is 0, a half where it is `reach`, and never quite 0 |
 | `dome(of, reach)` | 1 where `of` is 0, and 0 from `reach` outward |
@@ -256,6 +256,8 @@ An amount that differs from point to point is a relief: a number worked out at e
 | `beside(90, at)` | to the left of it |
 | `beside(0, at)` | below it |
 | `beside(180, at)` | above it |
+
+It is measured in the region's shorter side, as every length is. With `whole`, `beside(0, at, { whole: true })`, it is a fraction of the region's whole length across the line: the height for a line running along `0` or `180`, the width for `90` or `270`. From the top edge to the bottom one is then 1 in a region of any shape. `tilt` is counted so.
 
 A relief stands in `by`, in another relief's `of` and in the sums there. Every other option, such as `along`, `at` or `reach`, is one thing for the whole region: written plainly, a setting or a sum on settings, but not a relief.
 

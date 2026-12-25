@@ -116,19 +116,23 @@ const smallestOf = (amounts) =>
     undefined,
   );
 
+/** a region's whole length across a line, from the sine and cosine of the way the line runs: its height, for one along 0 */
+const across = ({ w, h }, s, c) => w * Math.abs(s) + h * Math.abs(c);
+
 // Points are in the units of the node's region, and so are places once they are read. A move or a relief written in a cell of
 // an `each` measures lengths by the cell's shorter side, `side` in those units; it is 1 in the node's own region.
 /**
- * a relief's number at each point, from its options, read already: the functions `of`, places and numbers. A distance keeps
- * what it is measured `from`, and a dome of one the circle it is 0 outside, `within`
+ * a relief's number at each point, from its options, read already: the functions `of`, places and numbers; and the region it
+ * is written in. A distance keeps what it is measured `from`, and a dome of one the circle it is 0 outside, `within`
  */
 const AT = {
-  beside: ({ along, at: [ax, ay] }, side) => {
+  beside: ({ along, at: [ax, ay], whole = false }, region) => {
     const s = sine(along * RADIAN),
-      c = cosine(along * RADIAN);
-    return (x, y) => ((y - ay) * c - (x - ax) * s) / side;
+      c = cosine(along * RADIAN),
+      unit = whole ? across(region, s, c) : region.side;
+    return (x, y) => ((y - ay) * c - (x - ax) * s) / unit;
   },
-  distance: ({ at: [ax, ay], radius = 0 }, side) => {
+  distance: ({ at: [ax, ay], radius = 0 }, { side }) => {
     const far = (x, y) => length(x - ax, y - ay) / side - radius;
     far.from = { x: ax, y: ay, radius, side };
     return far;
@@ -409,7 +413,9 @@ function readerOf({ place, named, given, here }) {
       const of = options(v, RELIEFS[v.relief], `${path}.`);
       if (v.relief === "beside" || v.relief === "distance")
         note({ where: [of] });
-      return AT[v.relief](of, side);
+      // cells alike in all else that is said may still differ in shape
+      if (of.whole) note({ said: [region.w, region.h] });
+      return AT[v.relief](of, region);
     }
     note({ sums: v.of.length - 1, said: [v.relief, v.of.length] });
     const of = v.of.map((y, k) => amount(y, `${path}.of[${k}]`)),

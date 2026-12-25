@@ -16,7 +16,9 @@ export function flow({ by, steps }?: {
 }): import("./types.js").MoveNode;
 export function use(name: string, settings?: Record<string, import("./types.js").Setting<any>>): import("./types.js").MoveNode;
 export function each(lattice: import("./types.js").EachOptions, ...moves: import("./types.js").MoveNode[]): import("./types.js").MoveNode;
-export function beside(along: import("./types.js").Setting<number>, at: import("./types.js").Setting<[number, number]>): import("./types.js").ReliefNode;
+export function beside(along: import("./types.js").Setting<number>, at: import("./types.js").Setting<[number, number]>, { whole }?: {
+    whole?: import("./types.js").Setting<boolean>;
+}): import("./types.js").ReliefNode;
 export function distance(at: import("./types.js").Setting<[number, number]>, radius?: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
 export function bump(of: import("./types.js").Relief, reach: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
 export function dome(of: import("./types.js").Relief, reach: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
@@ -40,8 +42,8 @@ export const PERTURBATIONS: Record<string, import("./types.js").Perturbation>;
 declare namespace NUMBER { }
 declare namespace VARIES { }
 declare namespace PLACE {
-    let kind_5: string;
-    export { kind_5 as kind };
+    let kind_6: string;
+    export { kind_6 as kind };
 }
 declare namespace LENGTH { }
 export {};
