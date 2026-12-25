@@ -277,21 +277,20 @@ test("edges: a flat colour in a bend has the hairline of a ground, unless it is 
   assert.ok(bent(fill).includes(hairline));
 });
 
-test("edges: flat colours that meet in a bend show no darker lines faded one by one, and none faded together", async () => {
-  const strayed = async (svg) =>
-    strays(
-      (await rowsOf(svg, 480)).flatMap((r) => [...r]),
-      480,
-    );
-  for (const drawing of fadedFlat(moquette)) {
+const strayed = async (svg) =>
+  strays(
+    (await rowsOf(svg, 480)).flatMap((r) => [...r]),
+    480,
+  );
+for (const drawing of fadedFlat(moquette))
+  test(`edges: flat colours that meet in a bend show no darker lines faded one by one, and none faded together: ${drawing.name}`, async () => {
     const drawn = await strayed(drawing.svg);
     const faulty = await strayed(drawing.faulty);
     assert.ok(
       meetsWell(drawing, drawn, faulty),
-      `${drawing.name}: ${JSON.stringify({ drawn, faulty })}`,
+      JSON.stringify({ drawn, faulty }),
     );
-  }
-});
+  });
 
 for (const size of [
   [40, 200],

@@ -14,7 +14,7 @@ import { moved } from "./perturb-moved.js";
 import { listed } from "./listed.js";
 import { pixel, pixelRows } from "./pixel.js";
 import { bend, multiplied, NAMES, pictures, printed } from "./perturb-cases.js";
-import { digests, ownDigests } from "./perturb-render.js";
+import { digestCases, ownDigests } from "./perturb-render.js";
 
 const {
   createGenerator,
@@ -73,9 +73,17 @@ const casesOf = (wanted) =>
       ([name]) => name.startsWith("own: ") === wanted,
     ),
   );
-test("bent drawings match the pinned snapshot", () => {
-  assert.deepEqual(digests(), casesOf(false));
+const bentCases = digestCases();
+test("the pinned snapshot holds each bent drawing, and no other", () => {
+  assert.deepEqual(
+    bentCases.map(([name]) => name).sort(),
+    Object.keys(casesOf(false)).sort(),
+  );
 });
+for (const [name, digested] of bentCases)
+  test(`bent drawings match the pinned snapshot: ${name}`, () => {
+    assert.equal(digested(), pinned[name]);
+  });
 test("drawings bent by a look's own perturbations match the pinned snapshot", () => {
   assert.deepEqual(ownDigests(), casesOf(true));
 });

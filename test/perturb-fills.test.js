@@ -120,17 +120,20 @@ test("round a fill, a perturbation that moves nothing writes the fill's own byte
         }
 });
 
-test("round a fill it draws what the fill would of the pattern bent, in a cutout too", () => {
-  for (const [place, put] of Object.entries(PLACES))
+for (const [place, put] of Object.entries(PLACES))
+  test(`round a fill it draws what the fill would of the pattern bent: ${place}`, () => {
     for (const [name, pattern] of Object.entries({ random, rayed, blocks }))
       for (const options of [{}, { overprint: "inks" }, { opacity: 0.5 }]) {
         const f = fill("s", options);
         assert.equal(
           drawn(put(stir(f)), pattern, [90, 90]),
           drawn(put(f), stir(pattern), [90, 90]),
-          `${name} ${place} ${JSON.stringify(options)}`,
+          `${name} ${JSON.stringify(options)}`,
         );
       }
+  });
+
+test("round a fill it draws what the fill would of the pattern bent, with a grid or a bend inside", () => {
   // blocks are cut along the grid, then bent
   const grid = fill("s", { grid: [3, 2] });
   assert.equal(drawn(stir(grid), blocks), drawn(grid, stir(blocks)));
