@@ -93,12 +93,18 @@ const look = (perturbations, pattern = perturb("mine", {}, dots)) => ({
 for (const name of NAMES)
   test(`${name} copied under a new name draws the original's bytes`, () => {
     const mine = { copied: stored(PERTURBATIONS[name]) };
-    for (const settings of [{}, { strength: range(0.01, 0.2) }])
+    // a mirror has no strength
+    const varied =
+      "strength" in PERTURBATIONS[name].settings
+        ? { strength: range(0.01, 0.2) }
+        : { turn: range(0, 30) };
+    for (const settings of [{}, varied])
       assert.equal(
         drawn(perturb("copied", settings, dots), mine, [60, 60]),
         drawn(perturb(name, settings, dots), {}, [60, 60]),
         name,
       );
+    if (varied.turn) return;
     assert.equal(
       drawn(perturb("copied", { strength: 0 }, dots), mine),
       drawn(dots),
@@ -447,7 +453,7 @@ test("random numbers in a cell are its own, one decided once is every cell's, an
 const is = (moves, settings) => ({ mine: { settings, moves } });
 const by = (x, settings) => is([push({ along: 0, by: x })], settings);
 const LIBRARY =
-    "the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift",
+    "the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift, slices, rings, bookmatch, kaleidoscope",
   FIRST = "perturbations.mine.moves[0]",
   NAMED =
     "can't be a setting's name; use letters and digits, beginning with a letter, and not move, relief, value, type",
@@ -477,11 +483,11 @@ test("each mistake in a definition is refused when the generator is made, naming
     [is([]), "perturbations.mine.moves: must be a list of one move or more"],
     [
       is([{ move: "turn" }]),
-      `${FIRST}: "turn" is not a move; use one of push, swell, twist, flow, hole, wrap, thicken, use, each`,
+      `${FIRST}: "turn" is not a move; use one of push, swell, twist, flow, hole, wrap, thicken, slip, spin, reflect, use, each`,
     ],
     [
       is([{ move: "toString" }]),
-      `${FIRST}: "toString" is not a move; use one of push, swell, twist, flow, hole, wrap, thicken, use, each`,
+      `${FIRST}: "toString" is not a move; use one of push, swell, twist, flow, hole, wrap, thicken, slip, spin, reflect, use, each`,
     ],
     [by(() => 1), `${FIRST}.by: must be a number or a relief, not () => 1`],
     [by(Number.NaN), `${FIRST}.by: must be a number or a relief, not NaN`],

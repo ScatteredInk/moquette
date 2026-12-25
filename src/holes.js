@@ -172,9 +172,11 @@ function clipsOf(region, cuts, every, meeting) {
  *   newId: () => string,
  *   written: (characters: number) => void,
  *   kept?: Map<string, object>,
+ *   base?: (options: object) => string,
  * }} opts  `region`, its box, as path data as well, which way round that runs, and whether it stands upright on the page; `clip`, what the drawing is to be clipped to, or
  *   null; `box`, what shows; `reached`, whether a move after a hole reaches it; `bending`, bendDrawing's options for
- *   the moves after a place in their list, and `whole`, for what the node bends, all of them if left out; `move`, where those take a point; the rest are bendDrawing's
+ *   the moves after a place in their list, and `whole`, for what the node bends, all of them if left out; `move`, where those take a point; the rest are bendDrawing's, and
+ *   `base` draws the drawing in its place, given its options
  */
 export function drawHoles(
   svg,
@@ -191,6 +193,7 @@ export function drawHoles(
     newId,
     written,
     kept = new Map(),
+    base = (options) => bendDrawing(svg, options),
   },
 ) {
   const fit = fitOf(finest),
@@ -237,7 +240,7 @@ export function drawHoles(
   }
   const meeting = meetingOf(cuts.map((cut) => cut.box)),
     cutOut = clipsOf(region, cuts, cuts, meeting);
-  let out = bendDrawing(svg, {
+  let out = base({
     ...whole,
     clip: cutOut.length ? cutOut : clip,
   });

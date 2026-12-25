@@ -304,13 +304,16 @@
  */
 
 /**
- * A move of a perturbation: slides every point of the drawing. `move` is its kind, and the other options go with the kind.
- * Made by push(), swell(), twist(), flow(), hole(), wrap(), thicken(), use() and each().
+ * A move of a perturbation: slides every point of the drawing, or cuts it into pieces and moves each of them. `move` is its kind, and the other options go with the kind.
+ * Made by push(), swell(), twist(), flow(), hole(), wrap(), thicken(), slip(), spin(), reflect(), use() and each().
  * @typedef {object} MoveNode
- * @property {'push' | 'swell' | 'twist' | 'flow' | 'hole' | 'wrap' | 'thicken' | 'use' | 'each'} move
- * @property {Relief} [by]  how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out; for thicken how much of the way each piece goes, from 0, as drawn, to 1. At 0 the move does nothing
- * @property {Setting<number>} [along]  of push: the direction, in degrees
- * @property {Setting<[number, number]>} [at]  of swell, twist and wrap: the centre (default for wrap [.5, .5]); of hole: where the middle of the shape stands
+ * @property {'push' | 'swell' | 'twist' | 'flow' | 'hole' | 'wrap' | 'thicken' | 'slip' | 'spin' | 'reflect' | 'use' | 'each'} move
+ * @property {Relief} [by]  how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out; for thicken how much of the way each piece goes, from 0, as drawn, to 1; for slip a length and for spin degrees, one number for each strip or ring, which `cycle` and `step` in it count. At 0 the move does nothing. A reflect has none
+ * @property {Setting<number>} [along]  of push: the direction, in degrees; of slip: that of the strips; of reflect: that of the first mirror
+ * @property {Setting<[number, number]>} [at]  of swell, twist and wrap: the centre (default for wrap [.5, .5]); of hole: where the middle of the shape stands; of slip: a point where two strips meet; of spin: the middle of the rings; of reflect: where the mirrors cross
+ * @property {Setting<number>} [spacing]  of slip and spin: how wide a strip or a ring is, above 0. One under 8 units on the page isn't cut
+ * @property {Setting<number>} [mirrors]  of reflect: how many mirrors there are, evenly spread, a whole number from 1 to 24
+ * @property {Setting<number>} [turn]  of reflect: degrees the drawing is first turned round `at`, clockwise (default 0)
  * @property {Setting<number>} [steps]  of flow: how many steps it is made in, from 1 to 64 (default 8)
  * @property {string} [shape]  of hole: the setting that names the shape whose outline is cut out
  * @property {Setting<number>} [size]  of hole: the shape's size, as a fraction of the region's shorter side

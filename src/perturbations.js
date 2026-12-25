@@ -9,7 +9,7 @@
 // A look's own, under `perturbations`, are written as the library's are. Functions here that take `mine` are given them, by
 // name, as src/own-perturbations.js reads them.
 
-import { cycleBy, isTable, isValue, range } from "./values.js";
+import { cycle, cycleBy, isTable, isValue, range } from "./values.js";
 import { brief, deepFreeze, own } from "./util.js";
 
 /* ── moves ── */
@@ -87,6 +87,49 @@ export const thicken = ({ by, to, lightest, darkest } = {}) => ({
   to,
   lightest,
   darkest,
+});
+/**
+ * a move that cuts what is drawn so far into parallel strips and slides each along itself, unbent; the moves after it bend the
+ * strips and where they meet
+ *
+ * The strips run along `along`, `spacing` wide, and two of them meet on the line through `at`. `by` is a length, worked out
+ * once for each strip: `cycle` and `step` count the strips
+ * @param {{ along: import('./types.js').Setting<number>, at: import('./types.js').Setting<[number, number]>, spacing: import('./types.js').Setting<number>, by: import('./types.js').Relief }} opts
+ * @returns {import('./types.js').MoveNode}
+ */
+export const slip = ({ along, at, spacing, by } = {}) => ({
+  move: "slip",
+  along,
+  at,
+  spacing,
+  by,
+});
+/**
+ * a move that cuts what is drawn so far into rings round a place, `spacing` wide, the innermost a disc, and turns each round
+ * the place, unbent; the moves after it bend the rings and where they meet. `by` is an angle, worked out once for each ring:
+ * `cycle` and `step` count the rings
+ * @param {{ at: import('./types.js').Setting<[number, number]>, spacing: import('./types.js').Setting<number>, by: import('./types.js').Relief }} opts
+ * @returns {import('./types.js').MoveNode}
+ */
+export const spin = ({ at, spacing, by } = {}) => ({
+  move: "spin",
+  at,
+  spacing,
+  by,
+});
+/**
+ * a move that mirrors what is drawn so far in lines through a place: `mirrors` of them, from 1 to 24, evenly spread, the first
+ * along `along`. The wedge on the right hand of the first, facing along it, is shown in every wedge; with one mirror it is a
+ * half. What is drawn is first turned round the place by `turn` degrees
+ * @param {{ at: import('./types.js').Setting<[number, number]>, along: import('./types.js').Setting<number>, mirrors: import('./types.js').Setting<number>, turn?: import('./types.js').Setting<number> }} opts
+ * @returns {import('./types.js').MoveNode}
+ */
+export const reflect = ({ at, along, mirrors, turn } = {}) => ({
+  move: "reflect",
+  at,
+  along,
+  mirrors,
+  ...(turn === undefined ? {} : { turn }),
 });
 /**
  * the moves of another perturbation in this one's place: one of the library, or of the look, by its name, with the settings
@@ -240,14 +283,16 @@ export const smallest = (...of) => ({ relief: "smallest", of });
  * setting's name; `above`, `least` and `most` are what a number must be above, at least or at most, `under` what it must be
  * less than, and `whole` is one without a fraction; `relief` is one that can't be a number. In `plainly` they are what a
  * number written there must be, while one that a value gives past them is taken as the nearest that isn't. An `image` is an
- * image's name, written plainly, and `levels` a number or a pair of them
+ * image's name, written plainly, and `levels` a number or a pair of them. `piece` is what a move cuts, when a number is worked
+ * out once for each
  */
 const VARIES = { kind: "varies" },
   NUMBER = { kind: "number" },
   LENGTH = { kind: "number", above: 0 },
   PLACE = { kind: "place" },
   SHARE = { kind: "number", least: 0, most: 1 };
-/** the moves that aren't made of others: those that slide a point, one that opens a hole as well, a wrap, and one that works on whole pieces */
+/** the moves that aren't made of others: those that slide a point, one that opens a hole as well, a wrap, one that works on
+ * whole shapes, and those that cut the drawing into pieces */
 export const MOVES = {
   push: { along: NUMBER, by: VARIES },
   swell: { at: PLACE, by: VARIES },
@@ -273,6 +318,23 @@ export const MOVES = {
     from: { ...NUMBER, optional: true },
   },
   thicken: { by: VARIES, to: VARIES, lightest: SHARE, darkest: SHARE },
+  slip: {
+    along: NUMBER,
+    at: PLACE,
+    spacing: { ...NUMBER, plainly: { above: 0 } },
+    by: { ...NUMBER, piece: "strip" },
+  },
+  spin: {
+    at: PLACE,
+    spacing: { ...NUMBER, plainly: { above: 0 } },
+    by: { ...NUMBER, piece: "ring" },
+  },
+  reflect: {
+    at: PLACE,
+    along: NUMBER,
+    mirrors: { ...NUMBER, plainly: { whole: true, least: 1, most: 24 } },
+    turn: { ...NUMBER, optional: true },
+  },
 };
 /** what a wrap is given for an option left out */
 export const WRAP = { at: [0.5, 0.5], round: 4, inner: 0.05, from: 0 };
@@ -557,6 +619,37 @@ export const PERTURBATIONS = deepFreeze({
       }),
     ],
   },
+  slices: {
+    settings: { along: 0, at: [0.5, 0.5], spacing: 0.1, strength: 0.1 },
+    moves: [
+      slip({
+        along: "along",
+        at: "at",
+        spacing: "spacing",
+        by: multiply("strength", range(-1, 1)),
+      }),
+    ],
+  },
+  rings: {
+    settings: { at: [0.5, 0.5], spacing: 0.1, strength: 20 },
+    moves: [
+      spin({
+        at: "at",
+        spacing: "spacing",
+        by: multiply("strength", cycle(1, -1)),
+      }),
+    ],
+  },
+  bookmatch: {
+    settings: { at: [0.5, 0.5], along: 90, turn: 15 },
+    moves: [reflect({ at: "at", along: "along", mirrors: 1, turn: "turn" })],
+  },
+  kaleidoscope: {
+    settings: { at: [0.5, 0.5], along: 0, mirrors: 6, turn: 15 },
+    moves: [
+      reflect({ at: "at", along: "along", mirrors: "mirrors", turn: "turn" }),
+    ],
+  },
 });
 
 /** the perturbation of a name, or undefined when there is none: every reader of a perturbation gets it here */
@@ -625,9 +718,13 @@ export const rangeProblem = (n, { above, least, most, under, whole }) =>
             ? `must be ${least === undefined ? `${most} or less` : `from ${least} to ${most}`}, not ${n}`
             : null;
 /** a number that a value gave, taken as the nearest an option's `plainly` allows, if it has one */
-export const nearestIn = (n, { plainly: { above, least, most } = {} }) => {
-  const from = above ?? least;
-  return Math.min(Math.max(n, from ?? n), most ?? Infinity);
+export const nearestIn = (
+  n,
+  { plainly: { above, least, most, whole } = {} },
+) => {
+  const from = above ?? least,
+    to = Math.min(Math.max(n, from ?? n), most ?? Infinity);
+  return whole ? Math.round(to) : to;
 };
 /** what a pair of levels must be */
 const LEVEL = { least: 0, most: 1 };
@@ -665,6 +762,11 @@ const sharesGiven = (shares, settings, given) =>
       typeof x === "string" ? (own(given, x) ?? settings[x]) : x,
     ]),
   );
+/** whose something is: "drop's", "slices'" */
+export const whose = (name) => `${name}'${name.endsWith("s") ? "" : "s"}`;
+/** what a number is one of */
+export const oneFor = ({ piece }) =>
+  `one number for ${piece ? `each ${piece}` : "the whole region"}`;
 /** the stricter of two bounds, either of which may be left out: the larger, or the smaller, as `pick` says */
 const stricter = (a, b, pick = Math.max) =>
   a === undefined || b === undefined ? (a ?? b) : pick(a, b);
@@ -678,6 +780,7 @@ const strictest = (a, b) => {
     above: stricter(a.above, b.above),
     least: stricter(a.least, b.least),
     most: most === Infinity ? undefined : most,
+    whole: a.whole || b.whole,
   };
 };
 /** whether an amount can be more than one number for the whole region: it holds a relief, or a setting that may be given one */
@@ -754,7 +857,11 @@ function checkerOf({ setting, value, takes }) {
           fail(at, `${x.relief} needs two or more to work on`);
         // arithmetic on numbers is a number; the bounds are those of what it gives
         return x.of.forEach((y, i) => {
-          read(y, { kind }, `${at}.of[${i}]`);
+          read(
+            y,
+            { kind, piece: option.piece, once: option.once },
+            `${at}.of[${i}]`,
+          );
         });
       }
       if (!Object.hasOwn(RELIEFS, x.relief))
@@ -763,10 +870,7 @@ function checkerOf({ setting, value, takes }) {
           `"${x.relief}" is not a relief; use one of ${[...Object.keys(RELIEFS), ...ARITHMETIC].join(", ")}`,
         );
       if (kind === "number" || kind === "levels")
-        fail(
-          at,
-          `must be one number for the whole region, not a relief (${x.relief})`,
-        );
+        fail(at, `must be ${oneFor(option)}, not a relief (${x.relief})`);
       return options(x, RELIEFS[x.relief], "relief", at);
     }
     if (!isNumber(x))
@@ -929,6 +1033,7 @@ function define(def, path, context) {
         under,
         whole,
         plainly,
+        piece: option.piece,
         move: sets,
         inCells,
         outside,
@@ -952,10 +1057,11 @@ function define(def, path, context) {
     was.under ??= under;
     was.whole ||= whole;
     was.plainly = strictest(was.plainly, plainly);
+    if (was.piece !== option.piece) was.piece = undefined;
     was.move = Math.min(was.move, sets);
   };
   // a value's own entries are numbers; `once` holds a value, or a number
-  const value = (v, at, outermost = true) => {
+  const value = (v, at, outermost = true, inPiece = false) => {
     if (!isValue(v)) {
       if (!isNumber(v))
         fail(
@@ -974,18 +1080,20 @@ function define(def, path, context) {
         at,
         `a perturbation can't use ${v.value}; it can use ${VALUES.join(", ")}`,
       );
-    checkForm(v, at, cells);
-    if (outermost && !cells) values.push([v, at]);
+    // one worked out for each piece counts the pieces, wherever the node stands
+    checkForm(v, at, inPiece ? null : cells);
+    if (outermost && !cells && !inPiece) values.push([v, at]);
     for (const k of ["min", "max", "from", "increment", "of"])
-      if (v[k] !== undefined) value(v[k], `${at}.${k}`, false);
+      if (v[k] !== undefined) value(v[k], `${at}.${k}`, false, inPiece);
     if (Array.isArray(v.values))
       v.values.forEach((x, i) => {
-        value(x, `${at}.values[${i}]`, false);
+        value(x, `${at}.values[${i}]`, false, inPiece);
       });
   };
   const { read, options } = checkerOf({
     setting,
-    value: (v, _option, at) => value(v, at),
+    value: (v, { piece, once }, at) =>
+      value(v, at, true, piece !== undefined && !once),
     takes: ["number", "varies"],
   });
   /** the moves of another perturbation: its settings are checked as options are, against what it takes; how many they are */
@@ -1009,7 +1117,8 @@ function define(def, path, context) {
       if (!option) fail(`${at}.settings`, noSetting(m.name, s, its));
       if (x === undefined) continue;
       if (!cells) sets = place + option.move;
-      read(x, option, `${at}.settings.${s}`);
+      // a setting is one number for the node, whatever takes it
+      read(x, { ...option, once: true }, `${at}.settings.${s}`);
     }
     const missing = missingSetting(its, given);
     if (missing) fail(`${at}.settings`, `"${m.name}" needs "${missing}"`);

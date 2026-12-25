@@ -1,7 +1,14 @@
 // toPng: SVG to PNG with resvg (WebAssembly), loaded on the first call. No system fonts, transparent background; every
 // image is read before drawing.
 
-import { around, drawnBox, layerBox, layersOf, without } from "./layers.js";
+import {
+  around,
+  drawnBox,
+  layerBox,
+  layersOf,
+  piecesBoxed,
+  without,
+} from "./layers.js";
 import { optionsOf } from "./util.js";
 
 const KEYS = ["width", "wasm", "images"];
@@ -252,14 +259,17 @@ const stops = (Resvg, svg, right, bottom) => {
  * resvg draws a group that is clipped, masked, faded or blended in a layer of its own, and cuts the layer to within twice
  * the canvas's size of the layer round it. So a layer that begins more than the picture's size above or left of it cuts
  * off part of the picture from the layers in it, and a layer wholly outside the limit stops resvg with an error. No layer
- * meets the limit on a canvas at least half as large as everything drawn. An SVG that can't be measured is drawn as it is
+ * meets the limit on a canvas at least half as large as everything drawn. An SVG that can't be measured is drawn as it is.
+ * `measured` is what to measure of an SVG with cuts (piecesBoxed), or null
  */
-const withRoom = (Resvg, resvg, given, width) => {
+const withRoom = (Resvg, resvg, given, width, measured) => {
   const parse = (s) => new Resvg(s, NO_FONTS);
   const root = rootOf(parse, given, resvg),
-    layers = root && layersOf(root.svg);
+    pieced = measured !== null,
+    svg = root && (pieced ? rootOf(parse, measured, resvg).svg : root.svg),
+    layers = root && layersOf(svg, pieced);
   if (!layers) return null;
-  const { svg, x, y, w, h } = root;
+  const { x, y, w, h } = root;
   // resvg's own rounding of the picture's size, which it scales in single precision
   const scaled = Math.fround(root.size[1] * Math.fround(width / root.size[0]));
   const [right, bottom] =
@@ -286,26 +296,28 @@ const withRoom = (Resvg, resvg, given, width) => {
     svg,
     layers.growth,
     svg === given ? resvg : undefined,
+    pieced,
   );
   if (!cuts(all) && !nestedMayStop(all)) return null;
   const { holders, others } = layers,
     held =
-      holders.length && drawnBox(parse, without(svg, others), layers.growth);
+      holders.length &&
+      drawnBox(parse, without(svg, others), layers.growth, undefined, pieced);
   // what is in a filter may begin to the left of its layer, which begins in the picture
   const least = layers.filtered ? -1 : -2;
   const mayStop =
     reach(all).some(([from, to]) => from < least || to > 2) ||
     nestedMayStop(held);
   let box = null;
-  if (mayStop && stops(Resvg, svg, right, bottom)) box = all;
+  if (mayStop && stops(Resvg, root.svg, right, bottom)) box = all;
   // the box of them all may be larger than what a turned one covers, so each is then measured by itself, but one with a
   // filter, whose region resvg doesn't measure
   else if (cuts(held))
     for (const el of holders) {
-      const own = el.filtered ? held : layerBox(parse, svg, el);
+      const own = el.filtered ? held : layerBox(parse, svg, el, pieced);
       if (cuts(own)) box = box ? around(box, own) : own;
     }
-  const larger = box && roomier(svg, root, box, right, bottom);
+  const larger = box && roomier(root.svg, root, box, right, bottom);
   if (!larger) return null;
   if (larger.drawn <= MOST_DRAWN) return larger;
   resvg.free();
@@ -344,20 +356,35 @@ export async function toPng(svg, opts = {}) {
       "toPng's images must be a function, async (href) => Uint8Array",
     );
   const { Resvg } = await load(wasm);
-  const placed = placeImages(svg);
-  let resvg;
-  try {
-    resvg = new Resvg(placed.svg, {
-      ...NO_FONTS,
-      fitTo:
-        width === undefined
-          ? { mode: "original" }
-          : { mode: "width", value: width },
-    });
-  } catch (e) {
-    throw new Error(`toPng can't read the SVG: ${e?.message ?? e}`);
+  const read = (given) => {
+    try {
+      return new Resvg(given, {
+        ...NO_FONTS,
+        fitTo:
+          width === undefined
+            ? { mode: "original" }
+            : { mode: "width", value: width },
+      });
+    } catch (e) {
+      throw new Error(`toPng can't read the SVG: ${e?.message ?? e}`);
+    }
+  };
+  let boxed = piecesBoxed(svg),
+    placed = placeImages(boxed.svg),
+    resvg = read(placed.svg);
+  if (boxed.layered && stops(Resvg, placed.svg, resvg.width, resvg.height)) {
+    resvg.free();
+    boxed = piecesBoxed(svg, false);
+    placed = placeImages(boxed.svg);
+    resvg = read(placed.svg);
   }
-  const larger = withRoom(Resvg, resvg, placed.svg, width);
+  const larger = withRoom(
+    Resvg,
+    resvg,
+    placed.svg,
+    width,
+    boxed.pieced ? placeImages(boxed.measured).svg : null,
+  );
   if (larger) {
     resvg.free();
     resvg = new Resvg(larger.svg, { ...NO_FONTS, crop: larger.crop });

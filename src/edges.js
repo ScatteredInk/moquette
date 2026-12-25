@@ -75,6 +75,21 @@ export function wedgePast(cell, by, frame) {
   return [0, side, far, side];
 }
 
+/** how far apart those are in a frame, in its units */
+const apartIn = ({ scale }) =>
+  RING / Math.max(1, Math.floor(RING / Math.max(STEP, 1 / scale)));
+/**
+ * Lengths past the sides of a region, `long` and `high`, in the frame's units, each made larger until the points reachOf tries
+ * there lie where they do with the region not open. What a tine drags comes to a tip narrower than they are apart
+ */
+export function wholeSteps(frame, [long, high], past) {
+  const apart = apartIn(frame),
+    // no more than a whole number, for how many there are to be rounded up from
+    to = (n, from) =>
+      Math.ceil((from + n) / apart - 1e-6) * apart - from - 1e-9;
+  return past.map((n, i) => (n > 0 ? to(n, [0, 0, long, high][i]) : 0));
+}
+
 /**
  * What the moves bring into a region, open by `by` already, from past its sides. Points are tried in rings outward until
  * none of a ring lands in the region and points have landed all over it; in a small region they are a page unit apart. `tried` is told how many each ring takes.
@@ -89,8 +104,8 @@ export function reachOf(frame, moves, cell, by, tried) {
     unit = 1 / frame.scale,
     [left, top, right, bottom] = (by ?? [0, 0, 0, 0]).map((n) => n / side),
     [x0, y0, x1, y1] = [-left, -top, frame.w + right, frame.h + bottom],
-    layers = Math.max(1, Math.floor(RING / Math.max(STEP, unit))),
-    apart = RING / layers,
+    apart = apartIn(frame),
+    layers = Math.round(RING / apart),
     past = [0, 0, 0, 0],
     // whether the last ring there is still lands in the region, by the side it lies past: what is farther out may too
     farther = [false, false, false, false],
@@ -241,9 +256,12 @@ export function ringsPast({ cell, by, cx, cy, most }, larger) {
   return rings;
 }
 
+/** whether a drawing holds something that isn't where its path data says: a reused cell, or a piece of a cut that is moved */
+export const isMoved = (svg) =>
+  svg.includes("<use ") || svg.includes('isolate" transform="');
 /** whether a drawing's outlines and lines reach into a cell, by more than neighbouring pieces overlap */
 export function reachesInto(svg, cell) {
-  if (svg.includes("<use ")) return true;
+  if (isMoved(svg)) return true;
   const into = intoCell(cell.m),
     [a, b, c, d] = cell.m,
     unit = 1 / Math.sqrt(Math.abs(a * d - b * c));

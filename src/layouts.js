@@ -498,7 +498,9 @@ export function renderLayout(layout, w, h, env) {
     bend: !finding,
     kept: plating?.kept,
     whole: plating ? inEveryInk : undefined,
-    ...(F ? { reuse: false, inBend: F.pctx.inBend } : {}),
+    ...(F
+      ? { reuse: false, inBend: F.pctx.inBend, bentLater: F.pctx.bentLater }
+      : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
   });
   /** what `draw` draws, given the colours, of the overprinting node being drawn when none of its inks are left out */

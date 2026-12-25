@@ -2,10 +2,13 @@
 // scripts/browser-snapshot.mjs bundles this file and draws them in each browser. It uses nothing but JavaScript itself.
 
 const FIRST = ["tine", "comb", "wave", "stir", "fisheye", "tilt"];
-/** the library's perturbations that need no image, in the order they are listed */
-export const NAMES = [...FIRST, "curls", "drift", "drop", "sprinkle"];
-/** all of them */
-export const LISTED = [...NAMES, "wrap", "engrave", "lift"];
+/** those that cut the drawing into pieces */
+export const CUTS = ["slices", "rings", "bookmatch", "kaleidoscope"];
+const BENDS = [...FIRST, "curls", "drift", "drop", "sprinkle"];
+/** the library's perturbations that need no image */
+export const NAMES = [...BENDS, ...CUTS];
+/** all of them, in the order they are listed */
+export const LISTED = [...BENDS, "wrap", "engrave", "lift", ...CUTS];
 const SIZES = [
   [160, 160],
   [50, 160],
@@ -701,6 +704,177 @@ export function parted(lib) {
   };
 }
 
+/** drawings cut into pieces: name → the drawings */
+export function cutCases(lib) {
+  const { cycle, ground, layers, multiply, perturb, repeat, shape, slip } = lib,
+    { checker, seigaiha } = lib.PATTERNS;
+  const dots = layers(
+    ground("base"),
+    repeat({ across: 4 }, shape("circle", { size: 0.7, colour: "a" })),
+  );
+  const at = (pattern, sizes = SIZES.slice(0, 1), node = {}, extra = {}) =>
+    sizes.map((size) => bend(lib, pattern, size, node, extra));
+  const out = {};
+  for (const name of CUTS)
+    out[`pieces: ${name}`] = () => [
+      ...at(perturb(name, {}, seigaiha), SIZES),
+      ...at(perturb(name, { at: [0.2, 1.1] }, checker)),
+    ];
+  out["pieces: slices, then a comb"] = () =>
+    at(perturb("comb", {}, perturb("slices", { spacing: 0.25 }, dots)));
+  out["pieces: a comb, then slices"] = () =>
+    at(perturb("slices", { spacing: 0.25 }, perturb("comb", {}, dots)));
+  out["pieces: rings, then a kaleidoscope"] = () =>
+    at(perturb("kaleidoscope", {}, perturb("rings", { spacing: 0.2 }, dots)));
+  const { around, cutout, fill } = lib,
+    sheet = cutout({ shape: "square", size: [0.6, 0.25], colour: "c" }),
+    parted = (pattern, wrap = (fill) => fill) =>
+      at(
+        pattern,
+        undefined,
+        {},
+        {
+          layouts: { one: around({}, wrap(fill({ pattern: "drawn" })), sheet) },
+        },
+      );
+  out["pieces: parted round a sheet"] = () => [
+    ...CUTS.flatMap((name) => parted(perturb(name, {}, checker))),
+    ...parted(dots, (fill) => perturb("slices", { spacing: 0.25 }, fill)),
+    ...parted(dots, (fill) =>
+      perturb("bookmatch", {}, perturb("comb", {}, fill)),
+    ),
+  ];
+  out["pieces: two cuts, then a stir"] = () =>
+    at(
+      perturb(
+        "stir",
+        {},
+        perturb("bookmatch", {}, perturb("rings", { spacing: 0.3 }, checker)),
+      ),
+    );
+  const wrap = (x) => perturb("wrap", { round: 4 }, x);
+  out["pieces: rolled by a wrap"] = () =>
+    CUTS.flatMap((name) => at(wrap(perturb(name, {}, checker))));
+  out["pieces: bent, then rolled by a wrap"] = () =>
+    at(wrap(perturb("wave", {}, perturb("slices", {}, dots))));
+  out["pieces: rolled by a wrap, with holes"] = () =>
+    at(
+      perturb(
+        "drop",
+        { holds: ground("c") },
+        wrap(perturb("drop", {}, perturb("rings", {}, dots))),
+      ),
+    );
+  out["pieces: of a rolled drawing"] = () =>
+    CUTS.flatMap((name) => at(perturb(name, {}, wrap(checker))));
+  out["pieces: of a rolled drawing, twice"] = () => [
+    ...at(perturb("stir", {}, perturb("slices", {}, wrap(dots)))),
+    ...at(perturb("kaleidoscope", {}, wrap(perturb("slices", {}, dots)))),
+    ...at(perturb("rings", {}, wrap(dots)), undefined, { overprint: "all" }),
+  ];
+  out["pieces: round a hole"] = () =>
+    at(
+      perturb(
+        "bookmatch",
+        {},
+        perturb("drop", { holds: ground("c") }, seigaiha),
+      ),
+    );
+  out["pieces: a hole in them"] = () =>
+    at(perturb("drop", { holds: ground("c") }, perturb("rings", {}, checker)));
+  out["pieces: in a lattice's cells"] = () =>
+    CUTS.flatMap((name) => at(repeat({ across: 2 }, perturb(name, {}, dots))));
+  out["pieces: in a turned region"] = () =>
+    at(lib.turn(25, perturb("rings", {}, seigaiha)));
+  out["pieces: in films"] = () =>
+    ["inks", "all"].flatMap((overprint) => [
+      ...at(perturb("rings", {}, dots), undefined, { overprint }),
+      ...at(perturb("bookmatch", {}, printed(lib, overprint))),
+    ]);
+  out["pieces: a look's own"] = () =>
+    at(
+      perturb("weave", { step: 0.1 }, seigaiha),
+      undefined,
+      {},
+      {
+        perturbations: {
+          weave: {
+            settings: { step: 0.05 },
+            moves: [
+              slip({
+                along: 90,
+                at: [0.5, 0.5],
+                spacing: 0.125,
+                by: multiply("step", cycle(1, -1)),
+              }),
+            ],
+          },
+        },
+      },
+    );
+  return out;
+}
+/** the same, drawn */
+export const cut = (lib) =>
+  Object.fromEntries(
+    Object.entries(cutCases(lib)).map(([k, draw]) => [k, draw()]),
+  );
+
+/**
+ * Pieces of one colour, "a", that lies over another or over what is under the pattern: name → an SVG, 240 by 240. A line of
+ * what lies beneath, where two pieces meet, is a fault
+ */
+export function seams(lib) {
+  const { ground, layers, perturb, shape } = lib;
+  const over = {
+    "a ground": layers(
+      ground("base"),
+      shape("square", { size: 3, colour: "a" }),
+    ),
+    "what is under": ground("a"),
+    "what is under, with no ground": layers(
+      shape("square", { size: 3, colour: "a" }),
+    ),
+  };
+  const ways = {
+    "bookmatch along 70": (x) => perturb("bookmatch", { along: 70 }, x),
+    "kaleidoscope along 7": (x) => perturb("kaleidoscope", { along: 7 }, x),
+    "slices along 20": (x) => perturb("slices", { along: 20 }, x),
+    rings: (x) => perturb("rings", {}, x),
+    "a kaleidoscope, then a stir": (x) =>
+      perturb("stir", {}, perturb("kaleidoscope", { along: 7 }, x)),
+    // each tine drags the top edge down to a tip
+    "a comb, then slices": (x) =>
+      perturb("slices", { along: 20 }, perturb("comb", { strength: 0.7 }, x)),
+    // where the stir is strongest it squeezes the pieces to a tenth of their width
+    "slices, then a strong stir": (x) =>
+      perturb("stir", { strength: 600 }, perturb("slices", {}, x)),
+  };
+  return Object.fromEntries(
+    Object.entries(over).flatMap(([under, pattern]) =>
+      Object.entries(ways).map(([way, make]) => [
+        `${way}, over ${under}`,
+        bend(lib, make(pattern), [240, 240]),
+      ]),
+    ),
+  );
+}
+/** how far such a picture's pixels are from its colour at most, of 255, leaving out its edges */
+export function seamsShow(pixels, width) {
+  const colour = [1, 3, 5].map((i) =>
+      Number.parseInt(COLOURS.a.slice(i, i + 2), 16),
+    ),
+    edge = width / 60;
+  let most = 0;
+  for (let y = edge; y < width - edge; y++)
+    for (let x = edge; x < width - edge; x++)
+      for (let k = 0; k < 3; k++) {
+        const far = pixels[4 * (y * width + x) + k] - colour[k];
+        most = Math.max(most, far, -far);
+      }
+  return most;
+}
+
 /** two holes that meet, the later holding nothing: the ground shows in all of it, and what the first holds beside it */
 export function holesThatMeet(lib) {
   const { ground, perturb } = lib;
@@ -981,3 +1155,56 @@ export const clippedPieces = (lib) => {
  */
 export const meetsWhole = (drawn, faulty) =>
   drawn.line <= Math.max(0.2, faulty.line / 5);
+
+/** the same for drawings in pieces: name → a function that gives its SVG */
+export function cutPictures(lib) {
+  const { perturb, PATTERNS } = lib,
+    size = [240, 240];
+  const picture = (name, pattern) =>
+    bend(lib, perturb(name, {}, PATTERNS[pattern]), size);
+  return {
+    "seigaiha, slices": () => picture("slices", "seigaiha"),
+    "seigaiha, rings": () => picture("rings", "seigaiha"),
+    "seigaiha, bookmatch": () => picture("bookmatch", "seigaiha"),
+    "seigaiha, kaleidoscope": () => picture("kaleidoscope", "seigaiha"),
+    "seigaiha, slices, stir": () =>
+      bend(
+        lib,
+        perturb("stir", {}, perturb("slices", {}, PATTERNS.seigaiha)),
+        size,
+      ),
+    "seigaiha, rings, kaleidoscope": () =>
+      bend(
+        lib,
+        perturb("kaleidoscope", {}, perturb("rings", {}, PATTERNS.seigaiha)),
+        size,
+      ),
+    "checker, slices, wrap": () =>
+      bend(
+        lib,
+        perturb("wrap", {}, perturb("slices", {}, PATTERNS.checker)),
+        size,
+      ),
+    "seigaiha, wrap, slices": () =>
+      bend(
+        lib,
+        perturb("slices", {}, perturb("wrap", {}, PATTERNS.seigaiha)),
+        size,
+      ),
+    "seigaiha, rings in cells": () =>
+      bend(
+        lib,
+        lib.repeat({ across: 3 }, perturb("rings", {}, PATTERNS.seigaiha)),
+        size,
+      ),
+    "seigaiha, kaleidoscope in cells": () =>
+      bend(
+        lib,
+        lib.repeat(
+          { across: 3 },
+          perturb("kaleidoscope", {}, PATTERNS.seigaiha),
+        ),
+        size,
+      ),
+  };
+}

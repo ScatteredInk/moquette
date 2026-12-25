@@ -30,7 +30,7 @@ import {
   outlineName,
   TAKEN,
 } from "./compact.js";
-import { apply } from "./geometry.js";
+import { apply, mul, pathData, translate } from "./geometry.js";
 import { joined, movePath, shortest, writePath } from "./moved-path.js";
 import { mayShare, oneWayRound, sharedPaths } from "./shared-paths.js";
 import { comesTo, partsOver } from "./underside.js";
@@ -56,6 +56,14 @@ const onCurve = (a, p, q, b, t) => {
       s * s * (s * a[k] + 3 * t * p[k]) + t * t * (3 * s * q[k] + t * b[k]),
   );
 };
+/** a bent line, by its segments, as short straight ones, each [from, to], closed as a fill is */
+const straightLines = (segments) => {
+  const points = segments.flatMap(([a, p, q, b], i) => [
+    ...(i ? [] : [a]),
+    ...(q ? CURVE.map((t) => onCurve(a, p, q, b, t)) : [p]),
+  ]);
+  return points.map((p, i) => [points.at(i - 1), p]);
+};
 /** the last decimal place written, as a share of a unit, and what path data begins with */
 const UNIT = 10,
   FIRST = /^M-?(?:\d+\.?\d*|\.\d+) ?-?(?:\d+\.?\d*|\.\d+)/;
@@ -76,6 +84,37 @@ export const heldIn = (view, to, reach = 0) => {
     return [Math.min(Math.max(q[0], x0), x1), Math.min(Math.max(q[1], y0), y1)];
   };
 };
+
+/**
+ * What a fold lays double of an outline, to paint over it as bendDrawing does over a fill without an outline: bent lines.
+ * There are none where it needs none or they can't be made
+ * @param {Array<Array<string | number>>} commands  the outline, before it is bent
+ * @param {Array<{ segments: number[][][] }>} lines  its lines, bent
+ * @param {object | null} mending  bendDrawing's
+ * @param {number[]} seen  the box of what shows
+ * @param {object} fit  fitOf's
+ */
+export function paintedOver(commands, lines, mending, seen, fit) {
+  if (!mending || !commands.length) return [];
+  try {
+    return partsOver(
+      {
+        commands,
+        box: boxOf(commands),
+        bent: lines.flatMap(({ segments }) => straightLines(segments)),
+        seen,
+      },
+      mending.places(),
+      [0, 0],
+      true,
+      mending.count,
+    ).map((d) => movePath(pathCommands(d), heldIn(seen, mending.move), fit));
+  } catch (e) {
+    // one couldn't be cut out, or no more may be done
+    if (e.constructor !== Error) throw e;
+    return [];
+  }
+}
 
 /* ── reading ── */
 const NUMBERS = { M: 2, L: 2, H: 1, V: 1, A: 7, C: 6, Q: 4 };
@@ -210,6 +249,18 @@ const translated = (attrs) => {
   const moved = /^translate\((\S+) (\S+)\)$/.exec(attrs.transform ?? "");
   return moved ? [Number(moved[1]), Number(moved[2])] : null;
 };
+/** the matrix a piece of a cut is turned or mirrored by (pieces.js), or null for any other transform */
+const turnedBy = ({ transform = "" }) =>
+  transform.startsWith("matrix(")
+    ? transform.slice(7, -1).split(" ").map(Number)
+    : null;
+/* A place in a drawing is an offset, or a matrix in what is turned */
+const movedOn = (at, [dx, dy]) =>
+  at.length > 2 ? mul(at, translate(dx, dy)) : [at[0] + dx, at[1] + dy];
+const turnedOn = (at, m) => mul(at.length > 2 ? at : translate(...at), m);
+/** a path's data at a place, and the offset it is still to be moved by */
+const outlineAt = (d, at) =>
+  at.length > 2 ? { d: pathData(pathCommands(d), at), at: [0, 0] } : { d, at };
 /** a tag's attributes in two: what the paths in it take from it, and its own */
 function taken(attrs) {
   const style = {},
@@ -253,14 +304,22 @@ function matched(parts) {
   };
   look(parts);
 }
-function partsOf({ root, ids }) {
-  const copies = new Map();
+/**
+ * The parts of a drawing. In the pieces of a cut a film's mask or its filter can be drawn more than once: `films` holds the
+ * ids there are, and one that is among them is given another by `newId`
+ */
+function partsOf({ root, ids }, at, films, newId) {
+  const copies = new Map(),
+    // the masks and filters written once for several pieces, which are read where they are named
+    shared = new Set();
   const uses = (element) => {
     for (const c of element.children) {
       if (c.tag === "use") {
         const of = ids.get(c.attrs.href.slice(1));
         copies.set(of, (copies.get(of) ?? 1) + 1);
       }
+      if (element.tag === "defs" && (c.tag === "mask" || c.tag === "filter"))
+        shared.add(c.attrs.id);
       uses(c);
     }
   };
@@ -276,54 +335,119 @@ function partsOf({ root, ids }) {
     )
       clips.push(
         c.children.map((p) => ({
-          d: p.attrs.d,
-          at,
+          ...outlineAt(p.attrs.d, at),
           attrs: {},
           edge: Number(c.attrs.edge ?? OVERLAP),
         })),
       );
     return clips;
   };
+  /** what a mask or a filter is called in a copy of what holds it: `names` are those of the copy */
+  const nameIn = (names, id) => {
+    if (!names.has(id)) names.set(id, films.has(id) ? newId() : id);
+    films.add(names.get(id));
+    return names.get(id);
+  };
+  /** attributes with the masks and filters they name by their names in a copy, and those that are read here, as parts */
+  const naming = (attrs, at, names) => {
+    const read = [];
+    for (const k of ["mask", "filter"]) {
+      const id = named(attrs[k]);
+      if (id === undefined) continue;
+      const own = shared.has(id) ? new Map() : names;
+      attrs = { ...attrs, [k]: `url(#${nameIn(own, id)})` };
+      if (shared.has(id))
+        read.push(...partsIn(ids.get(id), at, {}, false, own));
+    }
+    return [attrs, read];
+  };
   /**
-   * The parts of an element at an offset, in groups that give it `style`; `alone` when it isn't in a cell, and `ringed` when it
+   * The parts of an element at a place, in groups that give it `style`; `alone` when it isn't in a cell, and `ringed` when it
    * is one of a wrap's row, whether or not it is written again
    */
-  const read = (element, at, style, alone, ringed = false) => {
+  const partsIn = (element, at, style, alone, names, ringed = false) => {
     const { tag, attrs, children } = element,
       [mine, own] = taken(attrs),
       given = { ...style, ...mine },
       inside = (from = at, outside = alone) =>
-        children.flatMap((c) => read(c, from, given, outside));
+        children.flatMap((c) => partsIn(c, from, given, outside, names));
     switch (tag) {
+      case "defs":
+        return [];
       case "path": {
-        const { d, ...rest } = own;
+        const { d, id: _, ...rest } = own;
         // what SVG takes a line's corners to be when it doesn't say
         if (given["stroke-linejoin"] === "miter")
           delete given["stroke-linejoin"];
-        return [{ d, at, attrs: { ...given, ...rest } }];
+        return [{ ...outlineAt(d, at), attrs: { ...given, ...rest } }];
       }
       // read with the group it clips
       case "clipPath":
         return [];
-      case "use":
-        return read(
-          ids.get(attrs.href.slice(1)),
-          [at[0] + Number(attrs.x ?? 0), at[1] + Number(attrs.y ?? 0)],
-          style,
-          alone,
-        );
+      case "use": {
+        const turned = turnedBy(attrs),
+          moved = translated(attrs) ?? [
+            Number(attrs.x ?? 0),
+            Number(attrs.y ?? 0),
+          ],
+          parts = partsIn(
+            ids.get(attrs.href.slice(1)),
+            turned ? turnedOn(at, turned) : movedOn(at, moved),
+            style,
+            alone && !turned,
+            new Map(),
+          );
+        return attrs.style
+          ? [{ group: "g", attrs: { style: attrs.style }, clip: null, parts }]
+          : parts;
+      }
       case "mask":
-        return [{ group: tag, attrs: own, clip: null, parts: inside() }];
+        return [
+          {
+            group: tag,
+            attrs: { ...own, id: nameIn(names, own.id) },
+            clip: null,
+            parts: inside(),
+          },
+        ];
       case "rect": {
         // an ink bent already has the clip it was bent in
-        const { "clip-path": by, ...rest } = own;
-        return [{ rect: { ...given, ...rest }, clips: clipsOf(by, at) }];
+        const { "clip-path": by, ...rest } = own,
+          [its, read] = naming(rest, at, names);
+        return [
+          ...read,
+          { rect: { ...given, ...its }, clips: clipsOf(by, at) },
+        ];
       }
       case "filter":
-        return [{ filter: element }];
+        return [
+          {
+            filter: {
+              ...element,
+              attrs: { ...attrs, id: nameIn(names, attrs.id) },
+            },
+          },
+        ];
+    }
+    const turned = turnedBy(attrs);
+    if (turned) {
+      const parts = inside(turnedOn(at, turned), false);
+      return attrs.style
+        ? [{ group: tag, attrs: { style: attrs.style }, clip: null, parts }]
+        : parts;
     }
     const moved = translated(attrs),
-      from = moved ? [at[0] + moved[0], at[1] + moved[1]] : at;
+      from = moved ? movedOn(at, moved) : at;
+    // a piece of a cut that is only moved along
+    if (moved && attrs.style)
+      return [
+        {
+          group: tag,
+          attrs: { style: attrs.style },
+          clip: null,
+          parts: inside(from),
+        },
+      ];
     if (moved || attrs.id !== undefined) {
       const cell = alone && (ringed || copies.has(element)),
         parts = inside(from, alone && !cell);
@@ -335,11 +459,14 @@ function partsOf({ root, ids }) {
       return [
         {
           ring: true,
-          parts: children.flatMap((c) => read(c, at, given, alone, true)),
+          parts: children.flatMap((c) =>
+            partsIn(c, at, given, alone, names, true),
+          ),
         },
       ];
     if (!Object.keys(own).length) return inside();
-    const { "clip-path": by, ...rest } = own,
+    const { "clip-path": by, ...others } = own,
+      [rest, read] = naming(others, at, names),
       clips = clipsOf(by, at),
       last = clips.pop() ?? null;
     // one clipped to several is read as a group in a group
@@ -347,13 +474,15 @@ function partsOf({ root, ids }) {
       (parts, clip) => [{ group: "g", attrs: {}, clip, parts }],
       inside(),
     );
-    return [{ group: tag, attrs: rest, clip: last, parts }];
+    return [...read, { group: tag, attrs: rest, clip: last, parts }];
   };
-  return root.children.flatMap((c) => read(c, [0, 0], {}, true));
+  const names = new Map();
+  return root.children.flatMap((c) => partsIn(c, at, {}, true, names));
 }
 
 /** the parts of a drawing, read back from its SVG */
-export const drawingParts = (svg) => partsOf(elementsOf(svg));
+export const drawingParts = (svg) =>
+  partsOf(elementsOf(svg), [0, 0], new Set(), () => "");
 
 /* ── writing ── */
 const attributes = (attrs, without = []) =>
@@ -403,6 +532,10 @@ const SEAM_SHARE = 1 / 12;
 const SMALLEST = 0.1;
 /** what a clip lies outside what it is of, so that neighbours overlap, unless it says more */
 const OVERLAP = 0.25;
+/** how far past its clip what it clips is kept in a wrap that is still to be bent, which may squeeze it, in page units */
+const SQUEEZED = 8;
+/** the same along a strip rolled at a scale: no more than 3 times it, as the scale is next to nothing at the centre */
+const squeezedIn = (by) => Math.min(3 * SQUEEZED, SQUEEZED / by);
 const tenth = (n) => Math.round(n * 10) / 10;
 /** a line's attributes with its stroke scaled: its width to a tenth, or to a hundredth where it is `exact`, and its dashes */
 function scaledStroke(attrs, by, exact) {
@@ -463,7 +596,8 @@ export const clipPaths = (clips, ids, outer = "") =>
     .join("");
 
 /**
- * @param {string} svg  the drawing, as a pattern node writes it
+ * @param {string | { root: object, ids: Map<string, object> }} svg  the drawing, as a pattern node writes it, or read by
+ *   elementsOf
  * @param {{
  *   move: (point: [number, number]) => [number, number],
  *   again?: (point: [number, number]) => [number, number],
@@ -482,6 +616,7 @@ export const clipPaths = (clips, ids, outer = "") =>
  *   leftOut?: Array<"copies" | "sharing" | "repeats" | "hidden">,
  *   roll?: {
  *     long: number,
+ *     later?: boolean,
  *     tall: number,
  *     alone: boolean,
  *     unseen: number,
@@ -497,6 +632,9 @@ export const clipPaths = (clips, ids, outer = "") =>
  *     region: Array<Array<string | number>>,
  *   },
  *   thicken?: (parts: object[], fit: { tolerance: number, step: number }) => object[],
+ *   films?: Set<string>,
+ *   at?: number[],
+ *   insideOf?: (commands: Array<Array<string | number>>, filled: boolean, reach: number) => Array<Array<string | number>>,
  * }} options  `move` gives where a point on the page goes, and `again` the same where a point is only compared with one moved
  *   already, and `early` the same as `move` where one is moved only to be compared; `folding.reached` is set by `move` for a point that comes to where the drawing is folded; `finest`, the smallest
  *   length `move` varies over; `box`, [left, top, right, bottom], what shows; `clip`, path data to clip the bent drawing to,
@@ -513,7 +651,11 @@ export const clipPaths = (clips, ids, outer = "") =>
  *   `scaleAt` how much larger a place in the strip is drawn, `step` the matrix on the page that a step in the strip is and
  *   `stepText` the same as an SVG transform, `copied` is told of each copy, and `region` is what a shape that covers
  *   the strip is written as; `thicken` gives the drawing's parts with those that a thicken makes in place of its own, which
- *   are bent already
+ *   are bent already;
+ *   `films` holds
+ *   the ids of the masks and filters in the other pieces of a cut, bent before.
+ *   In a piece of a cut, `insideOf(commands, filled, reach)` gives what of an outline, and `reach` page units round it once it is
+ *   bent, can show in the piece
  * @returns {string}  SVG, "" when nothing shows
  */
 export function bendDrawing(
@@ -536,6 +678,9 @@ export function bendDrawing(
     leftOut = [],
     roll = null,
     thicken = (parts) => parts,
+    films = new Set(),
+    at = [0, 0],
+    insideOf = null,
   },
 ) {
   /** takes work done to write less from what is allowed for it: whether any is left */
@@ -551,7 +696,9 @@ export function bendDrawing(
     whole = ` x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"`,
     BOX = ["x", "y", "width", "height"];
   /** the ids of the masks something shows in: an ink with any other shows nothing */
-  const masks = new Set();
+  const masks = new Set(),
+    // and of those read so far that nothing shows in
+    nothing = new Set();
 
   /* ── bending ── */
   /** where `to` takes a point, for a path that reaches `reach` past its outline. One moved farther outside what shows than its
@@ -678,14 +825,6 @@ export function bendDrawing(
   };
   const asData = (commands) => commands.map((c) => c.join(" ")).join("");
   const isFolded = (part) => bentOf(part).folded || holdsFold(part);
-  /** a bent line as short straight ones, each [from, to], closed as a fill is */
-  const linesOf = (line) => {
-    const points = segmentsOf(line).flatMap(([a, p, q, b], i) => [
-      ...(i ? [] : [a]),
-      ...(q ? CURVE.map((t) => onCurve(a, p, q, b, t)) : [p]),
-    ]);
-    return points.map((p, i) => [points.at(i - 1), p]);
-  };
   /**
    * The parts of a fill a fold lays double, as paths of their own to paint over the fill's (partsOver): none when it comes to no
    * fold or needs none. Where they can't be made they are left out, and the fold shows what is under it
@@ -721,7 +860,9 @@ export function bendDrawing(
             {
               commands,
               box: boxOf(commands),
-              bent: bentOf(part).lines.flatMap((line) => linesOf(line)),
+              bent: bentOf(part).lines.flatMap((line) =>
+                straightLines(segmentsOf(line)),
+              ),
               seen,
             },
             mending.places(),
@@ -1023,6 +1164,13 @@ export function bendDrawing(
       const made = nodeOf(part, view);
       return made ? [made] : [];
     });
+  /** whether a mask is the outline of a piece of a cut, or of a cell that holds one (pieces.js) */
+  const isOutline = ({ parts }) =>
+    parts.every(
+      ({ attrs, d }) => d && (attrs.fill === "#fff" || "seam" in attrs),
+    );
+  /** the masks that are, by their ids, each with the box of what it shows */
+  const closed = new Map();
   /** a group, a mask, a rectangle or a filter, as a node with the box it paints, or null when nothing in it shows */
   const nodeOf = (part, view) => {
     if (part.filter)
@@ -1054,9 +1202,12 @@ export function bendDrawing(
     }
     if (part.group === "mask") {
       const children = drawn(part.parts, view);
-      if (!children.length) return null;
+      if (!children.length) {
+        nothing.add(part.attrs.id);
+        return null;
+      }
       masks.add(part.attrs.id);
-      return {
+      const one = {
         box: EVERYWHERE,
         node: {
           tag: "mask",
@@ -1064,19 +1215,32 @@ export function bendDrawing(
           children,
         },
       };
+      if (isOutline(part)) {
+        const shown = listOf(part.parts, view);
+        closed.set(part.attrs.id, {
+          one,
+          box: shown.reduce((b, { box }) => around(b, box), NOWHERE),
+        });
+      }
+      return one;
     }
+    // a piece whose outline is out of sight
+    if (nothing.has(named(part.attrs.mask))) return null;
     if (!part.clip) {
-      const children = drawn(part.parts, view);
-      return children.length
-        ? {
-            box: EVERYWHERE,
-            node: {
-              tag: part.group,
-              attrs: () => attributes(part.attrs),
-              children,
-            },
-          }
-        : null;
+      const mask = closed.get(named(part.attrs.mask)),
+        // an outline shows no more than it holds
+        children = drawn(part.parts, mask ? within(view, mask.box) : view);
+      if (children.length)
+        return {
+          box: mask?.box ?? EVERYWHERE,
+          node: {
+            tag: part.group,
+            attrs: () => attributes(part.attrs),
+            children,
+          },
+        };
+      if (mask) mask.one.hidden = true;
+      return null;
     }
     // a clip shows what any path in it holds, so what is painted over a shape stands there beside it
     const outlines = outlinesOf(part.clip, view),
@@ -1148,19 +1312,36 @@ export function bendDrawing(
   const flat = (list) =>
     list.flatMap((one) => (one.cell ? flat(one.held) : [one]));
   /** marks the shapes of a list that later ones hide. The same shapes, in another cell say, get the same answer */
-  const findHidden = (list) => {
+  const findHidden = (list, { alone = false } = {}) => {
     if (!saves("hidden")) return;
+    // of a piece of a cut, what lies outside the piece neither shows nor has to be hidden
+    const shownOf = ({ part }) =>
+      insideOf && !alone && !isDashed(part) && !isFolded(part)
+        ? insideOf(
+            commandsOf(part),
+            part.attrs.fill !== "none",
+            strokeReach(part.attrs),
+          )
+        : commandsOf(part);
     const shapes = flat(list)
       .filter((one) => one.part)
-      .map((one) => ({
+      .map((one) => ({ one, commands: shownOf(one) }))
+      .filter(({ one, commands }) => {
+        // what a thicken made has no path data, only its lines
+        const outside = !commands.length && one.part.d !== "";
+        if (outside) one.hidden = true;
+        return !outside;
+      })
+      .map(({ one, commands }) => ({
         one,
+        commands,
         // a shape that comes to a fold neither hides nor is hidden, nor is the ground
         seals:
           isSealed(one.part.flat ?? one.part.attrs) &&
           !isFolded(one.part) &&
           !holds(one.box, box),
       }));
-    const key = `hidden ${shapes
+    const key = `hidden ${alone} ${shapes
       .map(({ one: { part }, seals }) => `${seals} ${part.at} ${part.d}`)
       .join(";")}`;
     if (!spend(shapes.length)) return;
@@ -1168,10 +1349,7 @@ export function bendDrawing(
       kept.set(
         key,
         hiddenShapes(
-          shapes.map(({ one, seals }) => ({
-            commands: commandsOf(one.part),
-            seals,
-          })),
+          shapes.map(({ commands, seals }) => ({ commands, seals })),
           allowed,
         ),
       );
@@ -1310,7 +1488,8 @@ export function bendDrawing(
           path.wanted = undefined;
           for (const over of oversOf(path)) over.wanted = undefined;
         }
-        findHidden(own);
+        // its copies show other parts of it
+        findHidden(own, { alone: true });
         defined.set(like, { children: nodesOf(own), id: naming(), cell });
       }
       return defined.get(like);
@@ -1377,10 +1556,21 @@ export function bendDrawing(
   const isSmall = (b) => Math.max(b[2] - b[0], b[3] - b[1]) < SMALLEST;
   /**
    * Says of each path whether it goes round, as a lattice's cells do: what doesn't is cut at the strip's ends. And what clips
-   * it: `bounds` is the box round that
+   * it: `bounds` is the box round that. The mask of a piece of a cut clips what it is of too
    */
+  const outlined = new Map();
+  const boxOfParts = (parts) =>
+    parts.map((c) => boxOf(commandsOf(c))).reduce(around, NOWHERE);
   const goesRound = (parts, round, bounds = null) => {
     for (const p of parts) {
+      if (p.group === "mask" && isOutline(p)) {
+        for (const c of p.parts) c.outline = c.attrs.fill === "#fff";
+        outlined.set(`url(#${p.attrs.id})`, boxOfParts(p.parts));
+      }
+      const clips = [
+        ...(p.clip ? [boxOfParts(p.clip)] : []),
+        ...(outlined.has(p.attrs?.mask) ? [outlined.get(p.attrs.mask)] : []),
+      ];
       if (p.d !== undefined) Object.assign(p, { round, bounds });
       if (p.of) p.bounds = bounds;
       for (const c of p.clip ?? []) Object.assign(c, { round, clips: true });
@@ -1388,12 +1578,7 @@ export function bendDrawing(
         goesRound(
           p.parts,
           round || p.ring === true,
-          p.clip
-            ? within(
-                p.clip.map((c) => boxOf(commandsOf(c))).reduce(around, NOWHERE),
-                bounds ?? EVERYWHERE,
-              )
-            : bounds,
+          clips.length ? clips.reduce(within, bounds ?? EVERYWHERE) : bounds,
         );
     }
   };
@@ -1429,28 +1614,54 @@ export function bendDrawing(
       // with moves before the wrap it is cut once they are made
       part.cut = !roll.first && (b[0] < -EDGE || b[2] > roll.long + EDGE);
     }
-    cutDown(part, b, by);
-    // a clip lies as far outside its box once rolled as it does in the strip, but no more than its share of it
-    if (part.clips && by > 0) {
-      // one with several outlines has holes in it, which would be moved
-      if (part.commands.filter(([letter]) => letter === "M").length > 1) return;
+    if (!part.clips || by <= 0) {
+      cutDown(part, b, by);
+      // how far a piece runs under the next is a length on the page
+      if ("seam" in part.attrs) return;
+      // and so is how far one cut at the strip's end runs over it, where a bend is still to come
+      if (roll.later && part.cut && part.outline) {
+        part.attrs = {
+          ...part.attrs,
+          stroke: "#fff",
+          "stroke-width": "2",
+          seam: "",
+        };
+        return;
+      }
+      part.attrs = isSeam(part.attrs)
+        ? withSeam(part.attrs, part.side)
+        : scaledStroke(part.attrs, by, roll.alone && part.round);
+      return;
+    }
+    // in a piece of a cut, one that comes past the strip's ends is cut there last, so that the cut stays where it is
+    const last = part.cut && insideOf;
+    if (!last) cutDown(part, b, by);
+    // a clip lies as far outside its box once rolled as it does in the strip, but no more than its share of it; one with several
+    // outlines has holes in it, which would be moved
+    if (part.commands.filter(([letter]) => letter === "M").length === 1) {
       const { edge } = part,
         side = Math.min(b[2] - b[0], b[3] - b[1]) - 2 * edge,
         to = Math.max(OVERLAP, Math.min(edge, side * by * SEAM_SHARE));
       part.commands = stretched(part.commands, b, to / by - edge);
-    } else
-      part.attrs = isSeam(part.attrs)
-        ? withSeam(part.attrs, part.side)
-        : scaledStroke(part.attrs, by, roll.alone && part.round);
+    }
+    if (last) cutDown(part, b, by);
   };
   /** how far past its clip a path is kept: as far as its stroke could show, and as the clip is made larger */
-  const pastClip = (part) => strokeReach(part.flat) + 1 + 1 / part.by;
+  const pastClip = (part) =>
+    strokeReach(part.flat) +
+    1 +
+    Math.max(1 / part.by, roll.later ? squeezedIn(part.by) : 0);
   const cutDown = (part, b, by) => {
     // dashes are counted from where a line begins, so a dashed one is cut only at the strip's ends
     const dashed = isDashed(part);
     let to = EVERYWHERE;
     if (part.cut) {
-      const past = part.clips ? OVERLAP / by : 0;
+      const past =
+        roll.later && part.bounds
+          ? squeezedIn(by)
+          : part.clips
+            ? OVERLAP / by
+            : 0;
       to = [-past, -Infinity, roll.long + past, Infinity];
     }
     if (roll.alone && !dashed && (part.far || !part.round))
@@ -1864,7 +2075,10 @@ export function bendDrawing(
       out += asText([{ tag: "g", attrs: by, children }], false);
     else out += asText(children, true);
   };
-  const parts = thicken(drawingParts(svg), fit);
+  const parts = thicken(
+    partsOf(typeof svg === "string" ? elementsOf(svg) : svg, at, films, newId),
+    fit,
+  );
   if (roll) {
     matched(parts);
     goesRound(parts, false);

@@ -265,7 +265,8 @@ const counter = (v, kind) => {
         ? `${kind} needs "by": what to count by, one of ${Object.keys(COUNTS).join(", ")}`
         : `"${v.by}" is not something to ${kind} by; use one of ${Object.keys(COUNTS).join(", ")}`,
     );
-  return COUNTS[v.by];
+  // a number worked out for each piece of a cut counts the pieces, whatever it is said to count by
+  return (x) => x.piece ?? COUNTS[v.by](x);
 };
 
 // `d` is subdivide's depth, or failing that the depth of ref recursion

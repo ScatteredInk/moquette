@@ -47,13 +47,27 @@ import {
 } from "./moves.js";
 import { inset, outlineOf } from "./outlines.js";
 import {
+  areasOf,
+  bentPieces,
+  copiedPieces,
+  joinedPieces,
+  neededBy,
+  piecesOf,
+  isMarked,
+  unmarked,
+  closedGroup,
+  closesWithLine,
+} from "./pieces.js";
+import {
   discCovers,
+  isMoved,
   outward,
   passedOn,
   reachesInto,
   reachOf,
   ringsPast,
   wedgePast,
+  wholeSteps,
 } from "./edges.js";
 import { isWrap, perturbationOf } from "./perturbations.js";
 import {
@@ -237,6 +251,10 @@ const MAX_WORK = 40000000,
   WRITTEN = 3;
 // a strip under this many page units thick isn't bent
 const THIN = 8;
+/** how far past a region a cut may bring anything in from, in units of its shorter side */
+const FARTHEST = 2;
+/** how far past its region a cut that is still to be bent is made, in page units */
+const CLOSED = 6;
 const MAX_SYMMETRY = 360,
   MAX_RAYS = 3600;
 /** the deepest recursion subdivide and ref may ask for */
@@ -359,9 +377,10 @@ function drawnBeyond(ctx, write) {
 function keptOut(body, cell, by, ctx) {
   // an ink that multiplies with what is under it would be kept from it by the clip's group
   if (!reachesInto(body, cell) || body.includes("mix-blend-mode")) return body;
-  const wide = outward(cell, by),
+  // cells that close with a line meet past the sides that aren't open
+  const wide = grow(outward(cell, by), closesWithLine(body) ? CLOSED : 0),
     hole = grow(cell, -BLOCK_EDGE);
-  return clipGroup(
+  return clippedBy(
     clipId(ctx),
     boxPath(wide) +
       pathData(
@@ -826,7 +845,7 @@ function drawnBounds(svg, mitred = false) {
       if (letter === "A") grow(n[3], n[4], 2 * n[0] + pad);
       else for (let k = 0; k < n.length; k += 2) grow(n[k], n[k + 1], pad);
   }
-  if (svg.includes("<use ")) grow(0, 0, Infinity); // nested reuse: keep
+  if (isMoved(svg)) grow(0, 0, Infinity); // keep
   return [x0, y0, x1, y1];
 }
 const NOTHING = [Infinity, Infinity, -Infinity, -Infinity];
@@ -982,11 +1001,16 @@ const dropIds = (ids, count) => {
   while (ids.order.length > count) ids.made.delete(ids.order.pop());
 };
 const freshId = ({ ids }) => makeId(ids, `k${(ids.n++).toString(36)}`);
-const clipGroup = (id, d, body, said = "") =>
+const clippedBy = (id, d, body, said = "") =>
   `<clipPath id="${id}"${said}><path d="${d}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
+/** a drawing clipped so that it meets its neighbours: one that holds a cut to be bent is closed with a line, as its pieces are */
+const clipGroup = (id, d, body, ctx, said) =>
+  closesWithLine(body, ctx.bentTwice) && !ctx.kept && !ctx.faint
+    ? closedGroup(id, d, body)
+    : clippedBy(id, d, body, said);
 /** a drawing clipped to SVG path data; nothing when there is nothing to clip */
 const clipTo = (d, body, ctx, said) =>
-  body ? clipGroup(freshId(ctx), d, body, said) : "";
+  body ? clipGroup(freshId(ctx), d, body, ctx, said) : "";
 
 /* ── blocks: what subdivide leaves, clipped (unless its `clip` is false) only where something in one can leave it ──
    `ctx.block` is the block a node is drawn straight in, { cell, clip }, with `clip` set once something drawn there can leave
@@ -1076,7 +1100,7 @@ const leavesBlock = (block, box, pad, points = []) =>
 const clipId = (ctx) =>
   ctx.cellBlocks ? `<${ctx.cellBlocks.n++}>` : freshId(ctx);
 const clipBlock = (cell, body, ctx) =>
-  body && clipGroup(clipId(ctx), boxPath(blockClip(cell)), body);
+  body && clipGroup(clipId(ctx), boxPath(blockClip(cell)), body, ctx);
 const writeBlockIds = (body, ids, name) => {
   const made = new Map();
   return body.replace(/<(\d+)>/g, (_, n) => {
@@ -1202,14 +1226,14 @@ function drawPerturb(node, cell, ctx) {
     bend = read(openOf(ctx, cell)?.map((n) => n / short(cell)) ?? null),
     // the pass of an overprinting node that only finds its inks needs nothing bent, but draws what a wrap would
     bends =
-      (bend.moves.length > 0 || bend.thicken !== null) &&
+      (bend.moves.length + bend.cuts.length > 0 || bend.thicken !== null) &&
       (ctx.bend !== false || bend.wrap !== null);
   if (bends) for (const _ of nodes) countNode(ctx.budget);
   let write = (c) => {
     const inner = strip === c.strip ? c : { ...c, strip };
     return bends
       ? leaving({ ...inner, round: round?.place }, (own) =>
-          (bend.wrap ? wrapped : bent)(child, cell, own, frame, bend, read),
+          drawnBent(child, cell, own, frame, bend, read),
         )
       : draw(child, cell, inner) +
           // the pass that only finds inks finds those of what holes hold as well
@@ -1256,11 +1280,98 @@ const lacksImage = (node, { images, perturbations, params }) =>
 const isThin = ({ w, h }, frame) =>
   frame && Math.max(w, h) / Math.min(w, h) > 5 && frame.scale < THIN;
 /**
- * what `child` draws in a cell, bent, and clipped to the cell unless what is drawn there is clipped to it already. `read`
- * reads the moves again for a region open so far
+ * A bend with a cut after its wrap, in two: `rolled`, the moves up to that cut, and `later`, that cut and what follows it, which
+ * are made of the rolled picture; null for any other
  */
-function bent(child, cell, ctx, frame, bend, read) {
+function splitAtCut(bend) {
+  const { moves, folds, said, holes, cuts, wrap } = bend,
+    first = wrap && cuts.find(({ after }) => after > wrap.place);
+  if (!first) return null;
+  const n = first.after,
+    before = ({ after }) => after <= wrap.place;
+  return {
+    rolled: {
+      ...bend,
+      moves: moves.slice(0, n),
+      folds: folds.slice(0, n),
+      said: said.slice(0, n),
+      holes: holes.filter(({ move }) => move < n),
+      cuts: cuts.filter(before),
+      cutLater: true,
+    },
+    later: {
+      ...bend,
+      wrap: null,
+      moves: moves.slice(n),
+      folds: folds.slice(n),
+      said: said.slice(n),
+      holes: holes
+        .filter(({ move }) => move >= n)
+        .map((hole) => ({ ...hole, move: hole.move - n })),
+      cuts: cuts
+        .filter((cut) => !before(cut))
+        .map((cut) => ({ ...cut, after: cut.after - n })),
+    },
+  };
+}
+/** what `child` draws in a cell, bent: rolled, if there is a wrap, and in pieces, if there are cuts */
+function drawnBent(...given) {
+  const [, , ctx] = given,
+    svg = bentIn(...given);
+  return isBentLater(ctx) ? svg : unmarked(svg);
+}
+/** whether a perturb round what is drawn, near or far, is still to bend it */
+const isBentLater = ({ bentLater = false }) => bentLater;
+function bentIn(child, cell, ctx, frame, bend, read) {
+  if (!bend.wrap) return bent(child, cell, ctx, frame, bend, read);
+  const split = ctx.bend !== false && splitAtCut(bend);
+  if (!split) return wrapped(child, cell, ctx, frame, bend, read);
+  const rolled = (own) =>
+    wrapped(
+      child,
+      cell,
+      own,
+      frame,
+      split.rolled,
+      (past, tall) => splitAtCut(read(past, tall)).rolled,
+    );
+  return bent(
+    child,
+    cell,
+    ctx,
+    frame,
+    split.later,
+    (past) => splitAtCut(read(past)).later,
+    (past, inBend) => {
+      const own = pastIn(ctx, cell, past, inBend),
+        // only copies are made of it: a cell or a ring it repeats may stay one, but not where an ink multiplies
+        svg = split.later.moves.length
+          ? null
+          : rolled({ ...own, inBend: null });
+      return svg !== null && !(svg.includes("mix-blend-mode") && hasTurned(svg))
+        ? svg
+        : rolled(own);
+    },
+  );
+}
+/**
+ * what `child` draws in a cell, bent, and clipped to the cell unless what is drawn there is clipped to it already. `read`
+ * reads the moves again for a region open so far, and `draws` gives what there is to bend, as drawnPast does
+ */
+function bent(
+  child,
+  cell,
+  given,
+  frame,
+  bend,
+  read,
+  draws = (past, inBend, inks = given) =>
+    drawnPast(child, cell, inks, past, inBend),
+) {
   if (!frame) return ""; // a region with no area
+  // each piece that is bent is written by itself, so how many there are counts
+  const pieces = bend.cuts.some(({ after }) => after < bend.moves.length),
+    ctx = pieces ? { ...given, cut: true } : given;
   const by = openOf(ctx, cell),
     region = outward(cell, by),
     whole = cell === ctx.painted,
@@ -1274,7 +1385,14 @@ function bent(child, cell, ctx, frame, bend, read) {
     spend = (work) => {
       allowed.left -= work;
     },
-    { moves, finest, folds, said, past, shows, holes, thicken } = reaching(
+    clipping = whole || cell === ctx.clipped ? null : boxPath(shown),
+    drawing = {
+      ...{ cell, ctx, frame, count, spend, on: cell },
+      boxOf: (past) => foldBox(cell, past),
+    };
+  if (bend.cuts.length)
+    return inPieces(bend, read, { ...drawing, draws }, { by, box, clipping });
+  const { moves, finest, folds, said, past, shows, holes, thicken } = reaching(
       bend,
       read,
       frame,
@@ -1282,93 +1400,376 @@ function bent(child, cell, ctx, frame, bend, read) {
       by,
       ctx,
     ),
-    clipping = whole || cell === ctx.clipped ? null : boxPath(shown),
-    how = `${said} ${thicken?.said ?? ""} ${frame.w} ${frame.h} ${frame.onPage} ${box}`,
-    drawing = (inks) => drawnPast(child, cell, inks, past, { shows }),
-    svg = drawing(ctx),
+    svg = draws(past, { shows }),
+    stage = {
+      ...drawing,
+      ...{ moves, finest, folds, said, past, shows, shown, box, clipping },
+      thicken,
+      how: `${said} ${thicken?.said ?? ""} ${frame.w} ${frame.h} ${frame.onPage} ${box}`,
+      drawn: (inks) => drawnPast(child, cell, inks, past, { shows }),
+    };
+  stage.open = heldOpen(holes, stage, false);
+  return bentAlike(
+    ctx,
+    `${stage.how} ${past} ${clipping} ${svgsIn(stage.open, svg)}`,
+    (newId) => bentThrough(svg, stage, newId),
+  );
+}
+/** holes with what each holds, drawn; one that no move after it reaches is as it was, unless the drawing is `cut` later */
+function heldOpen(holes, stage, cut) {
+  const { moves, thicken, on, ctx } = stage,
     // a hole out of sight is one more push
-    reachesHole = holes.length ? reachedAfter(moves) : null,
-    reached = ({ box, move }) => reachesHole(box, move),
-    thickening = (drawn, region, from) =>
-      thickeningOf(
-        drawn,
-        region,
-        ctx,
-        frame,
-        { moves, thicken, from },
-        { view: box, how },
-      ),
-    open = holes.map((hole) => {
-      // a thicken after a hole is made in what it holds, as in the child
-      const thickens = thicken !== null && thicken.after > hole.move,
-        holding = (inks) => heldBy(hole, cell, inks, thickens || reached(hole)),
-        held = holding(ctx);
-      return {
-        ...hole,
-        held,
-        thicken:
-          held && thickens
-            ? thickening((inks) => holding(inks).svg, held.frame, hole.move + 1)
-            : null,
-      };
-    }),
-    thickened = thicken && thickening(drawing, cell, 0),
-    all = open.reduce((s, { held }) => s + (held ? ` ${held.svg}` : ""), svg);
-  return bentAlike(ctx, `${how} ${past} ${clipping} ${all}`, (newId) => {
-    const folding = { reached: false },
-      over = foldBox(cell, past),
-      folded = foldsOf(
-        moves,
-        folds,
-        said,
-        moves.map(() => over),
+    reachesHole = holes.length ? reachedAfter(moves) : null;
+  return holes.map((hole) => {
+    // a thicken after a hole is made in what it holds, as in the child
+    const thickens = Boolean(thicken) && thicken.after > hole.move,
+      holding = (inks) =>
+        heldBy(
+          hole,
+          on,
+          inks,
+          cut || thickens || reachesHole(hole.box, hole.move),
+        ),
+      held = holding(ctx);
+    return {
+      ...hole,
+      held,
+      thickens:
+        held && thickens
+          ? {
+              drawn: (inks) => holding(inks).svg,
+              cell: held.frame,
+              from: hole.move + 1,
+            }
+          : null,
+    };
+  });
+}
+const svgsIn = (open, svg) =>
+  open.reduce((s, { held }) => s + (held ? ` ${held.svg}` : ""), svg);
+/**
+ * A drawing bent by a list of moves, with their holes: `open` is those with what they hold, `shown` what shows with what its
+ * clip adds, `box` round it, and `how` what tells the bend from any other of the node. `pieces` are what the drawing is cut
+ * into first, if it is
+ */
+function bentThrough(svg, stage, newId) {
+  const { cell, ctx, frame, count, spend, moves, finest, folds, said } = stage,
+    { boxOf } = stage,
+    { past, shows, shown, box, clipping, how, open, pieces, lead } = stage,
+    { allowed } = ctx.budget;
+  const folding = { reached: false },
+    over = boxOf(past),
+    ways = moves.map(() => over),
+    folded = foldsOf(moves, folds, said, ways, ctx, spend);
+  const mark =
+    folded &&
+    ((i, p) => {
+      if (folded[i]?.(p)) folding.reached = true;
+    });
+  const move = bendingMove(frame, moves, ctx, { before: mark }),
+    written = (characters) => count(WRITTEN * characters);
+  /** how what the moves after a place in their list bend is bent */
+  const bending = (place) => ({
+    ...bendsAfter(frame, moves, place, ctx, spend, mark),
+    folding,
+    finest: finest * frame.scale,
+    box,
+    clip: clipping,
+    newId,
+    idLength: ctx.ids.prefix.length + 3,
+    written,
+    allowed,
+    shows,
+    mending:
+      folded && place < moves.length
+        ? mendingOf(
+            frame,
+            moves,
+            stage.strip ? [...said, "strip"] : said,
+            over,
+            mark,
+            ctx,
+            place,
+          )
+        : null,
+    leftOut: ctx.leftOut,
+    kept: keptFor(ctx, place < 0 ? how : `${how} after ${place}`),
+  });
+  const leadFolded =
+      lead &&
+      foldsOf(
+        lead.moves,
+        lead.folds,
+        lead.said,
+        lead.moves.map(() => boxOf(lead.past)),
         ctx,
         spend,
-      );
-    const mark =
-      folded &&
+      ),
+    leadMark =
+      leadFolded &&
       ((i, p) => {
-        if (folded[i]?.(p)) folding.reached = true;
+        if (leadFolded[i]?.(p)) folding.reached = true;
       });
-    const written = (characters) => count(WRITTEN * characters);
-    /** how what the moves after a place in their list bend is bent */
-    const bending = (place) => ({
-      ...bendsAfter(frame, moves, place, ctx, spend, mark),
-      folding,
-      finest: finest * frame.scale,
-      box,
-      clip: clipping,
-      newId,
-      idLength: ctx.ids.prefix.length + 3,
-      written,
-      allowed,
-      shows,
-      mending:
-        folded && place < moves.length
-          ? mendingOf(frame, moves, said, foldBox(cell, past), mark, ctx, place)
-          : null,
-      leftOut: ctx.leftOut,
-      kept: keptFor(ctx, place < 0 ? how : `${how} after ${place}`),
-    });
-    const whole = {
-      ...bending(-1),
-      ...(thickened ? { thicken: thickened } : {}),
-    };
-    if (!open.length) return bendDrawing(svg, whole);
-    return drawHoles(svg, open, {
-      ...regionOf(cell, shown),
-      clip: clipping,
-      box,
-      reached,
-      whole,
-      bending,
-      move: bendingMove(frame, moves, ctx, { before: mark }),
-      finest: finest * frame.scale,
-      newId,
-      written,
-      kept: keptFor(ctx, `${how} holes`),
-    });
+  const leading = lead && {
+    ...bendsAfter(frame, lead.moves, -1, ctx, spend, leadMark),
+    past: Math.max(...lead.past),
+    // a piece's folds are those of the moves before the cut and after it together
+    mending: (piece) => {
+      if (!folded && !leadFolded) return null;
+      const at = lead.moves.length;
+      return mendingOf(
+        frame,
+        [...lead.moves, (p) => apply(piece.move, ...p), ...moves],
+        [...lead.said, `piece ${piece.move}`, ...said],
+        boxOf(lead.past),
+        (i, p) => {
+          if (i < at) leadMark?.(i, p);
+          else if (i > at) mark?.(i - at - 1, p);
+        },
+        ctx,
+        -1,
+      );
+    },
+  };
+  const base = (options) =>
+    pieces
+      ? bentPieces(svg, pieces, frame, {
+          ...options,
+          lead: leading,
+          kept: (k) => keptFor(ctx, `${how} piece ${k}`),
+          later: stage.strip || isBentLater(ctx),
+        })
+      : bendDrawing(svg, options);
+  const whole = {
+    ...bending(-1),
+    ...(stage.thicken
+      ? {
+          thicken: thickeningOf({ drawn: stage.drawn, cell, from: 0 }, stage),
+        }
+      : {}),
+  };
+  if (!open.length) return base(whole);
+  const reachesHole = reachedAfter(moves);
+  const holding = open.map((hole) => ({
+    ...hole,
+    thicken: hole.thickens && thickeningOf(hole.thickens, stage),
+  }));
+  return drawHoles(svg, holding, {
+    ...regionOf(cell, shown),
+    clip: clipping,
+    box,
+    reached: ({ box, move }) => reachesHole(box, move),
+    bending,
+    whole,
+    move,
+    base,
+    finest: finest * frame.scale,
+    newId,
+    written,
+    kept: keptFor(ctx, `${how} holes`),
   });
+}
+/**
+ * The moves of a list with cuts among them, in stages, each its cuts and the moves after them up to the next cut, and how far the
+ * drawing is wanted: `out`, past each side. That is worked out from the last to the first: a stage's moves bring it in from round
+ * what shows, and its cuts from where their pieces come from. `reach` gives how far moves do, as reachThrough
+ */
+function stagesOf(bend, { ctx, frame, count, boxOf, reach, farthest }, by) {
+  const side = frame.scale,
+    [x0, y0, x1, y1] = boxOf([0, 0, 0, 0]),
+    opened = by ?? [0, 0, 0, 0],
+    // a piece that is turned round shows on one side what is past another
+    widest = Math.max(...opened),
+    most = opened.map(
+      (n, i) => n + widest + Math.max(FARTHEST, farthest?.[i] ?? 0) * side,
+    );
+  /** how far past the sides a box in the frame's units goes, and no farther than a cut may bring anything in from */
+  const pastOf = (b) =>
+    wholeSteps(
+      frame,
+      [x1 - x0, y1 - y0],
+      [x0 - b[0], y0 - b[1], b[2] - x1, b[3] - y1],
+    ).map((n, i) => Math.min(n * side, most[i]));
+  let stages = [{ from: 0, cuts: [], thickened: false }];
+  for (const cut of bend.cuts) {
+    const { from, thickened } = stages.at(-1);
+    if (cut.after > from || cut.thickened !== thickened)
+      stages.push({ from: cut.after, cuts: [], thickened: cut.thickened });
+    stages.at(-1).cuts.push(cut);
+  }
+  const { thicken = null } = bend,
+    past = isBentLater(ctx) ? CLOSED : 0,
+    thick = thicken ? stages.findLastIndex((one) => !one.thickened) : -1;
+  let out = by;
+  for (let i = stages.length - 1; i >= 0; i--) {
+    const stage = stages[i],
+      to = stages[i + 1]?.from ?? bend.moves.length,
+      ours = (list) => list.slice(stage.from, to);
+    Object.assign(stage, {
+      moves: ours(bend.moves),
+      folds: ours(bend.folds),
+      said: ours(bend.said),
+      finest: bend.finest,
+      thicken:
+        i === thick ? { ...thicken, after: thicken.after - stage.from } : null,
+      holes: bend.holes
+        .filter(({ move }) => move >= stage.from && move < to)
+        .map((hole) => ({ ...hole, move: hole.move - stage.from })),
+      out,
+      shows: () => true,
+    });
+    if (stage.moves.length) {
+      const reached = reach(stage.moves, out);
+      out = reached.past.map((n, k) => Math.min(n, most[k]));
+      stage.shows = reached.shows;
+    }
+    stage.past = out ?? [0, 0, 0, 0];
+    stage.pieces = [];
+    for (const cut of stage.cuts.slice().reverse()) {
+      // in a cell that is still to be bent, pieces run on past it: a bend squeezes what closes it to its neighbours
+      const pieces = piecesOf(
+        cut,
+        frame,
+        boxOf((out ?? [0, 0, 0, 0]).map((n) => n + past)),
+      );
+      count(pieces.length);
+      stage.pieces.unshift({ pieces, out });
+      out = pastOf(neededBy(pieces));
+    }
+  }
+  if (thick > 0) {
+    // the shapes of the child are thickened, so those of a cut that comes after other moves are taken through all of them
+    const [lead, stage] = stages;
+    if (thick > 1 || lead.cuts.length || lead.holes.length)
+      refusingThicken(
+        thicken,
+        ctx,
+      )(
+        "can't go round a cut that is itself round a hole, or round another cut with a bend between them; put it inside the last cut, or leave the hole or a cut out",
+      );
+    stages = [{ ...stage, lead }, ...stages.slice(2)];
+  }
+  return { stages, out };
+}
+/** whether anything in a box on the page is wanted by the first of the stages */
+const wantedBy = ([{ pieces, shows, lead }]) =>
+  lead
+    ? lead.shows
+    : pieces.length
+      ? (b) => pieces[0].pieces.some(({ reaches }) => reaches(b))
+      : shows;
+/** the pieces of a stage, as one list */
+const joinedIn = ({ pieces }, frame) =>
+  joinedPieces(
+    pieces.map((p) => p.pieces),
+    frame,
+  );
+/** what tells stages from any other, and the holes in them opened, with what each holds: `cut`, one is to be cut after the last */
+function openStages(stages, drawing, cut) {
+  return stages
+    .map((stage, i) => {
+      stage.open = heldOpen(
+        stage.holes,
+        { ...drawing, ...stage },
+        cut || i < stages.length - 1,
+      );
+      const cuts = stage.cuts.map(
+        ({ said }, k) =>
+          `${said} ${stage.pieces[k].pieces.map(({ move }) => move).join(" ")}`,
+      );
+      return ` | ${stage.lead?.said ?? ""} ${cuts} ${stage.out} ${stage.said} ${stage.thicken ? `${stage.thicken.said} ${stage.thicken.after}` : ""}`;
+    })
+    .join("");
+}
+/**
+ * A drawing taken through stages in order: pieces that no move follows are copies (copiedPieces), and others are bent one by one
+ * (bentPieces). `shown` gives what a stage shows, a cell, and `last` is the box and the clip of what the last leaves
+ */
+function throughStages(svg, stages, drawing, { how, shown, last, newId }) {
+  const { frame, count } = drawing,
+    written = (characters) => count(WRITTEN * characters);
+  return stages.reduce((svg, stage, i) => {
+    const ends = i === stages.length - 1,
+      cell = shown(stage, ends),
+      { cuts, pieces } = stage;
+    if (stage.moves.length || stage.thicken)
+      return bentThrough(
+        svg,
+        {
+          ...{ ...drawing, ...stage, shown: cell },
+          pieces: cuts.length ? joinedIn(stage, frame) : null,
+          box: ends ? last.box : bounds(cell),
+          clipping: ends ? last.clipping : null,
+          how: `${how} ${i}`,
+        },
+        newId,
+      );
+    return cuts.reduce((svg, { kind }, k) => {
+      const final = ends && k === cuts.length - 1;
+      return copiedPieces(svg, kind, pieces[k].pieces, frame, {
+        box: final
+          ? last.box
+          : bounds(outward(drawing.cell, pieces[k].out ?? [0, 0, 0, 0])),
+        areas: pieces[k + 1] ? areasOf(pieces[k + 1].pieces, frame) : null,
+        clip: final ? last.clipping : null,
+        later:
+          drawing.strip ||
+          isBentLater(drawing.ctx) ||
+          stages.slice(i + 1).some(({ moves }) => moves.length),
+        newId,
+        written,
+      });
+    }, svg);
+  }, svg);
+}
+/** what `draws` gives in a cell, bent, and cut into pieces by the cuts among the moves, stage by stage */
+function inPieces(bend, read, given, { by, box, clipping }) {
+  const { cell, ctx, frame, draws } = given,
+    region = outward(cell, by),
+    drawing = {
+      ...given,
+      reach: (moves, out) => reachThrough(moves, frame, cell, out, ctx),
+    };
+  let { stages, out } = stagesOf(bend, drawing, by);
+  if (bend.lattices)
+    ({ stages, out } = stagesOf(
+      read(out.map((n) => n / short(cell))),
+      drawing,
+      by,
+    ));
+  const inBend = {
+      shows: wantedBy(stages),
+      // cuts alone squeeze nothing
+      isStiff: stages.every((one) => !one.moves.length && !one.thicken),
+    },
+    svg = draws(out, inBend);
+  // measured, the whole region counts, not only what the pieces show of it
+  drawing.drawn = (inks) => draws(out, { shows: () => true }, inks);
+  const how = `${frame.w} ${frame.h} ${frame.onPage} ${box}${openStages(stages, drawing, false)}`,
+    all = stages.reduce((s, { open }) => svgsIn(open, s), svg);
+  return bentAlike(ctx, `${how} ${out} ${clipping} ${all}`, (newId) =>
+    withIds(newId, (temporary) =>
+      throughStages(svg, stages, drawing, {
+        how,
+        shown: ({ out }, ends) =>
+          ends ? blockClip(region) : outward(cell, out),
+        last: { box, clipping },
+        newId: temporary,
+      }),
+    ),
+  );
+}
+/** what `write` gives: what is made on the way has ids of its own, and what is left at the end is given the drawing's */
+function withIds(newId, write) {
+  let made = 0;
+  const ids = new Map();
+  return write(() => `@${made++}`).replace(
+    /( id="|url\(#|href="#)([^")]+)/g,
+    (_, before, id) => {
+      if (!ids.has(id)) ids.set(id, newId());
+      return before + ids.get(id);
+    },
+  );
 }
 /** the outlines holes are cut along, by the shape's name and the matrix it is placed under, each read once in a drawing */
 const outlinesFor =
@@ -1416,7 +1817,7 @@ function heldBy({ holds, ...hole }, cell, ctx, bends) {
       clipped: null,
       view: bounds(blockClip(frame)),
       cut: true,
-      ...(bends ? { inBend: {}, faint: false } : {}),
+      ...(bends ? { inBend: {}, bentLater: true, faint: false } : {}),
       reuse: ctx.reuse && { n: 0, seen: new Map() },
       cellBlocks: null,
       ids: { prefix: "c", n: 0, made: new Set(), order: [] },
@@ -1428,90 +1829,111 @@ function heldBy({ holds, ...hole }, cell, ctx, bends) {
   const { outline, at } = hole;
   return { svg, frame, d: pathData(inset(outline, 0), translate(...at)) };
 }
+/** refuses a thicken in the words of its perturb */
+const refusingThicken =
+  ({ name }, { where, named, round }) =>
+  (why) => {
+    const place =
+      round ?? (named === undefined ? "a pattern" : `patterns.${named}`);
+    throw new Error(`${where ? `${where}: ` : ""}${name} at ${place} ${why}`);
+  };
 /**
- * What thickens the parts of a drawing (thicken.js) as a bend's `thicken` says, among those of its other moves that are made
- * `from` a place in their list on. `drawn(ctx)` draws it, in a region, `cell`: the child, or what a hole holds. An
- * overprinting node's films each hold some of the pieces: how much of the region they all cover is measured once, drawn in
- * every colour
+ * What thickens the parts of a drawing (thicken.js) as a stage's `thicken` says, among those of its other moves that are made
+ * `from` a place in their list on. `drawn(ctx)` draws it, in a region, `cell`: the child, or what a hole holds. How much of
+ * the region the pieces cover is measured once where the drawing is cut, and for an overprinting node, whose films each hold
+ * some of them, drawn in every colour. It is given the parts, how closely to follow the moves and, for one of the pieces of a
+ * cut, `{ view, at, lead }`: what it shows, the matrix it is moved by, which the parts are read at, or, when moves were made
+ * before the cut, `lead`, those and the matrix
  */
-function thickeningOf(drawn, cell, ctx, frame, bend, { view, how }) {
-  const { moves, thicken, from } = bend,
-    { by, to, lightest, darkest, finest, after, name, work } = thicken,
-    { kept, whole, where, named, round } = ctx,
+function thickeningOf({ drawn, cell, from }, stage) {
+  const { moves, thicken, ctx, frame, box, how, pieces } = stage,
+    { by, to, lightest, darkest, finest, after, work } = thicken,
+    { kept, whole } = ctx,
     corners = [
       [0, 0],
       [cell.w, 0],
       [cell.w, cell.h],
       [0, cell.h],
     ].map(([x, y]) => apply(cell.m, x, y)),
-    refuse = (why) => {
-      const place =
-        round ?? (named === undefined ? "a pattern" : `patterns.${named}`);
-      throw new Error(`${where ? `${where}: ` : ""}${name} at ${place} ${why}`);
-    },
+    refuse = refusingThicken(thicken, ctx),
     amount = (far) => (p) => far(...apply(frame.fromPage, p[0], p[1])),
     moving = (some) =>
-      some.length ? bendingMove(frame, some, ctx, { each: 0 }) : null;
+      some.length ? bendingMove(frame, some, ctx, { each: 0 }) : null,
+    before = moving(moves.slice(from, after)),
+    films = kept && whole,
+    measure = (svg) => weighed(drawingParts(svg), corners, refuse, from > 0);
+  let share = null;
+  /** what is drawn once more, to be measured, isn't counted as more of the drawing */
+  const again = (draw) => {
+    const { n } = ctx.budget,
+      svg = draw();
+    ctx.budget.n = n;
+    return svg;
+  };
   const measured = () => {
+    if (!films) return measure(again(() => drawn(ctx)));
     // two that are thickened alike in one place draw different children
     const key = `share ${ctx.pkey} ${from} ${how}`;
-    if (!kept.has(key)) {
-      const before = ctx.budget.n,
-        svg = whole((colours) => drawn({ ...ctx, colours }));
-      ctx.budget.n = before;
-      kept.set(key, weighed(drawingParts(svg), corners, refuse, from > 0));
-    }
+    if (!kept.has(key))
+      kept.set(
+        key,
+        measure(again(() => whole((colours) => drawn({ ...ctx, colours })))),
+      );
     return kept.get(key);
   };
-  return (parts, { tolerance, step }) =>
-    thickened(parts, {
-      corners,
+  return (parts, { tolerance, step }, { view = box, at, lead } = {}) => {
+    if (films || pieces) share ??= measured();
+    return thickened(parts, {
+      corners: at ? corners.map((p) => apply(at, ...p)) : corners,
       view,
       by: amount(by),
       to: amount(to),
       lightest,
       darkest,
       varies: finest * frame.scale,
-      step: moves.length ? step : Infinity,
-      before: moving(moves.slice(from, after)),
+      step: moves.length || lead ? step : Infinity,
+      before: lead ? (before ? (p) => before(lead(p)) : lead) : before,
       after: moving(moves.slice(after)),
-      share: kept && whole ? measured() : null,
+      share,
       plain: from > 0,
       scaled: ctx.scaled === true,
       refuse,
       count: (points) => countWork(ctx, FOLLOWED * work * points),
       tolerance,
     });
+  };
 }
 /**
  * A bend with how far the region is open to it, as reachOf gives. Where an `each` is among its moves, the bend is read again
  * for a region open so far: the moves gain those of the lattice's cells out there
  */
 function reaching(bend, read, frame, cell, by, ctx) {
-  const reach = ({ moves }) => {
-    let work = 0;
-    const move = moveThrough(moves, {
-      count: (n) => {
-        work += n;
-      },
-    });
-    const tried = (p) => {
-      // past the limit nothing more is tried, and the drawing stops when it is counted
-      const { work: before = 0, mended } = ctx.budget;
-      if (isOverworked({ work: before + work, mended })) return [NaN, NaN];
-      return move(p);
-    };
-    return reachOf(frame, [tried], cell, by, () => {
-      countWork(ctx, work);
-      work = 0;
-    });
-  };
+  const reach = ({ moves }) => reachThrough(moves, frame, cell, by, ctx);
   const own = reach(bend);
   if (!bend.lattices) return { ...bend, ...own };
   const wider = read(own.past.map((n) => n / short(cell)));
   return wider.moves.length > bend.moves.length
     ? { ...wider, ...reach(wider) }
     : { ...bend, ...own };
+}
+/** how far a region is open to moves, as reachOf gives it, counted towards the drawing's work */
+function reachThrough(moves, frame, cell, by, ctx) {
+  let work = 0;
+  const move = moveThrough(moves, {
+    count: (n) => {
+      work += n;
+    },
+  });
+  const tried = (p) => {
+    // past the limit nothing more is tried, and the drawing stops when it is counted
+    const { work: before = 0, mended } = ctx.budget;
+    if (isOverworked({ work: before + work, mended })) return [NaN, NaN];
+    return move(p);
+  };
+  return reachOf(frame, [tried], cell, by, () => {
+    countWork(ctx, work);
+    work = 0;
+  });
 }
 /**
  * What `child` draws in the strip of a wrap, rolled round a place in the cell (see wrap.js). The strip lies on a page of its own, in
@@ -1580,10 +2002,11 @@ function wrapped(child, cell, ctx, frame, bend, read) {
       said,
       wrap: rolls,
       holes,
+      cuts,
     } = bend.rows ? read(reached, tall) : beyond ? beyond.whole : bend,
     { place } = rolls,
     before = moves.slice(0, place),
-    alone = moves.length === 1;
+    alone = moves.length === 1 && !cuts.length;
   /** whether anything in a box of the strip is rolled to where it can be seen */
   const lands = (b) =>
     landsIn(
@@ -1592,31 +2015,63 @@ function wrapped(child, cell, ctx, frame, bend, read) {
       seen,
     );
   // what the moves before it bring into the strip from past its sides
-  let open = null,
-    shows = lands;
-  if (before.length) {
-    const down = ([x, y]) => [x, y - tall],
-      up = ([x, y]) => [x, y + tall],
-      flat = {
-        w: wrap.round,
-        h: tall,
-        scale: unit,
-        onPage: [unit, 0, 0, unit, 0, -tall * unit],
-        fromPage: [1 / unit, 0, 0, 1 / unit, 0, tall],
-        side: unit,
-      };
-    const reach = reaching(
-      { moves: [down, ...before, up] },
-      null,
-      flat,
-      strip,
-      null,
-      ctx,
-    );
-    open = reach.past;
-    shows = reach.shows;
-  }
+  const flat = {
+      w: wrap.round,
+      h: tall,
+      scale: unit,
+      onPage: [unit, 0, 0, unit, 0, -tall * unit],
+      fromPage: [1 / unit, 0, 0, 1 / unit, 0, tall],
+      side: unit,
+    },
+    down = ([x, y]) => [x, y - tall],
+    up = ([x, y]) => [x, y + tall];
+  // the strip as a drawing is bent and cut in it, in its own units: 0 is its bottom edge
+  const inStrip = {
+    ...{ cell: strip, on: { w: unit, h: unit, m: IDENTITY }, count, spend },
+    strip: true,
+    ctx: { ...ctx, strip: false, inLattice: false, rolled: null },
+    frame: {
+      scale: unit,
+      fromPage: [1 / unit, 0, 0, 1 / unit, 0, 0],
+      onPage: [unit, 0, 0, unit, 0, 0],
+    },
+    boxOf: ([left, top, right, bottom]) => [
+      -left / unit,
+      -tall - top / unit,
+      wrap.round + right / unit,
+      bottom / unit,
+    ],
+    // a piece may come from any place along it
+    farthest: [wrap.round, 0, wrap.round, 0],
+    reach: (moves, out) =>
+      reachThrough([down, ...moves, up], flat, strip, out, ctx),
+  };
+  const first = {
+    ...{ moves: before, folds: folds.slice(0, place) },
+    ...{ said: said.slice(0, place), finest, cuts },
+    holes: holes.filter(({ move }) => move < place),
+  };
+  // what the moves before the wrap bring into the strip from past its sides
+  const brought =
+    before.length && !cuts.length ? inStrip.reach(before, null) : null;
+  // with holes in the strip, or cuts, it is drawn there first, bent and cut, and only rolled here
+  const made = cuts.length
+      ? stagesOf(first, inStrip, null)
+      : first.holes.length
+        ? {
+            stages: [{ ...first, ...brought, pieces: [], out: null }],
+            out: brought.past,
+          }
+        : null,
+    flatly = made ? made.stages.slice() : [],
+    // but the pieces of cuts right before the wrap are each rolled
+    cutLast = cuts.length && !flatly.at(-1).moves.length ? flatly.pop() : null,
+    // how far the strip is open to what is brought in from past its sides
+    open = made ? made.out : (brought?.past ?? null),
+    shows = made ? wantedBy(made.stages) : (brought?.shows ?? lands);
   const inks = ctx.bend === false,
+    // a move after the wrap squeezes what is rolled as a bend round it does
+    squeezed = isBentLater(ctx) || moves.length > place + 1,
     [left, above, right] = open ?? [0, 0, 0],
     svg = draw(
       repeats(child, ctx.patterns) || !PATTERN_TYPES.has(child?.type)
@@ -1632,6 +2087,9 @@ function wrapped(child, cell, ctx, frame, bend, read) {
         clipped: null,
         cut: false,
         rolled: { alone: alone && !ctx.inBend },
+        bentLater: true,
+        // with a cut in the strip, what is bent there is written before it is rolled, so its clips are squeezed, then enlarged
+        bentTwice: cuts.length > 0 && (place > 0 || squeezed),
         scaled: true,
         ring: { cell: strip, start: 0, long, unit, open: open !== null },
         open: open && { cell: strip, by: open },
@@ -1654,233 +2112,224 @@ function wrapped(child, cell, ctx, frame, bend, read) {
   // what the holes hold: those opened before it are in the strip, those after it in the region
   const reaches = holes.length ? reachedAfter(moves) : null,
     reachedLater = ({ box, move }) => reaches(box, move),
-    onStrip = { w: unit, h: unit, m: IDENTITY },
-    opened = holes.map((hole) => ({
-      ...hole,
-      held:
-        hole.move < place
-          ? heldBy(
-              hole,
-              onStrip,
-              { ...ctx, strip: false, inLattice: false, rolled: null },
-              true,
-            )
-          : heldBy(hole, cell, ctx, reachedLater(hole)),
-    })),
-    all = opened.reduce((s, { held }) => s + (held ? ` ${held.svg}` : ""), svg);
+    cutIn = openStages(made?.stages ?? [], inStrip, true),
+    later = holes
+      .filter(({ move }) => move > place)
+      .map((hole) => ({
+        ...hole,
+        held: heldBy(hole, cell, ctx, bend.cutLater || reachedLater(hole)),
+      })),
+    all = svgsIn(
+      later,
+      flatly.reduce((s, stage) => svgsIn(stage.open, s), svg),
+    );
   if (inks) return all;
-  const early = opened.filter((hole) => hole.move < place),
-    later = opened.filter((hole) => hole.move > place);
-  const how = `${said} ${frame.w} ${frame.h} ${frame.onPage} ${box}`;
+  const how = `${said} ${frame.w} ${frame.h} ${frame.onPage} ${box}${cuts.length ? cutIn : ""}`;
   return bentAlike(
     ctx,
     `${how} ${past} ${unseen} ${clipping} ${all}`,
-    (newId) => {
-      const folding = { reached: false },
-        // the strip, and what lies past its sides
-        inside = [
-          -left / unit,
-          -tall - above / unit,
-          wrap.round + right / unit,
-          (open?.[3] ?? 0) / unit,
-        ],
-        ways = moves.map((_, i) => (i < place ? inside : seen)),
-        folded = foldsOf(moves, folds, said, ways, ctx, spend);
-      const mark =
-          folded &&
-          ((i, p) => {
-            if (folded[i]?.(p)) folding.reached = true;
-          }),
-        // how far along the strip what is rolled has come, `least` and `most`, and how `near` its bottom edge
-        went = { least: Infinity, most: -Infinity, near: -Infinity },
-        // what lies out of sight is brought nearer as it is rolled
-        nearer = (moves, place) =>
-          moves.map((move, i) =>
-            i === place
-              ? ([x, y]) => {
-                  went.least = Math.min(went.least, x * unit);
-                  went.most = Math.max(went.most, x * unit);
-                  went.near = Math.max(went.near, y * unit);
-                  return move([x, Math.max(y, unseen)]);
-                }
-              : move,
-          );
-      // with holes in the strip, it is drawn there first, bent and cut, and only rolled here
-      const from = early.length ? place : 0,
-        rest = moves.slice(from),
-        first = moves.slice(from, place),
-        inStrip = moveThrough(first),
-        told = mark && ((i, p) => mark(i + from, p));
-      // drawn about the centre of the page's copies, a turn and a scaling say no place; but an ink that multiplies with what is
-      // under it is kept from it by a group that is moved, in some browsers
-      const copies = alone && !ctx.inBend && svg.includes('<g ring="">'),
-        centred = copies && !svg.includes("mix-blend-mode"),
-        [px, py] = centred
-          ? apply(frame.onPage, ...wrap.at).map(round)
-          : [0, 0],
-        placed = (b) => [b[0] - px, b[1] - py, b[2] - px, b[3] - py],
-        pathOf = (c) => boxPath({ ...c, m: mul(translate(-px, -py), c.m) }),
-        onPage = {
-          fromPage: [1 / unit, 0, 0, 1 / unit, 0, 0],
-          onPage: mul(translate(-px, -py), frame.onPage),
-        },
-        inPlace = {
-          fromPage: onPage.fromPage,
-          onPage: [unit, 0, 0, unit, 0, 0],
-        },
-        [a, b, c, d] = frame.onPage,
-        size = a * a + b * b,
-        // whether the region is only turned, mirrored or scaled on the page, so that a turn in it is one there
-        even =
-          centred &&
-          Math.abs(a * c + b * d) < 1e-9 * size &&
-          Math.abs(c * c + d * d - size) < 1e-9 * size,
-        way = a * d - b * c < 0 ? -1 : 1;
-      const step = ([dx, dy]) =>
-        mul(
-          onPage.onPage,
-          mul(stepOf(wrap, [dx / unit, dy / unit]), inverse(onPage.onPage)),
+    (given) => (cuts.length ? withIds(given, write) : write(given)),
+  );
+  function write(newId) {
+    const folding = { reached: false },
+      // the strip, and what lies past its sides
+      inside = [
+        -left / unit,
+        -tall - above / unit,
+        wrap.round + right / unit,
+        (open?.[3] ?? 0) / unit,
+      ],
+      ways = moves.map((_, i) => (i < place ? inside : seen)),
+      folded = foldsOf(moves, folds, said, ways, ctx, spend);
+    const mark =
+        folded &&
+        ((i, p) => {
+          if (folded[i]?.(p)) folding.reached = true;
+        }),
+      // how far along the strip what is rolled has come, `least` and `most`, and how `near` its bottom edge
+      went = { least: Infinity, most: -Infinity, near: -Infinity },
+      // what lies out of sight is brought nearer as it is rolled
+      nearer = (moves, place) =>
+        moves.map((move, i) =>
+          i === place
+            ? ([x, y]) => {
+                went.least = Math.min(went.least, x * unit);
+                went.most = Math.max(went.most, x * unit);
+                went.near = Math.max(went.near, y * unit);
+                return move([x, Math.max(y, unseen)]);
+              }
+            : move,
         );
-      const stepText = (by) => {
-        const [dx, dy] = by;
-        if (!even)
-          return `matrix(${step(by)
-            .map((n, i) =>
-              shortest(i < 4 ? Math.round(n * 1e5) / 1e5 : round(n)),
-            )
-            .join(" ")})`;
-        const turned = turnOf((way * 360 * dx) / long),
-          scaled = Math.round(1e5 * sizeOfStep(wrap, dy / unit)) / 1e5;
-        return (
-          (turned ? `rotate(${shortest(turned)})` : "") +
-            (scaled === 1 ? "" : `scale(${shortest(scaled)})`) || "scale(1)"
-        );
-      };
-      const written = (characters) => count(WRITTEN * characters);
-      const drawn = early.length
-        ? holedStrip(svg, early, {
-            frame: inPlace,
-            moves: before,
-            long,
-            tall: tall * unit,
-            shows,
-            mark,
-            folding,
-            finest: finest * unit,
-            mending: (after) =>
-              folded?.slice(0, place).some(Boolean)
-                ? mendingOf(
-                    inPlace,
-                    before,
-                    [...said, "strip"],
-                    inside,
-                    mark,
-                    ctx,
-                    after,
-                  )
-                : null,
-            newId,
-            written,
-            allowed,
-            spend,
-            how,
+    const from = made ? place : 0,
+      rest = moves.slice(from),
+      first = moves.slice(from, place),
+      before = moveThrough(first),
+      told = mark && ((i, p) => mark(i + from, p));
+    // drawn about the centre of the page's copies, a turn and a scaling say no place; but an ink that multiplies with what is
+    // under it is kept from it by a group that is moved, in some browsers
+    const copies = alone && !ctx.inBend && svg.includes('<g ring="">'),
+      centred = copies && !svg.includes("mix-blend-mode"),
+      [px, py] = centred ? apply(frame.onPage, ...wrap.at).map(round) : [0, 0],
+      placed = (b) => [b[0] - px, b[1] - py, b[2] - px, b[3] - py],
+      pathOf = (c) => boxPath({ ...c, m: mul(translate(-px, -py), c.m) }),
+      onPage = {
+        fromPage: [1 / unit, 0, 0, 1 / unit, 0, 0],
+        onPage: mul(translate(-px, -py), frame.onPage),
+      },
+      [a, b, c, d] = frame.onPage,
+      size = a * a + b * b,
+      // whether the region is only turned, mirrored or scaled on the page, so that a turn in it is one there
+      even =
+        centred &&
+        Math.abs(a * c + b * d) < 1e-9 * size &&
+        Math.abs(c * c + d * d - size) < 1e-9 * size,
+      way = a * d - b * c < 0 ? -1 : 1;
+    const step = ([dx, dy]) =>
+      mul(
+        onPage.onPage,
+        mul(stepOf(wrap, [dx / unit, dy / unit]), inverse(onPage.onPage)),
+      );
+    const stepText = (by) => {
+      const [dx, dy] = by;
+      if (!even)
+        return `matrix(${step(by)
+          .map((n, i) => shortest(i < 4 ? Math.round(n * 1e5) / 1e5 : round(n)))
+          .join(" ")})`;
+      const turned = turnOf((way * 360 * dx) / long),
+        scaled = Math.round(1e5 * sizeOfStep(wrap, dy / unit)) / 1e5;
+      return (
+        (turned ? `rotate(${shortest(turned)})` : "") +
+          (scaled === 1 ? "" : `scale(${shortest(scaled)})`) || "scale(1)"
+      );
+    };
+    const written = (characters) => count(WRITTEN * characters);
+    // what the strip holds is cut at its ends once it is rolled, and drawn a little past them until then
+    const least = flatly.length && !cutLast ? PAST_STRIP : 0,
+      ends = {
+        w: long + 2 * least,
+        h: strip.h + 2 * least,
+        m: translate(-least, strip.m[5] - least),
+      },
+      shownIn = ({ out }) => (least ? ends : outward(strip, out)),
+      drawn = throughStages(svg, flatly, inStrip, {
+        how: `${how} strip`,
+        shown: (stage, last) =>
+          last ? shownIn(stage) : outward(strip, stage.out),
+        last: {
+          box: flatly.length && bounds(shownIn(flatly.at(-1))),
+          clipping: null,
+        },
+        newId,
+      });
+    const rolling = {
+      move: bendingMove(onPage, rest, ctx, { before: told }),
+      early: bendingMove(onPage, rest, ctx, { count: spend, before: told }),
+      again: bendingMove(onPage, rest, ctx, { count: spend, each: 0 }),
+      folding,
+      finest: finest * unit,
+      box: placed(box),
+      clip: clipping && pathOf(shown),
+      newId,
+      idLength: ctx.ids.prefix.length + 3,
+      written,
+      allowed,
+      shows: made ? lands : shows,
+      // copies that are turned can't be read back by a bend round this one, and no two cells another move bends are alike
+      leftOut: [
+        ...(ctx.leftOut ?? []),
+        ...(alone && !ctx.inBend ? [] : ["copies"]),
+      ],
+      mending: folded?.slice(from).some(Boolean)
+        ? mendingInStrip(rest, place - from, {
+            frame: onPage,
+            inPlace: inStrip.frame,
+            nearer,
+            said: [...said, "rolled", from, unseen],
+            box: inside,
+            long: wrap.round,
+            before: told,
             ctx,
           })
-        : svg;
-      const rolling = {
-        move: bendingMove(onPage, rest, ctx, { before: told }),
-        early: bendingMove(onPage, rest, ctx, { count: spend, before: told }),
-        again: bendingMove(onPage, rest, ctx, { count: spend, each: 0 }),
-        folding,
-        finest: finest * unit,
-        box: placed(box),
-        clip: clipping && pathOf(shown),
-        newId,
-        idLength: ctx.ids.prefix.length + 3,
-        written,
-        allowed,
-        shows: early.length ? lands : shows,
-        // copies that are turned can't be read back by a bend round this one, and no two cells another move bends are alike
-        leftOut: [
-          ...(ctx.leftOut ?? []),
-          ...(alone && !ctx.inBend ? [] : ["copies"]),
-        ],
-        mending: folded?.slice(from).some(Boolean)
-          ? mendingInStrip(rest, place - from, {
-              frame: onPage,
-              inPlace,
-              nearer,
-              said: [...said, "rolled", from, unseen],
-              box: inside,
-              long: wrap.round,
-              before: told,
-              ctx,
-            })
+        : null,
+      kept: keptFor(ctx, how),
+      roll: {
+        long,
+        later: squeezed && (cuts.length > 0 || isMarked(svg)),
+        tall: tall * unit,
+        alone,
+        unseen: unseen * unit,
+        farthest: farthest * unit,
+        lower: bendingMove(onPage, nearer(rest, place - from), ctx, {
+          before: told,
+        }),
+        went,
+        // the moves before the wrap leave what they bend in the strip, to be cut at its ends before it is rolled
+        first: first.length
+          ? bendingMove(inStrip.frame, first, ctx, { before: mark })
           : null,
-        kept: keptFor(ctx, how),
-        roll: {
-          long,
-          tall: tall * unit,
-          alone,
-          unseen: unseen * unit,
-          farthest: farthest * unit,
-          lower: bendingMove(onPage, nearer(rest, place - from), ctx, {
-            before: told,
-          }),
-          went,
-          // the moves before the wrap leave what they bend in the strip, to be cut at its ends before it is rolled
-          first: first.length
-            ? bendingMove(inPlace, first, ctx, { before: mark })
-            : null,
-          last: bendingMove(onPage, nearer(moves, place).slice(place), ctx, {
-            before: mark && ((i, p) => mark(i + place, p)),
-          }),
-          scaleAt: (x, y) => {
-            const p = inStrip([x / unit, y / unit]);
-            return p[1] >= -EDGE / unit
-              ? scaleAt(wrap, 0)
-              : scaleAt(wrap, p[1]);
-          },
-          step,
-          stepText,
-          copied: () => count(moves.length),
-          region: pathCommands(pathOf(whole ? region : shown)),
+        last: bendingMove(onPage, nearer(moves, place).slice(place), ctx, {
+          before: mark && ((i, p) => mark(i + place, p)),
+        }),
+        scaleAt: (x, y) => {
+          const p = before([x / unit, y / unit]);
+          return p[1] >= -EDGE / unit ? scaleAt(wrap, 0) : scaleAt(wrap, p[1]);
         },
-      };
-      if (later.length)
-        return drawHoles(drawn, later, {
-          ...regionOf(cell, shown),
-          clip: clipping,
-          box,
-          reached: reachedLater,
-          // those after it are of the region: nothing but the drawing itself is rolled
-          bending: (after) =>
-            after < 0
-              ? rolling
-              : {
-                  ...rolling,
-                  ...bendsAfter(frame, moves, after, ctx, spend, mark),
-                  shows: () => true,
-                  mending:
-                    folded && after < moves.length
-                      ? mendingOf(frame, moves, said, seen, mark, ctx, after)
-                      : null,
-                  leftOut: ctx.leftOut,
-                  kept: keptFor(ctx, `${how} after ${after}`),
-                  roll: null,
-                },
-          move: bendingMove(frame, moves, ctx, { before: mark }),
-          finest: finest * unit,
-          newId,
-          written,
-          kept: keptFor(ctx, `${how} holes`),
-        });
-      const out = bendDrawing(drawn, rolling);
-      return out && (px || py)
-        ? `<g transform="translate(${px} ${py})">${out}</g>`
-        : out;
-    },
-  );
+        step,
+        stepText,
+        copied: () => count(moves.length),
+        region: pathCommands(pathOf(whole ? region : shown)),
+      },
+    };
+    // cells that no longer go round
+    const pieces = cutLast && joinedIn(cutLast, inStrip.frame),
+      base = (options) =>
+        pieces
+          ? bentPieces(
+              drawn.replaceAll('<g ring="">', "<g>"),
+              pieces,
+              inStrip.frame,
+              {
+                ...options,
+                kept: (k) => keptFor(ctx, `${how} piece ${k}`),
+                from: bounds(outward(strip, cutLast.out)),
+                later: squeezed,
+              },
+            )
+          : bendDrawing(drawn, options);
+    if (later.length)
+      return drawHoles(drawn, later, {
+        base,
+        ...regionOf(cell, shown),
+        clip: clipping,
+        box,
+        reached: reachedLater,
+        // those after it are of the region: nothing but the drawing itself is rolled
+        bending: (after) =>
+          after < 0
+            ? rolling
+            : {
+                ...rolling,
+                ...bendsAfter(frame, moves, after, ctx, spend, mark),
+                shows: () => true,
+                mending:
+                  folded && after < moves.length
+                    ? mendingOf(frame, moves, said, seen, mark, ctx, after)
+                    : null,
+                leftOut: ctx.leftOut,
+                kept: keptFor(ctx, `${how} after ${after}`),
+                roll: null,
+              },
+        move: bendingMove(frame, moves, ctx, { before: mark }),
+        finest: finest * unit,
+        newId,
+        written,
+        kept: keptFor(ctx, `${how} holes`),
+      });
+    const out = base(rolling);
+    return out && (px || py)
+      ? `<g transform="translate(${px} ${py})">${out}</g>`
+      : out;
+  }
 }
 /** how what the moves after a place in their list bend is bent, for bendDrawing */
 const bendsAfter = (frame, moves, place, ctx, spend, before) => {
@@ -1904,65 +2353,6 @@ const regionOf = ({ m: [a, b, c, d] }, shown) => ({
 });
 /** how far past a strip what is drawn in it is kept, in page units, to be cut at its ends once it is rolled */
 const PAST_STRIP = 2;
-/**
- * What is drawn in the strip of a wrap, bent by the `moves` before it, with the holes they open cut out of it and what those
- * hold drawn in them, as a drawing of the strip
- */
-function holedStrip(
-  svg,
-  holes,
-  {
-    frame,
-    moves,
-    long,
-    tall,
-    shows,
-    mark,
-    folding,
-    finest,
-    mending,
-    newId,
-    written,
-    allowed,
-    spend,
-    how,
-    ctx,
-  },
-) {
-  const shown = {
-      w: long + 2 * PAST_STRIP,
-      h: tall + 2 * PAST_STRIP,
-      m: translate(-PAST_STRIP, -tall - PAST_STRIP),
-    },
-    box = bounds(shown),
-    reaches = reachedAfter(moves);
-  return drawHoles(svg, holes, {
-    ...regionOf(shown, shown),
-    clip: null,
-    box,
-    reached: ({ box, move }) => reaches(box, move),
-    bending: (place) => ({
-      ...bendsAfter(frame, moves, place, ctx, spend, mark),
-      folding,
-      finest,
-      box,
-      clip: null,
-      newId,
-      idLength: ctx.ids.prefix.length + 3,
-      written,
-      allowed,
-      shows,
-      mending: mending(place),
-      leftOut: ctx.leftOut,
-      kept: keptFor(ctx, `${how} strip ${place}`),
-    }),
-    move: bendingMove(frame, moves, ctx, { before: mark }),
-    finest,
-    newId,
-    written,
-    kept: keptFor(ctx, `${how} strip holes`),
-  });
-}
 /** degrees to a thousandth, or to a hundredth when they are nearly that: cells are placed to a hundredth of a unit */
 function turnOf(n) {
   const near = Math.round(n * 100) / 100;
@@ -2132,13 +2522,17 @@ function mendingInStrip(
  * What `child` draws in a cell and past its edges, still to be bent: `past` is how far the bend reaches out from each side.
  * Its ids are its own, as every clip is given a new one, and so are its cells, which are bent one by one
  */
-function drawnPast(child, cell, ctx, past, inBend) {
-  return draw(child, cell, {
+const drawnPast = (child, cell, ctx, past, inBend) =>
+  draw(child, cell, pastIn(ctx, cell, past, inBend));
+/** the context what lies in a cell and past its edges is drawn in, still to be bent */
+function pastIn(ctx, cell, past, inBend) {
+  return {
     ...ctx,
     open: { cell, by: past },
     // in a wrap's strip, what goes round goes on past both ends: the bend may bring it in, and cuts it there
     ring: ctx.ring && { ...ctx.ring, open: true },
     inBend,
+    bentLater: isBentLater(ctx) || !inBend?.isStiff,
     rolled: null,
     // `meets`: in one of several pieces that meet, as a lattice's cells do; `faint`: in something there that is
     // faded or multiplies
@@ -2147,7 +2541,7 @@ function drawnPast(child, cell, ctx, past, inBend) {
     reuse: ctx.reuse && { n: 0, seen: new Map() },
     cellBlocks: null,
     ids: { prefix: "c", n: 0, made: new Set(), order: [] },
-  });
+  };
 }
 /**
  * where the moves take a point on the page. `count` is told the work of each call, towards the drawing's own if it isn't given:
@@ -2190,15 +2584,15 @@ function countMending(budget, work) {
   budget.work = (budget.work ?? 0) + work;
   budget.mended = (budget.mended ?? 0) + work;
 }
-/** adds to the work one drawing has done, and stops it past the limit: `ctx` holds its budget and place */
-export function countWork({ budget, where, named, round }, work) {
+/** adds to the work one drawing has done, and stops it past the limit: `ctx` holds its budget and place, and whether pieces are bent */
+export function countWork({ budget, where, named, round, cut }, work) {
   budget.work = (budget.work ?? 0) + work;
   if (isOverworked(budget)) {
     const at = [round, named === undefined ? undefined : `patterns.${named}`]
       .filter(Boolean)
       .join(", round ");
     throw new Error(
-      `${where ? `${where}: ` : ""}bending passes the limit on work for one drawing (40,000,000)${at && `, at ${at}`}; lower across or depth, or bend less of the drawing`,
+      `${where ? `${where}: ` : ""}bending passes the limit on work for one drawing (40,000,000)${at && `, at ${at}`}; lower across or depth, ${cut ? "cut it into fewer pieces, with a larger spacing, fewer mirrors or one cut less, " : ""}or bend less of the drawing`,
     );
   }
 }
@@ -2492,11 +2886,14 @@ function drawNode(node, cell, ctx) {
           // the clip box is a little larger all round (clipEdge), so neighbouring cells overlap and leave no antialiased seam
           const clipped = (out, box, cid) => {
             if (!clip) return out;
+            if (ctx.bentTwice && fillsBlock({ cell: outward(box, by) }, out))
+              return out;
             const edge = clipEdge(short(box) * scaleOf(box.m), out, ctx);
             return clipGroup(
               cid,
               boxPath(grow(outward(box, by), edge)),
               out,
+              ctx,
               edgeSaid(edge, ctx),
             );
           };
@@ -3207,6 +3604,7 @@ export function paint(pattern, cell, opts) {
     named: opts.named,
     bend: opts.bend,
     inBend: opts.inBend,
+    bentLater: opts.bentLater,
     kept: opts.kept,
     leftOut: opts.leftOut,
     perturbations: opts.perturbations,

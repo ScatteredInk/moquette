@@ -2644,7 +2644,7 @@ test("a sleeve bent by a perturbation: compose stores no more than before, rende
 
   assert.match(
     moquette(dir, "vocabulary", "bent.json").out,
-    /^perturbations tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift$/m,
+    /^perturbations tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap, engrave, lift, slices, rings, bookmatch, kaleidoscope$/m,
   );
   save("wrong.json", {
     ...look,
@@ -2833,7 +2833,7 @@ test("a sleeve bent by the look's own perturbation: stored in the config, render
 
   assert.match(
     moquette(dir, "vocabulary", "marbled.json").out,
-    /^perturbations .*, wrap, engrave, lift, marbled$/m,
+    /^perturbations .*, kaleidoscope, marbled$/m,
   );
   const changed = run("changes", "marbled.json", "deeper.json");
   for (const item of items)
@@ -3288,4 +3288,67 @@ test("an image printed through a pattern: moquette darkness stores what draw nee
   const smaller = darkness("--check");
   assert.equal(smaller.code, 1);
   assert.match(smaller.err, /item "low-tide-at-margate": image "photo"$/m);
+});
+
+test("a stored look with a cut: render slides the strips of the items it is asked for, and changes lists those a change to it alters (#268 L25)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  delete look.layouts.picture;
+  delete look.sizes.picture;
+  const sliced = (settings) => ({
+    ...look,
+    patterns: Object.fromEntries(
+      Object.entries(look.patterns).map(([name, child]) => [
+        name,
+        {
+          type: "perturb",
+          name: "slices",
+          settings: {
+            strength: { value: "param", name: "slide", otherwise: 0 },
+            ...settings,
+          },
+          child,
+        },
+      ]),
+    ),
+  });
+  for (const [name, saved] of Object.entries({
+    plain: look,
+    sliced: sliced({}),
+    wider: sliced({ spacing: 0.25 }),
+    wrong: sliced({ spacing: 0 }),
+  }))
+    writeFileSync(join(dir, `${name}.json`), JSON.stringify(saved));
+  const drafts = parseCollection(readFileSync(RECORDS, "utf8")).map(
+      ({ images, content, design, ...item }) => item,
+    ),
+    { id } = drafts[1];
+  drafts[1].params = { ...drafts[1].params, slide: 0.2 };
+  writeFileSync(join(dir, "items.json"), formatCollection(drafts));
+  const run = (...args) => {
+    const r = moquette(dir, ...args, "--items", "items.json");
+    assert.equal(r.code, 0, r.err);
+    return r.out;
+  };
+  run("compose", "sliced.json");
+  const [cut, plain] = ["sliced", "plain"].map((name) => {
+    run("render", `${name}.json`, "-o", name);
+    return Object.fromEntries(
+      files(join(dir, name))
+        .filter((f) => f.includes("sleeve") && f.endsWith(".svg"))
+        .map((f) => [f, readFileSync(join(dir, name, f), "utf8")]),
+    );
+  });
+  assert.ok(Object.keys(cut).length > 1);
+  for (const [file, svg] of Object.entries(cut))
+    assert.equal(svg === plain[file], !file.includes(id), file);
+  const changed = run("changes", "sliced.json", "wider.json");
+  for (const item of drafts)
+    assert.equal(changed.includes(item.id), item.id === id, changed);
+  const refused = moquette(dir, "vocabulary", "wrong.json");
+  assert.equal(refused.code, 1);
+  assert.match(refused.err, /slices' spacing must be above 0, not 0/);
 });

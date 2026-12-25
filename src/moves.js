@@ -22,6 +22,7 @@ import {
   shareProblem,
   TAKES,
   WRAP,
+  whose,
 } from "./perturbations.js";
 import { cosine, length, sine } from "./sums.js";
 import { brief, own } from "./util.js";
@@ -47,6 +48,10 @@ const SUMS_IN_ONE = 20,
 const LOOKS = 16;
 /** the most moves that are each tried on a point, without a grid to find them */
 const FEW = 2;
+/** the moves that cut the drawing into pieces */
+const CUTS = ["slip", "spin", "reflect"];
+/** pieces under this many page units thick aren't cut */
+const THINNEST = 8;
 /**
  * A circle a move reaches no farther than is taken a little wider, by this share, so that no rounding puts a point it moves
  * outside; and one beyond `FAR`, in the frame's units, is no bound
@@ -305,12 +310,19 @@ const MOVE = {
  */
 const TIMES = { flow: ({ steps = STEPS }) => 8 * steps };
 
-/** a value of a node's settings or of its definition, resolved for the node: the same for every point */
-const resolvedFor = (ctx) => (v, place, path) => {
+/**
+ * a value of a node's settings or of its definition, resolved for the node: the same for every point. One worked out for a
+ * `piece` of a cut has random numbers of its own, and counts by the piece's number
+ */
+const resolvedFor = (ctx, piece) => (v, place, path) => {
   const at = `|perturb|${place}`;
-  return isValue(v)
-    ? resolve(v, { ...ctx, key: ctx.key + at, pkey: ctx.pkey + at }, path)
-    : v;
+  if (!isValue(v)) return v;
+  const its = { ...ctx, key: ctx.key + at, pkey: ctx.pkey + at };
+  if (piece !== undefined) {
+    its.key += `/${piece}`;
+    its.idx = { piece };
+  }
+  return resolve(v, its, path);
 };
 /** checks a number that is one for the whole region */
 const numberFor = (refuse) => (n, what, option) => {
@@ -376,12 +388,12 @@ function settingsGiven({ name, settings = {} }, def, first, here) {
   const reader = (s) =>
     readerOf({
       place: first + uses[s].move,
-      named: (path) => `${name}'s ${path}`,
+      named: (path) => `${whose(name)} ${path}`,
       here,
     });
   const read = (s) => {
     const use = uses[s],
-      what = `${name}'s ${s}`;
+      what = `${whose(name)} ${s}`;
     // what a hole holds is a node, or a table standing for one: it is chosen where it is drawn; and an image's name is
     // written plainly
     if (use.kind === "node" || use.kind === "image") return written(s);
@@ -474,12 +486,13 @@ function settingsUsed({ settings = {} }, at, def, first, given, here) {
  * `options`, those of a move or a relief. What its amounts take is noted: `finest`, the smallest length they vary over, in the
  * frame's units; `sums`, how many sums; `divisors`, what they divide by; `where`, the lines and circles they read a point's place
  * from; and `said`, everything read, in order, so that readers that said the same give the same numbers. `place` is the move's place in the list, `named` how a path is named in errors,
- * and `given` the settings a string names, which a relief given where a perturbation is applied has none of
+ * and `given` the settings a string names, which a relief given where a perturbation is applied has none of. `piece` is
+ * the number of the piece of a cut that it is read for, if it is for one
  */
-function readerOf({ place, named, given, here }) {
+function readerOf({ place, named, given, here, piece }) {
   const { region, ctx, refuse, count } = here,
     { side } = region,
-    valued = resolvedFor(ctx),
+    valued = resolvedFor(ctx, piece),
     number = numberFor(refuse),
     noted = { finest: Infinity, sums: 0, divisors: [], where: [], said: [] };
   const note = ({
@@ -498,16 +511,20 @@ function readerOf({ place, named, given, here }) {
   };
   const plain = (v, path) =>
     typeof v === "string" ? given.setting(v) : valued(v, place, path);
-  /** the one number an amount is, worked out without refusing anything, or undefined when it varies or can't be worked out */
-  const constant = (v, path) => {
+  /**
+   * the one number an amount is, worked out without refusing anything, or undefined when it varies or can't be worked out, or,
+   * with `everyPiece`, when it can differ from piece to piece
+   */
+  const constant = (v, path, everyPiece = false) => {
     count();
     if (typeof v === "string") return given.known(v);
     if (!isRelief(v)) {
+      if (everyPiece && isValue(v)) return undefined;
       const n = valued(v, place, path);
       return isNumber(n) ? n : undefined;
     }
     if (!ARITHMETIC.includes(v.relief)) return undefined;
-    const of = v.of.map((y, k) => constant(y, `${path}.of[${k}]`));
+    const of = v.of.map((y, k) => constant(y, `${path}.of[${k}]`, everyPiece));
     if (
       (v.relief === "multiply" && of.includes(0)) ||
       (v.relief === "divide" && of[0] === 0)
@@ -820,6 +837,44 @@ function readThicken(move, at, place, given, here) {
 }
 
 /**
+ * A move that cuts the drawing into pieces, as `cut`, or null for one that moves nothing: its amount is the number 0, or its
+ * pieces would be too thin to see. `kind` is the move, `said` all it was made from but its amounts, places and lengths are in
+ * the frame's units, and `by(k)` is the amount of piece k, a length or degrees
+ */
+function readCut(move, at, place, given, here) {
+  const { side } = here.region,
+    read = {
+      place,
+      named: (path) => `${at}.${path}`,
+      given,
+      here,
+    },
+    { constant, options, noted } = readerOf(read),
+    { by: amount, ...table } = MOVES[move.move];
+  if (amount && constant(move.by, "by", true) === 0) return null;
+  const its = options(move, table, "");
+  if (amount) {
+    its.spacing *= side;
+    if (its.spacing * here.scale < THINNEST - 1e-6) return null;
+  }
+  const found = new Map();
+  return {
+    cut: {
+      kind: move.move,
+      ...its,
+      by: (k) => {
+        if (!found.has(k)) {
+          const n = readerOf({ ...read, piece: k }).one(move.by, amount, "by");
+          found.set(k, move.move === "slip" ? n * side : n);
+        }
+        return found.get(k);
+      },
+      said: [move.move, side, ...noted.said].join(" "),
+    },
+  };
+}
+
+/**
  * One move of a definition: `made`, a function of a point in the frame's units; `finest`, the smallest length it varies
  * over; `folds`, whether it can lay the drawing over itself; and `said`, all it was made from, so that two moves saying the
  * same move every point alike. Null for a move that moves nothing: that is known from its amount alone, when it is the
@@ -827,6 +882,7 @@ function readThicken(move, at, place, given, here) {
  * `place` is its place in the list
  */
 function readMove(move, at, place, given, here) {
+  if (CUTS.includes(move.move)) return readCut(move, at, place, given, here);
   const { region, refuse } = here,
     named = (path) => `${at}.${path}`,
     { amount, constant, options, noted } = readerOf({
@@ -906,7 +962,7 @@ function readMoves(list, at, first, given, here, add) {
       count();
       const def = perturbationOf(move.name, ctx.perturbations),
         its = settingsUsed(move, named, def, place, given, here);
-      readMoves(def.moves, `${move.name}'s moves`, place, its, here, add);
+      readMoves(def.moves, `${whose(move.name)} moves`, place, its, here, add);
       place += lengthOf(def);
       return;
     }
@@ -985,6 +1041,7 @@ function readMoves(list, at, first, given, here, add) {
  * closely than. `lattices` is whether an `each` is among them, or among those after a wrap, which has more cells the farther
  * the region is open. `folds` says of each move whether it can lay the drawing over itself, which is then to be measured
  * (src/folds.js), and `said` what each was made from: moves that say the same, in frames of the same `w` and `h`, are the same.
+ * `cuts` are those that cut the drawing into pieces (readCut), each with `after`, how many of `moves` come before it.
  *
  * Every written move has a place in the list, whether or not it moves anything, and its random values are keyed by the
  * place: so a perturbation round another never changes the other's numbers. A `use` has the places of the moves it names, so
@@ -1100,7 +1157,7 @@ export function movesOf(
       if (!lacks(node))
         readMoves(
           def.moves,
-          `${node.name}'s moves`,
+          `${whose(node.name)} moves`,
           first,
           given,
           from,
@@ -1131,9 +1188,16 @@ export function movesOf(
           tall ??
           stripFor(rolled.wrap, [-left, -top, w + right, h + bottom], []).tall,
       });
-    wrap = { ...rolled.wrap, place: before.length };
+    wrap = {
+      ...rolled.wrap,
+      place: before.filter((one) => !one.cut).length,
+    };
     all = [
-      ...before.map((one) => ({ ...one, said: `strip ${one.said}` })),
+      ...before.map(({ cut, said, ...one }) =>
+        cut
+          ? { cut: { ...cut, said: `strip ${cut.said}` } }
+          : { ...one, said: `strip ${said}` },
+      ),
       rolled,
       ...partly("after"),
     ];
@@ -1141,20 +1205,21 @@ export function movesOf(
   const [thick, second] = all.filter((one) => one.thicken);
   if (second)
     second.refuse(
-      `${second.name}'s moves: perturbs one straight inside another hold one thicken, and this is a second`,
+      `${whose(second.name)} moves: perturbs one straight inside another hold one thicken, and this is a second`,
     );
-  let thicken = null;
-  if (thick) {
-    const { finest, said, name } = thick;
-    thicken = {
-      ...thick.thicken,
-      finest,
-      said,
-      name,
-      after: all.indexOf(thick),
-    };
-    all = all.filter((one) => one !== thick);
-  }
+  // a cut is none of the moves that bend, and neither is a thicken: each stands after so many of them
+  const cuts = [];
+  let thicken = null,
+    before = 0;
+  all = all.filter((one) => {
+    if (one === thick) {
+      const { finest, said, name } = one;
+      thicken = { ...one.thicken, finest, said, name, after: before };
+    } else if (one.cut)
+      cuts.push({ ...one.cut, after: before, thickened: thicken !== null });
+    else before++;
+    return one !== thick && !one.cut;
+  });
   return {
     moves: all.map((one) => one.made),
     folds: all.map((one) => one.folds),
@@ -1163,6 +1228,7 @@ export function movesOf(
     lattices,
     // the holes, in order, and which of the moves opens each
     holes: all.flatMap(({ hole }, move) => (hole ? [{ ...hole, move }] : [])),
+    cuts,
     rows,
     wrap,
     thicken,
