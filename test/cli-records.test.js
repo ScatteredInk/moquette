@@ -2660,3 +2660,87 @@ test("a sleeve bent by a perturbation: compose stores no more than before, rende
     /patterns\.fan\.name: "combe" is not a perturbation; the library has tine/,
   );
 });
+
+test("one layout bends the pattern another draws as it is: render writes the library's SVG, and changes lists the bent layout (#263 L20)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  delete look.layouts.picture;
+  delete look.sizes.picture;
+  const items = parseCollection(readFileSync(RECORDS, "utf8")).map(
+    ({ images, content, design, ...item }) => item,
+  );
+  /** a layout with a comb round every fill in it */
+  const combed = (node, strength) => {
+    if (Array.isArray(node)) return node.map((x) => combed(x, strength));
+    if (node === null || typeof node !== "object") return node;
+    if (node.type === "fill")
+      return {
+        type: "perturb",
+        name: "comb",
+        settings: { along: 0, strength },
+        child: node,
+      };
+    return Object.fromEntries(
+      Object.entries(node).map(([k, x]) => [k, combed(x, strength)]),
+    );
+  };
+  const config = (strength) => ({
+    ...look,
+    layouts: {
+      ...look.layouts,
+      sleeve: combed(look.layouts.sleeve, strength),
+    },
+  });
+  for (const [name, saved] of Object.entries({
+    plain: look,
+    still: config(0),
+    bent: config(0.1),
+  }))
+    writeFileSync(join(dir, `${name}.json`), JSON.stringify(saved));
+  writeFileSync(join(dir, "items.json"), formatCollection(items));
+  const run = (...args) => {
+    const r = moquette(dir, ...args, "--items", "items.json");
+    assert.equal(r.code, 0, r.err);
+    return r.out;
+  };
+  run("compose", "bent.json");
+  const [first] = parseCollection(
+    readFileSync(join(dir, "items.json"), "utf8"),
+  );
+  for (const name of ["plain", "still", "bent"])
+    run("render", `${name}.json`, "-o", name);
+  const drawn = (name) =>
+    Object.fromEntries(
+      files(join(dir, name))
+        .filter((f) => f.endsWith(".svg"))
+        .map((f) => [f, readFileSync(join(dir, name, f), "utf8")]),
+    );
+  const [plain, bent] = [drawn("plain"), drawn("bent")];
+  assert.deepEqual(drawn("still"), plain);
+  assert.deepEqual(Object.keys(bent), Object.keys(plain));
+  const changed = Object.keys(plain).filter((f) => plain[f] !== bent[f]);
+  assert.equal(changed.length, items.length);
+  assert.ok(changed.every((f) => f.includes("sleeve")));
+
+  const saved = config(0.1);
+  const gen = createGenerator({
+    ...saved,
+    fonts: Object.fromEntries(
+      Object.entries(saved.fonts).map(([k, f]) => [
+        k,
+        loadFont(readFileSync(join(EXAMPLES, f))),
+      ]),
+    ),
+  });
+  const file = changed.find((f) => f.includes(first.id));
+  assert.equal(bent[file], `${gen.draw(first, "sleeve").svg}\n`);
+
+  assert.ok(!run("changes", "plain.json", "still.json").includes(first.id));
+  assert.match(
+    run("changes", "plain.json", "bent.json"),
+    new RegExp(`${first.id}.*sleeve`),
+  );
+});

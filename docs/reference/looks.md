@@ -419,6 +419,16 @@ A layout node that places its child at a position and size within the region. In
 | `size` | point `[x, y]` | `[1, 1]` | the child's width and height, as fractions of the region |
 | `child` | layout node, lookup, byVariant, byChoice or byContrast | required | drawn in the box at `at` and `size` |
 
+### `perturb` round a fill
+
+A layout node that stands round a fill and bends the pattern it is filled with by a perturbation of the library, over the whole box the pattern is painted in. Nested, the inner is made first. Its strength at 0 draws the fill as it is without the node. It takes no `anchor`, `when` or `opacity`, nor any option of a fill: give them to the fill. In code: [`perturb()`](api/functions/perturb.html). Explained in [Perturbations](../guide/perturbations.html).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `name` | string | required | the perturbation's name, as a pattern's `perturb` takes it |
+| `settings` | object |  | the settings that differ from its defaults |
+| `child` | fill, perturb, lookup, byVariant, byChoice or byContrast | required | what is bent |
+
 ## Values
 
 A value: a constant, or a value node. A value node is an object whose `value` names its kind, such as `{ "value": "cycle", … }`. Explained in [Values](../guide/patterns.html#values).

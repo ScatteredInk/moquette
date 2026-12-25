@@ -32,5 +32,12 @@
   "edges, a covering ink": "67f1af2b74d38387",
   "edges, layout nodes": "fce696091fb7a0bc",
   "edges, a bend in blocks": "9c980746fe48d8a2",
-  "edges, flat colours": "1b865e16407fe2d5"
+  "edges, flat colours": "1b865e16407fe2d5",
+  "round a fill": "05c5900228914ecf",
+  "round a fill, twice": "3984316033ed5226",
+  "round a fill with a grid": "77955778a914cb0d",
+  "round a fill in a strip": "63eaf7279c07d630",
+  "round a cutout's fill": "81e195e9d908ee7b",
+  "round a fill that overprints inks": "3c0573e96f213598",
+  "round a cutout's fill that overprints all": "0dc2e2b1a1229dbe"
 }

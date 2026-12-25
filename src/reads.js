@@ -300,7 +300,10 @@ function cutoutChildReads(x, reads, env, path, filled) {
     return;
   }
   if (!isObject(x)) return;
-  if (x.type === "fill") {
+  if (x.type === "perturb") {
+    valueReads(x.settings, reads, env.params ?? null);
+    cutoutChildReads(x.child, reads, env, path, filled);
+  } else if (x.type === "fill") {
     for (const [ck, cx] of Object.entries(x))
       if (!["type", "when", "slot"].includes(ck))
         valueReads(cx, reads, env.params ?? null);
@@ -314,15 +317,24 @@ function cutoutChildReads(x, reads, env, path, filled) {
  * params, content, shapes }`; `content`: the images given, by name (none to read every cutout's child); `shapes`:
  * `{ built (name → built shape), motifs (the shapes `$motif` can be), windows(slot) → the shapes a cutout's window can
  * be }`, `params` null to read every entry of every
- * lookup. Paths are renderLayout's, so `when` resolves as it is drawn.
+ * lookup, `bends` the settings of the perturbs round the node. Paths are renderLayout's, so `when` resolves as it is drawn.
  */
 export function layoutReads(node, reads, env, path = "L") {
   if (!isObject(node)) return reads;
   const params = env.params ?? null;
+  // a perturb adds nothing to its fill's path, and its settings are read when the fill is drawn
+  if (node.type === "perturb") {
+    const bends = [...(env.bends ?? []), node.settings];
+    return childReads(node.child, reads, { ...env, bends }, path);
+  }
   // a node's `when` is read whether or not it is true; what is inside is read only when it is
   if (node.when !== undefined) {
     valueReads(node.when, reads, params);
     if (!env.reached(node, path)) return reads;
+  }
+  if (env.bends) {
+    for (const settings of env.bends) valueReads(settings, reads, params);
+    env = { ...env, bends: undefined };
   }
   if (node.type === "text")
     add(

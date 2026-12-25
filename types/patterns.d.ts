@@ -92,7 +92,8 @@ export function subdivide(opts: import("./types.js").SubdivideOptions, child: im
 export function ref(name: import("./types.js").Value<string>, opts: import("./types.js").RefOptions): import("./types.js").PatternNode;
 /**
  * bend what the child draws by a perturbation of moquette's library, given by its name, with the settings that differ from
- * its defaults; nested, the inner is made first. At a strength of 0 the child is drawn as it is without the node
+ * its defaults; nested, the inner is made first. At a strength of 0 the child is drawn as it is without the node. In a
+ * layout, the child is a fill, another perturb, or a table of them
  * @param {string} name
  * @param {import('./types.js').PerturbationSettings} settings
  * @param {import('./types.js').RegionChild} child

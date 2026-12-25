@@ -28,6 +28,7 @@ import { COUNTS } from "../src/values.js";
 import { ROLE_KEYS } from "../src/roles.js";
 import {
   typedefs,
+  nodeHeading,
   nodeTypedef,
   COMMON,
   ALIASES,
@@ -46,14 +47,15 @@ const BRITISH = { color: "colour", ruleColor: "ruleColour" };
 
 /** a node typedef against its validator tables: its keys, which are required, and its choices */
 function checkNode(kind, options, required, discriminator, common) {
-  const def = defs[nodeTypedef(kind)];
-  assert.ok(def, `src/types.js has no ${nodeTypedef(kind)}`);
-  assert.ok(def.doc, `${nodeTypedef(kind)} has no description`);
+  const typedef = nodeTypedef(kind, options === LAYOUT_OPTIONS),
+    def = defs[typedef];
+  assert.ok(def, `src/types.js has no ${typedef}`);
+  assert.ok(def.doc, `${typedef} has no description`);
   const props = Object.fromEntries(def.props.map((p) => [p.name, p]));
   assert.deepEqual(
     props[discriminator]?.literals,
     [kind],
-    `${nodeTypedef(kind)}.${discriminator} is '${kind}'`,
+    `${typedef}.${discriminator} is '${kind}'`,
   );
   const own = def.props
     .map((p) => p.name)
@@ -63,25 +65,24 @@ function checkNode(kind, options, required, discriminator, common) {
   assert.deepEqual(
     sorted(own),
     sorted(options[kind]),
-    `${nodeTypedef(kind)}'s keys are ${kind}'s options`,
+    `${typedef}'s keys are ${kind}'s options`,
   );
-  for (const c of common)
-    assert.ok(props[c]?.optional, `${nodeTypedef(kind)} has ${c}`);
+  for (const c of common) assert.ok(props[c]?.optional, `${typedef} has ${c}`);
   for (const [american, british] of Object.entries(BRITISH))
     assert.equal(
       !!props[american],
       !!props[british],
-      `${nodeTypedef(kind)} has ${american} when it has ${british}`,
+      `${typedef} has ${american} when it has ${british}`,
     );
   assert.deepEqual(
     sorted(own.filter((n) => !props[n].optional)),
     sorted(required[kind] || []),
-    `${nodeTypedef(kind)}'s required keys are ${kind}'s`,
+    `${typedef}'s required keys are ${kind}'s`,
   );
   for (const name of own) {
     const p = props[name],
       key = `${kind}.${name}`;
-    assert.ok(p.doc, `${nodeTypedef(kind)}.${name} has no description`);
+    assert.ok(p.doc, `${typedef}.${name} has no description`);
     if (PLAIN[kind]?.includes(name))
       assert.ok(
         !p.valueNode,
@@ -96,14 +97,14 @@ function checkNode(kind, options, required, discriminator, common) {
             String,
           ),
         ),
-        `${nodeTypedef(kind)}.${name}'s choices are ${key}'s`,
+        `${typedef}.${name}'s choices are ${key}'s`,
       );
     else if (name === "by")
       assert.deepEqual(sorted(literals), sorted(Object.keys(COUNTS)));
     else
       assert.ok(
         new Set(literals).size < 2,
-        `${nodeTypedef(kind)}.${name} lists choices the validator doesn't check`,
+        `${typedef}.${name} lists choices the validator doesn't check`,
       );
   }
 }
@@ -133,9 +134,12 @@ test("every kind of layout node has a typedef with its options", {
       LAYOUT_OPTIONS,
       LAYOUT_REQUIRED,
       "type",
-      kind === "anchor"
-        ? COMMON.layout.filter((k) => k !== "opacity")
-        : COMMON.layout,
+      // a perturb takes none of them: its fill does
+      kind === "perturb"
+        ? []
+        : kind === "anchor"
+          ? COMMON.layout.filter((k) => k !== "opacity")
+          : COMMON.layout,
     );
 });
 
@@ -226,6 +230,8 @@ test("the page has every key of a look, every kind of node and value, and every 
     ...Object.keys(VALUE_OPTIONS),
   ])
     assert.ok(page.includes(`### \`${kind}\`\n`), kind);
+  for (const kind of Object.keys(LAYOUT_OPTIONS))
+    assert.ok(page.includes(`${nodeHeading(kind, true)}\n`), kind);
   // every function of the modules that make nodes and values, linked from its node
   const made = Object.values(await constructors()).flat();
   for (const f of ["shape", "row", "cycleBy", "lookup", "box"])
@@ -355,15 +361,21 @@ test("every node that holds a region says what its region holds", () => {
     [LAYOUT_OPTIONS, "layout node, lookup, byVariant, byChoice or byContrast"],
   ])
     for (const kind of Object.keys(table)) {
+      const inLayout = table === LAYOUT_OPTIONS;
       const section = page
-        .split(`\n### \`${kind}\`\n`)[1]
+        .split(`\n${nodeHeading(kind, inLayout)}\n`)[1]
         .split(/\n#{2,3} /)[0];
+      // a perturb in a layout stands round a fill
+      const held =
+        inLayout && kind === "perturb"
+          ? words.replace("layout node", "fill, perturb")
+          : words;
       for (const option of holds(table, kind)) {
         const cells = row(section, option);
         assert.ok(cells, `${kind} has no row for ${option}`);
         assert.ok(
-          cells[1].includes(words) || cells[3].includes(words),
-          `${kind}.${option} doesn't say it holds a ${words}`,
+          cells[1].includes(held) || cells[3].includes(held),
+          `${kind}.${option} doesn't say it holds a ${held}`,
         );
       }
       if (table === PATTERN_OPTIONS && holds(table, kind).length)
