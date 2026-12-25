@@ -5,7 +5,14 @@ import { test } from "node:test";
 import { patternNamed } from "../src/catalogue.js";
 import * as moquette from "../src/index.js";
 import { pixelRows } from "./pixel.js";
-import { changed, drawn, NONE, SIZE, svgOf } from "./small-cases.js";
+import {
+  changed,
+  drawn,
+  keepingLast,
+  NONE,
+  SIZE,
+  svgOf,
+} from "./small-cases.js";
 
 const {
   beside,
@@ -74,6 +81,11 @@ for (const [name, bend] of Object.entries(FOLDS))
       assert.equal(open, 0);
     });
 
+// the second takes the paths the first bent, as bending takes most of the time, and is written the same with them
+const bodiesOf = keepingLast((bent) => {
+  const kept = new Map();
+  return [NONE, []].map((leftOut) => drawn(bent, { leftOut, kept }));
+});
 const DRAWINGS = {
   seigaiha: PATTERNS.seigaiha,
   carpet: PATTERNS.carpet,
@@ -99,15 +111,15 @@ const TIPS = {
 const MEETING = { "a comb that stops short": { "rosette-12": 4 } };
 for (const [name, bend] of Object.entries(FOLDS))
   for (const [key, pattern] of Object.entries(DRAWINGS)) {
-    const compared = (crisp) => {
-      const [whole, small] = [NONE, []].map((leftOut) =>
-        drawn(bend(pattern), { leftOut }),
-      );
+    // drawn in one test and compared in the next two, so that none takes long
+    const bent = bend(pattern),
+      bodies = () => bodiesOf(bent),
+      compared = (crisp) =>
+        Promise.all(bodies().map((body) => pixelsOf(body, crisp, 3)));
+    test(`a folded drawing is kept small: ${key}, ${name}`, () => {
+      const [whole, small] = bodies();
       assert.ok(small.length < whole.length);
-      return Promise.all(
-        [whole, small].map((body) => pixelsOf(body, crisp, 3)),
-      );
-    };
+    });
     test(`a folded drawing kept small is the picture drawn without, no edge smoothed: ${key}, ${name}`, async () => {
       const [p, q] = await compared(true);
       assert.equal(changed(p, q, SIZE * 3), 0);

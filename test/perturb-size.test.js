@@ -16,6 +16,7 @@ import {
   dots,
   drawn,
   held,
+  keepingLast,
   library,
   NONE,
   pairs,
@@ -41,12 +42,20 @@ for (const { name, whole, small, crisp, most, squares } of pairs())
     }
   });
 
-for (const { name, whole, small, most } of library())
+// drawn in one test and compared in the next, so that neither takes long
+const bodiesOf = keepingLast(({ whole, small }) => [whole(), small()]);
+for (const written of library()) {
+  const { name, most } = written;
+  test(`every pattern is written no longer for being kept small: ${name}`, () => {
+    const [whole, small] = bodiesOf(written);
+    assert.ok(small.length <= whole.length);
+  });
   test(`every pattern written small is the picture drawn without: ${name}`, async () => {
-    const [p, q] = [whole(), small()].map((body) => pixelsOf(body, false, 3));
+    const [p, q] = bodiesOf(written).map((body) => pixelsOf(body, false, 3));
     const squares = changed(await p, await q, SIZE * 3);
     assert.ok(squares <= most, `${squares} squares change, over ${most}`);
   });
+}
 
 test("a shape drawn twice in a path is left out", () => {
   const bent = perturb("stir", {}, moquette.PATTERNS["rosette-12"]);

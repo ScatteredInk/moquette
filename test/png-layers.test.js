@@ -44,8 +44,12 @@ const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="20" fill="blue"/>`;
 const allOf = async (svg, want, what, options) => {
   const { w, h, at } = pixels(await toPng(svg, options));
   for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      assert.deepEqual(at(x, y), want, `${what} at ${x}, ${y}`);
+    for (let x = 0; x < w; x++) {
+      const seen = at(x, y);
+      // compared as an array only to say how they differ, as a picture has millions of pixels
+      if (want.some((n, i) => n !== seen[i]))
+        assert.deepEqual(seen, want, `${what} at ${x}, ${y}`);
+    }
   return [w, h];
 };
 
@@ -387,12 +391,12 @@ test("a drawing as large that loses nothing isn't refused, and is as it was", as
   );
 });
 
-test("thin lines, and a fill under a transparent image, are not lost", async () => {
-  const far = `<path d="M-3000-3000h10v10h-10Z"/>`;
-  for (const [w, h] of [
-    [1000, 1400],
-    [800, 100],
-  ]) {
+for (const [w, h] of [
+  [1000, 1400],
+  [800, 100],
+])
+  test(`thin lines are not lost: ${w} × ${h}`, async () => {
+    const far = `<path d="M-3000-3000h10v10h-10Z"/>`;
     const lines = Array.from(
       { length: h / 20 },
       (_, i) => `M0 ${i * 20 + 10.5}H${w}`,
@@ -413,7 +417,9 @@ test("thin lines, and a fill under a transparent image, are not lost", async () 
     for (let y = 10; y < h; y += 20)
       for (const x of [1, w >> 1, w - 2])
         assert.equal(at(x, y)[3], 230, `${w} × ${h}, at ${x}, ${y}`);
-  }
+  });
+
+test("a fill under a transparent image is not lost", async () => {
   const clear =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=";
   await allOf(
@@ -618,28 +624,28 @@ test("what a filter with a region holds doesn't count past the region, unless it
   );
 });
 
-test("a far curve is measured by its control points, and a far mitred corner by its point, as resvg's layers are", async () => {
-  const faded = (far) =>
-    svgOf(
-      300,
-      300,
-      `<g opacity=".5">${far}<g opacity=".999">${rect(300, 300, "red")}</g></g>`,
-    );
-  const FAR = {
-    // 4.5 pictures across, 5 above
-    circle:
-      '<path d="M-1125 -900A675 675 0 0 1 225 -900A675 675 0 0 1 -1125 -900Z"/>',
-    // drawn to 250 above the picture, with a control point 700 above it
-    cubic: '<path d="M0 -100C0 -700 300 500 300 -100Z"/>',
-    relative: '<path d="m0-100c0-600 300 600 300 0s-100-300-300 0z"/>',
-    quadratic: '<path d="M0 -100Q150 -700 300 -100Z"/>',
-    mitre:
-      '<path d="M50 -100L150 -280L250 -100" fill="none" stroke="red" stroke-width="80"/>',
-  };
-  for (const [what, far] of Object.entries(FAR))
-    for (const width of what === "circle" || what === "cubic"
-      ? [900, 1200]
-      : [900]) {
+const faded = (far) =>
+  svgOf(
+    300,
+    300,
+    `<g opacity=".5">${far}<g opacity=".999">${rect(300, 300, "red")}</g></g>`,
+  );
+const FAR = {
+  // 4.5 pictures across, 5 above
+  circle:
+    '<path d="M-1125 -900A675 675 0 0 1 225 -900A675 675 0 0 1 -1125 -900Z"/>',
+  // drawn to 250 above the picture, with a control point 700 above it
+  cubic: '<path d="M0 -100C0 -700 300 500 300 -100Z"/>',
+  relative: '<path d="m0-100c0-600 300 600 300 0s-100-300-300 0z"/>',
+  quadratic: '<path d="M0 -100Q150 -700 300 -100Z"/>',
+  mitre:
+    '<path d="M50 -100L150 -280L250 -100" fill="none" stroke="red" stroke-width="80"/>',
+};
+for (const [what, far] of Object.entries(FAR))
+  for (const width of what === "circle" || what === "cubic"
+    ? [900, 1200]
+    : [900])
+    test(`a far curve is measured by its control points, and a far mitred corner by its point, as resvg's layers are: ${what} at ${width}`, async () => {
       // what is lost is lost along a whole side
       const { at } = pixels(await toPng(faded(far), { width }));
       for (let k = 0; k < width; k++)
@@ -648,8 +654,7 @@ test("a far curve is measured by its control points, and a far mitred corner by 
           [k, width - 1],
         ])
           assert.deepEqual(at(x, y), HALF, `${what} at ${width}: ${x}, ${y}`);
-    }
-});
+    });
 
 // an outline with a hole, for a shape in a pattern
 const RING = [

@@ -524,8 +524,8 @@ test("200 petals round one centre are joined", () => {
 });
 
 test("copies that take too much work to join are refused, naming the shape", () => {
-  // bars across the box, each crossing the others, copied again
-  const grid = { parts: [{ shape: "square", size: [1, 0.02], copies: 60 }] },
+  // bars across the box, each crossing the others, copied again: thin ones take the least time to pass the limit
+  const grid = { parts: [{ shape: "square", size: [1, 0.002], copies: 60 }] },
     x = { parts: [{ shape: "grid", copies: 360 }] };
   assert.throws(() => draw({ grid, x }, "x"), TOO_MUCH);
 });

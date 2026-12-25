@@ -37,6 +37,14 @@ export const drawn = (pattern, options = {}) =>
     ...options,
     colours: { ...colours, ...options.colours },
   });
+/** `make` with its last result kept, for tests in turn that look at one drawing, so that only the first of them makes it */
+export function keepingLast(make) {
+  let last;
+  return (of) => {
+    if (last?.of !== of) last = { of, made: make(of) };
+    return last.made;
+  };
+}
 /** a drawing as a file, on a ground no pattern here has the colour of; `crisp`, with no edge smoothed */
 export const svgOf = (body, crisp) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}"${crisp ? ' shape-rendering="crispEdges"' : ""}><rect width="${SIZE}" height="${SIZE}" fill="#ff00ff"/>${body}</svg>`;
@@ -263,7 +271,9 @@ export function changes(p, q, width, across = 2) {
     for (let x = 0; x < width; x++) {
       const i = 4 * (y * width + x);
       const by = Math.max(
-        ...[0, 1, 2].map((c) => Math.abs(p[i + c] - q[i + c])),
+        Math.abs(p[i] - q[i]),
+        Math.abs(p[i + 1] - q[i + 1]),
+        Math.abs(p[i + 2] - q[i + 2]),
       );
       if (by <= 32) continue;
       row[x + 1] = 1 + Math.min(row[x], above[x], above[x + 1]);
