@@ -65,16 +65,19 @@ const digest = (svgs) => {
 };
 
 /**
- * name/layout → hash of that layout drawn for each of the example's designs, as `rename` gives them. `v01` draws with
+ * name/layout → hash of that layout drawn for each of the example's designs, as `rename` gives them, for the examples in
+ * `names`. `v01` draws with
  * moquette 0.1's draw(design, layout, width, height, options), for --refresh; otherwise each design is drawn as an item's.
  */
 export function drawFixture(
   { createGenerator, loadFont },
   rename = (d) => d,
   v01 = false,
+  names = Object.keys(FIXTURE),
 ) {
   const out = {};
-  for (const [name, { designs }] of Object.entries(FIXTURE)) {
+  for (const name of names) {
+    const { designs } = FIXTURE[name];
     const json = JSON.parse(
       readFileSync(here(`../examples/${name}.json`), "utf8"),
     );

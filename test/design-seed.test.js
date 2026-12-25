@@ -34,12 +34,14 @@ const CHANGED = {
 // layouts added to the examples since 0.1.1, which it didn't draw
 const ADDED = ["records/picture"];
 // every drawing matches 0.1.1's, apart from those listed in CHANGED, which must differ
-const assertDrawn = (drawn) => {
+const assertDrawn = (name, drawn) => {
   assert.deepEqual(
     Object.keys(drawn)
       .filter((key) => !ADDED.includes(key))
       .sort(),
-    Object.keys(DRAWN).sort(),
+    Object.keys(DRAWN)
+      .filter((key) => key.startsWith(`${name}/`))
+      .sort(),
   );
   for (const [key, hash] of Object.entries(drawn)) {
     if (ADDED.includes(key)) continue;
@@ -69,21 +71,35 @@ const load = (name) => {
   return config;
 };
 
-test("designs saved by 0.1.1, with variant, pass check unchanged and draw the SVG 0.1.1 drew, apart from listed fixes", () => {
-  for (const [name, { designs }] of Object.entries(FIXTURE)) {
+test("0.1.1's drawings are of the examples it composed", () => {
+  // each is drawn by a test of its own below
+  assert.deepEqual(
+    [...new Set(Object.keys(DRAWN).map((key) => key.split("/")[0]))].sort(),
+    Object.keys(FIXTURE).sort(),
+  );
+});
+
+for (const [name, { designs }] of Object.entries(FIXTURE)) {
+  test(`designs saved by 0.1.1, with variant, pass check unchanged and draw the SVG 0.1.1 drew, apart from listed fixes: ${name}`, () => {
     const gen = createGenerator(load(name));
     for (const d of designs) {
       const before = structuredClone(d);
       assert.equal(gen.check(d), d);
       assert.deepEqual(d, before);
     }
-  }
-  assertDrawn(drawFixture({ createGenerator, loadFont }));
-});
+    assertDrawn(
+      name,
+      drawFixture({ createGenerator, loadFont }, undefined, false, [name]),
+    );
+  });
 
-test("the same designs with variant renamed to seed draw the same SVG", () => {
-  assertDrawn(drawFixture({ createGenerator, loadFont }, renamed));
-});
+  test(`the same designs with variant renamed to seed draw the same SVG: ${name}`, () => {
+    assertDrawn(
+      name,
+      drawFixture({ createGenerator, loadFont }, renamed, false, [name]),
+    );
+  });
+}
 
 test("a design with both seed and variant is refused, naming both", () => {
   const gen = createGenerator(load("records"));

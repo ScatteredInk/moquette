@@ -44,18 +44,22 @@ const drawn = (pattern, w, h) => {
 
 // those that take the longest to bend by are drawn in shorter strips below
 const LONGEST = ["curls", "drift", "sprinkle"];
-for (const name of NAMES.filter((n) => !LONGEST.includes(n)))
+const isShortened = (name, w, h) =>
+  LONGEST.includes(name) || (name === "tilt" && w > h);
+for (const name of NAMES)
   for (const [w, h] of [
     [8, 1200],
     [1200, 8],
-  ])
+  ].filter(([w, h]) => !isShortened(name, w, h)))
     for (const [key, pattern] of Object.entries(patterns))
       test(`${name} of ${key} at ${w} × ${h} is bent within the limit on work`, () => {
         const { work } = drawn(perturb(name, {}, pattern), w, h);
         assert.ok(work > 0 && work <= LIMIT, `${work}`);
       });
 
-// a strip a quarter as long takes a quarter of the work, and a little more for its ends
+// a strip a quarter as long takes about a quarter of the work, but for curls of the patterns here, whose work grows faster than
+// a wide strip's length: how many times the shorter strip's work the whole's is, rounded up
+const TIMES = { seigaiha: 14, "rosette-12": 6 };
 for (const [name, w, h] of [
   ["sprinkle", 8, 1200],
   ["sprinkle", 1200, 8],
@@ -69,8 +73,17 @@ for (const [name, w, h] of [
         perturb(name, {}, pattern),
         ...(w > h ? [w / 4, h] : [w, h / 4]),
       );
-      assert.ok(work > 0 && 4 * work <= LIMIT, `${work}`);
+      const times = (name === "curls" && w === 1200 && TIMES[key]) || 4;
+      assert.ok(work > 0 && times * work <= LIMIT, `${work}`);
     });
+
+// a tilt's work grows faster than a wide strip's length, and at most with its square: one half as long takes a quarter of the
+// work or more, so four times its work is never under the whole's
+for (const [key, pattern] of Object.entries(patterns))
+  test(`tilt of ${key} at 1200 × 8 is bent within the limit on work`, () => {
+    const { work } = drawn(perturb("tilt", {}, pattern), 600, 8);
+    assert.ok(work > 0 && 4 * work <= LIMIT, `${work}`);
+  });
 
 const dots = layers(
   ground("base"),

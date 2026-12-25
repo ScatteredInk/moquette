@@ -418,13 +418,13 @@ for (const [name, pattern] of Object.entries(bentTwice()))
 test("an ink that overprints 'all', bent twice, doesn't reach the cell beside its own", async () => {
   // it would multiply again there
   const svg = bend(moquette, bentTwice()["in cells"], [160, 160]);
-  const png = await toPng(svg, { width: 160 });
+  // the picture is read once, not for each pixel
+  const rows = pixelRows(await toPng(svg, { width: 160 }));
   for (let y = 2; y < 160; y += 4)
-    for (let x = 2; x < 160; x += 4)
-      assert.ok(
-        pixel(png, x, y)[1] >= 130,
-        `${pixel(png, x, y)} at ${x}, ${y}`,
-      );
+    for (let x = 2; x < 160; x += 4) {
+      const seen = rows[y].subarray(x * 4, x * 4 + 4);
+      assert.ok(seen[1] >= 130, `${seen} at ${x}, ${y}`);
+    }
 });
 
 test("an ink that overprints 'all' inside a bend multiplies with what is under it, and holes that meet are cut", async () => {

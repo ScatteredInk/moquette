@@ -8,7 +8,7 @@ import { cellsIn } from "../src/patterns.js";
 import { bendDrawing } from "../src/bend.js";
 import { bend } from "./perturb-cases.js";
 import { pixelRows } from "./pixel.js";
-import { changed, drawn, SIZE, svgOf } from "./small-cases.js";
+import { changed, drawn, keepingLast, SIZE, svgOf } from "./small-cases.js";
 
 const {
   beside,
@@ -172,24 +172,37 @@ function openIn(drawing, pieces) {
   return open;
 }
 
+// the pieces are painted in one test and compared in the next ones, so that none takes long
+const paintedIn = keepingLast(({ sheet, nodes }) =>
+  pixelsOf(inPieces(sheet, nodes)),
+);
+const testPieces = (name, cut) =>
+  test(`a sheet's pieces cover places, for a folded fill to be open in: ${name}`, async () => {
+    const pieces = await paintedIn(cut);
+    assert.ok(openIn(new Uint8Array(pieces.length), pieces) > 0);
+  });
+
 // discs under one of them: each piece is moved, which takes a while
-for (const [name, nodes] of Object.entries(FOLDS))
+for (const [fold, nodes] of Object.entries(FOLDS))
   for (const sheet of nodes === FOLDS["a strong fisheye"]
     ? SHEETS
-    : [SHEETS[0]])
-    test(`a folded fill is painted whole: ${name}, ${sheet[1]}, ${sheet[0]} across`, async () => {
-      const pieces = await pixelsOf(inPieces(sheet, nodes)),
-        bent = within(nodes, sheetOf(sheet)),
-        budget = { n: 0 };
-      assert.equal(openIn(await pixelsOf(drawn(bent, { budget })), pieces), 0);
+    : [SHEETS[0]]) {
+    const name = `${fold}, ${sheet[1]}, ${sheet[0]} across`,
+      cut = { sheet, nodes },
+      bent = within(nodes, sheetOf(sheet));
+    testPieces(name, cut);
+    test(`a folded fill is painted whole: ${name}`, async () => {
+      const budget = { n: 0 },
+        body = drawn(bent, { budget });
+      assert.equal(openIn(await pixelsOf(body), await paintedIn(cut)), 0);
       assert.ok(budget.mended > 0);
-      // nothing left to write it small with
-      const spent = { n: 0, allowed: { left: 0, hiding: 0 } };
-      assert.equal(
-        openIn(await pixelsOf(drawn(bent, { budget: spent })), pieces),
-        0,
-      );
     });
+    test(`a folded fill is painted whole with nothing left to write it small with: ${name}`, async () => {
+      const budget = { n: 0, allowed: { left: 0, hiding: 0 } },
+        body = drawn(bent, { budget });
+      assert.equal(openIn(await pixelsOf(body), await paintedIn(cut)), 0);
+    });
+  }
 
 const FISHEYE = ["fisheye", { strength: 2.5 }],
   WRAP = ["wrap", { round: 4, inner: 0.2 }];
@@ -212,12 +225,14 @@ const ROLLED = {
     ],
   ],
 };
-for (const [name, [sheet, nodes]] of Object.entries(ROLLED))
+for (const [name, [sheet, nodes]] of Object.entries(ROLLED)) {
+  const cut = { sheet, nodes };
+  testPieces(name, cut);
   test(`a folded fill is painted whole: ${name}`, async () => {
-    const pieces = await pixelsOf(inPieces(sheet, nodes)),
-      bent = drawn(within(nodes, sheetOf(sheet)));
-    assert.equal(openIn(await pixelsOf(bent), pieces), 0);
+    const bent = drawn(within(nodes, sheetOf(sheet)));
+    assert.equal(openIn(await pixelsOf(bent), await paintedIn(cut)), 0);
   });
+}
 
 /** the same picture rolled from elsewhere: what the strip holds is moved along it, and the wrap turned back by as much */
 const TURNED = {
