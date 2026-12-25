@@ -32,8 +32,10 @@ const {
   repeat,
   row,
   shape,
+  skew,
   step,
   toPng,
+  turn,
 } = moquette;
 
 const SIZE = [120, 120],
@@ -78,6 +80,67 @@ for (const [name, pattern] of Object.entries(covering(moquette)))
         settings = holds === false ? { holds: ground("c") } : {};
       assert.equal(await bare(perturb(move, settings, pattern)), 0);
     });
+
+// a skew leaves a shape's arcs round and shears the box of what the shape holds, which then lies inside them in places
+const cells = repeat({ across: 3 }, ground(cycleBy("checker", "a", "b"))),
+  combed = perturb("comb", {}, cells);
+for (const [kind, angle] of [
+  ["circle", 20],
+  ["circle", -35],
+  ["quarter", -35],
+  ["arch", -35],
+])
+  test(`edges: a bend in a shape in a skew fills the shape: ${kind}, ${angle}`, async () => {
+    const held = (child) => skew(angle, shape(kind, { size: 0.9 }, child)),
+      open = await bare(held(cells));
+    for (const child of [
+      combed,
+      layers(ground("c"), combed),
+      skew(-angle, combed),
+    ])
+      assert.ok((await bare(held(child))) - open < 110);
+  });
+test("edges: a bend in a shape in a skew fills the shape in a wrap", async () => {
+  const rolled = (child) =>
+      perturb(
+        "wrap",
+        { round: 3 },
+        skew(20, shape("circle", { size: 0.9 }, child)),
+      ),
+    size = [160, 400];
+  const left =
+    (await bare(rolled(combed), size)) - (await bare(rolled(cells), size));
+  assert.ok(left < 100, `${left} more are bare`);
+});
+test("edges: a bend in a shape in a steep skew is drawn no farther than what shows", () => {
+  const pattern = skew(
+      60,
+      turn(30, shape("circle", { size: 0.9 }, turn(30, combed))),
+    ),
+    svg = bend(moquette, pattern, [240, 240]);
+  // toPng refuses a drawing that reaches much farther
+  for (const [, d] of svg.matchAll(/ d="([^"]+)"/g))
+    assert.ok(boxOf(pathCommands(d)).every((n) => Math.abs(n) < 8 * 240));
+});
+test("edges: a bend in steeply sheared cells keeps within the limit on work", () => {
+  // filled whole, each circle would take many times the drawing its box does
+  const held = skew(-60, combed),
+    circle = turn(75, shape("circle", { size: 0.9 }, held));
+  bend(moquette, repeat({ across: 3 }, skew(75, circle)), [240, 240]);
+});
+test("edges: a ground in a shape in a skew is drawn as it was", () => {
+  // it fills its sheared box and no more, as every design saved with one has it
+  const svg = bend(
+    moquette,
+    skew(20, shape("circle", { size: 0.9 }, ground("a"))),
+    SIZE,
+  );
+  assert.ok(
+    svg.includes(
+      '<path d="M5.75 60A54.25 54.25 0 0 1 114.25 60A54.25 54.25 0 0 1 5.75 60Z"/></clipPath><g clip-path="url(#x-0-k0)"><path d="M-13.65 6L94.35 6L133.65 114L25.65 114Z" fill="#ff9f1c"/></g>',
+    ),
+  );
+});
 
 test("edges: a tilt that brings in what is far away leaves nothing bare", async () => {
   // at 1.5 the top edge comes from one and a half sides above it: six rings of points
