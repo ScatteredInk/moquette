@@ -283,6 +283,8 @@ export function pictures(lib) {
  * there is the two multiplied. It is bent with what is under it, in the region and in a lattice's cells, where the bend is
  * clipped to each cell; and alone in a turned frame, where it is clipped too, over what lies outside the bend. (Alone in a
  * lattice's cells it prints flat in Firefox, bent or not: Firefox keeps an ink in a moved group from what is under it.)
+ * The last is a fill that overprints, with a perturb round it, over what the layout painted: the ground shows as it is where
+ * the ink was before the bend, and outside the fill.
  */
 export function multiplied(lib) {
   const { cycle, ground, layers, perturb, repeat } = lib;
@@ -302,6 +304,37 @@ export function multiplied(lib) {
     repeat({ lattice: "row", size: 0.2 }, ground(cycle("b", null))),
     lib.turn(90, perturb("stir", {}, ink)),
   );
+  const fill = lib.fill({ pattern: "drawn", overprint: "all" });
+  const halves = lib.split("x", [
+    [0.65, lib.solid("b")],
+    ["*", lib.solid("base")],
+  ]);
+  const roundFill = {
+    svg: bend(
+      lib,
+      lib.shape("square", { size: 0.4, at: [0.5, 0.25], colour: "a" }),
+      [160, 160],
+      {},
+      {
+        layouts: {
+          one: lib.over(
+            halves,
+            lib.box(
+              { at: [0.1, 0.1], size: [0.8, 0.8] },
+              perturb("stir", {}, fill),
+            ),
+          ),
+        },
+      },
+    ),
+    points: [
+      [94, 94, [242, 148, 12]],
+      [118, 58, [29, 26, 12]],
+      [68, 40, [242, 238, 106]],
+      [8, 8, [242, 238, 106]],
+      [154, 154, [29, 42, 107]],
+    ],
+  };
   const drawn = (pattern, yellow, blue) => ({
     svg: bend(lib, pattern, [160, 160]),
     points: [
@@ -313,5 +346,6 @@ export function multiplied(lib) {
     drawn(bent, [62, 63], [59, 109]),
     drawn(repeat({ across: 2 }, bent), [113, 35], [30, 54]),
     drawn(outside, [80, 80], [112, 80]),
+    roundFill,
   ];
 }
