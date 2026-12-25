@@ -87,8 +87,8 @@ for (const [key, pattern] of Object.entries(patterns))
       }
     });
 
-test("only a strip is left unbent: as thin a region no longer than 5:1, and the cells of one, are bent", () => {
-  for (const name of NAMES) {
+for (const name of NAMES)
+  test(`only a strip is left unbent by ${name}: as thin a region no longer than 5:1, and the cells of one, are bent`, () => {
     const bent = perturb(name, {}, dots);
     for (const [pattern, w, h] of [
       [bent, 7, 35],
@@ -97,15 +97,16 @@ test("only a strip is left unbent: as thin a region no longer than 5:1, and the 
       [perturb(name, {}, PATTERNS.disc), 7, 40],
       [repeat({ across: 1 }, bent), 7, 40],
     ])
-      assert.ok(drawn(pattern, w, h).work > 0, `${name} ${w} × ${h}`);
+      assert.ok(drawn(pattern, w, h).work > 0, `${w} × ${h}`);
     // in a layer beside others, or round another, it is the strip's own
     for (const [pattern, child] of [
       [layers(ground("b"), bent), layers(ground("b"), dots)],
       [perturb("comb", {}, bent), dots],
     ])
       assert.deepEqual(drawn(pattern, 7, 40), drawn(child, 7, 40), name);
-  }
-  // long thin cells too, in a strip or not
+  });
+
+test("long thin cells are bent, in a strip or not", () => {
   const cells = row(
     { size: 0.1 },
     perturb("comb", {}, shape("circle", { colour: "a" })),

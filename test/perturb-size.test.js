@@ -40,13 +40,11 @@ for (const { name, whole, small, crisp, most } of pairs())
     }
   });
 
-for (const { what, pictures } of library())
-  test(`every pattern written small is the picture drawn without: ${what}`, async () => {
-    for (const { name, whole, small, most } of pictures) {
-      const [p, q] = [whole(), small()].map((body) => pixelsOf(body, false, 3));
-      const squares = changed(await p, await q, SIZE * 3);
-      assert.ok(squares <= most, `${name} changes ${squares}, over ${most}`);
-    }
+for (const { name, whole, small, most } of library())
+  test(`every pattern written small is the picture drawn without: ${name}`, async () => {
+    const [p, q] = [whole(), small()].map((body) => pixelsOf(body, false, 3));
+    const squares = changed(await p, await q, SIZE * 3);
+    assert.ok(squares <= most, `${squares} squares change, over ${most}`);
   });
 
 test("a shape drawn twice in a path is left out", () => {

@@ -140,66 +140,60 @@ const MAY_CHANGE = {
 const names = Object.keys(PATTERNS).map((n) =>
   isOpen(n) ? `${n}(triangle)` : n,
 );
-const written = (name, pattern) => ({
-  name,
-  whole: () => drawn(pattern, { leftOut: NONE }),
-  small: () => drawn(pattern),
-  most: MAY_CHANGE[name] ?? 0,
-});
-/**
- * every pattern under every perturbation, in lists short enough for one test each: `whole` and `small` draw it, and at most
- * `most` squares change
- */
+/** `small` takes the paths `whole` bent, as bending takes most of the time, and writes the same with them as without */
+const written = (name, pattern) => {
+  const kept = new Map();
+  return {
+    name,
+    whole: () => drawn(pattern, { leftOut: NONE, kept }),
+    small: () => drawn(pattern, { kept }),
+    most: MAY_CHANGE[name] ?? 0,
+  };
+};
+/** every pattern under every perturbation, a test for each: `whole` and `small` draw it, and at most `most` squares change */
 export const library = () => [
   ...Object.keys(PERTURBATIONS).flatMap((by) =>
-    [0, 1, 2, 3, 4, 5].map((part) => ({
-      what: `${by}, part ${part + 1}`,
-      pictures: names
-        .filter((_, i) => i % 6 === part)
-        .map((n) => written(`${by}, ${n}`, perturb(by, {}, patternNamed(n)))),
-    })),
+    names.map((n) => written(`${by}, ${n}`, perturb(by, {}, patternNamed(n)))),
   ),
-  ...[
-    written(
-      "stronger, comb of rosette-12",
-      perturb("comb", { strength: 0.5 }, PATTERNS["rosette-12"]),
+  written(
+    "stronger, comb of rosette-12",
+    perturb("comb", { strength: 0.5 }, PATTERNS["rosette-12"]),
+  ),
+  written(
+    "stronger, slanted comb of rosette-12",
+    perturb(
+      "comb",
+      {
+        along: 85.28,
+        at: [0.94, 0.25],
+        spacing: 0.31,
+        strength: 0.49,
+        reach: 0.03,
+        alternate: true,
+      },
+      PATTERNS["rosette-12"],
     ),
-    written(
-      "stronger, slanted comb of rosette-12",
-      perturb(
-        "comb",
-        {
-          along: 85.28,
-          at: [0.94, 0.25],
-          spacing: 0.31,
-          strength: 0.49,
-          reach: 0.03,
-          alternate: true,
-        },
-        PATTERNS["rosette-12"],
-      ),
+  ),
+  written(
+    "stronger, fisheye of carpet",
+    perturb(
+      "fisheye",
+      { at: [0.43, 0.74], radius: 0.4, strength: 0.96 },
+      PATTERNS.carpet,
     ),
-    written(
-      "stronger, fisheye of carpet",
-      perturb(
-        "fisheye",
-        { at: [0.43, 0.74], radius: 0.4, strength: 0.96 },
-        PATTERNS.carpet,
-      ),
+  ),
+  written(
+    "stronger, carpet in cells",
+    repeat({ across: 2 }, perturb("comb", {}, PATTERNS.carpet)),
+  ),
+  written(
+    "stronger, wave of rosette-12",
+    perturb(
+      "wave",
+      { along: 90, strength: 0.08, length: 0.15 },
+      PATTERNS["rosette-12"],
     ),
-    written(
-      "stronger, carpet in cells",
-      repeat({ across: 2 }, perturb("comb", {}, PATTERNS.carpet)),
-    ),
-    written(
-      "stronger, wave of rosette-12",
-      perturb(
-        "wave",
-        { along: 90, strength: 0.08, length: 0.15 },
-        PATTERNS["rosette-12"],
-      ),
-    ),
-  ].map((picture) => ({ what: picture.name, pictures: [picture] })),
+  ),
 ];
 
 /**
