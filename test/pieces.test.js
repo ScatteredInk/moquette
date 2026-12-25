@@ -705,6 +705,95 @@ test("pieces bent past the limit on work are refused, saying that there may be f
   });
 });
 
+// what lies under a drawing, seen along the cuts at a quarter and a half of its size: 0.25 and 0.47 of a pixel a unit
+for (const [name, node, off] of [
+  ["slices", perturb("slices", { along: 23 }, ground("a")), 1],
+  ["rings", perturb("rings", { at: [0.43, 0.38] }, ground("a")), 1],
+  ["bookmatch", perturb("bookmatch", { along: 67 }, ground("a")), 1],
+  ["kaleidoscope", perturb("kaleidoscope", { along: 7 }, ground("a")), 3],
+  [
+    "slices in a stir",
+    perturb("stir", {}, perturb("slices", { along: 23 }, ground("a"))),
+    4,
+  ],
+])
+  test(`no line shows along the cuts of a small picture: ${name}`, async () => {
+    const size = [400, 300],
+      svg = drawn(node, size);
+    for (const width of [100, 188]) {
+      const rows = pixelRows(await toPng(svg, { width })),
+        own = rows[2].subarray(8, 11);
+      let most = 0;
+      for (const row of rows.slice(2, -2))
+        for (let x = 8; x < 4 * (width - 2); x++)
+          if (x % 4 < 3) most = Math.max(most, Math.abs(row[x] - own[x % 4]));
+      assert.ok(most <= off, `${most} of 255 at ${width} px`);
+    }
+  });
+
+test("a piece runs far under the next only where that is painted all over", () => {
+  // the first of two halves meets the other half way down a square of 100
+  const reach = (child) => {
+      const svg = drawn(perturb("bookmatch", { along: 0 }, child), [100, 100]);
+      return Math.max(
+        ...[...svg.matchAll(/<mask[^>]*><path d="([^"]*)" fill="#fff"/g)].map(
+          ([, d]) => {
+            const y = [...d.matchAll(/ (-?[\d.]+)/g)].map(([, n]) => +n);
+            return Math.min(Math.max(...y) - 50, 50 - Math.min(...y));
+          },
+        ),
+      );
+    },
+    spot = shape("circle", { size: 0.7, colour: "a" });
+  assert.equal(reach(layers(ground("base"), spot)), 6);
+  assert.equal(reach(layers(spot, ground("base"))), 6);
+  assert.equal(reach(turn(20, layers(ground("base"), spot))), 6);
+  for (const bare of [
+    spot,
+    layers({ ...ground("base"), opacity: 0.5 }, spot),
+    layers(shape("square", { size: 0.98, colour: "base" }), spot),
+    perturb("drop", { holds: false }, layers(ground("base"), spot)),
+    shape("circle", { size: 0.9 }, layers(ground("base"), spot)),
+  ])
+    assert.equal(reach(bare), 1);
+});
+
+test("pieces that a wrap is still to roll end where its strip does", async () => {
+  // on a page twice as large a unit is half the size, so what runs under by units is where it was meant to be
+  const rows = async (size) => {
+      const child = layers(
+        ground("base"),
+        repeat({ across: 4 }, shape("circle", { size: 0.7, colour: "a" })),
+      );
+      const svg = drawn(
+        perturb(
+          "drop",
+          { holds: ground("c") },
+          perturb(
+            "wrap",
+            {},
+            perturb("drop", {}, perturb("bookmatch", {}, child)),
+          ),
+        ),
+        [size, size],
+      );
+      return pixelRows(await toPng(svg, { width: 160 }));
+    },
+    [small, large] = [await rows(160), await rows(320)],
+    differs = (x, y) => Math.abs(small[y][4 * x] - large[y][4 * x]) > 60;
+  let solid = 0;
+  for (let y = 0; y < 159; y++)
+    for (let x = 0; x < 159; x++)
+      if (
+        differs(x, y) &&
+        differs(x + 1, y) &&
+        differs(x, y + 1) &&
+        differs(x + 1, y + 1)
+      )
+        solid++;
+  assert.ok(solid < 40, `${solid}`);
+});
+
 // resvg stops at each of these on a canvas of the picture's size, at a mask outside it
 for (const [size, across, name, settings] of [
   [[107, 95], 2, "rings", { at: [0.48, 0.9], strength: 142, spacing: 0.25 }],
