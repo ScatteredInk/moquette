@@ -1,6 +1,7 @@
 // Renders in real browsers and compares the hashes with the snapshots the tests pin: every built-in pattern
 // (test/catalogue.snapshot.json), the example configs' layouts with their designs and text (test/draw.snapshot.json), and
-// bent patterns (test/perturb.snapshot.json). It draws an ink that multiplies inside a bend, and reads its colour.
+// bent patterns (test/perturb.snapshot.json). It draws an ink that multiplies inside a bend, and reads its colour, and
+// compares bent drawings written small with the same written out in full (test/small-cases.js).
 // It checks that src/sums.js gives the bits the tests pin (test/sums-bits.js), that src/shared-paths.js puts the
 // built-in patterns' shapes in the paths they pin (test/shared-shapes.js), and that src/moved-path.js writes the paths
 // they pin (test/moved-outlines.js).
@@ -37,6 +38,7 @@ import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))}
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import * as moquette from ${JSON.stringify(here("../src/index.js"))};
 import { multiplied, perturbed } from ${JSON.stringify(here("../test/perturb-cases.js"))};
+import { changed, pairs, SIZE, svgOf } from ${JSON.stringify(here("../test/small-cases.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
 import { checksums } from ${JSON.stringify(here("../test/sums-bits.js"))};
@@ -61,6 +63,24 @@ window.multiplied = () => Promise.all(multiplied(moquette).map(async ({ svg, poi
   pen.drawImage(image, 0, 0);
   return points.map(([x, y, colour]) => ({ at: [x, y], colour, got: [...pen.getImageData(x, y, 1, 1).data].slice(0, 3) }));
 }));
+const pixelsOf = async (body, crisp, side) => {
+  const image = new Image();
+  image.src = URL.createObjectURL(new Blob([svgOf(body, crisp)], { type: 'image/svg+xml' }));
+  await image.decode();
+  const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side }), pen = canvas.getContext('2d');
+  pen.drawImage(image, 0, 0, side, side);
+  return pen.getImageData(0, 0, side, side).data;
+};
+// WebKit smooths edges it is asked to leave crisp, and a tip that several shapes share is then smoothed by each. So drawings
+// that leave shapes out are compared at twice the size, where a gap is wider than any smoothing
+window.smallPictures = async () => {
+  const counts = {};
+  for (const { name, whole, small, crisp } of pairs()) {
+    const side = (crisp ? 6 : 3) * SIZE;
+    counts[name] = changed(await pixelsOf(whole, crisp, side), await pixelsOf(small, crisp, side), side, crisp ? 3 : 2);
+  }
+  return counts;
+};
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 window.changesSince = (config, collection, fonts) => {
   const { picture, ...layouts } = config.layouts;
@@ -123,7 +143,18 @@ for (const type of [chromium, firefox, webkit]) {
   const paths = await page.evaluate(() => window.pathChecksums());
   const perturbs = await page.evaluate(() => window.renderPerturbed());
   const inks = (await page.evaluate(() => window.multiplied())).flat();
+  const small = await page.evaluate(() => window.smallPictures());
   await browser.close();
+  for (const [name, squares] of Object.entries(small))
+    if (squares) {
+      failed++;
+      console.error(
+        `${type.name()}: ${name} written small changes ${squares} squares of the picture`,
+      );
+    }
+  console.log(
+    `${type.name()}: ${Object.keys(small).length} drawings written small checked`,
+  );
   compare(type.name(), "perturbs", perturbs, perturbSnapshot);
   const flat = inks.filter(({ colour, got }) =>
     colour.some((c, i) => Math.abs(c - got[i]) > 3),

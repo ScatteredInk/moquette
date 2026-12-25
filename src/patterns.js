@@ -30,6 +30,8 @@ import {
 } from "./geometry.js";
 import { mitreTips } from "./outline.js";
 import { bendDrawing, pathCommands } from "./bend.js";
+import { widthGiven } from "./compact.js";
+import { foldedSquares, MEASURED } from "./folds.js";
 import { frameOf, movePoint, movesOf } from "./moves.js";
 import {
   discCovers,
@@ -641,18 +643,18 @@ function drawnBounds(svg, mitred = false) {
     x1 = Math.max(x1, x + pad);
     y1 = Math.max(y1, y + pad);
   };
+  // a bent drawing says the widths its paths share on a group
+  const given = widthGiven(svg);
   // each path's data, and its stroke width (half of which reaches beyond the path), read from the same tag
   for (const m of svg.matchAll(/<path d="([^"]+)"([^>]*)>/g)) {
-    const width = Number(/stroke-width="([\d.]+)"/.exec(m[2])?.[1]) || 0,
-      pad = width * (mitred && m[2].includes('fill="none"') ? 2 : 0.5);
+    const width = Number(/stroke-width="([\d.]+)"/.exec(m[2])?.[1]) || given,
+      pad =
+        width * (mitred && (given || m[2].includes('fill="none"')) ? 2 : 0.5);
     for (const [letter, ...n] of pathCommands(m[1]))
       if (letter === "A") grow(n[3], n[4], 2 * n[0] + pad);
       else for (let k = 0; k < n.length; k += 2) grow(n[k], n[k + 1], pad);
   }
-  for (const m of svg.matchAll(
-    /<use href="#[^"]+" x="(-?[\d.]+)" y="(-?[\d.]+)"/g,
-  ))
-    grow(+m[1], +m[2], Infinity); // nested reuse: keep
+  if (svg.includes("<use ")) grow(0, 0, Infinity); // nested reuse: keep
   return [x0, y0, x1, y1];
 }
 const misses = (b, view) =>
@@ -879,17 +881,17 @@ function drawPerturb(node, cell, ctx) {
   if (!gathered) return "";
   const { nodes, child, strip } = gathered,
     frame = frameOf(cell),
-    { moves, finest } = movesOf(nodes, frame, ctx, refusing(ctx)),
+    bend = movesOf(nodes, frame, ctx, refusing(ctx)),
     // the pass of an overprinting node that only finds its inks needs nothing bent
     bends =
-      moves.length > 0 &&
+      bend.moves.length > 0 &&
       ctx.bend !== false &&
       !(strip && !ctx.inLattice && isThin(cell, frame));
   if (bends) for (const _ of nodes) countNode(ctx.budget);
   let write = (c) => {
     const inner = strip === c.strip ? c : { ...c, strip };
     return bends
-      ? leaving(inner, (own) => bent(child, cell, own, frame, moves, finest))
+      ? leaving(inner, (own) => bent(child, cell, own, frame, bend))
       : draw(child, cell, inner);
   };
   for (const one of nodes) {
@@ -905,7 +907,7 @@ function drawPerturb(node, cell, ctx) {
 const isThin = ({ w, h }, frame) =>
   frame && Math.max(w, h) / Math.min(w, h) > 5 && frame.scale < THIN;
 /** what `child` draws in a cell, bent, and clipped to the cell unless what is drawn there is clipped to it already */
-function bent(child, cell, ctx, frame, moves, finest) {
+function bent(child, cell, ctx, frame, { moves, finest, folds, said }) {
   if (!frame) return ""; // a region with no area
   const by = openOf(ctx, cell),
     region = outward(cell, by),
@@ -914,18 +916,65 @@ function bent(child, cell, ctx, frame, moves, finest) {
     box = whole ? ctx.view : bounds(shown);
   // a cell that only touches what shows shows nothing: its clip's quarter pixel lies under the cell beside it
   if (!near(region, ctx.view, 0)) return "";
-  const { past, shows } = reachOf(frame, moves, cell, by, (points) =>
-    countWork(ctx, points * moves.length),
-  );
+  ctx.budget.hiding ??= { spent: 0, found: new Map() };
+  const count = (work) => countWork(ctx, work),
+    { past, shows } = reachOf(frame, moves, cell, by, (points) =>
+      count(points * moves.length),
+    ),
+    folding = { reached: false },
+    folded = foldsOf(moves, folds, said, foldBox(cell, past), ctx, count);
   return bendDrawing(drawnPast(child, cell, ctx, past, { shows }), {
-    move: bendingMove(frame, moves, ctx),
+    move: bendingMove(
+      frame,
+      moves,
+      ctx,
+      FOLLOWED,
+      folded &&
+        ((i, p) => {
+          if (folded[i]?.(p)) folding.reached = true;
+        }),
+    ),
+    again: bendingMove(frame, moves, ctx, 0),
+    folding,
     finest: finest * frame.scale,
     box,
     clip: whole || cell === ctx.clipped ? null : boxPath(shown),
     newId: () => clipId(ctx),
-    written: (characters) => countWork(ctx, WRITTEN * characters),
+    idLength: ctx.ids.prefix.length + 3,
+    written: (characters) => count(WRITTEN * characters),
+    count,
     shows,
+    hiding: ctx.budget.hiding,
+    leftOut: ctx.leftOut,
+    kept: keptFor(ctx, `${said} ${frame.w} ${frame.h} ${frame.onPage} ${box}`),
   });
+}
+/** what is kept of the paths bent for a node that overprints, whose films are each bent alike, by how and where they are bent */
+function keptFor({ kept }, how) {
+  if (!kept) return undefined;
+  if (!kept.has(how)) kept.set(how, new Map());
+  return kept.get(how);
+}
+/** a cell and what lies past its sides, in units of its shorter one */
+const foldBox = (cell, [left, top, right, bottom]) =>
+  [-left, -top, cell.w + right, cell.h + bottom].map((n) => n / short(cell));
+/**
+ * Where each move lays the drawing over itself, in a box in the frame's units, or null when none does. Each is measured by
+ * itself, once for all the cells of a drawing it moves alike
+ */
+function foldsOf(moves, folds, said, box, { budget }, count) {
+  if (!folds.includes(true)) return null;
+  budget.folds ??= new Map();
+  const found = moves.map((move, i) => {
+    if (!folds[i]) return null;
+    const key = `${said[i]} ${box}`;
+    if (!budget.folds.has(key)) {
+      count(MEASURED);
+      budget.folds.set(key, foldedSquares(move, box));
+    }
+    return budget.folds.get(key);
+  });
+  return found.some(Boolean) ? found : null;
 }
 /**
  * What `child` draws in a cell and past its edges, still to be bent: `past` is how far the bend reaches out from each side.
@@ -943,12 +992,15 @@ function drawnPast(child, cell, ctx, past, inBend) {
     ids: { prefix: "c", n: 0, made: new Set(), order: [] },
   });
 }
-/** where the moves take a point on the page, each call counted towards the drawing's work */
-export function bendingMove(frame, moves, ctx) {
-  const move = movePoint(frame, moves),
+/**
+ * where the moves take a point on the page, each call counted towards the drawing's work: `each` and one for each move.
+ * `before` is told of each move, as movePoint's is
+ */
+export function bendingMove(frame, moves, ctx, each = FOLLOWED, before = null) {
+  const move = movePoint(frame, moves, before),
     refuse = refusing(ctx);
   return (p) => {
-    countWork(ctx, FOLLOWED + moves.length);
+    countWork(ctx, each + moves.length);
     const to = move(p);
     if (!to.every(Number.isFinite))
       refuse(
@@ -1777,12 +1829,13 @@ export const fit = (pattern, w, h, gridded = false) => {
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth, where,
- * named, bend, inBend, faint, open }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the nesting
+ * named, bend, inBend, faint, open, kept, leftOut }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the nesting
  * of subdivide and ref the drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the
  * drawing and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` is given when a
  * perturb round the drawing bends it (see drawnPast), `faint` says that something round it in the bend is faded or
  * multiplies with what is under it, and `open` is how far its cell's sides are open then, [left, top, right, bottom] (see
- * edges.js)
+ * edges.js); `kept`, a Map, holds what is bent between the films of a node that overprints; `leftOut`, for tests, is
+ * bendDrawing's
  */
 export function paint(pattern, cell, opts) {
   const {
@@ -1818,6 +1871,8 @@ export function paint(pattern, cell, opts) {
     bend: opts.bend,
     inBend: opts.inBend,
     faint: opts.faint,
+    kept: opts.kept,
+    leftOut: opts.leftOut,
   };
   if (opts.nest) ctx.nest = opts.nest;
   if (opts.depth) ctx.depth = opts.depth;

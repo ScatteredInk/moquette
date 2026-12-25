@@ -1,12 +1,28 @@
 // Bends a drawing: the SVG a pattern node wrote is read back, every point of its paths moved, and written again.
 //
-// Bent are the `d` of every path: fills, the middle lines of strokes, clips and the films of overprinting nodes. Every other
-// attribute, the groups and the order they are painted in are kept. A film's mask, its plate and its filter cover a box,
-// which becomes the box of what shows.
+// Bent are the `d` of every path: fills, the middle lines of strokes, clips and the films of overprinting nodes. A film's
+// mask, its plate and its filter cover a box, which becomes the box of what shows.
 //
-// Its sums are + − × ÷ and Math.min, max and round, whose results every engine rounds alike, and those of moved-path.js.
+// What is written draws the same picture in as few characters as it can:
+// - cells of a lattice that began alike and bend alike are written once and reused. They are found by where their points land,
+//   so no perturbation has to say that it repeats;
+// - shapes of one style are written in one path where nothing painted between them is in the way (shared-paths.js);
+// - a shape that repeats an outline of its path, or that later ones wholly hide, is left out;
+// - what paths beside each other share is said once, on a group (compact.js).
+// Where cells written once and one path would both do, the shorter is written.
+//
+// Its sums are + − × ÷ and Math.min, max, floor and round, whose results every engine rounds alike, and those of
+// moved-path.js.
 
-import { movePath, writePath } from "./moved-path.js";
+import {
+  asText,
+  hiddenShapes,
+  isSealed,
+  outlineName,
+  TAKEN,
+} from "./compact.js";
+import { joined, movePath, writePath } from "./moved-path.js";
+import { mayShare, oneWayRound, sharedPaths } from "./shared-paths.js";
 
 /** how far a bent path may lie from the true one, how many decimal places are written, and the step an outline is followed in */
 const TOLERANCE = 0.15,
@@ -19,6 +35,9 @@ const TOLERANCE = 0.15,
  */
 const SHARE = 1 / 4,
   LEAST = 0.5;
+/** the last decimal place written, as a share of a unit, and what path data begins with */
+const UNIT = 10,
+  FIRST = /^M-?(?:\d+\.?\d*|\.\d+) ?-?(?:\d+\.?\d*|\.\d+)/;
 
 /* ── reading ── */
 const NUMBERS = { M: 2, L: 2, H: 1, V: 1, A: 7, C: 6, Q: 4 };
@@ -126,14 +145,6 @@ function elementsOf(svg) {
   return { root, ids };
 }
 
-/* ── writing ── */
-const attributes = (attrs, without) =>
-  Object.entries(attrs)
-    .map(([k, v]) => (without.includes(k) ? "" : ` ${k}="${v}"`))
-    .join("");
-const asWritten = ({ tag, attrs, children }) =>
-  `<${tag}${attributes(attrs, [])}>${children.map(asWritten).join("")}</${tag}>`;
-const named = (url) => /^url\(#(.+)\)$/.exec(url ?? "")?.[1];
 /** a cell's drawing moved to its place: coordinates are written to a hundredth, and so are their sums */
 const hundredth = (n) => Math.round(n * 100) / 100;
 const placed = (commands, [dx, dy]) =>
@@ -151,35 +162,187 @@ const placed = (commands, [dx, dy]) =>
               ]
             : [letter, ...n.map((v, i) => hundredth(v + (i % 2 ? dy : dx)))],
       );
+
+/* ── the drawing as parts ──
+   A part is a path, `{ d, at, attrs }`; a cell, `{ of, at, parts }`, `of` what its copies are drawn from; a group, `{ group,
+   attrs, clip, parts }`, `clip` an outline; or a film's `mask`, `rect` or `filter`. `at` is where it is moved to */
+const named = (url) => /^url\(#(.+)\)$/.exec(url ?? "")?.[1];
+const translated = (attrs) => {
+  const moved = /^translate\((\S+) (\S+)\)$/.exec(attrs.transform ?? "");
+  return moved ? [Number(moved[1]), Number(moved[2])] : null;
+};
+/** a tag's attributes in two: what the paths in it take from it, and its own */
+function taken(attrs) {
+  const style = {},
+    own = {};
+  for (const [k, v] of Object.entries(attrs))
+    (TAKEN.includes(k) ? style : own)[k] = v;
+  return [style, own];
+}
+/** whether a part can be drawn again elsewhere: a film can't, as its box is of the page, nor can an ink that multiplies */
+const canCopy = (part) =>
+  part.d !== undefined ||
+  (part.group === "g" &&
+    Object.keys(part.attrs).every((k) => k === "opacity") &&
+    part.parts.every(canCopy));
+
+function partsOf({ root, ids }) {
+  const copies = new Map();
+  const uses = (element) => {
+    for (const c of element.children) {
+      if (c.tag === "use") {
+        const of = ids.get(c.attrs.href.slice(1));
+        copies.set(of, (copies.get(of) ?? 1) + 1);
+      }
+      uses(c);
+    }
+  };
+  uses(root);
+  /** the parts of an element at an offset, in groups that give it `style`; `alone` when it isn't in a cell */
+  const read = (element, at, style, alone) => {
+    const { tag, attrs, children } = element,
+      [mine, own] = taken(attrs),
+      given = { ...style, ...mine },
+      inside = (from = at, outside = alone) =>
+        children.flatMap((c) => read(c, from, given, outside));
+    switch (tag) {
+      case "path": {
+        const { d, ...rest } = own;
+        // what SVG takes a line's corners to be when it doesn't say
+        if (given["stroke-linejoin"] === "miter")
+          delete given["stroke-linejoin"];
+        return [{ d, at, attrs: { ...given, ...rest } }];
+      }
+      // read with the group it clips
+      case "clipPath":
+        return [];
+      case "use":
+        return read(
+          ids.get(attrs.href.slice(1)),
+          [at[0] + Number(attrs.x ?? 0), at[1] + Number(attrs.y ?? 0)],
+          style,
+          alone,
+        );
+      case "mask":
+        return [{ group: tag, attrs: own, clip: null, parts: inside() }];
+      case "rect":
+        return [{ rect: { ...given, ...own } }];
+      case "filter":
+        return [{ filter: element }];
+    }
+    const moved = translated(attrs),
+      from = moved ? [at[0] + moved[0], at[1] + moved[1]] : at;
+    if (moved || attrs.id !== undefined) {
+      const cell = alone && copies.has(element),
+        parts = inside(from, alone && !cell);
+      return cell && parts.every(canCopy)
+        ? [{ of: element, at: from, parts }]
+        : parts;
+    }
+    if (!Object.keys(own).length) return inside();
+    const { "clip-path": by, ...rest } = own,
+      clipped = ids.get(named(by));
+    return [
+      {
+        group: tag,
+        attrs: rest,
+        clip: clipped
+          ? { d: clipped.children[0].attrs.d, at, attrs: {} }
+          : null,
+        parts: inside(),
+      },
+    ];
+  };
+  return root.children.flatMap((c) => read(c, [0, 0], {}, true));
+}
+
+/* ── writing ── */
+const attributes = (attrs, without = []) =>
+  Object.entries(attrs)
+    .map(([k, v]) => (without.includes(k) ? "" : ` ${k}="${v}"`))
+    .join("");
+const asWritten = ({ tag, attrs, children }) =>
+  `<${tag}${attributes(attrs)}>${children.map(asWritten).join("")}</${tag}>`;
 const grown = ([left, top, right, bottom], by) => [
   left - by,
   top - by,
   right + by,
   bottom + by,
 ];
+const EVERYWHERE = [-Infinity, -Infinity, Infinity, Infinity],
+  NOWHERE = [Infinity, Infinity, -Infinity, -Infinity];
+const around = (p, q) => [
+  Math.min(p[0], q[0]),
+  Math.min(p[1], q[1]),
+  Math.max(p[2], q[2]),
+  Math.max(p[3], q[3]),
+];
+const within = (p, q) => [
+  Math.max(p[0], q[0]),
+  Math.max(p[1], q[1]),
+  Math.min(p[2], q[2]),
+  Math.min(p[3], q[3]),
+];
+const meets = (b, view) =>
+  !(b[2] < view[0] || b[3] < view[1] || b[0] > view[2] || b[1] > view[3]);
+const holds = (b, view) =>
+  b[0] <= view[0] && b[1] <= view[1] && b[2] >= view[2] && b[3] >= view[3];
+const shifted = (b, [dx, dy]) => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy];
+/** how far past its outline a path may paint: SVG's mitre limit lets a sharp corner reach four times half its stroke's width */
+const strokeReach = (attrs) => 2 * Number(attrs["stroke-width"] ?? 0);
+
+/** cells are alike when no point of one lies farther than this from the other's, moved, along or down the page */
+const ALIKE = 0.03;
+/** the most parts gone through to choose which of a group's cells are written once */
+const TRIED = 100000;
 
 /**
  * @param {string} svg  the drawing, as a pattern node writes it
  * @param {{
  *   move: (point: [number, number]) => [number, number],
+ *   again?: (point: [number, number]) => [number, number],
+ *   folding?: { reached: boolean },
  *   finest: number,
  *   box: [number, number, number, number],
  *   clip: string | null,
  *   newId: () => string,
+ *   idLength?: number,
  *   written: (characters: number) => void,
+ *   count?: (work: number) => void,
+ *   hiding?: { spent: number, found: Map<string, boolean[]> },
  *   shows?: (box: [number, number, number, number], reach: number) => boolean,
- * }} options  `move` gives where a point on the page goes; `finest`, the smallest length it varies over; `box`, [left, top,
- *   right, bottom], what shows; `clip`, path data to clip the bent drawing to, or null; `newId` makes a clip's id;
- *   `written` is told how many characters of path data each bent line takes;
- *   `shows`, whether anything in a box, with `reach` round it, is moved to where it can be seen: what isn't is left out
- *   before it is bent
+ *   kept?: Map<string, object>,
+ *   leftOut?: Array<"copies" | "sharing" | "repeats" | "hidden">,
+ * }} options  `move` gives where a point on the page goes, and `again` the same where a point is only compared with one moved
+ *   already; `folding.reached` is set by `move` for a point that comes to where the drawing is folded; `finest`, the smallest
+ *   length `move` varies over; `box`, [left, top, right, bottom], what shows; `clip`, path data to clip the bent drawing to,
+ *   or null; `newId` makes an id, about `idLength` long; `written` is told how many characters of path data are written, or
+ *   tried, and `count` of other work; `hiding` holds the work of finding hidden shapes in all the drawing, and those found; `shows`,
+ *   whether anything in a box, with `reach` round it, is moved to where it can be seen: a path or a cell that isn't is left out
+ *   before it is bent; `kept` holds what is bent for the other films of the drawing, bent alike; `leftOut`, for tests, names
+ *   savings not to make
  * @returns {string}  SVG, "" when nothing shows
  */
 export function bendDrawing(
   svg,
-  { move, finest, box, clip, newId, written, shows = () => true },
+  {
+    move,
+    again = move,
+    folding = { reached: false },
+    finest,
+    box,
+    clip,
+    newId,
+    idLength = 8,
+    written,
+    count = () => {},
+    hiding = { spent: 0, found: new Map() },
+    shows = () => true,
+    kept = new Map(),
+    leftOut = [],
+  },
 ) {
-  const { root, ids } = elementsOf(svg);
+  const saves = (what) => !leftOut.includes(what);
   const fit = {
     tolerance: TOLERANCE,
     step: Math.max(LEAST, Math.min(STEP, finest * SHARE)),
@@ -192,145 +355,576 @@ export function bendDrawing(
   // masks left out, as nothing in them shows
   const empty = new Set();
 
-  /** a path's data bent, where `reach` past what shows can still be seen; `bounds` is given the box of its points */
-  const bent = (d, at, view, reach, dashed = false, bounds = null) => {
-    const commands = placed(pathCommands(d), at),
-      seen = grown(view, reach);
-    if (!shows(boxOf(commands), reach)) return "";
-    // a point moved farther outside what shows than its longer side, and `reach` more, is held at that distance, out of
-    // sight, and the outline isn't followed beyond. Dashes are measured along a line, so a dashed one is followed wherever it goes
+  /* ── bending ── */
+  /** where `to` takes a point, for a path that reaches `reach` past its outline. One moved farther outside what shows than its
+   *  longer side, and `reach` more, is held at that distance, out of sight, and the outline isn't followed beyond. Dashes
+   *  are measured along a line, so a dashed one is followed wherever it goes */
+  const held = (to, reach, dashed) => {
+    if (dashed) return to;
     const [x0, y0, x1, y1] = grown(
       box,
       Math.max(box[2] - box[0], box[3] - box[1]) + reach,
     );
-    const held = dashed
-      ? move
-      : (p) => {
-          const [x, y] = move(p);
-          return [Math.min(Math.max(x, x0), x1), Math.min(Math.max(y, y0), y1)];
-        };
-    let out = "";
-    for (const line of movePath(commands, held, fit)) {
-      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const [x, y] of line.points) {
-        x0 = Math.min(x0, x);
-        y0 = Math.min(y0, y);
-        x1 = Math.max(x1, x);
-        y1 = Math.max(y1, y);
-      }
-      if (x1 < seen[0] || y1 < seen[1] || x0 > seen[2] || y0 > seen[3])
-        continue;
-      // dashes are measured along the whole of a line, so it is written whole
-      const data = writePath(line, {
-        places: PLACES,
-        ...(dashed ? {} : { view: seen }),
+    return (p) => {
+      const [x, y] = to(p);
+      return [Math.min(Math.max(x, x0), x1), Math.min(Math.max(y, y0), y1)];
+    };
+  };
+  const isDashed = ({ attrs }) => "stroke-dasharray" in attrs;
+  const seenPast = (part) => strokeReach(part.attrs) + 0.5;
+  /** what is kept of a path, from its outline, its place and how far it is followed out of sight */
+  const keyOf = (part) =>
+    `${part.at} ${seenPast(part)} ${isDashed(part)} ${part.d}`;
+  /**
+   * A path bent: its `lines`, each with its `segments` and the box of its points; whether it comes to a fold; and `points`,
+   * each point followed beside where it went
+   */
+  const bend = (part) => {
+    const key = keyOf(part);
+    if (!kept.has(key)) {
+      const to = held(move, seenPast(part), isDashed(part)),
+        points = [];
+      folding.reached = false;
+      const lines = movePath(
+        placed(pathCommands(part.d), part.at),
+        (p) => {
+          const q = to(p);
+          points.push(p, q);
+          return q;
+        },
+        fit,
+      ).map(({ segments, points, closed }) => {
+        const b = [...NOWHERE];
+        for (const [x, y] of points) {
+          b[0] = Math.min(b[0], x);
+          b[1] = Math.min(b[1], y);
+          b[2] = Math.max(b[2], x);
+          b[3] = Math.max(b[3], y);
+        }
+        return { segments, closed, box: b };
       });
-      written(data.length);
-      out += data;
-      if (bounds) {
-        bounds[0] = Math.min(bounds[0], x0);
-        bounds[1] = Math.min(bounds[1], y0);
-        bounds[2] = Math.max(bounds[2], x1);
-        bounds[3] = Math.max(bounds[3], y1);
+      kept.set(key, { lines, folded: folding.reached, points });
+    }
+    return kept.get(key);
+  };
+  const bentOf = (part) => {
+    part.bent ??= bend(part);
+    return part.bent;
+  };
+  const segmentsOf = (line) => {
+    line.segments ??= line.like.segments.map((s) =>
+      s.map(([x, y]) => [x + line.by[0], y + line.by[1]]),
+    );
+    return line.segments;
+  };
+
+  /* ── cells that bend alike ── */
+  /** whether a path can come to where it is seen, bent. A cell is bent whole, as those like it may show what it doesn't */
+  const comes = (part) => {
+    part.comes ||=
+      part.bent !== undefined || shows(boxOf(commandsOf(part)), seenPast(part));
+    return part.comes;
+  };
+  const pathsIn = (parts) =>
+    parts.flatMap((p) =>
+      p.d !== undefined
+        ? [p]
+        : [...(p.clip ? [p.clip] : []), ...pathsIn(p.parts)],
+    );
+  /**
+   * How far a path is moved from where the same one, bent already, was, [least across, least down, most across, most down] of
+   * its points, or null when they aren't all moved alike
+   */
+  const shiftOf = (first, part) => {
+    const key = `${first.at} to ${keyOf(part)}`;
+    if (!kept.has(key)) {
+      const to = held(again, seenPast(part), isDashed(part)),
+        { points } = bentOf(first),
+        dx = part.at[0] - first.at[0],
+        dy = part.at[1] - first.at[1];
+      let by = [...NOWHERE];
+      for (let i = 0; by && i < points.length; i += 2) {
+        const [x, y] = to([points[i][0] + dx, points[i][1] + dy]),
+          u = x - points[i + 1][0],
+          v = y - points[i + 1][1];
+        by = around(by, [u, v, u, v]);
+        if (by[2] - by[0] > 2 * ALIKE || by[3] - by[1] > 2 * ALIKE) by = null;
       }
+      kept.set(key, by);
+    }
+    return kept.get(key);
+  };
+  // the cells bent so far, by what they are drawn from: those whose points `probes` land alike are looked at closely, found by
+  // the first two, which are far apart
+  const bentCells = new Map();
+  /** whether points are all moved alike from where others are */
+  const landAlike = (from, to) => {
+    const [dx, dy] = [to[0][0] - from[0][0], to[0][1] - from[0][1]];
+    return to.every(
+      ([x, y], i) =>
+        Math.abs(x - from[i][0] - dx) <= 2 * ALIKE &&
+        Math.abs(y - from[i][1] - dy) <= 2 * ALIKE,
+    );
+  };
+  /** bends a cell, or finds one bent before that is the same but for its place: `cell.like` and `cell.by`, itself and [0, 0] */
+  const bendCell = (cell) => {
+    if (cell.like) return;
+    [cell.like, cell.by] = [cell, [0, 0]];
+    if (!saves("copies")) return;
+    if (!bentCells.has(cell.of)) {
+      const points = cell.paths.flatMap((p) =>
+        bentOf(p).points.filter((_, i) => i % 2 === 0),
+      );
+      let far = points[0],
+        most = -1;
+      for (const p of points) {
+        const [dx, dy] = [p[0] - points[0][0], p[1] - points[0][1]];
+        if (dx * dx + dy * dy > most) [far, most] = [p, dx * dx + dy * dy];
+      }
+      bentCells.set(cell.of, {
+        probes: [
+          points[0],
+          far,
+          ...[1, 2, 3, 4].map((k) => points[((k * points.length) / 5) | 0]),
+        ].map(([x, y]) => [x - cell.at[0], y - cell.at[1]]),
+        found: new Map(),
+      });
+    }
+    const { probes, found } = bentCells.get(cell.of);
+    cell.probes = probes.map(([x, y]) =>
+      again([x + cell.at[0], y + cell.at[1]]),
+    );
+    const [p, q] = cell.probes,
+      // points of alike cells lie within twice ALIKE of where the other's do, so in the same square or the next
+      [i, j] = [q[0] - p[0], q[1] - p[1]].map((n) =>
+        Math.floor(n / (4 * ALIKE)),
+      );
+    for (let k = i - 1; k <= i + 1; k++)
+      for (let l = j - 1; l <= j + 1; l++)
+        for (const other of found.get(`${k} ${l}`) ?? []) {
+          count(1);
+          if (!landAlike(other.probes, cell.probes)) continue;
+          let by = NOWHERE;
+          const alike = cell.paths.every((path, n) => {
+            const shift = shiftOf(other.paths[n], path);
+            if (shift) by = around(by, shift);
+            return (
+              shift && by[2] - by[0] <= 2 * ALIKE && by[3] - by[1] <= 2 * ALIKE
+            );
+          });
+          if (!alike) continue;
+          cell.like = other;
+          cell.by = [(by[0] + by[2]) / 2, (by[1] + by[3]) / 2];
+          cell.paths.forEach((path, n) => {
+            const { lines, folded } = bentOf(other.paths[n]);
+            path.bent = {
+              folded,
+              lines: lines.map((line) => ({
+                like: line,
+                by: cell.by,
+                closed: line.closed,
+                box: shifted(line.box, cell.by),
+              })),
+            };
+          });
+          return;
+        }
+    const here = `${i} ${j}`;
+    if (!found.has(here)) found.set(here, []);
+    found.get(here).push(cell);
+  };
+
+  /* ── path data ── */
+  // what `written` was told of
+  let told = 0;
+  const tell = (characters) => {
+    told += characters;
+    written(characters);
+  };
+  const whole10 = ([x, y]) => [Math.round(x * UNIT), Math.round(y * UNIT)];
+  const backwards = (segments) =>
+    segments.map((s) => s.slice().reverse()).reverse();
+  /** a line's data and the points it starts and ends at, in tenths; `turned`, drawn the other way round */
+  const dataOf = (line, view, turned) => {
+    line.data ??= new Map();
+    const key = `${view} ${turned}`;
+    if (!line.data.has(key)) {
+      const segments = turned ? backwards(segmentsOf(line)) : segmentsOf(line),
+        text = writePath(
+          { segments, closed: line.closed },
+          { places: PLACES, ...(view ? { view } : {}) },
+        );
+      if (!line.data.size) tell(text.length);
+      const start = text && whole10(segments[0][0]);
+      line.data.set(key, {
+        text: text.replace(FIRST, ""),
+        first: text.slice(0, FIRST.exec(text)?.[0].length ?? 0),
+        start,
+        end: text && (line.closed ? start : whole10(segments.at(-1).at(-1))),
+      });
+    }
+    return line.data.get(key);
+  };
+  /** lines' data one after another, each begun from where the last ended where that is shorter */
+  const join = (list) => {
+    let out = "",
+      last = null;
+    for (const { text, first, start, end } of list) {
+      if (!first) continue;
+      const step =
+        last &&
+        `m${joined([(start[0] - last[0]) / UNIT, (start[1] - last[1]) / UNIT])[0]}`;
+      out += (step && step.length < first.length ? step : first) + text;
+      last = end;
     }
     return out;
   };
-  /** an element drawn at an offset, where `view` is what shows of it */
-  const write = ({ tag, attrs, children }, at, view) => {
-    const inside = (from = at, box = view) =>
-      children.map((c) => write(c, from, box)).join("");
-    switch (tag) {
-      case "path": {
-        // a sharp corner of a stroke reaches up to four times half its width past the line, SVG's mitre limit; a square end
-        // reaches less. The straight lines drawn out of sight can make such corners
-        const reach = 2 * Number(attrs["stroke-width"] ?? 0) + 0.5,
-          d = bent(attrs.d, at, view, reach, "stroke-dasharray" in attrs);
-        return d && `<path d="${d}"${attributes(attrs, ["d"])}/>`;
-      }
-      // written with the group it clips
-      case "clipPath":
-        return "";
-      case "use": {
-        const cell = ids.get(attrs.href.slice(1));
-        return write(
-          cell,
-          [at[0] + Number(attrs.x), at[1] + Number(attrs.y)],
-          view,
-        );
-      }
-      case "mask": {
-        const film = inside();
-        if (film)
-          return `<mask${attributes(attrs, BOX)}${whole}>${film}</mask>`;
-        empty.add(attrs.id);
-        return "";
-      }
-      case "rect":
-        return empty.has(named(attrs.mask))
-          ? ""
-          : `<rect${whole}${attributes(attrs, BOX)}/>`;
-      case "filter":
-        return `<filter${attributes(attrs, BOX)}${whole}>${children.map(asWritten).join("")}</filter>`;
-    }
-    // a lattice's cell, which each copy of it is drawn from
-    const moved = /^translate\((\S+) (\S+)\)$/.exec(attrs.transform ?? "");
-    if (moved)
-      return inside([at[0] + Number(moved[1]), at[1] + Number(moved[2])]);
-    const clipped = ids.get(named(attrs["clip-path"]));
-    if (!clipped) {
-      const body = inside();
-      return body && `<g${attributes(attrs, [])}>${body}</g>`;
-    }
-    const b = [Infinity, Infinity, -Infinity, -Infinity],
-      d = bent(clipped.children[0].attrs.d, at, view, 0.5, false, b);
-    if (!d) return "";
-    const body = inside(at, [
-      Math.max(view[0], b[0]),
-      Math.max(view[1], b[1]),
-      Math.min(view[2], b[2]),
-      Math.min(view[3], b[3]),
-    ]);
-    if (!body) return "";
-    const id = newId();
-    return `<clipPath id="${id}"><path d="${d}"/></clipPath><g${attributes({ ...attrs, "clip-path": `url(#${id})` }, [])}>${body}</g>`;
+  /** a path's lines that show in a view, as data */
+  const shownIn = (part, view) => {
+    const seen = grown(view, seenPast(part));
+    return bentOf(part).lines.filter(
+      (line, i) => (part.wanted?.[i] ?? true) && meets(line.box, seen),
+    );
   };
 
-  /** the elements that lie in the drawing itself, not in a group that is drawn as one piece: [element, offset] */
-  const outermost = (children, at) =>
-    children.flatMap((c) => {
-      const from = c.tag === "use" ? ids.get(c.attrs.href.slice(1)) : c,
-        moved = /^translate\((\S+) (\S+)\)$/.exec(from.attrs.transform ?? "");
-      if (!moved) return [[c, at]];
-      const [x, y] =
-        c === from ? [0, 0] : [Number(c.attrs.x), Number(c.attrs.y)];
-      return outermost(from.children, [
-        at[0] + x + Number(moved[1]),
-        at[1] + y + Number(moved[2]),
-      ]);
+  /* ── shapes ──
+     What a group holds is listed in the order it is painted: `{ part, lines, box }`, a path; `{ cell, held, box }`, a cell with
+     its own list; and `{ node, box }`, anything else, written. `box` is all it paints */
+  const listOf = (parts, view) =>
+    parts.flatMap((part) => {
+      if (part.of) {
+        part.paths ??= pathsIn(part.parts);
+        if (!part.paths.some(comes)) return [];
+      } else if (part.d !== undefined && !comes(part)) return [];
+      if (part.d !== undefined) {
+        const lines = shownIn(part, view);
+        if (!lines.length) return [];
+        const b = lines.reduce((b, line) => around(b, line.box), NOWHERE);
+        return [
+          {
+            part,
+            lines,
+            view,
+            box: grown(b, strokeReach(part.attrs) + TOLERANCE),
+          },
+        ];
+      }
+      if (part.of) {
+        bendCell(part);
+        const list = listOf(part.parts, view);
+        if (!list.length) return [];
+        const b = list.reduce((b, one) => around(b, one.box), NOWHERE);
+        return [{ cell: part, held: list, box: b }];
+      }
+      const made = nodeOf(part, view);
+      return made ? [made] : [];
     });
-  const parts = outermost(root.children, [0, 0])
-    .map(([element, at]) => ({ element, body: write(element, at, box) }))
-    .filter(({ body }) => body);
-  if (!parts.length) return "";
-  if (!clip) return parts.map(({ body }) => body).join("");
+  /** a group, a mask, a rectangle or a filter, as a node with the box it paints, or null when nothing in it shows */
+  const nodeOf = (part, view) => {
+    if (part.filter)
+      return {
+        box: EVERYWHERE,
+        node: {
+          text: () =>
+            `<filter${attributes(part.filter.attrs, BOX)}${whole}>${part.filter.children.map(asWritten).join("")}</filter>`,
+        },
+      };
+    if (part.rect) {
+      if (empty.has(named(part.rect.mask))) return null;
+      const attrs = Object.fromEntries(
+        Object.entries(part.rect).filter(([k]) => !BOX.includes(k)),
+      );
+      return {
+        box: EVERYWHERE,
+        node: { tag: "rect", text: whole, attrs },
+      };
+    }
+    if (part.group === "mask") {
+      const children = drawn(part.parts, view);
+      if (!children.length) {
+        empty.add(part.attrs.id);
+        return null;
+      }
+      return {
+        box: EVERYWHERE,
+        node: {
+          tag: "mask",
+          attrs: () => attributes(part.attrs, BOX) + whole,
+          children,
+        },
+      };
+    }
+    if (!part.clip) {
+      const children = drawn(part.parts, view);
+      return children.length
+        ? {
+            box: EVERYWHERE,
+            node: {
+              tag: part.group,
+              attrs: () => attributes(part.attrs),
+              children,
+            },
+          }
+        : null;
+    }
+    const outline = shownIn(part.clip, view),
+      b = outline.reduce((b, line) => around(b, line.box), NOWHERE),
+      // a clip shows no more than its outline holds
+      children = outline.length ? drawn(part.parts, within(view, b)) : [];
+    if (!children.length) return null;
+    const d = join(
+      outline.map((line) => dataOf(line, seenIn(part.clip, view), false)),
+    );
+    return {
+      box: grown(b, TOLERANCE),
+      node: clipped(d, part.group, part.attrs, children),
+    };
+  };
+  const seenIn = (part, view) =>
+    // dashes are measured along the whole of a line, so it is written whole; and so is one drawn again elsewhere
+    isDashed(part) || view === EVERYWHERE ? null : grown(view, seenPast(part));
+  /** nodes in a group clipped to path data. Its id is made as it is written */
+  const clipped = (d, tag, attrs, children) => {
+    const id = naming();
+    return {
+      tag,
+      open: () => `<clipPath id="${id()}"><path d="${d}"/></clipPath>`,
+      attrs: () => `${attributes(attrs)} clip-path="url(#${id()})"`,
+      children,
+    };
+  };
+  // whether what is written now is only measured, and needs no ids of its own
+  let measuring = false;
+  const STAND_IN = "0".repeat(idLength);
+  const naming = () => {
+    let id;
+    return () => {
+      if (measuring) return id ?? STAND_IN;
+      id ??= newId();
+      return id;
+    };
+  };
+
+  const commandsOf = (part) => {
+    part.commands ??= placed(pathCommands(part.d), part.at);
+    return part.commands;
+  };
+  const flat = (list) =>
+    list.flatMap((one) => (one.cell ? flat(one.held) : [one]));
+  /** marks the shapes of a list that later ones hide. The same shapes, in another cell say, get the same answer */
+  const findHidden = (list) => {
+    if (!saves("hidden")) return;
+    const shapes = flat(list)
+      .filter((one) => one.part)
+      .map((one) => ({
+        one,
+        // a shape that comes to a fold neither hides nor is hidden, nor is the ground
+        seals:
+          isSealed(one.part.attrs) &&
+          !bentOf(one.part).folded &&
+          !holds(one.box, box),
+      }));
+    const key = shapes
+      .map(({ one: { part }, seals }) => `${seals} ${part.at} ${part.d}`)
+      .join(";");
+    count(shapes.length);
+    if (!hiding.found.has(key))
+      hiding.found.set(
+        key,
+        hiddenShapes(
+          shapes.map(({ one, seals }) => ({
+            commands: commandsOf(one.part),
+            seals,
+          })),
+          hiding,
+          count,
+        ),
+      );
+    hiding.found.get(key).forEach((hidden, i) => {
+      shapes[i].one.hidden = hidden;
+    });
+  };
+
+  /** which way a fill's outline has to be drawn to share a path: as it is (false) or the other way round, or null for neither */
+  const wayOf = (part) => {
+    if (part.attrs.fill === "none") return false;
+    const key = `round ${part.d}`;
+    if (!kept.has(key)) {
+      const commands = pathCommands(part.d),
+        round = oneWayRound(commands, count);
+      kept.set(key, round && round !== commands);
+    }
+    return kept.get(key);
+  };
+  /** the nodes that draw a list: its paths, shared where they can be, and what else it holds */
+  const nodesOf = (list) => {
+    const shapes = list.filter((one) => !one.hidden);
+    count(shapes.length);
+    const paths = sharedPaths(
+      shapes.map(({ part, box: b }) => {
+        const shares =
+          part &&
+          saves("sharing") &&
+          mayShare(part.attrs) &&
+          (part.attrs.fill === "none" ||
+            (!bentOf(part).folded && wayOf(part) !== null));
+        return { style: shares ? attributes(part.attrs) : null, box: b };
+      }),
+    );
+    return paths.flatMap((places) => {
+      const { node, part } = shapes[places[0]];
+      if (node) return [node];
+      const names = new Set(),
+        data = [];
+      for (const { part, lines, view } of places.map((k) => shapes[k])) {
+        if (places.length > 1 && saves("repeats")) {
+          part.name ??= outlineName(commandsOf(part));
+          if (names.has(part.name)) continue;
+          names.add(part.name);
+        }
+        const turned = places.length > 1 && wayOf(part) === true;
+        for (const line of lines)
+          data.push(dataOf(line, seenIn(part, view), turned));
+      }
+      const d = join(data);
+      return d ? [{ d, attrs: part.attrs }] : [];
+    });
+  };
+
+  /* ── which cells are written once ── */
+  const place = (n) => String(hundredth(n));
+  /**
+   * The nodes that draw parts in a view. Cells that bend alike are written once and reused, or written out so that their
+   * shapes can share paths with others: whichever is shorter
+   */
+  const drawn = (parts, view) => {
+    const list = listOf(parts, view);
+    if (!list.length) return [];
+    findHidden(list);
+    const sets = new Map();
+    for (const one of list)
+      if (one.cell) {
+        const { like } = one.cell;
+        if (!sets.has(like)) sets.set(like, []);
+        sets.get(like).push(one);
+      }
+    // a cell that later copies are drawn from, whole but for what none of them shows
+    const defined = new Map();
+    const definition = (like) => {
+      if (!defined.has(like)) {
+        const users = sets.get(like),
+          [{ cell }] = users;
+        cell.paths.forEach((path, n) => {
+          const seen = grown(view, seenPast(path));
+          path.wanted = path.bent.lines.map((_, k) =>
+            users.some((u) => meets(u.cell.paths[n].bent.lines[k].box, seen)),
+          );
+        });
+        const own = listOf(cell.parts, EVERYWHERE);
+        for (const path of cell.paths) path.wanted = undefined;
+        findHidden(own);
+        defined.set(like, { children: nodesOf(own), id: naming(), cell });
+      }
+      return defined.get(like);
+    };
+    /** the nodes with the cells of `once` written once */
+    const build = (once) => {
+      const begun = new Set();
+      return nodesOf(
+        list.flatMap((one) => {
+          if (!one.cell) return [one];
+          const { like, by } = one.cell;
+          if (!once.has(like)) return flat(one.held);
+          const { children, id, cell } = definition(like);
+          if (!begun.has(like)) {
+            begun.add(like);
+            return [
+              {
+                box: one.box,
+                node: { tag: "g", attrs: () => ` id="${id()}"`, children },
+              },
+            ];
+          }
+          const [x, y] = by.map((n, k) => place(n - cell.by[k]));
+          return [
+            {
+              box: one.box,
+              node: {
+                text: () =>
+                  `<use href="#${id()}"${x === "0" ? "" : ` x="${x}"`}${y === "0" ? "" : ` y="${y}"`}/>`,
+              },
+            },
+          ];
+        }),
+      );
+    };
+    const repeated = [...sets.keys()].filter(
+      (like) => sets.get(like).length > 1,
+    );
+    if (!repeated.length) return build(new Set());
+    let tried = 0;
+    const measured = (once) => {
+      tried += list.length;
+      const nodes = build(once);
+      measuring = true;
+      const size = asText(nodes, true).length;
+      measuring = false;
+      return { once, nodes, size };
+    };
+    const all = measured(new Set(repeated)),
+      none = measured(new Set());
+    let best = none.size < all.size ? none : all;
+    for (const like of repeated) {
+      if (tried > TRIED) break;
+      const once = new Set(best.once);
+      if (!once.delete(like)) once.add(like);
+      const other = measured(once);
+      if (other.size < best.size) best = other;
+    }
+    return best.nodes;
+  };
+
+  /* ── the whole ── */
   // An ink that multiplies with what is under it does so only within the group it is in. So the clip isn't a group round
   // everything: it is on each such ink, and on a group round each run of what lies between
-  const id = newId(),
-    by = `clip-path="url(#${id})"`;
-  let out = `<clipPath id="${id}"><path d="${clip}"/></clipPath>`,
-    run = "";
+  const id = naming(),
+    by = () => ` clip-path="url(#${id()})"`;
+  let out = "",
+    run = [];
   const close = () => {
-    if (run) out += `<g ${by}>${run}</g>`;
-    run = "";
+    const children = drawn(run, box);
+    run = [];
+    if (!children.length) return;
+    // a mask or a filter alone draws nothing, and needs no group
+    if (clip && children.some((n) => !n.text && n.tag !== "mask"))
+      out += asText([{ tag: "g", attrs: by, children }], false);
+    else out += asText(children, true);
   };
-  for (const { element, body } of parts)
-    if (element.attrs.style?.includes("mix-blend-mode")) {
-      close();
-      out += body.replace(/^<[a-z]+/, (tag) => `${tag} ${by}`);
-      // a mask or a filter alone draws nothing, and needs no group
-    } else if (!run && ["mask", "filter"].includes(element.tag)) out += body;
-    else run += body;
+  const parts = partsOf(elementsOf(svg));
+  for (const part of parts) {
+    const attrs = part.rect ?? part.attrs;
+    if (!(attrs?.style?.includes("mix-blend-mode") && part.d === undefined)) {
+      run.push(part);
+      continue;
+    }
+    close();
+    const made = nodeOf(part, box);
+    if (!made) continue;
+    const { node } = made,
+      own = node.attrs;
+    if (clip) {
+      if (typeof own === "function") node.attrs = () => by() + own();
+      else node.text = by() + node.text;
+    }
+    out += asText([node], false);
+  }
   close();
-  return out;
+  if (!out) return "";
+  let characters = 0;
+  for (const [, d] of out.matchAll(/ d="([^"]*)"/g)) characters += d.length;
+  // data tried and not written has been told of too, so what is told never falls
+  if (characters > told) tell(characters - told);
+  return clip
+    ? `<clipPath id="${id()}"><path d="${clip}"/></clipPath>${out}`
+    : out;
 }

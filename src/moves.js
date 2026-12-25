@@ -203,14 +203,33 @@ function settingsGiven({ name, settings = {} }, def, first, size, ctx, refuse) {
 }
 
 /**
- * One move of a definition as a function of a point in the frame's units, and the smallest length it varies over, or null
- * for a move that moves nothing. That is known from its amount alone, when it is the number 0, and then nothing else of
- * the move is worked out. `at` names the move in errors, and `place` is its place in the list
+ * Whether a move can't lay the drawing over itself, from its own options and the lines and circles its amount reads a
+ * point's place from: a push, when how far it goes is the same all along the way it goes, and a twist, when it turns each
+ * circle round its centre as one
+ */
+const STAYS = {
+  push: ({ along }, where) =>
+    where.every((w) => w.along !== undefined && (w.along - along) % 180 === 0),
+  swell: () => false,
+  twist: ({ at }, where) =>
+    where.every(
+      (w) => w.along === undefined && w.at[0] === at[0] && w.at[1] === at[1],
+    ),
+};
+
+/**
+ * One move of a definition: `made`, a function of a point in the frame's units; `finest`, the smallest length it varies
+ * over; `folds`, whether it can lay the drawing over itself; and `said`, all it was made from, so that two moves saying the
+ * same move every point alike. Null for a move that moves nothing: that is known from its amount alone, when it is the
+ * number 0, and then nothing else of the move is worked out. `at` names the move in errors, and `place` is its place in the
+ * list
  */
 function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
   const valued = resolvedFor(ctx),
     number = numberFor(refuse);
   let finest = Infinity;
+  const where = [],
+    said = [move.move];
   const plain = (v, path) =>
     typeof v === "string" ? setting(v) : valued(v, place, path);
   /** the one number an amount is, worked out without refusing anything, or undefined when it varies or can't be worked out */
@@ -232,11 +251,22 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
   /** an amount as a function of a point */
   const amount = (v, path) => {
     const one = constant(v, path);
-    if (one !== undefined) return () => one;
+    if (one !== undefined) {
+      said.push(one);
+      return () => one;
+    }
     const x = plain(v, path);
-    if (!isRelief(x)) return () => x;
-    if (!ARITHMETIC.includes(x.relief))
-      return AT[x.relief](options(x, RELIEFS[x.relief], `${path}.`));
+    if (!isRelief(x)) {
+      said.push(x);
+      return () => x;
+    }
+    said.push(x.relief);
+    if (!ARITHMETIC.includes(x.relief)) {
+      const of = options(x, RELIEFS[x.relief], `${path}.`);
+      if (x.relief === "beside" || x.relief === "distance") where.push(of);
+      return AT[x.relief](of);
+    }
+    said.push(x.of.length);
     const of = x.of.map((y, k) => amount(y, `${path}.of[${k}]`)),
       sum = SUMS[x.relief];
     return (px, py) => {
@@ -261,6 +291,7 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
     for (const [k, option] of Object.entries(table)) {
       const v = node[k];
       if (v === undefined || (k === "by" && path === "")) continue;
+      said.push(k);
       if (option.kind === "varies") out[k] = amount(v, path + k);
       else if (option.kind === "flag") out[k] = plain(v, path + k);
       else if (option.kind === "place")
@@ -281,6 +312,7 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
         out[k] = number(single(v, path + k), `${at}.${path}${k}`, option);
         if (option.above === 0) finest = Math.min(finest, out[k]);
       }
+      if (option.kind !== "varies") said.push(out[k]);
     }
     return out;
   };
@@ -295,9 +327,12 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
       );
     return n;
   };
+  const own = options(move, MOVES[move.move], "");
   return {
-    made: MOVE[move.move](options(move, MOVES[move.move], ""), by),
+    made: MOVE[move.move](own, by),
     finest,
+    folds: !STAYS[move.move](own, where),
+    said: said.join(" "),
   };
 }
 
@@ -306,7 +341,8 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
  * without those that move nothing: with none left, the drawing is to be written as it is.
  *
  * `finest` is the smallest length the moves vary over, in the frame's units, which an outline has to be followed more
- * closely than.
+ * closely than. `folds` says of each move whether it can lay the drawing over itself, which is then to be measured
+ * (src/folds.js), and `said` what each was made from: moves that say the same, in frames of the same `w` and `h`, are the same.
  *
  * Every written move has a place in the list, whether or not it moves anything, and its random values are keyed by the
  * place: so a perturbation round another never changes the other's numbers.
@@ -317,7 +353,9 @@ function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
  */
 export function movesOf(nodes, frame, ctx, refuse) {
   const size = frame ?? { w: 1, h: 1 };
-  const moves = [];
+  const moves = [],
+    folds = [],
+    said = [];
   let finest = Infinity,
     first = 0;
   for (const node of nodes) {
@@ -328,16 +366,24 @@ export function movesOf(nodes, frame, ctx, refuse) {
         read = readMove(move, at, first + i, given, size, ctx, refuse);
       if (!read) return;
       moves.push(read.made);
+      folds.push(read.folds);
+      said.push(read.said);
       finest = Math.min(finest, read.finest);
     });
     first += def.moves.length;
   }
-  return { moves, finest };
+  return { moves, finest, folds, said };
 }
 
-/** a point on the page, moved: through the frame's units and every move in turn */
-export const movePoint = (frame, moves) => (p) => {
+/**
+ * a point on the page, moved: through the frame's units and every move in turn. `before`, when given, is told each move's
+ * place and the point it is about to move
+ */
+export const movePoint = (frame, moves, before) => (p) => {
   let q = apply(frame.fromPage, p[0], p[1]);
-  for (const move of moves) q = move(q);
+  for (let i = 0; i < moves.length; i++) {
+    if (before) before(i, q);
+    q = moves[i](q);
+  }
   return apply(frame.onPage, q[0], q[1]);
 };
