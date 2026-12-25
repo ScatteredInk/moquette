@@ -830,11 +830,10 @@ export function renderLayout(layout, w, h, env) {
     const all = over === "all",
       budget = env.paintOpts.budget,
       before = budget.n;
-    // with `all`, drawn only to find the inks
-    const outer = finding;
+    // with `all`, drawn only to find the inks. An overprint inside isn't read, so this is never inside another's
     finding = all;
     let base = drawIn({ base: real.base });
-    finding = outer;
+    finding = false;
     if (all) {
       base = "";
       budget.n = before;

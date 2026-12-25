@@ -404,6 +404,24 @@ test("nothing is bent only to find the inks of a fill that overprints 'all'", ()
     bending(stir(fill("s", overprint ? { overprint } : {}))).work;
   assert.ok(work() > 0);
   assert.equal(work("all"), work());
+  // an overprint inside one that overprints isn't read, so it bends nothing more; what is drawn after them is bent
+  const inked = (overprint) =>
+    cutout(
+      { shape: "circle", overprint },
+      stir(fill("s", { overprint: "all" })),
+    );
+  const after = stir(fill("s"));
+  const alone = bending(inked("all")).work;
+  assert.equal(
+    alone,
+    bending(cutout({ shape: "circle", overprint: "all" }, stir(fill("s"))))
+      .work,
+  );
+  assert.ok(alone > 0);
+  assert.equal(
+    bending(over(inked("all"), after)).work,
+    alone + bending(after).work,
+  );
 });
 
 test("a design, its options, geometry and what a layout reads are the fill's", () => {
