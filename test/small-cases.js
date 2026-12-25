@@ -124,6 +124,8 @@ const MAY_CHANGE = {
   "curls, carpet": 35,
   "curls, rosette-12": 7,
   "drift, rosette-12": 1,
+  "drop, rosette-12": 4,
+  "sprinkle, rosette-12": 6,
   "tine, rosette-12": 4,
   "tine, carpet": 1,
   "stir, rosette-12": 4,

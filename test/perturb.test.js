@@ -13,8 +13,15 @@ import { bendingMove, fit, paint, region } from "../src/patterns.js";
 import { moved } from "./perturb-moved.js";
 import { listed } from "./listed.js";
 import { pixel, pixelRows } from "./pixel.js";
-import { bend, multiplied, NAMES, pictures, printed } from "./perturb-cases.js";
-import { digestCases, ownDigests } from "./perturb-render.js";
+import {
+  bend,
+  holesThatMeet,
+  multiplied,
+  NAMES,
+  pictures,
+  printed,
+} from "./perturb-cases.js";
+import { digestCases, holedDigests, ownDigests } from "./perturb-render.js";
 
 const {
   createGenerator,
@@ -71,14 +78,14 @@ const pinned = JSON.parse(
 const casesOf = (wanted) =>
   Object.fromEntries(
     Object.entries(pinned).filter(
-      ([name]) => name.startsWith("own: ") === wanted,
+      ([name]) => (/^(own|holes): /.exec(name)?.[1] ?? "") === wanted,
     ),
   );
 const bentCases = digestCases();
 test("the pinned snapshot holds each bent drawing, and no other", () => {
   assert.deepEqual(
     bentCases.map(([name]) => name).sort(),
-    Object.keys(casesOf(false)).sort(),
+    Object.keys(casesOf("")).sort(),
   );
 });
 for (const [name, digested] of bentCases)
@@ -86,7 +93,10 @@ for (const [name, digested] of bentCases)
     assert.equal(digested(), pinned[name]);
   });
 test("drawings bent by a look's own perturbations match the pinned snapshot", () => {
-  assert.deepEqual(ownDigests(), casesOf(true));
+  assert.deepEqual(ownDigests(), casesOf("own"));
+});
+test("drawings with holes match the pinned snapshot", () => {
+  assert.deepEqual(holedDigests(), casesOf("holes"));
 });
 
 test("a perturbation that moves nothing writes its child's own bytes", () => {
@@ -220,6 +230,9 @@ test("each pinned picture is within its recorded number of characters", () => {
     "hankin-8, stir": 4305,
     "checker, comb": 928,
     "seigaiha, comb, overprint all": 10514,
+    "seigaiha, drop": 31333,
+    "seigaiha, sprinkle": 50753,
+    "stripes, sprinkle": 5100,
   };
   const now = Object.fromEntries(
     Object.entries(pictures(moquette)).map(([k, svg]) => [k, svg.length]),
@@ -378,8 +391,11 @@ test("an ink that overprints 'all', bent twice, keeps the clip it was first bent
       );
 });
 
-test("an ink that overprints 'all' inside a bend multiplies with what is under it", async () => {
-  for (const { svg, points } of multiplied(moquette)) {
+test("an ink that overprints 'all' inside a bend multiplies with what is under it, and holes that meet are cut", async () => {
+  for (const { svg, points } of [
+    ...multiplied(moquette),
+    ...holesThatMeet(moquette),
+  ]) {
     const png = await toPng(svg, { width: 160 });
     for (const [x, y, colour] of points)
       pixel(png, x, y)
@@ -518,11 +534,11 @@ test("what a perturb can't take is refused where it is written", () => {
   const cases = [
     [
       p("combe", {}),
-      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift',
+      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle',
     ],
     [
       p("toString", {}),
-      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift',
+      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle',
     ],
     [
       p("comb", { sharp: 1 }),

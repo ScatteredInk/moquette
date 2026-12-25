@@ -574,12 +574,12 @@ export type EachOptions = {
 };
 /**
  * A move of a perturbation: slides every point of the drawing. `move` is its kind, and the other options go with the kind.
- * Made by push(), swell(), twist(), flow(), use() and each().
+ * Made by push(), swell(), twist(), flow(), hole(), use() and each().
  */
 export type MoveNode = {
-    move: "push" | "swell" | "twist" | "flow" | "use" | "each";
+    move: "push" | "swell" | "twist" | "flow" | "hole" | "use" | "each";
     /**
-     * how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed. At 0 the move does nothing
+     * how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out. At 0 the move does nothing
      */
     by?: Relief | undefined;
     /**
@@ -587,13 +587,33 @@ export type MoveNode = {
      */
     along?: Setting<number> | undefined;
     /**
-     * of swell and twist: the centre
+     * of swell and twist: the centre; of hole: where the middle of the shape stands
      */
     at?: Setting<[number, number]> | undefined;
     /**
      * of flow: how many steps it is made in, from 1 to 64 (default 8)
      */
     steps?: Setting<number> | undefined;
+    /**
+     * of hole: the setting that names the shape whose outline is cut out
+     */
+    shape?: string | undefined;
+    /**
+     * of hole: the shape's size, as a fraction of the region's shorter side
+     */
+    size?: Setting<number> | undefined;
+    /**
+     * of hole: degrees the shape is turned, clockwise (default 0)
+     */
+    rotate?: Setting<number> | undefined;
+    /**
+     * of hole: how far past the outline the drawing moves, from 0.05 to 2
+     */
+    reach?: Setting<number> | undefined;
+    /**
+     * of hole: the setting that gives the pattern node drawn in it, or `false` for nothing (default false)
+     */
+    holds?: string | false | undefined;
     /**
      * of use: the perturbation whose moves are made
      */
@@ -622,9 +642,9 @@ export type MoveNode = {
  */
 export type Perturbation = {
     /**
-     * each setting's name and default; `null` for one that must be given
+     * each setting's name and default; `null` for one that must be given. One that a hole's `shape` takes is a shape's name, and one that its `holds` takes is `false`
      */
-    settings?: Record<string, number | boolean | [number, number] | null> | undefined;
+    settings?: Record<string, string | number | boolean | [number, number] | null> | undefined;
     /**
      * one move or more, made in the order written
      */
@@ -632,11 +652,12 @@ export type Perturbation = {
 };
 /**
  * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
- * `false`, or a value that gives one. A `strength` may also be a relief, a number that differs from point to point. A place
- * is a fraction of the region's width and height, a length a fraction of its shorter side, and an angle in degrees,
- * clockwise.
+ * `false`, or a value that gives one; for the `shape` of a hole, a shape's name or a value whose names are written in the
+ * look; and for what it `holds`, a pattern node, a table that gives one, or `false`. A `strength` may also be a relief, a
+ * number that differs from point to point, but for a hole's. A place is a fraction of the region's width and height, a length
+ * a fraction of its shorter side, and an angle in degrees, clockwise.
  */
-export type PerturbationSettings = Record<string, Value<number | boolean | [number, number]> | [Value<number>, Value<number>] | ReliefNode>;
+export type PerturbationSettings = Record<string, Value<number | boolean | string | [number, number]> | [Value<number>, Value<number>] | ReliefNode | PatternNode>;
 /**
  * A pattern node that bends what its child draws by a perturbation, one of the library or of the look, clipped to the cell.
  * Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to

@@ -14,6 +14,15 @@ export function flow({ by, steps }?: {
     by: import("./types.js").Relief;
     steps?: import("./types.js").Setting<number>;
 }): import("./types.js").MoveNode;
+export function hole({ at, shape, size, rotate, by, reach, holds }?: {
+    at: import("./types.js").Setting<[number, number]>;
+    shape: string;
+    size: import("./types.js").Setting<number>;
+    rotate?: import("./types.js").Setting<number>;
+    by: import("./types.js").Setting<number>;
+    reach?: import("./types.js").Setting<number>;
+    holds?: string | false;
+}): import("./types.js").MoveNode;
 export function use(name: string, settings?: Record<string, import("./types.js").Setting<any>>): import("./types.js").MoveNode;
 export function each(lattice: import("./types.js").EachOptions, ...moves: import("./types.js").MoveNode[]): import("./types.js").MoveNode;
 export function beside(along: import("./types.js").Setting<number>, at: import("./types.js").Setting<[number, number]>, { whole }?: {
@@ -43,8 +52,8 @@ export const PERTURBATIONS: Record<string, import("./types.js").Perturbation>;
 declare namespace NUMBER { }
 declare namespace VARIES { }
 declare namespace PLACE {
-    let kind_6: string;
-    export { kind_6 as kind };
+    let kind_8: string;
+    export { kind_8 as kind };
 }
 declare namespace LENGTH { }
 export {};

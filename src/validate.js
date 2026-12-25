@@ -925,7 +925,10 @@ function checkGiven(x, option, what, at) {
       if (!isNumber(leaf)) refuse(leaf, "number", where);
     }
     for (const leaf of givenLeaves(n)) {
-      const problem = rangeProblem(leaf, option);
+      const problem =
+        rangeProblem(leaf, option) ??
+        // what a value gives past these is taken as the nearest end
+        (leaf === n ? rangeProblem(leaf, option.plainly ?? {}) : null);
       if (problem) fail(where, `${what}${problem}`);
     }
   };
@@ -941,6 +944,36 @@ function checkGiven(x, option, what, at) {
   } else checkNumbers(x, at);
 }
 
+/** what a hole holds: a pattern node, false for nothing, or a table standing for one, whose entries are either */
+function checkHeld(x, path, what, mine) {
+  if (isTable(x)) {
+    checkValue(x, path);
+    for (const [e, at] of branchesOf(x, path)) checkHeld(e, at, what, mine);
+    return;
+  }
+  if (x === false) return;
+  if (isLayoutNode(x))
+    fail(
+      path,
+      `${what} must be a pattern node or false; a layout node can't stand in a hole`,
+    );
+  if (!isObject(x) || isValue(x))
+    fail(
+      path,
+      `${what} must be a pattern node or false, not ${brief(x)}${typeof x === "string" ? `; a colour is ground('${x}')` : ""}`,
+    );
+  checkPattern(x, path, mine);
+}
+/** what is in a perturb's settings beside numbers: the nodes holes hold, or tables of them, each with its path */
+export const heldNodes = ({ settings }, path) =>
+  isObject(settings)
+    ? Object.entries(settings).flatMap(([s, x]) =>
+        isTable(x) || (isObject(x) && typeof x.type === "string")
+          ? [[x, `${path}.settings.${s}`, s]]
+          : [],
+      )
+    : [];
+
 /** a perturb's settings: each one its perturbation has, and what it takes: a value, or a relief where it can vary */
 function checkSettings(name, settings, path, mine) {
   if (!isObject(settings))
@@ -953,6 +986,14 @@ function checkSettings(name, settings, path, mine) {
       use = own(uses, s);
     if (!use) fail(path, noSetting(name, s, def));
     if (x === undefined) continue;
+    if (use.kind === "outline") {
+      checkName(x, at, `${name}'s ${s}`, "shape");
+      continue;
+    }
+    if (use.kind === "node") {
+      checkHeld(x, at, `${name}'s ${s}`, mine);
+      continue;
+    }
     if (use.kind === "varies" && isRelief(x))
       checkRelief(x, at, (v, option, where) => {
         checkGiven(v, option, "", where);
@@ -1665,6 +1706,14 @@ export function namesIn(
   }
   if (node.type === "ref")
     for (const r of refNames(node.name)) out.refs.push([r, `${path}.name`]);
+  if (node.type === "perturb") {
+    for (const [held, at] of heldNodes(node, path)) namesIn(held, at, out);
+    // the only names written in settings are those of shapes
+    if (isObject(node.settings))
+      for (const [s, x] of Object.entries(node.settings))
+        for (const kind of refNames(x))
+          out.shapes.push([kind, `${path}.settings.${s}`]);
+  }
   for (const [v, at] of placedIn(node))
     for (const p of refNames(v)) out.placed.push([p, `${path}.${at}`]);
   if (node.type === "fill" && node.grid !== undefined)
@@ -1815,6 +1864,20 @@ export function counterProblem(roots, library, mine) {
       }
     return null;
   };
+  // what holes hold is drawn in the cells of an `each` the hole is in, whose counters it has
+  const held = (node, path, have, place) => {
+    if (node.type !== "perturb") return null;
+    const uses = knownSettings(perturbationOf(node.name, mine));
+    for (const [x, at, s] of heldNodes(node, path)) {
+      const { kind, inCells, outside } = own(uses, s);
+      if (kind !== "node") continue;
+      const q =
+        (inCells ? pattern(x, at, LATTICE_COUNTERS.square, null) : null) ??
+        (outside ? pattern(x, at, have, place) : null);
+      if (q) return q;
+    }
+    return null;
+  };
   // a pattern node drawn where the counters `have` are provided; `place` is the ref that draws it, if any. A region's child
   // may be a layout node, which sees the counters, or a table standing for either
   function pattern(node, path, have, place) {
@@ -1843,7 +1906,8 @@ export function counterProblem(roots, library, mine) {
       inner = ["column"];
       own = { stop: [], ratio: [] };
     }
-    const p = options(node, path, have, place, own);
+    const p =
+      options(node, path, have, place, own) ?? held(node, path, have, place);
     if (p) return p;
     if (node.type === "ref")
       for (const name of refNames(node.name)) {
@@ -1884,13 +1948,14 @@ export function counterProblem(roots, library, mine) {
       }
       return null;
     }
-    const p = options(
-      node,
-      path,
-      have,
-      place,
-      node.type === "text" ? LINE_COUNTERS : {},
-    );
+    const p =
+      options(
+        node,
+        path,
+        have,
+        place,
+        node.type === "text" ? LINE_COUNTERS : {},
+      ) ?? held(node, path, [], null);
     if (p) return p;
     for (const [v, at] of placedIn(node)) {
       const c = countProblem(v, `${path}.${at}`, have);

@@ -3,10 +3,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as moquette from "../src/index.js";
+import { PATTERN_SHAPES } from "../src/catalogue.js";
 import { foldedSquares } from "../src/folds.js";
+import { shapeCommands } from "../src/geometry.js";
 import { frameOf, movePoint, movesOf } from "../src/moves.js";
 import { cellsIn, cellsOf } from "../src/patterns.js";
 import { gridOf } from "../src/grid.js";
+import { outlineOf } from "../src/outlines.js";
 import { ownPerturbations as read } from "../src/own-perturbations.js";
 import { checkMovesValue } from "../src/validate.js";
 import { bend, NAMES, ownPerturbations } from "./perturb-cases.js";
@@ -40,7 +43,12 @@ function moving(perturbations, nodes, [w, h] = [100, 100], opts = {}) {
       frame,
       { ...ctx, perturbations: mine },
       fail,
-      { cells: cellsIn, ...opts },
+      {
+        cells: cellsIn,
+        outline: (kind, matrix) =>
+          outlineOf(shapeCommands(kind, PATTERN_SHAPES), matrix),
+        ...opts,
+      },
     );
   return {
     moves,
@@ -363,7 +371,7 @@ test("random numbers in a cell are its own, one decided once is every cell's, an
 const is = (moves, settings) => ({ mine: { settings, moves } });
 const by = (x, settings) => is([push({ along: 0, by: x })], settings);
 const LIBRARY =
-    "the library has tine, comb, wave, stir, fisheye, tilt, curls, drift",
+    "the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle",
   FIRST = "perturbations.mine.moves[0]",
   NAMED =
     "can't be a setting's name; use letters and digits, beginning with a letter, and not move, relief, value, type",
@@ -393,11 +401,11 @@ test("each mistake in a definition is refused when the generator is made, naming
     [is([]), "perturbations.mine.moves: must be a list of one move or more"],
     [
       is([{ move: "turn" }]),
-      `${FIRST}: "turn" is not a move; use one of push, swell, twist, flow, use, each`,
+      `${FIRST}: "turn" is not a move; use one of push, swell, twist, flow, hole, use, each`,
     ],
     [
       is([{ move: "toString" }]),
-      `${FIRST}: "toString" is not a move; use one of push, swell, twist, flow, use, each`,
+      `${FIRST}: "toString" is not a move; use one of push, swell, twist, flow, hole, use, each`,
     ],
     [by(() => 1), `${FIRST}.by: must be a number or a relief, not () => 1`],
     [by(Number.NaN), `${FIRST}.by: must be a number or a relief, not NaN`],
@@ -859,7 +867,7 @@ test("a definition too deep, or that holds itself, is refused when the generator
 
 test("reading the library's perturbations counts nothing, and a point counts the moves made of it", () => {
   for (const name of NAMES)
-    if (name !== "curls")
+    if (name !== "curls" && name !== "sprinkle")
       moving({}, [{ name }], undefined, {
         count: () => assert.fail(`${name} is counted`),
       });

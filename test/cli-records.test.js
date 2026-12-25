@@ -2644,7 +2644,7 @@ test("a sleeve bent by a perturbation: compose stores no more than before, rende
 
   assert.match(
     moquette(dir, "vocabulary", "bent.json").out,
-    /^perturbations tine, comb, wave, stir, fisheye, tilt, curls, drift$/m,
+    /^perturbations tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle$/m,
   );
   save("wrong.json", {
     ...look,
@@ -2833,7 +2833,7 @@ test("a sleeve bent by the look's own perturbation: stored in the config, render
 
   assert.match(
     moquette(dir, "vocabulary", "marbled.json").out,
-    /^perturbations .*, drift, marbled$/m,
+    /^perturbations .*, sprinkle, marbled$/m,
   );
   const changed = run("changes", "marbled.json", "deeper.json");
   for (const item of items)
@@ -2943,5 +2943,82 @@ test("a sleeve calm on one side: a stored look fades its bend with a relief, com
   assert.match(
     wrong.err,
     /patterns\.\w+\.settings\.strength\.of\[1\]: ramp's from and to must differ, not both be 0\.35/,
+  );
+});
+
+test("a stored look with holes: render draws them in the items they are opened for, and changes lists what changed in them (#267 L24)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  delete look.layouts.picture;
+  delete look.sizes.picture;
+  // holes in every pattern, opened by the item's param, that hold a disc
+  const holed = (holds) => ({
+    ...look,
+    patterns: Object.fromEntries(
+      Object.entries(look.patterns).map(([name, child]) => [
+        name,
+        {
+          type: "perturb",
+          name: "sprinkle",
+          settings: {
+            across: 3,
+            strength: { value: "param", name: "holes", otherwise: 0 },
+            holds,
+          },
+          child,
+        },
+      ]),
+    ),
+  });
+  const disc = (size) => ({
+    type: "shape",
+    kind: "circle",
+    size,
+    colour: "base",
+  });
+  for (const [name, saved] of Object.entries({
+    plain: look,
+    holed: holed(disc(0.5)),
+    larger: holed(disc(0.6)),
+    wrong: holed("base"),
+  }))
+    writeFileSync(join(dir, `${name}.json`), JSON.stringify(saved));
+  const drafts = parseCollection(readFileSync(RECORDS, "utf8")).map(
+      ({ images, content, design, ...item }) => item,
+    ),
+    { id } = drafts[1];
+  drafts[1].params = { ...drafts[1].params, holes: 0.6 };
+  writeFileSync(join(dir, "items.json"), formatCollection(drafts));
+  const run = (...args) => {
+    const r = moquette(dir, ...args, "--items", "items.json");
+    assert.equal(r.code, 0, r.err);
+    return r.out;
+  };
+  run("compose", "holed.json");
+  const drawn = (name) => {
+    run("render", `${name}.json`, "-o", name);
+    return Object.fromEntries(
+      files(join(dir, name))
+        .filter((f) => f.includes("sleeve") && f.endsWith(".svg"))
+        .map((f) => [f, readFileSync(join(dir, name, f), "utf8")]),
+    );
+  };
+  const [opened, plain] = [drawn("holed"), drawn("plain")];
+  assert.ok(Object.keys(opened).length > 1);
+  // the holes are in the drawing of the one item, and the others are as they were
+  for (const [file, svg] of Object.entries(opened))
+    assert.equal(svg === plain[file], !file.includes(id), file);
+  // what the holes hold is read, so a change to it is listed for that item
+  const changed = run("changes", "holed.json", "larger.json");
+  for (const item of drafts)
+    assert.equal(changed.includes(item.id), item.id === id, changed);
+  const refused = moquette(dir, "vocabulary", "wrong.json");
+  assert.equal(refused.code, 1);
+  assert.match(
+    refused.err,
+    /settings\.holds: sprinkle's holds must be a pattern node or false, not "base"; a colour is ground\('base'\)/,
   );
 });

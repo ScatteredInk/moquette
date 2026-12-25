@@ -73,7 +73,10 @@ const single = shape("square", { colour: "a" });
 for (const [name, pattern] of Object.entries(covering(moquette)))
   for (const move of NAMES)
     test(`edges: ${name} leaves nothing bare under ${move}`, async () => {
-      assert.equal(await bare(perturb(move, {}, pattern)), 0);
+      // a hole that holds nothing is bare
+      const { holds } = moquette.PERTURBATIONS[move].settings,
+        settings = holds === false ? { holds: ground("c") } : {};
+      assert.equal(await bare(perturb(move, settings, pattern)), 0);
     });
 
 test("edges: a tilt that brings in what is far away leaves nothing bare", async () => {

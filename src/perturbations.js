@@ -40,6 +40,27 @@ export const twist = ({ at, by } = {}) => ({ move: "twist", at, by });
 export const flow = ({ by, steps } = {}) =>
   steps === undefined ? { move: "flow", by } : { move: "flow", by, steps };
 /**
+ * a move that opens a hole: what is drawn so far is pushed out from under a shape's outline, the outline is cut out of it,
+ * and what the hole holds is drawn there; the moves after it bend the hole and what it holds with the rest
+ *
+ * `at` is where the middle of the shape's box is, `size` its size, a share of the region's shorter side, and `rotate` its angle. `by`, from
+ * 0 to 1, is how much of what lies under the outline is pushed out, counted from its edge inwards: the rest isn't drawn.
+ * `reach` is how far past the outline anything moves. `shape` and `holds` are the names of settings: a shape's name is the
+ * setting's default, and a pattern node is given where the perturbation is applied
+ * @param {{ at: import('./types.js').Setting<[number, number]>, shape: string, size: import('./types.js').Setting<number>, rotate?: import('./types.js').Setting<number>, by: import('./types.js').Setting<number>, reach?: import('./types.js').Setting<number>, holds?: string | false }} opts
+ * @returns {import('./types.js').MoveNode}
+ */
+export const hole = ({ at, shape, size, rotate, by, reach, holds } = {}) => ({
+  move: "hole",
+  at,
+  shape,
+  size,
+  ...(rotate === undefined ? {} : { rotate }),
+  by,
+  ...(reach === undefined ? {} : { reach }),
+  ...(holds === undefined ? {} : { holds }),
+});
+/**
  * the moves of another perturbation in this one's place: one of the library, or of the look, by its name, with the settings
  * that differ from its defaults
  * @param {string} name
@@ -171,14 +192,16 @@ export const smallest = (...of) => ({ relief: "smallest", of });
 
 /**
  * What each option of a move takes, and of a relief: `varies` (a number or a relief), one `number` for the whole region, a
- * `place`, a `flag`, or a `word`, one of `words` and never a setting's name; `above`, `least` and `most` are what a number
- * must be above, at least or at most, and `whole` is one without a fraction; `relief` is one that can't be a number
+ * `place`, a `flag`, an `outline`, a shape's name, a `node`, a pattern node or false, or a `word`, one of `words` and never a
+ * setting's name; `above`, `least` and `most` are what a number must be above, at least or at most, and `whole` is one
+ * without a fraction; `relief` is one that can't be a number. In `plainly` they are what a number written there must be,
+ * while one that a value gives past them is taken as the nearest that isn't
  */
 const VARIES = { kind: "varies" },
   NUMBER = { kind: "number" },
   LENGTH = { kind: "number", above: 0 },
   PLACE = { kind: "place" };
-/** the moves that slide a point */
+/** the moves that slide a point, and one that opens a hole as well */
 export const MOVES = {
   push: { along: NUMBER, by: VARIES },
   swell: { at: PLACE, by: VARIES },
@@ -187,6 +210,15 @@ export const MOVES = {
     // one number has no level lines
     by: { ...VARIES, relief: true },
     steps: { ...NUMBER, whole: true, least: 1, most: 64, optional: true },
+  },
+  hole: {
+    at: PLACE,
+    shape: { kind: "outline" },
+    size: { ...NUMBER, plainly: { above: 0 } },
+    rotate: { ...NUMBER, optional: true },
+    by: { ...NUMBER, plainly: { least: 0, most: 1 } },
+    reach: { ...NUMBER, plainly: { least: 0.05, most: 2 }, optional: true },
+    holds: { kind: "node", optional: true },
   },
 };
 /** the moves made of others: `use`, another perturbation's, and `each`, its own at every cell of a lattice */
@@ -354,6 +386,52 @@ export const PERTURBATIONS = deepFreeze({
       }),
     ],
   },
+  drop: {
+    settings: {
+      at: [0.5, 0.5],
+      shape: "circle",
+      size: 0.3,
+      rotate: 0,
+      strength: 0.5,
+      reach: 0.4,
+      holds: false,
+    },
+    moves: [
+      hole({
+        at: "at",
+        shape: "shape",
+        size: "size",
+        rotate: "rotate",
+        by: "strength",
+        reach: "reach",
+        holds: "holds",
+      }),
+    ],
+  },
+  sprinkle: {
+    settings: {
+      across: 4,
+      shape: "circle",
+      size: 0.4,
+      rotate: 0,
+      strength: 0.5,
+      reach: 0.4,
+      holds: false,
+    },
+    moves: [
+      each(
+        { lattice: "hex", across: "across" },
+        use("drop", {
+          shape: "shape",
+          size: "size",
+          rotate: "rotate",
+          strength: "strength",
+          reach: "reach",
+          holds: "holds",
+        }),
+      ),
+    ],
+  },
 });
 
 /** the perturbation of a name, or undefined when there is none: every reader of a perturbation gets it here */
@@ -392,6 +470,17 @@ export const TAKES = {
   number: "a number",
   place: "a place, [x, y]",
   flag: "true or false",
+  outline: "a shape's name",
+  node: "a pattern node or false",
+};
+/** the kinds of setting, as errors say what one is used as */
+const USED_AS = {
+  varies: "a number",
+  number: "a number",
+  place: "a place",
+  flag: "a flag",
+  outline: "a shape",
+  node: "a pattern",
 };
 /** why a number can't be given to an option or a setting that has a least, a most or no fractions, or null if it can */
 export const rangeProblem = (n, { above, least, most, whole }) =>
@@ -400,8 +489,15 @@ export const rangeProblem = (n, { above, least, most, whole }) =>
     : whole && !(Number.isInteger(n) && n >= least && n <= (most ?? n))
       ? `must be a whole number ${most === undefined ? `of ${least} or more` : `from ${least} to ${most}`}, not ${n}`
       : least !== undefined && !(n >= least)
-        ? `must be ${least} or more, not ${n}`
-        : null;
+        ? `must be ${most === undefined ? `${least} or more` : `from ${least} to ${most}`}, not ${n}`
+        : most !== undefined && !(n <= most)
+          ? `must be from ${least} to ${most}, not ${n}`
+          : null;
+/** a number that a value gave, taken as the nearest an option's `plainly` allows, if it has one */
+export const nearestIn = (n, { plainly: { above, least, most } = {} }) => {
+  const from = above ?? least;
+  return Math.min(Math.max(n, from ?? n), most ?? Infinity);
+};
 /** why a relief can't be made of the numbers of its options, or null if it can */
 export const reliefProblem = ({ relief, from, to }) =>
   relief === "ramp" && isNumber(from) && from === to
@@ -410,6 +506,18 @@ export const reliefProblem = ({ relief, from, to }) =>
 /** the larger of two bounds, either of which may be left out */
 const stricter = (a, b) =>
   a === undefined || b === undefined ? (a ?? b) : Math.max(a, b);
+/** the stricter of two options' bounds on a number written plainly */
+const strictest = (a, b) => {
+  if (!a || !b) return a ?? b;
+  const { most: p = Infinity } = a,
+    { most: q = Infinity } = b,
+    most = Math.min(p, q);
+  return {
+    above: stricter(a.above, b.above),
+    least: stricter(a.least, b.least),
+    most: most === Infinity ? undefined : most,
+  };
+};
 /** whether an amount can be more than one number for the whole region: it holds a relief, or a setting that may be given one */
 const canVary = (x) =>
   typeof x === "string" ||
@@ -437,6 +545,18 @@ function checkerOf({ setting, value, takes }) {
       return;
     }
     if (typeof x === "string") return setting(x, option, at);
+    if (kind === "outline")
+      fail(
+        at,
+        `must be the name of a setting, whose default is a shape's name, not ${brief(x)}`,
+      );
+    if (kind === "node") {
+      if (x === false) return;
+      fail(
+        at,
+        `must be the name of a setting, or false, not ${brief(x)}; a pattern node is given where the perturbation is applied`,
+      );
+    }
     if (isValue(x) && takes.includes(kind)) return value(x, option, at);
     if (kind === "place") {
       if (!Array.isArray(x) || x.length !== 2)
@@ -479,7 +599,8 @@ function checkerOf({ setting, value, takes }) {
         at,
         `must be a number${kind === "varies" ? " or a relief" : ""}, not ${brief(x)}`,
       );
-    const problem = rangeProblem(x, option);
+    const problem =
+      rangeProblem(x, option) ?? rangeProblem(x, option.plainly ?? {});
     if (problem) fail(at, problem);
   };
   const options = (x, table, mark, at, also = []) => {
@@ -534,7 +655,8 @@ function known(name, context) {
  * Checks a definition, and works out what a drawing needs to know of it:
  *
  * - `uses`: what each of its settings takes, from the options it is used in, through `use` as well: setting → `{ kind, above,
- *   least, most, whole, move }`, `move` the place of the first move that uses it. One used both where a number may vary and
+ *   least, most, whole, plainly, move, inCells, outside }`, `move` the place of the first move that uses it, and the last two
+ *   whether it is used in the cells of an `each`, and outside every one. One used both where a number may vary and
  *   where one is wanted is a number;
  * - `length`: how many moves it is, each `use` counted as the moves it names, and an `each` as one;
  * - `depth`: how deep it uses others;
@@ -580,25 +702,42 @@ function define(def, path, context) {
           ? `no setting "${name}"; its settings are ${names.join(", ")}`
           : `no setting "${name}"; it has none`,
       );
-    const { kind, above, least, most, whole } = option,
+    const { kind, above, least, most, whole, plainly } = option,
+      // a setting of what it uses may be used in cells there
+      { inCells = cells !== null, outside = cells === null } = cells
+        ? {}
+        : option,
       was = found[name];
     if (!was) {
-      found[name] = { kind, above, least, most, whole, move: sets };
+      found[name] = {
+        kind,
+        above,
+        least,
+        most,
+        whole,
+        plainly,
+        move: sets,
+        inCells,
+        outside,
+      };
       return;
     }
+    was.inCells ||= inCells;
+    was.outside ||= outside;
     const numbers = [was.kind, kind].every(
       (k) => k === "number" || k === "varies",
     );
     if (was.kind !== kind && !numbers)
       fail(
         at,
-        `setting "${name}" is used as ${[was.kind, kind].map((k) => (k === "varies" ? "a number" : `a ${k}`)).join(" and as ")}`,
+        `setting "${name}" is used as ${[was.kind, kind].map((k) => USED_AS[k]).join(" and as ")}`,
       );
     if (was.kind !== kind) was.kind = "number";
     was.above = stricter(was.above, above);
     was.least = stricter(was.least, least);
     was.most ??= most;
     was.whole ||= whole;
+    was.plainly = strictest(was.plainly, plainly);
     was.move = Math.min(was.move, sets);
   };
   // a value's own entries are numbers; `once` holds a value, or a number
@@ -705,13 +844,20 @@ function define(def, path, context) {
           ? isPlace(x)
           : kind === "flag"
             ? typeof x === "boolean"
-            : isNumber(x);
+            : kind === "outline"
+              ? typeof x === "string" && x !== ""
+              : kind === "node"
+                ? x === false
+                : isNumber(x);
     if (!fits)
       fail(
         at,
-        `a default must be ${TAKES[kind]}, or null for none, not ${brief(x)}`,
+        `a default must be ${kind === "node" ? "false" : TAKES[kind]}, or null for none, not ${brief(x)}${kind === "node" ? "; a pattern node is given where the perturbation is applied" : ""}`,
       );
-    const problem = kind === "number" ? rangeProblem(x, use) : null;
+    const problem =
+      kind === "number"
+        ? (rangeProblem(x, use) ?? rangeProblem(x, use.plainly ?? {}))
+        : null;
     if (problem) fail(at, problem);
   }
   const result = { uses: found, length: place, depth, values, others };

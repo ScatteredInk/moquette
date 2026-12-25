@@ -48,6 +48,7 @@ import {
   draftReads,
   newReads,
   readsData,
+  shapesOfHoles,
   unionReads,
   given as isGiven,
 } from "./reads.js";
@@ -855,6 +856,13 @@ function generatorOf(look, inVariant = null) {
       return [path, e.message];
     }
   };
+  // the shapes that are defaults of the look's own perturbations; every other string there is refused where it is read
+  for (const [name, { settings = {} }] of Object.entries(perturbations ?? {}))
+    for (const [s, x] of Object.entries(settings))
+      if (typeof x === "string") {
+        const p = shapeProblem(x, `perturbations.${name}.settings.${s}`);
+        if (p) throw new Error(`${p[0]}: ${p[1]}`);
+      }
   // whether a shape keeps its proportions, so that [w, h] can't size it
   const keepsProportions = (kind) =>
     Object.hasOwn(built, kind)
@@ -1247,6 +1255,7 @@ function generatorOf(look, inVariant = null) {
   const shapeReachIn = ({ built }) => ({
     built,
     motifs,
+    perturbations,
     windows: () => windows,
   });
   const slotPatterns = slotPatternsIn(asWritten),
@@ -1588,6 +1597,9 @@ function generatorOf(look, inVariant = null) {
               found.push(() => chosen(own(d.patterns, slot)));
         if (node.type === "shape")
           for (const k of leaves(node.kind)) found.push(() => shape(k));
+        if (node.type === "perturb")
+          for (const k of shapesOfHoles(node, perturbations))
+            found.push(() => shape(k));
         if (node.type === "cutout")
           for (const k of node.shape !== undefined
             ? leaves(node.shape)
@@ -1962,6 +1974,7 @@ function generatorOf(look, inVariant = null) {
         shapes: {
           built,
           motifs,
+          perturbations,
           windows: (slot) => {
             const w = own(design.windows, slot);
             return w === undefined ? [] : [w];
