@@ -63,6 +63,28 @@ return layers(lookup('weather', {
   edges: `perturb('stir', { at: [.1, .1], strength: 220 },
   subdivide({ depth: 4, ratio: range(.3, .7), rule: .02 },
     ground(pick('base', 'b', 'c'))))`,
+  fade: `perturb('comb', {
+  strength: multiply(.14, ramp(beside(270, [0, 0]), .3, .9)),
+}, layers(
+  ground('b'),
+  repeat({ lattice: 'brick', across: 5, aspect: .5 },
+    shape('semi', { colour: cycleBy('row', 'base', 'c') })),
+))`,
+  dome: `perturb('wave', {
+  strength: multiply(.08, dome(distance([.6, .4]), .4)),
+  length: .2,
+}, layers(
+  ground('b'),
+  row({ size: .1 }, ground(cycle('base', null))),
+))`,
+  fold: `perturb('tine', {
+  strength: multiply(.4, dome(beside(0, [0, .4]), .25)),
+  reach: .15,
+}, layers(
+  ground('b'),
+  repeat({ lattice: 'square', across: 8 },
+    shape('square', { size: .7, colour: cycleBy('row', 'base', 'c') })),
+))`,
   squares: `perturb('stir', {}, layers(
   ground('b'),
   rays({ count: 16, colour: cycle('base', null) }),
@@ -200,6 +222,7 @@ const RELIEFS = [
   "dome(distance([.5, .5], .3), .15)",
   "teeth(beside(90, [.5, .5]), { spacing: .3, reach: .05 })",
   "wave(beside(90, [.5, .5]), .4)",
+  "ramp(beside(270, [0, 0]), .3, .9)",
 ];
 const LINES = layers(
   ground("b"),

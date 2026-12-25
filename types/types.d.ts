@@ -493,11 +493,11 @@ export type Setting<T> = T | ValueNode | string;
 export type Relief = number | ReliefNode | ValueNode | string;
 /**
  * A relief: a number worked out at each point of the drawing. `relief` is its kind, and the other options go with the kind.
- * Made by beside(), distance(), bump(), dome(), teeth(), wave(), add(), subtract(), multiply(), divide(), largest() and
+ * Made by beside(), distance(), bump(), dome(), teeth(), wave(), ramp(), add(), subtract(), multiply(), divide(), largest() and
  * smallest().
  */
 export type ReliefNode = {
-    relief: "beside" | "distance" | "bump" | "dome" | "teeth" | "wave" | "add" | "subtract" | "multiply" | "divide" | "largest" | "smallest";
+    relief: "beside" | "distance" | "bump" | "dome" | "teeth" | "wave" | "ramp" | "add" | "subtract" | "multiply" | "divide" | "largest" | "smallest";
     /**
      * of beside: the direction of the line, in degrees
      */
@@ -534,6 +534,14 @@ export type ReliefNode = {
      * of wave: how long each wave is
      */
     length?: Setting<number> | undefined;
+    /**
+     * of ramp: where it is 0, and past it
+     */
+    from?: Setting<number> | undefined;
+    /**
+     * of ramp: where it is 1, and past it
+     */
+    to?: Setting<number> | undefined;
 };
 /**
  * The lattice `each` makes its moves in: a repeat's lattice options, each of which can be a setting but `lattice`.
@@ -624,10 +632,11 @@ export type Perturbation = {
 };
 /**
  * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
- * `false`, or a value that gives one. A place is a fraction of the region's width and height, a length a fraction of its
- * shorter side, and an angle in degrees, clockwise.
+ * `false`, or a value that gives one. A `strength` may also be a relief, a number that differs from point to point. A place
+ * is a fraction of the region's width and height, a length a fraction of its shorter side, and an angle in degrees,
+ * clockwise.
  */
-export type PerturbationSettings = Record<string, Value<number | boolean | [number, number]> | [Value<number>, Value<number>]>;
+export type PerturbationSettings = Record<string, Value<number | boolean | [number, number]> | [Value<number>, Value<number>] | ReliefNode>;
 /**
  * A pattern node that bends what its child draws by a perturbation, one of the library or of the look, clipped to the cell.
  * Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to

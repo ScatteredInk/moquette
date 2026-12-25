@@ -122,6 +122,14 @@ export const teeth = (of, { spacing, reach, alternate } = {}) => ({
  * @returns {import('./types.js').ReliefNode}
  */
 export const wave = (of, length) => ({ relief: "wave", of, length });
+/**
+ * a relief that is 0 while another, `of`, is up to `from`, 1 once it is `to`, and smooth between; `from` may be above `to`
+ * @param {import('./types.js').Relief} of
+ * @param {import('./types.js').Setting<number>} from
+ * @param {import('./types.js').Setting<number>} to
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const ramp = (of, from, to) => ({ relief: "ramp", of, from, to });
 
 /* ── reliefs: arithmetic, left to right ── */
 /**
@@ -212,6 +220,7 @@ export const RELIEFS = {
     alternate: { kind: "flag", optional: true },
   },
   wave: { of: VARIES, length: LENGTH },
+  ramp: { of: VARIES, from: NUMBER, to: NUMBER },
 };
 export const ARITHMETIC = [
   "add",
@@ -393,6 +402,11 @@ export const rangeProblem = (n, { above, least, most, whole }) =>
       : least !== undefined && !(n >= least)
         ? `must be ${least} or more, not ${n}`
         : null;
+/** why a relief can't be made of the numbers of its options, or null if it can */
+export const reliefProblem = ({ relief, from, to }) =>
+  relief === "ramp" && isNumber(from) && from === to
+    ? `ramp's from and to must differ, not both be ${from}`
+    : null;
 /** the larger of two bounds, either of which may be left out */
 const stricter = (a, b) =>
   a === undefined || b === undefined ? (a ?? b) : Math.max(a, b);
@@ -478,8 +492,27 @@ function checkerOf({ setting, value, takes }) {
     for (const [k, option] of Object.entries(table))
       if (x[k] !== undefined) read(x[k], option, `${at}.${k}`);
       else if (!option.optional) fail(at, `${x[mark]} needs "${k}"`);
+    const problem = reliefProblem(x);
+    if (problem) fail(at, problem);
   };
   return { read, options };
+}
+
+/**
+ * Checks a relief given as a setting where a perturbation is applied. It names no settings, and holds any value that gives
+ * what an option takes.
+ * @param {object} relief
+ * @param {string} path  its config path, for errors
+ * @param {(value: object, option: object, path: string) => void} value  checks a value, and what it can give
+ */
+export function checkRelief(relief, path, value) {
+  const setting = (name, option, at) =>
+    fail(
+      at,
+      `must be ${TAKES[option.kind]}, not ${brief(name)}${["number", "varies"].includes(option.kind) ? ": a relief given to a perturbation can't name its settings" : ""}`,
+    );
+  const takes = Object.keys(TAKES);
+  checkerOf({ setting, value, takes }).read(relief, VARIES, path);
 }
 
 /** what is known of each definition that has been checked, as `define` gives it */

@@ -562,7 +562,7 @@ test("what a perturb can't take is refused where it is written", () => {
     ],
     [
       p("comb", { strength: { relief: "ramp", along: 90 } }),
-      "patterns.p.settings.strength: a relief as a setting isn't available yet; give a number",
+      `patterns.p.settings.strength: ramp has no option "along"; its options are of, from, to`,
     ],
     [
       p("comb", { spacing: { relief: "ramp", along: 90 } }),

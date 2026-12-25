@@ -28,6 +28,7 @@ export function teeth(of: import("./types.js").Relief, { spacing, reach, alterna
     alternate?: import("./types.js").Setting<boolean>;
 }): import("./types.js").ReliefNode;
 export function wave(of: import("./types.js").Relief, length: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
+export function ramp(of: import("./types.js").Relief, from: import("./types.js").Setting<number>, to: import("./types.js").Setting<number>): import("./types.js").ReliefNode;
 export function add(...of: import("./types.js").Relief[]): import("./types.js").ReliefNode;
 export function subtract(...of: import("./types.js").Relief[]): import("./types.js").ReliefNode;
 export function multiply(...of: import("./types.js").Relief[]): import("./types.js").ReliefNode;

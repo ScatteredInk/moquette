@@ -14,6 +14,7 @@ import {
   perturbationOf,
   rangeProblem,
   RELIEFS,
+  reliefProblem,
   TAKES,
 } from "./perturbations.js";
 import { cosine, length, sine } from "./sums.js";
@@ -171,6 +172,12 @@ const AT = {
     const turns = (2 * Math.PI) / long;
     return (x, y) => sine(turns * of(x, y));
   },
+  ramp:
+    ({ of, from, to }) =>
+    (x, y) => {
+      const t = Math.min(1, Math.max(0, (of(x, y) - from) / (to - from)));
+      return t * t * (3 - 2 * t);
+    },
 };
 
 /**
@@ -246,6 +253,17 @@ const numberFor = (refuse) => (n, what, option) => {
   if (problem) refuse(`${what} ${problem}`);
   return n;
 };
+/** checks a flag, and a place's form */
+const flagFor = (refuse) => (v, what) => {
+  if (typeof v !== "boolean")
+    refuse(`${what} must be ${TAKES.flag}, not ${brief(v)}`);
+  return v;
+};
+const placeFor = (refuse) => (v, what) => {
+  if (!Array.isArray(v) || v.length !== 2)
+    refuse(`${what} must be ${TAKES.place}, not ${brief(v)}`);
+  return v;
+};
 /** a place of a region in the frame's units */
 const placed = (region, [x, y]) => [
   region.x + x * region.w,
@@ -266,24 +284,26 @@ function settingsGiven({ name, settings = {} }, def, first, here) {
     uses = knownSettings(def),
     valued = resolvedFor(ctx),
     number = numberFor(refuse),
-    given = Object.create(null);
-  const raw = (s) =>
-    valued(own(settings, s) ?? def.settings[s], first + uses[s].move, s);
+    given = Object.create(null),
+    reliefs = Object.create(null);
+  const written = (s) => own(settings, s) ?? def.settings[s];
+  const raw = (s) => valued(written(s), first + uses[s].move, s);
+  // a relief given as a setting is read as those of moves are, its values keyed as the setting's
+  const reader = (s) =>
+    readerOf({
+      place: first + uses[s].move,
+      named: (path) => `${name}'s ${path}`,
+      here,
+    });
   const read = (s) => {
     const use = uses[s],
       what = `${name}'s ${s}`,
       v = raw(s);
-    if (use.kind === "flag") {
-      if (typeof v !== "boolean")
-        refuse(`${what} must be ${TAKES.flag}, not ${brief(v)}`);
-      return v;
-    }
+    if (use.kind === "flag") return flagFor(refuse)(v, what);
     if (use.kind === "place") {
-      if (!Array.isArray(v) || v.length !== 2)
-        refuse(`${what} must be ${TAKES.place}, not ${brief(v)}`);
       return placed(
         region,
-        v.map((n, i) =>
+        placeFor(refuse)(v, what).map((n, i) =>
           number(
             valued(n, first + use.move, `${s}[${i}]`),
             `${what}[${i}]`,
@@ -300,10 +320,19 @@ function settingsGiven({ name, settings = {} }, def, first, here) {
       return given[s];
     },
     known(s) {
-      const n = raw(s);
+      const v = written(s),
+        n = isRelief(v) ? reader(s).constant(v, s) : raw(s);
       return isNumber(n) && !rangeProblem(n, uses[s]) ? n : undefined;
     },
-    varying: () => undefined,
+    varying(s) {
+      const v = written(s);
+      if (!isRelief(v)) return undefined;
+      if (!reliefs[s]) {
+        const { amount, noted } = reader(s);
+        reliefs[s] = { far: amount(v, s), noted };
+      }
+      return reliefs[s];
+    },
   };
 }
 
@@ -344,7 +373,7 @@ function settingsUsed({ settings = {} }, at, def, first, given, here) {
  * `options`, those of a move or a relief. What its amounts take is noted: `finest`, the smallest length they vary over, in the
  * frame's units; `sums`, how many sums; `divisors`, what they divide by; `where`, the lines and circles they read a point's place
  * from; and `said`, everything read, in order, so that readers that said the same give the same numbers. `place` is the move's place in the list, `named` how a path is named in errors,
- * and `given` the settings a string names
+ * and `given` the settings a string names, which a relief given where a perturbation is applied has none of
  */
 function readerOf({ place, named, given, here }) {
   const { region, ctx, refuse, count } = here,
@@ -401,7 +430,7 @@ function readerOf({ place, named, given, here }) {
       return varying.far;
     }
     if (!isRelief(v)) {
-      const n = plain(v, path);
+      const n = number(plain(v, path), named(path), {});
       note({ said: [n] });
       return () => n;
     }
@@ -410,7 +439,11 @@ function readerOf({ place, named, given, here }) {
         sums: v.relief === "teeth" ? 2 * TEETH + 1 : 1,
         said: [v.relief],
       });
-      const of = options(v, RELIEFS[v.relief], `${path}.`);
+      const of = options(v, RELIEFS[v.relief], `${path}.`),
+        problem = reliefProblem({ ...of, relief: v.relief });
+      if (problem) refuse(`${named(path)}: ${problem}`);
+      if (v.relief === "ramp")
+        note({ finest: Math.abs(of.to - of.from) * side });
       if (v.relief === "beside" || v.relief === "distance")
         note({ where: [of] });
       // cells alike in all else that is said may still differ in shape
@@ -438,13 +471,14 @@ function readerOf({ place, named, given, here }) {
   const one = (v, option, path) => {
     count();
     if (option.kind === "word") return v;
-    if (option.kind === "flag") return plain(v, path);
+    if (option.kind === "flag")
+      return flagFor(refuse)(plain(v, path), named(path));
     if (option.kind === "place")
       return typeof v === "string"
         ? given.setting(v)
         : placed(
             region,
-            v.map((n, j) =>
+            placeFor(refuse)(plain(v, path), named(path)).map((n, j) =>
               number(single(n, `${path}[${j}]`), named(`${path}[${j}]`), {}),
             ),
           );

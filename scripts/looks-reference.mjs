@@ -192,6 +192,7 @@ const RELIEF_IS = {
   teeth:
     "a tooth, 1 high, at every `spacing` of `of`, a quarter as high at `reach` from it; with `alternate`, every other one is below 0",
   wave: "0, 1, 0 and −1 over each `length` of `of`",
+  ramp: "0 where `of` is up to `from`, 1 once it is `to`, and smooth between; `from` may be above `to`, and then it falls",
   add: "the sum of the list `of`",
   subtract: "the first of the list `of`, less each of the others",
   multiply: "the product of the list `of`",
@@ -657,7 +658,7 @@ export async function page() {
       "",
       ...(k === "perturb"
         ? [
-            "The library, each perturbation with its settings and their defaults:",
+            "The library, each perturbation with its settings and their defaults. A `strength` can also [differ from point to point](../guide/perturbations.html#a-strength-that-varies); every other setting is one for the whole region.",
             "",
             library(),
             "",
