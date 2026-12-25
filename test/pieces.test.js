@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as moquette from "../src/index.js";
-import { layersOf, piecesBoxed } from "../src/layers.js";
+import { clipsJoined, layersOf, piecesBoxed } from "../src/layers.js";
 import { fine, printed as printedFrom } from "./darkness-cases.js";
 import { bentBack, cutBack, pieced, stripBack } from "./pieced.js";
 import {
@@ -751,6 +751,102 @@ for (const name of ["burst", "sunrise"])
     const rows = pixelRows(await toPng(svg, { width: 740 }));
     assert.equal(rows.length, 1050);
   });
+
+// a wrap's outer ring is written once and turned, far out of the picture, and a clip in a clip is a layer in a layer of each
+// wedge: with a bent hole, the hole's in the ring's; with a turn round the cut, the ring's in the wrap's own edge
+const spot = shape("circle", { size: 0.6, colour: "b" }),
+  rolled = (child) => perturb("wrap", { at: [0.2, 0.8], round: 3 }, child);
+for (const [name, node] of [
+  [
+    "a bent hole",
+    perturb(
+      "kaleidoscope",
+      {},
+      rolled(
+        layers(ground("a"), perturb("drop", { holds: ground("c") }, spot)),
+      ),
+    ),
+  ],
+  [
+    "and in a turn",
+    turn(30, perturb("kaleidoscope", { mirrors: 2, along: 120 }, rolled(spot))),
+  ],
+])
+  test(`a kaleidoscope round a wrap is drawn, though its rings reach far out: ${name}`, async () => {
+    const rows = pixelRows(
+        await toPng(drawn(node, [240, 240]), { width: 480 }),
+      ),
+      colour = (y, x) => rows[y].subarray(4 * x, 4 * x + 3);
+    // half a turn makes no difference to it; a layer that is cut isn't cut alike on both sides
+    let wrong = 0,
+      shown = 0;
+    for (let y = 0; y < 480; y++)
+      for (let x = 0; x < 240; x++) {
+        const [one, other] = [colour(y, x), colour(479 - y, 479 - x)];
+        if (one[0] > 230 && one[1] > 200) shown++;
+        if (one.some((v, k) => Math.abs(v - other[k]) > 40)) wrong++;
+      }
+    assert.ok(shown > 0.05 * 480 * 240, "the hole isn't drawn");
+    assert.ok(wrong < 0.005 * 480 * 240, `${wrong} pixels differ`);
+  });
+
+test("a clip in a clip is joined to it, in its own frame", () => {
+  const clip = (id, by, more = "") =>
+      `<clipPath${by ? ` clip-path="url(#${by})"` : ""} id="${id}"><path d="M0 0h9v9z"${more}/></clipPath>`,
+    svg = (body) =>
+      `<svg>${clip("p")}${clip("q")}${clip("r", "q")}${body}</svg>`,
+    inP = (body, more = "") => svg(`<g clip-path="url(#p)"${more}>${body}</g>`),
+    path = (by) => `<path d="M1 1h2v2z" clip-path="url(#${by})"/>`,
+    joined = (from, to) => assert.equal(clipsJoined(inP(from)), svg(to));
+  joined(
+    `${path("q")}<g fill="red">${path("q")}</g><path d="M1 1h2z"/>`,
+    `<g>${clip("q-in-p", "p")}${path("q-in-p")}<g fill="red">${path("q-in-p")}</g><path d="M1 1h2z" clip-path="url(#p)"/></g>`,
+  );
+  // a clip path that is itself clipped
+  joined(
+    path("r"),
+    `<g>${clip("q-in-p", "p")}${clip("r-in-p", "q-in-p")}${path("r-in-p")}</g>`,
+  );
+  // one round what is moved, and round a copy of what holds a clip
+  const at = "p-at-1_0_0_1_2_3",
+    there = clip(at, "", ' transform="matrix(1 0 0 1 -2 -3)"');
+  joined(
+    `<g transform="translate(2 3)">${path("q")}</g>`,
+    `<g>${there}<g transform="translate(2 3)">${clip(`q-in-${at}`, at)}${path(`q-in-${at}`)}</g></g>`,
+  );
+  const held = `<defs><g id="h">${path("q")}</g></defs>`;
+  assert.equal(
+    clipsJoined(svg(`${held}<g clip-path="url(#p)"><use href="#h"/></g>`)),
+    svg(`${held}<g><g><g>${clip("q-in-p", "p")}${path("q-in-p")}</g></g></g>`),
+  );
+  // an id that is taken isn't given again
+  const taken = clip("q-in-p");
+  joined(
+    `${taken}${path("q")}`,
+    `<g>${taken}${clip("q-in-p-", "p")}${path("q-in-p-")}</g>`,
+  );
+  // anything beside it that may draw, and isn't known, leaves the clip where it is
+  for (const beside of ["<text>a</text>", `<a>${path("q")}</a>`, "<b/>"]) {
+    const drawing = inP(`${path("q")}${beside}`);
+    assert.equal(clipsJoined(drawing), drawing);
+  }
+  for (const same of [
+    inP('<path d="M1 1h2z"/>'),
+    inP(`${path("q")}<path style="clip-path:url(#r)" d="M1 1h2z"/>`),
+    inP(`<!-- <g> -->${path("q")}<!-- </g> -->`),
+    inP(`<style>path{clip-path:none}</style>${path("q")}`),
+    inP(
+      `${clip("s").replace("<clipPath", '<clipPath transform="scale(2)"')}${path("s")}`,
+    ),
+    inP(
+      `${clip("s").replace("<clipPath", '<clipPath clipPathUnits="objectBoundingBox"')}${path("s")}`,
+    ),
+    inP(`<g transform="skewX(9)">${path("q")}</g>`),
+    inP(path("q"), ' opacity=".5"'),
+    inP(`<g mask="url(#m)">${path("q")}</g>`),
+  ])
+    assert.equal(clipsJoined(same), same);
+});
 
 test("a piece with layers in it is measured in toPng as no larger than what it shows", () => {
   // what lies past the region's edge is in a layer of its own, clipped to outside the region; in a turned piece the box

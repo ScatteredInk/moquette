@@ -3,6 +3,7 @@
 
 import {
   around,
+  clipsJoined,
   drawnBox,
   layerBox,
   layersOf,
@@ -171,6 +172,8 @@ const roomier = (svg, { tag, x, y, w, h }, box, right, bottom) => {
   return {
     svg: svg.replace(tag, () => root),
     crop: { left: 0, top: 0, right, bottom },
+    right: W,
+    bottom: H,
     drawn: drawnW * drawnH,
   };
 };
@@ -254,15 +257,19 @@ const stops = (Resvg, svg, right, bottom) => {
   return false;
 };
 
+/** what withRoom refuses an SVG with */
+class TooFar extends Error {}
+
 /**
  * The SVG on a larger canvas, and its `crop`, or null when it needs none.
  * resvg draws a group that is clipped, masked, faded or blended in a layer of its own, and cuts the layer to within twice
  * the canvas's size of the layer round it. So a layer that begins more than the picture's size above or left of it cuts
  * off part of the picture from the layers in it, and a layer wholly outside the limit stops resvg with an error. No layer
  * meets the limit on a canvas at least half as large as everything drawn. An SVG that can't be measured is drawn as it is.
- * `measured` is what to measure of an SVG with cuts (piecesBoxed), or null
+ * `measured` is what to measure of an SVG with cuts (piecesBoxed), or null. The canvas has room for what lies `least` times the
+ * picture's size out of it, whatever is measured
  */
-const withRoom = (Resvg, resvg, given, width, measured) => {
+const withRoom = (Resvg, resvg, given, width, measured, least = 0) => {
   const parse = (s) => new Resvg(s, NO_FONTS);
   const root = rootOf(parse, given, resvg),
     pieced = measured !== null,
@@ -298,18 +305,21 @@ const withRoom = (Resvg, resvg, given, width, measured) => {
     svg === given ? resvg : undefined,
     pieced,
   );
-  if (!cuts(all) && !nestedMayStop(all)) return null;
+  if (!least && !cuts(all) && !nestedMayStop(all)) return null;
   const { holders, others } = layers,
     held =
       holders.length &&
       drawnBox(parse, without(svg, others), layers.growth, undefined, pieced);
   // what is in a filter may begin to the left of its layer, which begins in the picture
-  const least = layers.filtered ? -1 : -2;
+  const first = layers.filtered ? -1 : -2;
   const mayStop =
-    reach(all).some(([from, to]) => from < least || to > 2) ||
+    reach(all).some(([from, to]) => from < first || to > 2) ||
     nestedMayStop(held);
-  let box = null;
-  if (mayStop && stops(Resvg, root.svg, right, bottom)) box = all;
+  let box = least
+    ? [x - least * w, y - least * h, x + w + least * w, y + h + least * h]
+    : null;
+  if (mayStop && stops(Resvg, root.svg, right, bottom))
+    box = box ? around(box, all) : all;
   // the box of them all may be larger than what a turned one covers, so each is then measured by itself, but one with a
   // filter, whose region resvg doesn't measure
   else if (cuts(held))
@@ -321,7 +331,7 @@ const withRoom = (Resvg, resvg, given, width, measured) => {
   if (!larger) return null;
   if (larger.drawn <= MOST_DRAWN) return larger;
   resvg.free();
-  throw new Error(
+  throw new TooFar(
     `toPng can't draw this SVG whole at ${right} × ${bottom} pixels: its shapes reach so far outside the picture that they cover ${Math.ceil(larger.drawn / 1e6)} million pixels, and the most is ${Math.floor(MOST_DRAWN / 1e6)} million; give toPng a smaller width, such as ${Math.floor(0.97 * right * Math.sqrt(MOST_DRAWN / larger.drawn))}, or keep the pattern's shapes nearer the picture`,
   );
 };
@@ -369,26 +379,59 @@ export async function toPng(svg, opts = {}) {
       throw new Error(`toPng can't read the SVG: ${e?.message ?? e}`);
     }
   };
-  let boxed = piecesBoxed(svg),
-    placed = placeImages(boxed.svg),
-    resvg = read(placed.svg);
-  if (boxed.layered && stops(Resvg, placed.svg, resvg.width, resvg.height)) {
-    resvg.free();
-    boxed = piecesBoxed(svg, false);
-    placed = placeImages(boxed.svg);
-    resvg = read(placed.svg);
+  /**
+   * resvg with the SVG as it is to be drawn, and the images in it. `far` is whether to look for a canvas on which resvg doesn't
+   * stop at a piece's layers before its pieces are drawn in layers as large as what is in them
+   */
+  const ready = (given, far = false) => {
+    const drawnAs = (layers, least) => {
+      const boxed = piecesBoxed(given, layers),
+        placed = placeImages(boxed.svg),
+        resvg = read(placed.svg),
+        own = [resvg.width, resvg.height];
+      if (layers && boxed.layered && !least && stops(Resvg, placed.svg, ...own))
+        resvg.free();
+      else {
+        const larger = withRoom(
+          Resvg,
+          resvg,
+          placed.svg,
+          width,
+          boxed.pieced ? placeImages(boxed.measured).svg : null,
+          least,
+        );
+        if (!larger) return { placed, resvg };
+        resvg.free();
+        const { right, bottom } = larger;
+        if (!least || !stops(Resvg, larger.svg, right, bottom))
+          return {
+            placed,
+            resvg: new Resvg(larger.svg, { ...NO_FONTS, crop: larger.crop }),
+          };
+      }
+      return null;
+    };
+    for (const least of far ? [0, 1, 2, 3] : [0]) {
+      const drawing = drawnAs(true, least);
+      if (drawing) return drawing;
+    }
+    return drawnAs(false, 0);
+  };
+  let drawing;
+  try {
+    drawing = ready(svg);
+  } catch (e) {
+    // a piece's layer is as large as what is in it where that has a clip in a clip (piecesBoxed)
+    const joined =
+      e instanceof TooFar && piecesBoxed(svg).pieced ? clipsJoined(svg) : svg;
+    if (joined === svg) throw e;
+    try {
+      drawing = ready(joined, true);
+    } catch (again) {
+      throw again instanceof TooFar ? e : again;
+    }
   }
-  const larger = withRoom(
-    Resvg,
-    resvg,
-    placed.svg,
-    width,
-    boxed.pieced ? placeImages(boxed.measured).svg : null,
-  );
-  if (larger) {
-    resvg.free();
-    resvg = new Resvg(larger.svg, { ...NO_FONTS, crop: larger.crop });
-  }
+  const { placed, resvg } = drawing;
   let stopped = false;
   try {
     const wanted = resvg

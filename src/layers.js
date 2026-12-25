@@ -9,13 +9,21 @@ const ELEMENTS = new Set(
     " ",
   ),
 );
-const TAG = /<(\/?)([\w:.-]+)((?:[^>"'/]|"[^"]*"|'[^']*'|\/(?!>))*)(\/?)>/g;
+// none holds a <, even in quotes, so text without an end is given up at the next one
+const TAG =
+  /<(\/?)([\w:.-]+)((?:\s(?:[^<>"'/]|"[^<"]*"|'[^<']*'|\/(?!>))*)?)(\/?)>/g;
 const ATTRIBUTE = /\s([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 // the attributes by which resvg draws an element in a layer of its own: clipped, masked, filtered, faded or blended
 const LAYER = ["clip-path", "mask", "filter", "opacity", "style"];
 // the elements that draw, and hold none
 const SHAPES = new Set(
   "use path rect circle ellipse line polyline polygon image".split(" "),
+);
+// and those that draw nothing where they stand
+const UNDRAWN = new Set(
+  "defs title desc clipPath mask filter linearGradient radialGradient".split(
+    " ",
+  ),
 );
 const STYLES = ["mix-blend-mode:multiply", "isolation:isolate"];
 
@@ -384,6 +392,179 @@ export function piecesBoxed(given, layers = true) {
     pieced: true,
     layered: pieces.some((el) => el.plain),
   };
+}
+
+/**
+ * An SVG with each clip that lies in another written as one, a clip path that is itself clipped, so that what they clip is
+ * in one layer and not a layer in a layer; itself if there is none. Only the clips' edges are drawn otherwise, by less than a
+ * pixel. A clip round something turned is written in its frame, and a copy that holds a clip is written out. A group that
+ * holds a mask, or is faded, filtered or blended, keeps its clip, as does one with anything in it that isn't known here
+ */
+export function clipsJoined(svg) {
+  // a comment may hold tags, and a style sheet may clip
+  if (svg.includes("<!") || svg.includes("<style")) return svg;
+  const root = { kids: [], inner: 0, to: svg.length },
+    open = [root],
+    byId = new Map();
+  /** an element read whole, whose own tells of the one round it */
+  const done = (el, to) => {
+    const round = open.at(-1);
+    el.to = to;
+    round.layered ||= el.layered;
+    round.masked ||= el.masked;
+  };
+  for (const {
+    index,
+    0: tag,
+    1: close,
+    2: name,
+    3: attrs,
+    4: end,
+  } of svg.matchAll(TAG)) {
+    const to = index + tag.length;
+    if (close) {
+      if (open.length < 2) return svg;
+      done(open.pop(), to);
+      continue;
+    }
+    const at = {};
+    for (const [, k, dq, sq] of attrs.matchAll(ATTRIBUTE)) at[k] = dq ?? sq;
+    const of = name === "use" ? byId.get(at.href?.slice(1)) : undefined,
+      el = {
+        name,
+        at,
+        tag,
+        of,
+        from: index,
+        inner: to,
+        kids: [],
+        layered: LAYER.some((k) => k in at) || !!of?.layered,
+        masked: "mask" in at || !!of?.masked,
+      };
+    if (at.id !== undefined) {
+      if (byId.has(at.id)) return svg;
+      byId.set(at.id, el);
+    }
+    open.at(-1).kids.push(el);
+    if (end) done(el, to);
+    else open.push(el);
+  }
+  if (open.length > 1) return svg;
+  const bare = (tag, name) =>
+      tag.replace(new RegExp(`\\s${name}=(?:"[^"]*"|'[^']*')`), ""),
+    given = (tag, name, value) =>
+      bare(tag, name).replace(/\/?>$/, (end) =>
+        value === undefined ? end : ` ${name}="${value}"${end}`,
+      ),
+    clippedBy = (tag, id) =>
+      given(tag, "clip-path", id === undefined ? id : `url(#${id})`);
+  let defined = ""; // the clip paths to write before the element that is first clipped by them
+  const made = new Map(), // what each clip path made is made of
+    ids = new Map(); // and its id, by what it is
+  /** the id of a new clip path like `el`, itself clipped by `by`, with `transform` before that of each shape in it */
+  const clipLike = (el, name, by, transform) => {
+    const what = `${el.at.id} ${by} ${transform}`;
+    if (ids.has(what)) return ids.get(what);
+    let id = name;
+    while (byId.has(id) || made.has(id)) id += "-";
+    ids.set(what, id);
+    const kids = el.kids.map((kid) =>
+        transform === undefined
+          ? kid
+          : {
+              ...kid,
+              tag: given(
+                kid.tag,
+                "transform",
+                `${transform} ${kid.at.transform ?? ""}`.trim(),
+              ),
+            },
+      ),
+      at = { ...el.at, id, "clip-path": by && `url(#${by})` };
+    made.set(id, { ...el, kids, at });
+    defined += `${given(clippedBy(el.tag, by), "id", id)}${kids.map(({ tag }) => tag).join("")}</clipPath>`;
+    return id;
+  };
+  const clipOf = (id) => made.get(id) ?? byId.get(id),
+    roundOf = (el) => idIn(el.at["clip-path"]);
+  /** the id of the clip path `id` clipped by `by` too */
+  const joined = (id, by) => {
+    const el = clipOf(id),
+      round = roundOf(el);
+    return clipLike(el, `${id}-in-${by}`, round ? joined(round, by) : by);
+  };
+  /** the id of the clip path `id` in the frame that `m` takes to its own */
+  const framed = (id, m) => {
+    const el = clipOf(id),
+      round = roundOf(el),
+      to = `matrix(${wholeInverse(m).join(" ")})`;
+    const own = `${id}-at-${m.join("_")}`;
+    return clipLike(el, own, round && framed(round, m), to);
+  };
+  const draws = (el) => el.name === "g" || SHAPES.has(el.name),
+    moves = (el) => el.at.transform !== undefined;
+  /** whether a clip path is read: shapes alone, each one tag */
+  const isRead = (id) => {
+    const el = byId.get(id);
+    return (
+      el?.name === "clipPath" &&
+      !["clipPathUnits", "transform", "style"].some((k) => k in el.at) &&
+      el.kids.every((kid) => SHAPES.has(kid.name) && /\/>$/.test(kid.tag)) &&
+      (!roundOf(el) || isRead(roundOf(el)))
+    );
+  };
+  /** whether what a group holds can each be clipped instead of it, and any is in a layer */
+  const opens = (el) =>
+    el.name === "g" &&
+    !el.masked &&
+    !["filter", "opacity", "style"].some((k) => k in el.at) &&
+    el.kids.some((kid) => draws(kid) && kid.layered) &&
+    el.kids.every(
+      (kid) =>
+        UNDRAWN.has(kid.name) ||
+        (draws(kid) &&
+          !kid.at.style?.includes("clip-path") &&
+          (!moves(kid) || matrixOf(kid.at.transform)) &&
+          !(kid.name === "use" && ("x" in kid.at || "y" in kid.at)) &&
+          (!("clip-path" in kid.at) || isRead(roundOf(kid)))),
+    );
+  const inside = (el, by) => {
+    let out = "",
+      at = el.inner;
+    for (const kid of el.kids) {
+      out += svg.slice(at, kid.from) + write(kid, draws(kid) ? by : undefined);
+      at = kid.to;
+    }
+    return out + svg.slice(at, el.to);
+  };
+  /** an element, clipped by the clip path `round` of the group it is in, if any; a `copy` has no id */
+  const write = (el, round, copy = false) => {
+    if (el.name === "clipPath" || !(round || el.layered))
+      return svg.slice(el.from, el.to);
+    const by =
+        round && moves(el) ? framed(round, matrixOf(el.at.transform)) : round,
+      own = roundOf(el),
+      clip = by && own ? joined(own, by) : (own ?? by);
+    // a copy of what holds a clip is written out, to be clipped in it
+    if (
+      by &&
+      !own &&
+      el.of?.name === "g" &&
+      opens({ ...el.of, kids: [el.of] })
+    ) {
+      const group = bare(bare(el.tag, "href"), "id")
+        .replace(/^<use/, "<g")
+        .replace(/\/?>$/, ">");
+      return `${group}${write(el.of, by, true)}</g>`;
+    }
+    const first = defined,
+      tag = copy ? bare(el.tag, "id") : el.tag;
+    defined = "";
+    if (clip && (own === undefined || isRead(own)) && opens(el))
+      return first + clippedBy(tag) + inside(el, clip);
+    return first + (clip === own ? tag : clippedBy(tag, clip)) + inside(el);
+  };
+  return inside(root);
 }
 
 /** the SVG with `others` only defined, as a <use> may show them, and the rest drawn */
