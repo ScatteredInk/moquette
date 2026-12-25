@@ -69,10 +69,10 @@ const differing = async (one, other) => {
 const single = shape("square", { colour: "a" });
 
 for (const [name, pattern] of Object.entries(covering(moquette)))
-  test(`edges: ${name} leaves nothing bare under any perturbation`, async () => {
-    for (const move of NAMES)
-      assert.equal(await bare(perturb(move, {}, pattern)), 0, move);
-  });
+  for (const move of NAMES)
+    test(`edges: ${name} leaves nothing bare under ${move}`, async () => {
+      assert.equal(await bare(perturb(move, {}, pattern)), 0);
+    });
 
 test("edges: a tilt that brings in what is far away leaves nothing bare", async () => {
   // at 1.5 the top edge comes from one and a half sides above it: six rings of points
@@ -293,16 +293,16 @@ test("edges: flat colours that meet in a bend show no darker lines faded one by 
   }
 });
 
-test("edges: thin and long regions are filled too", async () => {
-  const { row, blocks, turn } = covering(moquette);
-  for (const size of [
-    [40, 200],
-    [200, 40],
-  ])
-    for (const pattern of [row, blocks, turn])
+for (const size of [
+  [40, 200],
+  [200, 40],
+])
+  for (const name of ["row", "blocks", "turn"])
+    test(`edges: ${name} fills a region of ${size.join(" × ")} too`, async () => {
+      const pattern = covering(moquette)[name];
       for (const move of ["comb", "stir", "wave"])
         assert.equal(await bare(perturb(move, {}, pattern), size), 0, move);
-});
+    });
 
 test("edges: what is drawn inside the region is as it was, random values and counters included", async () => {
   const wide = (size) =>

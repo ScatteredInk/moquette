@@ -82,8 +82,8 @@ const look = (perturbations, pattern = perturb("mine", {}, dots)) => ({
   perturbations,
 });
 
-test("a library perturbation copied under a new name draws the original's bytes", () => {
-  for (const name of NAMES) {
+for (const name of NAMES)
+  test(`${name} copied under a new name draws the original's bytes`, () => {
     const mine = { copied: stored(PERTURBATIONS[name]) };
     for (const settings of [{}, { strength: range(0.01, 0.2) }])
       assert.equal(
@@ -94,10 +94,9 @@ test("a library perturbation copied under a new name draws the original's bytes"
     assert.equal(
       drawn(perturb("copied", { strength: 0 }, dots), mine),
       drawn(dots),
-      `${name} at strength 0`,
+      "at strength 0",
     );
-  }
-});
+  });
 
 test("one that uses others draws the bytes of them nested, random numbers included", () => {
   const at = [range(0.2, 0.8), 0.4],
