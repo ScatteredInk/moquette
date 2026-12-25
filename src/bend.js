@@ -72,8 +72,8 @@ export const heldIn = (view, to, reach = 0) => {
     Math.max(view[2] - view[0], view[3] - view[1]) + reach,
   );
   return (p) => {
-    const [x, y] = to(p);
-    return [Math.min(Math.max(x, x0), x1), Math.min(Math.max(y, y0), y1)];
+    const q = to(p);
+    return [Math.min(Math.max(q[0], x0), x1), Math.min(Math.max(q[1], y0), y1)];
   };
 };
 
@@ -904,6 +904,14 @@ export function bendDrawing(
     segments.map((s) => s.slice().reverse()).reverse();
   /** a line's data and the points it starts and ends at, in tenths; `turned`, drawn the other way round */
   const dataOf = (line, view, turned, whole = false) => {
+    // asked for again with each way of writing the drawing that is tried
+    const { last } = line;
+    if (last && last.view === view && last.turned === turned) return last.data;
+    const data = dataIn(line, view, turned, whole);
+    line.last = { view, turned, data };
+    return data;
+  };
+  const dataIn = (line, view, turned, whole) => {
     line.data ??= new Map();
     // the other way round a line may take a few characters more: what counts is what it takes as it is
     if (turned && !whole && !line.told) dataOf(line, view, false);
@@ -941,12 +949,15 @@ export function bendDrawing(
   const join = (list) => {
     let out = "",
       last = null;
-    for (const { text, first, start, end } of list) {
+    for (const one of list) {
+      const { text, first, start, end } = one;
       if (!first) continue;
-      const step =
-        last &&
-        `m${joined([(start[0] - last[0]) / UNIT, (start[1] - last[1]) / UNIT])[0]}`;
-      out += (step && step.length < first.length ? step : first) + text;
+      // the step from where the same line ended before is the same
+      if (last && one.after !== last) {
+        one.after = last;
+        one.step = `m${joined([(start[0] - last[0]) / UNIT, (start[1] - last[1]) / UNIT])[0]}`;
+      }
+      out += (last && one.step.length < first.length ? one.step : first) + text;
       last = end;
     }
     return out;
@@ -1087,9 +1098,17 @@ export function bendDrawing(
         join(lines.map((line) => dataOf(line, seenIn(path, view), false))),
       )
       .filter((d, i) => d || i === 0);
-  const seenIn = (part, view) =>
+  const seenIn = (part, view) => {
     // dashes are measured along the whole of a line, so it is written whole; and so is one drawn again elsewhere
-    isDashed(part) || view === EVERYWHERE ? null : grown(view, seenPast(part));
+    if (isDashed(part) || view === EVERYWHERE) return null;
+    if (part.seen?.view !== view || part.seen.attrs !== part.attrs)
+      part.seen = {
+        view,
+        attrs: part.attrs,
+        box: grown(view, seenPast(part)),
+      };
+    return part.seen.box;
+  };
   /** nodes in a group clipped to paths, by their data, and itself clipped to what all of it is, `outer`, if anything. Its id is made as
    *  it is written */
   const clipped = (data, tag, attrs, children) => {
@@ -1157,6 +1176,10 @@ export function bendDrawing(
   /** which way a fill's outline has to be drawn to share a path: as it is (false) or the other way round, or null for neither */
   const wayOf = (part) => {
     if (part.attrs.fill === "none") return false;
+    if (part.way === undefined) part.way = wayRound(part);
+    return part.way;
+  };
+  const wayRound = (part) => {
     const key = `round ${part.d}`;
     if (!kept.has(key)) {
       const commands = pathCommands(part.d),
@@ -1173,6 +1196,11 @@ export function bendDrawing(
     }
     return kept.get(key);
   };
+  const styles = new WeakMap();
+  const styleOf = (attrs) => {
+    if (!styles.has(attrs)) styles.set(attrs, attributes(attrs));
+    return styles.get(attrs);
+  };
   /** the nodes that draw a list: its paths, shared where they can be, and what else it holds */
   const nodesOf = (list) => {
     const shapes = list.filter((one) => !one.hidden);
@@ -1185,22 +1213,33 @@ export function bendDrawing(
           mayShare(part.attrs) &&
           (part.attrs.fill === "none" ||
             (!isFolded(part) && wayOf(part) !== null));
-        return { style: shares ? attributes(part.attrs) : null, box: b };
+        return { style: shares ? styleOf(part.attrs) : null, box: b };
       }),
       spend,
     );
     return paths.flatMap((places) => {
-      const { node, part } = shapes[places[0]];
+      const first = shapes[places[0]],
+        { node, part } = first;
       if (node) return [node];
+      // a shape with a path of its own, and nothing painted over it, is written the same each time
+      if (places.length === 1 && !first.overs.length) {
+        const { lines, view } = first;
+        first.d ??= join(
+          lines.map((line) =>
+            dataOf(line, seenIn(part, view), false, view === EVERYWHERE),
+          ),
+        );
+        return first.d ? [{ d: first.d, attrs: part.attrs }] : [];
+      }
       const names = new Set(),
         data = [];
       for (const { part, lines, view } of places.map((k) => shapes[k])) {
-        if (places.length > 1 && saves("repeats")) {
+        if (saves("repeats")) {
           part.name ??= outlineName(commandsOf(part));
           if (names.has(part.name)) continue;
           names.add(part.name);
         }
-        const turned = places.length > 1 && wayOf(part) === true;
+        const turned = wayOf(part) === true;
         for (const line of lines)
           data.push(
             dataOf(line, seenIn(part, view), turned, view === EVERYWHERE),

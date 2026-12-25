@@ -362,13 +362,54 @@ function crossings(edges, sx, sy, dx, dy, far, found) {
     }
   }
 }
-/** how far a ray goes to where it last crosses edges carried `far` outwards */
-function farthest(edges, sx, sy, dx, dy, far) {
-  let most = 0;
-  crossings(edges, sx, sy, dx, dy, far, (t) => {
-    if (t > most) most = t;
-  });
-  return most;
+/**
+ * How far a ray goes to where it last crosses edges carried `far` outwards: a function of the ray and `far`. It is asked for
+ * every point a push moves, so what doesn't change is worked out first, and the sums are those of `crossings` in their order
+ */
+function farthestOn(edges) {
+  const lines = edges
+      .filter(({ arc }) => !arc)
+      .map(({ a, b, out }) => ({
+        ax: a[0],
+        ay: a[1],
+        ex: b[0] - a[0],
+        ey: b[1] - a[1],
+        ox: out[0],
+        oy: out[1],
+      })),
+    arcs = edges.filter(({ arc }) => arc),
+    starts = edges.map(({ a }) => ({ x: a[0], y: a[1] }));
+  return (sx, sy, dx, dy, far) => {
+    let most = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const { ax, ay, ex, ey, ox, oy } = lines[i],
+        cross = dx * ey - dy * ex;
+      if (cross === 0) continue;
+      const px = ax + far * ox - sx,
+        py = ay + far * oy - sy,
+        u = (px * dy - py * dx) / cross;
+      if (u >= -1e-9 && u <= 1 + 1e-9) {
+        const t = (px * ey - py * ex) / cross;
+        if (t > most) most = t;
+      }
+    }
+    if (arcs.length)
+      crossings(arcs, sx, sy, dx, dy, far, (t) => {
+        if (t > most) most = t;
+      });
+    if (far > 0)
+      for (let i = 0; i < starts.length; i++) {
+        const x = sx - starts[i].x,
+          y = sy - starts[i].y,
+          along = x * dx + y * dy,
+          square = along * along - (x * x + y * y - far * far);
+        if (square >= 0) {
+          const t = Math.sqrt(square) - along;
+          if (t > most) most = t;
+        }
+      }
+    return most;
+  };
 }
 /** whether each ray from a point crosses edges once */
 const seenWhole = (edges, [x, y], rays) =>
@@ -459,10 +500,11 @@ export function outlineOf(commands, matrix) {
         ? line
         : [centre];
   let near = Infinity;
+  const farthest = farthestOn(edges);
   for (const [x, y] of ends)
     for (const [c, s] of RAYS.nearest) {
       const [dx, dy] = [c * ux - s * uy, c * uy + s * ux];
-      near = Math.min(near, farthest(edges, x, y, dx, dy, 0));
+      near = Math.min(near, farthest(x, y, dx, dy, 0));
     }
   let far = 0;
   for (const p of points) {
@@ -526,7 +568,8 @@ export function pushFrom(
 ) {
   const inner = 1 - strength,
     used = Math.max(reach, LEAST_REACH * long),
-    radius = far + used;
+    radius = far + used,
+    farthest = farthestOn(edges);
   const move = (p) => {
     const [sx, sy] = nearestOn(ends, p[0], p[1]);
     let [dx, dy] = [p[0] - sx, p[1] - sy];
@@ -542,7 +585,7 @@ export function pushFrom(
     // as far as a round outline would carry the point past its edge, the edges it is parted round are rounded
     const carried = least * faded(off / least, 0, 1 + used / least) - least,
       round = ROUNDING * Math.min(Math.max(carried, 0), used),
-      edge = farthest(edges, sx, sy, dx, dy, round) - round,
+      edge = farthest(sx, sy, dx, dy, round) - round,
       t = off / edge,
       end = 1 + used / edge;
     if (t >= end) return p;

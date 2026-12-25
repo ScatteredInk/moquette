@@ -45,6 +45,8 @@ const SUMS_IN_ONE = 20,
   READ = 20;
 /** how many looks for a move that may reach a point take as long as a move, and count as one */
 const LOOKS = 16;
+/** the most moves that are each tried on a point, without a grid to find them */
+const FEW = 2;
 /**
  * A circle a move reaches no farther than is taken a little wider, by this share, so that no rounding puts a point it moves
  * outside; and one beyond `FAR`, in the frame's units, is no bound
@@ -1177,7 +1179,9 @@ const boxWithin = ({ within }) =>
       ])
     : null;
 /** whether a move that doesn't reach everywhere may reach a point: `within` is the circle or the box it moves nothing outside */
-const reaches = ({ box, x, y, r }, [px, py]) => {
+const reaches = ({ box, x, y, r }, p) => {
+  const px = p[0],
+    py = p[1];
   if (box) return px >= box[0] && px <= box[2] && py >= box[1] && py <= box[3];
   const dx = px - x,
     dy = py - y;
@@ -1205,6 +1209,19 @@ const noDarkness = ({ image }) => {
  * moveThrough's, and `first` the place of the first of them
  */
 function nearby(moves, first, made, before) {
+  // so few are tried in turn: looking for them counts nothing
+  if (moves.length <= FEW)
+    return (p, after) => {
+      let q = p;
+      for (let n = Math.max(0, after - first + 1); n < moves.length; n++) {
+        const move = moves[n];
+        if (!reaches(move.within, q)) continue;
+        if (before) before(first + n, q);
+        made(move.work);
+        q = move(q);
+      }
+      return q;
+    };
   const near = gridOf(moves.map(boxWithin));
   return (p, after) => {
     let q = p;

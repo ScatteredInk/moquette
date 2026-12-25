@@ -2168,7 +2168,7 @@ export function bendingMove(
     refuse = refusing(ctx);
   return (p, after) => {
     const to = move(p, after);
-    if (!to.every(Number.isFinite))
+    if (!(Number.isFinite(to[0]) && Number.isFinite(to[1])))
       refuse(
         "perturb moves a point beyond the largest number there is; give it a smaller strength",
       );
