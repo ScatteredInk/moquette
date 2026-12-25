@@ -347,6 +347,7 @@ const atOf = (node, at, i, ctx) =>
   checkNumber(node.type, `at[${i}]`, resolve(at[i], ctx, i ? "y" : "x"));
 
 /* ── edges: what is drawn on past the open sides of a region, for a bend to pull in (see edges.js) ──
+   `ctx.past` is the same for a bend alone, where the shape that holds the cell reaches past it: `box` is the shape's on the page.
    `ctx.open` is { cell, by }: how far the sides of a cell are open. It is that cell's alone, so a shape, a block or a
    lattice's cell inside it, being another cell, is closed. */
 const openOf = (ctx, cell) =>
@@ -356,6 +357,11 @@ const openFor = (ctx, cell, frame) => {
   const by = passedOn(cell, openOf(ctx, cell), frame);
   return by && { cell: frame, by };
 };
+/** the same of `ctx.past` */
+const pastFor = ({ past }, cell, frame) => {
+  const further = past && openFor({ open: past }, cell, frame);
+  return further && { ...further, box: past.box };
+};
 /** the same for a turned or mirrored copy of the cell: closed, unless the copy covers the same box as the cell */
 const openForCopy = (ctx, cell, copy) => {
   const beside = passedOn(cell, [0, 0, 0, 0], copy);
@@ -363,6 +369,39 @@ const openForCopy = (ctx, cell, copy) => {
     ? openFor(ctx, cell, copy)
     : null;
 };
+/**
+ * How far a shape placed under `m` reaches past each side of the frame of what it holds, when a skew shears that: its arcs stay
+ * round there, and leave the frame. Null in any other
+ */
+function arcsPast(cmds, m, frame) {
+  const [a, b, c, d, e, f] = frame.m,
+    det = a * d - b * c;
+  if (
+    Math.abs(a * c + b * d) < EPS * Math.abs(det) ||
+    !cmds.some(([letter]) => letter === "A")
+  )
+    return null;
+  // how far it goes along one axis of the frame, that axis turned to lie along x: turned, an arc is as round as it was
+  const along = (p, q) => {
+    const turned = mul(
+      [p / det, q / det, -q / det, p / det, 0, 0],
+      translate(-e, -f),
+    );
+    return outlineBox(pathCommands(pathData(cmds, mul(turned, m))));
+  };
+  const [left, , right] = along(d, c),
+    [top, , bottom] = along(-b, -a);
+  return {
+    cell: frame,
+    by: [-left, -top, right - frame.w, bottom - frame.h].map((n) =>
+      Math.max(0, n),
+    ),
+    // its clip lies up to a unit past it (clipEdge)
+    box: outlineBox(pathCommands(pathData(cmds, m))).map((n, k) =>
+      k < 2 ? n - 1 : n + 1,
+    ),
+  };
+}
 /** what a lattice's cell, or a ring, past an open region draws: nothing where only its counters keep it from being drawn */
 function drawnBeyond(ctx, write) {
   try {
@@ -796,6 +835,15 @@ const inverse = ([a, b, c, d, e, f]) => {
     (b * e - a * f) / det,
   ];
 };
+/** how many times its area a sheared frame may be drawn over to fill a shape: a skew of 75 takes 3.9, and turned ones far more */
+const MOST_PAST = 4;
+/** how far the view reaches past each side of a cell, or null where it has no end */
+const seenPast = ([x0, y0, x1, y1], cell) =>
+  passedOn(
+    { w: x1 - x0, h: y1 - y0, m: translate(x0, y0) },
+    [0, 0, 0, 0],
+    cell,
+  );
 /** the part of the view a box covers */
 const meet = (view, b) => [
   Math.max(view[0], b[0]),
@@ -1197,6 +1245,16 @@ export function gatherPerturbs(node, ctx) {
  * values are resolved in, its place in the look, how it refuses, and whether the strip rules apply to the fill
  */
 function drawPerturb(node, cell, ctx) {
+  // what a shape's arcs have past a sheared frame is covered by a bend alone (arcsPast), no farther than shows
+  if (ctx.past?.cell === cell) {
+    // a lattice's cells are drawn alike wherever they are
+    const { box } = ctx.past,
+      seen = seenPast(ctx.inLattice ? box : meet(ctx.view, box), cell),
+      by = ctx.past.by.map((n, k) => Math.min(n, seen?.[k] ?? n)),
+      wide = outward(cell, by);
+    if (wide.w * wide.h <= MOST_PAST * cell.w * cell.h)
+      ctx = { ...ctx, open: { cell, by } };
+  }
   const gathered = gatherPerturbs(node, ctx);
   if (!gathered) return "";
   const { nodes, child, strip } = gathered,
@@ -2781,7 +2839,10 @@ function drawNode(node, cell, ctx) {
         return measured(
           () => leaves(edged, true),
           (inner) => {
-            const held = draw(node.child, frame, nested(inner, "^")),
+            const held = draw(node.child, frame, {
+                ...nested(inner, "^"),
+                past: arcsPast(cmds, m, frame),
+              }),
               [d, said] = clipOf(held),
               out = clipTo(d, held, ctx, said);
             return edged
@@ -3129,6 +3190,7 @@ function drawNode(node, cell, ctx) {
       return draw(node.child, frame, {
         ...nested(ctx, "~"),
         open: openFor(ctx, cell, frame),
+        past: pastFor(ctx, cell, frame),
       });
     }
     case "skew": {
@@ -3147,6 +3209,7 @@ function drawNode(node, cell, ctx) {
       return draw(node.child, frame, {
         ...nested(ctx, "/"),
         open: openFor(ctx, cell, frame),
+        past: pastFor(ctx, cell, frame),
         ring: rolls && {
           ...rolls,
           cell: frame,
