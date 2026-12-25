@@ -323,6 +323,8 @@ A [hole](#holes) and `engrave` go together in either order. In a `drop` inside `
 
 A `line` is never drawn thinner than 1 unit, so lines closer than about 4 units start dark; `engrave` thins them to as little as .4.
 
+With a node between them, such as `layers`, `engrave` and a [`wrap`](#wrap) can be used together. Round the wrap, `engrave` suits compact shapes, as a checker's; long stripes, which the wrap curls, come out broken. Inside it, the image is rolled with the pattern, and a pattern of many cells can take seconds to draw.
+
 ### lift
 
 `lift` pushes the pattern in the direction `along`, upwards unless given, the farther the darker the image is. It shows an image's shapes and not its tones, best on lines:
@@ -351,6 +353,7 @@ Its options are `blur`, `levels`, `contrast`, `invert` and `optional`, as `engra
 
 - The image covers the region, as it does a cutout: its middle, or the part its [`show`](/guide/drawing#the-part-of-an-image) names, as large as fits.
 - In a pattern that is [tiled in squares](#long-regions), it is laid in each. Round a `fill` it is laid once.
+- Directly inside a [`wrap`](#wrap), as in `perturb('wrap', {}, perturb('lift', …))`, it is laid in the strip: once round, and one shorter side outward, its top outward. Farther out, the image's edge goes on.
 - What is bent inside `engrave` is printed by an unbent image; what bends `engrave` from outside bends the image with it.
 - A `strength` that is 0 by the item's params reads no image: `strength: param('weight', 0)`. One that is 0 only by a random value still does.
 - With [`placeholders`](/guide/drawing#missing-fields), a pattern whose image or darkness is missing is drawn as it is.
