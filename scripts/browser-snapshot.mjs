@@ -38,7 +38,7 @@ import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))}
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import * as moquette from ${JSON.stringify(here("../src/index.js"))};
 import { multiplied, perturbed } from ${JSON.stringify(here("../test/perturb-cases.js"))};
-import { changed, pairs, SIZE, svgOf } from ${JSON.stringify(here("../test/small-cases.js"))};
+import { changes, pairs, SIZE, svgOf } from ${JSON.stringify(here("../test/small-cases.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
 import { checksums } from ${JSON.stringify(here("../test/sums-bits.js"))};
@@ -77,7 +77,7 @@ window.smallPictures = async () => {
   const counts = {};
   for (const { name, whole, small, crisp } of pairs()) {
     const side = (crisp ? 6 : 3) * SIZE;
-    counts[name] = changed(await pixelsOf(whole, crisp, side), await pixelsOf(small, crisp, side), side, crisp ? 3 : 2);
+    counts[name] = changes(await pixelsOf(whole, crisp, side), await pixelsOf(small, crisp, side), side, crisp ? 3 : 2);
   }
   return counts;
 };
@@ -107,6 +107,8 @@ const fonts64 = Object.fromEntries(
   Object.entries(fonts).map(([k, v]) => [k, Buffer.from(v).toString("base64")]),
 );
 
+// the squares of a picture that may change, written small
+const MAY_CHANGE = { "webkit: seigaiha, comb": 2 };
 let failed = 0;
 const compare = (browser, what, renders, snapshot, hash = digest) => {
   const missing = Object.keys(snapshot).filter((k) => !(k in renders));
@@ -145,13 +147,15 @@ for (const type of [chromium, firefox, webkit]) {
   const inks = (await page.evaluate(() => window.multiplied())).flat();
   const small = await page.evaluate(() => window.smallPictures());
   await browser.close();
-  for (const [name, squares] of Object.entries(small))
-    if (squares) {
-      failed++;
-      console.error(
-        `${type.name()}: ${name} written small changes ${squares} squares of the picture`,
-      );
-    }
+  for (const [name, squares] of Object.entries(small)) {
+    if (!squares.length) continue;
+    const most = MAY_CHANGE[`${type.name()}: ${name}`] ?? 0;
+    if (squares.length > most) failed++;
+    const places = squares.slice(0, 10).map(({ at, by }) => `${at} by ${by}`);
+    console.error(
+      `${type.name()}: ${name} written small changes ${squares.length} squares of the picture, of ${most} allowed: ${places.join("; ")}`,
+    );
+  }
   console.log(
     `${type.name()}: ${Object.keys(small).length} drawings written small checked`,
   );

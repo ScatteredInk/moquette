@@ -30,7 +30,7 @@ import {
 } from "./geometry.js";
 import { mitreTips } from "./outline.js";
 import { bendDrawing, pathCommands } from "./bend.js";
-import { widthGiven } from "./compact.js";
+import { allowance, widthGiven } from "./compact.js";
 import { foldedSquares, MEASURED } from "./folds.js";
 import { frameOf, movePoint, movesOf } from "./moves.js";
 import {
@@ -916,38 +916,68 @@ function bent(child, cell, ctx, frame, { moves, finest, folds, said }) {
     box = whole ? ctx.view : bounds(shown);
   // a cell that only touches what shows shows nothing: its clip's quarter pixel lies under the cell beside it
   if (!near(region, ctx.view, 0)) return "";
-  ctx.budget.hiding ??= { spent: 0, found: new Map() };
-  const count = (work) => countWork(ctx, work),
+  ctx.budget.allowed ??= allowance();
+  const { allowed } = ctx.budget,
+    count = (work) => countWork(ctx, work),
+    spend = (work) => {
+      allowed.left -= work;
+    },
     { past, shows } = reachOf(frame, moves, cell, by, (points) =>
       count(points * moves.length),
     ),
-    folding = { reached: false },
-    folded = foldsOf(moves, folds, said, foldBox(cell, past), ctx, count);
-  return bendDrawing(drawnPast(child, cell, ctx, past, { shows }), {
-    move: bendingMove(
-      frame,
-      moves,
-      ctx,
-      FOLLOWED,
+    clipping = whole || cell === ctx.clipped ? null : boxPath(shown),
+    how = `${said} ${frame.w} ${frame.h} ${frame.onPage} ${box}`,
+    svg = drawnPast(child, cell, ctx, past, { shows });
+  return bentAlike(ctx, `${how} ${past} ${clipping} ${svg}`, (newId) => {
+    const folding = { reached: false },
+      folded = foldsOf(moves, folds, said, foldBox(cell, past), ctx, spend);
+    const mark =
       folded &&
-        ((i, p) => {
-          if (folded[i]?.(p)) folding.reached = true;
-        }),
-    ),
-    again: bendingMove(frame, moves, ctx, 0),
-    folding,
-    finest: finest * frame.scale,
-    box,
-    clip: whole || cell === ctx.clipped ? null : boxPath(shown),
-    newId: () => clipId(ctx),
-    idLength: ctx.ids.prefix.length + 3,
-    written: (characters) => count(WRITTEN * characters),
-    count,
-    shows,
-    hiding: ctx.budget.hiding,
-    leftOut: ctx.leftOut,
-    kept: keptFor(ctx, `${said} ${frame.w} ${frame.h} ${frame.onPage} ${box}`),
+      ((i, p) => {
+        if (folded[i]?.(p)) folding.reached = true;
+      });
+    return bendDrawing(svg, {
+      move: bendingMove(frame, moves, ctx, { before: mark }),
+      early: bendingMove(frame, moves, ctx, { count: spend, before: mark }),
+      again: bendingMove(frame, moves, ctx, { count: spend, each: 0 }),
+      folding,
+      finest: finest * frame.scale,
+      box,
+      clip: clipping,
+      newId,
+      idLength: ctx.ids.prefix.length + 3,
+      written: (characters) => count(WRITTEN * characters),
+      allowed,
+      shows,
+      leftOut: ctx.leftOut,
+      kept: keptFor(ctx, how),
+    });
   });
+}
+/**
+ * What `write` gives for a drawing in a lattice's cell, or what it gave for the same one in another, with ids of its own: so
+ * alike cells are written alike, and once, however much of what may be spent on writing them small is left
+ */
+function bentAlike(ctx, key, write) {
+  const newId = () => clipId(ctx);
+  if (!ctx.inLattice) return write(newId);
+  ctx.budget.bent ??= new Map();
+  const { bent } = ctx.budget;
+  if (!bent.has(key)) {
+    const ids = [],
+      svg = write(() => {
+        ids.push(newId());
+        return ids.at(-1);
+      });
+    bent.set(key, { svg, ids });
+    return svg;
+  }
+  const { svg, ids } = bent.get(key),
+    own = new Map(ids.map((id) => [id, newId()]));
+  return svg.replace(
+    /( id="|url\(#|href="#)([^")]+)/g,
+    (_, before, id) => before + (own.get(id) ?? id),
+  );
 }
 /** what is kept of the paths bent for a node that overprints, whose films are each bent alike, by how and where they are bent */
 function keptFor({ kept }, how) {
@@ -962,14 +992,15 @@ const foldBox = (cell, [left, top, right, bottom]) =>
  * Where each move lays the drawing over itself, in a box in the frame's units, or null when none does. Each is measured by
  * itself, once for all the cells of a drawing it moves alike
  */
-function foldsOf(moves, folds, said, box, { budget }, count) {
-  if (!folds.includes(true)) return null;
+function foldsOf(moves, folds, said, box, { budget }, spend) {
+  // only what is written small asks for it
+  if (!folds.includes(true) || budget.allowed.left <= 0) return null;
   budget.folds ??= new Map();
   const found = moves.map((move, i) => {
     if (!folds[i]) return null;
     const key = `${said[i]} ${box}`;
     if (!budget.folds.has(key)) {
-      count(MEASURED);
+      spend(MEASURED);
       budget.folds.set(key, foldedSquares(move, box));
     }
     return budget.folds.get(key);
@@ -993,14 +1024,24 @@ function drawnPast(child, cell, ctx, past, inBend) {
   });
 }
 /**
- * where the moves take a point on the page, each call counted towards the drawing's work: `each` and one for each move.
+ * where the moves take a point on the page. `count` is told the work of each call, towards the drawing's own if it isn't given:
+ * `each` and one for each move.
  * `before` is told of each move, as movePoint's is
  */
-export function bendingMove(frame, moves, ctx, each = FOLLOWED, before = null) {
+export function bendingMove(
+  frame,
+  moves,
+  ctx,
+  {
+    count = (work) => countWork(ctx, work),
+    each = FOLLOWED,
+    before = null,
+  } = {},
+) {
   const move = movePoint(frame, moves, before),
     refuse = refusing(ctx);
   return (p) => {
-    countWork(ctx, each + moves.length);
+    count(each + moves.length);
     const to = move(p);
     if (!to.every(Number.isFinite))
       refuse(
