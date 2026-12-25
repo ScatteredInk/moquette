@@ -284,8 +284,27 @@ function leftOf(attrs, given) {
   return out;
 }
 
+/** what paths say for themselves in groups that give them the same, by their attributes: `own`, as text, and whether a group could say it */
+const saying = new WeakMap();
+function ownOf(attrs, given, key) {
+  let known = saying.get(attrs);
+  if (!known) {
+    known = new Map();
+    saying.set(attrs, known);
+  }
+  if (!known.has(key)) {
+    const left = leftOf(attrs, given);
+    known.set(key, {
+      own: said(left),
+      shares: Object.keys(left).every((k) => TAKEN.includes(k)),
+    });
+  }
+  return known.get(key);
+}
+
 /** the nodes of a tree as text, in groups that give them `given` */
 function written(nodes, given) {
+  const key = said(given);
   let out = "",
     run = [],
     style = "",
@@ -299,11 +318,10 @@ function written(nodes, given) {
   };
   for (const node of nodes) {
     if (node.d !== undefined) {
-      const left = leftOf(node.attrs, given),
-        own = said(left);
+      const { own, shares: may } = ownOf(node.attrs, given, key);
       if (run.length && own !== style) flush();
       style = own;
-      shares = Object.keys(left).every((k) => TAKEN.includes(k));
+      shares = may;
       run.push(node.d);
       continue;
     }
