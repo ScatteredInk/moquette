@@ -10,7 +10,13 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { DEFAULTS } from "../src/defaults.js";
-import { PERTURBATIONS } from "../src/perturbations.js";
+import {
+  ARITHMETIC,
+  EACH,
+  MOVES,
+  PERTURBATIONS,
+  RELIEFS,
+} from "../src/perturbations.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -26,6 +32,10 @@ const GUIDE = {
   ],
   layouts: ["Layouts", "../guide/layouts.html"],
   patterns: ["Adding your own", "../guide/patterns.html#adding-your-own"],
+  perturbations: [
+    "Writing your own",
+    "../guide/perturbations.html#writing-your-own",
+  ],
   motifs: ["Patterns", "../guide/concepts.html#patterns"],
   windows: ["Using a shape", "shapes.html#using-a-shape"],
   fonts: ["Text", "../guide/layouts.html#text"],
@@ -149,6 +159,42 @@ const LIBRARY = {
     "how much larger the very middle is: `.8` is 1.8 times",
   ],
   tilt: ["tips the page away at the top", "how fast size changes up the page"],
+  curls: [
+    "a `stir` at every cell of a square lattice, turning by turns one way and the other",
+    "as `stir`'s, for each",
+  ],
+  drift: [
+    "carries the drawing along slow currents, different for each seed",
+    "about how far the farthest point goes, of the shorter side",
+  ],
+};
+/** what each move of a perturbation does */
+const MOVE_DOES = {
+  push: "slides the drawing in the direction `along` by the length `by`",
+  swell:
+    "slides the drawing away from `at` by the length `by`, or towards it below 0",
+  twist: "turns the drawing round `at` by `by` degrees, clockwise",
+  flow: "carries the drawing along the level lines of the relief `by`, farther where it is steeper, in `steps` steps (8 if left out)",
+  use: "makes the moves of another perturbation, `name`, with the `settings` that differ from its defaults",
+  each: "makes its `moves` once for every cell of a lattice, whose region is then the cell; its other options are a `repeat`'s",
+};
+/** what each relief is at a point */
+const RELIEF_IS = {
+  beside:
+    "how far the point is from the line through `at` that runs `along`: above 0 on the right hand, facing along it",
+  distance:
+    "how far the point is from `at` or, with `radius`, from the circle round it, below 0 inside",
+  bump: "1 where `of` is 0, a half where it is `reach`, and never quite 0",
+  dome: "1 where `of` is 0, and 0 from `reach` outward",
+  teeth:
+    "a tooth, 1 high, at every `spacing` of `of`, a quarter as high at `reach` from it; with `alternate`, every other one is below 0",
+  wave: "0, 1, 0 and −1 over each `length` of `of`",
+  add: "the sum of the list `of`",
+  subtract: "the first of the list `of`, less each of the others",
+  multiply: "the product of the list `of`",
+  divide: "the first of the list `of`, divided by each of the others",
+  largest: "the largest of the list `of`",
+  smallest: "the smallest of the list `of`",
 };
 
 // options every node of a kind takes (an anchor, which draws nothing, takes no opacity), and the American spellings of options, described once, not per node
@@ -255,6 +301,7 @@ const NAMED = {
     "pattern node, layout node, lookup, byVariant, byChoice or byContrast",
   LayoutNode: "layout node",
   PatternNode: "pattern node",
+  MoveNode: "move",
   ValueNode: "value node",
   PlacedPattern: "`{ pattern, key }`",
   PerturbationSettings: "object",
@@ -410,6 +457,73 @@ export const nodeTypedef = (kind, inLayout = false) =>
 /** the heading of a kind of node on the page */
 export const nodeHeading = (kind, inLayout = false) =>
   `### \`${kind}\`${inLayout && kind === "perturb" ? " round a fill" : ""}`;
+/** what an option of a move or a relief takes, in words */
+const TAKEN = {
+  varies: ({ relief }) => (relief ? "relief" : "number or relief"),
+  place: () => "place",
+  flag: () => "`true` or `false`",
+  word: ({ words }) => or(words.map((w) => `\`'${w}'\``)),
+  number: ({ above, least, most, whole }) =>
+    most !== undefined
+      ? `whole number from ${least} to ${most}`
+      : `${whole ? "whole number" : "number"}${above !== undefined ? ` above ${above}` : least !== undefined ? `, ${least} or more` : ""}`,
+};
+/** the table of the moves, or of the reliefs, from the options each has and what each does */
+function kinds(head, options, does) {
+  if (Object.keys(options).join() !== Object.keys(does).join())
+    throw new Error(
+      `scripts/looks-reference.mjs: what each ${head} does must describe ${Object.keys(options).join(", ")}`,
+    );
+  return [
+    `| ${head} | options | what it ${head === "move" ? "does" : "is"} |`,
+    "|---|---|---|",
+    ...Object.entries(options).map(([name, table]) => {
+      const taken = Object.entries(table).map(([k, option]) =>
+        typeof option === "string"
+          ? `\`${k}\`: ${option}`
+          : `\`${k}\`: ${TAKEN[option.kind](option)}${option.optional ? ", optional" : ""}`,
+      );
+      return `| ${[`[\`${name}\`](api/functions/${name}.html)`, taken.join("; "), does[name]].map(cell).join(" | ")} |`;
+    }),
+  ].join("\n");
+}
+/** the section on a look's own perturbations: the definition, its moves and its reliefs */
+const definition = (def) =>
+  [
+    "### `perturbations`",
+    "",
+    `${def.doc} ${explained("perturbations")}`,
+    "",
+    table(def, { head: "key" }),
+    "",
+    "A move is `{ move: kind, … }`:",
+    "",
+    kinds(
+      "move",
+      {
+        ...MOVES,
+        use: { name: "a perturbation's name", settings: "object" },
+        each: { ...EACH, moves: "list of moves" },
+      },
+      MOVE_DOES,
+    ),
+    "",
+    "A relief is `{ relief: kind, … }`, a number worked out at each point of the drawing:",
+    "",
+    kinds(
+      "relief",
+      {
+        ...RELIEFS,
+        ...Object.fromEntries(
+          ARITHMETIC.map((k) => [
+            k,
+            { of: "list of two or more numbers and reliefs" },
+          ]),
+        ),
+      },
+      RELIEF_IS,
+    ),
+  ].join("\n");
 
 /** the constructors the package exports, by the kind of node or value they make, in src/index.js's order */
 export async function constructors() {
@@ -506,6 +620,8 @@ export async function page() {
     `\`palette\`: ${defs.VariantPalette.doc[0].toLowerCase()}${defs.VariantPalette.doc.slice(1)}`,
     "",
     table(defs.VariantPalette, { head: "key" }),
+    "",
+    definition(defs.Perturbation),
     "",
     "### `userShapes`",
     "",

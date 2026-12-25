@@ -4,7 +4,7 @@ import { data as ex } from './perturbations.data.js'
 
 # Perturbations
 
-A perturbation moves every point of a drawing by a rule. `perturb(name, settings, child)` is a [pattern node](/guide/patterns) that draws its child and bends it by a perturbation of moquette's library: a comb dragged through it, a stir, a fisheye. In a layout it stands [round a fill](#round-a-fill).
+A perturbation moves every point of a drawing by a rule. `perturb(name, settings, child)` is a [pattern node](/guide/patterns) that draws its child and bends it by a perturbation of moquette's library, such as a comb dragged through it, a stir or a fisheye, or by one [of your own](#writing-your-own). In a layout it stands [round a fill](#round-a-fill).
 
 <div class="example">
 
@@ -29,19 +29,21 @@ In JSON: `{ "type": "perturb", "name": "comb", "settings": { "along": 0, "streng
 | `stir` | turns the drawing about a circle of `radius`, less the farther from it | how many degrees the circle is turned |
 | `fisheye` | swells the middle of a disc of `radius` and squeezes its rim. Nothing outside the disc moves | how much larger the very middle is: `.8` is 1.8 times |
 | `tilt` | tips the page away at the top: what is above `at` draws in and shrinks, and what is below it grows | how fast. A shorter side above `at`, size is divided by 1 + `strength`; half of one, by 1 + half of it. Below, by 1 less as much, until `strength` times the distance is `.75` and size is four times what it was; farther down it goes on growing, more slowly: five times where that product is 1 |
+| `curls` | a `stir` at every cell of a square lattice, `across` cells to the shorter side, turning by turns one way and the other | as `stir`'s, for each |
+| `drift` | carries the drawing along slow currents, which differ from one seed to another | about how far the farthest point goes, as a fraction of the shorter side |
 
 Every setting and its default is in the [reference](/reference/looks#perturb). `gen.vocabulary.perturbations` and `moquette vocabulary` list the names.
 
 ## Settings
 
 - A place, `at`, is `[x, y]` in fractions of the region's width and height: `[.5, .5]` is the middle. It may lie outside the region.
-- What `at` places depends on the perturbation:
+- What `at` places depends on the perturbation (`curls` and `drift` have none):
   - `tine`: the line that is dragged, which runs through `at` in the direction `along`.
   - `comb`: the line of one tine, as `tine`'s. The others lie beside it, `spacing` apart on both sides.
   - `wave`: a line through `at` in the direction `along`, which stays still. The waves are counted from it.
   - `stir`, `fisheye`: the centre of the circle or the disc.
   - `tilt`: the point that stays still and keeps its size.
-- A length (`reach`, `radius`, `spacing`, `length`) is a fraction of the region's shorter side. `reach`, `spacing` and `length` are above 0, and `radius` is 0 or more.
+- A length (`reach`, `radius`, `spacing`, `length`) is a fraction of the region's shorter side; in `curls`, of a cell's. `reach`, `spacing` and `length` are above 0, and `radius` is 0 or more.
 - An angle is in degrees, clockwise. `along` is the way the drawing is dragged: `0` to the right, `90` down.
 - `reach` is the distance from the line of a `tine`, or the circle of a `stir`, at which the drawing moves about half as far as on it; at three times that distance, about a quarter as far. For a `comb`, whose tines are narrower, it moves about a quarter as far at `reach`. So a small `reach` cuts a narrow furrow, and a large one moves everything near it.
 - A `strength` below 0 bends the other way.
@@ -152,6 +154,8 @@ One perturbation in another bends what the inner has already bent:
 <div v-html="ex.examples.nested.svg"></div>
 </div>
 
+The random numbers of a perturbation, such as `drift`'s currents, go by its place among those nested. So `drift` put round a `stir` has other currents than `drift` round the child alone, even where the `stir` has a strength of 0; what is put round `drift` never changes them.
+
 `perturb` takes `when` and [`opacity`](/guide/layouts#opacity), which fades the bent drawing as one piece. It takes no `key`: give it to the child.
 
 ## Round a fill
@@ -178,6 +182,142 @@ In a [layout](/guide/layouts), `perturb` stands round a `fill` and bends whateve
 
 Inside a pattern, a `perturb` round a `fill` is the pattern node, which takes `when` and `opacity`; but in a layout node there, such as a cutout, it is the layout's.
 
+## Writing your own
+
+A look can hold perturbations of its own, under `perturbations`, each by a name. `perturb` applies one as it does the library's, in a pattern or round a fill.
+
+### From others
+
+This one marbles paper as a nonpareil is made: lines of colour are combed with a wide comb, every other tine the other way, and then across it with a fine one.
+
+<div class="example">
+
+<div v-html="ex.examples.nonpareil.code"></div>
+
+<div v-html="ex.examples.nonpareil.svg"></div>
+</div>
+
+- `moves` is what is done to the drawing, in order. `use(name, settings)` makes another perturbation's moves, one of the library's or of the look's own.
+- `settings` names what can be set where it is applied, each with its default: `perturb('nonpareil', { strength: .1 }, child)`. A default of `null` means it must be given.
+- In `moves`, a string is the name of a setting: `strength: 'strength'` hands the outer strength to the comb. A `use` that leaves one out takes the default of the perturbation it names.
+- `subtract('along', 90)` is a sum on a setting, here a quarter turn from it. Both combs take their strength from `strength`, so at 0 neither moves anything and the drawing is the child's own.
+
+### Moves
+
+A perturbation the library has nothing like is written with moves of its own. A move slides every point of the drawing, by the amount `by`:
+
+| move | slides a point |
+|---|---|
+| `push({ along, by })` | in the direction `along`, by a length |
+| `swell({ at, by })` | away from the place `at`, by a length; below 0, towards it |
+| `twist({ at, by })` | round the place `at`, by an angle, clockwise |
+| `flow({ by, steps })` | along the [level lines](#flow) of `by` |
+| `use(name, settings)` | as another perturbation does |
+| `each(lattice, …moves)` | by its moves, once for [every cell of a lattice](#at-every-cell-of-a-lattice) |
+
+Places, lengths and angles are as in [Settings](#settings). With one number as its amount, `push({ along: 90, by: .1 })`, a move slides every point alike. This one lets the middle of the drawing hang:
+
+<div class="example">
+
+<div v-html="ex.examples.sag.code"></div>
+
+<div v-html="ex.examples.sag.svg"></div>
+</div>
+
+Its amount is read from the inside out:
+
+- `beside(90, [.5, .5])` is how far a point is from the upright line through the middle;
+- `dome(…, 'reach')` makes that 1 on the line, falling to 0 at a distance of `reach`;
+- `multiply('strength', …)` makes the 1 a length: on the line a point goes down by `strength`, and beyond `reach` it stays.
+
+### Reliefs
+
+An amount that differs from point to point is a relief: a number worked out at each point, from where the point is. Here each pushes lines down, by .08 of the shorter side for every 1:
+
+<div class="art-grid">
+<figure v-for="r in ex.reliefs" :key="r.code"><div v-html="r.svg"></div><figcaption><code>{{ r.code }}</code></figcaption></figure>
+</div>
+
+| relief | is |
+|---|---|
+| `beside(along, at)` | how far the point is from the line through `at` in the direction `along`: above 0 on the right hand of someone facing along it, below 0 on the left |
+| `distance(at, radius)` | how far the point is from `at` or, with `radius`, from the circle round it, below 0 inside |
+| `bump(of, reach)` | 1 where `of` is 0, a half where it is `reach`, and never quite 0 |
+| `dome(of, reach)` | 1 where `of` is 0, and 0 from `reach` outward |
+| `teeth(of, { spacing, reach, alternate })` | a tooth at every `spacing`, 1 high and a quarter as high at `reach` from it; with `alternate`, every other one is below 0 |
+| `wave(of, length)` | 0, 1, 0 and −1 over each `length` |
+| `add`, `subtract`, `multiply`, `divide`, `largest`, `smallest` | a sum on two or more numbers and reliefs, from the left |
+
+`beside` gives the four sides of a place:
+
+| | is above 0 |
+|---|---|
+| `beside(270, at)` | to the right of `at` |
+| `beside(90, at)` | to the left of it |
+| `beside(0, at)` | below it |
+| `beside(180, at)` | above it |
+
+A relief stands in `by`, in another relief's `of` and in the sums there. Every other option, such as `along`, `at` or `reach`, is one thing for the whole region: written plainly, a setting or a sum on settings, but not a relief.
+
+The amount must be a finite number at every point, so what a `divide` divides by is kept away from 0: `divide('strength', largest(distance('at'), .05))`.
+
+### At every cell of a lattice
+
+`each(lattice, …moves)` lays a lattice over the region and makes its moves once for each cell. It takes the [lattice options](/guide/patterns#repetition-lattice-×-symmetry) of `repeat`, for the lattices `square`, `rect`, `brick` and `hex`. Inside it the region is the cell: `[.5, .5]` is the cell's middle, and a length is a fraction of the cell's shorter side.
+
+<div class="example">
+
+<div v-html="ex.examples.lenses.code"></div>
+
+<div v-html="ex.examples.lenses.svg"></div>
+</div>
+
+- The `fisheye` is given no `at`, so it takes its own default, the middle of each cell. A place given by one of the outer settings stays where that setting puts it in the whole region.
+- `cycle`, `cycleBy` and `step` count the cells: `curls` turns by turns with `multiply('strength', cycleBy('checker', 1, -1))`.
+- Each cell's moves slide the whole drawing, not only what lies in the cell, so an `each` of many cells takes as many times the [work](#output): the cells in the region and those just past its edges, 25 for 3 `across` a square, and hundreds along a thin strip. There are more where a bend [reaches farther past the edges](#edges).
+- To keep a move near its cell, and the work small, multiply its amount by a `dome` of a `distance`. It is then 0 outside a circle, and is made only for the points inside. A `fisheye` is written so, and each stir of `curls` ends a cell and a half from its cell's middle: `multiply('strength', dome(distance([.5, .5]), 1.5))`.
+
+### Flow
+
+`flow` takes its amount as a landscape, and carries each point along the slope at one height, never up or down, as a path keeps level round a hill. It goes farther where the slope is steeper. What it carries keeps its area and is never laid over itself. Here one hill and one hollow, each a `dome`, turn opposite ways:
+
+<div class="example">
+
+<div v-html="ex.examples.eddies.code"></div>
+
+<div v-html="ex.examples.eddies.svg"></div>
+</div>
+
+The landscape has to be smooth. A `dome` of a `distance` is, and so is a `wave`. A `bump` comes to a point where its `of` is 0, and so does a bare `distance` at its place: the drawing is torn into shards there. A `dome` of a `distance` with a `radius` above 0 comes to a point at the place as well, unless the radius is at least the dome's `reach`.
+
+It is made in `steps` short steps, 8 unless given and at most 64. More follow a strong flow more closely, and each takes the [work](#output) of eight moves, since it reads the amount at eight places round the point.
+
+### In a look
+
+A definition is plain data, so a look with one can be stored as JSON, and the constructors return the same objects:
+
+```json
+"sag": {
+  "settings": { "strength": 0.2, "reach": 0.4 },
+  "moves": [
+    { "move": "push", "along": 90, "by": {
+      "relief": "multiply", "of": ["strength", {
+        "relief": "dome", "reach": "reach",
+        "of": { "relief": "beside", "along": 90, "at": [0.5, 0.5] }
+      }]
+    } }
+  ]
+}
+```
+
+- Every move and relief, with its options, is in the [reference](/reference/looks#perturbations). `PERTURBATIONS` holds the library in the same form, to read or copy.
+- A name uses letters, digits, `_`, `-` and `.`, and can't be one of the library's. A setting's name is letters and digits, beginning with a letter, and not `move`, `relief`, `value` or `type`.
+- A definition reads nothing of the item or the design. For a drawing that follows them, give it a setting, and a value where it is applied: `perturb('sag', { strength: param('weight', 0) }, child)`.
+- It can hold `range`, `pick`, `cycle`, `step` and `once`, with numbers, wherever it takes a number. Each is worked out once for the node, or once for each cell inside an `each`.
+- It is checked when the generator is made. A misspelt or unused setting, an unknown move, or a perturbation that uses itself is refused, with the place in the look: `perturbations.sag.moves[0].by.of[0]: no setting "strenght"; its settings are strength, reach`.
+- A [variant](/guide/variants) holds no perturbations: vary a setting with `byVariant`.
+- A changed definition changes the drawings of the items it bends, which `gen.changes` and `moquette changes` list.
+
 ## What is bent
 
 - Fills, lines, clips and the shapes of cutouts, and layout nodes in a pattern, such as `split` and `fill`.
@@ -199,6 +339,11 @@ A bent outline is written as curves within about 0.15 of a unit of the true one,
 - Shapes of one colour share a path where nothing painted between them is in the way, and what paths beside each other share is said once, on a group.
 - A shape drawn twice, or wholly hidden by later ones, is left out.
 
-Bending has a limit on work for one drawing, counted over all its perturbations: 10 for each point an outline is followed to, 1 for each move of a point, or of one tried to find how far the edges go on, and 3 for each character of path data written, up to 40,000,000. Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less.
+Bending has a limit on work for one drawing, counted over all its perturbations, up to 40,000,000:
+
+- 10 for each point an outline is followed to, and 3 for each character of path data written.
+- 1 for each move of a point, or of one tried to find how far the edges go on, and 8 for each step of a `flow`. A move that ends at a circle, as those of `curls` do, counts only for the points inside it, and finding which moves reach a point counts 1.
+
+Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less. `drift` takes the most of the library's perturbations, and can pass the limit in a long, thin strip of a fine pattern: a coarser pattern or a thicker strip takes less.
 
 Writing the drawing small has a limit of its own, 8,000,000, counted in the same way over the whole drawing. Past it, the rest is written as it stands: the file is larger, the picture is the same, and no drawing is refused for it.

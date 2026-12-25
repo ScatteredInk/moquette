@@ -9,7 +9,8 @@ import {
 } from "../.vitepress/render.js";
 import { PERTURBATIONS } from "../../src/perturbations.js";
 
-const { layers, ground, repeat, shape, line, cycleBy, perturb } = lib;
+const { layers, ground, repeat, shape, line, cycle, cycleBy, perturb } = lib;
+const { row, turn, push, multiply } = lib;
 
 // what the library is drawn on: squares, which show size and direction, with a line across each
 const SQUARES = layers(
@@ -110,8 +111,103 @@ function bothLayouts() {
   );
 }
 
-/** a pattern that holds a layout node, which only a generator draws */
-function drawn(pattern) {
+// parts of a look: perturbations of its own, and a pattern each is applied in
+const OWN = {
+  nonpareil: `perturbations: {
+  nonpareil: {
+    settings: { along: 90, strength: .3 },
+    moves: [
+      use('comb', {
+        along: 'along', strength: 'strength', alternate: true,
+      }),
+      use('comb', {
+        along: subtract('along', 90),
+        strength: multiply('strength', .3),
+        spacing: .06, reach: .015,
+      }),
+    ],
+  },
+},
+patterns: {
+  marbled: perturb('nonpareil', {}, layers(
+    ground('b'),
+    turn(90, row({ size: 1 / 16 },
+      ground(cycle('base', null, 'a', 'c')))),
+  )),
+}`,
+  sag: `perturbations: {
+  sag: {
+    settings: { strength: .2, reach: .4 },
+    moves: [
+      push({
+        along: 90,
+        by: multiply('strength',
+          dome(beside(90, [.5, .5]), 'reach')),
+      }),
+    ],
+  },
+},
+patterns: {
+  hung: perturb('sag', {}, layers(
+    ground('b'),
+    repeat({ lattice: 'square', across: 6 },
+      shape('square', { colour: cycleBy('checker', 'base', null) })),
+  )),
+}`,
+  lenses: `perturbations: {
+  lenses: {
+    settings: { across: 3, strength: .6 },
+    moves: [
+      each({ lattice: 'hex', across: 'across' },
+        use('fisheye', { strength: 'strength' })),
+    ],
+  },
+},
+patterns: {
+  bubbles: perturb('lenses', {}, layers(
+    ground('b'),
+    repeat({ lattice: 'square', across: 12 },
+      shape('square', { colour: cycleBy('checker', 'base', null) })),
+  )),
+}`,
+  eddies: `perturbations: {
+  eddies: {
+    settings: { strength: .05 },
+    moves: [
+      flow({
+        by: multiply('strength', subtract(
+          dome(distance([.35, .4]), .35),
+          dome(distance([.65, .6]), .35),
+        )),
+      }),
+    ],
+  },
+},
+patterns: {
+  stream: perturb('eddies', {}, layers(
+    ground('b'),
+    turn(90, row({ size: 1 / 16 }, ground(cycle('base', null)))),
+  )),
+}`,
+};
+
+// what the reliefs are drawn on: lines across, which each relief pushes down
+const RELIEFS = [
+  "beside(90, [.5, .5])",
+  "distance([.5, .5])",
+  "bump(distance([.5, .5]), .1)",
+  "dome(distance([.5, .5]), .4)",
+  "dome(distance([.5, .5], .3), .15)",
+  "teeth(beside(90, [.5, .5]), { spacing: .3, reach: .05 })",
+  "wave(beside(90, [.5, .5]), .4)",
+];
+const LINES = layers(
+  ground("b"),
+  turn(90, row({ size: 1 / 24 }, ground(cycle("base", null)))),
+);
+
+/** a pattern as a look draws it, with the look's own perturbations: one that holds a layout node is drawn only so */
+function drawn(pattern, perturbations = {}) {
   const names = ["base", "a", "b", "c"];
   const gen = lib.createGenerator({
     palette: {
@@ -119,6 +215,7 @@ function drawn(pattern) {
     },
     roles: Object.fromEntries(names.map((n) => [n, { from: [n] }])),
     patterns: { bent: pattern },
+    perturbations,
     layouts: { square: lib.fill({ pattern: "bent" }) },
     sizes: { square: [160, 160] },
   });
@@ -151,7 +248,23 @@ export default {
       if (name === "squares" || name === "whole")
         examples[name].strip = svgOf(pattern, 480, 80, { seed: name });
     }
+    for (const [name, code] of Object.entries(OWN)) {
+      const { perturbations, patterns } = run(`{ ${code} }`);
+      examples[name] = {
+        code: await highlight(code),
+        svg: drawn(Object.values(patterns)[0], perturbations),
+      };
+    }
     return {
+      reliefs: RELIEFS.map((code) => {
+        const by = multiply(0.08, run(code));
+        return {
+          code,
+          svg: drawn(perturb("pushed", {}, LINES), {
+            pushed: { moves: [push({ along: 90, by })] },
+          }),
+        };
+      }),
       library: Object.keys(PERTURBATIONS).map((name) => ({
         name,
         svg: svgOf(perturb(name, {}, SQUARES), 160, 160),

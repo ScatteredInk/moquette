@@ -89,8 +89,8 @@ function arcPiece(a, b, radius, large, sweep) {
     middle(a, b, large ? r + inside(chord) : r - inside(chord)),
     b,
   ];
-  // the line across 45° of a circle is 0.7654 of its radius
-  while (distance(points[0], points[1]) > 0.77 * r)
+  // the line across 45° of a circle is 0.7654 of its radius. Each time halves the parts, of which none starts above 180°
+  for (let n = 0; n < 4 && distance(points[0], points[1]) > 0.77 * r; n++)
     points = points.flatMap((p, i) => {
       const q = points[i + 1];
       return q ? [p, middle(p, q, r - inside(distance(p, q)))] : [p];

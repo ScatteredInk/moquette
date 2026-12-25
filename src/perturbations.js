@@ -5,61 +5,191 @@
 //
 // A place is [x, y] in fractions of the region's width and height; a length is a fraction of its shorter side; an angle is
 // in degrees, clockwise.
+//
+// A look's own, under `perturbations`, are written as the library's are. Functions here that take `mine` are given them, by
+// name, as src/own-perturbations.js reads them.
 
-import { isTable, isValue } from "./values.js";
-import { deepFreeze, own } from "./util.js";
+import { cycleBy, isTable, isValue, range } from "./values.js";
+import { brief, deepFreeze, own } from "./util.js";
 
 /* ── moves ── */
-/** slide along a direction by a length: `along` 0 is to the right, 90 down */
-const push = ({ along, by }) => ({ move: "push", along, by });
-/** away from a place by a length, or towards it below 0 */
-const swell = ({ at, by }) => ({ move: "swell", at, by });
-/** round a place, clockwise, by an angle */
-const twist = ({ at, by }) => ({ move: "twist", at, by });
+/**
+ * a move that slides the drawing along a direction by a length: `along` 0 is to the right, 90 down
+ * @param {{ along: import('./types.js').Setting<number>, by: import('./types.js').Relief }} opts
+ * @returns {import('./types.js').MoveNode}
+ */
+export const push = ({ along, by } = {}) => ({ move: "push", along, by });
+/**
+ * a move that slides the drawing away from a place by a length, or towards it below 0
+ * @param {{ at: import('./types.js').Setting<[number, number]>, by: import('./types.js').Relief }} opts
+ * @returns {import('./types.js').MoveNode}
+ */
+export const swell = ({ at, by } = {}) => ({ move: "swell", at, by });
+/**
+ * a move that turns the drawing round a place, clockwise, by an angle
+ * @param {{ at: import('./types.js').Setting<[number, number]>, by: import('./types.js').Relief }} opts
+ * @returns {import('./types.js').MoveNode}
+ */
+export const twist = ({ at, by } = {}) => ({ move: "twist", at, by });
+/**
+ * a move that carries the drawing along the level lines of a relief, never across them, as a river goes round a hill; the
+ * steeper the relief, the farther
+ * @param {{ by: import('./types.js').Relief, steps?: import('./types.js').Setting<number> }} opts
+ * @returns {import('./types.js').MoveNode}
+ */
+export const flow = ({ by, steps } = {}) =>
+  steps === undefined ? { move: "flow", by } : { move: "flow", by, steps };
+/**
+ * the moves of another perturbation in this one's place: one of the library, or of the look, by its name, with the settings
+ * that differ from its defaults
+ * @param {string} name
+ * @param {Record<string, import('./types.js').Setting<any>>} [settings]
+ * @returns {import('./types.js').MoveNode}
+ */
+export const use = (name, settings) =>
+  settings === undefined || !Object.keys(settings).length
+    ? { move: "use", name }
+    : { move: "use", name, settings };
+/**
+ * moves made once for every cell of a lattice, whose region is then the cell; each still moves the whole drawing
+ * @param {import('./types.js').EachOptions} lattice  a repeat's lattice options
+ * @param {...import('./types.js').MoveNode} moves
+ * @returns {import('./types.js').MoveNode}
+ */
+export const each = (lattice, ...moves) => ({
+  move: "each",
+  ...lattice,
+  moves,
+});
 
 /* ── reliefs: where a point is ── */
-/** how far a point is from the line through `at` that runs `along`: above 0 on the right hand, facing along it */
-const beside = (along, at) => ({ relief: "beside", along, at });
-/** how far a point is from a place or, with `radius`, from the circle round it, below 0 inside */
-const distance = (at, radius) =>
+/**
+ * a relief: how far a point is from the line through `at` that runs `along`, above 0 on the right hand, facing along it
+ * @param {import('./types.js').Setting<number>} along
+ * @param {import('./types.js').Setting<[number, number]>} at
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const beside = (along, at) => ({ relief: "beside", along, at });
+/**
+ * a relief: how far a point is from a place or, with `radius`, from the circle round it, below 0 inside
+ * @param {import('./types.js').Setting<[number, number]>} at
+ * @param {import('./types.js').Setting<number>} [radius]
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const distance = (at, radius) =>
   radius === undefined
     ? { relief: "distance", at }
     : { relief: "distance", at, radius };
 
 /* ── reliefs: a shape laid over another ── */
-/** 1 where `of` is 0, a half at `reach`, and never quite 0 */
-const bump = (of, reach) => ({ relief: "bump", of, reach });
-/** 1 where `of` is 0, and 0 from `reach` outward */
-const dome = (of, reach) => ({ relief: "dome", of, reach });
-/** a tooth at every `spacing`, a quarter as high at `reach` from it; with `alternate`, every other one below 0 */
-const teeth = (of, { spacing, reach, alternate }) => ({
+/**
+ * a relief that is 1 where another, `of`, is 0, a half at `reach`, and never quite 0
+ * @param {import('./types.js').Relief} of
+ * @param {import('./types.js').Setting<number>} reach
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const bump = (of, reach) => ({ relief: "bump", of, reach });
+/**
+ * a relief that is 1 where another, `of`, is 0, and 0 from `reach` outward
+ * @param {import('./types.js').Relief} of
+ * @param {import('./types.js').Setting<number>} reach
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const dome = (of, reach) => ({ relief: "dome", of, reach });
+/**
+ * a relief with a tooth at every `spacing` of another, `of`, a quarter as high at `reach` from it; with `alternate`, every
+ * other one is below 0
+ * @param {import('./types.js').Relief} of
+ * @param {{ spacing: import('./types.js').Setting<number>, reach: import('./types.js').Setting<number>, alternate?: import('./types.js').Setting<boolean> }} opts
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const teeth = (of, { spacing, reach, alternate } = {}) => ({
   relief: "teeth",
   of,
   spacing,
   reach,
   ...(alternate === undefined ? {} : { alternate }),
 });
-/** 0, 1, 0 and −1 over each `length` */
-const wave = (of, length) => ({ relief: "wave", of, length });
+/**
+ * a relief that is 0, 1, 0 and −1 over each `length` of another, `of`
+ * @param {import('./types.js').Relief} of
+ * @param {import('./types.js').Setting<number>} length
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const wave = (of, length) => ({ relief: "wave", of, length });
 
 /* ── reliefs: arithmetic, left to right ── */
-const subtract = (...of) => ({ relief: "subtract", of });
-const multiply = (...of) => ({ relief: "multiply", of });
-const divide = (...of) => ({ relief: "divide", of });
-const largest = (...of) => ({ relief: "largest", of });
+/**
+ * reliefs and numbers added together
+ * @param {...import('./types.js').Relief} of
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const add = (...of) => ({ relief: "add", of });
+/**
+ * the first of reliefs and numbers, less each of the others
+ * @param {...import('./types.js').Relief} of
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const subtract = (...of) => ({ relief: "subtract", of });
+/**
+ * reliefs and numbers multiplied together
+ * @param {...import('./types.js').Relief} of
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const multiply = (...of) => ({ relief: "multiply", of });
+/**
+ * the first of reliefs and numbers, divided by each of the others
+ * @param {...import('./types.js').Relief} of
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const divide = (...of) => ({ relief: "divide", of });
+/**
+ * the largest of reliefs and numbers at each point
+ * @param {...import('./types.js').Relief} of
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const largest = (...of) => ({ relief: "largest", of });
+/**
+ * the smallest of reliefs and numbers at each point
+ * @param {...import('./types.js').Relief} of
+ * @returns {import('./types.js').ReliefNode}
+ */
+export const smallest = (...of) => ({ relief: "smallest", of });
 
 /**
  * What each option of a move takes, and of a relief: `varies` (a number or a relief), one `number` for the whole region, a
- * `place` or a `flag`; `above` and `least` are what a number must be above, or at least
+ * `place`, a `flag`, or a `word`, one of `words` and never a setting's name; `above`, `least` and `most` are what a number
+ * must be above, at least or at most, and `whole` is one without a fraction; `relief` is one that can't be a number
  */
 const VARIES = { kind: "varies" },
   NUMBER = { kind: "number" },
   LENGTH = { kind: "number", above: 0 },
   PLACE = { kind: "place" };
+/** the moves that slide a point */
 export const MOVES = {
   push: { along: NUMBER, by: VARIES },
   swell: { at: PLACE, by: VARIES },
   twist: { at: PLACE, by: VARIES },
+  flow: {
+    // one number has no level lines
+    by: { ...VARIES, relief: true },
+    steps: { ...NUMBER, whole: true, least: 1, most: 64, optional: true },
+  },
+};
+/** the moves made of others: `use`, another perturbation's, and `each`, its own at every cell of a lattice */
+const MADE_OF = ["use", "each"];
+/** what `each` takes beside its moves: a repeat's lattice options, for the lattices whose cells' boxes are all alike */
+export const EACH = {
+  lattice: {
+    kind: "word",
+    words: ["square", "rect", "brick", "hex"],
+    optional: true,
+  },
+  across: { ...LENGTH, optional: true },
+  cell: { ...LENGTH, optional: true },
+  aspect: { ...LENGTH, optional: true },
+  offset: { ...NUMBER, optional: true },
+  bleed: { ...NUMBER, whole: true, least: 0, optional: true },
 };
 export const RELIEFS = {
   beside: { along: NUMBER, at: PLACE },
@@ -83,7 +213,17 @@ export const ARITHMETIC = [
   "smallest",
 ];
 
-/** The library, by name */
+/** one of the waves `drift` flows along: its height, its direction, a place on it and its length are each at random */
+const driftWave = () =>
+  multiply(
+    range(0.027, 0.06),
+    wave(beside(range(0, 360), [range(0, 1), range(0, 1)]), range(0.55, 1.35)),
+  );
+
+/**
+ * The library's perturbations by name, each `{ settings, moves }`, as a look writes its own. Read-only.
+ * @type {Record<string, import('./types.js').Perturbation>}
+ */
 export const PERTURBATIONS = deepFreeze({
   tine: {
     settings: { along: 90, at: [0.5, 0.5], strength: 0.2, reach: 0.06 },
@@ -165,13 +305,52 @@ export const PERTURBATIONS = deepFreeze({
       }),
     ],
   },
+  curls: {
+    settings: { across: 3, radius: 0.2, strength: 250, reach: 0.11 },
+    moves: [
+      each(
+        { lattice: "square", across: "across" },
+        use("stir", {
+          radius: "radius",
+          // none reaches past the cells beside its own, so that a point is moved by few of them
+          strength: multiply(
+            "strength",
+            cycleBy("checker", 1, -1),
+            dome(distance([0.5, 0.5]), 1.5),
+          ),
+          reach: "reach",
+        }),
+      ),
+    ],
+  },
+  drift: {
+    settings: { strength: 0.08 },
+    moves: [
+      flow({
+        by: multiply(
+          "strength",
+          add(driftWave(), driftWave(), driftWave(), driftWave()),
+        ),
+      }),
+    ],
+  },
 });
 
 /** the perturbation of a name, or undefined when there is none: every reader of a perturbation gets it here */
-export const perturbationOf = (name) =>
-  typeof name === "string" ? own(PERTURBATIONS, name) : undefined;
+export const perturbationOf = (name, mine) =>
+  typeof name === "string"
+    ? (own(PERTURBATIONS, name) ?? own(mine, name))
+    : undefined;
 /** the names perturbationOf knows, in the order they are listed */
-export const perturbationNames = () => Object.keys(PERTURBATIONS);
+export const perturbationNames = (mine = {}) => [
+  ...Object.keys(PERTURBATIONS),
+  ...Object.keys(mine),
+];
+/** why a name is no perturbation's, for errors */
+export const noPerturbation = (name, mine = {}) => {
+  const others = Object.keys(mine);
+  return `${brief(name)} is not a perturbation; the library has ${Object.keys(PERTURBATIONS).join(", ")}${others.length ? `, and the look ${others.join(", ")}` : ""}`;
+};
 
 /* ── reading a definition ── */
 const isObject = (x) =>
@@ -180,6 +359,11 @@ const isNumber = (x) => typeof x === "number" && Number.isFinite(x);
 const isPlace = (x) => Array.isArray(x) && x.length === 2 && x.every(isNumber);
 /** the values a definition may hold: those that need nothing of the item, the design or the cells round the node */
 const VALUES = ["range", "pick", "cycle", "step", "once"];
+/** a setting's name: a string with a sign or a space in it is never one */
+const SETTING = /^\p{L}[\p{L}\p{N}]*$/u,
+  MARKS = ["move", "relief", "value", "type"];
+/** how many perturbations deep one may use others */
+const MAX_USES = 32;
 /** whether a setting's value is a relief */
 export const isRelief = (x) => isObject(x) && typeof x.relief === "string";
 /** what each kind of setting takes, in the words of errors */
@@ -189,108 +373,56 @@ export const TAKES = {
   place: "a place, [x, y]",
   flag: "true or false",
 };
-/** why a number can't be given to an option or a setting that has a least, or null if it can */
-export const rangeProblem = (n, { above, least }) =>
+/** why a number can't be given to an option or a setting that has a least, a most or no fractions, or null if it can */
+export const rangeProblem = (n, { above, least, most, whole }) =>
   above !== undefined && !(n > above)
     ? `must be above ${above}, not ${n}`
-    : least !== undefined && !(n >= least)
-      ? `must be ${least} or more, not ${n}`
-      : null;
+    : whole && !(Number.isInteger(n) && n >= least && n <= (most ?? n))
+      ? `must be a whole number ${most === undefined ? `of ${least} or more` : `from ${least} to ${most}`}, not ${n}`
+      : least !== undefined && !(n >= least)
+        ? `must be ${least} or more, not ${n}`
+        : null;
+/** the larger of two bounds, either of which may be left out */
+const stricter = (a, b) =>
+  a === undefined || b === undefined ? (a ?? b) : Math.max(a, b);
+/** whether an amount can be more than one number for the whole region: it holds a relief, or a setting that may be given one */
+const canVary = (x) =>
+  typeof x === "string" ||
+  (isRelief(x) &&
+    (!ARITHMETIC.includes(x.relief) ||
+      (Array.isArray(x.of) && x.of.some(canVary))));
 
+const fail = (at, msg) => {
+  throw new Error(`${at}: ${msg}`);
+};
 /**
- * Checks a definition, and works out what each of its settings takes from the options it is used in: setting → `{ kind,
- * above, least, move }`, `move` the place of the first move that uses it. One used both where a number may vary and where
- * one is wanted is a number.
- * @param {{ settings?: object, moves: object[] }} def
- * @param {string} path  the definition's config path, for errors
- * @param {(value: object, path: string) => void} [checkForm]  checks the form of a value
+ * What checks the options of moves and reliefs: `options` those of one node, by its table and the names of others it has, and
+ * `read` one of them. `setting(name, option, path)` is given each string, and `value(value, option, path)` each value where
+ * the kind of option is one that `takes` them
  */
-export function settingsOf(def, path, checkForm = () => {}) {
-  const fail = (at, msg) => {
-    throw new Error(`${at}: ${msg}`);
-  };
-  if (!isObject(def))
-    fail(path, "a perturbation must be an object: { settings, moves }");
-  for (const k of Object.keys(def))
-    if (k !== "settings" && k !== "moves")
-      fail(path, `has "${k}"; a perturbation is { settings, moves }`);
-  const { settings = {}, moves } = def;
-  if (!isObject(settings))
-    fail(`${path}.settings`, "must be an object of name: default");
-  if (!Array.isArray(moves) || !moves.length)
-    fail(`${path}.moves`, "must be a list of one move or more");
-  const names = Object.keys(settings),
-    found = {};
-  let place = 0;
-  const setting = (name, option, at) => {
-    if (!Object.hasOwn(settings, name))
-      fail(
-        at,
-        names.length
-          ? `no setting "${name}"; its settings are ${names.join(", ")}`
-          : `no setting "${name}"; it has none`,
-      );
-    const { kind, above, least } = option,
-      was = found[name];
-    if (!was) {
-      found[name] = { kind, above, least, move: place };
-      return;
-    }
-    const numbers = [was.kind, kind].every(
-      (k) => k === "number" || k === "varies",
-    );
-    if (was.kind !== kind && !numbers)
-      fail(
-        at,
-        `setting "${name}" is used as ${[was.kind, kind].map((k) => (k === "varies" ? "a number" : `a ${k}`)).join(" and as ")}`,
-      );
-    if (was.kind !== kind) was.kind = "number";
-    was.above ??= above;
-    was.least ??= least;
-  };
-  // a value's own entries are numbers; `once` holds a value, or a number
-  const value = (v, at) => {
-    if (!isValue(v)) {
-      if (!isNumber(v))
+function checkerOf({ setting, value, takes }) {
+  const read = (x, option, at) => {
+    const { kind } = option;
+    if (kind === "word") {
+      if (!option.words.includes(x))
         fail(
           at,
-          "a value in a perturbation holds numbers; use multiply or add to combine it with a setting",
+          `must be one of ${option.words.join(", ")}, written plainly, not ${brief(x)}`,
         );
       return;
     }
-    if (v.value === "param" || isTable(v))
-      fail(
-        at,
-        `a perturbation can't use ${v.value}: give it a setting, and use ${v.value} where the perturbation is applied`,
-      );
-    if (!VALUES.includes(v.value))
-      fail(
-        at,
-        `a perturbation can't use ${v.value}; it can use ${VALUES.join(", ")}`,
-      );
-    checkForm(v, at);
-    for (const k of ["min", "max", "from", "increment", "of"])
-      if (v[k] !== undefined) value(v[k], `${at}.${k}`);
-    if (Array.isArray(v.values))
-      v.values.forEach((x, i) => {
-        value(x, `${at}.values[${i}]`);
-      });
-  };
-  const read = (x, option, at) => {
     if (typeof x === "string") return setting(x, option, at);
-    const { kind } = option;
-    if (isValue(x) && (kind === "number" || kind === "varies"))
-      return value(x, at);
+    if (isValue(x) && takes.includes(kind)) return value(x, option, at);
     if (kind === "place") {
       if (!Array.isArray(x) || x.length !== 2)
-        fail(at, `must be a place, [x, y], not ${JSON.stringify(x)}`);
+        fail(at, `must be a place, [x, y], not ${brief(x)}`);
       return x.forEach((n, i) => {
         read(n, NUMBER, `${at}[${i}]`);
       });
     }
     if (kind === "flag") {
       if (typeof x !== "boolean")
-        fail(at, `must be true or false, not ${JSON.stringify(x)}`);
+        fail(at, `must be true or false, not ${brief(x)}`);
       return;
     }
     if (isRelief(x)) {
@@ -320,32 +452,203 @@ export function settingsOf(def, path, checkForm = () => {}) {
     if (!isNumber(x))
       fail(
         at,
-        `must be a number${kind === "varies" ? " or a relief" : ""}, not ${JSON.stringify(x)}`,
+        `must be a number${kind === "varies" ? " or a relief" : ""}, not ${brief(x)}`,
       );
     const problem = rangeProblem(x, option);
     if (problem) fail(at, problem);
   };
-  const options = (x, table, mark, at) => {
+  const options = (x, table, mark, at, also = []) => {
     for (const k of Object.keys(x))
-      if (k !== mark && !Object.hasOwn(table, k))
+      if (k !== mark && !Object.hasOwn(table, k) && !also.includes(k))
         fail(
           at,
-          `${x[mark]} has no option "${k}"; its options are ${Object.keys(table).join(", ")}`,
+          `${x[mark]} has no option "${k}"; its options are ${[...Object.keys(table), ...also].join(", ")}`,
         );
     for (const [k, option] of Object.entries(table))
       if (x[k] !== undefined) read(x[k], option, `${at}.${k}`);
       else if (!option.optional) fail(at, `${x[mark]} needs "${k}"`);
   };
-  moves.forEach((m, i) => {
-    const at = `${path}.moves[${i}]`;
-    place = i;
-    if (!isObject(m) || !Object.hasOwn(MOVES, m.move ?? ""))
+  return { read, options };
+}
+
+/** what is known of each definition that has been checked, as `define` gives it */
+const KNOWN = new WeakMap();
+/** what is known of the definition of a name, checked when it is first asked for; `using` are the names that led to it */
+function known(name, context) {
+  const def = perturbationOf(name, context.mine);
+  if (KNOWN.has(def)) return KNOWN.get(def);
+  const { using } = context,
+    path = `perturbations.${name}`;
+  if (using.includes(name))
+    throw new Error(
+      `${path}: uses itself: ${[...using.slice(using.indexOf(name)), name].join(" → ")}`,
+    );
+  return define(def, path, { ...context, using: [...using, name] });
+}
+
+/**
+ * Checks a definition, and works out what a drawing needs to know of it:
+ *
+ * - `uses`: what each of its settings takes, from the options it is used in, through `use` as well: setting → `{ kind, above,
+ *   least, most, whole, move }`, `move` the place of the first move that uses it. One used both where a number may vary and
+ *   where one is wanted is a number;
+ * - `length`: how many moves it is, each `use` counted as the moves it names, and an `each` as one;
+ * - `depth`: how deep it uses others;
+ * - `values`: the values in its moves outside every `each`, each with its path, and `others`, the definitions used there.
+ */
+function define(def, path, context) {
+  const { mine, checkForm, using } = context;
+  const tooDeep = () =>
+    fail(
+      path,
+      `uses others more than ${MAX_USES} deep, one inside another; write some of their moves in it instead`,
+    );
+  if (using.length > MAX_USES + 1) tooDeep();
+  if (!isObject(def))
+    fail(path, "a perturbation must be an object: { settings, moves }");
+  for (const k of Object.keys(def))
+    if (k !== "settings" && k !== "moves")
+      fail(path, `has "${k}"; a perturbation is { settings, moves }`);
+  const { settings = {}, moves } = def;
+  if (!isObject(settings))
+    fail(`${path}.settings`, "must be an object of name: default");
+  for (const name of Object.keys(settings))
+    if (!SETTING.test(name) || MARKS.includes(name))
+      fail(
+        `${path}.settings`,
+        `"${name}" can't be a setting's name; use letters and digits, beginning with a letter, and not ${MARKS.join(", ")}`,
+      );
+  const names = Object.keys(settings),
+    // a setting may be called `constructor`, so what is found is kept without a prototype
+    found = Object.create(null),
+    values = [],
+    others = new Set();
+  // the place of the move being read, that of the move its settings set, and the path of the `each` it is in, or null
+  let place = 0,
+    sets = 0,
+    cells = null,
+    depth = 0;
+  const setting = (name, option, at) => {
+    if (!Object.hasOwn(settings, name))
       fail(
         at,
-        `${JSON.stringify(m?.move ?? m)} is not a move; use one of ${Object.keys(MOVES).join(", ")}`,
+        names.length
+          ? `no setting "${name}"; its settings are ${names.join(", ")}`
+          : `no setting "${name}"; it has none`,
       );
-    options(m, MOVES[m.move], "move", at);
+    const { kind, above, least, most, whole } = option,
+      was = found[name];
+    if (!was) {
+      found[name] = { kind, above, least, most, whole, move: sets };
+      return;
+    }
+    const numbers = [was.kind, kind].every(
+      (k) => k === "number" || k === "varies",
+    );
+    if (was.kind !== kind && !numbers)
+      fail(
+        at,
+        `setting "${name}" is used as ${[was.kind, kind].map((k) => (k === "varies" ? "a number" : `a ${k}`)).join(" and as ")}`,
+      );
+    if (was.kind !== kind) was.kind = "number";
+    was.above = stricter(was.above, above);
+    was.least = stricter(was.least, least);
+    was.most ??= most;
+    was.whole ||= whole;
+    was.move = Math.min(was.move, sets);
+  };
+  // a value's own entries are numbers; `once` holds a value, or a number
+  const value = (v, at, outermost = true) => {
+    if (!isValue(v)) {
+      if (!isNumber(v))
+        fail(
+          at,
+          "a value in a perturbation holds numbers; use multiply or add to combine it with a setting",
+        );
+      return;
+    }
+    if (v.value === "param" || isTable(v))
+      fail(
+        at,
+        `a perturbation can't use ${v.value}: give it a setting, and use ${v.value} where the perturbation is applied`,
+      );
+    if (!VALUES.includes(v.value))
+      fail(
+        at,
+        `a perturbation can't use ${v.value}; it can use ${VALUES.join(", ")}`,
+      );
+    checkForm(v, at, cells);
+    if (outermost && !cells) values.push([v, at]);
+    for (const k of ["min", "max", "from", "increment", "of"])
+      if (v[k] !== undefined) value(v[k], `${at}.${k}`, false);
+    if (Array.isArray(v.values))
+      v.values.forEach((x, i) => {
+        value(x, `${at}.values[${i}]`, false);
+      });
+  };
+  const { read, options } = checkerOf({
+    setting,
+    value: (v, _option, at) => value(v, at),
+    takes: ["number", "varies"],
   });
+  /** the moves of another perturbation: its settings are checked as options are, against what it takes; how many they are */
+  const used = (m, at) => {
+    options(m, {}, "move", at, ["name", "settings"]);
+    if (m.name === undefined) fail(at, 'use needs "name"');
+    const its = perturbationOf(m.name, mine);
+    if (!its) fail(`${at}.name`, noPerturbation(m.name, mine));
+    const info = known(m.name, context),
+      given = m.settings ?? {};
+    depth = Math.max(depth, info.depth + 1);
+    if (depth > MAX_USES) tooDeep();
+    if (cells)
+      for (const [v, where] of valuesOf(its)) checkForm(v, where, cells);
+    else others.add(its);
+    if (!isObject(given))
+      fail(`${at}.settings`, `must be an object of ${m.name}'s settings`);
+    for (const [s, x] of Object.entries(given)) {
+      const option = info.uses[s];
+      if (!option) fail(`${at}.settings`, noSetting(m.name, s, its));
+      if (x === undefined) continue;
+      if (!cells) sets = place + option.move;
+      read(x, option, `${at}.settings.${s}`);
+    }
+    const missing = missingSetting(its, given);
+    if (missing) fail(`${at}.settings`, `"${m.name}" needs "${missing}"`);
+    return info.length;
+  };
+  const readMoves = (list, at) => {
+    if (!Array.isArray(list) || !list.length)
+      fail(at, "must be a list of one move or more");
+    list.forEach((m, i) => {
+      const here = `${at}[${i}]`,
+        kind = isObject(m) ? m.move : undefined;
+      if (!cells) sets = place;
+      let long = 1;
+      if (kind === "use") long = used(m, here);
+      else if (kind === "each") {
+        options(m, EACH, "move", here, ["moves"]);
+        const round = cells;
+        cells ??= here;
+        readMoves(m.moves, `${here}.moves`);
+        cells = round;
+      } else {
+        if (typeof kind !== "string" || !Object.hasOwn(MOVES, kind))
+          fail(
+            here,
+            `${brief(kind ?? m)} is not a move; use one of ${[...Object.keys(MOVES), ...MADE_OF].join(", ")}`,
+          );
+        options(m, MOVES[kind], "move", here);
+        if (kind === "flow" && !canVary(m.by))
+          fail(
+            `${here}.by`,
+            "a flow follows the level lines of a relief, and one number has none: use a relief, or a setting",
+          );
+      }
+      if (!cells) place += long;
+    });
+  };
+  readMoves(moves, `${path}.moves`);
   for (const [name, x] of Object.entries(settings)) {
     const at = `${path}.settings.${name}`,
       use = found[name];
@@ -362,17 +665,57 @@ export function settingsOf(def, path, checkForm = () => {}) {
     if (!fits)
       fail(
         at,
-        `a default must be ${TAKES[kind]}, or null for none, not ${JSON.stringify(x)}`,
+        `a default must be ${TAKES[kind]}, or null for none, not ${brief(x)}`,
       );
     const problem = kind === "number" ? rangeProblem(x, use) : null;
     if (problem) fail(at, problem);
   }
-  return found;
+  const result = { uses: found, length: place, depth, values, others };
+  KNOWN.set(def, result);
+  return result;
 }
 
-const KNOWN = new WeakMap();
-/** settingsOf for a definition already checked, worked out once */
-export function knownSettings(def) {
-  if (!KNOWN.has(def)) KNOWN.set(def, settingsOf(def, "perturbation"));
-  return KNOWN.get(def);
+/**
+ * Checks a definition, and gives what each of its settings takes (define).
+ * @param {{ settings?: object, moves: object[] }} def
+ * @param {string} path  the definition's config path, for errors
+ * @param {(value: object, path: string, cells: string | null) => void} [checkForm]  checks the form of a value; `cells` is
+ *   the path of the `each` whose cells it is worked out for
+ * @param {Record<string, object>} [mine]  the look's own perturbations
+ * @param {string} [name]  its name, when it is one of those
+ */
+export const settingsOf = (def, path, checkForm = () => {}, mine, name) =>
+  (
+    KNOWN.get(def) ??
+    define(def, path, {
+      mine,
+      checkForm,
+      using: name === undefined ? [] : [name],
+    })
+  ).uses;
+
+/** what is known of a definition: a look's own is checked when its generator is made, and the library's when first asked for */
+const knownOf = (def) =>
+  KNOWN.get(def) ??
+  define(def, "perturbation", { checkForm: () => {}, using: [] });
+/** settingsOf for a definition already checked */
+export const knownSettings = (def) => knownOf(def).uses;
+/** how many places a definition's moves take in a list of moves */
+export const lengthOf = (def) => knownOf(def).length;
+/** the values in a definition's moves that are worked out for the node, those of what it uses included, each with its path */
+export function valuesOf(def, seen = new Set()) {
+  if (seen.has(def)) return [];
+  seen.add(def);
+  const { values, others } = knownOf(def);
+  return [...values, ...[...others].flatMap((other) => valuesOf(other, seen))];
 }
+/** why a perturbation can't be given a setting it doesn't have */
+export const noSetting = (name, setting, { settings = {} }) => {
+  const names = Object.keys(settings);
+  return `"${name}" has no setting "${setting}"${names.length ? `; its settings are ${names.join(", ")}` : ", nor any other"}`;
+};
+/** a setting without a default that isn't given, or undefined */
+export const missingSetting = ({ settings = {} }, given) =>
+  Object.keys(settings).find(
+    (s) => settings[s] === null && own(given, s) === undefined,
+  );

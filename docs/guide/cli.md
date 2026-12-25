@@ -43,7 +43,7 @@ Writes a starter config (default `moquette.json`) with a palette, patterns, moti
 moquette vocabulary <config> [--json]
 ```
 
-Lists the colours, what each [colour role](/guide/colour#roles) can have (for each variant, in a config with variants), patterns (with open patterns expanded per motif), motifs, windows, fonts, layouts and slots, the [perturbations](/guide/perturbations), and the look's [named choices](/guide/choices), each on a line with its values, and [variants](/guide/variants), if it has any. `--json` prints `gen.vocabulary` with `roles`, what `gen.roles()` gives (or, in a config with variants, each variant's); in it `choices` is `{}` and `variants` `[]` in a look without them.
+Lists the colours, what each [colour role](/guide/colour#roles) can have (for each variant, in a config with variants), patterns (with open patterns expanded per motif), motifs, windows, fonts, layouts and slots, the [perturbations](/guide/perturbations), moquette's and then the look's own, and the look's [named choices](/guide/choices), each on a line with its values, and [variants](/guide/variants), if it has any. `--json` prints `gen.vocabulary` with `roles`, what `gen.roles()` gives (or, in a config with variants, each variant's); in it `choices` is `{}` and `variants` `[]` in a look without them.
 
 ## The items file
 

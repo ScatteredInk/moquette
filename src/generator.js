@@ -19,6 +19,7 @@ import {
   britishPalette,
   namesIn,
   counterProblem,
+  checkMovesValue,
   leaves,
 } from "./validate.js";
 import { SHAPES, checkShape, isRigid, shapeCommands } from "./geometry.js";
@@ -26,6 +27,7 @@ import { isBuilt, checkBuilt, checkBuiltShapes, shapesFor } from "./shapes.js";
 import { renderLayout, slotsOf, regionSlots } from "./layouts.js";
 import { isValue, isLookup } from "./values.js";
 import { baseName, placedIn, refNames, usesGrid } from "./patterns.js";
+import { ownPerturbations } from "./own-perturbations.js";
 import { perturbationNames } from "./perturbations.js";
 import {
   checkItem,
@@ -462,6 +464,7 @@ export const CONFIG_KEYS = [
   "windows",
   "fonts",
   "slots",
+  "perturbations",
   "userShapes",
   "roles",
   "spread",
@@ -521,7 +524,7 @@ const sizesOf = (look) =>
   );
 /** checks a look's nodes and values, and every byVariant in its layouts, its own patterns and its built shapes */
 const checkNodes = (look, ownPatterns, variants) => {
-  checkConfig(look.layouts, ownPatterns);
+  checkConfig(look.layouts, ownPatterns, look.perturbations);
   checkByVariant(look.layouts, "layouts", variants);
   checkByVariant(ownPatterns, "patterns", variants);
   for (const [name, s] of Object.entries(look.userShapes || {}))
@@ -561,6 +564,8 @@ const textColourOptions = (opts) => {
  * @returns {import('./types.js').Generator}
  * @throws {Error} if no design can meet what the look's roles need, or the look names an unknown pattern, shape, colour slot or layout;
  *   if it says its colours in the form of 0.4, with the roles to write in their place;
+ *   if a perturbation in `perturbations` has a mistake in it, a library one's name or a use that comes back to it, naming
+ *   the place;
  *   if a built shape in `userShapes` has a part it refuses, names a shape that doesn't exist or reaches itself;
  *   if the look's `moquette` isn't major.minor, or names another version, naming both, unless `options.upgrading` is true;
  *   if a fixed design names a layout, colour, pattern, window or alternative the look doesn't have, or lacks a choice its
@@ -665,7 +670,16 @@ export function createGenerator(look, opts = {}) {
       );
     checkName(name, "userShapes");
   }
-  look = { ...withChoiceTables(look, choices), choices };
+  look = {
+    ...withChoiceTables(look, choices),
+    choices,
+    // read before the patterns that apply them are checked, and with a palette or without
+    perturbations: ownPerturbations(
+      look.perturbations,
+      checkName,
+      checkMovesValue,
+    ),
+  };
   return variants.length
     ? generatorWithVariants(look, variants)
     : generatorOf(look);
@@ -698,7 +712,12 @@ function generatorOf(look, inVariant = null) {
   const given = look.patterns;
   const { ownPatterns, helpers } = ownPatternsOf(given);
   checkNodes(look, ownPatterns, []);
-  const { palette, layouts, spread = DEFAULTS.look.spread } = look;
+  const {
+    palette,
+    layouts,
+    perturbations,
+    spread = DEFAULTS.look.spread,
+  } = look;
   const scheme = coloured
     ? roleScheme(palette, look.roles, spread, look.byDefault)
     : null;
@@ -1309,6 +1328,7 @@ function generatorOf(look, inVariant = null) {
         ...list.map((p) => [library[p], `patterns.${p}`, "pattern"]),
       ],
       library,
+      look.perturbations,
     );
     if (counted) throw new Error(`${counted[0]}: ${counted[1]}`);
   };
@@ -2143,6 +2163,7 @@ function generatorOf(look, inVariant = null) {
       pattern: (s) => patternFor(design, s),
       paintOpts: {
         patterns: look.library,
+        perturbations,
         shapes: shapesOf(design, params || {}),
         minCell: opts.minCell ?? 1,
         params: params || {},
@@ -2519,7 +2540,7 @@ function generatorOf(look, inVariant = null) {
         windows: [...slots.windows].sort(),
       },
       choices: copyOfChoices(named),
-      perturbations: perturbationNames(),
+      perturbations: perturbationNames(perturbations),
       variants: [],
     },
   });
@@ -3421,7 +3442,7 @@ function generatorWithVariants(look, variants) {
         windows: all((v) => v.slots.windows).sort(),
       },
       choices: copyOfChoices(look.choices),
-      perturbations: perturbationNames(),
+      perturbations: perturbationNames(look.perturbations),
       variants: variants.slice(),
     },
   });

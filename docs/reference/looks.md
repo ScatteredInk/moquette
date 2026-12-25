@@ -15,6 +15,7 @@ A look: the argument to `createGenerator`.
 | `windows` | list of string |  | shapes a cutout may take from the design (default: `motifs`, without bar, arc, band and lens). Explained in [Using a shape](shapes.html#using-a-shape). |
 | `fonts` | object |  | the fonts `text` nodes set text in: each key a font's name, each value a font from loadFont. Explained in [Text](../guide/layouts.html#text). |
 | `slots` | object |  | the patterns a slot may choose from: each key a pattern slot, each value a list of patterns, such as `{ "trim": ["dots", "zigzag"] }`. Explained in [Slots](../guide/layouts.html#slots). |
+| `perturbations` | object |  | the look's own perturbations, which `perturb` applies as it does the library's: each key a perturbation's name, each value `{ settings, moves }`. Explained in [Writing your own](../guide/perturbations.html#writing-your-own). |
 | `userShapes` | [object](#usershapes) |  | the look's own shapes. Explained in [Your own shapes](shapes.html#your-own-shapes). |
 | `roles` | object |  | the colour slots, chosen in the order written: each key a slot's name, each value a hex colour, the same in every design, or how each design's is chosen, such as `{ "from": ["cream", "sand"], "against": { "ink": 5 } }` (default: `base`, `a`, `b`, `c`, `contrast` and `ink`, black, the middle four at least 1.5 against `base`). Explained in [Roles](../guide/colour.html#roles). |
 | `spread` | `true` or `false` | `true` | spreads choices evenly over the series. Explained in [Spread](../guide/designs.html#spread). |
@@ -59,6 +60,43 @@ One variant of a look: settings of its own, in place of the look's. What it leav
 | key | type | default | what it does |
 |---|---|---|---|
 | `colours` | list of string |  | the colours its designs use, a list of names from the look's (`colors` is accepted) |
+
+### `perturbations`
+
+A perturbation: its settings and its moves, as the library's are written in PERTURBATIONS and a look's own in `perturbations`. In `moves`, a string is the name of a setting. Explained in [Writing your own](../guide/perturbations.html#writing-your-own).
+
+| key | type | default | what it does |
+|---|---|---|---|
+| `settings` | object |  | each setting's name and default; `null` for one that must be given |
+| `moves` | list of move | required | one move or more, made in the order written |
+
+A move is `{ move: kind, … }`:
+
+| move | options | what it does |
+|---|---|---|
+| [`push`](api/functions/push.html) | `along`: number; `by`: number or relief | slides the drawing in the direction `along` by the length `by` |
+| [`swell`](api/functions/swell.html) | `at`: place; `by`: number or relief | slides the drawing away from `at` by the length `by`, or towards it below 0 |
+| [`twist`](api/functions/twist.html) | `at`: place; `by`: number or relief | turns the drawing round `at` by `by` degrees, clockwise |
+| [`flow`](api/functions/flow.html) | `by`: relief; `steps`: whole number from 1 to 64, optional | carries the drawing along the level lines of the relief `by`, farther where it is steeper, in `steps` steps (8 if left out) |
+| [`use`](api/functions/use.html) | `name`: a perturbation's name; `settings`: object | makes the moves of another perturbation, `name`, with the `settings` that differ from its defaults |
+| [`each`](api/functions/each.html) | `lattice`: `'square'`, `'rect'`, `'brick'` or `'hex'`, optional; `across`: number above 0, optional; `cell`: number above 0, optional; `aspect`: number above 0, optional; `offset`: number, optional; `bleed`: whole number, 0 or more, optional; `moves`: list of moves | makes its `moves` once for every cell of a lattice, whose region is then the cell; its other options are a `repeat`'s |
+
+A relief is `{ relief: kind, … }`, a number worked out at each point of the drawing:
+
+| relief | options | what it is |
+|---|---|---|
+| [`beside`](api/functions/beside.html) | `along`: number; `at`: place | how far the point is from the line through `at` that runs `along`: above 0 on the right hand, facing along it |
+| [`distance`](api/functions/distance.html) | `at`: place; `radius`: number, 0 or more, optional | how far the point is from `at` or, with `radius`, from the circle round it, below 0 inside |
+| [`bump`](api/functions/bump.html) | `of`: number or relief; `reach`: number above 0 | 1 where `of` is 0, a half where it is `reach`, and never quite 0 |
+| [`dome`](api/functions/dome.html) | `of`: number or relief; `reach`: number above 0 | 1 where `of` is 0, and 0 from `reach` outward |
+| [`teeth`](api/functions/teeth.html) | `of`: number or relief; `spacing`: number above 0; `reach`: number above 0; `alternate`: `true` or `false`, optional | a tooth, 1 high, at every `spacing` of `of`, a quarter as high at `reach` from it; with `alternate`, every other one is below 0 |
+| [`wave`](api/functions/wave.html) | `of`: number or relief; `length`: number above 0 | 0, 1, 0 and −1 over each `length` of `of` |
+| [`add`](api/functions/add.html) | `of`: list of two or more numbers and reliefs | the sum of the list `of` |
+| [`subtract`](api/functions/subtract.html) | `of`: list of two or more numbers and reliefs | the first of the list `of`, less each of the others |
+| [`multiply`](api/functions/multiply.html) | `of`: list of two or more numbers and reliefs | the product of the list `of` |
+| [`divide`](api/functions/divide.html) | `of`: list of two or more numbers and reliefs | the first of the list `of`, divided by each of the others |
+| [`largest`](api/functions/largest.html) | `of`: list of two or more numbers and reliefs | the largest of the list `of` |
+| [`smallest`](api/functions/smallest.html) | `of`: list of two or more numbers and reliefs | the smallest of the list `of` |
 
 ### `userShapes`
 
@@ -248,11 +286,11 @@ A pattern node that draws another pattern of the look by name, or the same one r
 
 ### `perturb`
 
-A pattern node that bends what its child draws by a perturbation of the library, clipped to the cell. Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to the child. In code: [`perturb()`](api/functions/perturb.html). Explained in [Perturbations](../guide/perturbations.html) and [Regions](../guide/patterns.html#regions).
+A pattern node that bends what its child draws by a perturbation, one of the library or of the look, clipped to the cell. Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to the child. In code: [`perturb()`](api/functions/perturb.html). Explained in [Perturbations](../guide/perturbations.html) and [Regions](../guide/patterns.html#regions).
 
 | option | type | default | what it does |
 |---|---|---|---|
-| `name` | string | required | the perturbation's name, below |
+| `name` | string | required | the perturbation's name: one of the library, below, or of the look's `perturbations` |
 | `settings` | object |  | the settings that differ from its defaults |
 | `child` | pattern node, layout node, lookup, byVariant, byChoice or byContrast | required | what is bent |
 
@@ -266,6 +304,8 @@ The library, each perturbation with its settings and their defaults:
 | `stir` | turns the drawing about a circle | `at` `[.5, .5]`, `radius` `.26`, `strength` `130`, `reach` `.11` | degrees turned on the circle |
 | `fisheye` | swells the middle of a disc and squeezes its rim | `at` `[.5, .5]`, `radius` `.46`, `strength` `.8` | how much larger the very middle is: `.8` is 1.8 times |
 | `tilt` | tips the page away at the top | `at` `[.5, .5]`, `strength` `.6` | how fast size changes up the page |
+| `curls` | a `stir` at every cell of a square lattice, turning by turns one way and the other | `across` `3`, `radius` `.2`, `strength` `250`, `reach` `.11` | as `stir`'s, for each |
+| `drift` | carries the drawing along slow currents, different for each seed | `strength` `.08` | about how far the farthest point goes, of the shorter side |
 
 ## Layout nodes
 
@@ -421,7 +461,7 @@ A layout node that places its child at a position and size within the region. In
 
 ### `perturb` round a fill
 
-A layout node that stands round a fill and bends the pattern it is filled with by a perturbation of the library, over the whole box the pattern is painted in. Nested, the inner is made first. Its strength at 0 draws the fill as it is without the node. It takes no `anchor`, `when` or `opacity`, nor any option of a fill: give them to the fill. In code: [`perturb()`](api/functions/perturb.html). Explained in [Perturbations](../guide/perturbations.html).
+A layout node that stands round a fill and bends the pattern it is filled with by a perturbation of the library or of the look, over the whole box the pattern is painted in. Nested, the inner is made first. Its strength at 0 draws the fill as it is without the node. It takes no `anchor`, `when` or `opacity`, nor any option of a fill: give them to the fill. In code: [`perturb()`](api/functions/perturb.html). Explained in [Perturbations](../guide/perturbations.html).
 
 | option | type | default | what it does |
 |---|---|---|---|
