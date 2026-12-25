@@ -316,7 +316,11 @@ const refusal = (layout, extra) => {
 test("what a perturb round a fill can't take is refused where it is written", () => {
   const f = fill("s");
   const only = (kind) =>
-    `a perturb in a layout stands round a fill, another perturb or a table of them, not "${kind}"; border and panels are bent where their patterns are written`;
+    `a perturb in a layout stands round a fill, another perturb or a table of them, not "${kind}"; ${
+      kind === "layers"
+        ? "to bend a pattern node, put the perturb in the pattern, or round a fill that draws the pattern"
+        : "border and panels are bent where their patterns are written"
+    }`;
   for (const [kind, node] of Object.entries({
     text: moquette.text({ field: "title" }),
     anchor: moquette.anchor("here"),

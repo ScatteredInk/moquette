@@ -1225,7 +1225,11 @@ function checkPerturbRound(node, path) {
     else if (isObject(x) && x.type !== "fill" && x.type !== "perturb")
       fail(
         nodePath(x, at),
-        `a perturb in a layout stands round a fill, another perturb or a table of them, not ${brief(x.type)}; border and panels are bent where their patterns are written`,
+        `a perturb in a layout stands round a fill, another perturb or a table of them, not ${brief(x.type)}; ${
+          Object.hasOwn(PATTERN_OPTIONS, x.type)
+            ? "to bend a pattern node, put the perturb in the pattern, or round a fill that draws the pattern"
+            : "border and panels are bent where their patterns are written"
+        }`,
       );
   };
   check(node.child, `${path}.child`);
