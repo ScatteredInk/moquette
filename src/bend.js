@@ -15,6 +15,7 @@
 // moved-path.js.
 
 import {
+  allowance,
   asText,
   hiddenShapes,
   isSealed,
@@ -295,6 +296,9 @@ const strokeReach = (attrs) => 2 * Number(attrs["stroke-width"] ?? 0);
 const ALIKE = 0.03;
 /** the most parts gone through to choose which of a group's cells are written once */
 const TRIED = 100000;
+/** what writing less takes, as counted: 3 for each character of path data written another way, and 1 for `MEASURED` of text measured */
+const WRITTEN = 3,
+  MEASURED = 50;
 
 /**
  * @param {string} svg  the drawing, as a pattern node writes it
@@ -308,16 +312,16 @@ const TRIED = 100000;
  *   newId: () => string,
  *   idLength?: number,
  *   written: (characters: number) => void,
- *   count?: (work: number) => void,
- *   hiding?: { spent: number, found: Map<string, boolean[]> },
+ *   early?: (point: [number, number]) => [number, number],
+ *   allowed?: { left: number, hiding: number },
  *   shows?: (box: [number, number, number, number], reach: number) => boolean,
  *   kept?: Map<string, object>,
  *   leftOut?: Array<"copies" | "sharing" | "repeats" | "hidden">,
  * }} options  `move` gives where a point on the page goes, and `again` the same where a point is only compared with one moved
- *   already; `folding.reached` is set by `move` for a point that comes to where the drawing is folded; `finest`, the smallest
+ *   already, and `early` the same as `move` where one is moved only to be compared; `folding.reached` is set by `move` for a point that comes to where the drawing is folded; `finest`, the smallest
  *   length `move` varies over; `box`, [left, top, right, bottom], what shows; `clip`, path data to clip the bent drawing to,
- *   or null; `newId` makes an id, about `idLength` long; `written` is told how many characters of path data are written, or
- *   tried, and `count` of other work; `hiding` holds the work of finding hidden shapes in all the drawing, and those found; `shows`,
+ *   or null; `newId` makes an id, about `idLength` long; `written` is told how many characters of path data are written, each
+ *   line's once; `allowed` is what may still be spent in all the drawing to write it small, which is taken from; `shows`,
  *   whether anything in a box, with `reach` round it, is moved to where it can be seen: a path or a cell that isn't is left out
  *   before it is bent; `kept` holds what is bent for the other films of the drawing, bent alike; `leftOut`, for tests, names
  *   savings not to make
@@ -335,14 +339,19 @@ export function bendDrawing(
     newId,
     idLength = 8,
     written,
-    count = () => {},
-    hiding = { spent: 0, found: new Map() },
+    early = move,
+    allowed = allowance(),
     shows = () => true,
     kept = new Map(),
     leftOut = [],
   },
 ) {
-  const saves = (what) => !leftOut.includes(what);
+  /** takes work done to write less from what is allowed for it: whether any is left */
+  const spend = (work) => {
+    allowed.left -= work;
+    return allowed.left > 0;
+  };
+  const saves = (what) => allowed.left > 0 && !leftOut.includes(what);
   const fit = {
     tolerance: TOLERANCE,
     step: Math.max(LEAST, Math.min(STEP, finest * SHARE)),
@@ -379,10 +388,10 @@ export function bendDrawing(
    * A path bent: its `lines`, each with its `segments` and the box of its points; whether it comes to a fold; and `points`,
    * each point followed beside where it went
    */
-  const bend = (part) => {
+  const bend = (part, by) => {
     const key = keyOf(part);
     if (!kept.has(key)) {
-      const to = held(move, seenPast(part), isDashed(part)),
+      const to = held(by, seenPast(part), isDashed(part)),
         points = [];
       folding.reached = false;
       const lines = movePath(
@@ -407,8 +416,8 @@ export function bendDrawing(
     }
     return kept.get(key);
   };
-  const bentOf = (part) => {
-    part.bent ??= bend(part);
+  const bentOf = (part, by = move) => {
+    part.bent ??= bend(part, by);
     return part.bent;
   };
   const segmentsOf = (line) => {
@@ -439,7 +448,7 @@ export function bendDrawing(
     const key = `${first.at} to ${keyOf(part)}`;
     if (!kept.has(key)) {
       const to = held(again, seenPast(part), isDashed(part)),
-        { points } = bentOf(first),
+        { points } = bentOf(first, early),
         dx = part.at[0] - first.at[0],
         dy = part.at[1] - first.at[1];
       let by = [...NOWHERE];
@@ -471,9 +480,16 @@ export function bendDrawing(
     if (cell.like) return;
     [cell.like, cell.by] = [cell, [0, 0]];
     if (!saves("copies")) return;
+    try {
+      findAlike(cell);
+    } catch {
+      // a point out of sight that has nowhere to go: it is refused where it is drawn, if it is
+    }
+  };
+  const findAlike = (cell) => {
     if (!bentCells.has(cell.of)) {
       const points = cell.paths.flatMap((p) =>
-        bentOf(p).points.filter((_, i) => i % 2 === 0),
+        bentOf(p, early).points.filter((_, i) => i % 2 === 0),
       );
       let far = points[0],
         most = -1;
@@ -502,10 +518,11 @@ export function bendDrawing(
     for (let k = i - 1; k <= i + 1; k++)
       for (let l = j - 1; l <= j + 1; l++)
         for (const other of found.get(`${k} ${l}`) ?? []) {
-          count(1);
+          if (!spend(1)) return;
           if (!landAlike(other.probes, cell.probes)) continue;
           let by = NOWHERE;
           const alike = cell.paths.every((path, n) => {
+            if (!saves("copies")) return false;
             const shift = shiftOf(other.paths[n], path);
             if (shift) by = around(by, shift);
             return (
@@ -516,7 +533,7 @@ export function bendDrawing(
           cell.like = other;
           cell.by = [(by[0] + by[2]) / 2, (by[1] + by[3]) / 2];
           cell.paths.forEach((path, n) => {
-            const { lines, folded } = bentOf(other.paths[n]);
+            const { lines, folded } = bentOf(other.paths[n], early);
             path.bent = {
               folded,
               lines: lines.map((line) => ({
@@ -535,18 +552,14 @@ export function bendDrawing(
   };
 
   /* ── path data ── */
-  // what `written` was told of
-  let told = 0;
-  const tell = (characters) => {
-    told += characters;
-    written(characters);
-  };
   const whole10 = ([x, y]) => [Math.round(x * UNIT), Math.round(y * UNIT)];
   const backwards = (segments) =>
     segments.map((s) => s.slice().reverse()).reverse();
   /** a line's data and the points it starts and ends at, in tenths; `turned`, drawn the other way round */
-  const dataOf = (line, view, turned) => {
+  const dataOf = (line, view, turned, whole = false) => {
     line.data ??= new Map();
+    // the other way round a line may take a few characters more: what counts is what it takes as it is
+    if (turned && !whole && !line.told) dataOf(line, view, false);
     const key = `${view} ${turned}`;
     if (!line.data.has(key)) {
       const segments = turned ? backwards(segmentsOf(line)) : segmentsOf(line),
@@ -554,7 +567,12 @@ export function bendDrawing(
           { segments, closed: line.closed },
           { places: PLACES, ...(view ? { view } : {}) },
         );
-      if (!line.data.size) tell(text.length);
+      // each line's data counts once as it is seen, as it would be written alone; any other is written to save
+      if (whole || line.told) spend(WRITTEN * text.length);
+      else {
+        line.told = true;
+        written(text.length);
+      }
       const start = text && whole10(segments[0][0]);
       line.data.set(key, {
         text: text.replace(FIRST, ""),
@@ -724,23 +742,22 @@ export function bendDrawing(
           !bentOf(one.part).folded &&
           !holds(one.box, box),
       }));
-    const key = shapes
+    const key = `hidden ${shapes
       .map(({ one: { part }, seals }) => `${seals} ${part.at} ${part.d}`)
-      .join(";");
-    count(shapes.length);
-    if (!hiding.found.has(key))
-      hiding.found.set(
+      .join(";")}`;
+    if (!spend(shapes.length)) return;
+    if (!kept.has(key))
+      kept.set(
         key,
         hiddenShapes(
           shapes.map(({ one, seals }) => ({
             commands: commandsOf(one.part),
             seals,
           })),
-          hiding,
-          count,
+          allowed,
         ),
       );
-    hiding.found.get(key).forEach((hidden, i) => {
+    kept.get(key).forEach((hidden, i) => {
       shapes[i].one.hidden = hidden;
     });
   };
@@ -751,15 +768,23 @@ export function bendDrawing(
     const key = `round ${part.d}`;
     if (!kept.has(key)) {
       const commands = pathCommands(part.d),
-        round = oneWayRound(commands, count);
-      kept.set(key, round && round !== commands);
+        turns = [];
+      try {
+        const round = oneWayRound(commands, (work) => {
+          if (!spend(work)) throw new Error("no more may be spent");
+        });
+        if (round) turns.push(round !== commands);
+      } catch {
+        // nothing left to spend: the shape keeps a path of its own
+      }
+      kept.set(key, turns[0] ?? null);
     }
     return kept.get(key);
   };
   /** the nodes that draw a list: its paths, shared where they can be, and what else it holds */
   const nodesOf = (list) => {
     const shapes = list.filter((one) => !one.hidden);
-    count(shapes.length);
+    spend(shapes.length);
     const paths = sharedPaths(
       shapes.map(({ part, box: b }) => {
         const shares =
@@ -770,6 +795,7 @@ export function bendDrawing(
             (!bentOf(part).folded && wayOf(part) !== null));
         return { style: shares ? attributes(part.attrs) : null, box: b };
       }),
+      spend,
     );
     return paths.flatMap((places) => {
       const { node, part } = shapes[places[0]];
@@ -784,7 +810,9 @@ export function bendDrawing(
         }
         const turned = places.length > 1 && wayOf(part) === true;
         for (const line of lines)
-          data.push(dataOf(line, seenIn(part, view), turned));
+          data.push(
+            dataOf(line, seenIn(part, view), turned, view === EVERYWHERE),
+          );
       }
       const d = join(data);
       return d ? [{ d, attrs: part.attrs }] : [];
@@ -869,13 +897,14 @@ export function bendDrawing(
       measuring = true;
       const size = asText(nodes, true).length;
       measuring = false;
+      spend(list.length + Math.floor(size / MEASURED));
       return { once, nodes, size };
     };
     const all = measured(new Set(repeated)),
       none = measured(new Set());
     let best = none.size < all.size ? none : all;
     for (const like of repeated) {
-      if (tried > TRIED) break;
+      if (tried > TRIED || !saves("copies")) break;
       const once = new Set(best.once);
       if (!once.delete(like)) once.add(like);
       const other = measured(once);
@@ -920,10 +949,6 @@ export function bendDrawing(
   }
   close();
   if (!out) return "";
-  let characters = 0;
-  for (const [, d] of out.matchAll(/ d="([^"]*)"/g)) characters += d.length;
-  // data tried and not written has been told of too, so what is told never falls
-  if (characters > told) tell(characters - told);
   return clip
     ? `<clipPath id="${id()}"><path d="${clip}"/></clipPath>${out}`
     : out;

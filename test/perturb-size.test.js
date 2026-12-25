@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bendDrawing } from "../src/bend.js";
-import { hiddenShapes, outlineName } from "../src/compact.js";
+import { patternNamed } from "../src/catalogue.js";
+import { allowance, hiddenShapes, outlineName } from "../src/compact.js";
 import { foldedSquares } from "../src/folds.js";
 import * as moquette from "../src/index.js";
 import { frameOf, movePoint, movesOf } from "../src/moves.js";
@@ -16,6 +17,7 @@ import {
   drawn,
   held,
   library,
+  NONE,
   pairs,
   SIZE,
   svgOf,
@@ -29,15 +31,14 @@ const pixelsOf = async (body, crisp, zoom) => {
   return Uint8Array.from(Buffer.concat(rows));
 };
 
-test("a drawing kept small is the picture drawn without", async () => {
-  for (const { name, whole, small, crisp, most } of pairs()) {
-    assert.ok(small.length < most * whole.length, name);
+for (const { name, whole, small, crisp, most } of pairs())
+  test(`a drawing kept small is the picture drawn without: ${name}`, async () => {
+    assert.ok(small.length < most * whole.length);
     for (const zoom of crisp ? [2, 3] : [3]) {
       const [p, q] = [whole, small].map((body) => pixelsOf(body, crisp, zoom));
-      assert.equal(changed(await p, await q, SIZE * zoom), 0, name);
+      assert.equal(changed(await p, await q, SIZE * zoom), 0);
     }
-  }
-});
+  });
 
 for (const { what, pictures } of library())
   test(`every pattern written small is the picture drawn without: ${what}`, async () => {
@@ -89,13 +90,73 @@ test("a bent drawing in each cell of a lattice is written once, however much the
   assert.equal(drawn(cells).match(/<use/g).length, 3);
 });
 
+test("writing small never counts towards the limit on bending", () => {
+  const { carpet, seigaiha } = moquette.PATTERNS;
+  for (const [by, pattern] of [
+    ["comb", seigaiha],
+    ["fisheye", dots],
+    ["fisheye", held],
+    ["stir", carpet],
+    ["tilt", carpet],
+    ["stir", patternNamed("mirrored(circle)")],
+    ["wave", repeat({ across: 2 }, perturb("comb", {}, held))],
+    ["fisheye", patternNamed("truchet")],
+  ]) {
+    const [small, whole] = [[], NONE].map((leftOut) => {
+      const budget = { n: 0 };
+      drawn(perturb(by, {}, pattern), { budget, leftOut });
+      return budget.work;
+    });
+    assert.ok(small <= whole, `${by}: ${small}, over ${whole}`);
+  }
+});
+
+test("once no more may be spent on writing small, the rest is written as it stands", async () => {
+  const { seigaiha } = moquette.PATTERNS;
+  const covered = layers(
+    repeat({ across: 9 }, shape("circle", { size: 0.7, colour: "a" })),
+    repeat({ across: 3 }, shape("square", { size: 0.8, colour: "b" })),
+  );
+  for (const pattern of [
+    perturb("comb", {}, seigaiha),
+    perturb("fisheye", {}, covered),
+    repeat({ across: 2 }, perturb("comb", {}, covered)),
+  ]) {
+    const allowed = allowance(),
+      least = drawn(pattern, { budget: { n: 0, allowed } }).length,
+      took = allowance().left - allowed.left;
+    const whole = drawn(pattern, { leftOut: NONE }),
+      pixels = await pixelsOf(whole, false, 2);
+    let last = "";
+    for (const part of [0, 0.2, 0.5, 0.8]) {
+      const left = Math.floor(part * took),
+        svg = drawn(pattern, {
+          budget: { n: 0, allowed: { left, hiding: left } },
+        });
+      assert.ok(svg.length >= least);
+      if (last === "") assert.ok(svg.length > least);
+      last = svg;
+      const small = await pixelsOf(svg, false, 2);
+      assert.equal(changed(pixels, small, SIZE * 2), 0, `${part}`);
+    }
+  }
+  // cells drawn alike are still written once when it runs out among them
+  const cells = repeat({ across: 2 }, perturb("comb", {}, covered));
+  const one = allowance();
+  drawn(perturb("comb", {}, covered), { budget: { n: 0, allowed: one } });
+  const left = Math.floor(1.5 * (allowance().left - one.left));
+  const clips = (allowed) =>
+    drawn(cells, { budget: { n: 0, allowed } }).match(/<clipPath/g).length;
+  assert.equal(clips({ left, hiding: left }), clips(allowance()));
+});
+
 test("each cell compared with another is counted", () => {
   const cells = 30,
     cell = `<g id="c" transform="translate(0 0)"><path d="M0 0L9 0L9 9L0 9Z" fill="#000000"/></g>${Array.from(
       { length: cells - 1 },
       (_, i) => `<use href="#c" x="${20 * (i + 1)}" y="0"/>`,
     ).join("")}`;
-  let work = 0;
+  const allowed = { left: 1e6, hiding: 0 };
   bendDrawing(cell, {
     // one corner of each cell is moved a little farther than the last one's, so none is alike
     move: ([x, y]) => [x, y + (x % 20 > 5 && y < 5 ? x / 100 : 0)],
@@ -104,12 +165,10 @@ test("each cell compared with another is counted", () => {
     clip: null,
     newId: () => "i",
     written: () => {},
-    count: (n) => {
-      work += n;
-    },
+    allowed,
     leftOut: ["sharing", "hidden"],
   });
-  assert.ok(work >= (cells * (cells - 1)) / 2);
+  assert.ok(1e6 - allowed.left >= (cells * (cells - 1)) / 2);
 });
 
 test("cells that bend alike are written once, under clips and in films too", () => {
@@ -123,6 +182,19 @@ test("cells that bend alike are written once, under clips and in films too", () 
     drawn(perturb("comb", {}, held)),
     drawn(repeat({ across: 2 }, perturb("comb", {}, dots))),
     drawn(perturb("wave", {}, layers(bent, dots))),
+    // the same bend in cells that differ by what else they hold
+    drawn(
+      repeat(
+        { across: 2 },
+        layers(
+          bent,
+          shape("circle", {
+            size: 0.2,
+            colour: moquette.cycle("a", "b", "c", "ink"),
+          }),
+        ),
+      ),
+    ),
     bend(moquette, bent, [240, 240], { overprint: "inks" }),
     bend(moquette, bent, [240, 240], { overprint: "all" }),
     bend(moquette, perturb("comb", {}, printed(moquette, "all")), [240, 240]),
@@ -202,7 +274,7 @@ test("a shape is hidden only when those after it cover all of it", () => {
     ],
     seals,
   });
-  const hidden = (...shapes) => hiddenShapes(shapes, { spent: 0 }, () => {});
+  const hidden = (...shapes) => hiddenShapes(shapes, allowance());
   assert.deepEqual(hidden(box(1, 1, 5, 5), box(0, 0, 9, 9)), [true, false]);
   assert.deepEqual(hidden(box(0, 0, 9, 9), box(1, 1, 5, 5)), [false, false]);
   // by two together, or all but a hundredth of a unit
@@ -218,19 +290,15 @@ test("a shape is hidden only when those after it cover all of it", () => {
     false,
     false,
   ]);
-  // past the most work, shapes are kept; and what counts the work may stop it
+  // once what may be spent is, in all or on this, shapes are kept
   const pair = [box(1, 1, 5, 5), box(0, 0, 9, 9)];
-  assert.deepEqual(
-    hiddenShapes(pair, { spent: 1e9 }, () => {}),
-    [false, false],
-  );
-  assert.throws(
-    () =>
-      hiddenShapes(pair, { spent: 0 }, () => {
-        throw new Error("enough");
-      }),
-    /enough/,
-  );
+  for (const [left, hiding] of [
+    [0, 1e6],
+    [1e6, 0],
+    [12, 1e6],
+    [1e6, 12],
+  ])
+    assert.deepEqual(hiddenShapes(pair, { left, hiding }), [false, false]);
 });
 
 test("a fill that comes to a fold keeps a path of its own", () => {

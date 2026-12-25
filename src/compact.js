@@ -9,9 +9,18 @@
 import { booleanOp, edgesOf } from "./outline.js";
 import { inUnits } from "./shared-paths.js";
 
+/* ── how much is done to save ── */
+/**
+ * The most work done to write one drawing small: comparing cells, finding hidden shapes and turning outlines to share a path.
+ * It is counted apart from the bending, so that it never makes a drawing pass the limit on that: past it, the rest is written
+ * as it stands. It takes up to about a quarter of the time a drawing at that limit does. Of it, at most `HIDING` goes on hidden shapes
+ */
+export const SAVING = 8000000;
+const HIDING = 4000000;
+/** what may still be spent on one drawing */
+export const allowance = () => ({ left: SAVING, hiding: HIDING });
+
 /* ── shapes that needn't be drawn ── */
-/** the most work of finding hidden shapes in one drawing; past it the shapes are kept */
-const MOST = 4000000;
 /** the outline in its own colour that every shape of moquette's has */
 const HAIRLINE = 0.5;
 
@@ -144,32 +153,30 @@ function mayBeHidden(edges, covers, count) {
  * it is found from the outlines as they were.
  * @param {Array<{ commands: Array<Array<string | number>>, seals: boolean }>} shapes  in the order they are painted; one that
  *   doesn't `seals` neither hides nor is hidden
- * @param {{ spent: number }} work  the work all calls for one drawing have taken, which is added to
- * @param {(work: number) => void} tell  is told the work as it is done, which it may stop by throwing
+ * @param {{ left: number, hiding: number }} allowed  what may still be spent, which is taken from; once it is, shapes are kept
  * @returns {boolean[]}  whether each is hidden
  */
-export function hiddenShapes(shapes, work, tell) {
+export function hiddenShapes(shapes, allowed) {
   const hidden = shapes.map(() => false),
     covers = [],
     from = shapes.find((s) => s.seals)?.commands[0].slice(1);
-  let stopped = null;
-  const count = (n) => {
-    work.spent += n;
-    try {
-      tell(n);
-    } catch (error) {
-      stopped = error;
-      throw error;
-    }
+  const isSpent = () => allowed.left <= 0 || allowed.hiding <= 0;
+  const spend = (n) => {
+    allowed.left -= n;
+    allowed.hiding -= n;
   };
-  for (let i = shapes.length - 1; i >= 0 && work.spent < MOST; i--) {
+  const count = (n) => {
+    spend(n);
+    if (isSpent()) throw new Error("no more may be spent");
+  };
+  for (let i = shapes.length - 1; i >= 0 && !isSpent(); i--) {
     if (!shapes[i].seals) continue;
     const edges = edgesOf(inUnits(shapes[i].commands, from)),
       box = boxOf(edges),
       over = covers.filter((c) => meet(c.box, box));
-    count(edges.length + covers.length);
-    if (over.length && mayBeHidden(edges, over, count)) {
-      try {
+    spend(edges.length + covers.length);
+    try {
+      if (over.length && mayBeHidden(edges, over, count)) {
         // each cover's own area, whose edges run one way round, so that together they fill all that any of them does
         for (const c of over)
           c.area ??= booleanOp(c.edges, [], (inside) => inside, count);
@@ -180,10 +187,9 @@ export function hiddenShapes(shapes, work, tell) {
           count,
         );
         hidden[i] = !shows.length;
-      } catch {
-        if (stopped) throw stopped;
-        // an area that can't be followed: the shape is kept
       }
+    } catch {
+      // an area that can't be followed, or nothing left to spend: the shape is kept
     }
     if (!hidden[i]) covers.push({ box, edges });
   }
@@ -194,8 +200,11 @@ export function hiddenShapes(shapes, work, tell) {
 /** the widest line a drawing's groups give the paths in them, 0 when none does: what a path that says no width may be */
 export function widthGiven(svg) {
   let width = 0;
-  for (const m of svg.matchAll(/<g[^>]* stroke-width="([\d.]+)"/g))
-    width = Math.max(width, Number(m[1]));
+  for (const [tag] of svg.matchAll(/<g [^<>]*>/g))
+    width = Math.max(
+      width,
+      Number(/ stroke-width="([\d.]+)"/.exec(tag)?.[1]) || 0,
+    );
   return width;
 }
 /** what a path takes from the group it is in, in the order it is written; the rest are its own */

@@ -14,7 +14,8 @@ import { fit, paint, region } from "../src/patterns.js";
 import { PERTURBATIONS } from "../src/perturbations.js";
 
 export const SIZE = 240;
-const NONE = ["copies", "sharing", "repeats", "hidden"];
+/** every saving there is, for `leftOut` */
+export const NONE = ["copies", "sharing", "repeats", "hidden"];
 const colours = {
   base: "#22356b",
   a: "#e9a23b",
@@ -113,8 +114,8 @@ export const pairs = () =>
 
 /**
  * The squares of the picture that may change, written small, for all the library's patterns under each perturbation at its
- * defaults, and one stronger; the rest change none. In asanoha a corner of a line stands at SVG's mitre limit, and is a spike 3
- * units long in one and cut off in the other. In the others, tips drawn several times over are smoothed once
+ * defaults, and some stronger; the rest change none. In asanoha a corner of a line stands at SVG's mitre limit, and is a spike 3
+ * units long in one and cut off in the other, as is one in rosette-12 under the stronger wave. In the others, tips drawn several times over are smoothed once
  */
 const MAY_CHANGE = {
   "comb, asanoha": 73,
@@ -127,7 +128,11 @@ const MAY_CHANGE = {
   "stir, carpet": 4,
   "fisheye, rosette-12": 4,
   "tilt, rosette-12": 4,
-  "a stronger comb, rosette-12": 48,
+  "stronger, comb of rosette-12": 48,
+  "stronger, slanted comb of rosette-12": 103,
+  "stronger, fisheye of carpet": 56,
+  "stronger, carpet in cells": 28,
+  "stronger, wave of rosette-12": 32,
 };
 const names = Object.keys(PATTERNS).map((n) =>
   isOpen(n) ? `${n}(triangle)` : n,
@@ -151,15 +156,47 @@ export const library = () => [
         .map((n) => written(`${by}, ${n}`, perturb(by, {}, patternNamed(n)))),
     })),
   ),
-  {
-    what: "a stronger comb",
-    pictures: [
-      written(
-        "a stronger comb, rosette-12",
-        perturb("comb", { strength: 0.5 }, PATTERNS["rosette-12"]),
+  ...[
+    written(
+      "stronger, comb of rosette-12",
+      perturb("comb", { strength: 0.5 }, PATTERNS["rosette-12"]),
+    ),
+    written(
+      "stronger, slanted comb of rosette-12",
+      perturb(
+        "comb",
+        {
+          along: 85.28,
+          at: [0.94, 0.25],
+          spacing: 0.31,
+          strength: 0.49,
+          reach: 0.03,
+          alternate: true,
+        },
+        PATTERNS["rosette-12"],
       ),
-    ],
-  },
+    ),
+    written(
+      "stronger, fisheye of carpet",
+      perturb(
+        "fisheye",
+        { at: [0.43, 0.74], radius: 0.4, strength: 0.96 },
+        PATTERNS.carpet,
+      ),
+    ),
+    written(
+      "stronger, carpet in cells",
+      repeat({ across: 2 }, perturb("comb", {}, PATTERNS.carpet)),
+    ),
+    written(
+      "stronger, wave of rosette-12",
+      perturb(
+        "wave",
+        { along: 90, strength: 0.08, length: 0.15 },
+        PATTERNS["rosette-12"],
+      ),
+    ),
+  ].map((picture) => ({ what: picture.name, pictures: [picture] })),
 ];
 
 /**
@@ -170,17 +207,23 @@ export const library = () => [
  * @param {number} width
  * @param {number} [across]
  */
-export function changed(p, q, width, across = 2) {
-  let wide = 0;
+export const changed = (p, q, width, across) =>
+  changes(p, q, width, across).length;
+/** the same squares: each one's last pixel, `at`, and how far its colours are apart there, `by` */
+export function changes(p, q, width, across = 2) {
+  const wide = [];
   // by pixel of a row, how far the changed square that ends there reaches, in the row above and in this one
   let above = new Uint32Array(width + 1);
   for (let y = 0; y < p.length / 4 / width; y++) {
     const row = new Uint32Array(width + 1);
     for (let x = 0; x < width; x++) {
       const i = 4 * (y * width + x);
-      if (![0, 1, 2].some((c) => Math.abs(p[i + c] - q[i + c]) > 32)) continue;
+      const by = Math.max(
+        ...[0, 1, 2].map((c) => Math.abs(p[i + c] - q[i + c])),
+      );
+      if (by <= 32) continue;
       row[x + 1] = 1 + Math.min(row[x], above[x], above[x + 1]);
-      if (row[x + 1] >= across) wide++;
+      if (row[x + 1] >= across) wide.push({ at: [x, y], by });
     }
     above = row;
   }

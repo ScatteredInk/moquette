@@ -58,14 +58,16 @@ const around = (p, q) => [
  *   is folded runs the other way round and would cut a hole in a fill it overlaps;
  * - `box`: [left, top, right, bottom] of all it paints as it is drawn, with its outline's width and corners.
  *
- * It doesn't count its work, so a caller that limits the work counts the shapes it passes.
+ * `count` is told the work after each shape, a tenth of the boxes compared; once it returns false the rest get paths of their own.
  * @param {Array<{ style: string | null, box: number[] }>} shapes
+ * @param {(work: number) => boolean} [count]
  * @returns {number[][]}  for each path, in the order they are painted, the places of its shapes in `shapes`
  */
-export function sharedPaths(shapes) {
+export function sharedPaths(shapes, count = () => true) {
   const paths = [];
+  let goesOn = true;
   shapes.forEach(({ style, box }, place) => {
-    let left = style === null ? 0 : COMPARED;
+    let left = style === null || !goesOn ? 0 : COMPARED;
     let into = null;
     for (let i = paths.length - 1; i >= 0 && left > 0; i--) {
       const path = paths[i];
@@ -78,6 +80,8 @@ export function sharedPaths(shapes) {
       left -= path.places.length;
       if (path.places.some((k) => meet(shapes[k].box, box))) break;
     }
+    if (left < COMPARED && goesOn && style !== null)
+      goesOn = count(1 + Math.floor((COMPARED - left) / 10));
     if (into) {
       into.places.push(place);
       into.box = around(into.box, box);

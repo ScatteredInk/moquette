@@ -175,4 +175,6 @@ A bent outline is written as curves within about 0.15 of a unit of the true one,
 - Shapes of one colour share a path where nothing painted between them is in the way, and what paths beside each other share is said once, on a group.
 - A shape drawn twice, or wholly hidden by later ones, is left out.
 
-Bending has a limit on work for one drawing, counted over all its perturbations: 10 for each point an outline is followed to, 1 for each move of a point, or of one tried to find how far the edges go on, and 3 for each character of path data written, with what finding the savings above takes, up to 40,000,000. Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less.
+Bending has a limit on work for one drawing, counted over all its perturbations: 10 for each point an outline is followed to, 1 for each move of a point, or of one tried to find how far the edges go on, and 3 for each character of path data written, up to 40,000,000. Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less.
+
+Writing the drawing small has a limit of its own, 8,000,000, counted in the same way over the whole drawing. Past it, the rest is written as it stands: the file is larger, the picture is the same, and no drawing is refused for it.
