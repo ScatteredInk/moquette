@@ -11,6 +11,22 @@ moquette follows semantic versioning, with one addition for rendered output, whi
 
 The snapshot tests (`test/catalogue.snapshot.json`, `test/draw.snapshot.json`) pin rendered output; a release that changes them says so here.
 
+## 0.6.0 - 2026-12-25
+
+Composed designs and rendered SVG don't change: `test/catalogue.snapshot.json` and `test/draw.snapshot.json` are as in 0.5.0. A new file, `test/perturb.snapshot.json`, pins drawings bent by a perturbation.
+
+### Added
+
+- Bend what a pattern draws with `perturb(name, settings, child)` and a library of perturbations: `tine`, `comb`, `wave`, `stir`, `fisheye` and `tilt`; a strength of 0 draws the child unchanged, and `gen.vocabulary` and `moquette vocabulary` list the perturbations ([#272](https://github.com/ScatteredInk/moquette/pull/272), [#273](https://github.com/ScatteredInk/moquette/pull/273), [#274](https://github.com/ScatteredInk/moquette/pull/274), [#275](https://github.com/ScatteredInk/moquette/pull/275), [#276](https://github.com/ScatteredInk/moquette/pull/276), [#277](https://github.com/ScatteredInk/moquette/pull/277), [#280](https://github.com/ScatteredInk/moquette/pull/280), [#281](https://github.com/ScatteredInk/moquette/pull/281), [#283](https://github.com/ScatteredInk/moquette/pull/283), [#284](https://github.com/ScatteredInk/moquette/pull/284), [#297](https://github.com/ScatteredInk/moquette/pull/297))
+- Bend whatever pattern a slot chose, with `perturb` round a layout's `fill` ([#278](https://github.com/ScatteredInk/moquette/pull/278))
+- Define a look's own perturbations under `perturbations`, as data, from the moves `push`, `swell`, `twist` and `flow`, with `use` and `each`, and add `curls` and `drift` to the library ([#279](https://github.com/ScatteredInk/moquette/pull/279), [#290](https://github.com/ScatteredInk/moquette/pull/290))
+- Vary a setting across a region with a relief (`beside`, `distance`, `bump`, `dome`, `teeth`, `wave`, `ramp`) and the sums `add`, `subtract`, `multiply`, `divide`, `largest` and `smallest` ([#282](https://github.com/ScatteredInk/moquette/pull/282), [#287](https://github.com/ScatteredInk/moquette/pull/287))
+- Open holes that a pattern parts round, each holding a pattern or nothing, with the move `hole` and the library's `drop` and `sprinkle` ([#286](https://github.com/ScatteredInk/moquette/pull/286))
+- Part the patterns of a layout round a cutout laid over them with `around`, which stacks its children as `over` does ([#289](https://github.com/ScatteredInk/moquette/pull/289), [#294](https://github.com/ScatteredInk/moquette/pull/294))
+- Roll a strip of pattern round a point with the library's `wrap` and the move `wrap` ([#291](https://github.com/ScatteredInk/moquette/pull/291), [#296](https://github.com/ScatteredInk/moquette/pull/296), [#300](https://github.com/ScatteredInk/moquette/pull/300), [#301](https://github.com/ScatteredInk/moquette/pull/301))
+- Print an item's image through a pattern with `engrave`, or bend a pattern by it with `lift`, the relief `darkness` and the move `thicken`; measure an image once with `toDarkness` or `moquette darkness` and keep the numbers on the item as `{ src, darkness }` ([#288](https://github.com/ScatteredInk/moquette/pull/288), [#295](https://github.com/ScatteredInk/moquette/pull/295))
+- Cut a pattern into strips, rings or wedges and move each piece, with the moves `slip`, `spin` and `reflect` and the library's `slices`, `rings`, `bookmatch` and `kaleidoscope` ([#299](https://github.com/ScatteredInk/moquette/pull/299), [#305](https://github.com/ScatteredInk/moquette/pull/305), [#306](https://github.com/ScatteredInk/moquette/pull/306))
+
 ## 0.5.0 - 2026-12-24
 
 Composed designs change: `compose` and `options` choose each design's colours by role. Patterns, windows, layout alternatives and seeds are chosen as in 0.4.0. Rendered SVG of stored designs is the same as 0.4.0's, default ids included, once the look has the `roles` its refusal prints, except for a `subdivide` with something in a block that reaches past it, now clipped unless it has `clip: false`, and for a design saved before 0.2 without a contrast colour, which draws another. `test/draw.snapshot.json` changes in every entry, because its designs are composed in the test and have other colours; the designs 0.4.0 composed there draw the same. `test/catalogue.snapshot.json` is unchanged. To upgrade a look, see [From 0.4 to 0.5](https://scatteredink.github.io/moquette/guide/designs#from-0-4-to-0-5).
