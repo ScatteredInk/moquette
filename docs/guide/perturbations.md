@@ -28,7 +28,7 @@ In JSON: `{ "type": "perturb", "name": "comb", "settings": { "along": 0, "streng
 | `wave` | slides the drawing from side to side, over and over, each wave `length` long | the wave's height, as a fraction of the shorter side |
 | `stir` | turns the drawing about a circle of `radius`, less the farther from it | how many degrees the circle is turned |
 | `fisheye` | swells the middle of a disc of `radius` and squeezes its rim. Nothing outside the disc moves | how much larger the very middle is: `.8` is 1.8 times |
-| `tilt` | tips the page away at the top: what is above `at` draws in and shrinks, and what is below it grows | how fast. A shorter side above `at`, size is divided by 1 + `strength`; half of one, by 1 + half of it. Below, by 1 less as much, up to four times the size |
+| `tilt` | tips the page away at the top: what is above `at` draws in and shrinks, and what is below it grows | how fast. A shorter side above `at`, size is divided by 1 + `strength`; half of one, by 1 + half of it. Below, by 1 less as much, until `strength` times the distance is `.75` and size is four times what it was; farther down it goes on growing, more slowly: five times where that product is 1 |
 
 Every setting and its default is in the [reference](/reference/looks#perturb). `gen.vocabulary.perturbations` and `moquette vocabulary` list the names.
 
