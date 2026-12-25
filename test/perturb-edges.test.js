@@ -7,6 +7,7 @@ import { bendDrawing, boxOf } from "../src/bend.js";
 import { reachOf } from "../src/edges.js";
 import { outlineBox } from "../src/geometry.js";
 import { frameOf, movesOf } from "../src/moves.js";
+import { paint, region } from "../src/patterns.js";
 import { bend, covering, NAMES } from "./perturb-cases.js";
 import { pixelRows } from "./pixel.js";
 
@@ -160,20 +161,21 @@ test("edges: a cell past the region that its counters keep from being drawn is l
       ),
     /"across" above 0/,
   );
-  // and so is a drawing past the limit on nodes
-  assert.throws(
-    () =>
-      bend(
-        moquette,
-        perturb(
-          "tilt",
-          {},
-          repeat({ across: 120 }, repeat({ across: 6 }, ground("a"))),
-        ),
-        SIZE,
-      ),
-    /250000 pattern nodes|passes the limit on work/,
-  );
+  // a limit passed there still stops the drawing: the last node visited is in a cell past the region
+  const cells = perturb("stir", {}, repeat({ across: 3 }, ground("a")));
+  const visited = (all) => {
+    const budget = { n: 0, all };
+    paint(cells, region(0, 0, ...SIZE), {
+      colours: { a: "#ff9f1c" },
+      seed: "s",
+      id: "r",
+      budget,
+    });
+    return budget.all;
+  };
+  const most = 2_500_000 - visited(0);
+  assert.equal(visited(most), 2_500_000);
+  assert.throws(() => visited(most + 1), /visit more than 2500000/);
 });
 
 const frame = frameOf({ w: 100, h: 100, m: [1, 0, 0, 1, 0, 0] }),
