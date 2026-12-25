@@ -405,7 +405,9 @@ export function renderLayout(layout, w, h, env) {
     // whether a node multiplies with everything under it
     multiplied = false,
     // whether the node being drawn is drawn only to find its inks, so nothing in it needs bending
-    finding = false;
+    finding = false,
+    // whether the node being drawn is in something faded, or that multiplies with what is under it, inside a bend
+    faint = false;
   // the context a layout node's values resolve in: in a pattern's region (F), the pattern's, with its counters, the
   // randomness keyed by the region's place
   const ctxFor = (path, F) =>
@@ -445,12 +447,15 @@ export function renderLayout(layout, w, h, env) {
   // a rule's width: true for the default width, false or 0 for none; a value node or param that gives less than 0 gives none
   const ruleWidth = (x, what, dflt) =>
     x === true ? dflt : x === false ? 0 : Math.max(0, number(x, what));
-  const rect = (x, y, w, h, c, F) =>
+  /** in a bend, the hairline that closes the seams between flat colours that meet; where one isn't opaque it would show */
+  const hairline = (c, F) =>
+    F?.pctx.inBend && !faint ? ` stroke="${c}" stroke-width=".5"` : "";
+  const rect = (x, y, w, h, c, F, line = "") =>
     regions
       ? ""
       : piece(c, () =>
           F
-            ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), F.m)}" fill="${c}"/>`
+            ? `<path d="${pathData(polygonPath([x, y], [x + w, y], [x + w, y + h], [x, y + h]), F.m)}" fill="${c}"${line}/>`
             : `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${c}"/>`,
         );
   // the options every pattern is painted with: layout nodes in its regions are drawn by this layout, and a pattern
@@ -463,7 +468,7 @@ export function renderLayout(layout, w, h, env) {
     where: `layout "${env.name}"`,
     named,
     bend: !finding,
-    ...(F ? { reuse: false, inBend: F.pctx.inBend } : {}),
+    ...(F ? { reuse: false, inBend: F.pctx.inBend, faint } : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
   });
   // The pattern that fills a region, and its seed: the design's for a slot, seeded by the design and the slot, or one the
@@ -559,6 +564,8 @@ export function renderLayout(layout, w, h, env) {
   // left out when it can't be drawn, so what was being drawn is put back
   function inRegion(node, cell, pctx, open) {
     const before = [glyphs, colours, plating, finding, turned, multiplied];
+    const outer = faint;
+    faint = !!pctx.faint;
     try {
       return go(node, 0, 0, cell.w, cell.h, "L", ["(a pattern's region)"], {
         m: cell.m,
@@ -568,6 +575,8 @@ export function renderLayout(layout, w, h, env) {
     } catch (e) {
       [glyphs, colours, plating, finding, turned, multiplied] = before;
       throw e;
+    } finally {
+      faint = outer;
     }
   }
   /** a box in the frame F with what lies past the open sides of F's region, which only a node that fills it is given */
@@ -727,11 +736,14 @@ export function renderLayout(layout, w, h, env) {
                 `${node.type}'s opacity`,
               ),
             );
-    const before = glyphs;
+    const before = glyphs,
+      outer = faint;
     if (opacity === 0) glyphs = new Map(before);
+    if (opacity < 1 || over === "all") faint = true;
     const image = over && showsImage(node),
       body = over && !image ? plates(node, box, F, draw, over) : draw();
     glyphs = before;
+    faint = outer;
     if (over !== "all" || !body || opacity === 0) return fade(body, opacity);
     // with everything under the node, a cutout showing its image multiplies as one piece, and plates each by themselves,
     // unless they are faded: what fades them would keep them from what is under it, so it multiplies in their place
@@ -883,8 +895,10 @@ export function renderLayout(layout, w, h, env) {
       }
       case "text":
         return drawText(node, x, y, w, h, path, keys, at);
-      case "solid":
-        return rect(...pastEdges([x, y, w, h], F), colour(v("colour")), F);
+      case "solid": {
+        const c = colour(v("colour"));
+        return rect(...pastEdges([x, y, w, h], F), c, F, hairline(c, F));
+      }
       case "fill":
         return regions
           ? ""
@@ -1019,7 +1033,7 @@ export function renderLayout(layout, w, h, env) {
           region || !shape.cmds.length
             ? ""
             : (wide
-                ? rect(...wide, colour(v("colour", DEFAULTS.cutout.colour)), F)
+                ? rect(...wide, flat(v), F, hairline(flat(v), F))
                 : paintCutout(node, shape, inside, v, path, G)) +
               strokeCutout(node, shape.outline, v, sizeOf);
         turned = outer;
@@ -1190,6 +1204,8 @@ export function renderLayout(layout, w, h, env) {
       }
     }
   }
+  /** the colour of a cutout that holds nothing else */
+  const flat = (v) => colour(v("colour", DEFAULTS.cutout.colour));
   /** whether a cutout holds only a colour, and is a square of a region's size at its middle */
   function inksRegion(node, { cx, cy, sw, sh }, [x, y, w, h], v) {
     const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(w, h);
@@ -1432,8 +1448,11 @@ export function renderLayout(layout, w, h, env) {
           `<path d="${outline}" fill="none" stroke="${ink}" stroke-width="2"/>`,
       );
     }
-    const c = colour(v("colour", DEFAULTS.cutout.colour));
-    return piece(c, () => `<path d="${outline}" fill="${c}"/>`);
+    const c = flat(v);
+    return piece(
+      c,
+      () => `<path d="${outline}" fill="${c}"${hairline(c, F)}/>`,
+    );
   }
   /** A cutout's image `content`, in its duotone if it has one, clipped to the cutout's outline */
   function paintImage(node, shape, content, v) {

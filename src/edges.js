@@ -65,6 +65,17 @@ export function passedOn(cell, by, frame) {
 }
 
 /**
+ * How far the frame of a wedge laid over an open cell is open: at its far end by as much as the cell is there, at its two
+ * sides by as much as the wedge is wider there, and not behind its point; null when it isn't
+ */
+export function wedgePast(cell, by, frame) {
+  const far = passedOn(cell, by, frame)?.[2];
+  if (!far) return null;
+  const side = settle((far * frame.h) / (2 * frame.w));
+  return [0, side, far, side];
+}
+
+/**
  * What the moves bring into a region, open by `by` already, from past its sides. Points are tried in rings outward until
  * none of a ring lands in the region; in a small region they are a page unit apart. `tried` is told how many each ring takes.
  *

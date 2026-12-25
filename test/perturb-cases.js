@@ -96,6 +96,7 @@ export function covering(lib) {
       { at: [0.3, 0.6], from: "cover", step: 0.15 },
       shape("circle", { colour: cycleBy("copy", "a", "b", "c") }),
     ),
+    rays: lib.rays({ count: 7, at: [0.4, 0.6] }, stripes),
     "a covering ink": layers(
       ground("b"),
       square({ colour: "a", overprint: "all" }),
@@ -184,6 +185,25 @@ export function perturbed(lib) {
     out[`edges, ${name}`] = ["comb", "stir", "tilt"].map((move) =>
       bend(lib, perturb(move, {}, pattern), SIZES[0]),
     );
+  out["edges, flat colours"] = ["comb", "stir"].map((move) =>
+    bend(
+      lib,
+      perturb(
+        move,
+        {},
+        repeat(
+          { across: 3 },
+          lib.cutout({
+            shape: "square",
+            at: [0.5, 0.5],
+            size: [1, 1],
+            colour: cycle("a", "b"),
+          }),
+        ),
+      ),
+      SIZES[0],
+    ),
+  );
   return out;
 }
 

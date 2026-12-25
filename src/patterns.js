@@ -38,6 +38,7 @@ import {
   reachesInto,
   reachOf,
   ringsPast,
+  wedgePast,
 } from "./edges.js";
 import { DEFAULTS } from "./defaults.js";
 
@@ -820,7 +821,8 @@ function faded(node, ctx, write) {
   const opacity = drawnOpacity(
     checkNumber(node.type, "opacity", resolve(node.opacity, ctx, "opacity")),
   );
-  if (opacity > 0) return fade(write(ctx), opacity);
+  if (opacity > 0)
+    return fade(write(opacity < 1 ? { ...ctx, faint: true } : ctx), opacity);
   // at 0 the node is still drawn, so it is refused where it would be at 1, but no later cell is a <use> of one inside it,
   // and its block isn't clipped for it
   write({
@@ -934,6 +936,7 @@ function drawnPast(child, cell, ctx, past, inBend) {
     ...ctx,
     open: { cell, by: past },
     inBend,
+    faint: false,
     view: bounds(outward(cell, past)),
     reuse: ctx.reuse && { n: 0, seen: new Map() },
     cellBlocks: null,
@@ -1362,7 +1365,9 @@ function drawNode(node, cell, ctx) {
         cx = atOf(node, at, 0, ctx) * cell.w,
         cy = atOf(node, at, 1, ctx) * cell.h;
       const n = v("count"),
-        R = Math.hypot(cell.w, cell.h) * 2,
+        past = openOf(ctx, cell),
+        all = outward(cell, past),
+        R = Math.hypot(all.w, all.h) * 2,
         a0 = num("from", DEFAULTS.rays.from);
       if (!(n >= 1 && n <= MAX_RAYS))
         throw new Error(`rays needs a count from 1 to ${MAX_RAYS}`);
@@ -1407,7 +1412,10 @@ function drawNode(node, cell, ctx) {
               ),
               cell.m,
             ),
-            draw(node.child, frame, child(ctx, "y", { i: k, k })),
+            draw(node.child, frame, {
+              ...child(ctx, "y", { i: k, k }),
+              open: { cell: frame, by: wedgePast(cell, past, frame) },
+            }),
             ctx,
           );
         }
@@ -1769,10 +1777,12 @@ export const fit = (pattern, w, h, gridded = false) => {
  * Draw a pattern into a cell, clipped to it (or to `clip`, SVG path data in page space). The cell's `grid`, [columns, rows],
  * is a fill's grid over it.
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth, where,
- * named, bend, inBend, open }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the nesting of
- * subdivide and ref the drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the drawing
- * and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` is given when a perturb round
- * the drawing bends it (see drawnPast), and `open` how far its cell's sides are open then, [left, top, right, bottom] (see edges.js)
+ * named, bend, inBend, faint, open }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the nesting
+ * of subdivide and ref the drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the
+ * drawing and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` is given when a
+ * perturb round the drawing bends it (see drawnPast), `faint` says that something round it in the bend is faded or
+ * multiplies with what is under it, and `open` is how far its cell's sides are open then, [left, top, right, bottom] (see
+ * edges.js)
  */
 export function paint(pattern, cell, opts) {
   const {
@@ -1807,6 +1817,7 @@ export function paint(pattern, cell, opts) {
     named: opts.named,
     bend: opts.bend,
     inBend: opts.inBend,
+    faint: opts.faint,
   };
   if (opts.nest) ctx.nest = opts.nest;
   if (opts.depth) ctx.depth = opts.depth;

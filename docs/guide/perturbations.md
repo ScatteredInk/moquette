@@ -110,14 +110,14 @@ What is drawn inside the region is what it was: no block or cell moves, and none
 | `repeat`, `row` | has more cells, numbered on from its own: the one before the first is -1. The cells of a `row` are longer across it. Where the sizes of a `row` step down to nothing, the last one above 0 is kept |
 | `subdivide` | isn't divided further: the blocks at the edge reach outward with what they hold, and so does a `rule` |
 | `concentric` with `from: 'cover'` | has more rings outward |
-| `turn`, `skew`, `layers`, `ref`, `perturb` | goes on as its child does |
+| `turn`, `skew`, `layers`, `ref`, `perturb`, `rays` with a child | goes on as its child does |
 | `solid`, `fill`, `over` | is larger, as is a `cutout` that is a square of the region's size, holding a colour alone |
 
-Anything else ends where it did: a single `shape` or `line`, `rays` with a child, `concentric` from a radius, any other `cutout`, and the other layout nodes. What a cell, a shape or a ring holds isn't repeated either. Where one of those is drawn inward, what lies under it shows: lay a `ground` beneath it, in [`layers`](/guide/patterns#paint-nodes).
+Anything else ends where it did: a single `shape` or `line`, `concentric` from a radius, any other `cutout`, and the other layout nodes. What a cell, a shape or a ring holds isn't repeated either. Where one of those is drawn inward, what lies under it shows: lay a `ground` beneath it, in [`layers`](/guide/patterns#paint-nodes).
 
 How far it goes on is measured from the perturbation, up to twice the region's shorter side. A `tilt` makes what is far above `at` ever smaller, so a strong one ends its drawing below the top edge, at a horizon, and what lies under it shows above. With `at` in the middle that starts above a `strength` of 1.6 in a square, 1 in a region of 1:√2 and 0.65 in one of 1:2; in one of 3:1 it starts in the top corners, above 1.1. A `strength` below 0 does the same at the bottom.
 
-A `ground` that is bent has an outline of half a unit in its own colour, as a shape has, so that no line shows between two that meet.
+A `ground` that is bent has an outline of half a unit in its own colour, as a shape has, so that no line shows between two that meet. So have a `solid` and a `cutout` that holds only a colour, unless they are faded or overprint `'all'`, or are in a node that is or does: there two outlines would show darker where they overlap.
 
 ## Long regions
 
