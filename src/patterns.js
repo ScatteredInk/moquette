@@ -189,10 +189,10 @@ const MAX_CELLS = 20000;
 // drawing takes
 const MAX_NODES = 250000,
   MAX_VISITS = 10 * MAX_NODES;
-// the most work one drawing may do in bending, across every perturbation and film: WRITTEN for each point an outline is fitted
-// to and one for each move a point goes through. It is roughly two or three seconds, and two to four megabytes of SVG
+// the most work one drawing may do in bending, across every perturbation and film: FOLLOWED for each point an outline is
+// followed to, whether or not a curve ends there, and one for each move the point goes through
 const MAX_WORK = 40000000,
-  WRITTEN = 10;
+  FOLLOWED = 10;
 const MAX_SYMMETRY = 360,
   MAX_RAYS = 3600;
 /** the deepest recursion subdivide and ref may ask for */
@@ -701,16 +701,25 @@ function faded(node, ctx, write) {
 /** a layer's own key: a perturb has none, and is seen through to its child's */
 const keyOf = (node) =>
   node?.type === "perturb" ? keyOf(node.child) : node?.key;
+/** where a pattern node stands, for errors: `layout "cover": patterns.marbled` */
+const placeOf = ({ where, named }) =>
+  [where, named === undefined ? "a pattern" : `patterns.${named}`]
+    .filter(Boolean)
+    .join(": ");
+/** stops a drawing, naming where the node stands */
+const refusing = (ctx) => (message) => {
+  throw new Error(`${placeOf(ctx)}: ${message}`);
+};
+
 /**
- * A perturb, with every one nested in it with no node between them: their moves are gathered into one list, the innermost's
- * first, and each point is moved once through it. Moving nothing, the child is drawn in the node's place, before anything is
- * counted or clipped. Neither the node nor the list adds to the child's key
+ * A perturb with every one nested in it with no node between them, innermost first, and what the innermost holds; null when
+ * the `when` of one is false. A table that chooses the child, and what fits a pattern to a strip, don't come between two:
+ * `strip` is whether one was met. `ctx` is what their values are resolved in
  */
-function drawPerturb(node, cell, ctx) {
+export function gatherPerturbs(node, ctx) {
   const nodes = [];
   let child = node,
     strip = ctx.strip;
-  // a table that chooses the child, and what fits a pattern to a strip, don't come between two perturbations
   for (;;) {
     if (isLookup(child)) child = lookupChosen(child, ctx.params).node;
     else if (child?.type === "strip") {
@@ -718,16 +727,23 @@ function drawPerturb(node, cell, ctx) {
       child = child.child;
     } else if (child?.type === "perturb") {
       if (child.when !== undefined && !resolve(child.when, ctx, "when"))
-        return "";
+        return null;
       nodes.unshift(child);
       child = child.child;
-    } else break;
+    } else return { nodes, child, strip };
   }
-  const refuse = (message) => {
-    throw new Error(`${placeOf(ctx)}: ${message}`);
-  };
-  const frame = frameOf(cell),
-    { moves, finest } = movesOf(nodes, frame, ctx, refuse),
+}
+/**
+ * Perturbations nested in each other are drawn as one: their moves are gathered into one list, the innermost's first, and
+ * each point is moved once through it. Moving nothing, the child is drawn in the node's place, before anything is counted or
+ * clipped. Neither the node nor the list adds to the child's key
+ */
+function drawPerturb(node, cell, ctx) {
+  const gathered = gatherPerturbs(node, ctx);
+  if (!gathered) return "";
+  const { nodes, child, strip } = gathered,
+    frame = frameOf(cell),
+    { moves, finest } = movesOf(nodes, frame, ctx, refusing(ctx)),
     // the pass of an overprinting node that only finds its inks needs nothing bent
     bends = moves.length > 0 && ctx.bend !== false;
   if (bends) for (const _ of nodes) countNode(ctx.budget);
@@ -743,11 +759,6 @@ function drawPerturb(node, cell, ctx) {
   }
   return write(ctx);
 }
-/** where a pattern node stands, for errors: `layout "cover": patterns.marbled` */
-const placeOf = ({ where, named }) =>
-  [where, named === undefined ? "a pattern" : `patterns.${named}`]
-    .filter(Boolean)
-    .join(": ");
 /** what `child` draws in a cell, bent, and clipped to the cell unless what is drawn there is clipped to it already */
 function bent(child, cell, ctx, frame, moves, finest) {
   if (!frame) return ""; // a region with no area
@@ -756,40 +767,50 @@ function bent(child, cell, ctx, frame, moves, finest) {
     box = whole ? ctx.view : bounds(shown);
   // a cell that only touches what shows shows nothing: its clip's quarter pixel lies under the cell beside it
   if (!near(cell, ctx.view, 0)) return "";
-  // A bend pulls in what lies beyond the region, so the child is drawn past it, as far as twice its shorter side. Its ids are
-  // its own, as every clip is given a new one, and so are its cells, which are bent one by one
-  const past = 2 * frame.scale,
-    svg = draw(child, cell, {
-      ...ctx,
-      view: [box[0] - past, box[1] - past, box[2] + past, box[3] + past],
-      reuse: ctx.reuse && { n: 0, seen: new Map() },
-      cellBlocks: null,
-      ids: { prefix: "c", n: 0, made: new Set(), order: [] },
-    });
-  const work = (n) => {
-    ctx.budget.work = (ctx.budget.work ?? 0) + n;
-    if (ctx.budget.work > MAX_WORK)
-      throw new Error(
-        `${ctx.where ? `${ctx.where}: ` : ""}bending passes the limit on work for one drawing (40,000,000)${ctx.named === undefined ? "" : `, at patterns.${ctx.named}`}; lower across or depth, or bend less of the drawing`,
-      );
-  };
-  const move = movePoint(frame, moves);
-  return bendDrawing(svg, {
-    move: (p) => {
-      work(moves.length);
-      const to = move(p);
-      if (!to.every(Number.isFinite))
-        throw new Error(
-          `${placeOf(ctx)}: perturb moves a point beyond the largest number there is; give it a smaller strength`,
-        );
-      return to;
-    },
+  return bendDrawing(drawnPast(child, cell, ctx, box, frame), {
+    move: bendingMove(frame, moves, ctx),
     finest: finest * frame.scale,
     box,
     clip: whole || cell === ctx.clipped ? null : boxPath(shown),
     newId: () => clipId(ctx),
-    written: (points) => work(WRITTEN * points),
   });
+}
+/**
+ * What `child` draws in a cell and round it, still to be bent: a bend pulls in what lies beyond the region, `box`, so it is
+ * drawn as far as twice the cell's shorter side past it. Its ids are its own, as every clip is given a new one, and so are
+ * its cells, which are bent one by one
+ */
+function drawnPast(child, cell, ctx, box, frame) {
+  const past = 2 * frame.scale;
+  return draw(child, cell, {
+    ...ctx,
+    view: [box[0] - past, box[1] - past, box[2] + past, box[3] + past],
+    reuse: ctx.reuse && { n: 0, seen: new Map() },
+    cellBlocks: null,
+    ids: { prefix: "c", n: 0, made: new Set(), order: [] },
+  });
+}
+/** where the moves take a point on the page, each call counted towards the drawing's work */
+export function bendingMove(frame, moves, ctx) {
+  const move = movePoint(frame, moves),
+    refuse = refusing(ctx);
+  return (p) => {
+    countWork(ctx, moves.length);
+    const to = move(p);
+    if (!to.every(Number.isFinite))
+      refuse(
+        "perturb moves a point beyond the largest number there is; give it a smaller strength",
+      );
+    return to;
+  };
+}
+/** counts a point followed through `moves` moves towards the work one drawing may do: `ctx` holds its budget and place */
+export function countWork({ budget, where, named }, moves) {
+  budget.work = (budget.work ?? 0) + FOLLOWED + moves;
+  if (budget.work > MAX_WORK)
+    throw new Error(
+      `${where ? `${where}: ` : ""}bending passes the limit on work for one drawing (40,000,000)${named === undefined ? "" : `, at patterns.${named}`}; lower across or depth, or bend less of the drawing`,
+    );
 }
 /** a pattern node, drawn whole */
 function drawNode(node, cell, ctx) {

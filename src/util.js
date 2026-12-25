@@ -3,6 +3,12 @@
 /** a property only if the object itself has it, so names like "constructor" or "toString" don't reach the prototype */
 export const own = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined);
 
+/** a value as errors show it: as JSON, cut short when it is long */
+export const brief = (x) => {
+  const text = JSON.stringify(x) ?? String(x);
+  return text.length > 80 ? `${text.slice(0, 77)}...` : text;
+};
+
 /** a value made safe for an XML attribute in double quotes */
 export const attr = (v) =>
   String(v)

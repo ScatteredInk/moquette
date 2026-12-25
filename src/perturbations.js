@@ -7,7 +7,7 @@
 // in degrees, clockwise.
 
 import { isTable, isValue } from "./values.js";
-import { deepFreeze } from "./util.js";
+import { deepFreeze, own } from "./util.js";
 
 /* ── moves ── */
 /** slide along a direction by a length: `along` 0 is to the right, 90 down */
@@ -166,6 +166,12 @@ export const PERTURBATIONS = deepFreeze({
     ],
   },
 });
+
+/** the perturbation of a name, or undefined when there is none: every reader of a perturbation gets it here */
+export const perturbationOf = (name) =>
+  typeof name === "string" ? own(PERTURBATIONS, name) : undefined;
+/** the names perturbationOf knows, in the order they are listed */
+export const perturbationNames = () => Object.keys(PERTURBATIONS);
 
 /* ── reading a definition ── */
 const isObject = (x) =>

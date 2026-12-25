@@ -771,9 +771,10 @@ export function renderLayout(layout, w, h, env) {
       budget = env.paintOpts.budget,
       before = budget.n;
     // with `all`, drawn only to find the inks
+    const outer = finding;
     finding = all;
     let base = drawIn({ base: real.base });
-    finding = false;
+    finding = outer;
     if (all) {
       base = "";
       budget.n = before;

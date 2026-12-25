@@ -124,13 +124,11 @@ const grown = ([left, top, right, bottom], by) => [
  *   box: [number, number, number, number],
  *   clip: string | null,
  *   newId: () => string,
- *   written: (points: number) => void,
  * }} options  `move` gives where a point on the page goes; `finest`, the smallest length it varies over; `box`, [left, top,
- *   right, bottom], what shows; `clip`, path data to clip the bent drawing to, or null; `newId` makes a clip's id;
- *   `written` is told how many points each path was fitted to
+ *   right, bottom], what shows; `clip`, path data to clip the bent drawing to, or null; `newId` makes a clip's id
  * @returns {string}  SVG, "" when nothing shows
  */
-export function bendDrawing(svg, { move, finest, box, clip, newId, written }) {
+export function bendDrawing(svg, { move, finest, box, clip, newId }) {
   const { root, ids } = elementsOf(svg);
   const fit = {
     tolerance: TOLERANCE,
@@ -161,7 +159,6 @@ export function bendDrawing(svg, { move, finest, box, clip, newId, written }) {
         };
     let out = "";
     for (const line of movePath(placed(pathCommands(d), at), held, fit)) {
-      written(line.points.length);
       let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
       for (const [x, y] of line.points) {
         x0 = Math.min(x0, x);

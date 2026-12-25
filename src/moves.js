@@ -8,12 +8,13 @@ import {
   isRelief,
   knownSettings,
   MOVES,
-  PERTURBATIONS,
+  perturbationOf,
   rangeProblem,
   RELIEFS,
   TAKES,
 } from "./perturbations.js";
 import { cosine, length, sine } from "./sums.js";
+import { brief } from "./util.js";
 import { isValue, resolve } from "./values.js";
 
 const RADIAN = Math.PI / 180;
@@ -135,10 +136,174 @@ const MOVE = {
     },
 };
 
+/** a value of a node's settings or of its definition, resolved for the node: the same for every point */
+const resolvedFor = (ctx) => (v, place, path) => {
+  const at = `|perturb|${place}`;
+  return isValue(v)
+    ? resolve(v, { ...ctx, key: ctx.key + at, pkey: ctx.pkey + at }, path)
+    : v;
+};
+/** checks a number that is one for the whole region */
+const numberFor = (refuse) => (n, what, option) => {
+  if (!isNumber(n)) refuse(`${what} must be ${TAKES.number}, not ${brief(n)}`);
+  const problem = rangeProblem(n, option);
+  if (problem) refuse(`${what} ${problem}`);
+  return n;
+};
+/** a place in the frame's units */
+const placed = ({ w, h }, [x, y]) => [x * w, y * h];
+
+/**
+ * What a node's settings give its perturbation, each worked out and checked when a move first asks for it, so that one only
+ * moves left out would use is never refused: `setting(name)` in the frame's units, and `known(name)`, the number a setting
+ * is, or undefined when it isn't one it can be. `first` is the place of the perturbation's first move
+ */
+function settingsGiven({ name, settings = {} }, def, first, size, ctx, refuse) {
+  const uses = knownSettings(def),
+    valued = resolvedFor(ctx),
+    number = numberFor(refuse),
+    given = {};
+  const raw = (s) =>
+    valued(settings[s] ?? def.settings[s], first + uses[s].move, s);
+  const read = (s) => {
+    const use = uses[s],
+      what = `${name}'s ${s}`,
+      v = raw(s);
+    if (use.kind === "flag") {
+      if (typeof v !== "boolean")
+        refuse(`${what} must be ${TAKES.flag}, not ${brief(v)}`);
+      return v;
+    }
+    if (use.kind === "place") {
+      if (!Array.isArray(v) || v.length !== 2)
+        refuse(`${what} must be ${TAKES.place}, not ${brief(v)}`);
+      return placed(
+        size,
+        v.map((n, i) =>
+          number(
+            valued(n, first + use.move, `${s}[${i}]`),
+            `${what}[${i}]`,
+            {},
+          ),
+        ),
+      );
+    }
+    return number(v, what, use);
+  };
+  return {
+    setting(s) {
+      if (!Object.hasOwn(given, s)) given[s] = read(s);
+      return given[s];
+    },
+    known(s) {
+      const n = raw(s);
+      return isNumber(n) && !rangeProblem(n, uses[s]) ? n : undefined;
+    },
+  };
+}
+
+/**
+ * One move of a definition as a function of a point in the frame's units, and the smallest length it varies over, or null
+ * for a move that moves nothing. That is known from its amount alone, when it is the number 0, and then nothing else of
+ * the move is worked out. `at` names the move in errors, and `place` is its place in the list
+ */
+function readMove(move, at, place, { setting, known }, size, ctx, refuse) {
+  const valued = resolvedFor(ctx),
+    number = numberFor(refuse);
+  let finest = Infinity;
+  const plain = (v, path) =>
+    typeof v === "string" ? setting(v) : valued(v, place, path);
+  /** the one number an amount is, worked out without refusing anything, or undefined when it varies or can't be worked out */
+  const constant = (v, path) => {
+    if (typeof v === "string") return known(v);
+    if (!isRelief(v)) {
+      const n = valued(v, place, path);
+      return isNumber(n) ? n : undefined;
+    }
+    if (!ARITHMETIC.includes(v.relief)) return undefined;
+    const of = v.of.map((y, k) => constant(y, `${path}.of[${k}]`));
+    if (
+      (v.relief === "multiply" && of.includes(0)) ||
+      (v.relief === "divide" && of[0] === 0)
+    )
+      return 0;
+    return of.includes(undefined) ? undefined : of.reduce(SUMS[v.relief]);
+  };
+  /** an amount as a function of a point */
+  const amount = (v, path) => {
+    const one = constant(v, path);
+    if (one !== undefined) return () => one;
+    const x = plain(v, path);
+    if (!isRelief(x)) return () => x;
+    if (!ARITHMETIC.includes(x.relief))
+      return AT[x.relief](options(x, RELIEFS[x.relief], `${path}.`));
+    const of = x.of.map((y, k) => amount(y, `${path}.of[${k}]`)),
+      sum = SUMS[x.relief];
+    return (px, py) => {
+      let n = of[0](px, py);
+      for (let k = 1; k < of.length; k++) n = sum(n, of[k](px, py));
+      return n;
+    };
+  };
+  /** one number for the whole region: a setting, a value or arithmetic on them */
+  const single = (v, path) => {
+    const n = constant(v, path);
+    if (n !== undefined) return n;
+    if (!isRelief(v)) return plain(v, path);
+    // a setting among them can't be used, and is refused by name
+    v.of.forEach((y, k) => {
+      single(y, `${path}.of[${k}]`);
+    });
+    return v;
+  };
+  const options = (node, table, path) => {
+    const out = {};
+    for (const [k, option] of Object.entries(table)) {
+      const v = node[k];
+      if (v === undefined || (k === "by" && path === "")) continue;
+      if (option.kind === "varies") out[k] = amount(v, path + k);
+      else if (option.kind === "flag") out[k] = plain(v, path + k);
+      else if (option.kind === "place")
+        out[k] =
+          typeof v === "string"
+            ? setting(v)
+            : placed(
+                size,
+                v.map((n, j) =>
+                  number(
+                    single(n, `${path}${k}[${j}]`),
+                    `${at}.${path}${k}[${j}]`,
+                    {},
+                  ),
+                ),
+              );
+      else {
+        out[k] = number(single(v, path + k), `${at}.${path}${k}`, option);
+        if (option.above === 0) finest = Math.min(finest, out[k]);
+      }
+    }
+    return out;
+  };
+
+  if (constant(move.by, "by") === 0) return null;
+  const far = amount(move.by, "by");
+  const by = (x, y) => {
+    const n = far(x, y);
+    if (!Number.isFinite(n))
+      refuse(
+        `${at}.by isn't a finite number at the point [${x / size.w}, ${y / size.h}] of its region; keep what it divides by away from 0 with largest, as stir does`,
+      );
+    return n;
+  };
+  return {
+    made: MOVE[move.move](options(move, MOVES[move.move], ""), by),
+    finest,
+  };
+}
+
 /**
  * The moves of nested perturbations in a cell, innermost first, each a function of a point in the frame's units (frameOf),
- * without those that move nothing: with none left, the drawing is to be written as it is. A move is known to move nothing
- * from the settings alone, when its amount is the number 0, and then none of its other options is worked out.
+ * without those that move nothing: with none left, the drawing is to be written as it is.
  *
  * `finest` is the smallest length the moves vary over, in the frame's units, which an outline has to be followed more
  * closely than.
@@ -151,122 +316,21 @@ const MOVE = {
  * @param {(message: string) => never} refuse
  */
 export function movesOf(nodes, frame, ctx, refuse) {
-  const { w, h } = frame ?? { w: 1, h: 1 };
+  const size = frame ?? { w: 1, h: 1 };
   const moves = [];
   let finest = Infinity,
-    before = 0;
-  for (const { name, settings = {} } of nodes) {
-    const def = PERTURBATIONS[name],
-      uses = knownSettings(def),
-      first = before;
-    // a value, resolved for the node: the same for every point
-    const valued = (v, place, path) => {
-      const at = `|perturb|${place}`;
-      return isValue(v)
-        ? resolve(v, { ...ctx, key: ctx.key + at, pkey: ctx.pkey + at }, path)
-        : v;
-    };
-    const numberOf = (n, what, option) => {
-      if (!isNumber(n))
-        refuse(`${what} must be ${TAKES.number}, not ${JSON.stringify(n)}`);
-      const problem = rangeProblem(n, option);
-      if (problem) refuse(`${what} ${problem}`);
-      return n;
-    };
-    // a place in the frame's units
-    const placed = ([x, y]) => [x * w, y * h];
-
-    const given = {};
-    for (const [s, use] of Object.entries(uses)) {
-      const what = `${name}'s ${s}`,
-        place = first + use.move,
-        v = valued(settings[s] ?? def.settings[s], place, s);
-      if (use.kind === "flag") {
-        if (typeof v !== "boolean")
-          refuse(`${what} must be ${TAKES.flag}, not ${JSON.stringify(v)}`);
-        given[s] = v;
-      } else if (use.kind === "place") {
-        if (!Array.isArray(v) || v.length !== 2)
-          refuse(`${what} must be ${TAKES.place}, not ${JSON.stringify(v)}`);
-        given[s] = placed(
-          v.map((n, i) =>
-            numberOf(valued(n, place, `${s}[${i}]`), `${what}[${i}]`, {}),
-          ),
-        );
-      } else given[s] = numberOf(v, what, use);
-    }
-
+    first = 0;
+  for (const node of nodes) {
+    const def = perturbationOf(node.name),
+      given = settingsGiven(node, def, first, size, ctx, refuse);
     def.moves.forEach((move, i) => {
-      const place = before++,
-        at = `${name}'s moves[${i}]`;
-      const plain = (v, path) =>
-        typeof v === "string" ? given[v] : valued(v, place, path);
-      // an amount: a number, or what gives the function of a point, left until the move is known to move something
-      const amount = (v, path) => {
-        const x = plain(v, path);
-        if (!isRelief(x)) return x;
-        if (!ARITHMETIC.includes(x.relief))
-          return () => AT[x.relief](options(x, RELIEFS[x.relief], `${path}.`));
-        const of = x.of.map((y, k) => amount(y, `${path}.of[${k}]`));
-        if (
-          (x.relief === "multiply" && of.includes(0)) ||
-          (x.relief === "divide" && of[0] === 0)
-        )
-          return 0;
-        const sum = SUMS[x.relief];
-        if (of.every((n) => typeof n === "number")) return of.reduce(sum);
-        return () => {
-          const each = of.map(everywhere);
-          return (x, y) => {
-            let n = each[0](x, y);
-            for (let k = 1; k < each.length; k++) n = sum(n, each[k](x, y));
-            return n;
-          };
-        };
-      };
-      const everywhere = (n) => (typeof n === "number" ? () => n : n());
-      const options = (node, table, path) => {
-        const out = {};
-        for (const [k, option] of Object.entries(table)) {
-          const v = node[k];
-          if (v === undefined || (k === "by" && path === "")) continue;
-          if (option.kind === "varies")
-            out[k] = everywhere(amount(v, path + k));
-          else if (option.kind === "flag") out[k] = plain(v, path + k);
-          else if (option.kind === "place")
-            out[k] =
-              typeof v === "string"
-                ? given[v]
-                : placed(
-                    v.map((n, j) =>
-                      numberOf(
-                        amount(n, `${path}${k}[${j}]`),
-                        `${at}.${path}${k}[${j}]`,
-                        {},
-                      ),
-                    ),
-                  );
-          else {
-            out[k] = numberOf(amount(v, path + k), `${at}.${path}${k}`, option);
-            if (option.above === 0) finest = Math.min(finest, out[k]);
-          }
-        }
-        return out;
-      };
-      const by = amount(move.by, "by");
-      if (by === 0) return;
-      const far = everywhere(by);
-      moves.push(
-        MOVE[move.move](options(move, MOVES[move.move], ""), (x, y) => {
-          const n = far(x, y);
-          if (!Number.isFinite(n))
-            refuse(
-              `${at}.by isn't a finite number at the point [${x / w}, ${y / h}] of its region; keep what it divides by away from 0 with largest, as stir does`,
-            );
-          return n;
-        }),
-      );
+      const at = `${node.name}'s moves[${i}]`,
+        read = readMove(move, at, first + i, given, size, ctx, refuse);
+      if (!read) return;
+      moves.push(read.made);
+      finest = Math.min(finest, read.finest);
     });
+    first += def.moves.length;
   }
   return { moves, finest };
 }

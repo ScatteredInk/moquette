@@ -149,28 +149,39 @@ export function pictures(lib) {
 }
 
 /**
- * An ink that overprints 'all' inside a bend, once in the region and once in a lattice's cells, where the bend is clipped to
- * each cell, and points of each drawing where the ink lies over yellow and over blue: the colour there is the two multiplied
+ * An ink that overprints 'all' inside a bend, and points of each drawing where it lies over yellow and over blue: the colour
+ * there is the two multiplied. It is bent with what is under it, in the region and in a lattice's cells, where the bend is
+ * clipped to each cell; and alone in a turned frame, where it is clipped too, over what lies outside the bend. (Alone in a
+ * lattice's cells it prints flat in Firefox, bent or not: Firefox keeps an ink in a moved group from what is under it.)
  */
 export function multiplied(lib) {
-  const bent = lib.perturb("stir", {}, printed(lib, "all"));
-  const size = [160, 160],
-    overYellow = [242, 148, 12],
-    overBlue = [29, 26, 12];
+  const { cycle, ground, layers, perturb, repeat } = lib;
+  const bent = perturb("stir", {}, printed(lib, "all"));
+  const ink = lib.cutout(
+    {
+      shape: "circle",
+      at: [0.5, 0.5],
+      size: 0.7,
+      colour: "a",
+      overprint: "all",
+    },
+    undefined,
+  );
+  const outside = layers(
+    ground("base"),
+    repeat({ lattice: "row", size: 0.2 }, ground(cycle("b", null))),
+    lib.turn(90, perturb("stir", {}, ink)),
+  );
+  const drawn = (pattern, yellow, blue) => ({
+    svg: bend(lib, pattern, [160, 160]),
+    points: [
+      [...yellow, [242, 148, 12]],
+      [...blue, [29, 26, 12]],
+    ],
+  });
   return [
-    {
-      svg: bend(lib, bent, size),
-      points: [
-        [62, 63, overYellow],
-        [59, 109, overBlue],
-      ],
-    },
-    {
-      svg: bend(lib, lib.repeat({ across: 2 }, bent), size),
-      points: [
-        [113, 35, overYellow],
-        [30, 54, overBlue],
-      ],
-    },
+    drawn(bent, [62, 63], [59, 109]),
+    drawn(repeat({ across: 2 }, bent), [113, 35], [30, 54]),
+    drawn(outside, [80, 80], [112, 80]),
   ];
 }
