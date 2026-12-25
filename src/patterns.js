@@ -770,13 +770,31 @@ const KEEPS_IN = new Set([
   "shape",
   "line",
 ]);
-/** what `write` draws, given its context, where it can leave the block: the block is clipped if that is anything */
+const FLAT =
+  /^<path d="([MLZ\d. -]+)" fill="([^"]*)" stroke="\2" stroke-width="\.5"\/>$/;
+/**
+ * Whether a drawing is one flat colour with straight sides that stays in a block, its hairline apart, which reaches as far as
+ * the block's clip: clipped too, it would be softened twice along that edge, and what is under it would show
+ */
+const fillsBlock = ({ cell }, out) => {
+  const [, d] = FLAT.exec(out) ?? [];
+  if (!d) return false;
+  const points = pathCommands(d).flatMap(([, ...at]) =>
+    at.length ? [at] : [],
+  );
+  // coordinates are written to a hundredth
+  return pastCell(cell, cell, 0, points) <= 0.01;
+};
+/**
+ * What `write` draws, given its context, where it can leave the block: the block is clipped if that is anything, but for a
+ * flat colour in a bend that stays in it
+ */
 function leaving(ctx, write) {
   const { block } = ctx;
   if (!block) return write(ctx);
   const view = meet(ctx.view, bounds(blockClip(block.cell)));
   const out = write({ ...ctx, block: null, view, cut: true });
-  if (out) block.clip = true;
+  if (out && !(ctx.inBend && fillsBlock(block, out))) block.clip = true;
   return out;
 }
 /** whether a box, `pad` page pixels larger on every side, or one of the points (on the page) reaches past a block's clip */
