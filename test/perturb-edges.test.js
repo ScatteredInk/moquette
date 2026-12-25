@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as moquette from "../src/index.js";
-import { bendDrawing, boxOf } from "../src/bend.js";
+import { bendDrawing, boxOf, pathCommands } from "../src/bend.js";
 import { reachOf } from "../src/edges.js";
 import { outlineBox } from "../src/geometry.js";
 import { frameOf, movesOf } from "../src/moves.js";
@@ -19,6 +19,7 @@ const {
   ground,
   layers,
   perturb,
+  pick,
   repeat,
   row,
   shape,
@@ -65,6 +66,78 @@ for (const [name, pattern] of Object.entries(covering(moquette)))
     for (const move of NAMES)
       assert.equal(await bare(perturb(move, {}, pattern)), 0, move);
   });
+
+test("edges: a tilt that brings in what is far away leaves nothing bare", async () => {
+  // at 1.5 the top edge comes from one and a half sides above it: six rings of points
+  const { ground, lattice, row, rings } = covering(moquette);
+  for (const pattern of [ground, lattice, row, rings])
+    assert.equal(await bare(perturb("tilt", { strength: 1.5 }, pattern)), 0);
+});
+
+test("edges: larger rings are drawn, and take little work", () => {
+  // a point held far outside the region stays where it is, and its outline isn't followed more finely there
+  const rings = concentric(
+    { from: "cover", step: 0.13 },
+    shape("circle", { colour: cycleBy("copy", "a", "b", "c") }),
+  );
+  const budget = { n: 0 };
+  paint(perturb("tilt", { strength: 1.8 }, rings), region(0, 0, 400, 400), {
+    colours: { a: "#ff9f1c", b: "#1d2a6b", c: "#8fd3c8" },
+    seed: "s",
+    id: "r",
+    budget,
+  });
+  assert.ok(budget.work < 2_000_000, `${budget.work}`);
+});
+
+test("edges: cells past the region are numbered on from its own", () => {
+  const colours = { a: "#aa0000", b: "#00bb00", c: "#0000cc" };
+  // the colour of each square of a lattice 3 across, by its column and row; `open` is how many cells each side is
+  // open. A lattice draws one cell past its region bent or not
+  const cellsOf = (colour, open) => {
+    const pattern = repeat({ across: 3, bleed: 0 }, ground(colour));
+    const options = {
+      colours,
+      reuse: false,
+      seed: "s",
+      id: "r",
+      budget: { n: 0 },
+    };
+    if (open)
+      Object.assign(options, { inBend: {}, open: Array(4).fill(30 * open) });
+    const svg = paint(pattern, region(0, 0, 90, 90), options);
+    const cells = new Map();
+    for (const [, d, fill] of svg.matchAll(
+      /<path d="([^"]+)" fill="([^"]+)"/g,
+    )) {
+      const [x0, y0, x1, y1] = boxOf(pathCommands(d));
+      const at = [x0 + x1, y0 + y1].map((n) => Math.floor(n / 60));
+      cells.set(at.join(), fill);
+    }
+    return cells;
+  };
+  const { a, b, c } = colours;
+  // a cycle goes on backwards before the first cell, and forwards after the last
+  const cycled = cellsOf(cycle("a", "b", "c"), 1);
+  const rows = cellsOf(cycleBy("row", "a", "b", "c"), 1);
+  assert.equal(cycled.size, 49);
+  assert.deepEqual(
+    [-2, -1, 0, 1, 2, 3, 4].map((i) => cycled.get(`${i},0`)),
+    [b, c, a, b, c, a, b],
+  );
+  assert.deepEqual(
+    [-2, -1, 0, 1, 2, 3, 4].map((j) => rows.get(`0,${j}`)),
+    [b, c, a, b, c, a, b],
+  );
+  // a value drawn by chance belongs to the cell's number: the same however far the region is open, or if it isn't
+  const chance = pick("a", "b", "c");
+  const [shut, one, two] = [0, 1, 2].map((open) => cellsOf(chance, open));
+  assert.deepEqual([shut.size, one.size, two.size], [25, 49, 81]);
+  for (const [at, fill] of shut) assert.equal(one.get(at), fill, at);
+  for (const [at, fill] of one) assert.equal(two.get(at), fill, at);
+  const past = [...one].filter(([at]) => !shut.has(at)).map(([, fill]) => fill);
+  assert.ok(new Set(past).size > 1);
+});
 
 test("edges: thin and long regions are filled too", async () => {
   const { row, blocks, turn } = covering(moquette);

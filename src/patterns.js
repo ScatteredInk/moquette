@@ -37,6 +37,7 @@ import {
   passedOn,
   reachesInto,
   reachOf,
+  ringsPast,
 } from "./edges.js";
 import { DEFAULTS } from "./defaults.js";
 
@@ -607,6 +608,12 @@ function near(c, view, reach) {
     y0 - pad < view[3]
   );
 }
+/** the same in a bend: could a cell's drawing be moved to where it shows? */
+function showsBent(c, { inBend }, reach) {
+  const [x0, y0, x1, y1] = bounds(c),
+    pad = reach * Math.max(x1 - x0, y1 - y0);
+  return inBend.shows([x0 - pad, y0 - pad, x1 + pad, y1 + pad], pad);
+}
 /** the part of the view a box covers */
 const meet = (view, b) => [
   Math.max(view[0], b[0]),
@@ -908,7 +915,7 @@ function bent(child, cell, ctx, frame, moves, finest) {
   const { past, shows } = reachOf(frame, moves, cell, by, (points) =>
     countWork(ctx, points * moves.length),
   );
-  return bendDrawing(drawnPast(child, cell, ctx, past), {
+  return bendDrawing(drawnPast(child, cell, ctx, past, { shows }), {
     move: bendingMove(frame, moves, ctx),
     finest: finest * frame.scale,
     box,
@@ -922,11 +929,11 @@ function bent(child, cell, ctx, frame, moves, finest) {
  * What `child` draws in a cell and past its edges, still to be bent: `past` is how far the bend reaches out from each side.
  * Its ids are its own, as every clip is given a new one, and so are its cells, which are bent one by one
  */
-function drawnPast(child, cell, ctx, past) {
+function drawnPast(child, cell, ctx, past, inBend) {
   return draw(child, cell, {
     ...ctx,
     open: { cell, by: past },
-    inBend: true,
+    inBend,
     view: bounds(outward(cell, past)),
     reuse: ctx.reuse && { n: 0, seen: new Map() },
     cellBlocks: null,
@@ -1214,6 +1221,8 @@ function drawNode(node, cell, ctx) {
           return keptOut(out, { ...cell, m: mul(at, cell.m) }, past, kc);
         };
         if (!near(c, ctx.view, reach)) continue; // a cell too far outside the region to show; nested lattices and recursion stop there
+        if (ctx.inBend?.shows && !showsBent(outward(c, by), ctx, reach))
+          continue;
         const kc = child(inner, "g", idx);
         if (clip) kc.clipped = c;
         // the nodes of a drawing that is left out, or written as a <use>, are not counted against MAX_NODES, and its ids
@@ -1248,12 +1257,16 @@ function drawNode(node, cell, ctx) {
             ...kc,
             view: shift(kc.view, -e, -f),
             cellBlocks: { n: 0 },
+            // the cell is drawn at the origin, and reachOf measures where things lie on the page
+            inBend: ctx.inBend && {},
             clipped: clip ? local : kc.clipped,
           },
           idx,
           translate(-e, -f),
         );
-        if (misses(drawnBounds(body, ctx.cut), shift(ctx.view, -e, -f))) {
+        const seen = reuse.seen.get(body),
+          drawn = seen?.drawn ?? drawnBounds(body, ctx.cut);
+        if (misses(drawn, shift(ctx.view, -e, -f))) {
           uncount();
           continue;
         } // drawn, but wholly outside the region
@@ -1262,7 +1275,6 @@ function drawNode(node, cell, ctx) {
           s += clipped(drawCell(c, kc, idx), c, clip && fresh());
           continue;
         } // shorter than a <use> would save
-        const seen = reuse.seen.get(body);
         if (seen) {
           uncount();
           s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`;
@@ -1270,7 +1282,7 @@ function drawNode(node, cell, ctx) {
         }
         const name = (reuse.n++).toString(36),
           id = makeId(ctx.ids, name);
-        reuse.seen.set(body, { id, e, f });
+        reuse.seen.set(body, { id, e, f, drawn });
         s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(writeBlockIds(body, ctx.ids, name), local, clip && makeId(ctx.ids, `${name}c`))}</g>`;
       }
       return s;
@@ -1301,23 +1313,20 @@ function drawNode(node, cell, ctx) {
         rings = "";
       const past = node.from === "cover" && count > 0 && openOf(ctx, cell);
       if (past) {
-        // larger rings, numbered back from the first, until one covers what is open
-        const [left, top, right, bottom] = past,
-          far = Math.hypot(
-            Math.max(cx + left, cell.w - cx + right),
-            Math.max(cy + top, cell.h - cy + bottom),
-          );
-        for (let k = -1, size = r; size < far && k > -MAX_CELLS; k--) {
+        const larger = (size, k) => {
           const kc = child(ctx, "c", { i: k, k });
-          const larger = drawnBeyond(ctx, () =>
+          return drawnBeyond(ctx, () =>
             node.ratio !== undefined
               ? size / resolve(node.ratio, kc, "ratio")
               : size + resolve(node.step, kc, "step") * short(cell),
           );
-          if (!(larger > size && larger < Infinity)) break;
-          size = larger;
-          rings = drawnBeyond(ctx, () => ring(size, kc)) + rings;
-        }
+        };
+        const about = { cell, by: past, cx, cy, most: MAX_CELLS };
+        // the largest lies under the rest
+        for (const [k, size] of ringsPast(about, larger))
+          rings =
+            drawnBeyond(ctx, () => ring(size, child(ctx, "c", { i: k, k }))) +
+            rings;
       }
       for (let k = 0; r > floor && k < count; k++) {
         const kc = child(ctx, "c", { i: k, k });
@@ -1762,8 +1771,8 @@ export const fit = (pattern, w, h, gridded = false) => {
  * opts: `{ colours: colour slot → hex, seed, id, params, patterns, shapes, minCell, clip, budget, layout, nest, depth, where,
  * named, bend, inBend, open }`; `layout(node, cell, ctx, open)` draws a layout node in a region, `nest` is the nesting of
  * subdivide and ref the drawing starts at, and `depth` the refs around it; `where` and `named` are the place of the drawing
- * and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` says that a perturb round the
- * drawing bends it, and `open` how far its cell's sides are open then, [left, top, right, bottom] (see edges.js)
+ * and the pattern's name, for errors; `bend` false draws what a perturb holds unbent; `inBend` is given when a perturb round
+ * the drawing bends it (see drawnPast), and `open` how far its cell's sides are open then, [left, top, right, bottom] (see edges.js)
  */
 export function paint(pattern, cell, opts) {
   const {
