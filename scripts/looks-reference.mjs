@@ -92,6 +92,10 @@ const GUIDE = {
   ],
   solid: ["Nodes", "../guide/layouts.html#nodes"],
   over: ["Nodes", "../guide/layouts.html#nodes"],
+  around: [
+    "Patterns that part round a cutout",
+    "../guide/layouts.html#patterns-that-part-round-a-cutout",
+  ],
   edge: ["Nodes", "../guide/layouts.html#nodes"],
   cutout: [
     ["Placing a cutout", "../guide/cutouts.html#placing-a-cutout"],

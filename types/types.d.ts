@@ -790,6 +790,29 @@ export type OverNode = {
     opacity?: Value<number> | undefined;
 };
 /**
+ * A layout node that draws its children over the same region, in order, as an `over` does, with the pattern of every fill in
+ * all but the last parting round the cutouts the last one holds. None of it is drawn inside their outlines, and the nearer it
+ * is, the farther it is pushed out. A cutout that isn't drawn parts nothing. Made by around().
+ */
+export type AroundNode = {
+    type: "around";
+    /**
+     * from 0 to 1: how much of what lies under a cutout is pushed out, counted from its outline inwards; the rest isn't drawn. At 0 the node draws as an `over`
+     */
+    strength?: Value<number> | undefined;
+    /**
+     * from 0.05 to 2, a fraction of the region's shorter side: how far past a cutout's outline anything moves, and never less than a tenth of the cutout's longer side
+     */
+    reach?: Value<number> | undefined;
+    /**
+     * two or more, drawn in order over the region; the last holds a cutout, itself or in a `box`, `over`, `split` or table
+     */
+    children: Array<LayoutNode | ValueNode>;
+    anchor?: string | undefined;
+    when?: Value<boolean> | undefined;
+    opacity?: Value<number> | undefined;
+};
+/**
  * A layout node that draws a stripe along one side of the region. Made by edge().
  */
 export type EdgeNode = {
@@ -1122,6 +1145,10 @@ export type SplitOptions = Omit<SplitNode, "type" | "axis" | "parts">;
  * The options of fill().
  */
 export type FillOptions = Omit<FillNode, "type" | "slot" | "pattern" | "key">;
+/**
+ * The options of around().
+ */
+export type AroundOptions = Omit<AroundNode, "type" | "children">;
 /**
  * The options of edge().
  */

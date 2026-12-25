@@ -4,6 +4,7 @@ import { digest } from "./draw-render.js";
 import {
   holed,
   ownPerturbed,
+  parted,
   perturbed,
   perturbedCases,
 } from "./perturb-cases.js";
@@ -22,13 +23,14 @@ export const digestCases = () =>
   ]);
 export const ownDigests = () => hashed(ownPerturbed);
 export const holedDigests = () => hashed(holed);
+export const partedDigests = () => hashed(parted);
 
 // node test/perturb-render.js --refresh-perturb rewrites the snapshot after a deliberate change to bending
 if (process.argv.includes("--refresh-perturb")) {
   const { writeFileSync } = await import("node:fs");
   writeFileSync(
     new URL("./perturb.snapshot.json", import.meta.url),
-    `${JSON.stringify({ ...digests(), ...ownDigests(), ...holedDigests() }, null, 2)}\n`,
+    `${JSON.stringify({ ...digests(), ...ownDigests(), ...holedDigests(), ...partedDigests() }, null, 2)}\n`,
   );
   console.log("perturb snapshot refreshed");
 }

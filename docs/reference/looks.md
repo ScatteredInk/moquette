@@ -361,6 +361,16 @@ A layout node that draws its children over the same region, in order. In code: [
 |---|---|---|---|
 | `children` | list of layout node, lookup, byVariant, byChoice or byContrast | required | drawn in order over the region |
 
+### `around`
+
+A layout node that draws its children over the same region, in order, as an `over` does, with the pattern of every fill in all but the last parting round the cutouts the last one holds. None of it is drawn inside their outlines, and the nearer it is, the farther it is pushed out. A cutout that isn't drawn parts nothing. In code: [`around()`](api/functions/around.html). Explained in [Patterns that part round a cutout](../guide/layouts.html#patterns-that-part-round-a-cutout).
+
+| option | type | default | what it does |
+|---|---|---|---|
+| `strength` | number, or a value | `.5` | from 0 to 1: how much of what lies under a cutout is pushed out, counted from its outline inwards; the rest isn't drawn. At 0 the node draws as an `over` |
+| `reach` | number, or a value | `.4` | from 0.05 to 2, a fraction of the region's shorter side: how far past a cutout's outline anything moves, and never less than a tenth of the cutout's longer side |
+| `children` | list of layout node, lookup, byVariant, byChoice or byContrast | required | two or more, drawn in order over the region; the last holds a cutout, itself or in a `box`, `over`, `split` or table |
+
 ### `edge`
 
 A layout node that draws a stripe along one side of the region. In code: [`edge()`](api/functions/edge.html). Explained in [Nodes](../guide/layouts.html#nodes).

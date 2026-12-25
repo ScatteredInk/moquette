@@ -38,7 +38,7 @@ import { PATTERNS, PATTERN_SHAPES, patternNamed, isOpen } from ${JSON.stringify(
 import { paint, region, fit } from ${JSON.stringify(here("../src/patterns.js"))};
 import { createGenerator, loadFont } from ${JSON.stringify(here("../src/index.js"))};
 import * as moquette from ${JSON.stringify(here("../src/index.js"))};
-import { clippedPieces, fadedFlat, holed, holesThatMeet, meetsWell, meetsWhole, multiplied, ownPerturbed, perturbed, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
+import { clippedPieces, fadedFlat, holed, holesThatMeet, meetsWell, meetsWhole, multiplied, ownPerturbed, parted, perturbed, strays } from ${JSON.stringify(here("../test/perturb-cases.js"))};
 import { changes, pairs, SIZE, svgOf } from ${JSON.stringify(here("../test/small-cases.js"))};
 import { drawings } from ${JSON.stringify(here("../test/draw-cases.js"))};
 import { formerLook } from ${JSON.stringify(here("../test/look-roles.js"))};
@@ -54,7 +54,7 @@ window.renderPatterns = () => Object.fromEntries(names.map((name) => [name,
 window.checksums = checksums;
 window.sharedPaths = sharedPaths;
 window.pathChecksums = pathChecksums;
-window.renderPerturbed = () => ({ ...perturbed(moquette), ...ownPerturbed(moquette), ...holed(moquette) });
+window.renderPerturbed = () => ({ ...perturbed(moquette), ...ownPerturbed(moquette), ...holed(moquette), ...parted(moquette) });
 // a square drawing, painted
 const penOf = async (svg, size = 160) => {
   const image = new Image();

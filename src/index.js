@@ -42,6 +42,7 @@ export {
   fill,
   solid,
   over,
+  around,
   edge,
   cutout,
   panels,
@@ -174,6 +175,7 @@ export { SHAPES, star, polygon, hankin } from "./geometry.js";
 /** @typedef {import('./types.js').FillNode} FillNode */
 /** @typedef {import('./types.js').SolidNode} SolidNode */
 /** @typedef {import('./types.js').OverNode} OverNode */
+/** @typedef {import('./types.js').AroundNode} AroundNode */
 /** @typedef {import('./types.js').EdgeNode} EdgeNode */
 /** @typedef {import('./types.js').CutoutNode} CutoutNode */
 /** @typedef {import('./types.js').PanelsNode} PanelsNode */

@@ -34,8 +34,8 @@ const STEPS = 8,
  * library's takes, and a hole for every so many edges it is parted round; and what is read of the moves counts too, past the first `FREE`, `READ` for each number or relief: a few
  * perturbations that use each other twice, or an `each` with many cells, are a great many moves
  */
+export const EDGES_IN_ONE = 5;
 const SUMS_IN_ONE = 20,
-  EDGES_IN_ONE = 5,
   FREE = 1000,
   READ = 20;
 /** how many looks for a move that may reach a point take as long as a move, and count as one */
@@ -784,8 +784,9 @@ function readMoves(list, at, first, given, here, add) {
  * Every written move has a place in the list, whether or not it moves anything, and its random values are keyed by the
  * place: so a perturbation round another never changes the other's numbers. A `use` has the places of the moves it names, so
  * that it is the same as the perturbation nested there; an `each` has one, and its moves places of their own in each cell.
- * @param {Array<{ name: string, settings?: object, within?: { ctx: object, refuse: (message: string) => never } }>} nodes
- *   `within`: a node a layout holds has a context and a place of its own
+ * @param {Array<{ name: string, settings?: object, within?: { ctx: object, refuse: (message: string) => never }, pushes?: (frame: object) => object[] }>} nodes
+ *   `within`: a node a layout holds has a context and a place of its own. One with `pushes`, a function of the frame, gives
+ *   its moves itself (around.js)
  * @param {{ w: number, h: number, scale?: number } | null} frame
  * @param {object} ctx  the context the nodes' values are resolved in, as a pattern node's; its `perturbations` are the look's
  *   own
@@ -851,7 +852,18 @@ export function movesOf(
       lattices = true;
     },
   };
+  const add = (one) => {
+    if (one.hole) holes.push({ ...one.hole, move: moves.length });
+    moves.push(one.made);
+    folds.push(one.folds);
+    said.push(one.said);
+    finest = Math.min(finest, one.finest);
+  };
   for (const node of nodes) {
+    if (node.pushes) {
+      if (frame) node.pushes(frame).forEach(add);
+      continue;
+    }
     const def = perturbationOf(node.name, ctx.perturbations),
       own = node.within,
       from = own
@@ -864,13 +876,7 @@ export function movesOf(
           }
         : here,
       given = settingsGiven(node, def, first, from);
-    readMoves(def.moves, `${node.name}'s moves`, first, given, from, (one) => {
-      if (one.hole) holes.push({ ...one.hole, move: moves.length });
-      moves.push(one.made);
-      folds.push(one.folds);
-      said.push(one.said);
-      finest = Math.min(finest, one.finest);
-    });
+    readMoves(def.moves, `${node.name}'s moves`, first, given, from, add);
     first += lengthOf(def);
   }
   return { moves, finest, folds, said, lattices, holes };

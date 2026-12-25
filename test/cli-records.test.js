@@ -3022,3 +3022,69 @@ test("a stored look with holes: render draws them in the items they are opened f
     /settings\.holds: sprinkle's holds must be a pattern node or false, not "base"; a colour is ground\('base'\)/,
   );
 });
+test("a stored look whose sleeves part round a label: render draws them, and changes lists the sleeves (#269 L26)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  delete look.layouts.picture;
+  delete look.sizes.picture;
+  const label = {
+    type: "cutout",
+    shape: "square",
+    size: [0.5, 0.2],
+    rotate: 5,
+    colour: "base",
+  };
+  const parted = (node) => ({
+    ...look,
+    layouts: {
+      ...look.layouts,
+      sleeve: Object.fromEntries(
+        Object.entries(look.layouts.sleeve).map(([k, side]) => [
+          k,
+          { ...node, children: [side, label] },
+        ]),
+      ),
+    },
+  });
+  for (const [name, saved] of Object.entries({
+    covered: parted({ type: "over" }),
+    parted: parted({ type: "around" }),
+    still: parted({ type: "around", strength: 0 }),
+    wrong: parted({ type: "around", strength: 2 }),
+  }))
+    writeFileSync(join(dir, `${name}.json`), JSON.stringify(saved));
+  const drafts = parseCollection(readFileSync(RECORDS, "utf8")).map(
+    ({ images, content, design, ...item }) => item,
+  );
+  writeFileSync(join(dir, "items.json"), formatCollection(drafts));
+  const run = (...args) => {
+    const r = moquette(dir, ...args, "--items", "items.json");
+    assert.equal(r.code, 0, r.err);
+    return r.out;
+  };
+  run("compose", "covered.json");
+  const drawn = (name) => {
+    run("render", `${name}.json`, "-o", name);
+    return Object.fromEntries(
+      files(join(dir, name))
+        .filter((f) => f.includes("sleeve") && f.endsWith(".svg"))
+        .map((f) => [f, readFileSync(join(dir, name, f), "utf8")]),
+    );
+  };
+  const [covered, sleeves, still] = ["covered", "parted", "still"].map(drawn);
+  assert.ok(Object.keys(sleeves).length > 1);
+  assert.deepEqual(still, covered);
+  for (const [file, svg] of Object.entries(sleeves))
+    assert.notEqual(svg, covered[file], file);
+  const changed = run("changes", "covered.json", "parted.json");
+  for (const { id } of drafts) assert.ok(changed.includes(id), changed);
+  const refused = moquette(dir, "vocabulary", "wrong.json");
+  assert.equal(refused.code, 1);
+  assert.match(
+    refused.err,
+    /around's strength must be a number from 0 to 1, not 2/,
+  );
+});

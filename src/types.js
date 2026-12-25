@@ -403,6 +403,20 @@
  */
 
 /**
+ * A layout node that draws its children over the same region, in order, as an `over` does, with the pattern of every fill in
+ * all but the last parting round the cutouts the last one holds. None of it is drawn inside their outlines, and the nearer it
+ * is, the farther it is pushed out. A cutout that isn't drawn parts nothing. Made by around().
+ * @typedef {object} AroundNode
+ * @property {'around'} type
+ * @property {Value<number>} [strength]  from 0 to 1: how much of what lies under a cutout is pushed out, counted from its outline inwards; the rest isn't drawn. At 0 the node draws as an `over`
+ * @property {Value<number>} [reach]  from 0.05 to 2, a fraction of the region's shorter side: how far past a cutout's outline anything moves, and never less than a tenth of the cutout's longer side
+ * @property {Array<LayoutNode | ValueNode>} children  two or more, drawn in order over the region; the last holds a cutout, itself or in a `box`, `over`, `split` or table
+ * @property {string} [anchor]
+ * @property {Value<boolean>} [when]
+ * @property {Value<number>} [opacity]
+ */
+
+/**
  * A layout node that draws a stripe along one side of the region. Made by edge().
  * @typedef {object} EdgeNode
  * @property {'edge'} type
@@ -544,6 +558,7 @@
 
 /** The options of split(). @typedef {Omit<SplitNode, 'type' | 'axis' | 'parts'>} SplitOptions */
 /** The options of fill(). @typedef {Omit<FillNode, 'type' | 'slot' | 'pattern' | 'key'>} FillOptions */
+/** The options of around(). @typedef {Omit<AroundNode, 'type' | 'children'>} AroundOptions */
 /** The options of edge(). @typedef {Omit<EdgeNode, 'type'>} EdgeOptions */
 /** The options of cutout(). @typedef {Omit<CutoutNode, 'type' | 'child'>} CutoutOptions */
 /** The options of panels(). @typedef {Omit<PanelsNode, 'type'>} PanelsOptions */

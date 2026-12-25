@@ -1,5 +1,6 @@
 // The holes in a bent drawing. Each is cut out of the drawing so far, which is what the node bends and what the holes before
-// it hold, and what it holds is drawn in it. The moves after a hole move its outline as they move the rest.
+// it hold, and what it holds is drawn in it. The moves after a hole move its outline as they move the rest,
+// but for one that `stays`, which is cut out where it is.
 //
 // The cuts are written as clip paths: the region's box and the outlines cut out of it, running the other way round. Outlines
 // that may lie over each other are never in one path, where what one takes out the other would put back: they are in several,
@@ -212,7 +213,7 @@ export function drawHoles(
     };
   const cuts = [];
   for (const hole of holes) {
-    hole.reached = reached(hole);
+    hole.reached = !hole.stays && reached(hole);
     const { outline, at } = hole;
     if (!outline.windings.length) continue;
     const cut = once(`cut ${hole.move}`, () => ({

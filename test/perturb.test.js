@@ -21,7 +21,12 @@ import {
   pictures,
   printed,
 } from "./perturb-cases.js";
-import { digestCases, holedDigests, ownDigests } from "./perturb-render.js";
+import {
+  digestCases,
+  holedDigests,
+  ownDigests,
+  partedDigests,
+} from "./perturb-render.js";
 
 const {
   createGenerator,
@@ -78,7 +83,7 @@ const pinned = JSON.parse(
 const casesOf = (wanted) =>
   Object.fromEntries(
     Object.entries(pinned).filter(
-      ([name]) => (/^(own|holes): /.exec(name)?.[1] ?? "") === wanted,
+      ([name]) => (/^(own|holes|around): /.exec(name)?.[1] ?? "") === wanted,
     ),
   );
 const bentCases = digestCases();
@@ -97,6 +102,9 @@ test("drawings bent by a look's own perturbations match the pinned snapshot", ()
 });
 test("drawings with holes match the pinned snapshot", () => {
   assert.deepEqual(holedDigests(), casesOf("holes"));
+});
+test("drawings whose patterns part round a sheet match the pinned snapshot", () => {
+  assert.deepEqual(partedDigests(), casesOf("around"));
 });
 
 test("a perturbation that moves nothing writes its child's own bytes", () => {
@@ -233,6 +241,7 @@ test("each pinned picture is within its recorded number of characters", () => {
     "seigaiha, drop": 31333,
     "seigaiha, sprinkle": 50753,
     "stripes, sprinkle": 5100,
+    "seigaiha, around a label": 49209,
   };
   const now = Object.fromEntries(
     Object.entries(pictures(moquette)).map(([k, svg]) => [k, svg.length]),
