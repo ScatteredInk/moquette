@@ -503,7 +503,16 @@ function roundFills(lib, dots) {
 }
 
 /** the same for perturbations a look defines, and the library's made as they are */
-export function ownPerturbed(lib) {
+export const ownPerturbed = (lib) =>
+  Object.fromEntries(
+    Object.entries(ownPerturbedCases(lib)).map(([name, draw]) => [
+      name,
+      draw(),
+    ]),
+  );
+
+/** the same, each case a function that draws it */
+export function ownPerturbedCases(lib) {
   const { perturb, layers, ground, repeat, shape } = lib,
     { checker, asanoha } = lib.PATTERNS;
   const dots = layers(
@@ -517,18 +526,15 @@ export function ownPerturbed(lib) {
       sizes.map((size) =>
         bend(lib, pattern, size, {}, { perturbations: mine }),
       );
-  out["own: curls and drift, the library's"] = ["curls", "drift"].flatMap(
-    (name) => own(perturb(name, {}, checker)),
-  );
+  out["own: curls and drift, the library's"] = () =>
+    ["curls", "drift"].flatMap((name) => own(perturb(name, {}, checker)));
   for (const name of Object.keys(mine))
-    out[`own: ${name}`] = [
+    out[`own: ${name}`] = () => [
       ...own(perturb(name, {}, checker)),
       ...own(perturb(name, {}, asanoha), SIZES.slice(0, 1)),
     ];
-  out["own: in a lattice's cells"] = own(
-    repeat({ across: 2 }, perturb("pebbles", {}, dots)),
-    SIZES.slice(0, 1),
-  );
+  out["own: in a lattice's cells"] = () =>
+    own(repeat({ across: 2 }, perturb("pebbles", {}, dots)), SIZES.slice(0, 1));
   return out;
 }
 

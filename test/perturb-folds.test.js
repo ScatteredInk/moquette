@@ -52,13 +52,16 @@ const pixelsOf = async (body, crisp, zoom) =>
   );
 
 // shapes of one colour with gaps between them, so that where a fold lays one over another nothing else covers the place
-const SHEETS = [
-  repeat({ across: 6 }, shape("square", { size: 0.7, colour: "a" })),
-  repeat({ lattice: "brick", across: 5 }, shape("circle", { colour: "a" })),
-];
+const SHEETS = {
+  squares: repeat({ across: 6 }, shape("square", { size: 0.7, colour: "a" })),
+  discs: repeat(
+    { lattice: "brick", across: 5 },
+    shape("circle", { colour: "a" }),
+  ),
+};
 for (const [name, bend] of Object.entries(FOLDS))
-  test(`a fold opens no hole: ${name}`, async () => {
-    for (const sheet of SHEETS) {
+  for (const [kind, sheet] of Object.entries(SHEETS))
+    test(`a fold opens no hole: ${kind}, ${name}`, async () => {
       const [apart, small] = await Promise.all(
         [NONE, []].map((leftOut) =>
           pixelsOf(drawn(bend(sheet), { leftOut }), false, 2),
@@ -69,8 +72,7 @@ for (const [name, bend] of Object.entries(FOLDS))
       for (let i = 2; i < small.length; i += 4)
         if (apart[i] < 70 && small[i] > 160) open++;
       assert.equal(open, 0);
-    }
-  });
+    });
 
 const DRAWINGS = {
   seigaiha: PATTERNS.seigaiha,
@@ -94,19 +96,25 @@ const TIPS = {
   "a fold, stirred": { carpet: 3, asanoha: 7, "rosette-12": 64 },
 };
 for (const [name, bend] of Object.entries(FOLDS))
-  for (const [key, pattern] of Object.entries(DRAWINGS))
-    test(`a folded drawing kept small is the picture drawn without: ${key}, ${name}`, async () => {
+  for (const [key, pattern] of Object.entries(DRAWINGS)) {
+    const compared = (crisp) => {
       const [whole, small] = [NONE, []].map((leftOut) =>
         drawn(bend(pattern), { leftOut }),
       );
       assert.ok(small.length < whole.length);
-      const compared = async (crisp) =>
-        Promise.all([whole, small].map((body) => pixelsOf(body, crisp, 3)));
+      return Promise.all(
+        [whole, small].map((body) => pixelsOf(body, crisp, 3)),
+      );
+    };
+    test(`a folded drawing kept small is the picture drawn without, no edge smoothed: ${key}, ${name}`, async () => {
       const [p, q] = await compared(true);
-      assert.equal(changed(p, q, SIZE * 3), 0, "no edge smoothed");
-      const [r, s] = await compared(false);
-      assert.equal(changed(r, s, SIZE * 3, 3), 0);
-      const squares = changed(r, s, SIZE * 3),
+      assert.equal(changed(p, q, SIZE * 3), 0);
+    });
+    test(`a folded drawing kept small is the picture drawn without, its edges smoothed: ${key}, ${name}`, async () => {
+      const [p, q] = await compared(false);
+      assert.equal(changed(p, q, SIZE * 3, 3), 0);
+      const squares = changed(p, q, SIZE * 3),
         most = TIPS[name][key] ?? 0;
       assert.ok(squares <= most, `changes ${squares}, over ${most}`);
     });
+  }

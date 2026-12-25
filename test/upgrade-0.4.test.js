@@ -64,28 +64,33 @@ test("0.4.0's records with the roles the error prints: no stored design draws di
   );
 });
 
-test("designs 0.4.0 composed under their contrast: found and dealt with as the Designs guide says", () => {
+/** designs 0.4.0 composed, some of them under their contrast, with the look moved to roles */
+const composedUnder = () => {
   const before = JSON.parse(read("./fixtures/examples-0.3/indigo.json"));
   const { collection } = previousVersion(before).compose(
     Array.from({ length: 30 }, (_, i) => ({ id: `item-${i}` })),
   );
   const look = movedLook(before),
     gen = createGenerator(look);
+  return { before, collection, look, gen, low: under(gen, collection) };
+};
+const under = (g, items) =>
+  items.flatMap((item) => g.problems(item)).filter((p) => p.kind === "colour");
+
+test("designs 0.4.0 composed under their contrast are found as the Designs guide says, and draw as they did", () => {
+  const { before, collection, gen, low } = composedUnder();
   assert.deepEqual(
     gen.changesSince(collection, previousVersion(before)),
     listed(),
   );
-  const under = (g, items) =>
-    items
-      .flatMap((item) => g.problems(item))
-      .filter((p) => p.kind === "colour");
-  const low = under(gen, collection);
   const first = Object.entries(low[0])
     .map(([k, v]) => `${k}: ${typeof v === "string" ? `'${v}'` : v}`)
     .join(", ");
   assert.ok(read("../docs/guide/designs.md").includes(`{ ${first} }`), first);
+});
 
-  // a lower `against`: nothing is listed, and nothing draws differently
+test("designs 0.4.0 composed under their contrast: with a lower `against` nothing is listed, and nothing draws differently", () => {
+  const { collection, look, gen, low } = composedUnder();
   const least = Math.min(...low.map((p) => p.contrast));
   const roles = Object.fromEntries(
     Object.entries(look.roles).map(([name, role]) => [
@@ -96,8 +101,10 @@ test("designs 0.4.0 composed under their contrast: found and dealt with as the D
   const lower = createGenerator({ ...look, roles });
   assert.deepEqual(under(lower, collection), []);
   assert.deepEqual(gen.changes(collection, lower), listed());
+});
 
-  // new colours, the rest of each design kept
+test("designs 0.4.0 composed under their contrast take new colours, the rest of each design kept", () => {
+  const { collection, gen, low } = composedUnder();
   let next = collection;
   const ids = new Set(low.map((p) => p.item));
   for (const id of ids) {
