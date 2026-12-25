@@ -17,7 +17,7 @@
   "nested": "bbd0ffd59acd695f",
   "faded": "21e99c030d56779f",
   "a fill that overprints inks": "1b080b9c4a4de105",
-  "a cutout that overprints inks": "c77b5c9eee081ff1",
+  "a cutout that overprints inks": "2c87ce478d6e37d0",
   "a fill that overprints all": "475f1b6318323b8c",
   "a cutout that overprints all": "b602d9c0568d348d",
   "edges, ground": "e9d652c554907b3f",
@@ -28,7 +28,9 @@
   "edges, turn": "783bd7369cd7567c",
   "edges, skew": "d46f5ce7cb186168",
   "edges, rings": "2acb865b37567272",
+  "edges, rays": "fec1826adcec5f62",
   "edges, a covering ink": "1caa2d8aa9d5798f",
-  "edges, layout nodes": "b34f6c73dd09fe9d",
-  "edges, a bend in blocks": "44183e6227ae4ca4"
+  "edges, layout nodes": "de9caf3915688665",
+  "edges, a bend in blocks": "44183e6227ae4ca4",
+  "edges, flat colours": "8fcf635891503026"
 }

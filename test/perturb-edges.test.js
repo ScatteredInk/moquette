@@ -139,6 +139,79 @@ test("edges: cells past the region are numbered on from its own", () => {
   assert.ok(new Set(past).size > 1);
 });
 
+test("edges: the cells of a row past the region are numbered on from its own", () => {
+  const colours = { a: "#aa0000", b: "#00bb00", c: "#0000cc" };
+  // the colour of each cell of a row of three, by its number; `open` is how many cells the row's two ends are open
+  const cellsOf = (colour, open) => {
+    const options = {
+      colours,
+      reuse: false,
+      seed: "s",
+      id: "r",
+      budget: { n: 0 },
+    };
+    if (open)
+      Object.assign(options, {
+        inBend: {},
+        open: [30 * open, 0, 30 * open, 0],
+      });
+    const pattern = row({ size: 1 / 3 }, ground(colour));
+    const svg = paint(pattern, region(0, 0, 90, 90), options);
+    const cells = new Map();
+    for (const [, d, fill] of svg.matchAll(
+      /<path d="([^"]+)" fill="([^"]+)"/g,
+    )) {
+      const [x0, , x1] = boxOf(pathCommands(d));
+      cells.set(Math.floor((x0 + x1) / 60), fill);
+    }
+    return cells;
+  };
+  const { a, b, c } = colours;
+  const cycled = cellsOf(cycle("a", "b", "c"), 2);
+  assert.deepEqual(
+    [-2, -1, 0, 1, 2, 3, 4].map((i) => cycled.get(i)),
+    [b, c, a, b, c, a, b],
+  );
+  // a value drawn by chance is the same however far the region is open, or if it isn't
+  const chance = pick("a", "b", "c");
+  const [shut, some, more] = [0, 2, 5].map((open) => cellsOf(chance, open));
+  assert.equal(shut.size, 3);
+  assert.ok(some.size >= 7 && more.size >= 13);
+  for (const [i, fill] of shut) assert.equal(some.get(i), fill, `${i}`);
+  for (const [i, fill] of some) assert.equal(more.get(i), fill, `${i}`);
+});
+
+test("edges: a flat colour in a bend has the hairline of a ground, unless it is faded or multiplies", () => {
+  const { over, solid } = moquette;
+  const flat = (options) =>
+    cutout({
+      shape: "square",
+      at: [0.5, 0.5],
+      size: [1, 1],
+      colour: "a",
+      ...options,
+    });
+  const lattice = (node) => repeat({ across: 3 }, node);
+  const drawn = (pattern) => bend(moquette, pattern, SIZE);
+  const bent = (node) => drawn(perturb("comb", {}, lattice(node)));
+  const hairline = 'stroke-width=".5"';
+  for (const node of [solid("a"), flat()]) {
+    assert.equal(bent(node), bent(ground("a")));
+    assert.ok(!drawn(lattice(node)).includes(hairline));
+  }
+  assert.ok(bent(flat({ overprint: "inks" })).includes(hairline));
+  for (const node of [
+    flat({ opacity: 0.5 }),
+    flat({ overprint: "all" }),
+    { ...over(solid("a"), solid("b")), opacity: 0.5 },
+    { ...layers(solid("a")), opacity: 0.5 },
+  ])
+    assert.ok(!bent(node).includes(hairline), JSON.stringify(node));
+  // the cells of a lattice faded as one meet as opaque ones do
+  const faded = { ...perturb("comb", {}, lattice(solid("a"))), opacity: 0.5 };
+  assert.ok(drawn(faded).includes(hairline));
+});
+
 test("edges: thin and long regions are filled too", async () => {
   const { row, blocks, turn } = covering(moquette);
   for (const size of [
