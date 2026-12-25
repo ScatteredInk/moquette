@@ -292,6 +292,82 @@ test("a flow follows a relief's level lines, and one number has none", () => {
   assert.equal(moving(mine, [{ name: "mine" }]).moves.length, 0);
 });
 
+test("a flow goes by the slope of a sum of waves as by one that is measured", () => {
+  const line = beside(30, [0.4, 0.3]),
+    waves = add(
+      multiply(0.03, wave(line, 0.7)),
+      multiply(-0.02, wave(beside(200, [0.1, 0.9], { whole: true }), 1.1)),
+      wave(beside(75, [0, 0]), 3),
+    );
+  const reliefs = { wave: wave(line, 0.7), waves, setting: "by" };
+  const points = [
+    [50, 50],
+    [12, 81],
+    [93, 7],
+    [-30, 140],
+  ];
+  for (const [name, by] of Object.entries(reliefs))
+    for (const size of [
+      [100, 100],
+      [160, 70],
+    ]) {
+      const to = (relief) =>
+        moving(
+          {
+            mine: {
+              settings: name === "setting" ? { by: 0 } : {},
+              moves: [flow({ by: relief })],
+            },
+          },
+          [
+            {
+              name: "mine",
+              settings: name === "setting" ? { by: waves } : {},
+            },
+          ],
+          size,
+        ).to;
+      // the larger of two has a sharp edge where they are equal, so its slope is measured
+      const [own, measured] = [
+        to(multiply(0.1, by)),
+        to(largest(multiply(0.1, by), -1e3)),
+      ];
+      for (const p of points) {
+        const [a, b] = [own(p), measured(p)];
+        assert.ok(
+          Math.abs(a[0] - b[0]) < 1e-5 && Math.abs(a[1] - b[1]) < 1e-5,
+          `${name} at ${p}: ${a}, not ${b}`,
+        );
+        if (p === points[0]) assert.notDeepEqual(a, p, name);
+      }
+    }
+  // an amount too large to be a number is refused as in any move
+  assert.throws(
+    () =>
+      made([flow({ by: multiply(1e308, multiply(1e308, wave(line, 1))) })]).to([
+        50, 50,
+      ]),
+    /mine's moves\[0\]\.by isn't a finite number at the point/,
+  );
+});
+
+test("drift works out each of its waves twice a step", () => {
+  const [move] = moving({}, [{ name: "drift" }]).moves,
+    { floor } = Math;
+  let calls = 0;
+  Math.floor = (n) => {
+    calls++;
+    return floor(n);
+  };
+  try {
+    move([0.4, 0.6]);
+  } finally {
+    Math.floor = floor;
+  }
+  // four waves, eight steps, and two whole numbers for the cosine of each
+  assert.equal(calls, 4 * 8 * 2 * 2);
+});
+
 test("each makes its moves at the cells a repeat with its options has, measured by the cell", () => {
   const right = push({ along: 0, by: 0.1 });
   for (const lattice of [
@@ -900,7 +976,7 @@ test("reading the library's perturbations counts nothing, and a point counts the
   for (const name of ["tine", "comb", "wave", "stir", "tilt"])
     assert.equal(count([50, 50], name), 1, name);
   assert.equal(count([50, 50], "stir", "comb"), 2);
-  // each step of a flow reads its amount eight times
+  // each step of a flow counts as eight moves
   assert.equal(count([50, 50], "drift"), 64);
   // where a move reaches no farther than a circle, 1 for finding whether it reaches the point
   assert.equal(count([50, 50], "fisheye"), 2);

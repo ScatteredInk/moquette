@@ -78,6 +78,35 @@ const joined = (relief, [first, ...others], number) => {
   };
 };
 
+/**
+ * A sum of waves along straight lines, each [high, right, down, start], as `high` times the sine of right·x + down·y + start:
+ * what a product with a number or a sum makes of such sums, or undefined when it isn't one
+ */
+function joinedWaves(relief, of, number) {
+  if (relief === "multiply" && number !== undefined && of.length === 2)
+    return of[1].waves?.map(([high, ...rest]) => [number * high, ...rest]);
+  return relief === "add" && of.every(({ waves }) => waves)
+    ? of.flatMap(({ waves }) => waves)
+    : undefined;
+}
+/** writes the slope of such a sum at a point, across and down, in `to`. A flow reads it at every step, so it is one loop */
+function slopeOfWaves(waves) {
+  const all = Float64Array.from(waves.flat());
+  return (x, y, to) => {
+    let across = 0,
+      down = 0;
+    for (let i = 0; i < all.length; i += 4) {
+      const right = all[i + 1],
+        below = all[i + 2],
+        steep = all[i] * cosine(right * x + below * y + all[i + 3]);
+      across += steep * right;
+      down += steep * below;
+    }
+    to[0] = across;
+    to[1] = down;
+  };
+}
+
 // A region's matrix comes from Math's sine, cosine and hypotenuse, whose last bits differ between engines. Rounded to a
 // 2³³rd it is the same in all of them: the numbers drawn with don't lie halfway between two of those
 const FINE = 8589934592;
@@ -127,14 +156,17 @@ const across = ({ w, h }, s, c) => w * Math.abs(s) + h * Math.abs(c);
 // an `each` measures lengths by the cell's shorter side, `side` in those units; it is 1 in the node's own region.
 /**
  * a relief's number at each point, from its options, read already: the functions `of`, places and numbers; and the region it
- * is written in. A distance keeps what it is measured `from`, and a dome of one the circle it is 0 outside, `within`
+ * is written in. A distance keeps what it is measured `from`, and a dome of one the circle it is 0 outside, `within`.
+ * The number of `beside` is right·x + down·y + start, its `line`, and a wave of it is a sum of one of the `waves` of joinedWaves
  */
 const AT = {
   beside: ({ along, at: [ax, ay], whole = false }, region) => {
     const s = sine(along * RADIAN),
       c = cosine(along * RADIAN),
       unit = whole ? across(region, s, c) : region.side;
-    return (x, y) => ((y - ay) * c - (x - ax) * s) / unit;
+    const far = (x, y) => ((y - ay) * c - (x - ax) * s) / unit;
+    far.line = [-s / unit, c / unit, (ax * s - ay * c) / unit];
+    return far;
   },
   distance: ({ at: [ax, ay], radius = 0 }, { side }) => {
     const far = (x, y) => length(x - ax, y - ay) / side - radius;
@@ -173,7 +205,9 @@ const AT = {
     },
   wave: ({ of, length: long }) => {
     const turns = (2 * Math.PI) / long;
-    return (x, y) => sine(turns * of(x, y));
+    const far = (x, y) => sine(turns * of(x, y));
+    if (of.line) far.waves = [[1, ...of.line.map((n) => turns * n)]];
+    return far;
   },
   ramp:
     ({ of, from, to }) =>
@@ -221,12 +255,13 @@ const MOVE = {
         dy = y - ay;
       return [ax + dx * c - dy * s, ay + dx * s + dy * c];
     },
-  // carried at a speed that is the slope of `by`, a quarter turn from the way it rises, for a time of 1, by the midpoint rule
+  // carried at a speed that is the slope of `by`, a quarter turn from the way it rises, for a time of 1, by the midpoint rule.
+  // The slope of a sum of waves is worked out; any other is measured between points a little way apart
   flow: ({ steps = STEPS }, by, side) => {
     const apart = SLOPE * side,
       time = side / steps / (2 * SLOPE),
       half = time / 2;
-    return ([px, py]) => {
+    const measured = ([px, py]) => {
       let x = px,
         y = py;
       for (let n = 0; n < steps; n++) {
@@ -237,9 +272,30 @@ const MOVE = {
       }
       return [x, y];
     };
+    const { slope } = by;
+    if (!slope) return measured;
+    const whole = (side * side) / steps,
+      middle = whole / 2,
+      to = new Float64Array(2);
+    return (p) => {
+      let [x, y] = p;
+      for (let n = 0; n < steps; n++) {
+        slope(x, y, to);
+        const mx = x + to[1] * middle,
+          my = y - to[0] * middle;
+        slope(mx, my, to);
+        x += to[1] * whole;
+        y -= to[0] * whole;
+      }
+      // an amount too large to be a number is refused where it is read
+      return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : measured(p);
+    };
   },
 };
-/** how many times a move reads its amount, from its options, for one that reads it more than once: a flow, eight a step */
+/**
+ * How many moves one counts as, from its options, for one that counts as more: a flow, eight a step, which is how often it
+ * reads an amount whose slope is measured
+ */
 const TIMES = { flow: ({ steps = STEPS }) => 8 * steps };
 
 /** a value of a node's settings or of its definition, resolved for the node: the same for every point */
@@ -470,7 +526,9 @@ function readerOf({ place, named, given, here }) {
     }
     note({ sums: v.of.length - 1, said: [v.relief, v.of.length] });
     const of = v.of.map((y, k) => amount(y, `${path}.of[${k}]`)),
-      far = joined(v.relief, of, constant(v.of[0], `${path}.of[0]`));
+      first = constant(v.of[0], `${path}.of[0]`),
+      far = joined(v.relief, of, first);
+    far.waves = joinedWaves(v.relief, of, first);
     if (v.relief === "divide") note({ divisors: of.slice(1) });
     if (v.relief === "multiply") far.within = smallestOf(of);
     return far;
@@ -675,6 +733,7 @@ function readMove(move, at, place, given, here) {
       );
     return n;
   };
+  if (far.waves) by.slope = slopeOfWaves(far.waves);
   const { by: _, ...table } = MOVES[move.move],
     its = options(move, table, ""),
     made = MOVE[move.move](its, by, region.side);
