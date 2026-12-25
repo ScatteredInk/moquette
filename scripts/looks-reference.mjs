@@ -170,6 +170,14 @@ const LIBRARY = {
     "carries the drawing along slow currents, different for each seed",
     "about how far the farthest point goes, of the shorter side",
   ],
+  drop: [
+    "opens a hole: the drawing parts round the outline of `shape`, which is cut out of it, and shows in it the pattern node `holds`, or with `false` what lies under the pattern",
+    "how much of what lies under the outline is pushed out, from 0 to 1; the rest isn't drawn",
+  ],
+  sprinkle: [
+    "a `drop` at every cell of a hexagonal lattice; `size` and `reach` are of a cell",
+    "as `drop`'s, for each",
+  ],
 };
 /** what each move of a perturbation does */
 const MOVE_DOES = {
@@ -178,6 +186,7 @@ const MOVE_DOES = {
     "slides the drawing away from `at` by the length `by`, or towards it below 0",
   twist: "turns the drawing round `at` by `by` degrees, clockwise",
   flow: "carries the drawing along the level lines of the relief `by`, farther where it is steeper, in `steps` steps (8 if left out)",
+  hole: "pushes the drawing out from under the outline of `shape`, by as much of it as `by` says and as far as `reach` past it, cuts the outline out, and draws there what `holds` is, clipped to it",
   use: "makes the moves of another perturbation, `name`, with the `settings` that differ from its defaults",
   each: "makes its `moves` once for every cell of a lattice, whose region is then the cell; its other options are a `repeat`'s",
 };
@@ -467,10 +476,14 @@ const TAKEN = {
   place: () => "place",
   flag: () => "`true` or `false`",
   word: ({ words }) => or(words.map((w) => `\`'${w}'\``)),
-  number: ({ above, least, most, whole }) =>
-    most !== undefined
-      ? `whole number from ${least} to ${most}`
-      : `${whole ? "whole number" : "number"}${above !== undefined ? ` above ${above}` : least !== undefined ? `, ${least} or more` : ""}`,
+  outline: () => "a setting that gives a shape's name",
+  node: () => "a setting that gives a pattern node, or `false`",
+  number: ({ plainly, whole, ...bounds }) => {
+    const { above, least, most } = plainly ?? bounds;
+    return most !== undefined
+      ? `${whole ? "whole number" : "number"} from ${least} to ${most}`
+      : `${whole ? "whole number" : "number"}${above !== undefined ? ` above ${above}` : least !== undefined ? `, ${least} or more` : ""}`;
+  },
 };
 /** the table of the moves, or of the reliefs, from the options each has and what each does */
 function kinds(head, options, does) {

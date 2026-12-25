@@ -4,7 +4,7 @@ import { data as ex } from './perturbations.data.js'
 
 # Perturbations
 
-A perturbation moves every point of a drawing by a rule. `perturb(name, settings, child)` is a [pattern node](/guide/patterns) that draws its child and bends it by a perturbation of moquette's library, such as a comb dragged through it, a stir or a fisheye, or by one [of your own](#writing-your-own). In a layout it stands [round a fill](#round-a-fill).
+A perturbation moves every point of a drawing by a rule. `perturb(name, settings, child)` is a [pattern node](/guide/patterns) that draws its child and bends it by a perturbation of moquette's library, such as a comb dragged through it, a stir or a [hole](#holes) it parts round, or by one [of your own](#writing-your-own). In a layout it stands [round a fill](#round-a-fill).
 
 <div class="example">
 
@@ -31,23 +31,26 @@ In JSON: `{ "type": "perturb", "name": "comb", "settings": { "along": 0, "streng
 | `tilt` | tips the page away at the top: what is above `at` draws in and shrinks, and what is below it grows | how fast. The region's height above `at`, size is divided by 1 + `strength`; half its height above, by 1 + half of it. Below, by 1 less as much, until `strength` times the distance, in heights, is `.75` and size is four times what it was; farther down it goes on growing, more slowly: five times where that product is 1 |
 | `curls` | a `stir` at every cell of a square lattice, `across` cells to the shorter side, turning by turns one way and the other | as `stir`'s, for each |
 | `drift` | carries the drawing along slow currents, which differ from one seed to another | about how far the farthest point goes, as a fraction of the shorter side |
+| `drop` | opens a [hole](#holes): the drawing parts round the outline of `shape`, which can hold a pattern | how much of what lies under the outline is pushed out, from 0 to 1 |
+| `sprinkle` | a `drop` at every cell of a hexagonal lattice, `across` cells to the shorter side | as `drop`'s, for each |
 
 Every setting and its default is in the [reference](/reference/looks#perturb). `gen.vocabulary.perturbations` and `moquette vocabulary` list the names.
 
 ## Settings
 
 - A place, `at`, is `[x, y]` in fractions of the region's width and height: `[.5, .5]` is the middle. It may lie outside the region.
-- What `at` places depends on the perturbation (`curls` and `drift` have none):
+- What `at` places depends on the perturbation (`curls`, `drift` and `sprinkle` have none):
   - `tine`: the line that is dragged, which runs through `at` in the direction `along`.
   - `comb`: the line of one tine, as `tine`'s. The others lie beside it, `spacing` apart on both sides.
   - `wave`: a line through `at` in the direction `along`, which stays still. The waves are counted from it.
   - `stir`, `fisheye`: the centre of the circle or the disc.
   - `tilt`: the point that stays still and keeps its size.
-- A length (`reach`, `radius`, `spacing`, `length`) is a fraction of the region's shorter side; in `curls`, of a cell's. `reach`, `spacing` and `length` are above 0, and `radius` is 0 or more.
+  - `drop`: the middle of the shape.
+- A length (`reach`, `radius`, `spacing`, `length`, and a `drop`'s `size`) is a fraction of the region's shorter side; in `curls` and `sprinkle`, of a cell's. `reach`, `spacing` and `length` are above 0, and `radius` is 0 or more.
 - An angle is in degrees, clockwise. `along` is the way the drawing is dragged: `0` to the right, `90` down.
 - `reach` is the distance from the line of a `tine`, or the circle of a `stir`, at which the drawing moves about half as far as on it; at three times that distance, about a quarter as far. For a `comb`, whose tines are narrower, it moves about a quarter as far at `reach`. So a small `reach` cuts a narrow furrow, and a large one moves everything near it.
-- A `strength` below 0 bends the other way.
-- A `strength` can [differ from point to point](#a-strength-that-varies).
+- A `strength` below 0 bends the other way. That of a `drop` or a `sprinkle` is from 0 to 1, and one number.
+- Any other `strength` can [differ from point to point](#a-strength-that-varies).
 - A setting can be a [value](/guide/patterns#values), worked out once for the node. The name can't be one: to choose between two perturbations, give a table of two `perturb` nodes where a child stands.
 
 <div class="example">
@@ -109,7 +112,7 @@ The other [reliefs](#reliefs) are listed below, with the way each reads `along`.
 
 - Places and lengths are of the region the perturbation bends, as its settings' are.
 - Any number or place in a relief can be a [value](/guide/patterns#values), worked out once for the node: `multiply(param('storm', 0), ramp(…))` leaves an item without the param as it was, byte for byte. A value can't give a relief.
-- Of the library's settings, only `strength` can be a relief, and in a perturbation of [your own](#writing-your-own), a setting used only in amounts. Every other is one number, or one place, for the whole region.
+- Of the library's settings, only `strength` can be a relief, except a `drop`'s or a `sprinkle`'s, and in a perturbation of [your own](#writing-your-own), a setting used only in amounts. Every other is one number, or one place, for the whole region.
 - It names no settings: a string in it is refused.
 - A strength that grows without end across the region, such as `multiply(-3, beside(0, [0, 0]))` on a `tine`, can leave part of the page bare: what it brings in lies farther out than the drawing is carried past its edges. A relief that stays between two values, such as `ramp` or `dome`, doesn't.
 
@@ -125,6 +128,43 @@ Where a strength changes faster than the drawing has room for, the drawing is la
 </div>
 
 This happens where a push, such as a comb's, weakens quickly in the direction it drags, and in a `fisheye` stronger than 1.25. Shapes keep the order they are painted in, so a later one lies on top on both sides of the fold. Where a strong bend folds a shape over itself, the ground can show through it. A ramp over a longer distance, or a lower strength, unfolds it.
+
+## Holes
+
+`drop` opens a hole in the drawing. What lies under the outline of a shape is pushed out from under it, the drawing round it closes up to make room, and the outline is cut out. `sprinkle` opens one at every cell of a lattice.
+
+<div class="example">
+
+<div v-html="ex.examples.drop.code"></div>
+
+<div v-html="ex.examples.drop.svg"></div>
+</div>
+
+- `shape` is any [shape](/reference/shapes), of moquette's or the look's own, or a value whose names are written in the look, as a [cutout's](/guide/cutouts) is; a `param` can't give it. `size` and `rotate` are as a pattern's `shape` takes them.
+- `holds` is a pattern node, drawn in the box of the outline, turned with it, as a shape's child is; a table that gives one; or `false`, the default, and what lies under the pattern shows through. It can hold any pattern, one with holes of its own too. A layout node can't stand there.
+- `reach` is how far past the outline anything moves, from `.05` to `2`, and never less than a tenth of the outline's longer side. Beyond it the drawing is as it was.
+- `size`, `strength`, `rotate` and `reach` are each one number for the hole. A value that gives a `strength` or a `reach` out of its range is taken as the nearest end of it.
+- A shape that isn't seen whole from its middle, such as a crescent, a ring or an L, is parted round the smallest outline without hollows that holds it. Its hollow shows the drawing from under its middle, enlarged; at a strength of 1 that is one flat colour of it.
+- An outline less than a unit across, either way, makes no hole.
+
+With `strength`, more of what lies under the outline is kept. At 1 all of it is: every line runs round the hole, close together. At less, only the part of it nearest the edge is pushed out, and what is farther in isn't drawn:
+
+<div class="art-grid">
+<figure v-for="s in ex.holes" :key="s.strength"><div v-html="s.svg"></div><figcaption>strength: {{ s.strength }}</figcaption></figure>
+</div>
+
+What a `sprinkle` holds is drawn for each hole, and `cycle`, `cycleBy` and `step` in it count the holes:
+
+<div class="example">
+
+<div v-html="ex.examples.sprinkle.code"></div>
+
+<div v-html="ex.examples.sprinkle.svg"></div>
+</div>
+
+A hole is made in its turn, as any perturbation is. One put round it, a `comb` say, bends the hole and what it holds; a hole put round a `comb` keeps its shape. Where two meet, the later is cut out of the first and of what it holds.
+
+The drawing is cut half a unit inside the outline, so that no seam shows between it and what the hole holds. Where the pattern overprints, the two print over each other in that half unit, as a fine dark line.
 
 ## Where it stands
 
@@ -258,6 +298,7 @@ A perturbation the library has nothing like is written with moves of its own. A 
 | `swell({ at, by })` | away from the place `at`, by a length; below 0, towards it |
 | `twist({ at, by })` | round the place `at`, by an angle, clockwise |
 | `flow({ by, steps })` | along the [level lines](#flow) of `by` |
+| `hole({ at, shape, size, rotate, by, reach, holds })` | out from under an outline, which is [cut out](#a-hole) |
 | `use(name, settings)` | as another perturbation does |
 | `each(lattice, …moves)` | by its moves, once for [every cell of a lattice](#at-every-cell-of-a-lattice) |
 
@@ -341,6 +382,20 @@ The landscape has to be smooth. A `dome` of a `distance` is, and so is a `wave`.
 
 It is made in `steps` short steps, 8 unless given and at most 64. More follow a strong flow more closely, and each takes the [work](#output) of eight moves, since it reads the amount at eight places round the point.
 
+### A hole
+
+`hole` is the move of `drop`: the drawing parts round an outline, by as much as `by` says, and the outline is cut out of it. The moves after it bend the hole with the rest.
+
+<div class="example">
+
+<div v-html="ex.examples.windows.code"></div>
+
+<div v-html="ex.examples.windows.svg"></div>
+</div>
+
+- `shape` and `holds` are each the name of a setting. The setting's default is a shape's name, `form: 'arch'`, and for what it holds, `false`: a definition holds no pattern or colour, so a node is given where the perturbation is applied. `holds` can be left out.
+- `size`, `rotate`, `by` and `reach` are each one number for the whole hole, not a relief: `size` is above 0, `by` from 0 to 1 and `reach` from .05 to 2. `rotate` can be left out.
+
 ### In a look
 
 A definition is plain data, so a look with one can be stored as JSON, and the constructors return the same objects:
@@ -369,7 +424,7 @@ A definition is plain data, so a look with one can be stored as JSON, and the co
 
 ## What is bent
 
-- Fills, lines, clips and the shapes of cutouts, and layout nodes in a pattern, such as `split` and `fill`.
+- Fills, lines, clips, what a [hole](#holes) holds and the shapes of cutouts, and layout nodes in a pattern, such as `split` and `fill`.
 - A line is bent along its middle and keeps its width and dashes.
 - Inks that [overprint](/guide/layouts#overprint) are bent with the rest. One that overprints `'all'` still multiplies with what lies under it:
 
@@ -392,6 +447,7 @@ Bending has a limit on work for one drawing, counted over all its perturbations,
 
 - 10 for each point an outline is followed to, and 3 for each character of path data written.
 - 1 for each move of a point, or of one tried to find how far the edges go on, and 8 for each step of a `flow`. A move that ends at a circle, as those of `curls` do, counts only for the points inside it, and finding which moves reach a point counts 1.
+- For a hole, 1 for every five edges of the outline it parts round, for each point it can reach. What it holds counts as any drawing does.
 
 Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less. `drift` takes the most of the library's perturbations, and can pass the limit in a long, thin strip of a fine pattern: a coarser pattern or a thicker strip takes less.
 

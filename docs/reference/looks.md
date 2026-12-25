@@ -67,7 +67,7 @@ A perturbation: its settings and its moves, as the library's are written in PERT
 
 | key | type | default | what it does |
 |---|---|---|---|
-| `settings` | object |  | each setting's name and default; `null` for one that must be given |
+| `settings` | object |  | each setting's name and default; `null` for one that must be given. One that a hole's `shape` takes is a shape's name, and one that its `holds` takes is `false` |
 | `moves` | list of move | required | one move or more, made in the order written |
 
 A move is `{ move: kind, … }`:
@@ -78,6 +78,7 @@ A move is `{ move: kind, … }`:
 | [`swell`](api/functions/swell.html) | `at`: place; `by`: number or relief | slides the drawing away from `at` by the length `by`, or towards it below 0 |
 | [`twist`](api/functions/twist.html) | `at`: place; `by`: number or relief | turns the drawing round `at` by `by` degrees, clockwise |
 | [`flow`](api/functions/flow.html) | `by`: relief; `steps`: whole number from 1 to 64, optional | carries the drawing along the level lines of the relief `by`, farther where it is steeper, in `steps` steps (8 if left out) |
+| [`hole`](api/functions/hole.html) | `at`: place; `shape`: a setting that gives a shape's name; `size`: number above 0; `rotate`: number, optional; `by`: number from 0 to 1; `reach`: number from 0.05 to 2, optional; `holds`: a setting that gives a pattern node, or `false`, optional | pushes the drawing out from under the outline of `shape`, by as much of it as `by` says and as far as `reach` past it, cuts the outline out, and draws there what `holds` is, clipped to it |
 | [`use`](api/functions/use.html) | `name`: a perturbation's name; `settings`: object | makes the moves of another perturbation, `name`, with the `settings` that differ from its defaults |
 | [`each`](api/functions/each.html) | `lattice`: `'square'`, `'rect'`, `'brick'` or `'hex'`, optional; `across`: number above 0, optional; `cell`: number above 0, optional; `aspect`: number above 0, optional; `offset`: number, optional; `bleed`: whole number, 0 or more, optional; `moves`: list of moves | makes its `moves` once for every cell of a lattice, whose region is then the cell; its other options are a `repeat`'s |
 
@@ -307,6 +308,8 @@ The library, each perturbation with its settings and their defaults. A `strength
 | `tilt` | tips the page away at the top | `at` `[.5, .5]`, `strength` `.6` | how fast size changes up the page, counted in the region's height |
 | `curls` | a `stir` at every cell of a square lattice, turning by turns one way and the other | `across` `3`, `radius` `.2`, `strength` `250`, `reach` `.11` | as `stir`'s, for each |
 | `drift` | carries the drawing along slow currents, different for each seed | `strength` `.08` | about how far the farthest point goes, of the shorter side |
+| `drop` | opens a hole: the drawing parts round the outline of `shape`, which is cut out of it, and shows in it the pattern node `holds`, or with `false` what lies under the pattern | `at` `[.5, .5]`, `shape` `'circle'`, `size` `.3`, `rotate` `0`, `strength` `.5`, `reach` `.4`, `holds` `false` | how much of what lies under the outline is pushed out, from 0 to 1; the rest isn't drawn |
+| `sprinkle` | a `drop` at every cell of a hexagonal lattice; `size` and `reach` are of a cell | `across` `4`, `shape` `'circle'`, `size` `.4`, `rotate` `0`, `strength` `.5`, `reach` `.4`, `holds` `false` | as `drop`'s, for each |
 
 ## Layout nodes
 

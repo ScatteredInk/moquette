@@ -287,13 +287,18 @@
 
 /**
  * A move of a perturbation: slides every point of the drawing. `move` is its kind, and the other options go with the kind.
- * Made by push(), swell(), twist(), flow(), use() and each().
+ * Made by push(), swell(), twist(), flow(), hole(), use() and each().
  * @typedef {object} MoveNode
- * @property {'push' | 'swell' | 'twist' | 'flow' | 'use' | 'each'} move
- * @property {Relief} [by]  how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed. At 0 the move does nothing
+ * @property {'push' | 'swell' | 'twist' | 'flow' | 'hole' | 'use' | 'each'} move
+ * @property {Relief} [by]  how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out. At 0 the move does nothing
  * @property {Setting<number>} [along]  of push: the direction, in degrees
- * @property {Setting<[number, number]>} [at]  of swell and twist: the centre
+ * @property {Setting<[number, number]>} [at]  of swell and twist: the centre; of hole: where the middle of the shape stands
  * @property {Setting<number>} [steps]  of flow: how many steps it is made in, from 1 to 64 (default 8)
+ * @property {string} [shape]  of hole: the setting that names the shape whose outline is cut out
+ * @property {Setting<number>} [size]  of hole: the shape's size, as a fraction of the region's shorter side
+ * @property {Setting<number>} [rotate]  of hole: degrees the shape is turned, clockwise (default 0)
+ * @property {Setting<number>} [reach]  of hole: how far past the outline the drawing moves, from 0.05 to 2
+ * @property {string | false} [holds]  of hole: the setting that gives the pattern node drawn in it, or `false` for nothing (default false)
  * @property {string} [name]  of use: the perturbation whose moves are made
  * @property {Record<string, Setting<any> | Relief>} [settings]  of use: the settings that differ from its defaults
  * @property {EachOptions['lattice']} [lattice]  of each, as are the options below: see EachOptions
@@ -309,16 +314,17 @@
  * A perturbation: its settings and its moves, as the library's are written in PERTURBATIONS and a look's own in
  * `perturbations`. In `moves`, a string is the name of a setting.
  * @typedef {object} Perturbation
- * @property {Record<string, number | [number, number] | boolean | null>} [settings]  each setting's name and default; `null` for one that must be given
+ * @property {Record<string, number | [number, number] | boolean | string | null>} [settings]  each setting's name and default; `null` for one that must be given. One that a hole's `shape` takes is a shape's name, and one that its `holds` takes is `false`
  * @property {MoveNode[]} moves  one move or more, made in the order written
  */
 
 /**
  * The settings of a perturbation that differ from its defaults, by name: each a number, a place `[x, y]`, `true` or
- * `false`, or a value that gives one. A `strength` may also be a relief, a number that differs from point to point. A place
- * is a fraction of the region's width and height, a length a fraction of its shorter side, and an angle in degrees,
- * clockwise.
- * @typedef {Record<string, Value<number | boolean | [number, number]> | [Value<number>, Value<number>] | ReliefNode>} PerturbationSettings
+ * `false`, or a value that gives one; for the `shape` of a hole, a shape's name or a value whose names are written in the
+ * look; and for what it `holds`, a pattern node, a table that gives one, or `false`. A `strength` may also be a relief, a
+ * number that differs from point to point, but for a hole's. A place is a fraction of the region's width and height, a length
+ * a fraction of its shorter side, and an angle in degrees, clockwise.
+ * @typedef {Record<string, Value<number | boolean | string | [number, number]> | [Value<number>, Value<number>] | ReliefNode | PatternNode>} PerturbationSettings
  */
 
 /**

@@ -3,11 +3,17 @@
 
 const FIRST = ["tine", "comb", "wave", "stir", "fisheye", "tilt"];
 /** the library's perturbations, in the order they are listed */
-export const NAMES = [...FIRST, "curls", "drift"];
+export const NAMES = [...FIRST, "curls", "drift", "drop", "sprinkle"];
 const SIZES = [
   [160, 160],
   [50, 160],
   [480, 20],
+];
+const CRESCENT = [
+  ["M", 0, -0.5],
+  ["A", 0.5, 1, 1, 0, 0.5],
+  ["A", 0.6, 0, 0, 0, -0.5],
+  ["Z"],
 ];
 const COLOURS = {
   base: "#1d2a6b",
@@ -408,6 +414,120 @@ export function ownPerturbed(lib) {
   return out;
 }
 
+/** drawings with holes: name → the drawings */
+export function holed(lib) {
+  const { cycle, ground, layers, perturb, repeat, shape } = lib,
+    { checker, seigaiha, stripes } = lib.PATTERNS;
+  const dots = layers(
+    ground("base"),
+    repeat({ across: 4 }, shape("circle", { size: 0.7, colour: "a" })),
+  );
+  const at = (pattern, sizes = SIZES.slice(0, 1), node = {}, extra = {}) =>
+    sizes.map((size) => bend(lib, pattern, size, node, extra));
+  const out = {
+    "holes: a drop": [
+      ...at(perturb("drop", {}, seigaiha), SIZES),
+      ...at(perturb("drop", { strength: 1, rotate: 20 }, stripes)),
+    ],
+    "holes: a drop that holds a pattern": ["star(5,2)", "arch", "arc"].flatMap(
+      (shape) =>
+        at(perturb("drop", { shape, size: 0.6, holds: dots }, seigaiha)),
+    ),
+    "holes: a drop, then a comb": at(
+      perturb("comb", {}, perturb("drop", { holds: dots }, seigaiha)),
+    ),
+    "holes: a comb, then a drop": at(
+      perturb(
+        "drop",
+        { shape: "square", holds: ground("a") },
+        perturb("comb", {}, checker),
+      ),
+    ),
+    "holes: a sprinkle": [
+      ...at(
+        perturb("sprinkle", { holds: ground(cycle("a", "b", "c")) }, seigaiha),
+      ),
+      ...at(perturb("sprinkle", { shape: "diamond", strength: 1 }, stripes)),
+    ],
+    "holes: two that meet": at(
+      perturb(
+        "drop",
+        { at: [0.6, 0.5] },
+        perturb("drop", { at: [0.4, 0.5], holds: ground("c") }, seigaiha),
+      ),
+    ),
+    "holes: in a lattice's cells": at(
+      repeat({ across: 2 }, perturb("drop", { holds: ground("c") }, dots)),
+    ),
+    "holes: in a turned region": at(
+      lib.turn(25, perturb("drop", { holds: ground("c") }, seigaiha)),
+    ),
+    "holes: in films": ["inks", "all"].flatMap((overprint) =>
+      at(perturb("drop", { holds: ground("b") }, dots), undefined, {
+        overprint,
+      }),
+    ),
+    // a move of the look's own, with an outline of the look's own that parts round its hull
+    "holes: a look's own": at(
+      perturb("moons", { holds: ground("c") }, seigaiha),
+      undefined,
+      {},
+      {
+        userShapes: { crescent: CRESCENT },
+        perturbations: {
+          moons: {
+            settings: { shape: "crescent", strength: 0.5, holds: false },
+            moves: [
+              lib.each(
+                { lattice: "square", across: 2 },
+                lib.hole({
+                  at: [0.5, 0.5],
+                  shape: "shape",
+                  size: 0.6,
+                  rotate: lib.cycle(0, 90),
+                  by: "strength",
+                  reach: 0.3,
+                  holds: "holds",
+                }),
+              ),
+            ],
+          },
+        },
+      },
+    ),
+  };
+  return out;
+}
+
+/** two holes that meet, the later holding nothing: the ground shows in all of it, and what the first holds beside it */
+export function holesThatMeet(lib) {
+  const { ground, perturb } = lib;
+  const svg = bend(
+    lib,
+    perturb(
+      "drop",
+      { at: [0.6, 0.5] },
+      perturb("drop", { at: [0.4, 0.5], holds: ground("c") }, ground("a")),
+    ),
+    [160, 160],
+  );
+  const [under, held, child] = [COLOURS.under, COLOURS.c, COLOURS.a].map(
+    (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)),
+  );
+  return [
+    {
+      svg,
+      points: [
+        [80, 80, under],
+        [96, 80, under],
+        [115, 80, under],
+        [50, 80, held],
+        [80, 20, child],
+      ],
+    },
+  ];
+}
+
 /** the named pictures whose raw size is recorded, drawn at 240 by 240 */
 export function pictures(lib) {
   const { perturb, PATTERNS } = lib,
@@ -423,6 +543,17 @@ export function pictures(lib) {
     "seigaiha, comb, overprint all": picture("comb", "seigaiha", {
       overprint: "all",
     }),
+    "seigaiha, drop": picture("drop", "seigaiha"),
+    "seigaiha, sprinkle": bend(
+      lib,
+      perturb(
+        "sprinkle",
+        { holds: lib.ground(lib.cycle("a", "b", "c")) },
+        PATTERNS.seigaiha,
+      ),
+      size,
+    ),
+    "stripes, sprinkle": picture("sprinkle", "stripes"),
   };
 }
 

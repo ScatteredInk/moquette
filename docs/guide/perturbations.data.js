@@ -89,6 +89,22 @@ return layers(lookup('weather', {
   ground('b'),
   rays({ count: 16, colour: cycle('base', null) }),
 ))`,
+  drop: `perturb('drop', { shape: 'star(5,2)', size: .5, holds: ground('c') },
+  layers(
+    ground('b'),
+    row({ size: .05 }, ground(cycle('base', null))),
+  ))`,
+  sprinkle: `perturb('sprinkle', {
+  across: 3, size: .5,
+  holds: layers(
+    ground(cycle('a', 'c')),
+    shape('circle', { size: .5, colour: 'b' }),
+  ),
+}, layers(
+  ground('b'),
+  repeat({ lattice: 'square', across: 12 },
+    shape('square', { colour: cycleBy('checker', 'base', null) })),
+))`,
   whole: `perturb('stir', {}, layers(
   ground('b'),
   repeat({ lattice: 'square', across: 4 },
@@ -192,6 +208,25 @@ patterns: {
       shape('square', { colour: cycleBy('checker', 'base', null) })),
   )),
 }`,
+  windows: `perturbations: {
+  windows: {
+    settings: { form: 'arch', strength: .7, holds: false },
+    moves: [
+      each({ across: 2 },
+        hole({
+          at: [.5, .5], shape: 'form', size: .5,
+          by: 'strength', reach: .3, holds: 'holds',
+        })),
+      use('wave', { strength: .03 }),
+    ],
+  },
+},
+patterns: {
+  house: perturb('windows', { holds: ground('c') }, layers(
+    ground('b'),
+    row({ size: 1 / 16 }, ground(cycle('base', null))),
+  )),
+}`,
   eddies: `perturbations: {
   eddies: {
     settings: { strength: .05 },
@@ -291,6 +326,10 @@ export default {
       library: Object.keys(PERTURBATIONS).map((name) => ({
         name,
         svg: svgOf(perturb(name, {}, SQUARES), 160, 160),
+      })),
+      holes: [1, 0.5, 0.1].map((strength) => ({
+        strength,
+        svg: svgOf(perturb("drop", { strength }, SQUARES), 160, 160),
       })),
       strengths: [0, 0.05, 0.1, 0.2].map((strength) => ({
         strength,

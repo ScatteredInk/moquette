@@ -57,6 +57,7 @@ export {
   swell,
   twist,
   flow,
+  hole,
   use,
   each,
   beside,

@@ -32,7 +32,15 @@ import { mitreTips } from "./outline.js";
 import { bendDrawing, pathCommands } from "./bend.js";
 import { allowance, widthGiven } from "./compact.js";
 import { foldedSquares } from "./folds.js";
-import { frameOf, movePoint, movesOf, moveThrough } from "./moves.js";
+import { drawHoles } from "./holes.js";
+import {
+  frameOf,
+  movePoint,
+  movesOf,
+  moveThrough,
+  reachedAfter,
+} from "./moves.js";
+import { inset, outlineOf } from "./outlines.js";
 import {
   discCovers,
   outward,
@@ -940,6 +948,7 @@ function drawPerturb(node, cell, ctx) {
     read = (past) =>
       movesOf(thin ? [] : nodes, frame, ctx, refuse, {
         cells: cellsIn,
+        outline: outlinesFor(ctx),
         strip: alone,
         past,
         count: (work) => countWork(ctx, work),
@@ -954,7 +963,11 @@ function drawPerturb(node, cell, ctx) {
       ? leaving({ ...inner, round: round?.place }, (own) =>
           bent(child, cell, own, frame, bend, read),
         )
-      : draw(child, cell, inner);
+      : draw(child, cell, inner) +
+          // the pass that only finds inks finds those of what holes hold as well
+          (frame ? bend.holes : [])
+            .map((hole) => heldBy(hole, cell, inner, false)?.svg ?? "")
+            .join("");
   };
   for (const one of nodes) {
     const within = write;
@@ -987,7 +1000,7 @@ function bent(child, cell, ctx, frame, bend, read) {
     spend = (work) => {
       allowed.left -= work;
     },
-    { moves, finest, folds, said, past, shows } = reaching(
+    { moves, finest, folds, said, past, shows, holes } = reaching(
       bend,
       read,
       frame,
@@ -997,8 +1010,16 @@ function bent(child, cell, ctx, frame, bend, read) {
     ),
     clipping = whole || cell === ctx.clipped ? null : boxPath(shown),
     how = `${said} ${frame.w} ${frame.h} ${frame.onPage} ${box}`,
-    svg = drawnPast(child, cell, ctx, past, { shows });
-  return bentAlike(ctx, `${how} ${past} ${clipping} ${svg}`, (newId) => {
+    svg = drawnPast(child, cell, ctx, past, { shows }),
+    // a hole out of sight is one more push
+    reachesHole = holes.length ? reachedAfter(moves) : null,
+    reached = ({ box, move }) => reachesHole(box, move),
+    open = holes.map((hole) => ({
+      ...hole,
+      held: heldBy(hole, cell, ctx, reached(hole)),
+    })),
+    all = open.reduce((s, { held }) => s + (held ? ` ${held.svg}` : ""), svg);
+  return bentAlike(ctx, `${how} ${past} ${clipping} ${all}`, (newId) => {
     const folding = { reached: false },
       folded = foldsOf(moves, folds, said, foldBox(cell, past), ctx, spend);
     const mark =
@@ -1006,23 +1027,102 @@ function bent(child, cell, ctx, frame, bend, read) {
       ((i, p) => {
         if (folded[i]?.(p)) folding.reached = true;
       });
-    return bendDrawing(svg, {
-      move: bendingMove(frame, moves, ctx, { before: mark }),
-      early: bendingMove(frame, moves, ctx, { count: spend, before: mark }),
-      again: bendingMove(frame, moves, ctx, { count: spend, each: 0 }),
+    const move = bendingMove(frame, moves, ctx, { before: mark }),
+      early = bendingMove(frame, moves, ctx, { count: spend, before: mark }),
+      again = bendingMove(frame, moves, ctx, { count: spend, each: 0 }),
+      written = (characters) => count(WRITTEN * characters),
+      after = (to, place) => (place < 0 ? to : (p) => to(p, place));
+    /** how what the moves after a place in their list bend is bent */
+    const bending = (place) => ({
+      move: after(move, place),
+      early: after(early, place),
+      again: after(again, place),
       folding,
       finest: finest * frame.scale,
       box,
       clip: clipping,
       newId,
       idLength: ctx.ids.prefix.length + 3,
-      written: (characters) => count(WRITTEN * characters),
+      written,
       allowed,
       shows,
       leftOut: ctx.leftOut,
-      kept: keptFor(ctx, how),
+      kept: keptFor(ctx, place < 0 ? how : `${how} after ${place}`),
+    });
+    if (!open.length) return bendDrawing(svg, bending(-1));
+    const [a, b, c, d] = cell.m;
+    return drawHoles(svg, open, {
+      region: {
+        d: boxPath(shown),
+        clockwise: a * d > b * c,
+        upright: (b === 0 && c === 0) || (a === 0 && d === 0),
+        box: bounds(shown),
+      },
+      clip: clipping,
+      box,
+      reached,
+      bending,
+      move,
+      finest: finest * frame.scale,
+      newId,
+      written,
+      kept: keptFor(ctx, `${how} holes`),
     });
   });
+}
+/** the outlines holes are cut along, by the shape's name and the matrix it is placed under, each read once in a drawing */
+const outlinesFor =
+  ({ shapes, budget }) =>
+  (kind, matrix) => {
+    budget.outlines ??= new Map();
+    const { outlines } = budget,
+      key = `${kind} ${matrix}`;
+    if (!outlines.has(key))
+      outlines.set(key, outlineOf(shapeCommands(kind, shapes), matrix));
+    return outlines.get(key);
+  };
+/**
+ * What a hole holds, drawn as a shape's child is, in the box of the outline, turned with it: `svg`, with ids of its own, and
+ * `d`, the outline it is to be clipped to, as path data; null when it holds nothing. `bends` is whether moves after the hole
+ * bend it
+ */
+function heldBy({ holds, ...hole }, cell, ctx, bends) {
+  let node = holds;
+  while (isLookup(node)) node = lookupChosen(node, ctx.params).node;
+  if (!node) return null;
+  const cmds = shapeCommands(hole.kind, ctx.shapes),
+    [x0, y0, x1, y1] = outlineBox(cmds),
+    side = short(cell),
+    s = hole.size * side,
+    [x, y] = hole.place,
+    placed = mul(
+      cell.m,
+      mul(translate(x * side, y * side), rotate(hole.rotate)),
+    ),
+    frame = {
+      w: (x1 - x0) * s,
+      h: (y1 - y0) * s,
+      m: mul(placed, translate(x0 * s, y0 * s)),
+    };
+  const key = `${ctx.key}${hole.key}`,
+    svg = draw(node, frame, {
+      ...ctx,
+      key: `${key}^`,
+      pkey: `${ctx.pkey}${hole.pkey}^`,
+      ...(hole.idx ? { idx: hole.idx, ckey: key } : {}),
+      block: null,
+      open: null,
+      clipped: null,
+      view: bounds(blockClip(frame)),
+      cut: true,
+      ...(bends ? { inBend: {}, faint: false } : {}),
+      reuse: ctx.reuse && { n: 0, seen: new Map() },
+      cellBlocks: null,
+      ids: { prefix: "c", n: 0, made: new Set(), order: [] },
+    });
+  // the child is cut inside the outline, so the two overlap
+  const { outline, at } = hole;
+  return { svg, d: pathData(inset(outline, 0), translate(...at)) };
 }
 /**
  * A bend with how far the region is open to it, as reachOf gives. Where an `each` is among its moves, the bend is read again
@@ -1148,8 +1248,8 @@ export function bendingMove(
       before,
     }),
     refuse = refusing(ctx);
-  return (p) => {
-    const to = move(p);
+  return (p, after) => {
+    const to = move(p, after);
     if (!to.every(Number.isFinite))
       refuse(
         "perturb moves a point beyond the largest number there is; give it a smaller strength",

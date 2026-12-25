@@ -4,6 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { frameOf, movePoint, movesOf } from "../src/moves.js";
+import { PATTERN_SHAPES } from "../src/catalogue.js";
+import { shapeCommands } from "../src/geometry.js";
+import { outlineOf } from "../src/outlines.js";
 import { PERTURBATIONS } from "../src/perturbations.js";
 import { pathCommands } from "../src/bend.js";
 import { cellsIn } from "../src/patterns.js";
@@ -16,7 +19,11 @@ const fail = (message) => {
   throw new Error(message);
 };
 const movesFor = (...nodes) =>
-  movesOf(nodes, frame, ctx, fail, { cells: cellsIn });
+  movesOf(nodes, frame, ctx, fail, {
+    cells: cellsIn,
+    outline: (kind, matrix) =>
+      outlineOf(shapeCommands(kind, PATTERN_SHAPES), matrix),
+  });
 /** where the library's perturbation takes a point of a region 200 by 100 */
 const moved = (name, settings, p) => {
   const [x, y] = movePoint(frame, movesFor({ name, settings }).moves)(p);
@@ -31,7 +38,9 @@ test("each perturbation of the library is a sound definition", () => {
       Object.keys(def.settings).sort(),
       name,
     );
-    assert.equal(uses.strength.kind, "varies");
+    // how much of what lies under a hole is pushed out is one number for all of it
+    const holed = name === "drop" || name === "sprinkle";
+    assert.equal(uses.strength.kind, holed ? "number" : "varies");
     assert.ok(movesFor({ name }).moves.length, `${name} moves something`);
     assert.deepEqual(
       movesFor({ name, settings: { strength: 0 } }).moves,
@@ -98,7 +107,7 @@ test("a definition that can't be read is refused where it is wrong", () => {
     [{ moves: [] }, /^p\.moves: must be a list of one move or more/],
     [
       { moves: [{ move: "shove" }] },
-      /"shove" is not a move; use one of push, swell, twist, flow, use, each$/,
+      /"shove" is not a move; use one of push, swell, twist, flow, hole, use, each$/,
     ],
     [{ moves: [{ move: "push", along: 0 }] }, /push needs "by"/],
     [
@@ -201,6 +210,8 @@ test("the files that bend use only sums every engine rounds alike", () => {
     "shared-paths",
     "moved-path",
     "sums",
+    "outlines",
+    "holes",
   ]) {
     const code = readFileSync(
       new URL(`../src/${file}.js`, import.meta.url),

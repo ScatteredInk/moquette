@@ -3,7 +3,8 @@
 // Its sums are + − × ÷, Math.sqrt, abs, min, max, floor and round, and those of sums.js, which every engine rounds alike.
 
 import { apply } from "./geometry.js";
-import { gridOf } from "./grid.js";
+import { gridOf, meetingOf } from "./grid.js";
+import { pushFrom } from "./outlines.js";
 import {
   ARITHMETIC,
   EACH,
@@ -11,6 +12,7 @@ import {
   knownSettings,
   lengthOf,
   MOVES,
+  nearestIn,
   perturbationOf,
   rangeProblem,
   RELIEFS,
@@ -29,10 +31,11 @@ const STEPS = 8,
   SLOPE = 0.00001;
 /**
  * A move counts once towards a drawing's work for every so many sums its amount takes, which is more than one of the
- * library's takes; and what is read of the moves counts too, past the first `FREE`, `READ` for each number or relief: a few
+ * library's takes, and a hole for every so many edges it is parted round; and what is read of the moves counts too, past the first `FREE`, `READ` for each number or relief: a few
  * perturbations that use each other twice, or an `each` with many cells, are a great many moves
  */
 const SUMS_IN_ONE = 20,
+  EDGES_IN_ONE = 5,
   FREE = 1000,
   READ = 20;
 /** how many looks for a move that may reach a point take as long as a move, and count as one */
@@ -264,6 +267,12 @@ const placeFor = (refuse) => (v, what) => {
     refuse(`${what} must be ${TAKES.place}, not ${brief(v)}`);
   return v;
 };
+/** checks the name of a shape */
+const shapeFor = (refuse) => (v, what) => {
+  if (typeof v !== "string")
+    refuse(`${what} must be ${TAKES.outline}, not ${brief(v)}`);
+  return v;
+};
 /** a place of a region in the frame's units */
 const placed = (region, [x, y]) => [
   region.x + x * region.w,
@@ -284,6 +293,7 @@ function settingsGiven({ name, settings = {} }, def, first, here) {
     uses = knownSettings(def),
     valued = resolvedFor(ctx),
     number = numberFor(refuse),
+    shape = shapeFor(refuse),
     given = Object.create(null),
     reliefs = Object.create(null);
   const written = (s) => own(settings, s) ?? def.settings[s];
@@ -297,8 +307,11 @@ function settingsGiven({ name, settings = {} }, def, first, here) {
     });
   const read = (s) => {
     const use = uses[s],
-      what = `${name}'s ${s}`,
-      v = raw(s);
+      what = `${name}'s ${s}`;
+    // what a hole holds is a node, or a table standing for one: it is chosen where it is drawn
+    if (use.kind === "node") return written(s);
+    const v = raw(s);
+    if (use.kind === "outline") return shape(v, what);
     if (use.kind === "flag") return flagFor(refuse)(v, what);
     if (use.kind === "place") {
       return placed(
@@ -312,7 +325,7 @@ function settingsGiven({ name, settings = {} }, def, first, here) {
         ),
       );
     }
-    return number(v, what, use);
+    return nearestIn(number(v, what, use), use);
   };
   return {
     setting(s) {
@@ -322,7 +335,9 @@ function settingsGiven({ name, settings = {} }, def, first, here) {
     known(s) {
       const v = written(s),
         n = isRelief(v) ? reader(s).constant(v, s) : raw(s);
-      return isNumber(n) && !rangeProblem(n, uses[s]) ? n : undefined;
+      return isNumber(n) && !rangeProblem(n, uses[s])
+        ? nearestIn(n, uses[s])
+        : undefined;
     },
     varying(s) {
       const v = written(s);
@@ -344,6 +359,9 @@ function settingsUsed({ settings = {} }, at, def, first, given, here) {
   const uses = knownSettings(def),
     kept = { setting: new Map(), known: new Map(), varying: new Map() };
   const once = (what, work) => (s) => {
+    // a default is a shape's name or false here, and never a setting's name
+    if (["outline", "node"].includes(uses[s].kind) && !own(settings, s))
+      return own(settings, s) ?? def.settings[s];
     if (!kept[what].has(s)) {
       const reader = readerOf({
         place: first + uses[s].move,
@@ -473,6 +491,8 @@ function readerOf({ place, named, given, here }) {
     if (option.kind === "word") return v;
     if (option.kind === "flag")
       return flagFor(refuse)(plain(v, path), named(path));
+    if (option.kind === "outline") return given.setting(v);
+    if (option.kind === "node") return v === false ? v : given.setting(v);
     if (option.kind === "place")
       return typeof v === "string"
         ? given.setting(v)
@@ -482,7 +502,7 @@ function readerOf({ place, named, given, here }) {
               number(single(n, `${path}[${j}]`), named(`${path}[${j}]`), {}),
             ),
           );
-    const n = number(single(v, path), named(path), option);
+    const n = nearestIn(number(single(v, path), named(path), option), option);
     if (option.above === 0) note({ finest: n * side });
     return n;
   };
@@ -518,6 +538,112 @@ const STAYS = {
 };
 
 /**
+ * A hole, from its options: a move like any other, with the outline it is cut along as `hole`, or null for one under a unit
+ * across, or of a shape whose area is empty.
+ *
+ * `hole` is where it is and what it holds: `at`, its middle on the page, and the `outline` about it; `box`, the outline's box
+ * in the frame's units; the shape's name, `kind`, with its `size` in the frame's units and `rotate`; and, when it holds
+ * something, the node, `holds`, with the `key` its random values have after the node's own, and the counters of the cell it
+ * is in, `idx`
+ */
+function readHole(options, at, place, here) {
+  const { region, ctx, refuse, onPage, fromPage } = here,
+    {
+      at: [x, y],
+      shape,
+      size,
+      rotate = 0,
+      by: strength,
+      reach = 0.4,
+      holds = false,
+    } = options,
+    side = size * region.side,
+    [c, s] = [cosine(rotate * RADIAN), sine(rotate * RADIAN)],
+    [m, n, o, p] = onPage;
+  let outline;
+  try {
+    outline = here.outline(shape, [
+      side * (m * c + o * s),
+      side * (n * c + p * s),
+      side * (o * c - m * s),
+      side * (p * c - n * s),
+      0,
+      0,
+    ]);
+  } catch (e) {
+    refuse(`${at}.shape: ${e.message}`);
+  }
+  if (!outline) return null;
+  const middle = apply(onPage, x, y),
+    unit = here.scale * region.side,
+    push = pushFrom(outline, { strength, reach: reach * unit }),
+    /** the box in the frame's units round places on the page, about the middle, and `far` round each */
+    boxRound = (points, far) => {
+      const [a, b, c, d] = fromPage,
+        [across, down] = [length(a, c) * far, length(b, d) * far],
+        placed = points.map(([u, v]) =>
+          apply(fromPage, middle[0] + u, middle[1] + v),
+        ),
+        [xs, ys] = [0, 1].map((k) => placed.map((q) => q[k]));
+      return [
+        Math.min(...xs) - across,
+        Math.min(...ys) - down,
+        Math.max(...xs) + across,
+        Math.max(...ys) + down,
+      ];
+    };
+  const made = (point) => {
+    const [px, py] = apply(onPage, point[0], point[1]),
+      from = [px - middle[0], py - middle[1]],
+      to = push.move(from);
+    return to === from
+      ? point
+      : apply(fromPage, to[0] + middle[0], to[1] + middle[1]);
+  };
+  made.work = Math.max(1, Math.ceil(outline.edges.length / EDGES_IN_ONE));
+  const within = boxRound(push.ends, push.radius * WIDER);
+  if (within.every((n) => Math.abs(n) < FAR)) made.within = { box: within };
+  const [left, top, right, bottom] = outline.box;
+  return {
+    made,
+    finest: Math.min(push.reach, outline.least) / here.scale,
+    folds: false,
+    said: [
+      "hole",
+      region.side,
+      x,
+      y,
+      shape,
+      size,
+      rotate,
+      strength,
+      reach,
+    ].join(" "),
+    hole: {
+      at: middle,
+      outline,
+      box: boxRound(
+        [
+          [left, top],
+          [right, top],
+          [right, bottom],
+          [left, bottom],
+        ],
+        0,
+      ),
+      place: [x, y],
+      kind: shape,
+      size: side,
+      rotate,
+      holds,
+      key: `${ctx.key.slice(here.key.length)}|perturb|${place}`,
+      pkey: `${ctx.pkey.slice(here.pkey.length)}|perturb|${place}`,
+      idx: ctx.key === here.key ? undefined : ctx.idx,
+    },
+  };
+}
+
+/**
  * One move of a definition: `made`, a function of a point in the frame's units; `finest`, the smallest length it varies
  * over; `folds`, whether it can lay the drawing over itself; and `said`, all it was made from, so that two moves saying the
  * same move every point alike. Null for a move that moves nothing: that is known from its amount alone, when it is the
@@ -534,6 +660,10 @@ function readMove(move, at, place, given, here) {
       here,
     }),
     still = constant(move.by, "by");
+  if (move.move === "hole")
+    return still !== undefined && nearestIn(still, MOVES.hole.by) === 0
+      ? null
+      : readHole(options(move, MOVES.hole, ""), at, place, here);
   if (still === 0 || (move.move === "flow" && still !== undefined)) return null;
   const far = amount(move.by, "by"),
     { sums, divisors } = noted;
@@ -665,6 +795,8 @@ function readMoves(list, at, first, given, here, add) {
  *   the cells of an `each`'s lattice in a region, each `{ x, y, w, h, idx, beyond }`, `beyond` for one that is there only
  *   because the region is open; `strip` is whether the region is a strip, or
  *   null for a region that is itself a cell, and `scale` how many page units one of the frame's is
+ * @param {(shape: string, matrix: number[]) => object | null} [drawing.outline]  a shape of the drawing, by its name, as
+ *   outlineOf reads it (outlines.js)
  * @param {boolean} [drawing.strip]  whether the region is a strip
  * @param {number[] | null} [drawing.past]  how far the region's sides are open, [left, top, right, bottom], in the frame's units
  * @param {(work: number) => void} [drawing.count]  is told of work done in reading the moves
@@ -674,10 +806,17 @@ export function movesOf(
   frame,
   ctx,
   refuse,
-  { cells, strip = false, past = null, count = () => {} } = {},
+  { cells, outline, strip = false, past = null, count = () => {} } = {},
 ) {
-  const { w, h, scale = 1 } = frame ?? { w: 1, h: 1 };
+  const {
+    w,
+    h,
+    scale = 1,
+    onPage = [1, 0, 0, 1, 0, 0],
+    fromPage = [1, 0, 0, 1, 0, 0],
+  } = frame ?? { w: 1, h: 1 };
   const moves = [],
+    holes = [],
     folds = [],
     said = [];
   let finest = Infinity,
@@ -688,9 +827,14 @@ export function movesOf(
   const here = {
     region: { x: 0, y: 0, w, h, side: 1 },
     scale,
+    onPage,
+    fromPage,
     ctx,
+    key: ctx.key,
+    pkey: ctx.pkey,
     refuse,
     cells,
+    outline,
     strip,
     past,
     count: (n = 1) => {
@@ -714,11 +858,14 @@ export function movesOf(
         ? {
             ...here,
             ctx: { ...own.ctx, perturbations: ctx.perturbations },
+            key: own.ctx.key,
+            pkey: own.ctx.pkey,
             refuse: own.refuse,
           }
         : here,
       given = settingsGiven(node, def, first, from);
     readMoves(def.moves, `${node.name}'s moves`, first, given, from, (one) => {
+      if (one.hole) holes.push({ ...one.hole, move: moves.length });
       moves.push(one.made);
       folds.push(one.folds);
       said.push(one.said);
@@ -726,26 +873,50 @@ export function movesOf(
     });
     first += lengthOf(def);
   }
-  return { moves, finest, folds, said, lattices };
+  return { moves, finest, folds, said, lattices, holes };
+}
+/** the box round what a move reaches, [x0, y0, x1, y1], or null for one that reaches everywhere */
+const boxWithin = ({ within }) =>
+  within
+    ? (within.box ?? [
+        within.x - within.r,
+        within.y - within.r,
+        within.x + within.r,
+        within.y + within.r,
+      ])
+    : null;
+/** whether a move that doesn't reach everywhere may reach a point: `within` is the circle or the box it moves nothing outside */
+const reaches = ({ box, x, y, r }, [px, py]) => {
+  if (box) return px >= box[0] && px <= box[2] && py >= box[1] && py <= box[3];
+  const dx = px - x,
+    dy = py - y;
+  return dx * dx + dy * dy <= r * r;
+};
+/**
+ * Whether a move of a list after one of its places reaches into a box, both in the frame's units: a function of the box and
+ * that place
+ */
+export function reachedAfter(moves) {
+  const boxes = moves.map(boxWithin),
+    everywhere = boxes.lastIndexOf(null),
+    places = boxes.flatMap((box, i) => (box ? [i] : [])),
+    meeting = meetingOf(places.map((i) => boxes[i]));
+  return (box, after) =>
+    everywhere > after || meeting(box).some((n) => places[n] > after);
 }
 /**
- * Moves that each reach no farther than a circle, one after another, as a function of a point that makes only those whose
- * circle it is in when they are reached, and tells `made` what each counts. A grid of the circles' boxes finds them.
- * `before` is moveThrough's, and `first` the place of the first of them
+ * Moves that each reach no farther than a circle or a box, one after another, as a function of a point that makes only those
+ * that may reach it when their turn comes, and tells `made` what each counts. A grid of the boxes finds them. `before` is
+ * moveThrough's, and `first` the place of the first of them
  */
 function nearby(moves, first, made, before) {
-  const near = gridOf(
-    moves.map(({ within: { x, y, r } }) => [x - r, y - r, x + r, y + r]),
-  );
-  return (p) => {
+  const near = gridOf(moves.map(boxWithin));
+  return (p, after) => {
     let q = p;
-    near.start(q[0], q[1]);
+    near.start(q[0], q[1], after - first);
     for (let n = near.next(); n >= 0; n = near.next()) {
-      const move = moves[n],
-        { x, y, r } = move.within,
-        dx = q[0] - x,
-        dy = q[1] - y;
-      if (dx * dx + dy * dy > r * r) continue;
+      const move = moves[n];
+      if (!reaches(move.within, q)) continue;
       if (before) before(first + n, q);
       made(move.work);
       const to = move(q);
@@ -759,7 +930,8 @@ function nearby(moves, first, made, before) {
 }
 
 /**
- * Every move in turn, as one function of a point in the frame's units. `count` is told what that counts towards the drawing's
+ * Every move in turn, as one function of a point in the frame's units and, where only those after a place in the list are
+ * to be made, of the place. `count` is told what that counts towards the drawing's
  * work: the work of each move made and, where there are moves that don't reach everywhere, 1 for finding which do and 1 more
  * for every `LOOKS` looks that took. `before`, when given, is told the place of each move that is made and the point it is
  * about to move
@@ -769,36 +941,37 @@ export function moveThrough(moves, { count = () => {}, before = null } = {}) {
   const made = (n) => {
     work += n;
   };
-  // each run of moves that reach no farther than a circle is made as one
+  // each run of moves that reach no farther than a circle or a box is made as one
   const steps = [];
-  let run = [],
-    always = 0;
+  let run = [];
   const end = (i) => {
-    if (run.length) steps.push(nearby(run, i - run.length, made, before));
+    const first = i - run.length;
+    if (run.length)
+      steps.push({ last: i - 1, step: nearby(run, first, made, before) });
     run = [];
   };
   moves.forEach((move, i) => {
     if (move.within) run.push(move);
     else {
       end(i);
-      steps.push(
-        before
-          ? (q) => {
-              before(i, q);
-              return move(q);
-            }
-          : move,
-      );
-      always += move.work ?? 1;
+      const { work: takes = 1 } = move;
+      steps.push({
+        last: i,
+        step: (q) => {
+          made(takes);
+          if (before) before(i, q);
+          return move(q);
+        },
+      });
     }
   });
   end(moves.length);
-  if (moves.some((move) => move.within)) always += 1;
-  return (p) => {
-    work = always;
+  const finding = moves.some((move) => move.within) ? 1 : 0;
+  return (p, after = -1) => {
+    work = finding;
     let q = p;
     try {
-      for (const step of steps) q = step(q);
+      for (const { last, step } of steps) if (last > after) q = step(q, after);
     } finally {
       count(work);
     }
@@ -809,8 +982,8 @@ export function moveThrough(moves, { count = () => {}, before = null } = {}) {
 /** a point on the page, moved: through the frame's units and every move in turn. `told` is what moveThrough tells */
 export function movePoint(frame, moves, told) {
   const through = moveThrough(moves, told);
-  return (p) => {
-    const q = through(apply(frame.fromPage, p[0], p[1]));
+  return (p, after) => {
+    const q = through(apply(frame.fromPage, p[0], p[1]), after);
     return apply(frame.onPage, q[0], q[1]);
   };
 }

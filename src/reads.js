@@ -18,6 +18,7 @@ import {
 } from "./values.js";
 import { own } from "./util.js";
 import { isLayoutNode, refNames } from "./patterns.js";
+import { perturbationOf } from "./perturbations.js";
 import { DEFAULTS } from "./defaults.js";
 
 export const KINDS = ["text", "content", "params"];
@@ -266,9 +267,40 @@ function patternReads(node, reads, env, seen) {
       shapeReads(n, reads, params, env.shapes ?? NO_SHAPES);
   for (const [k, x] of Object.entries(node))
     if (k === "child" || k === "children") regionReads(x, reads, env, seen);
-    // a perturbation's settings are values, whatever they are called
-    else if (k === "settings") valueReads(x, reads, params);
+    // a perturbation's settings are values and what holes hold, whatever they are called
+    else if (k === "settings") settingsReads(node, reads, env, seen);
     else patternReads(x, reads, env, seen);
+}
+
+/**
+ * what the settings of a perturb read: the params of its values, and what a hole's outline and the node it holds read, as a
+ * shape's kind and a region's child do
+ */
+function settingsReads({ name, settings = {} }, reads, env, seen = new Set()) {
+  if (!isObject(settings)) return;
+  const params = env.params ?? null,
+    shapes = env.shapes ?? NO_SHAPES;
+  // a table's entries may be nodes
+  for (const x of Object.values(settings)) regionReads(x, reads, env, seen);
+  for (const n of shapesOfHoles(
+    { name, settings },
+    shapes.perturbations,
+    params,
+  ))
+    shapeReads(n, reads, params, shapes);
+}
+/**
+ * The shapes a perturb's holes can have: the only names written in its settings, and the defaults of those not given. `mine`
+ * are the look's own perturbations; with `params`, a lookup gives only the entry it chooses
+ */
+export function shapesOfHoles({ name, settings = {} }, mine, params = null) {
+  const defaults = perturbationOf(name, mine)?.settings ?? {};
+  return [
+    ...Object.values(settings).flatMap((x) => refNames(x, { params })),
+    ...Object.entries(defaults).flatMap(([s, x]) =>
+      typeof x === "string" && own(settings, s) === undefined ? [x] : [],
+    ),
+  ];
 }
 
 /** what a layout node in a child's place reads: a table standing for one reads its param or choice and the entries it reaches */
@@ -301,7 +333,7 @@ function cutoutChildReads(x, reads, env, path, filled) {
   }
   if (!isObject(x)) return;
   if (x.type === "perturb") {
-    valueReads(x.settings, reads, env.params ?? null);
+    settingsReads(x, reads, env);
     cutoutChildReads(x.child, reads, env, path, filled);
   } else if (x.type === "fill") {
     for (const [ck, cx] of Object.entries(x))
@@ -316,15 +348,15 @@ function cutoutChildReads(x, reads, env, path, filled) {
  * patterns(filling) → the pattern nodes a slot, by its name, may draw, or the one `{ pattern: name }` names, library,
  * params, content, shapes }`; `content`: the images given, by name (none to read every cutout's child); `shapes`:
  * `{ built (name → built shape), motifs (the shapes `$motif` can be), windows(slot) → the shapes a cutout's window can
- * be }`, `params` null to read every entry of every
- * lookup, `bends` the settings of the perturbs round the node. Paths are renderLayout's, so `when` resolves as it is drawn.
+ * be, perturbations, the look's own }`, `params` null to read every entry of every
+ * lookup, `bends` the perturbs round the node. Paths are renderLayout's, so `when` resolves as it is drawn.
  */
 export function layoutReads(node, reads, env, path = "L") {
   if (!isObject(node)) return reads;
   const params = env.params ?? null;
   // a perturb adds nothing to its fill's path, and its settings are read when the fill is drawn
   if (node.type === "perturb") {
-    const bends = [...(env.bends ?? []), node.settings];
+    const bends = [...(env.bends ?? []), node];
     return childReads(node.child, reads, { ...env, bends }, path);
   }
   // a node's `when` is read whether or not it is true; what is inside is read only when it is
@@ -333,7 +365,7 @@ export function layoutReads(node, reads, env, path = "L") {
     if (!env.reached(node, path)) return reads;
   }
   if (env.bends) {
-    for (const settings of env.bends) valueReads(settings, reads, params);
+    for (const bend of env.bends) settingsReads(bend, reads, env);
     env = { ...env, bends: undefined };
   }
   if (node.type === "text")

@@ -40,6 +40,23 @@ const SHARE = 1 / 4,
 const UNIT = 10,
   FIRST = /^M-?(?:\d+\.?\d*|\.\d+) ?-?(?:\d+\.?\d*|\.\d+)/;
 
+/** how closely an outline is followed that is moved by what varies over `finest`, for movePath */
+export const fitOf = (finest) => ({
+  tolerance: TOLERANCE,
+  step: Math.max(LEAST, Math.min(STEP, finest * SHARE)),
+});
+/** where `to` takes a point, held within a view and as far again round it, and `reach` more: what is farther is out of sight */
+export const heldIn = (view, to, reach = 0) => {
+  const [x0, y0, x1, y1] = grown(
+    view,
+    Math.max(view[2] - view[0], view[3] - view[1]) + reach,
+  );
+  return (p) => {
+    const [x, y] = to(p);
+    return [Math.min(Math.max(x, x0), x1), Math.min(Math.max(y, y0), y1)];
+  };
+};
+
 /* ── reading ── */
 const NUMBERS = { M: 2, L: 2, H: 1, V: 1, A: 7, C: 6, Q: 4 };
 /** SVG path data, as moquette writes it, in absolute or relative steps, as absolute path commands: M, L, A, C, Q and Z */
@@ -313,7 +330,7 @@ const WRITTEN = 3,
 
 /** clip paths, each clipped to the one before it, so that what is clipped to the last is clipped to all; `ids` give
  *  their ids, and `outer` is an attribute that clips the first */
-const clipPaths = (clips, ids, outer) =>
+export const clipPaths = (clips, ids, outer = "") =>
   clips
     .map(
       (d, i) =>
@@ -329,7 +346,7 @@ const clipPaths = (clips, ids, outer) =>
  *   folding?: { reached: boolean },
  *   finest: number,
  *   box: [number, number, number, number],
- *   clip: string | null,
+ *   clip: string | string[] | null,
  *   newId: () => string,
  *   idLength?: number,
  *   written: (characters: number) => void,
@@ -341,7 +358,7 @@ const clipPaths = (clips, ids, outer) =>
  * }} options  `move` gives where a point on the page goes, and `again` the same where a point is only compared with one moved
  *   already, and `early` the same as `move` where one is moved only to be compared; `folding.reached` is set by `move` for a point that comes to where the drawing is folded; `finest`, the smallest
  *   length `move` varies over; `box`, [left, top, right, bottom], what shows; `clip`, path data to clip the bent drawing to,
- *   or null; `newId` makes an id, about `idLength` long; `written` is told how many characters of path data are written, each
+ *   a list of them, to be clipped to each, or null; `newId` makes an id, about `idLength` long; `written` is told how many characters of path data are written, each
  *   line's once; `allowed` is what may still be spent in all the drawing to write it small, which is taken from; `shows`,
  *   whether anything in a box, with `reach` round it, is moved to where it can be seen: a path or a cell that isn't is left out
  *   before it is bent; `kept` holds what is bent for the other films of the drawing, bent alike; `leftOut`, for tests, names
@@ -373,10 +390,7 @@ export function bendDrawing(
     return allowed.left > 0;
   };
   const saves = (what) => allowed.left > 0 && !leftOut.includes(what);
-  const fit = {
-    tolerance: TOLERANCE,
-    step: Math.max(LEAST, Math.min(STEP, finest * SHARE)),
-  };
+  const fit = fitOf(finest);
   const [left, top] = box.map((n) => Math.floor(n) - 1),
     [right, bottom] = box.slice(2).map((n) => 1 - Math.floor(-n)),
     // what a film's mask, plate and filter cover
@@ -389,17 +403,7 @@ export function bendDrawing(
   /** where `to` takes a point, for a path that reaches `reach` past its outline. One moved farther outside what shows than its
    *  longer side, and `reach` more, is held at that distance, out of sight, and the outline isn't followed beyond. Dashes
    *  are measured along a line, so a dashed one is followed wherever it goes */
-  const held = (to, reach, dashed) => {
-    if (dashed) return to;
-    const [x0, y0, x1, y1] = grown(
-      box,
-      Math.max(box[2] - box[0], box[3] - box[1]) + reach,
-    );
-    return (p) => {
-      const [x, y] = to(p);
-      return [Math.min(Math.max(x, x0), x1), Math.min(Math.max(y, y0), y1)];
-    };
-  };
+  const held = (to, reach, dashed) => (dashed ? to : heldIn(box, to, reach));
   const isDashed = ({ attrs }) => "stroke-dasharray" in attrs;
   const seenPast = (part) => strokeReach(part.attrs) + 0.5;
   /** what is kept of a path, from its outline, its place and how far it is followed out of sight */
@@ -949,8 +953,9 @@ export function bendDrawing(
   /* ── the whole ── */
   // An ink that multiplies with what is under it does so only within the group it is in. So the clip isn't a group round
   // everything: it is on each such ink, and on a group round each run of what lies between
-  const id = naming(),
-    by = () => ` clip-path="url(#${id()})"`;
+  const clips = clip === null ? [] : [clip].flat(),
+    ids = clips.map(naming),
+    by = () => ` clip-path="url(#${ids.at(-1)()})"`;
   let out = "",
     run = [];
   const close = () => {
@@ -958,7 +963,7 @@ export function bendDrawing(
     run = [];
     if (!children.length) return;
     // a mask or a filter alone draws nothing, and needs no group
-    if (clip && children.some((n) => !n.text && n.tag !== "mask"))
+    if (clips.length && children.some((n) => !n.text && n.tag !== "mask"))
       out += asText([{ tag: "g", attrs: by, children }], false);
     else out += asText(children, true);
   };
@@ -974,7 +979,7 @@ export function bendDrawing(
     if (!made) continue;
     const { node } = made,
       own = node.attrs;
-    if (clip) {
+    if (clips.length) {
       if (node.outer) node.outer = by;
       else if (typeof own === "function") node.attrs = () => by() + own();
       else node.text = by() + node.text;
@@ -983,7 +988,5 @@ export function bendDrawing(
   }
   close();
   if (!out) return "";
-  return clip
-    ? `<clipPath id="${id()}"><path d="${clip}"/></clipPath>${out}`
-    : out;
+  return clipPaths(clips, ids) + out;
 }

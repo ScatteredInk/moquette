@@ -50,6 +50,7 @@ import {
   countsLines,
   duotoneProblem,
   gridProblem,
+  heldNodes,
   overprintProblem,
   textOptionProblem,
   toneSlots,
@@ -244,6 +245,9 @@ export function slotsOf(
     typeof layout.corner === "object"
   )
     regionSlots(layout.corner, library, out, seen);
+  if (library && layout.type === "perturb")
+    for (const [held] of heldNodes(layout, ""))
+      regionSlots(held, library, out, seen);
   if ((layout.type === "box" || layout.type === "perturb") && layout.child)
     slotsOf(layout.child, out, library, seen);
   for (const c of layout.children || []) slotsOf(c, out, library, seen);
@@ -282,6 +286,9 @@ export function regionSlots(
   }
   if (isLayoutNode(node)) return slotsOf(node, out, library, seen);
   if (node.type === "ref") namedSlots(refNames(node.name), library, out, seen);
+  if (node.type === "perturb")
+    for (const [held] of heldNodes(node, ""))
+      regionSlots(held, library, out, seen);
   for (const k of ["child", "children", "else"])
     if (node[k] !== undefined) regionSlots(node[k], library, out, seen);
   return out;
