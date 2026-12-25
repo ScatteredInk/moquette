@@ -1,0 +1,108 @@
+// `perturb` in a strip: how much work the longest and thinnest that are bent take, and those too thin to bend. The work is
+// counted, not timed. The drawings are many and large, so each test draws few.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  ground,
+  layers,
+  PATTERNS,
+  perturb,
+  repeat,
+  row,
+  shape,
+} from "../src/index.js";
+import { PATTERN_SHAPES } from "../src/catalogue.js";
+import { fit, flows, paint, region } from "../src/patterns.js";
+import { NAMES } from "./perturb-cases.js";
+
+const colours = {
+  base: "#1d2a6b",
+  a: "#ff9f1c",
+  b: "#f2ee6a",
+  c: "#e0368a",
+  contrast: "#8fd3c8",
+  ink: "#000000",
+};
+const LIMIT = 40_000_000;
+/** every built-in pattern, an open one with the motif that takes the most */
+const patterns = JSON.parse(
+  JSON.stringify(PATTERNS).replaceAll('"$motif"', '"square"'),
+);
+/** a pattern in a region, and the work its bends took */
+const drawn = (pattern, w, h) => {
+  const budget = { n: 0 };
+  const svg = paint(fit(pattern, w, h), region(0, 0, w, h), {
+    colours,
+    seed: "s",
+    id: "r",
+    patterns,
+    shapes: PATTERN_SHAPES,
+    budget,
+  });
+  return { svg, work: budget.work ?? 0 };
+};
+
+for (const name of NAMES)
+  for (const [w, h] of [
+    [8, 1200],
+    [1200, 8],
+  ])
+    for (const [key, pattern] of Object.entries(patterns))
+      test(`${name} of ${key} at ${w} × ${h} is bent within the limit on work`, () => {
+        const { work } = drawn(perturb(name, {}, pattern), w, h);
+        assert.ok(work > 0 && work <= LIMIT, `${work}`);
+      });
+
+const dots = layers(
+  ground("base"),
+  repeat({ across: 4 }, shape("circle", { size: 0.7, colour: "a" })),
+);
+
+for (const [key, pattern] of Object.entries(patterns))
+  if (flows(pattern))
+    test(`${key} in a strip under 8 units thick is drawn unbent`, () => {
+      for (const [w, h] of [
+        [7.9, 400],
+        [400, 7.9],
+      ]) {
+        const { svg } = drawn(pattern, w, h);
+        for (const name of NAMES)
+          assert.deepEqual(drawn(perturb(name, {}, pattern), w, h), {
+            svg,
+            work: 0,
+          });
+      }
+    });
+
+test("only a strip is left unbent: as thin a region no longer than 5:1, and the cells of one, are bent", () => {
+  for (const name of NAMES) {
+    const bent = perturb(name, {}, dots);
+    for (const [pattern, w, h] of [
+      [bent, 7, 35],
+      [bent, 35, 7],
+      // a pattern that doesn't repeat is tiled in squares, and a lattice's cells are small regions of their own
+      [perturb(name, {}, PATTERNS.disc), 7, 400],
+      [repeat({ across: 1 }, bent), 7, 400],
+      [row({ size: 0.1 }, bent), 7, 35],
+      [row({ size: 0.1 }, bent), 7, 400],
+    ])
+      assert.ok(drawn(pattern, w, h).work > 0, `${name} ${w} × ${h}`);
+    // in a layer beside others, or round another, it is the strip's own
+    for (const [pattern, child] of [
+      [layers(ground("b"), bent), layers(ground("b"), dots)],
+      [perturb("comb", {}, bent), dots],
+    ])
+      assert.deepEqual(drawn(pattern, 7, 400), drawn(child, 7, 400), name);
+  }
+});
+
+test("a thin strip draws, however long", () => {
+  for (const [name, key] of [
+    ["tilt", "seigaiha"],
+    ["comb", "rosette-12"],
+  ])
+    assert.equal(
+      drawn(perturb(name, {}, patterns[key]), 600, 1).svg,
+      drawn(patterns[key], 600, 1).svg,
+    );
+});

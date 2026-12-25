@@ -113,6 +113,8 @@ In a region longer than 3:1, a pattern that holds no repetition is [tiled in squ
 
 <div class="art strip" v-html="ex.examples.whole.strip"></div>
 
+In a [strip](/guide/patterns#strips), longer than 5:1, that is less than 8 units thick, a pattern that repeats is drawn unbent.
+
 One perturbation in another bends what the inner has already bent:
 
 <div class="example">
@@ -141,4 +143,4 @@ One perturbation in another bends what the inner has already bent:
 
 A bent outline is written as curves within about 0.15 of a unit of the true one, to one decimal place, and is the same in every engine. A bent drawing has more to write than its child, most of all a fine lattice of curved shapes, and identical cells of a lattice inside the node are each written out. Cells of a lattice round the node are still written once and repeated.
 
-Bending has a limit on work for one drawing, counted over all its perturbations: 10 for each point an outline is followed to and 1 for each move of the point, up to 40,000,000. Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less.
+Bending has a limit on work for one drawing, counted over all its perturbations: 10 for each point an outline is followed to, 1 for each move of the point and 3 for each character of path data written, up to 40,000,000. Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less.
