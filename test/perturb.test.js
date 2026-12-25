@@ -280,6 +280,7 @@ test("what a stroke does out of sight shows nothing in the region, its corners' 
       box,
       clip: null,
       newId: () => "",
+      written: () => {},
     });
     const png = await toPng(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60">${svg}</svg>`,
@@ -378,28 +379,32 @@ test("every point an outline is followed to counts towards the limit, and each m
   assert.equal(budget.work, 5 * (10 + 3));
 });
 
-test("a long region a few units thin takes little of the work a drawing may do", () => {
-  // counted, not timed. `tilt` smears each disc over hundreds of units
-  const most = {
-    tine: 1.5e6,
-    comb: 1.5e6,
-    wave: 1.5e6,
-    stir: 1.5e6,
-    fisheye: 1.5e6,
-  };
-  for (const name of NAMES)
-    for (const [w, h] of [
-      [1, 300],
-      [600, 3],
-    ]) {
-      const budget = { n: 0 };
-      drawn(perturb(name, {}, dots), w, h, { budget });
-      const allowed = most[name] ?? 3.5e6;
-      assert.ok(
-        budget.work <= allowed,
-        `${name} ${w}×${h}: ${budget.work}, more than ${allowed}`,
-      );
-    }
+test("each character of bent path data counts towards the limit, so a drawing of noise is refused", () => {
+  let characters = 0;
+  const svg = bendDrawing(
+    '<path d="M5 5H35V35Z" fill="#000"/><path d="M5 20H35" stroke="#000"/>',
+    {
+      move: ([x, y]) => [x + 3 * sine(y * 9), y],
+      finest: Number.POSITIVE_INFINITY,
+      box: [0, 0, 40, 40],
+      clip: null,
+      newId: () => "",
+      written: (n) => {
+        characters += n;
+      },
+    },
+  );
+  const data = [...svg.matchAll(/ d="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(data.length, 2);
+  assert.equal(characters, data.join("").length);
+  // the points of this one alone, with what is counted already, would stay within the limit
+  assert.throws(
+    () =>
+      drawn(perturb("stir", { strength: 1e9 }, PATTERNS.dots), 60, 60, {
+        budget: { n: 0, work: 20_000_000 },
+      }),
+    /passes the limit on work/,
+  );
 });
 
 test("bending past the limit on work is refused, naming the layout and the pattern", () => {

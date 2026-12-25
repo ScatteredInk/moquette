@@ -124,11 +124,13 @@ const grown = ([left, top, right, bottom], by) => [
  *   box: [number, number, number, number],
  *   clip: string | null,
  *   newId: () => string,
+ *   written: (characters: number) => void,
  * }} options  `move` gives where a point on the page goes; `finest`, the smallest length it varies over; `box`, [left, top,
- *   right, bottom], what shows; `clip`, path data to clip the bent drawing to, or null; `newId` makes a clip's id
+ *   right, bottom], what shows; `clip`, path data to clip the bent drawing to, or null; `newId` makes a clip's id;
+ *   `written` is told how many characters of path data each bent line takes
  * @returns {string}  SVG, "" when nothing shows
  */
-export function bendDrawing(svg, { move, finest, box, clip, newId }) {
+export function bendDrawing(svg, { move, finest, box, clip, newId, written }) {
   const { root, ids } = elementsOf(svg);
   const fit = {
     tolerance: TOLERANCE,
@@ -169,10 +171,12 @@ export function bendDrawing(svg, { move, finest, box, clip, newId }) {
       if (x1 < seen[0] || y1 < seen[1] || x0 > seen[2] || y0 > seen[3])
         continue;
       // dashes are measured along the whole of a line, so it is written whole
-      out += writePath(line, {
+      const data = writePath(line, {
         places: PLACES,
         ...(dashed ? {} : { view: seen }),
       });
+      written(data.length);
+      out += data;
       if (bounds) {
         bounds[0] = Math.min(bounds[0], x0);
         bounds[1] = Math.min(bounds[1], y0);

@@ -190,9 +190,13 @@ const MAX_CELLS = 20000;
 const MAX_NODES = 250000,
   MAX_VISITS = 10 * MAX_NODES;
 // the most work one drawing may do in bending, across every perturbation and film: FOLLOWED for each point an outline is
-// followed to, whether or not a curve ends there, and one for each move the point goes through
+// followed to, whether or not a curve ends there, one for each move the point goes through, and WRITTEN for each character of
+// path data written
 const MAX_WORK = 40000000,
-  FOLLOWED = 10;
+  FOLLOWED = 10,
+  WRITTEN = 3;
+// a strip under this many page units thick isn't bent
+const THIN = 8;
 const MAX_SYMMETRY = 360,
   MAX_RAYS = 3600;
 /** the deepest recursion subdivide and ref may ask for */
@@ -745,7 +749,10 @@ function drawPerturb(node, cell, ctx) {
     frame = frameOf(cell),
     { moves, finest } = movesOf(nodes, frame, ctx, refusing(ctx)),
     // the pass of an overprinting node that only finds its inks needs nothing bent
-    bends = moves.length > 0 && ctx.bend !== false;
+    bends =
+      moves.length > 0 &&
+      ctx.bend !== false &&
+      !(strip && !ctx.inLattice && isThin(cell, frame));
   if (bends) for (const _ of nodes) countNode(ctx.budget);
   let write = (c) => {
     const inner = strip === c.strip ? c : { ...c, strip };
@@ -759,6 +766,12 @@ function drawPerturb(node, cell, ctx) {
   }
   return write(ctx);
 }
+/**
+ * Whether a region is a strip too thin for a bend to show, which is drawn unbent: a strip holds a cell for every thickness of
+ * its length, each bent by itself, so a thin one would take the most work for the least to see
+ */
+const isThin = ({ w, h }, frame) =>
+  frame && Math.max(w, h) / Math.min(w, h) > 5 && frame.scale < THIN;
 /** what `child` draws in a cell, bent, and clipped to the cell unless what is drawn there is clipped to it already */
 function bent(child, cell, ctx, frame, moves, finest) {
   if (!frame) return ""; // a region with no area
@@ -773,6 +786,7 @@ function bent(child, cell, ctx, frame, moves, finest) {
     box,
     clip: whole || cell === ctx.clipped ? null : boxPath(shown),
     newId: () => clipId(ctx),
+    written: (characters) => countWork(ctx, WRITTEN * characters),
   });
 }
 /**
@@ -795,7 +809,7 @@ export function bendingMove(frame, moves, ctx) {
   const move = movePoint(frame, moves),
     refuse = refusing(ctx);
   return (p) => {
-    countWork(ctx, moves.length);
+    countWork(ctx, FOLLOWED + moves.length);
     const to = move(p);
     if (!to.every(Number.isFinite))
       refuse(
@@ -804,9 +818,9 @@ export function bendingMove(frame, moves, ctx) {
     return to;
   };
 }
-/** counts a point followed through `moves` moves towards the work one drawing may do: `ctx` holds its budget and place */
-export function countWork({ budget, where, named }, moves) {
-  budget.work = (budget.work ?? 0) + FOLLOWED + moves;
+/** adds to the work one drawing has done, and stops it past the limit: `ctx` holds its budget and place */
+export function countWork({ budget, where, named }, work) {
+  budget.work = (budget.work ?? 0) + work;
   if (budget.work > MAX_WORK)
     throw new Error(
       `${where ? `${where}: ` : ""}bending passes the limit on work for one drawing (40,000,000)${named === undefined ? "" : `, at patterns.${named}`}; lower across or depth, or bend less of the drawing`,
