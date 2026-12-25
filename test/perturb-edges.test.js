@@ -74,6 +74,17 @@ test("edges: a tilt that brings in what is far away leaves nothing bare", async 
     assert.equal(await bare(perturb("tilt", { strength: 1.5 }, pattern)), 0);
 });
 
+test("edges: cells past the last ring of points are drawn where that one still shows", async () => {
+  // a tilt this strong for where it stands draws from farther up than is measured, and ends at a horizon. The shells there
+  // overhang their cells, and without the last row of them some 230 pixels more are bare
+  const { seigaiha } = moquette.PATTERNS;
+  const tilted = perturb("tilt", { at: [1.1, 1.19], strength: 0.65 }, seigaiha);
+  const alone = await bare(tilted);
+  assert.ok(alone < 1600, `${alone}`);
+  const nested = await bare(perturb("tine", {}, tilted));
+  assert.ok(nested < 2350, `${nested}`);
+});
+
 test("edges: larger rings are drawn, and take little work", () => {
   // a point held far outside the region stays where it is, and its outline isn't followed more finely there
   const rings = concentric(
@@ -365,6 +376,10 @@ test("edges: what can't show isn't bent", () => {
   // it lies in the region, and is moved out
   assert.ok(!reach([([x, y]) => [x, y + 0.4]]).shows([10, 90, 20, 99], 0.5));
   assert.ok(shows([10, 90, 20, 99], 12));
+  // past the last ring, where that one still lands in the region: here above it, and nowhere else
+  const tilted = reach([([x, y]) => [x, y < 0 ? y / -10 : y + 9]]);
+  assert.ok(tilted.shows([40, -260, 60, -240], 0.5));
+  assert.ok(!tilted.shows([40, 340, 60, 360], 0.5));
   let followed = 0;
   const svg = bendDrawing(
     '<path d="M10-60H20V-40H10Z" fill="#000"/><path d="M10 10H20V30H10Z" fill="#fff"/>',

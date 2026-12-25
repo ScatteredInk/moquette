@@ -92,6 +92,8 @@ export function reachOf(frame, moves, cell, by, tried) {
     layers = Math.max(1, Math.floor(RING / Math.max(STEP, unit))),
     apart = RING / layers,
     past = [0, 0, 0, 0],
+    // whether the last ring there is still lands in the region, by the side it lies past: what is farther out may too
+    farther = [false, false, false, false],
     // the region and the rings are laid out in tiles: by the tile, the least distance from the region a point of it lands at
     tiles = new Map(),
     tileOf = (x, y) => Math.floor(x / RING) * 1048576 + Math.floor(y / RING);
@@ -131,6 +133,12 @@ export function reachOf(frame, moves, cell, by, tried) {
       past[1] = Math.max(past[1], y0 - y);
       past[2] = Math.max(past[2], x - x1);
       past[3] = Math.max(past[3], y - y1);
+      if (ring < RINGS - 1) return;
+      const inner = ring * RING;
+      if (x < x0 - inner) farther[0] = true;
+      if (y < y0 - inner) farther[1] = true;
+      if (x > x1 + inner) farther[2] = true;
+      if (y > y1 + inner) farther[3] = true;
     };
     for (let k = 1; k <= layers; k++) {
       far = ring * RING + k * apart;
@@ -172,14 +180,15 @@ export function reachOf(frame, moves, cell, by, tried) {
         Math.max(...xs) + margin,
         Math.max(...ys) + margin,
       ];
-    // a line wider than a shape's outline can show from beyond the rings
-    if (
-      reach > OUTLINE &&
-      (box[0] < x0 - far ||
-        box[1] < y0 - far ||
-        box[2] > x1 + far ||
-        box[3] > y1 + far)
-    )
+    // beyond the rings nothing is measured: what lies there can show where the last still did, and so can a line wider than a
+    // shape's outline
+    const beyond = [
+      box[0] < x0 - far,
+      box[1] < y0 - far,
+      box[2] > x1 + far,
+      box[3] > y1 + far,
+    ];
+    if (beyond.some((out, i) => out && (reach > OUTLINE || farther[i])))
       return true;
     const least = (reach + 1) * unit;
     const [i0, j0] = [Math.max(box[0], x0 - far), Math.max(box[1], y0 - far)],
