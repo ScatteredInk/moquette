@@ -33,6 +33,7 @@ export function svgOf(
     seed = "docs",
     patterns = lib.PATTERNS,
     shapes = PATTERN_SHAPES,
+    params,
   } = {},
 ) {
   const id = `d${(n++).toString(36)}`;
@@ -42,6 +43,7 @@ export function svgOf(
     id,
     patterns,
     shapes,
+    params,
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img">${body}</svg>`;
 }

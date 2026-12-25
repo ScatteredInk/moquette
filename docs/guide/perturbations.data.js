@@ -53,6 +53,21 @@ const EXAMPLES = {
     perturb('wave', { strength: range(0, .12), at: [.5, range(0, 1)] },
       shape('square', { size: .7, colour: pick('base', 'c') }))),
 )`,
+  table: `const sea = layers(ground('base'),
+  repeat({ lattice: 'brick', across: 4, aspect: .5 },
+    shape('semi', { colour: cycleBy('row', 'b', 'c') })));
+return layers(lookup('weather', {
+  storm: perturb('comb', { strength: .2 }, sea),
+}, sea));`,
+  squares: `perturb('stir', {}, layers(
+  ground('b'),
+  rays({ count: 16, colour: cycle('base', null) }),
+))`,
+  whole: `perturb('stir', {}, layers(
+  ground('b'),
+  repeat({ lattice: 'square', across: 4 },
+    shape('square', { colour: cycleBy('checker', 'base', null) })),
+))`,
   overprint: `perturb('stir', {}, layers(
   ground('b'),
   row({ size: .2 }, ground(cycle('a', null))),
@@ -80,14 +95,26 @@ function drawn(pattern) {
 export default {
   async load() {
     const examples = {};
-    for (const [name, code] of Object.entries(EXAMPLES))
+    for (const [name, code] of Object.entries(EXAMPLES)) {
+      const pattern = run(code);
       examples[name] = {
         code: await highlight(code),
         svg:
           name === "overprint"
-            ? drawn(run(code))
-            : svgOf(run(code), 160, 160, { seed: name }),
+            ? drawn(pattern)
+            : svgOf(pattern, 160, 160, {
+                seed: name,
+                params: { weather: "storm" },
+              }),
       };
+      if (name === "table")
+        examples[name].other = svgOf(pattern, 160, 160, {
+          seed: name,
+          params: { weather: "calm" },
+        });
+      if (name === "squares" || name === "whole")
+        examples[name].strip = svgOf(pattern, 480, 80, { seed: name });
+    }
     return {
       library: Object.keys(PERTURBATIONS).map((name) => ({
         name,
