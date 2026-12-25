@@ -60,6 +60,7 @@ import {
   UNMEASURED_FILL,
 } from "./validate.js";
 import { DEFAULTS } from "./defaults.js";
+import { isWrap } from "./perturbations.js";
 
 /**
  * cut the region along x or y; parts are [size, child] or [size, child, { min }], size a fraction (or value) of the length,
@@ -548,11 +549,27 @@ export function renderLayout(layout, w, h, env) {
       pattern,
       w,
       h,
-      !!grid && usesGrid(pattern, env.paintOpts.patterns, env.params),
+      !!grid &&
+        usesGrid(
+          pattern,
+          env.paintOpts.patterns,
+          env.params,
+          env.paintOpts.perturbations,
+        ),
     );
   // A fill's pattern as the perturbs round the fill bend it (`bends`, from `seenThrough`), over the whole of the box it is
-  // painted in; `strip`: whether the strip rules apply there. Their settings are resolved in `ctx`, the fill's
-  const bentBy = (bends, pattern, ctx, strip) =>
+  // painted in; `strip`: whether the strip rules apply there. Their settings are resolved in `ctx`, the fill's. A wrap is
+  // tiled as its pattern would be, with what it rolls: one to each square
+  const bentBy = (bends, { pattern, grid }, w, h, ctx, strip) => {
+    const fit = (p) => (strip ? fitted({ pattern: p, grid }, w, h) : p),
+      inner =
+        bends.findLastIndex(({ node }) =>
+          isWrap(node.name, env.paintOpts.perturbations),
+        ) + 1,
+      tile = roundBy(bends.slice(0, inner), pattern, ctx, strip);
+    return roundBy(bends.slice(inner), fit(tile), ctx, strip);
+  };
+  const roundBy = (bends, pattern, ctx, strip) =>
     bends.reduce((child, { node, keys }) => {
       const place = pathText(written(keys)),
         refuse = (message) => {
@@ -586,12 +603,7 @@ export function renderLayout(layout, w, h, env) {
     F = null,
   ) => {
     const strip = (node.strip ?? DEFAULTS.fill.strip) !== false,
-      bent = bentBy(
-        bends,
-        strip ? fitted({ pattern, grid }, w, h) : pattern,
-        ctx,
-        strip,
-      );
+      bent = bentBy(bends, { pattern, grid }, w, h, ctx, strip);
     return paint(
       // only a fill parts, not a border's or a run of panels' pattern, nor what a pattern's own regions hold
       keys && !F ? partedBy(bent, [x, y, w, h], keys, strip) : bent,
@@ -1574,7 +1586,9 @@ export function renderLayout(layout, w, h, env) {
           grid = gridOf(kid, ctx, kidKeys);
         const bent = bentBy(
           bends,
-          fitted({ pattern, grid }, box[2], box[3]),
+          { pattern, grid },
+          box[2],
+          box[3],
           ctx,
           true,
         );

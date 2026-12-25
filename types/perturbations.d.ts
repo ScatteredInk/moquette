@@ -23,6 +23,12 @@ export function hole({ at, shape, size, rotate, by, reach, holds }?: {
     reach?: import("./types.js").Setting<number>;
     holds?: string | false;
 }): import("./types.js").MoveNode;
+export function wrap({ at, round, inner, from }?: {
+    at?: import("./types.js").Setting<[number, number]>;
+    round?: import("./types.js").Setting<number>;
+    inner?: import("./types.js").Setting<number>;
+    from?: import("./types.js").Setting<number>;
+}): import("./types.js").MoveNode;
 export function use(name: string, settings?: Record<string, import("./types.js").Setting<any>>): import("./types.js").MoveNode;
 export function each(lattice: import("./types.js").EachOptions, ...moves: import("./types.js").MoveNode[]): import("./types.js").MoveNode;
 export function beside(along: import("./types.js").Setting<number>, at: import("./types.js").Setting<[number, number]>, { whole }?: {
@@ -51,9 +57,6 @@ export function smallest(...of: import("./types.js").Relief[]): import("./types.
 export const PERTURBATIONS: Record<string, import("./types.js").Perturbation>;
 declare namespace NUMBER { }
 declare namespace VARIES { }
-declare namespace PLACE {
-    let kind_8: string;
-    export { kind_8 as kind };
-}
+declare namespace PLACE { }
 declare namespace LENGTH { }
 export {};

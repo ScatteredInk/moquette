@@ -287,18 +287,21 @@
 
 /**
  * A move of a perturbation: slides every point of the drawing. `move` is its kind, and the other options go with the kind.
- * Made by push(), swell(), twist(), flow(), hole(), use() and each().
+ * Made by push(), swell(), twist(), flow(), hole(), wrap(), use() and each().
  * @typedef {object} MoveNode
- * @property {'push' | 'swell' | 'twist' | 'flow' | 'hole' | 'use' | 'each'} move
+ * @property {'push' | 'swell' | 'twist' | 'flow' | 'hole' | 'wrap' | 'use' | 'each'} move
  * @property {Relief} [by]  how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out. At 0 the move does nothing
  * @property {Setting<number>} [along]  of push: the direction, in degrees
- * @property {Setting<[number, number]>} [at]  of swell and twist: the centre; of hole: where the middle of the shape stands
+ * @property {Setting<[number, number]>} [at]  of swell, twist and wrap: the centre (default for wrap [.5, .5]); of hole: where the middle of the shape stands
  * @property {Setting<number>} [steps]  of flow: how many steps it is made in, from 1 to 64 (default 8)
  * @property {string} [shape]  of hole: the setting that names the shape whose outline is cut out
  * @property {Setting<number>} [size]  of hole: the shape's size, as a fraction of the region's shorter side
  * @property {Setting<number>} [rotate]  of hole: degrees the shape is turned, clockwise (default 0)
  * @property {Setting<number>} [reach]  of hole: how far past the outline the drawing moves, from 0.05 to 2
  * @property {string | false} [holds]  of hole: the setting that gives the pattern node drawn in it, or `false` for nothing (default false)
+ * @property {Setting<number>} [round]  of wrap: how long the strip is, in the region's shorter sides, above 0 and at most 64 (default 4)
+ * @property {Setting<number>} [inner]  of wrap: the radius of the circle the strip's bottom edge lies on, of the shorter side, .001 or more (default .05)
+ * @property {Setting<number>} [from]  of wrap: where the strip's ends meet, in degrees clockwise from the right (default 0)
  * @property {string} [name]  of use: the perturbation whose moves are made
  * @property {Record<string, Setting<any> | Relief>} [settings]  of use: the settings that differ from its defaults
  * @property {EachOptions['lattice']} [lattice]  of each, as are the options below: see EachOptions
@@ -329,7 +332,7 @@
 
 /**
  * A pattern node that bends what its child draws by a perturbation, one of the library or of the look, clipped to the cell.
- * Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to
+ * Nested, the inner is made first. Its strength at 0 draws the child as it is without the node; a wrap has none. It takes no `key`: give it to
  * the child. Made by perturb().
  * @typedef {object} PerturbNode
  * @property {'perturb'} type

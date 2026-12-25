@@ -1005,6 +1005,7 @@ test("reads covers every variant, and gives each; vocabulary lists them", () => 
       "drift",
       "drop",
       "sprinkle",
+      "wrap",
     ],
     variants: NAMES,
   });

@@ -38,10 +38,12 @@ test("each perturbation of the library is a sound definition", () => {
       Object.keys(def.settings).sort(),
       name,
     );
+    assert.ok(movesFor({ name }).moves.length, `${name} moves something`);
+    // a wrap has no strength: it says where everything goes
+    if (name === "wrap") continue;
     // how much of what lies under a hole is pushed out is one number for all of it
     const holed = name === "drop" || name === "sprinkle";
     assert.equal(uses.strength.kind, holed ? "number" : "varies");
-    assert.ok(movesFor({ name }).moves.length, `${name} moves something`);
     assert.deepEqual(
       movesFor({ name, settings: { strength: 0 } }).moves,
       [],
@@ -90,6 +92,18 @@ test("each perturbation moves a point as its settings say", () => {
   });
 });
 
+test("a place in a wrap's strip is a share of once round, and a distance outward from the inner circle", () => {
+  const tined = (settings) =>
+    movesFor(
+      { name: "tine", settings: { strength: 0.5, ...settings } },
+      { name: "wrap", settings: { round: 4 } },
+    ).moves[0];
+  // a tine drags by its whole strength on its own line: one shorter side out, and a quarter of the way round
+  assert.deepEqual(tined({ at: [0, 1], along: 0 })([2, -1]), [2.5, -1]);
+  const [x, y] = tined({ at: [0.25, 0] })([1, -1]);
+  assert.ok(Math.abs(x - 1) < 1e-9 && Math.abs(y + 0.5) < 1e-9);
+});
+
 test("a move left out keeps its place, so the others' random numbers stay", () => {
   const stir = { name: "stir", settings: { at: [range(0, 1), range(0, 1)] } };
   const last = (...nodes) => movesFor(...nodes).moves.at(-1)([0.4, 0.3]);
@@ -107,7 +121,7 @@ test("a definition that can't be read is refused where it is wrong", () => {
     [{ moves: [] }, /^p\.moves: must be a list of one move or more/],
     [
       { moves: [{ move: "shove" }] },
-      /"shove" is not a move; use one of push, swell, twist, flow, hole, use, each$/,
+      /"shove" is not a move; use one of push, swell, twist, flow, hole, wrap, use, each$/,
     ],
     [{ moves: [{ move: "push", along: 0 }] }, /push needs "by"/],
     [
@@ -212,6 +226,7 @@ test("the files that bend use only sums every engine rounds alike", () => {
     "sums",
     "outlines",
     "holes",
+    "wrap",
   ]) {
     const code = readFileSync(
       new URL(`../src/${file}.js`, import.meta.url),
@@ -225,7 +240,7 @@ test("the files that bend use only sums every engine rounds alike", () => {
     const from = /import \{([^}]*)\} from "\.\/geometry\.js"/.exec(code);
     for (const name of from?.[1].split(",") ?? [])
       assert.ok(
-        ["apply", "mul", "translate"].includes(name.trim()),
+        ["apply", "mul", "scale", "translate"].includes(name.trim()),
         `src/${file}.js takes${name}`,
       );
   }

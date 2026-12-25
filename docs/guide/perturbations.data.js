@@ -85,6 +85,21 @@ return layers(lookup('weather', {
   repeat({ lattice: 'square', across: 8 },
     shape('square', { size: .7, colour: cycleBy('row', 'base', 'c') })),
 ))`,
+  wrap: `perturb('wrap', { round: 4, from: -90 },
+  layers(
+    ground('b'),
+    repeat({ lattice: 'square', across: 3 },
+      shape('arch', { size: .8, colour: cycleBy('row', 'base', 'a') })),
+  ))`,
+  join: `perturb('wrap', { round: 2 },
+  turn(30, row({ size: .2 }, ground(cycle('base', 'b')))))`,
+  inside: `perturb('wrap', {},
+  perturb('comb', { along: 90, spacing: .5, strength: .15 },
+    layers(
+      ground('b'),
+      repeat({ lattice: 'square', across: 4 },
+        shape('square', { colour: cycleBy('checker', 'base', null) })),
+    )))`,
   squares: `perturb('stir', {}, layers(
   ground('b'),
   rays({ count: 16, colour: cycle('base', null) }),
@@ -334,6 +349,10 @@ export default {
       strengths: [0, 0.05, 0.1, 0.2].map((strength) => ({
         strength,
         svg: svgOf(perturb("comb", { strength }, SQUARES), 160, 160),
+      })),
+      rounds: [2, 4, 8, 16].map((round) => ({
+        round,
+        svg: svgOf(perturb("wrap", { round }, SQUARES), 160, 160),
       })),
       examples,
     };

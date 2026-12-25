@@ -31,12 +31,13 @@ const pixelsOf = async (body, crisp, zoom) => {
   return Uint8Array.from(Buffer.concat(rows));
 };
 
-for (const { name, whole, small, crisp, most } of pairs())
+for (const { name, whole, small, crisp, most, squares } of pairs())
   test(`a drawing kept small is the picture drawn without: ${name}`, async () => {
     assert.ok(small.length < most * whole.length);
     for (const zoom of crisp ? [2, 3] : [3]) {
       const [p, q] = [whole, small].map((body) => pixelsOf(body, crisp, zoom));
-      assert.equal(changed(await p, await q, SIZE * zoom), 0);
+      const seen = changed(await p, await q, SIZE * zoom);
+      assert.ok(seen <= squares, `${seen} squares change, over ${squares}`);
     }
   });
 

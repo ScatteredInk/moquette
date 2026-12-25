@@ -2644,7 +2644,7 @@ test("a sleeve bent by a perturbation: compose stores no more than before, rende
 
   assert.match(
     moquette(dir, "vocabulary", "bent.json").out,
-    /^perturbations tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle$/m,
+    /^perturbations tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap$/m,
   );
   save("wrong.json", {
     ...look,
@@ -2833,7 +2833,7 @@ test("a sleeve bent by the look's own perturbation: stored in the config, render
 
   assert.match(
     moquette(dir, "vocabulary", "marbled.json").out,
-    /^perturbations .*, sprinkle, marbled$/m,
+    /^perturbations .*, wrap, marbled$/m,
   );
   const changed = run("changes", "marbled.json", "deeper.json");
   for (const item of items)
@@ -3087,4 +3087,72 @@ test("a stored look whose sleeves part round a label: render draws them, and cha
     refused.err,
     /around's strength must be a number from 0 to 1, not 2/,
   );
+});
+
+test("a sleeve wrapped round a point: render writes the library's SVG, changes lists it, and a wrap in a wrap is refused (#263 L20)", {
+  skip,
+}, (t) => {
+  const dir = scratch(t);
+  cpSync(join(EXAMPLES, "fonts"), join(dir, "fonts"), { recursive: true });
+  const look = JSON.parse(readFileSync(CONFIG, "utf8"));
+  delete look.layouts.picture;
+  delete look.sizes.picture;
+  const items = parseCollection(readFileSync(RECORDS, "utf8"))
+    .slice(0, 2)
+    .map(({ images, content, design, ...item }) => item);
+  const wrap = (child, settings) => ({
+    type: "perturb",
+    name: "wrap",
+    ...(settings && { settings }),
+    child,
+  });
+  /** a layout with each fill in it as `around` gives it */
+  const each = (node, around) => {
+    if (Array.isArray(node)) return node.map((x) => each(x, around));
+    if (node === null || typeof node !== "object") return node;
+    if (node.type === "fill") return around(node);
+    return Object.fromEntries(
+      Object.entries(node).map(([k, x]) => [k, each(x, around)]),
+    );
+  };
+  const config = (around) => ({
+    ...look,
+    layouts: { ...look.layouts, sleeve: each(look.layouts.sleeve, around) },
+  });
+  const wrapped = config((fill) => wrap(fill, { round: 6 }));
+  for (const [name, saved] of Object.entries({
+    plain: look,
+    wrapped,
+    twice: config((fill) => wrap(wrap(fill))),
+  }))
+    writeFileSync(join(dir, `${name}.json`), JSON.stringify(saved));
+  writeFileSync(join(dir, "items.json"), formatCollection(items));
+  const run = (...args) => moquette(dir, ...args, "--items", "items.json");
+  assert.equal(run("compose", "wrapped.json").code, 0);
+  const [first] = parseCollection(
+    readFileSync(join(dir, "items.json"), "utf8"),
+  );
+  const drawn = run("render", "wrapped.json", "-o", "wrapped");
+  assert.equal(drawn.code, 0, drawn.err);
+  const gen = createGenerator({
+    ...wrapped,
+    fonts: Object.fromEntries(
+      Object.entries(wrapped.fonts).map(([k, f]) => [
+        k,
+        loadFont(readFileSync(join(EXAMPLES, f))),
+      ]),
+    ),
+  });
+  const file = files(join(dir, "wrapped")).find(
+    (f) => f.includes(first.id) && f.endsWith("sleeve.svg"),
+  );
+  const svg = readFileSync(join(dir, "wrapped", file), "utf8");
+  assert.equal(svg, `${gen.draw(first, "sleeve").svg}\n`);
+  assert.match(
+    run("changes", "plain.json", "wrapped.json").out,
+    new RegExp(`${first.id}.*sleeve`),
+  );
+  const twice = run("render", "twice.json", "-o", "twice");
+  assert.equal(twice.code, 1);
+  assert.match(twice.err, /a wrap can't be drawn in the strip of another/);
 });

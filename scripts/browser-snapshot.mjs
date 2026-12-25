@@ -90,12 +90,13 @@ const pixelsOf = async (body, crisp, side) => {
   return pen.getImageData(0, 0, side, side).data;
 };
 // WebKit smooths edges it is asked to leave crisp, and a tip that several shapes share is then smoothed by each. So drawings
-// that leave shapes out are compared at twice the size, where a gap is wider than any smoothing
+// that leave shapes out are compared at twice the size, where a gap is wider than any smoothing. So are a wrap's: a copy that is
+// turned and scaled has its edges smoothed at another place in the pixel, and each browser does that in its own way
 window.smallPictures = async () => {
   const counts = {};
-  for (const { name, whole, small, crisp } of pairs()) {
-    const side = (crisp ? 6 : 3) * SIZE;
-    counts[name] = changes(await pixelsOf(whole, crisp, side), await pixelsOf(small, crisp, side), side, crisp ? 3 : 2);
+  for (const { name, whole, small, crisp, turned } of pairs()) {
+    const twice = crisp || turned, side = (twice ? 6 : 3) * SIZE;
+    counts[name] = changes(await pixelsOf(whole, crisp, side), await pixelsOf(small, crisp, side), side, twice ? 3 : 2);
   }
   return counts;
 };
@@ -126,7 +127,9 @@ const fonts64 = Object.fromEntries(
 );
 
 // the squares of a picture that may change, written small
-const MAY_CHANGE = { "webkit: seigaiha, comb": 2 };
+const MAY_CHANGE = {
+  "webkit: seigaiha, comb": 2,
+};
 let failed = 0;
 const compare = (browser, what, renders, snapshot, hash = digest) => {
   const missing = Object.keys(snapshot).filter((k) => !(k in renders));

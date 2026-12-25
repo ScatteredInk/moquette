@@ -182,6 +182,10 @@ const LIBRARY = {
     "a `drop` at every cell of a hexagonal lattice; `size` and `reach` are of a cell",
     "as `drop`'s, for each",
   ],
+  wrap: [
+    "rolls a strip of the drawing, `round` shorter sides long, round `at`, from a circle of radius `inner` outward; its ends meet at the angle `from`",
+    "none: a table turns it off",
+  ],
 };
 /** what each move of a perturbation does */
 const MOVE_DOES = {
@@ -191,6 +195,7 @@ const MOVE_DOES = {
   twist: "turns the drawing round `at` by `by` degrees, clockwise",
   flow: "carries the drawing along the level lines of the relief `by`, farther where it is steeper, in `steps` steps (8 if left out)",
   hole: "pushes the drawing out from under the outline of `shape`, by as much of it as `by` says and as far as `reach` past it, cuts the outline out, and draws there what `holds` is, clipped to it",
+  wrap: "rolls a strip of the drawing round `at`, in which the moves before it are made, as the library's `wrap` does; an option left out is as there",
   use: "makes the moves of another perturbation, `name`, with the `settings` that differ from its defaults",
   each: "makes its `moves` once for every cell of a lattice, whose region is then the cell; its other options are a `repeat`'s",
 };
@@ -483,10 +488,11 @@ const TAKEN = {
   outline: () => "a setting that gives a shape's name",
   node: () => "a setting that gives a pattern node, or `false`",
   number: ({ plainly, whole, ...bounds }) => {
-    const { above, least, most } = plainly ?? bounds;
-    return most !== undefined
-      ? `${whole ? "whole number" : "number"} from ${least} to ${most}`
-      : `${whole ? "whole number" : "number"}${above !== undefined ? ` above ${above}` : least !== undefined ? `, ${least} or more` : ""}`;
+    const { above, least, most } = plainly ?? bounds,
+      kind = whole ? "whole number" : "number";
+    if (least !== undefined && most !== undefined)
+      return `${kind} from ${least} to ${most}`;
+    return `${kind}${above !== undefined ? ` above ${above}` : least !== undefined ? `, ${least} or more` : ""}${most !== undefined ? `, at most ${most}` : ""}`;
   },
 };
 /** the table of the moves, or of the reliefs, from the options each has and what each does */

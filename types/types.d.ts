@@ -574,10 +574,10 @@ export type EachOptions = {
 };
 /**
  * A move of a perturbation: slides every point of the drawing. `move` is its kind, and the other options go with the kind.
- * Made by push(), swell(), twist(), flow(), hole(), use() and each().
+ * Made by push(), swell(), twist(), flow(), hole(), wrap(), use() and each().
  */
 export type MoveNode = {
-    move: "push" | "swell" | "twist" | "flow" | "hole" | "use" | "each";
+    move: "push" | "swell" | "twist" | "flow" | "hole" | "wrap" | "use" | "each";
     /**
      * how far, at each point: a length for push and swell, degrees for twist, and for flow the relief whose level lines are followed; for hole one number from 0 to 1, how much of what lies under the outline is pushed out. At 0 the move does nothing
      */
@@ -587,7 +587,7 @@ export type MoveNode = {
      */
     along?: Setting<number> | undefined;
     /**
-     * of swell and twist: the centre; of hole: where the middle of the shape stands
+     * of swell, twist and wrap: the centre (default for wrap [.5, .5]); of hole: where the middle of the shape stands
      */
     at?: Setting<[number, number]> | undefined;
     /**
@@ -614,6 +614,18 @@ export type MoveNode = {
      * of hole: the setting that gives the pattern node drawn in it, or `false` for nothing (default false)
      */
     holds?: string | false | undefined;
+    /**
+     * of wrap: how long the strip is, in the region's shorter sides, above 0 and at most 64 (default 4)
+     */
+    round?: Setting<number> | undefined;
+    /**
+     * of wrap: the radius of the circle the strip's bottom edge lies on, of the shorter side, .001 or more (default .05)
+     */
+    inner?: Setting<number> | undefined;
+    /**
+     * of wrap: where the strip's ends meet, in degrees clockwise from the right (default 0)
+     */
+    from?: Setting<number> | undefined;
     /**
      * of use: the perturbation whose moves are made
      */
@@ -660,7 +672,7 @@ export type Perturbation = {
 export type PerturbationSettings = Record<string, Value<number | boolean | string | [number, number]> | [Value<number>, Value<number>] | ReliefNode | PatternNode>;
 /**
  * A pattern node that bends what its child draws by a perturbation, one of the library or of the look, clipped to the cell.
- * Nested, the inner is made first. Its strength at 0 draws the child as it is without the node. It takes no `key`: give it to
+ * Nested, the inner is made first. Its strength at 0 draws the child as it is without the node; a wrap has none. It takes no `key`: give it to
  * the child. Made by perturb().
  */
 export type PerturbNode = {

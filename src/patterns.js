@@ -22,6 +22,7 @@ import {
   round,
   polygonPath,
   shapeCommands,
+  apply,
   isRigid,
   pathData,
   lineData,
@@ -29,10 +30,11 @@ import {
   pastCell,
 } from "./geometry.js";
 import { mitreTips } from "./outline.js";
-import { bendDrawing, pathCommands } from "./bend.js";
+import { bendDrawing, elementsOf, pathCommands } from "./bend.js";
 import { allowance, widthGiven } from "./compact.js";
 import { foldedSquares } from "./folds.js";
 import { drawHoles } from "./holes.js";
+import { shortest } from "./moved-path.js";
 import {
   frameOf,
   movePoint,
@@ -50,6 +52,21 @@ import {
   ringsPast,
   wedgePast,
 } from "./edges.js";
+import { isWrap, perturbationOf } from "./perturbations.js";
+import {
+  carried,
+  cellsRepeat,
+  EDGE,
+  landsIn,
+  nearestMultiple,
+  roundRows,
+  rowRound,
+  rowsRound,
+  scaleAt,
+  sizeOfStep,
+  stepOf,
+  stripFor,
+} from "./wrap.js";
 import { DEFAULTS } from "./defaults.js";
 
 /* ── node constructors ── */
@@ -583,6 +600,120 @@ function* latticeCells(node, kind, cell, ctx, by = null) {
     );
 }
 
+/* ── lattices that go round a wrap ──
+   `ctx.ring` is { cell, start, long, unit, open }: the strip of a wrap, or a skewed frame over it, whose lattice goes round: `long` is
+   once round and `unit` the shorter side of the wrap's region, in the cell's units, and `start` where the first cell stands on
+   the bottom edge. It is that cell's alone, as `ctx.open` is, so a lattice in any other frame is as it is elsewhere. */
+const ringOf = (ctx, cell) =>
+  ctx.ring && ctx.ring.cell === cell ? ctx.ring : null;
+/** the rows of a lattice that goes round, as lists of latticeCells' cells, the top row first */
+function* cellsRound(node, kind, cell, ctx, by, { start, long, unit, open }) {
+  if (!LATTICES.includes(kind))
+    throw new Error(
+      `"${kind}" is not a lattice; use one of ${LATTICES.join(", ")}`,
+    );
+  const v = (name, dflt) => resolve(node[name] ?? dflt, ctx, name);
+  const of = cellsRepeat(
+    kind === "row" ? { child: node.child, size: node.size } : node.child,
+    (name) => refNames(name).map((n) => [n, own(ctx.patterns, n)]),
+    (name) => perturbationOf(name, ctx.perturbations),
+  );
+  const tooMany = () => {
+    throw new Error(
+      `a lattice in a wrap would draw more than ${MAX_CELLS} cells; lower round or across, or raise inner`,
+    );
+  };
+  const turn = long * cell.m[0],
+    // where nothing goes past its ends, a row's cells stand once round, whatever of them lies past one end
+    turns = open ? (ctx.view[2] - ctx.view[0]) / turn : 1,
+    carry = (row, reach) =>
+      open
+        ? [
+            ...carried(row, turn, [ctx.view[0], ctx.view[2]], (c) => {
+              const [x0, y0, x1, y1] = bounds(c),
+                pad = reach * Math.max(x1 - x0, y1 - y0);
+              return [x0 - pad, x1 + pad];
+            }),
+          ]
+        : row;
+  if (kind === "row") {
+    const sizes = rowRound(
+      long,
+      of,
+      (i) => {
+        const size =
+          (node.of === "along" ? long : unit) *
+          resolve(
+            node.size ?? DEFAULTS.repeat.size,
+            child(ctx, "g", { i }),
+            "size",
+          );
+        if (!(size > 0)) throw new Error("a row cell must have a size above 0");
+        return size;
+      },
+      MAX_CELLS,
+    );
+    if (!sizes) tooMany();
+    const ov = (node.overlap ?? DEFAULTS.repeat.overlap) ? 0.5 : 0;
+    let x = start;
+    const row = sizes.map((size, i) => {
+      const at = x;
+      x += size;
+      return {
+        cell: sub(cell, at, 0, size + ov, cell.h),
+        idx: { i },
+        beyond: false,
+        by: by && [0, by[1], 0, by[3]],
+      };
+    });
+    if (sizes.length * turns > MAX_CELLS) tooMany();
+    yield carry(row, node.bleed ?? 0);
+    return;
+  }
+  const px = node.cell !== undefined ? v("cell") : undefined;
+  if (px !== undefined && !(px > 0))
+    throw new Error('a lattice needs "cell" above 0');
+  const across =
+    px !== undefined
+      ? (unit * scaleOf(cell.m)) / px
+      : v("across", DEFAULTS.repeat.across);
+  if (!(across > 0)) throw new Error('a lattice needs "across" above 0');
+  const aspect =
+      kind === "rect" || kind === "brick"
+        ? v("aspect", DEFAULTS.repeat.aspect)
+        : 1,
+    offset =
+      kind === "brick"
+        ? 0.5
+        : kind === "rect"
+          ? checkNumber("repeat", "offset", v("offset", DEFAULTS.repeat.offset))
+          : 0;
+  if (!(isNum(aspect) && aspect > 0))
+    throw new Error('a lattice needs "aspect" above 0');
+  const count = nearestMultiple((long * across) / unit, of),
+    rows = {
+      frame: cell,
+      foot: cell.h,
+      start,
+      count,
+      w: long / count,
+      aspect,
+      offset,
+      below: by?.[3] ?? 0,
+      // what shows of the strip, in the frame's units: the strip isn't turned or scaled on the page
+      top: ctx.view[1] - cell.m[5],
+      under: ctx.view[3] - cell.m[5],
+      reach: 1 + (node.bleed ?? DEFAULTS.repeat.bleed),
+    };
+  if (
+    count * turns * rowsRound(kind, rows) * (kind === "tri" ? 2 : 1) >
+    MAX_CELLS
+  )
+    tooMany();
+  for (const row of roundRows(kind, rows))
+    yield carry(row, node.bleed ?? DEFAULTS.repeat.bleed);
+}
+
 function parseSymmetry(sym) {
   if (!sym || sym === "none") return { N: 1, mirror: false };
   const m = /^([cd])(\d+)$/.exec(sym);
@@ -626,6 +757,23 @@ function showsBent(c, { inBend }, reach) {
     pad = reach * Math.max(x1 - x0, y1 - y0);
   return inBend.shows([x0 - pad, y0 - pad, x1 + pad, y1 + pad], pad);
 }
+const cornersOf = ([x0, y0, x1, y1]) => [
+  [x0, y0],
+  [x1, y0],
+  [x1, y1],
+  [x0, y1],
+];
+const inverse = ([a, b, c, d, e, f]) => {
+  const det = a * d - b * c;
+  return [
+    d / det,
+    -b / det,
+    -c / det,
+    a / det,
+    (c * f - d * e) / det,
+    (b * e - a * f) / det,
+  ];
+};
 /** the part of the view a box covers */
 const meet = (view, b) => [
   Math.max(view[0], b[0]),
@@ -636,12 +784,24 @@ const meet = (view, b) => [
 const shift = (view, dx, dy) =>
   view && [view[0] + dx, view[1] + dy, view[2] + dx, view[3] + dy];
 
+/** whether a drawing holds copies that are turned or scaled, a wrap's */
+const hasTurned = (svg) => {
+  for (let at = svg.indexOf("<use "); at >= 0; at = svg.indexOf("<use ", at)) {
+    const end = svg.indexOf(">", at);
+    if (end < 0) return false;
+    if (svg.slice(at, end).includes(" transform=")) return true;
+    at = end;
+  }
+  return false;
+};
 /**
  * the extent of drawn SVG, read from its path data: generous for arcs (2r around the end point) and curves (their
  * control points). A stroke reaches half its width; in a block, `mitred`, an outline or a line is allowed the 4 times that
  * of SVG's mitre limit
  */
 function drawnBounds(svg, mitred = false) {
+  // copies that are turned or scaled are a wrap's; of others, any may lie anywhere
+  if (hasTurned(svg)) return boundsWithCopies(svg, mitred);
   let x0 = Infinity,
     y0 = Infinity,
     x1 = -Infinity,
@@ -665,6 +825,72 @@ function drawnBounds(svg, mitred = false) {
   }
   if (svg.includes("<use ")) grow(0, 0, Infinity); // nested reuse: keep
   return [x0, y0, x1, y1];
+}
+const NOTHING = [Infinity, Infinity, -Infinity, -Infinity];
+const both = (p, q) => [
+  Math.min(p[0], q[0]),
+  Math.min(p[1], q[1]),
+  Math.max(p[2], q[2]),
+  Math.max(p[3], q[3]),
+];
+/** a box moved as an element's `transform`, `x` and `y` say: those moquette writes on a group and on a copy */
+function boxPlaced(box, attrs) {
+  if (!(box[0] <= box[2])) return NOTHING;
+  let m = IDENTITY;
+  for (const [, kind, text] of (attrs.transform ?? "").matchAll(
+    /(\w+)\(([^)]*)\)/g,
+  )) {
+    const n = text.split(" ").map(Number);
+    m = mul(
+      m,
+      kind === "matrix"
+        ? n
+        : kind === "rotate"
+          ? mul(
+              translate(n[1] ?? 0, n[2] ?? 0),
+              mul(rotate(n[0]), translate(-(n[1] ?? 0), -(n[2] ?? 0))),
+            )
+          : kind === "scale"
+            ? scale(n[0], n[1] ?? n[0])
+            : translate(n[0], n[1] ?? 0),
+    );
+  }
+  m = mul(m, translate(Number(attrs.x ?? 0), Number(attrs.y ?? 0)));
+  return bounds({
+    w: box[2] - box[0],
+    h: box[3] - box[1],
+    m: mul(m, translate(box[0], box[1])),
+  });
+}
+/** drawnBounds of a drawing with copies in it: each is as large as what it is drawn from, moved */
+function boundsWithCopies(svg, mitred) {
+  const { root, ids } = elementsOf(svg),
+    given = widthGiven(svg),
+    found = new Map();
+  const of = (element) => {
+    if (!element) return [-Infinity, -Infinity, Infinity, Infinity];
+    if (!found.has(element)) {
+      const { tag, attrs = {}, children } = element;
+      let box = NOTHING;
+      if (tag === "path") {
+        const { d, ...rest } = attrs;
+        box = drawnBounds(
+          `<path d="${d}"${Object.entries({
+            ...(given ? { "stroke-width": given } : {}),
+            ...rest,
+          })
+            .map(([k, x]) => ` ${k}="${x}"`)
+            .join("")}/>`,
+          mitred,
+        );
+      } else if (tag === "use") box = of(ids.get(attrs.href.slice(1)));
+      else if (tag !== "clipPath")
+        for (const c of children) box = both(box, of(c));
+      found.set(element, boxPlaced(box, attrs));
+    }
+    return found.get(element);
+  };
+  return of(root);
 }
 const misses = (b, view) =>
   view &&
@@ -753,10 +979,11 @@ const dropIds = (ids, count) => {
   while (ids.order.length > count) ids.made.delete(ids.order.pop());
 };
 const freshId = ({ ids }) => makeId(ids, `k${(ids.n++).toString(36)}`);
-const clipGroup = (id, d, body) =>
-  `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
+const clipGroup = (id, d, body, said = "") =>
+  `<clipPath id="${id}"${said}><path d="${d}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
 /** a drawing clipped to SVG path data; nothing when there is nothing to clip */
-const clipTo = (d, body, ctx) => (body ? clipGroup(freshId(ctx), d, body) : "");
+const clipTo = (d, body, ctx, said) =>
+  body ? clipGroup(freshId(ctx), d, body, said) : "";
 
 /* ── blocks: what subdivide leaves, clipped (unless its `clip` is false) only where something in one can leave it ──
    `ctx.block` is the block a node is drawn straight in, { cell, clip }, with `clip` set once something drawn there can leave
@@ -772,12 +999,19 @@ const blockClip = (cell) => grow(cell, BLOCK_EDGE);
  * How far the clip of a lattice cell, of a wedge or of a shape holding a child reaches past it on each side, in page units, so
  * that neighbours overlap and no seam shows between them. A bend can squeeze an overlap, so it is wider in one: up to a unit,
  * and a twelfth of the piece's shorter side, `side`. Not where `out`, the piece's drawing, or what holds it is faded, or
- * overprints, where an overlap prints twice and shows as a line
+ * overprints, where an overlap prints twice and shows as a line; nor in a wrap that nothing else bends, which squeezes nothing
  */
 const clipEdge = (side, out, ctx) =>
-  ctx.inBend && !ctx.kept && !ctx.faint && !/opacity|mix-blend-mode/.test(out)
+  ctx.inBend &&
+  !ctx.rolled?.alone &&
+  !ctx.kept &&
+  !ctx.faint &&
+  !/opacity|mix-blend-mode/.test(out)
     ? Math.max(BLOCK_EDGE, Math.min(1, side / 12))
     : BLOCK_EDGE;
+/** in the strip of a wrap, what a clip says of its edge: rolled, it reaches no farther on the page, whatever its cell's size there */
+const edgeSaid = (edge, ctx) =>
+  ctx.rolled && edge > BLOCK_EDGE ? ` edge="${edge}"` : "";
 /** whether an outline has straight sides and no hollow, as those that meet along their sides have */
 const isConvex = (cmds) => {
   const points = cmds.flatMap(([letter, x, y]) =>
@@ -944,25 +1178,30 @@ function drawPerturb(node, cell, ctx) {
     round = nodes[nodes.length - 1].within,
     refuse = refusing({ ...ctx, round: undefined }),
     alone = Boolean(strip && !ctx.inLattice),
-    thin = (round?.strip || alone) && isThin(cell, frame),
-    // `past` is how far the region's sides are open, in units of its shorter one
-    read = (past) =>
+    thin =
+      (round?.strip || alone) &&
+      isThin(cell, frame) &&
+      // the rings of a wrap grow with the region, thin or not
+      !nodes.some((one) => isWrap(one.name, ctx.perturbations)),
+    // `past` is how far the region's sides are open, in units of its shorter one, and `tall` how tall a wrap's strip is
+    read = (past, tall) =>
       movesOf(thin ? [] : nodes, frame, ctx, refuse, {
         cells: cellsIn,
         outline: outlinesFor(ctx),
         strip: alone,
         past,
+        tall,
         count: (work) => countWork(ctx, work),
       }),
     bend = read(openOf(ctx, cell)?.map((n) => n / short(cell)) ?? null),
-    // the pass of an overprinting node that only finds its inks needs nothing bent
-    bends = bend.moves.length > 0 && ctx.bend !== false;
+    // the pass of an overprinting node that only finds its inks needs nothing bent, but draws what a wrap would
+    bends = bend.moves.length > 0 && (ctx.bend !== false || bend.wrap !== null);
   if (bends) for (const _ of nodes) countNode(ctx.budget);
   let write = (c) => {
     const inner = strip === c.strip ? c : { ...c, strip };
     return bends
       ? leaving({ ...inner, round: round?.place }, (own) =>
-          bent(child, cell, own, frame, bend, read),
+          (bend.wrap ? wrapped : bent)(child, cell, own, frame, bend, read),
         )
       : draw(child, cell, inner) +
           // the pass that only finds inks finds those of what holes hold as well
@@ -1022,22 +1261,24 @@ function bent(child, cell, ctx, frame, bend, read) {
     all = open.reduce((s, { held }) => s + (held ? ` ${held.svg}` : ""), svg);
   return bentAlike(ctx, `${how} ${past} ${clipping} ${all}`, (newId) => {
     const folding = { reached: false },
-      folded = foldsOf(moves, folds, said, foldBox(cell, past), ctx, spend);
+      over = foldBox(cell, past),
+      folded = foldsOf(
+        moves,
+        folds,
+        said,
+        moves.map(() => over),
+        ctx,
+        spend,
+      );
     const mark =
       folded &&
       ((i, p) => {
         if (folded[i]?.(p)) folding.reached = true;
       });
-    const move = bendingMove(frame, moves, ctx, { before: mark }),
-      early = bendingMove(frame, moves, ctx, { count: spend, before: mark }),
-      again = bendingMove(frame, moves, ctx, { count: spend, each: 0 }),
-      written = (characters) => count(WRITTEN * characters),
-      after = (to, place) => (place < 0 ? to : (p) => to(p, place));
+    const written = (characters) => count(WRITTEN * characters);
     /** how what the moves after a place in their list bend is bent */
     const bending = (place) => ({
-      move: after(move, place),
-      early: after(early, place),
-      again: after(again, place),
+      ...bendsAfter(frame, moves, place, ctx, spend, mark),
       folding,
       finest: finest * frame.scale,
       box,
@@ -1051,19 +1292,13 @@ function bent(child, cell, ctx, frame, bend, read) {
       kept: keptFor(ctx, place < 0 ? how : `${how} after ${place}`),
     });
     if (!open.length) return bendDrawing(svg, bending(-1));
-    const [a, b, c, d] = cell.m;
     return drawHoles(svg, open, {
-      region: {
-        d: boxPath(shown),
-        clockwise: a * d > b * c,
-        upright: (b === 0 && c === 0) || (a === 0 && d === 0),
-        box: bounds(shown),
-      },
+      ...regionOf(cell, shown),
       clip: clipping,
       box,
       reached,
       bending,
-      move,
+      move: bendingMove(frame, moves, ctx, { before: mark }),
       finest: finest * frame.scale,
       newId,
       written,
@@ -1105,8 +1340,9 @@ function heldBy({ holds, ...hole }, cell, ctx, bends) {
       h: (y1 - y0) * s,
       m: mul(placed, translate(x0 * s, y0 * s)),
     };
-  const key = `${ctx.key}${hole.key}`,
-    svg = draw(node, frame, {
+  const key = `${ctx.key}${hole.key}`;
+  const written = (bends) =>
+    draw(node, frame, {
       ...ctx,
       key: `${key}^`,
       pkey: `${ctx.pkey}${hole.pkey}^`,
@@ -1121,6 +1357,9 @@ function heldBy({ holds, ...hole }, cell, ctx, bends) {
       cellBlocks: null,
       ids: { prefix: "c", n: 0, made: new Set(), order: [] },
     });
+  let svg = written(bends);
+  // one that holds an ink that multiplies is read back to be clipped, which a wrap's copies, turned and scaled, can't be
+  if (svg.includes("mix-blend-mode") && hasTurned(svg)) svg = written(true);
   // the child is cut inside the outline, so the two overlap
   const { outline, at } = hole;
   return { svg, d: pathData(inset(outline, 0), translate(...at)) };
@@ -1153,6 +1392,429 @@ function reaching(bend, read, frame, cell, by, ctx) {
   return wider.moves.length > bend.moves.length
     ? { ...wider, ...reach(wider) }
     : { ...bend, ...own };
+}
+/**
+ * What `child` draws in the strip of a wrap, rolled round a place in the cell (see wrap.js). The strip lies on a page of its own, in
+ * page units, its bottom edge at height 0, and its shorter side is the cell's: so a region with room for more rings holds the
+ * same strip, longer upward
+ */
+function wrapped(child, cell, ctx, frame, bend, read) {
+  if (!frame) return ""; // a region with no area
+  const by = openOf(ctx, cell),
+    region = outward(cell, by),
+    whole = cell === ctx.painted,
+    shown = blockClip(region),
+    box = whole ? ctx.view : bounds(shown);
+  if (!near(region, ctx.view, 0)) return "";
+  ctx.budget.allowed ??= allowance();
+  const { allowed } = ctx.budget,
+    count = (work) => countWork(ctx, work),
+    spend = (work) => {
+      allowed.left -= work;
+    },
+    unit = frame.scale,
+    side = short(cell),
+    { wrap } = bend;
+  // the moves after the wrap, with what they bring into the region
+  const outer = (whole) => ({
+      whole,
+      lattices: whole.lattices,
+      moves: whole.moves.slice(whole.wrap.place + 1),
+    }),
+    beyond =
+      bend.moves.length > wrap.place + 1 &&
+      reaching(outer(bend), (past) => outer(read(past)), frame, cell, by, ctx),
+    reached = (beyond ? beyond.past : (by ?? [0, 0, 0, 0])).map(
+      (n) => n / side,
+    ),
+    past = reached.map((n) => n + 1 / unit),
+    seen = [-past[0], -past[1], frame.w + past[2], frame.h + past[3]],
+    // a turned region's own corners may lie outside the picture. A cell is drawn the same wherever it is
+    corners =
+      beyond || ctx.inLattice || !ctx.view.every(Number.isFinite)
+        ? []
+        : cornersOf(ctx.view).map((p) => apply(frame.fromPage, ...p)),
+    // a region that covers the picture is clipped by it
+    covers =
+      corners.length > 0 &&
+      corners.every(
+        ([x, y]) =>
+          x >= -1 / unit &&
+          y >= -1 / unit &&
+          x <= frame.w + 1 / unit &&
+          y <= frame.h + 1 / unit,
+      ),
+    clipping = whole || covers || cell === ctx.clipped ? null : boxPath(shown),
+    { tall, below, unseen, farthest } = stripFor(wrap, seen, corners),
+    long = wrap.round * unit,
+    strip = {
+      w: long,
+      h: tall * unit,
+      m: translate(0, -tall * unit),
+    };
+  // the cells an `each` before it has are laid as high as the strip
+  const {
+      moves,
+      finest,
+      folds,
+      said,
+      wrap: rolls,
+      holes,
+    } = bend.rows ? read(reached, tall) : beyond ? beyond.whole : bend,
+    { place } = rolls,
+    before = moves.slice(0, place),
+    alone = moves.length === 1;
+  /** whether anything in a box of the strip is rolled to where it can be seen */
+  const lands = (b) =>
+    landsIn(
+      wrap,
+      b.map((n) => n / unit),
+      seen,
+    );
+  // what the moves before it bring into the strip from past its sides
+  let open = null,
+    shows = lands;
+  if (before.length) {
+    const down = ([x, y]) => [x, y - tall],
+      up = ([x, y]) => [x, y + tall],
+      flat = {
+        w: wrap.round,
+        h: tall,
+        scale: unit,
+        onPage: [unit, 0, 0, unit, 0, -tall * unit],
+        fromPage: [1 / unit, 0, 0, 1 / unit, 0, tall],
+        side: unit,
+      };
+    const reach = reaching(
+      { moves: [down, ...before, up] },
+      null,
+      flat,
+      strip,
+      null,
+      ctx,
+    );
+    open = reach.past;
+    shows = reach.shows;
+  }
+  const inks = ctx.bend === false,
+    [left, above, right] = open ?? [0, 0, 0],
+    svg = draw(
+      repeats(child, ctx.patterns) || !PATTERN_TYPES.has(child?.type)
+        ? child
+        : inSquares(child, (tile) =>
+            repeat({ lattice: "square", across: 1, clip: true }, tile),
+          ),
+      strip,
+      {
+        ...ctx,
+        strip: false,
+        inLattice: false,
+        clipped: null,
+        cut: false,
+        rolled: { alone: alone && !ctx.inBend },
+        ring: { cell: strip, start: 0, long, unit, open: open !== null },
+        open: open && { cell: strip, by: open },
+        inBend: {
+          shows: (b, pad) =>
+            shows([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], 0),
+        },
+        ...(ctx.inBend ? {} : { meets: false, faint: false }),
+        view: [
+          -left,
+          strip.m[5] - above,
+          long + right,
+          open ? open[3] : -below * unit,
+        ],
+        reuse: { n: 0, seen: new Map() },
+        cellBlocks: null,
+        ids: { prefix: "c", n: 0, made: new Set(), order: [] },
+      },
+    );
+  // what the holes hold: those opened before it are in the strip, those after it in the region
+  const reaches = holes.length ? reachedAfter(moves) : null,
+    reachedLater = ({ box, move }) => reaches(box, move),
+    onStrip = { w: unit, h: unit, m: IDENTITY },
+    opened = holes.map((hole) => ({
+      ...hole,
+      held:
+        hole.move < place
+          ? heldBy(
+              hole,
+              onStrip,
+              { ...ctx, strip: false, inLattice: false, rolled: null },
+              true,
+            )
+          : heldBy(hole, cell, ctx, reachedLater(hole)),
+    })),
+    all = opened.reduce((s, { held }) => s + (held ? ` ${held.svg}` : ""), svg);
+  if (inks) return all;
+  const early = opened.filter((hole) => hole.move < place),
+    later = opened.filter((hole) => hole.move > place);
+  const how = `${said} ${frame.w} ${frame.h} ${frame.onPage} ${box}`;
+  return bentAlike(
+    ctx,
+    `${how} ${past} ${unseen} ${clipping} ${all}`,
+    (newId) => {
+      const folding = { reached: false },
+        ways = moves.map((_, i) =>
+          i < place
+            ? [
+                -left / unit,
+                -tall - above / unit,
+                wrap.round + right / unit,
+                (open?.[3] ?? 0) / unit,
+              ]
+            : seen,
+        ),
+        folded = foldsOf(moves, folds, said, ways, ctx, spend);
+      const mark =
+          folded &&
+          ((i, p) => {
+            if (folded[i]?.(p)) folding.reached = true;
+          }),
+        // how far along the strip what is rolled has come, `least` and `most`
+        went = { least: Infinity, most: -Infinity },
+        // what lies out of sight is brought nearer as it is rolled
+        nearer = (moves, place) =>
+          moves.map((move, i) =>
+            i === place
+              ? ([x, y]) => {
+                  went.least = Math.min(went.least, x * unit);
+                  went.most = Math.max(went.most, x * unit);
+                  return move([x, Math.max(y, unseen)]);
+                }
+              : move,
+          );
+      // with holes in the strip, it is drawn there first, bent and cut, and only rolled here
+      const from = early.length ? place : 0,
+        rest = moves.slice(from),
+        first = moves.slice(from, place),
+        inStrip = moveThrough(first),
+        told = mark && ((i, p) => mark(i + from, p));
+      // drawn about the centre of the page's copies, a turn and a scaling say no place; but an ink that multiplies with what is
+      // under it is kept from it by a group that is moved, in some browsers
+      const copies = alone && !ctx.inBend && svg.includes('<g ring="">'),
+        centred = copies && !svg.includes("mix-blend-mode"),
+        [px, py] = centred
+          ? apply(frame.onPage, ...wrap.at).map(round)
+          : [0, 0],
+        placed = (b) => [b[0] - px, b[1] - py, b[2] - px, b[3] - py],
+        pathOf = (c) => boxPath({ ...c, m: mul(translate(-px, -py), c.m) }),
+        onPage = {
+          fromPage: [1 / unit, 0, 0, 1 / unit, 0, 0],
+          onPage: mul(translate(-px, -py), frame.onPage),
+        },
+        inPlace = {
+          fromPage: onPage.fromPage,
+          onPage: [unit, 0, 0, unit, 0, 0],
+        },
+        [a, b, c, d] = frame.onPage,
+        size = a * a + b * b,
+        // whether the region is only turned, mirrored or scaled on the page, so that a turn in it is one there
+        even =
+          centred &&
+          Math.abs(a * c + b * d) < 1e-9 * size &&
+          Math.abs(c * c + d * d - size) < 1e-9 * size,
+        way = a * d - b * c < 0 ? -1 : 1;
+      const step = ([dx, dy]) =>
+        mul(
+          onPage.onPage,
+          mul(stepOf(wrap, [dx / unit, dy / unit]), inverse(onPage.onPage)),
+        );
+      const stepText = (by) => {
+        const [dx, dy] = by;
+        if (!even)
+          return `matrix(${step(by)
+            .map((n, i) =>
+              shortest(i < 4 ? Math.round(n * 1e5) / 1e5 : round(n)),
+            )
+            .join(" ")})`;
+        const turned = turnOf((way * 360 * dx) / long),
+          scaled = Math.round(1e5 * sizeOfStep(wrap, dy / unit)) / 1e5;
+        return (
+          (turned ? `rotate(${shortest(turned)})` : "") +
+            (scaled === 1 ? "" : `scale(${shortest(scaled)})`) || "scale(1)"
+        );
+      };
+      const written = (characters) => count(WRITTEN * characters);
+      const drawn = early.length
+        ? holedStrip(svg, early, {
+            frame: inPlace,
+            moves: before,
+            long,
+            tall: tall * unit,
+            shows,
+            mark,
+            folding,
+            finest: finest * unit,
+            newId,
+            written,
+            allowed,
+            spend,
+            how,
+            ctx,
+          })
+        : svg;
+      const rolling = {
+        move: bendingMove(onPage, rest, ctx, { before: told }),
+        early: bendingMove(onPage, rest, ctx, { count: spend, before: told }),
+        again: bendingMove(onPage, rest, ctx, { count: spend, each: 0 }),
+        folding,
+        finest: finest * unit,
+        box: placed(box),
+        clip: clipping && pathOf(shown),
+        newId,
+        idLength: ctx.ids.prefix.length + 3,
+        written,
+        allowed,
+        shows: early.length ? lands : shows,
+        // copies that are turned can't be read back by a bend round this one, and no two cells another move bends are alike
+        leftOut: [
+          ...(ctx.leftOut ?? []),
+          ...(alone && !ctx.inBend ? [] : ["copies"]),
+        ],
+        kept: keptFor(ctx, how),
+        roll: {
+          long,
+          tall: tall * unit,
+          alone,
+          unseen: unseen * unit,
+          farthest: farthest * unit,
+          lower: bendingMove(onPage, nearer(rest, place - from), ctx, {
+            before: told,
+          }),
+          went,
+          // the moves before the wrap leave what they bend in the strip, to be cut at its ends before it is rolled
+          first: first.length
+            ? bendingMove(inPlace, first, ctx, { before: mark })
+            : null,
+          last: bendingMove(onPage, nearer(moves, place).slice(place), ctx, {
+            before: mark && ((i, p) => mark(i + place, p)),
+          }),
+          scaleAt: (x, y) => {
+            const p = inStrip([x / unit, y / unit]);
+            return p[1] >= -EDGE / unit
+              ? scaleAt(wrap, 0)
+              : scaleAt(wrap, p[1]);
+          },
+          step,
+          stepText,
+          copied: () => count(moves.length),
+          region: pathCommands(pathOf(whole ? region : shown)),
+        },
+      };
+      if (later.length)
+        return drawHoles(drawn, later, {
+          ...regionOf(cell, shown),
+          clip: clipping,
+          box,
+          reached: reachedLater,
+          // those after it are of the region: nothing but the drawing itself is rolled
+          bending: (after) =>
+            after < 0
+              ? rolling
+              : {
+                  ...rolling,
+                  ...bendsAfter(frame, moves, after, ctx, spend, mark),
+                  shows: () => true,
+                  leftOut: ctx.leftOut,
+                  kept: keptFor(ctx, `${how} after ${after}`),
+                  roll: null,
+                },
+          move: bendingMove(frame, moves, ctx, { before: mark }),
+          finest: finest * unit,
+          newId,
+          written,
+          kept: keptFor(ctx, `${how} holes`),
+        });
+      const out = bendDrawing(drawn, rolling);
+      return out && (px || py)
+        ? `<g transform="translate(${px} ${py})">${out}</g>`
+        : out;
+    },
+  );
+}
+/** how what the moves after a place in their list bend is bent, for bendDrawing */
+const bendsAfter = (frame, moves, place, ctx, spend, before) => {
+  const after = (to) => (place < 0 ? to : (p) => to(p, place));
+  return {
+    move: after(bendingMove(frame, moves, ctx, { before })),
+    early: after(bendingMove(frame, moves, ctx, { count: spend, before })),
+    again: after(bendingMove(frame, moves, ctx, { count: spend, each: 0 })),
+  };
+};
+/** a region for drawHoles: `shown` is the box it is clipped to */
+const regionOf = ({ m: [a, b, c, d] }, shown) => ({
+  region: {
+    d: boxPath(shown),
+    clockwise: a * d > b * c,
+    upright: (b === 0 && c === 0) || (a === 0 && d === 0),
+    box: bounds(shown),
+  },
+});
+/** how far past a strip what is drawn in it is kept, in page units, to be cut at its ends once it is rolled */
+const PAST_STRIP = 2;
+/**
+ * What is drawn in the strip of a wrap, bent by the `moves` before it, with the holes they open cut out of it and what those
+ * hold drawn in them, as a drawing of the strip
+ */
+function holedStrip(
+  svg,
+  holes,
+  {
+    frame,
+    moves,
+    long,
+    tall,
+    shows,
+    mark,
+    folding,
+    finest,
+    newId,
+    written,
+    allowed,
+    spend,
+    how,
+    ctx,
+  },
+) {
+  const shown = {
+      w: long + 2 * PAST_STRIP,
+      h: tall + 2 * PAST_STRIP,
+      m: translate(-PAST_STRIP, -tall - PAST_STRIP),
+    },
+    box = bounds(shown),
+    reaches = reachedAfter(moves);
+  return drawHoles(svg, holes, {
+    ...regionOf(shown, shown),
+    clip: null,
+    box,
+    reached: ({ box, move }) => reaches(box, move),
+    bending: (place) => ({
+      ...bendsAfter(frame, moves, place, ctx, spend, mark),
+      folding,
+      finest,
+      box,
+      clip: null,
+      newId,
+      idLength: ctx.ids.prefix.length + 3,
+      written,
+      allowed,
+      shows,
+      leftOut: ctx.leftOut,
+      kept: keptFor(ctx, `${how} strip ${place}`),
+    }),
+    move: bendingMove(frame, moves, ctx, { before: mark }),
+    finest,
+    newId,
+    written,
+    kept: keptFor(ctx, `${how} strip holes`),
+  });
+}
+/** degrees to a thousandth, or to a hundredth when they are nearly that: cells are placed to a hundredth of a unit */
+function turnOf(n) {
+  const near = Math.round(n * 100) / 100;
+  return Math.abs(n - near) < 0.0025 ? near : Math.round(n * 1000) / 1000;
 }
 /**
  * What `write` gives for a drawing in a lattice's cell, or what it gave for the same one in another, with ids of its own: so
@@ -1189,10 +1851,10 @@ function keptFor({ kept }, how) {
 const foldBox = (cell, [left, top, right, bottom]) =>
   [-left, -top, cell.w + right, cell.h + bottom].map((n) => n / short(cell));
 /**
- * Where each move lays the drawing over itself, in a box in the frame's units, or null when none does. Each is measured by
+ * Where each move lays the drawing over itself, in its own of `boxes`, in the frame's units, or null when none does. Each is measured by
  * itself, once for all the cells of a drawing it moves alike
  */
-function foldsOf(moves, folds, said, box, { budget }, spend) {
+function foldsOf(moves, folds, said, boxes, { budget }, spend) {
   // only what is written small asks for it
   if (!folds.includes(true) || budget.allowed.left <= 0) return null;
   budget.folds ??= new Map();
@@ -1202,10 +1864,10 @@ function foldsOf(moves, folds, said, box, { budget }, spend) {
       found.push(null);
       continue;
     }
-    const key = `${said[i]} ${box}`;
+    const key = `${said[i]} ${boxes[i]}`;
     if (!budget.folds.has(key)) {
       if (budget.allowed.left <= 0) return null;
-      budget.folds.set(key, foldedSquares(move, box, spend));
+      budget.folds.set(key, foldedSquares(move, boxes[i], spend));
     }
     found.push(budget.folds.get(key));
   }
@@ -1220,6 +1882,7 @@ function drawnPast(child, cell, ctx, past, inBend) {
     ...ctx,
     open: { cell, by: past },
     inBend,
+    rolled: null,
     // `meets`: in one of several pieces that meet, as a lattice's cells do; `faint`: in something there that is
     // faded or multiplies
     ...(ctx.inBend ? {} : { meets: false, faint: false }),
@@ -1429,6 +2092,7 @@ function drawNode(node, cell, ctx) {
         // the clip: the outline grown on each side of its box (clipEdge), so neighbouring shapes meet without a seam; each
         // axis is scaled by its own factor
         const clipOf = (out) => {
+          if (!out) return [];
           const zoom = scaleOf(cell.m),
             // its own outline would lie inside a wider edge, and a round shape, whose child fills no more than its box, would
             // be flattened there
@@ -1440,19 +2104,23 @@ function drawNode(node, cell, ctx) {
             ky = 1 + (2 * edge) / (fh * zoom),
             mx = (x0 + x1) / 2,
             my = (y0 + y1) / 2;
-          return pathData(
-            cmds,
-            mul(
-              m,
-              mul(translate(mx, my), mul(scale(kx, ky), translate(-mx, -my))),
+          return [
+            pathData(
+              cmds,
+              mul(
+                m,
+                mul(translate(mx, my), mul(scale(kx, ky), translate(-mx, -my))),
+              ),
             ),
-          );
+            edgeSaid(edge, ctx),
+          ];
         };
         return measured(
           () => leaves(edged, true),
           (inner) => {
             const held = draw(node.child, frame, nested(inner, "^")),
-              out = clipTo(held && clipOf(held), held, ctx);
+              [d, said] = clipOf(held),
+              out = clipTo(d, held, ctx, said);
             return edged
               ? out +
                   piece(
@@ -1521,89 +2189,103 @@ function drawNode(node, cell, ctx) {
       const clip = node.clip ?? DEFAULTS.repeat.clip;
       const reuse = ctx.reuse,
         inner = { ...ctx, reuse: null, inLattice: true, meets: true };
-      let s = "";
       const reach = 1 + (node.bleed ?? DEFAULTS.repeat.bleed),
-        past = openOf(ctx, cell);
-      for (const { cell: c, idx, beyond, by } of latticeCells(
-        node,
-        lattice,
-        cell,
-        ctx,
-        past,
-      )) {
-        // `at`: where the cell is moved to be drawn
-        const drawCell = (c, kc, idx, at = IDENTITY) => {
-          const open = { ...kc, open: by && { cell: c, by } };
-          if (!beyond) return drawOne(c, open, idx);
-          const out = drawnBeyond(ctx, () => drawOne(c, open, idx));
-          return keptOut(out, { ...cell, m: mul(at, cell.m) }, past, kc);
-        };
-        if (!near(c, ctx.view, reach)) continue; // a cell too far outside the region to show; nested lattices and recursion stop there
-        if (ctx.inBend?.shows && !showsBent(outward(c, by), ctx, reach))
-          continue;
-        const kc = child(inner, "g", idx);
-        if (clip) kc.clipped = c;
-        // the nodes of a drawing that is left out, or written as a <use>, are not counted against MAX_NODES, and its ids
-        // are free
-        const before = ctx.budget.n,
-          made = ctx.ids.order.length,
-          uncount = () => {
-            ctx.budget.n = before;
-            dropIds(ctx.ids, made);
+        past = openOf(ctx, cell),
+        rolls = ringOf(ctx, cell);
+      // what goes round may lie past the ends of the strip
+      const view = rolls
+        ? [-Infinity, ctx.view[1], Infinity, ctx.view[3]]
+        : ctx.view;
+      const drawRow = (cells) => {
+        let s = "";
+        for (const { cell: c, idx, beyond, by } of cells) {
+          // `at`: where the cell is moved to be drawn
+          const drawCell = (c, kc, idx, at = IDENTITY) => {
+            const open = { ...kc, open: by && { cell: c, by } };
+            if (!beyond) return drawOne(c, open, idx);
+            const out = drawnBeyond(ctx, () => drawOne(c, open, idx));
+            return keptOut(out, { ...cell, m: mul(at, cell.m) }, past, kc);
           };
-        // clip: true keeps each cell's drawing inside its own box (used when a strip tiles a pattern that doesn't repeat)
-        // the clip box is a little larger all round (clipEdge), so neighbouring cells overlap and leave no antialiased seam
-        const clipped = (out, box, cid) =>
-          clip
-            ? `<clipPath id="${cid}"><path d="${boxPath(grow(outward(box, by), clipEdge(short(box) * scaleOf(box.m), out, ctx)))}"/></clipPath><g clip-path="url(#${cid})">${out}</g>`
-            : out;
-        const fresh = () => freshId(ctx);
-        if (!reuse) {
-          const out = drawCell(c, kc, idx);
-          if (!ctx.inLattice && misses(drawnBounds(out, ctx.cut), ctx.view)) {
+          if (!near(c, view, reach)) continue; // a cell too far outside the region to show; nested lattices and recursion stop there
+          if (ctx.inBend?.shows && !showsBent(outward(c, by), ctx, reach))
+            continue;
+          const kc = child(inner, "g", idx);
+          if (clip) kc.clipped = c;
+          // the nodes of a drawing that is left out, or written as a <use>, are not counted against MAX_NODES, and its ids
+          // are free
+          const before = ctx.budget.n,
+            made = ctx.ids.order.length,
+            uncount = () => {
+              ctx.budget.n = before;
+              dropIds(ctx.ids, made);
+            };
+          // clip: true keeps each cell's drawing inside its own box (used when a strip tiles a pattern that doesn't repeat)
+          // the clip box is a little larger all round (clipEdge), so neighbouring cells overlap and leave no antialiased seam
+          const clipped = (out, box, cid) => {
+            if (!clip) return out;
+            const edge = clipEdge(short(box) * scaleOf(box.m), out, ctx);
+            return clipGroup(
+              cid,
+              boxPath(grow(outward(box, by), edge)),
+              out,
+              edgeSaid(edge, ctx),
+            );
+          };
+          const fresh = () => freshId(ctx);
+          if (!reuse) {
+            const out = drawCell(c, kc, idx);
+            if (!ctx.inLattice && misses(drawnBounds(out, ctx.cut), view)) {
+              uncount();
+              continue;
+            } // drawn, but wholly outside the region
+            s += clipped(out, c, clip && fresh());
+            continue;
+          }
+          const [e, f] = [round(c.m[4]), round(c.m[5])],
+            local = { ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] };
+          const body = drawCell(
+            local,
+            {
+              ...kc,
+              view: shift(view, -e, -f),
+              cellBlocks: { n: 0 },
+              // the cell is drawn at the origin, and reachOf measures where things lie on the page
+              inBend: ctx.inBend && {},
+              clipped: clip ? local : kc.clipped,
+            },
+            idx,
+            translate(-e, -f),
+          );
+          const seen = reuse.seen.get(body),
+            drawn = seen?.drawn ?? drawnBounds(body, ctx.cut);
+          if (misses(drawn, shift(view, -e, -f))) {
             uncount();
             continue;
           } // drawn, but wholly outside the region
-          s += clipped(out, c, clip && fresh());
-          continue;
+          if (body.length < 64) {
+            uncount();
+            s += clipped(drawCell(c, kc, idx), c, clip && fresh());
+            continue;
+          } // shorter than a <use> would save
+          if (seen) {
+            uncount();
+            s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`;
+            continue;
+          }
+          const name = (reuse.n++).toString(36),
+            id = makeId(ctx.ids, name);
+          reuse.seen.set(body, { id, e, f, drawn });
+          s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(writeBlockIds(body, ctx.ids, name), local, clip && makeId(ctx.ids, `${name}c`))}</g>`;
         }
-        const [e, f] = [round(c.m[4]), round(c.m[5])],
-          local = { ...c, m: [c.m[0], c.m[1], c.m[2], c.m[3], 0, 0] };
-        const body = drawCell(
-          local,
-          {
-            ...kc,
-            view: shift(kc.view, -e, -f),
-            cellBlocks: { n: 0 },
-            // the cell is drawn at the origin, and reachOf measures where things lie on the page
-            inBend: ctx.inBend && {},
-            clipped: clip ? local : kc.clipped,
-          },
-          idx,
-          translate(-e, -f),
-        );
-        const seen = reuse.seen.get(body),
-          drawn = seen?.drawn ?? drawnBounds(body, ctx.cut);
-        if (misses(drawn, shift(ctx.view, -e, -f))) {
-          uncount();
-          continue;
-        } // drawn, but wholly outside the region
-        if (body.length < 64) {
-          uncount();
-          s += clipped(drawCell(c, kc, idx), c, clip && fresh());
-          continue;
-        } // shorter than a <use> would save
-        if (seen) {
-          uncount();
-          s += `<use href="#${seen.id}" x="${round(e - seen.e)}" y="${round(f - seen.f)}"/>`;
-          continue;
-        }
-        const name = (reuse.n++).toString(36),
-          id = makeId(ctx.ids, name);
-        reuse.seen.set(body, { id, e, f, drawn });
-        s += `<g id="${id}" transform="translate(${e} ${f})">${clipped(writeBlockIds(body, ctx.ids, name), local, clip && makeId(ctx.ids, `${name}c`))}</g>`;
+        return s;
+      };
+      if (!rolls) return drawRow(latticeCells(node, lattice, cell, ctx, past));
+      let rows = "";
+      for (const cells of cellsRound(node, lattice, cell, ctx, past, rolls)) {
+        const row = drawRow(cells);
+        if (row) rows += `<g ring="">${row}</g>`;
       }
-      return s;
+      return rows;
     }
     case "concentric": {
       const [c0, c1] = centreOf(cell),
@@ -1749,6 +2431,7 @@ function drawNode(node, cell, ctx) {
             ),
             out,
             ctx,
+            edgeSaid(edge, ctx),
           );
         }
         return s;
@@ -1784,8 +2467,10 @@ function drawNode(node, cell, ctx) {
     }
     case "skew": {
       const t = Math.tan((num("angle") * Math.PI) / 180);
+      const rolls = ringOf(ctx, cell);
+      // the strip of a wrap is sheared the way it goes round, however tall it is
       const base =
-        cell.w >= cell.h
+        rolls || cell.w >= cell.h
           ? cell
           : { w: cell.h, h: cell.w, m: mul(cell.m, [0, 1, 1, 0, 0, 0]) };
       const m = mul(
@@ -1796,6 +2481,11 @@ function drawNode(node, cell, ctx) {
       return draw(node.child, frame, {
         ...nested(ctx, "/"),
         open: openFor(ctx, cell, frame),
+        ring: rolls && {
+          ...rolls,
+          cell: frame,
+          start: t < 0 ? base.h * -t : 0,
+        },
       });
     }
     case "subdivide": {
@@ -1992,17 +2682,25 @@ export function placedIn(node) {
 /**
  * Whether a pattern can cut along a fill's grid: a subdivide that divides the whole region, as the pattern itself, in its
  * layers, through a ref (`library`: the patterns by name) or chosen by a table among them: any entry, or with `params`
- * the one they choose from a lookup
+ * the one they choose from a lookup. `mine` are the look's own perturbations
  */
-export function usesGrid(node, library, params = null, seen = new Set()) {
-  const uses = (x) => usesGrid(x, library, params, seen);
+export function usesGrid(
+  node,
+  library,
+  params = null,
+  mine = {},
+  seen = new Set(),
+) {
+  const uses = (x) => usesGrid(x, library, params, mine, seen);
   if (isTable(node))
     return params === null || !isLookup(node)
       ? tableEntries(node).some(uses)
       : uses(lookupEntry(node, params).node);
   if (node?.type === "subdivide") return true;
   if (node?.type === "layers") return node.children.some(uses);
-  if (node?.type === "perturb") return uses(node.child);
+  // a wrap's child is drawn in a strip, which the grid isn't laid over
+  if (node?.type === "perturb")
+    return !isWrap(node.name, mine) && uses(node.child);
   if (node?.type !== "ref") return false;
   return (
     uses(node.else) ||
@@ -2074,16 +2772,21 @@ export function cellsOf(opts, w, h) {
  * The cells an `each` makes its moves in: those a repeat with the same options lays over the region, in its order, each
  * `{ x, y, w, h, idx, beyond }` in the units the region is given in, `scale` page units each. `strip` is whether the region is a
  * strip, or null for a cell of another lattice, which is filled and not passed; `past`,
- * how far the region's sides are open, adds cells, which are `beyond`
+ * how far the region's sides are open, adds cells, which are `beyond`. `round` is given for the strip of a wrap, `{ tall,
+ * moves }`: how high it is, and what is made in each cell. Its cells go round, as a lattice's do
  */
 export function* cellsIn(
   { cell, ...lattice },
   region,
-  { strip, scale, past = null },
+  { strip, scale, past = null, round, perturbations },
 ) {
   const opts =
       cell === undefined ? lattice : { ...lattice, cell: cell / scale },
     ctx = { params: {}, seed: "", key: "", pkey: "", idx: {}, strip };
+  if (round) {
+    yield* cellsRolled(opts, region.w, { ...ctx, perturbations }, round);
+    return;
+  }
   for (const { cell: c, idx, beyond } of latticeCells(
     opts,
     opts.lattice || DEFAULTS.repeat.lattice,
@@ -2101,6 +2804,41 @@ export function* cellsIn(
     };
 }
 
+/**
+ * The cells of an `each` in a strip `long`. Those at one end are there again past the other, with the same numbers, so that
+ * what they move there meets; and there are rows above, but none under the inner circle
+ */
+function* cellsRolled(opts, long, ctx, { tall, moves }) {
+  const lattice = opts.lattice || DEFAULTS.repeat.lattice,
+    rows = cellsRound(
+      {
+        ...opts,
+        child: moves,
+        bleed: Math.max(opts.bleed ?? 0, BESIDE_JOIN - 1),
+      },
+      lattice,
+      { w: long, h: tall, m: translate(0, -tall) },
+      { ...ctx, view: [-Infinity, -tall, Infinity, 0] },
+      null,
+      { start: 0, long, unit: 1 },
+    );
+  for (const row of rows)
+    for (let n = -BESIDE_JOIN; n < row.length + BESIDE_JOIN; n++) {
+      const turns = Math.floor(n / row.length),
+        { cell, idx } = row[n - turns * row.length];
+      yield {
+        x: cell.m[4] + turns * long,
+        y: cell.m[5],
+        w: cell.w,
+        h: cell.h,
+        idx,
+        beyond: false,
+      };
+    }
+}
+/** how many cells of an `each` there are past the ends of a strip, and above it: a dome of the library's reaches one and a half */
+const BESIDE_JOIN = 3;
+
 /** does a pattern repeat along its region by itself? If not, a long strip tiles it in square cells. */
 export function flows(node) {
   if (!node || typeof node !== "object") return false;
@@ -2109,6 +2847,37 @@ export function flows(node) {
   if (node.type === "layers") return node.children.some(flows);
   if (node.type === "perturb") return flows(node.child);
   return false;
+}
+/** whether a pattern in a wrap repeats by itself, once its refs are followed: if not, the strip tiles it in square cells */
+function repeats(node, library, seen = new Set()) {
+  if (isTable(node))
+    return tableEntries(node).some((x) => repeats(x, library, seen));
+  if (node?.type === "ref")
+    return refNames(node.name).some((name) => {
+      if (seen.has(name)) return true;
+      return repeats(own(library, name), library, new Set(seen).add(name));
+    });
+  if (node?.type === "layers")
+    return node.children.some((x) => repeats(x, library, seen));
+  if (node?.type === "perturb") return repeats(node.child, library, seen);
+  return flows(node);
+}
+/** a pattern drawn once to a tile, `tiled` giving the lattice of them */
+function inSquares(pattern, lattice) {
+  // the tiles overlap, so they are faded as one: by the pattern's opacity, and by that of each perturb round it
+  const fades = [];
+  const whole = (node) => {
+    const { opacity, ...tile } = node;
+    if (opacity !== undefined) fades.unshift(opacity);
+    return tile.type === "perturb" && PATTERN_TYPES.has(tile.child?.type)
+      ? { ...tile, child: whole(tile.child) }
+      : tile;
+  };
+  const tiled = lattice(whole(pattern));
+  if (fades.length) tiled.opacity = fades[0];
+  return fades
+    .slice(1)
+    .reduce((child, opacity) => ({ type: "faded", child, opacity }), tiled);
 }
 /**
  * The pattern as it should be drawn in a w×h region. In a region more than 3:1, a pattern that doesn't repeat by itself is tiled
@@ -2119,20 +2888,7 @@ export const fit = (pattern, w, h, gridded = false) => {
   const aspect = Math.max(w, h) / Math.min(w, h);
   if (!gridded && !flows(pattern)) {
     if (!(aspect > 3)) return pattern;
-    // the tiles overlap, so they are faded as one: by the pattern's opacity, and by that of each perturb round it
-    const fades = [];
-    const whole = (node) => {
-      const { opacity, ...tile } = node;
-      if (opacity !== undefined) fades.unshift(opacity);
-      return tile.type === "perturb" && PATTERN_TYPES.has(tile.child?.type)
-        ? { ...tile, child: whole(tile.child) }
-        : tile;
-    };
-    const tiled = row({ size: 1, clip: true }, whole(pattern)); // each tile clipped to its square
-    if (fades.length) tiled.opacity = fades[0];
-    return fades
-      .slice(1)
-      .reduce((child, opacity) => ({ type: "faded", child, opacity }), tiled);
+    return inSquares(pattern, (tile) => row({ size: 1, clip: true }, tile)); // each tile clipped to its square
   }
   return aspect > 5 ? { type: "strip", child: pattern } : pattern;
 };

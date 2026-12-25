@@ -9,6 +9,7 @@ import {
   ARITHMETIC,
   EACH,
   isRelief,
+  isWrap,
   knownSettings,
   lengthOf,
   MOVES,
@@ -18,10 +19,12 @@ import {
   RELIEFS,
   reliefProblem,
   TAKES,
+  WRAP,
 } from "./perturbations.js";
 import { cosine, length, sine } from "./sums.js";
 import { brief, own } from "./util.js";
 import { isValue, resolve } from "./values.js";
+import { EDGE, rolling, stripFor } from "./wrap.js";
 
 const RADIAN = Math.PI / 180;
 /** how many teeth either side of the nearest one a comb adds up */
@@ -341,7 +344,9 @@ const placed = (region, [x, y]) => [
 // first asks for it, so that one only moves left out would use is never refused.
 //
 // `here` is where moves and reliefs are written: `region`, a box in the frame's units, [x, y, w, h] and its shorter `side`;
-// `ctx`, what values are resolved in; and what the drawing gives, `refuse`, `count`, `strip` and `scale` (movesOf).
+// `ctx`, what values are resolved in; and what the drawing gives, `refuse`, `count`, `strip` and `scale` (movesOf). The
+// region of a move before a wrap is the strip: a place in it is a share of once round and a distance out from the inner
+// circle, in shorter sides, so that a larger region moves nothing.
 
 /** what a node gives its perturbation. `first` is the place of the perturbation's first move */
 function settingsGiven({ name, settings = {} }, def, first, here) {
@@ -595,6 +600,41 @@ const STAYS = {
   flow: () => true,
 };
 
+/** a wrap's strip on a page of its own, `scale` units to one of its own, its bottom edge at height 0 */
+const ON_STRIP = (scale) => ({
+  onPage: [scale, 0, 0, scale, 0, 0],
+  fromPage: [1 / scale, 0, 0, 1 / scale, 0, 0],
+});
+/** the strip of a wrap as a region: up it is outward */
+const stripOf = ({ round }) => ({ x: 0, y: 0, w: round, h: -1, side: 1 });
+
+/**
+ * A wrap: `wrap`, its options in the frame's units, and the rest as readMove gives. It keeps angles, so it lays nothing over
+ * itself, and it never moves nothing
+ */
+function readWrap(move, at, place, given, here) {
+  const { options, noted } = readerOf({
+      place,
+      named: (path) => `${at}.${path}`,
+      given,
+      here,
+    }),
+    wrap = options(
+      Object.fromEntries(
+        Object.entries(WRAP).map(([k, dflt]) => [k, move[k] ?? dflt]),
+      ),
+      MOVES.wrap,
+      "",
+    );
+  return {
+    wrap,
+    made: rolling(wrap, EDGE / here.scale),
+    finest: Infinity,
+    folds: false,
+    said: ["wrap", ...noted.said].join(" "),
+  };
+}
+
 /**
  * A hole, from its options: a move like any other, with the outline it is cut along as `hole`, or null for one under a unit
  * across, or of a shape whose area is empty.
@@ -758,13 +798,32 @@ function readMove(move, at, place, given, here) {
 
 /**
  * Reads a list of moves written `here`, and gives each that moves something to `add`, those a `use` names in its place, and
- * those of an `each` once for every cell; a cell past an open region that can't be worked out is left out. `at` names the list in errors, and `first` is the place of its first move
+ * those of an `each` once for every cell; a cell past an open region that can't be worked out is left out. `at` names the
+ * list in errors, and `first` is the place of its first move.
+ *
+ * Where there is a wrap, `here.part` says which moves are read, by where they stand to it: "before", "wrap" or "after";
+ * `here.met` is told when it is passed
  */
 function readMoves(list, at, first, given, here, add) {
   const { region, ctx, refuse, count, strip, scale, past } = here;
   let place = first;
+  const { part, met } = here;
   list.forEach((move, i) => {
     const named = `${at}[${i}]`;
+    if (move.move === "wrap") {
+      if (part === "wrap") add(readWrap(move, named, place, given, here));
+      met.wrap = true;
+      place += 1;
+      return;
+    }
+    if (
+      part &&
+      move.move !== "use" &&
+      part !== (met.wrap ? "after" : "before")
+    ) {
+      place += 1;
+      return;
+    }
     if (move.move === "use") {
       count();
       const def = perturbationOf(move.name, ctx.perturbations),
@@ -788,12 +847,18 @@ function readMoves(list, at, first, given, here, add) {
             strip,
             scale,
             past,
+            ...(part === "before"
+              ? {
+                  round: { tall: here.tall, moves: move.moves },
+                  perturbations: ctx.perturbations,
+                }
+              : {}),
           }),
         ];
       } catch (e) {
         refuse(`${named}: ${e.message}`);
       }
-      here.lattices();
+      here.lattices(part);
       for (const { idx, beyond, ...box } of cells) {
         const its = [];
         try {
@@ -808,6 +873,7 @@ function readMoves(list, at, first, given, here, add) {
               // a cell in a cell is no part of a strip, and none lies past the cell it is in
               strip: null,
               past: null,
+              part: undefined,
               // its random values are its own, but for one decided once, which is the same in every cell
               ctx: {
                 ...ctx,
@@ -837,12 +903,17 @@ function readMoves(list, at, first, given, here, add) {
  * without those that move nothing: with none left, the drawing is to be written as it is.
  *
  * `finest` is the smallest length the moves vary over, in the frame's units, which an outline has to be followed more
- * closely than. `lattices` is whether an `each` is among them, which has more cells the farther the region is open. `folds` says of each move whether it can lay the drawing over itself, which is then to be measured
+ * closely than. `lattices` is whether an `each` is among them, or among those after a wrap, which has more cells the farther
+ * the region is open. `folds` says of each move whether it can lay the drawing over itself, which is then to be measured
  * (src/folds.js), and `said` what each was made from: moves that say the same, in frames of the same `w` and `h`, are the same.
  *
  * Every written move has a place in the list, whether or not it moves anything, and its random values are keyed by the
  * place: so a perturbation round another never changes the other's numbers. A `use` has the places of the moves it names, so
  * that it is the same as the perturbation nested there; an `each` has one, and its moves places of their own in each cell.
+ *
+ * With a wrap among them, `wrap` is its options in the frame's units and `place`, where it is in `moves`. The moves before it
+ * work in the strip, in its units (see wrap.js), and those after it in the region. `rows` is whether an `each` is among those
+ * before, whose cells are laid as high as the strip is `tall`.
  * @param {Array<{ name: string, settings?: object, within?: { ctx: object, refuse: (message: string) => never }, pushes?: (frame: object) => object[] }>} nodes
  *   `within`: a node a layout holds has a context and a place of its own. One with `pushes`, a function of the frame, gives
  *   its moves itself (around.js)
@@ -859,6 +930,7 @@ function readMoves(list, at, first, given, here, add) {
  *   outlineOf reads it (outlines.js)
  * @param {boolean} [drawing.strip]  whether the region is a strip
  * @param {number[] | null} [drawing.past]  how far the region's sides are open, [left, top, right, bottom], in the frame's units
+ * @param {number} [drawing.tall]  how tall the strip of a wrap is, if that is known: else as tall as the region asks for
  * @param {(work: number) => void} [drawing.count]  is told of work done in reading the moves
  */
 export function movesOf(
@@ -866,7 +938,7 @@ export function movesOf(
   frame,
   ctx,
   refuse,
-  { cells, outline, strip = false, past = null, count = () => {} } = {},
+  { cells, outline, strip = false, past = null, tall, count = () => {} } = {},
 ) {
   const {
     w,
@@ -875,14 +947,9 @@ export function movesOf(
     onPage = [1, 0, 0, 1, 0, 0],
     fromPage = [1, 0, 0, 1, 0, 0],
   } = frame ?? { w: 1, h: 1 };
-  const moves = [],
-    holes = [],
-    folds = [],
-    said = [];
-  let finest = Infinity,
-    first = 0,
-    read = 0,
+  let read = 0,
     lattices = false,
+    rows = false,
     stopped = false;
   const here = {
     region: { x: 0, y: 0, w, h, side: 1 },
@@ -907,38 +974,74 @@ export function movesOf(
     },
     // whether reading was stopped by what it counts, and not by what was read
     stopped: () => stopped,
-    lattices: () => {
-      lattices = true;
+    lattices: (part) => {
+      if (part === "before") rows = true;
+      else lattices = true;
     },
   };
-  const add = (one) => {
-    if (one.hole) holes.push({ ...one.hole, move: moves.length });
-    moves.push(one.made);
-    folds.push(one.folds);
-    said.push(one.said);
-    finest = Math.min(finest, one.finest);
-  };
-  for (const node of nodes) {
-    if (node.pushes) {
-      if (frame) node.pushes(frame).forEach(add);
-      continue;
+  /** the moves of every node, written `here` */
+  const readAll = (here) => {
+    const found = [];
+    let first = 0;
+    for (const node of nodes) {
+      if (node.pushes) {
+        // they are made in the region: after a wrap, never in its strip
+        if (frame && (!here.part || here.part === "after"))
+          found.push(...node.pushes(frame));
+        continue;
+      }
+      const def = perturbationOf(node.name, ctx.perturbations),
+        { within } = node,
+        from = within
+          ? {
+              ...here,
+              ctx: { ...within.ctx, perturbations: ctx.perturbations },
+              key: within.ctx.key,
+              pkey: within.ctx.pkey,
+              refuse: within.refuse,
+            }
+          : here,
+        given = settingsGiven(node, def, first, from);
+      readMoves(def.moves, `${node.name}'s moves`, first, given, from, (one) =>
+        found.push(one),
+      );
+      first += lengthOf(def);
     }
-    const def = perturbationOf(node.name, ctx.perturbations),
-      own = node.within,
-      from = own
-        ? {
-            ...here,
-            ctx: { ...own.ctx, perturbations: ctx.perturbations },
-            key: own.ctx.key,
-            pkey: own.ctx.pkey,
-            refuse: own.refuse,
-          }
-        : here,
-      given = settingsGiven(node, def, first, from);
-    readMoves(def.moves, `${node.name}'s moves`, first, given, from, add);
-    first += lengthOf(def);
-  }
-  return { moves, finest, folds, said, lattices, holes };
+    return found;
+  };
+  let all,
+    wrap = null;
+  if (nodes.some((node) => isWrap(node.name, ctx.perturbations))) {
+    // the wrap is read first, as the moves before it need its strip
+    const partly = (part, more) =>
+        readAll({ ...here, ...more, part, met: { wrap: false } }),
+      [rolled] = partly("wrap"),
+      [left, top, right, bottom] = past ?? [0, 0, 0, 0],
+      before = partly("before", {
+        region: stripOf(rolled.wrap),
+        ...ON_STRIP(scale),
+        tall:
+          tall ??
+          stripFor(rolled.wrap, [-left, -top, w + right, h + bottom], []).tall,
+      });
+    wrap = { ...rolled.wrap, place: before.length };
+    all = [
+      ...before.map((one) => ({ ...one, said: `strip ${one.said}` })),
+      rolled,
+      ...partly("after"),
+    ];
+  } else all = readAll(here);
+  return {
+    moves: all.map((one) => one.made),
+    folds: all.map((one) => one.folds),
+    said: all.map((one) => one.said),
+    finest: all.reduce((least, one) => Math.min(least, one.finest), Infinity),
+    lattices,
+    // the holes, in order, and which of the moves opens each
+    holes: all.flatMap(({ hole }, move) => (hole ? [{ ...hole, move }] : [])),
+    rows,
+    wrap,
+  };
 }
 /** the box round what a move reaches, [x0, y0, x1, y1], or null for one that reaches everywhere */
 const boxWithin = ({ within }) =>

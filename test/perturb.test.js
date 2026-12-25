@@ -242,6 +242,15 @@ test("each pinned picture is within its recorded number of characters", () => {
     "seigaiha, sprinkle": 50753,
     "stripes, sprinkle": 5100,
     "seigaiha, around a label": 49209,
+    "seigaiha, wrap 4": 5897,
+    "seigaiha, wrap 8": 8764,
+    "carpet, wrap 4": 17555,
+    "hankin-8, wrap 6": 3052,
+    "rosette-12, wrap 4": 5583,
+    "checker, wrap 4": 1119,
+    "target, wrap 4": 8364,
+    "truchet, wrap 4": 4885,
+    "mondrian, wrap 4": 3152,
   };
   const now = Object.fromEntries(
     Object.entries(pictures(moquette)).map(([k, svg]) => [k, svg.length]),
@@ -543,11 +552,11 @@ test("what a perturb can't take is refused where it is written", () => {
   const cases = [
     [
       p("combe", {}),
-      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle',
+      'patterns.p.name: "combe" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap',
     ],
     [
       p("toString", {}),
-      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle',
+      'patterns.p.name: "toString" is not a perturbation; the library has tine, comb, wave, stir, fisheye, tilt, curls, drift, drop, sprinkle, wrap',
     ],
     [
       p("comb", { sharp: 1 }),
@@ -661,7 +670,7 @@ test("changes lists nothing at strength 0, and the item above it", () => {
     plain.changes(collection, next(0.1)),
     listed([{ id: "x", layouts: ["one"], problems: [] }]),
   );
-  assert.deepEqual(next(0.1).vocabulary.perturbations, NAMES);
+  assert.deepEqual(next(0.1).vocabulary.perturbations, [...NAMES, "wrap"]);
   // geometry reports what it did, and a design gains nothing
   assert.deepEqual(
     next(0.1).geometry(collection[0], "one"),

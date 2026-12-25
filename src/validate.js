@@ -28,6 +28,7 @@ import {
   checkRelief,
   isRelief,
   knownSettings,
+  isWrap,
   missingSetting,
   noPerturbation,
   noSetting,
@@ -1791,6 +1792,73 @@ export function namesIn(
     });
   return out;
 }
+
+/**
+ * Why a wrap can't be drawn, or null: another wrap, or a fill with a grid, is reached from it with no lattice's cell between.
+ * Its strip has no region of its own for either: a wrap is rolled in a region, and a grid is laid over one.
+ * @param {Array<[object, string]>} roots  the layouts and patterns, each with its config path
+ * @param {(node: object) => Array<[object, string]>} filled  the patterns a layout node can draw, each with its path
+ * @param {(name: string) => [object, string]} named  a pattern a ref names, with its path
+ * @param {Record<string, object>} mine  the look's own perturbations
+ * @returns {string | null}
+ */
+export function wrapProblem(roots, filled, named, mine) {
+  // `outer`: the path of the wrap in whose strip the node is drawn. A pattern is walked once outside any, and once in one
+  const walked = new Set();
+  const pattern = ([node, path], outer) => {
+    const key = `${outer !== null} ${path}`;
+    if (!node || walked.has(key)) return null;
+    walked.add(key);
+    return walk(node, path, outer);
+  };
+  const first = (list, look) => {
+    for (const x of list) {
+      const problem = look(x);
+      if (problem) return problem;
+    }
+    return null;
+  };
+  function walk(node, path, outer) {
+    if (!isObject(node)) return null;
+    path = nodePath(node, path);
+    if (isTable(node))
+      return first(branchesOf(node, path), ([x, at]) => walk(x, at, outer));
+    if (node.type === "perturb" && isWrap(node.name, mine)) {
+      if (outer !== null)
+        return `${path}: a wrap can't be drawn in the strip of another (${outer}); put a repeat between them, whose cells are regions of their own`;
+      outer = path;
+    }
+    if (node.type === "fill" && node.grid !== undefined && outer !== null)
+      return `${path}.grid: a wrap (${outer}) can't roll a fill with a grid, which is laid over a region, not a strip; leave the grid out, or draw the fill without the wrap`;
+    const inside = node.type === "repeat" ? null : outer;
+    const parts = [
+      ...["child", "else", "corner"].map((k) => [node[k], `${path}.${k}`]),
+      ...(Array.isArray(node.children) ? node.children : []).map((x, i) => [
+        x,
+        `${path}.children[${i}]`,
+      ]),
+      ...(node.type === "split" && Array.isArray(node.parts)
+        ? node.parts
+        : []
+      ).map((p, i) => [p[1], `${path}.parts[${i}][1]`]),
+    ];
+    return (
+      first(parts, ([x, at]) => walk(x, at, inside)) ??
+      first(
+        node.type === "ref"
+          ? refNames(node.name).map(named)
+          : isLayoutNode(node) && placedOrSlotted(node)
+            ? filled(node)
+            : [],
+        (one) => pattern(one, inside),
+      )
+    );
+  }
+  return first(roots, (one) => pattern(one, null));
+}
+/** whether a layout node draws a pattern of its own: a fill, a border or panels */
+const placedOrSlotted = ({ type }) =>
+  type === "fill" || type === "border" || type === "panels";
 
 // The counters (see COUNTS) a value can count by in each context: a lattice's cells count by those of their lattice, the
 // copies of a symmetry by copy, and so on; checker needs both column and row, which it is made from. depth is counted
