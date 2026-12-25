@@ -390,6 +390,20 @@ test("a bend before a wrap brings in what lies past where the strip goes out of 
   }
 });
 
+test("what a bend before a wrap leaves far out of sight takes little work", () => {
+  const cells = repeat({ across: 3 }, checks),
+    workOf = (strength) => {
+      const budget = { n: 0 };
+      drawn(wrap({}, perturb("tilt", { strength }, cells)), { budget });
+      return budget.work;
+    };
+  // of the limit of 40,000,000, which one cell moved far out passed by itself
+  for (const strength of [1.2, 2.4]) {
+    const work = workOf(strength);
+    assert.ok(work < 5_000_000, `${strength}: ${work}`);
+  }
+});
+
 test("nothing reaches far outside the picture, so toPng can draw it", async () => {
   for (const [settings, child] of [
     [{ round: 1 }, PATTERNS.carpet],
