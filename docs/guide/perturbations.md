@@ -207,7 +207,9 @@ Where a strength changes faster than the drawing has room for, the drawing is la
 <div v-html="ex.examples.fold.svg"></div>
 </div>
 
-This happens where a push, such as a comb's, weakens quickly in the direction it drags, and in a `fisheye` stronger than 1.25. Shapes keep the order they are painted in, so a later one lies on top on both sides of the fold. Where a strong bend folds a shape over itself, the ground can show through it. A ramp over a longer distance, or a lower strength, unfolds it.
+This happens where a push, such as a comb's, weakens quickly in the direction it drags, and in a `fisheye` stronger than 1.25. Shapes keep the order they are painted in, so a later one lies on top on both sides of the fold. A shape folded over itself is painted whole, unless the fold is narrower than about a hundredth of the region, as a `wave` with a very short `length` makes: what is under the shape can show there. The pieces an [`engrave`](#engrave) or a [`thicken`](#thicken) makes thicker aren't mended: what is under them shows where a fold lays them over each other. A ramp over a longer distance, or a lower strength, unfolds it.
+
+A hole isn't cut where a strong fold lays it double, so some of the drawing round it can show in it. One that holds nothing shows it as it is, and overprinting inks in a hole mix with it. A pattern in the hole that doesn't overprint, and has a ground, covers it.
 
 ## Holes
 
@@ -663,5 +665,7 @@ Bending has a limit on work for one drawing, counted over all its perturbations,
 - For a hole, 1 for every five edges of the outline it parts round, for each point it can reach. What it holds counts as any drawing does.
 
 Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less. `drift` takes the most of the library's perturbations, and can pass the limit in a long, thin strip of a fine pattern: a coarser pattern or a thicker strip takes less.
+
+Where a fill is folded over itself, the part turned over is written a second time where what is under the fill would show, so such a fill can take twice the room or more. That counts in the same way, but no drawing is refused for it: near the limit the rest of the folds are left as they are, and what is under a fill shows where it lies double.
 
 Writing the drawing small has a limit of its own, 8,000,000, counted in the same way over the whole drawing. Past it, the rest is written as it stands: the file is larger, the picture is the same, and no drawing is refused for it.

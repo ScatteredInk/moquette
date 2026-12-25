@@ -91,7 +91,7 @@ export function sharedPaths(shapes, count = () => true) {
 }
 
 /** how many of the drawing's units are one of src/outline.js's */
-const UNIT = 60;
+export const UNIT = 60;
 /**
  * a shape's commands in the units of src/outline.js, measured from its first point so that they are rounded alike anywhere, or
  * from a point that several shapes are measured from

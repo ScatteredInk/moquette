@@ -35,7 +35,7 @@ import { darknessOver } from "./darkness.js";
 import { imagesRead } from "./images-read.js";
 import { thickened, weighed } from "./thicken.js";
 import { allowance, widthGiven } from "./compact.js";
-import { foldedSquares } from "./folds.js";
+import { backwardPlaces, foldedSquares, SQUARES } from "./folds.js";
 import { drawHoles } from "./holes.js";
 import { shortest } from "./moved-path.js";
 import {
@@ -350,8 +350,8 @@ function drawnBeyond(ctx, write) {
   try {
     return write();
   } catch (e) {
-    const { n, all, work } = ctx.budget;
-    if (n > MAX_NODES || all > MAX_VISITS || work > MAX_WORK) throw e;
+    const { n, all } = ctx.budget;
+    if (n > MAX_NODES || all > MAX_VISITS || isOverworked(ctx.budget)) throw e;
     return "";
   }
 }
@@ -1343,6 +1343,10 @@ function bent(child, cell, ctx, frame, bend, read) {
       written,
       allowed,
       shows,
+      mending:
+        folded && place < moves.length
+          ? mendingOf(frame, moves, said, foldBox(cell, past), mark, ctx, place)
+          : null,
       leftOut: ctx.leftOut,
       kept: keptFor(ctx, place < 0 ? how : `${how} after ${place}`),
     });
@@ -1493,7 +1497,8 @@ function reaching(bend, read, frame, cell, by, ctx) {
     });
     const tried = (p) => {
       // past the limit nothing more is tried, and the drawing stops when it is counted
-      if ((ctx.budget.work ?? 0) + work > MAX_WORK) return [NaN, NaN];
+      const { work: before = 0, mended } = ctx.budget;
+      if (isOverworked({ work: before + work, mended })) return [NaN, NaN];
       return move(p);
     };
     return reachOf(frame, [tried], cell, by, () => {
@@ -1672,16 +1677,14 @@ function wrapped(child, cell, ctx, frame, bend, read) {
     `${how} ${past} ${unseen} ${clipping} ${all}`,
     (newId) => {
       const folding = { reached: false },
-        ways = moves.map((_, i) =>
-          i < place
-            ? [
-                -left / unit,
-                -tall - above / unit,
-                wrap.round + right / unit,
-                (open?.[3] ?? 0) / unit,
-              ]
-            : seen,
-        ),
+        // the strip, and what lies past its sides
+        inside = [
+          -left / unit,
+          -tall - above / unit,
+          wrap.round + right / unit,
+          (open?.[3] ?? 0) / unit,
+        ],
+        ways = moves.map((_, i) => (i < place ? inside : seen)),
         folded = foldsOf(moves, folds, said, ways, ctx, spend);
       const mark =
           folded &&
@@ -1763,6 +1766,18 @@ function wrapped(child, cell, ctx, frame, bend, read) {
             mark,
             folding,
             finest: finest * unit,
+            mending: (after) =>
+              folded?.slice(0, place).some(Boolean)
+                ? mendingOf(
+                    inPlace,
+                    before,
+                    [...said, "strip"],
+                    inside,
+                    mark,
+                    ctx,
+                    after,
+                  )
+                : null,
             newId,
             written,
             allowed,
@@ -1789,6 +1804,18 @@ function wrapped(child, cell, ctx, frame, bend, read) {
           ...(ctx.leftOut ?? []),
           ...(alone && !ctx.inBend ? [] : ["copies"]),
         ],
+        mending: folded?.slice(from).some(Boolean)
+          ? mendingInStrip(rest, place - from, {
+              frame: onPage,
+              inPlace,
+              nearer,
+              said: [...said, "rolled", from, unseen],
+              box: inside,
+              long: wrap.round,
+              before: told,
+              ctx,
+            })
+          : null,
         kept: keptFor(ctx, how),
         roll: {
           long,
@@ -1833,6 +1860,10 @@ function wrapped(child, cell, ctx, frame, bend, read) {
                   ...rolling,
                   ...bendsAfter(frame, moves, after, ctx, spend, mark),
                   shows: () => true,
+                  mending:
+                    folded && after < moves.length
+                      ? mendingOf(frame, moves, said, seen, mark, ctx, after)
+                      : null,
                   leftOut: ctx.leftOut,
                   kept: keptFor(ctx, `${how} after ${after}`),
                   roll: null,
@@ -1856,7 +1887,9 @@ const bendsAfter = (frame, moves, place, ctx, spend, before) => {
   return {
     move: after(bendingMove(frame, moves, ctx, { before })),
     early: after(bendingMove(frame, moves, ctx, { count: spend, before })),
-    again: after(bendingMove(frame, moves, ctx, { count: spend, each: 0 })),
+    again: after(
+      bendingMove(frame, moves, ctx, { count: spend, each: 0, before }),
+    ),
   };
 };
 /** a region for drawHoles: `shown` is the box it is clipped to */
@@ -1886,6 +1919,7 @@ function holedStrip(
     mark,
     folding,
     finest,
+    mending,
     newId,
     written,
     allowed,
@@ -1917,6 +1951,7 @@ function holedStrip(
       written,
       allowed,
       shows,
+      mending: mending(place),
       leftOut: ctx.leftOut,
       kept: keptFor(ctx, `${how} strip ${place}`),
     }),
@@ -1971,8 +2006,7 @@ const foldBox = (cell, [left, top, right, bottom]) =>
  * itself, once for all the cells of a drawing it moves alike
  */
 function foldsOf(moves, folds, said, boxes, { budget }, spend) {
-  // only what is written small asks for it
-  if (!folds.includes(true) || budget.allowed.left <= 0) return null;
+  if (!folds.includes(true)) return null;
   budget.folds ??= new Map();
   const found = [];
   for (const [i, move] of moves.entries()) {
@@ -1982,12 +2016,116 @@ function foldsOf(moves, folds, said, boxes, { budget }, spend) {
     }
     const key = `${said[i]} ${boxes[i]}`;
     if (!budget.folds.has(key)) {
-      if (budget.allowed.left <= 0) return null;
-      budget.folds.set(key, foldedSquares(move, boxes[i], spend));
+      // where no more may be done to write the drawing small, it is done to paint it whole
+      const count =
+        budget.allowed.left > 0 ? spend : (work) => countMending(budget, work);
+      try {
+        budget.folds.set(key, foldedSquares(move, boxes[i], count));
+      } catch (e) {
+        if (e.constructor !== Error) throw e;
+        return null;
+      }
     }
     found.push(budget.folds.get(key));
   }
   return found.some(Boolean) ? found : null;
+}
+/**
+ * What painting the folded fills of a bend whole takes (bendDrawing's `mending`): the places all its moves together turn over,
+ * on the page, found when a fill first comes to a fold, and a move and a count of its own. `before` is bendingMove's, and `after` the place in the list of the last move that isn't made, or -1
+ */
+function mendingOf(frame, moves, said, box, before, ctx, after) {
+  const { budget } = ctx,
+    count = (work) => countMending(budget, work),
+    key = `places ${said.join("|")} ${box} ${after}`,
+    bend = bendingMove(frame, moves, ctx, { count, before }),
+    through = moveThrough(moves, { count });
+  let places;
+  return {
+    count,
+    move: (p) => bend(p, after),
+    covers: ([x0, y0, x1, y1]) =>
+      [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
+      ].every(([x, y]) => {
+        const [u, v] = apply(frame.fromPage, x, y);
+        return u >= box[0] && v >= box[1] && u <= box[2] && v <= box[3];
+      }),
+    places() {
+      if (!budget.folds.has(key))
+        budget.folds.set(
+          key,
+          backwardPlaces((p) => through(p, after), box),
+        );
+      const { lines, at, to, isTurned } = budget.folds.get(key),
+        onPage = ([x, y]) => apply(frame.onPage, x, y);
+      places ??= {
+        lines: lines.map((line) => line.map(onPage)),
+        at: (i, j) => onPage(at(i, j)),
+        to: (i, j) => onPage(to(i, j)),
+        isTurned,
+        squaresIn([x0, y0, x1, y1]) {
+          const corners = [
+              [x0, y0],
+              [x1, y0],
+              [x1, y1],
+              [x0, y1],
+            ].map(([x, y]) => apply(frame.fromPage, x, y)),
+            square = (axis) => (p) =>
+              ((p[axis] - box[axis]) / (box[axis + 2] - box[axis])) * SQUARES,
+            [across, down] = [0, 1].map((axis) => corners.map(square(axis)));
+          return [
+            Math.max(0, Math.floor(Math.min(...across))),
+            Math.max(0, Math.floor(Math.min(...down))),
+            Math.min(SQUARES, Math.floor(Math.max(...across)) + 1),
+            Math.min(SQUARES, Math.floor(Math.max(...down)) + 1),
+          ];
+        },
+      };
+      return places;
+    },
+  };
+}
+/** the most of a strip, past each of its ends, that is looked at for folds in what goes round: half the region's shorter side */
+const PAST_ENDS = 0.5;
+/**
+ * mendingOf for the strip of a wrap, the move at `place` in `moves`: `box` is the strip with what moves before the wrap bring into
+ * it, and `long` how long it is, in the frame's units. `nearer` gives moves that bring what is out of sight nearer, and `inPlace`
+ * the frame that leaves a strip where it is
+ */
+function mendingInStrip(
+  moves,
+  place,
+  { frame, inPlace, nearer, said, box, long, before, ctx },
+) {
+  const [left, top, right, bottom] = box,
+    ends = Math.min(PAST_ENDS, long / 2),
+    mending = mendingOf(
+      frame,
+      nearer(moves, place),
+      said,
+      place > 0 ? box : [left - ends, top, right + ends, bottom],
+      before,
+      ctx,
+      -1,
+    ),
+    { count } = mending,
+    to = (frame, moves, before) =>
+      bendingMove(frame, moves, ctx, { count, before });
+  return {
+    ...mending,
+    move: to(frame, nearer(moves, place), before),
+    // the same in two steps, for what is cut at the strip's ends between them
+    first: place > 0 ? to(inPlace, moves.slice(0, place), before) : null,
+    last: to(
+      frame,
+      nearer(moves, place).slice(place),
+      before && ((i, p) => before(i + place, p)),
+    ),
+  };
 }
 /**
  * What `child` draws in a cell and past its edges, still to be bent: `past` is how far the bend reaches out from each side.
@@ -2037,10 +2175,22 @@ export function bendingMove(
     return to;
   };
 }
+/**
+ * Whether bending has passed the limit on work. What painting folded fills whole took is in it, but no drawing is refused for
+ * that: it is done only while there is room
+ */
+const isOverworked = ({ work = 0, mended = 0 }) => work - mended > MAX_WORK;
+/** adds to the work one drawing has done to paint folded fills whole, or throws when that would pass the limit */
+function countMending(budget, work) {
+  if ((budget.work ?? 0) + work > MAX_WORK)
+    throw new Error("no more may be done");
+  budget.work = (budget.work ?? 0) + work;
+  budget.mended = (budget.mended ?? 0) + work;
+}
 /** adds to the work one drawing has done, and stops it past the limit: `ctx` holds its budget and place */
 export function countWork({ budget, where, named, round }, work) {
   budget.work = (budget.work ?? 0) + work;
-  if (budget.work > MAX_WORK) {
+  if (isOverworked(budget)) {
     const at = [round, named === undefined ? undefined : `patterns.${named}`]
       .filter(Boolean)
       .join(", round ");

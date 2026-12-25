@@ -35,9 +35,9 @@
   "edges, flat colours": "1b865e16407fe2d5",
   "relief across a region": "93502d8ed17bdcd0",
   "relief round a place": "7bc26be64f560905",
-  "relief in a lattice's cells": "ff4ec3eb1d431d70",
-  "relief that folds": "9eb805b4488f7c55",
-  "relief that folds, overprinting all": "8f37192533ee1fb3",
+  "relief in a lattice's cells": "0f87fef3db597c20",
+  "relief that folds": "18c2fcfb5b9235c5",
+  "relief that folds, overprinting all": "7b875f33846fa924",
   "round a fill": "05c5900228914ecf",
   "round a fill, twice": "3984316033ed5226",
   "round a fill with a grid": "77955778a914cb0d",
@@ -116,5 +116,5 @@
   "engrave: in a wrap, in a layer": "b7ced0af7c90f3d1",
   "lift: a wrap before and after": "307b7d1ec51a07ec",
   "lift: stripes and lines": "5917b9a9dce78658",
-  "darkness: the strength of a comb": "bbbfd7a33725904f"
+  "darkness: the strength of a comb": "67ac8b695b4d59c4"
 }
