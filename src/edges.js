@@ -3,7 +3,7 @@
 //
 // How far each side is open is `by`, [left, top, right, bottom], in the units of the region's cell.
 //
-// Its sums are + − × ÷ and Math.sqrt, abs, min, max, floor and ceil, which every engine rounds alike.
+// Its sums are + − × ÷ and Math.sqrt, abs, min, max, floor, ceil and round, which every engine rounds alike.
 
 import { apply, mul, translate } from "./geometry.js";
 import { boxOf, pathCommands } from "./bend.js";
@@ -37,6 +37,11 @@ const intoCell = ([a, b, c, d, e, f]) => {
   ];
 };
 
+// a frame's matrix can come from Math's sine and hypotenuse, whose last bits differ between engines: rounded, how far its
+// sides are open is the same in all of them, and so is how many cells or rings that takes
+const FINE = 1048576;
+const settle = (n) => Math.round(n * FINE) / FINE;
+
 /** how far the sides of a frame laid over an open cell are open, so that it covers all the cell does; null when none is */
 export function passedOn(cell, by, frame) {
   if (!by) return null;
@@ -55,7 +60,7 @@ export function passedOn(cell, by, frame) {
     -Math.min(...ys),
     Math.max(...xs) - frame.w,
     Math.max(...ys) - frame.h,
-  ].map((n) => Math.max(0, n));
+  ].map((n) => Math.max(0, settle(n)));
   return past.every(Number.isFinite) ? past : null;
 }
 
@@ -179,6 +184,29 @@ export function reachOf(frame, moves, cell, by, tried) {
     ),
     shows,
   };
+}
+
+/**
+ * The rings that go on past a region from the one that covers it, about [cx, cy] in the cell: each `[k, radius]`, numbered
+ * back from -1, until one covers what is open. `larger(radius, k)` gives ring k's radius from that of the ring inside it;
+ * there are `most` at the most
+ */
+export function ringsPast({ cell, by, cx, cy, most }, larger) {
+  const cover = ([left, top, right, bottom]) => {
+    const x = Math.max(cx + left, cell.w - cx + right),
+      y = Math.max(cy + top, cell.h - cy + bottom);
+    return Math.sqrt(x * x + y * y);
+  };
+  let radius = cover([0, 0, 0, 0]);
+  const far = cover(by),
+    rings = [];
+  for (let k = -1; radius < far && rings.length < most; k--) {
+    const next = larger(radius, k);
+    if (!(next > radius && next < Infinity)) break;
+    radius = next;
+    rings.push([k, radius]);
+  }
+  return rings;
 }
 
 /** whether a drawing's outlines and lines reach into a cell, by more than neighbouring pieces overlap */
