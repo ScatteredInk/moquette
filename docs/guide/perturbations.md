@@ -169,6 +169,10 @@ One perturbation in another bends what the inner has already bent:
 
 ## Output
 
-A bent outline is written as curves within about 0.15 of a unit of the true one, to one decimal place, and is the same in every engine. A bent drawing has more to write than its child, most of all a fine lattice of curved shapes, and identical cells of a lattice inside the node are each written out. Cells of a lattice round the node are still written once and repeated.
+A bent outline is written as curves within about 0.15 of a unit of the true one, to one decimal place, and is the same in every engine. A bent drawing has more to write than its child, most of all a fine lattice of curved shapes. What it writes is kept down, with the picture as it was:
 
-Bending has a limit on work for one drawing, counted over all its perturbations: 10 for each point an outline is followed to, 1 for each move of the point, or of one tried to find how far the edges go on, and 3 for each character of path data written, up to 40,000,000. Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less.
+- Cells of a lattice that bend alike are written once and repeated with `<use>`: along the tines of a `comb` whose cells lie in step with it, say, or outside the disc of a `fisheye`. A `stir` moves every cell in its own way, so its drawings are the largest.
+- Shapes of one colour share a path where nothing painted between them is in the way, and what paths beside each other share is said once, on a group.
+- A shape drawn twice, or wholly hidden by later ones, is left out.
+
+Bending has a limit on work for one drawing, counted over all its perturbations: 10 for each point an outline is followed to, 1 for each move of a point, or of one tried to find how far the edges go on, and 3 for each character of path data written, with what finding the savings above takes, up to 40,000,000. Beyond it, `draw` stops with an error that names the layout and the pattern. Fewer cells `across`, or fewer levels of `depth`, take less.

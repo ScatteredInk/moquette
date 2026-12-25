@@ -196,12 +196,12 @@ test("strength 0 is the child in a grid of cells", () => {
 test("each pinned picture is within its recorded number of characters", () => {
   // raw, before any compression; a writer that says the same in less lowers these
   const recorded = {
-    "seigaiha, comb": 59929,
-    "seigaiha, stir": 57035,
-    "asanoha, comb": 37382,
-    "hankin-8, stir": 14050,
-    "checker, comb": 1956,
-    "seigaiha, comb, overprint all": 87336,
+    "seigaiha, comb": 6477,
+    "seigaiha, stir": 49762,
+    "asanoha, comb": 5007,
+    "hankin-8, stir": 4305,
+    "checker, comb": 928,
+    "seigaiha, comb, overprint all": 10514,
   };
   const now = Object.fromEntries(
     Object.entries(pictures(moquette)).map(([k, svg]) => [k, svg.length]),
@@ -240,7 +240,7 @@ test("a random setting is one number for the node, its child's randomness its ow
     drawn(repeat({ across }, perturb("comb", { strength }, ground("a"))));
   // cells bent differently aren't copies, and those beside the region aren't drawn
   assert.ok(!each(2).includes("<use"));
-  assert.equal(each(2).match(/<path [^>]*fill/g).length, 4);
+  assert.equal(each(2).match(/<g clip-path[^>]*fill/g).length, 4);
 });
 
 test("alike cells bent alike are drawn once", () => {
@@ -261,11 +261,14 @@ test("a stroke is bent along its middle line, its width and dashes kept", () => 
       dash: [0.1, 0.05],
     },
   );
-  const strokes = (svg) => svg.match(/stroke-[a-z]+="[^"]*"/g);
-  assert.deepEqual(
-    strokes(drawn(perturb("wave", { along: 90 }, line))),
-    strokes(drawn(line)),
-  );
+  // but for what SVG takes a line to have when it doesn't say
+  const strokes = (svg) =>
+    svg
+      .match(/stroke-[a-z]+="[^"]*"/g)
+      .filter((said) => !/"(miter|butt)"/.test(said));
+  const bent = strokes(drawn(perturb("wave", { along: 90 }, line)));
+  assert.deepEqual(bent, strokes(drawn(line)));
+  assert.equal(bent.length, 2);
 });
 
 test("what a stroke does out of sight shows nothing in the region, its corners' reach included", async () => {

@@ -88,9 +88,11 @@ export function sharedPaths(shapes) {
 
 /** how many of the drawing's units are one of src/outline.js's */
 const UNIT = 60;
-/** a shape's commands in the units of src/outline.js, measured from its first point so that they are rounded alike anywhere */
-function inUnits(commands) {
-  const [, left, top] = commands[0];
+/**
+ * a shape's commands in the units of src/outline.js, measured from its first point so that they are rounded alike anywhere, or
+ * from a point that several shapes are measured from
+ */
+export function inUnits(commands, [left, top] = commands[0].slice(1)) {
   return commands.map(([letter, ...n]) => {
     const points = letter === "A" ? n.slice(3) : n;
     const moved = points.map((v, i) =>

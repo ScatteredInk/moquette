@@ -399,8 +399,8 @@ export function renderLayout(layout, w, h, env) {
   let glyphs = new Map(),
     // the colours drawn with: the design's or, in a plate, those of its pieces
     colours = env.colours,
-    // the overprinting node being drawn, `{ node, box }`: an `overprint` inside it isn't read. `box` is what its plates
-    // cover on the page, [left, top, right, bottom]
+    // the overprinting node being drawn, `{ node, box, kept }`: an `overprint` inside it isn't read. `box` is what its plates
+    // cover on the page, [left, top, right, bottom], and `kept` what is bent for more than one of its films
     plating = null,
     // whether a node multiplies with everything under it
     multiplied = false,
@@ -468,6 +468,7 @@ export function renderLayout(layout, w, h, env) {
     where: `layout "${env.name}"`,
     named,
     bend: !finding,
+    kept: plating?.kept,
     ...(F ? { reuse: false, inBend: F.pctx.inBend, faint } : {}),
     ...(F?.pctx.nest ? { nest: F.pctx.nest } : {}),
   });
@@ -790,7 +791,11 @@ export function renderLayout(layout, w, h, env) {
         ? out
         : "";
     };
-    plating = { node, box: [Infinity, Infinity, -Infinity, -Infinity] };
+    plating = {
+      node,
+      box: [Infinity, Infinity, -Infinity, -Infinity],
+      kept: new Map(),
+    };
     // a cutout's plates cover its outline, reached when it is drawn
     if (node.type !== "cutout") reach(node, [x, y, w, h], F);
     const all = over === "all",

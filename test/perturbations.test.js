@@ -181,8 +181,11 @@ test("the files that bend use only sums every engine rounds alike", () => {
   for (const file of [
     "perturbations",
     "moves",
+    "folds",
     "bend",
     "edges",
+    "compact",
+    "shared-paths",
     "moved-path",
     "sums",
   ]) {
