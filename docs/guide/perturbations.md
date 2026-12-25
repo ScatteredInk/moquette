@@ -160,6 +160,8 @@ A [hole](#holes) inside a wrap, as of `drop` or `sprinkle`, is cut in the strip 
 
 With a hole or another move inside a wrap, a pattern whose shapes overlap, such as `seigaiha`, can show a hairline where the strip's ends meet.
 
+Cells of one colour that meet in a wrap, as those of a `repeat` round a `ground`, can show faint lines where they meet. A `ground` of one colour, on its own or under the rest of the wrap's child, is drawn as one and shows none.
+
 In a perturbation [of a look's own](#writing-your-own), the moves written before a `wrap` are made in the strip, and those after it in the region.
 
 A wrap can't be drawn in the strip of another, unless a `repeat` stands between them, in whose cells it is drawn. Nor can it stand round a `fill` with a `grid`, or straight round or inside an [`engrave`](#engrave); a [`lift`](#lift) goes with a wrap. `createGenerator` refuses all of these, and a perturbation of a look's own that holds two wraps, or one at the cells of an `each`.
