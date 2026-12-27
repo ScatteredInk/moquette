@@ -1,6 +1,6 @@
 # Spike: every design moves
 
-SPIKE, not library code. 2026-12-24, on `main` at 0.5.0 (0d4b0e9). The brief is `briefs/10.md` of the "moquette big bets" page.
+SPIKE, not library code. 2026-12-24, on `main` at 0.5.0 (0d4b0e9).
 
 ## What it does
 
